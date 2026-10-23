@@ -114,6 +114,8 @@ def close(a, b):
     if a is None and b == []: return True
     return a == b
 
+_ORIG_ADAPT = None
+
 def run_sol(job):
     """a problem's own solution on the statement's examples: the example's names mapped onto the method's parameters (in order
     when the names differ), a design problem driven from the class its first op names, an in-place answer (returns None) read
@@ -123,7 +125,9 @@ def run_sol(job):
     ns = harness.namespace()
     if job['pid'] == 'zt-construct-quad-tree': ns['Node'] = QuadNode
     for k in ('NestedInteger', 'Iterator', 'Master'): ns.setdefault(k, type(k, (), {}))   # the judge's classes, named in type hints
-    _ad = harness.adapt
+    global _ORIG_ADAPT
+    if _ORIG_ADAPT is None: _ORIG_ADAPT = harness.adapt          # wrap the original once (run_sol may run many times in one process)
+    _ad = _ORIG_ADAPT
     def adapt(pid, name, ann, value, kw):
         if 'TreeNode' in (ann or '') and 'List[' in (ann or '') and isinstance(value, list) and value and isinstance(value[0], list):
             return [harness.build_tree(v) for v in value]

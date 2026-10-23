@@ -24,7 +24,8 @@ function cardCxHTML(m){
   if (!c) return '';
   return '<div class="mini-cx"><p class="mini-cx-h"><span class="tag">⏱️ 复杂度</span><b>时间 ' + esc(c.t) + '</b><b>空间 ' + esc(c.s) + '</b>' +
     (c.d ? '<span class="mini-cx-d">' + fmtEx(c.d) + '</span>' : '') + '</p>' +
-    (c.w ? '<p class="mini-cx-w">' + fmtEx(c.w) + '</p>' : '') + '</div>';
+    (c.w ? '<p class="mini-cx-w">' + fmtEx(c.w) + '</p>' : '') +
+    (c.tw ? '<p class="mini-cx-tw">⚠️ 下面「🎤 面试时这样说」里的复杂度写得不对，以这里为准：' + fmtEx(c.tw) + '</p>' : '') + '</div>';
 }
 function miniExHTML(m){""")
 sub(".idea-h .cx{font:500 12px/1.3 var(--mono);color:var(--muted)}",
@@ -33,6 +34,7 @@ sub(".idea-h .cx{font:500 12px/1.3 var(--mono);color:var(--muted)}",
     ".mini-cx{margin:10px 0;padding:8px 12px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}"
     ".mini-cx-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0}.mini-cx-h b{font:600 13.5px/1.5 var(--mono);color:var(--ink)}"
     ".mini-cx-d{font-size:12.5px;color:var(--muted);min-width:0;overflow-wrap:anywhere}"
-    ".mini-cx-w{margin:4px 0 0;font-size:13px;line-height:1.65;color:var(--ink);overflow-wrap:anywhere}")
+    ".mini-cx-w{margin:4px 0 0;font-size:13px;line-height:1.65;color:var(--ink);overflow-wrap:anywhere}"
+    ".mini-cx-tw{margin:6px 0 0;padding:4px 8px;border-radius:6px;background:color-mix(in srgb,var(--forgot) 12%,var(--surface));font-size:13px;line-height:1.6;color:var(--ink);overflow-wrap:anywhere}")
 open('template.html', 'w', encoding='utf-8').write(t)
 print('patched 复杂度')

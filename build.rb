@@ -639,11 +639,15 @@ end
 puts "interview stars (面试最可能考的变形): #{star_n} cards + #{up_star_n} ⬆️ cards; 🔹 中频 #{midf_n} cards"
 # v142 ⏱️ 复杂度 on every card of nc / carl / ext: tiyi/cx/<id>.json for the cards whose 面试时这样说 did not say both 时间 and 空间
 # (tiyi/make_cx_batches.py, verify_cx.py); the others read off their talk (the same regex as the page's card mind map)
-cx_w = cx_t = 0
+cx_w = cx_t = cx_c = cx_tw = 0
 data.each do |p|
   next unless %w[nc carl ext].include?(p["src"])
   f = "tiyi/cx/#{p['id']}.json"
   cj = File.exist?(f) ? (JSON.parse(File.read(f, encoding: "utf-8"))["cards"] || {}) : {}
+  # v145: the cloud check of the read-off-talk cards (tiyi/cxchk, verify_cxchk.py): its own t / s / def / why, and when the
+  # talk had it wrong, what was wrong (shown on the card)
+  fk = "tiyi/cxchk/#{p['id']}.json"
+  ck = File.exist?(fk) ? (JSON.parse(File.read(fk, encoding: "utf-8"))["cards"] || {}) : {}
   cards = {"baby" => p["baby"], "mini" => p["mini"], "mid" => p["mid"]}
   (p["vary"] || []).each_with_index { |m, k| cards["v#{k}"] = m }
   (p["up"] || []).each_with_index { |m, k| cards["u#{k}"] = m }
@@ -652,6 +656,11 @@ data.each do |p|
     if (c = cj[lv])
       m["cx"] = {"t" => c["t"], "s" => c["s"], "d" => c["def"], "w" => c["why"]}
       cx_w += 1
+    elsif (c = ck[lv])
+      m["cx"] = {"t" => c["t"], "s" => c["s"], "d" => c["def"], "w" => c["why"]}
+      m["cx"]["tw"] = c["note"] if c["talk"] == "wrong"
+      cx_c += 1
+      cx_tw += 1 if c["talk"] == "wrong"
     else
       got = {}
       m["talk"].to_s.scan(/(时间|空间)[^O。；]{0,10}(O\((?:[^()]|\([^()]*\))*\))(（[^（）]{1,40}）)?/) { |k, o, d| got[k] ||= [o, d] }
@@ -663,7 +672,7 @@ data.each do |p|
     end
   end
 end
-puts "complexity on cards: #{cx_w} written + #{cx_t} read off 面试时这样说"
+puts "complexity on cards: #{cx_w} written + #{cx_c} checked (#{cx_tw} talk wrong) + #{cx_t} read off 面试时这样说"
 # v143 🏆 最优解: tiyi/best/<id>.json (tiyi/make_best_batches.py, checked by verify_best.py), without the checker's gen / nocheck
 best_n = 0
 data.each do |p|
