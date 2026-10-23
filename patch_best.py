@@ -15,18 +15,16 @@ sub("['解法', '#detail .sols'], ", "['解法', '#detail .sols'], ['最优', '#
 sub("'dirs', 'up']", "'dirs', 'up', 'best']")
 sub("/* ---------- 📝 解题总结：", """/* ---------- 🏆 v143 最优解：面试里公认最好的写法，新手也能看懂（NeetCode 150 / 代码随想录 / 接着刷） ---------- */
 const BEST = {open: ls.get('bestOpen', false) === true};
-function bestHTML(p){
-  const b = p && p.best;
-  if (!b || !b.code) return '';
+/** the inside of a 🏆 box: `card` = on a ⭐ variant card (v146), compared with the card's own answer */
+function bestBody(b, card){
   const rows = b.code.split('\\n').map((ln, i) => ln.trim()
     ? '<div class="bsx-row"><span class="bsx-n">' + (i + 1) + '</span><code class="bsx-c">' + hlLine(ln, 'py') + '</code><span class="bsx-w">' + fmtEx((b.lines || {})[String(i + 1)] || '') + '</span></div>'
     : '<div class="bsx-row bsx-blank" aria-hidden="true"></div>').join('');
   const sec = (h, body) => '<div class="best-sec"><h4>' + h + '</h4>' + body + '</div>';
-  return '<details class="best"' + (BEST.open ? ' open' : '') + '><summary><span class="best-t">🏆 最优解</span>' +
-    '<span class="best-sub">新手也能看懂 · ' + esc(b.name) + ' · 时间 ' + esc(b.t) + ' · 空间 ' + esc(b.s) + '</span></summary>' +
-    '<div class="best-body">' +
-      (b.same ? '<p class="best-flag same">✅ 网站上这题的解法已经是最优的思路；下面是同一个思路，写得更适合新手看</p>'
-              : '<p class="best-flag up">⬆️ 和网站上那份解法不一样：更快、更省或者面试里更常用，原因看「🏁 为什么最好」</p>') +
+  const mine = card ? '这张卡现在的答案' : '网站上这题的解法';
+  return '<div class="best-body">' +
+      (b.same ? '<p class="best-flag same">✅ ' + mine + '已经是最优的思路；下面是同一个思路，写得更适合新手看</p>'
+              : '<p class="best-flag up">⬆️ 和' + mine + '不一样：更快、更省或者面试里更常用，原因看「🏁 为什么最好」</p>') +
       '<p class="best-one">' + fmtEx(b.one) + '</p>' +
       sec('💡 思路', '<p>' + fmtEx(b.idea) + '</p>') +
       sec('🏁 为什么最好', '<p>' + fmtEx(b.why_best) + '</p>') +
@@ -34,15 +32,22 @@ function bestHTML(p){
       sec('🧑‍💻 代码和逐行解析', '<div class="best-bar"><button type="button" class="best-copy">📋 复制最优解代码</button></div><div class="bsx">' + rows + '</div>') +
       cardCxHTML({cx: {t: b.t, s: b.s, d: b.def, w: b.why}}) +
       sec('⚠️ 新手容易错', '<ul>' + (b.traps || []).map(x => '<li>' + fmtEx(x) + '</li>').join('') + '</ul>') +
-    '</div></details>';
+    '</div>';
+}
+function bestHTML(p){
+  const b = p && p.best;
+  if (!b || !b.code) return '';
+  return '<details class="best"' + (BEST.open ? ' open' : '') + '><summary><span class="best-t">🏆 最优解</span>' +
+    '<span class="best-sub">新手也能看懂 · ' + esc(b.name) + ' · 时间 ' + esc(b.t) + ' · 空间 ' + esc(b.s) + '</span></summary>' +
+    bestBody(b, false) + '</details>';
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('toggle', e => { const d = e.target; if (d && d.classList && d.classList.contains('best')) { BEST.open = d.open; ls.set('bestOpen', d.open); } }, true);
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('.best-copy');
     if (!b) return;
-    const p = curP();
-    if (p && p.best) toast(copyCodeText(p.best.code) ? '📋 已复制最优解代码' : '复制没成功，可以手动选中代码复制');
+    const p = curP(), m = b.closest('.mini') ? miniOf(p, b) : p, x = m && m.best;
+    if (x) toast(copyCodeText(x.code) ? '📋 已复制最优解代码' : '复制没成功，可以手动选中代码复制');
   });
 }
 /* ---------- 📝 解题总结：""")

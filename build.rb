@@ -683,6 +683,19 @@ data.each do |p|
   best_n += 1
 end
 puts "best solutions: #{best_n}"
+# v146 🏆 on the ⭐ variant cards: tiyi/cbest/<id>.json {id, cards: {lv: …}} (tiyi/make_cbest_batches.py, verify_cbest.py)
+cbest_n = 0
+data.each do |p|
+  f = "tiyi/cbest/#{p['id']}.json"
+  next unless %w[nc carl ext].include?(p["src"]) && File.exist?(f)
+  (JSON.parse(File.read(f, encoding: "utf-8"))["cards"] || {}).each do |lv, b|
+    m = lv.start_with?("u") ? (p["up"] || [])[lv[1..].to_i] : (p["vary"] || [])[lv[1..].to_i]
+    next unless m.is_a?(Hash)
+    m["best"] = b.reject { |k, _| %w[gen nocheck].include?(k) }
+    cbest_n += 1
+  end
+end
+puts "best solutions on cards: #{cbest_n}"
 # 🏢 大厂真题 problems go into their own files, zt/zt-<batch>.js — each one gzip + base64 string pushed onto window.NC_PARTS;
 # the page loads them with <script src> before its own script and puts them into DATA in this order (`zo`)
 # 📦 patch_lazy.py: each problem's details are packed on their own (raw DEFLATE with the shared dictionary zdict.bin, made once

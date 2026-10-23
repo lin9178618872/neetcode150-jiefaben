@@ -1,0 +1,682 @@
+=== 卡 ext-longest-path-with-different-adjacent-characters:v5
+原题：2246. Longest Path With Different Adjacent Characters（相邻字符不同的最长路径）
+卡：🏢 大厂面试追问 3「允许 k 对相同的最长路」
+原题 路上相邻两个点的字母必须都不一样，字母一样的孩子要跳过 → 改成 路上最多允许 `k` 对相邻的点字母一样，字母一样的孩子也能走，只是要花掉 1 对
+面试官问：如果不是相邻字母一对也不许一样，而是允许路上最多有 k 对相邻字母一样，每个人只记两条最长的腿还够吗？怎么改？
+题目：一棵以 0 号为根的树，`parent` 里第 i 个数是 i 号的爸爸（根的爸爸写 -1），`s` 里第 i 个字母是 i 号点上的字母，再给一个整数 `k`（`k` 大于等于 0）。找一条路（路上的点互不重复，可以先往上走再往下走），路上相邻两个点字母一样的对数不超过 `k`。交出这样的路最多有几个点。
+大白话：路上相邻字母一样的对数最多允许 `k` 对，找最长的路。
+要用的写法：class Solution 里的方法 longestPath(parent, s, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"parent": [-1, 0, 1, 2, 3], "s": "aabba", "k": 1}, "out": 4}, {"in": {"parent": [-1, 0, 0], "s": "aab", "k": 1}, "out": 3}, {"in": {"parent": [-1, 0, 0, 1, 1, 2], "s": "abacbe", "k": 0}, "out": 3}, {"in": {"parent": [-1], "s": "a", "k": 2}, "out": 1}, {"in": {"parent": [-1, 0, 0, 0, 1, 1, 2, 2], "s": "aaaaaaaa", "k": 2}, "out": 3}]
+这张卡现在的答案（时间 O(n * k) · 空间 O(n * k)）：
+```python
+class Solution:
+    def longestPath(self, parent: List[int], s: str, k: int) -> int:
+        n = len(parent)
+        children = []
+        for i in range(n):
+            children.append([])
+        for i in range(1, n):
+            children[parent[i]].append(i)
+
+        order = [0]
+        index = 0
+        while index < len(order):
+            node = order[index]
+            index += 1
+            for child in children[node]:
+                order.append(child)
+
+        down = [[1] * (k + 1) for _ in range(n)]
+        best = 1
+        for node in reversed(order):
+            top = [0] * (k + 1)
+            for child in children[node]:
+                cost = 0
+                if s[child] == s[node]:
+                    cost = 1
+                reach = [0] * (k + 1)
+                for spent in range(cost, k + 1):
+                    reach[spent] = down[child][spent - cost]
+                for spent in range(k + 1):
+                    best = max(best, 1 + top[k - spent] + reach[spent])
+                for spent in range(k + 1):
+                    top[spent] = max(top[spent], reach[spent])
+            for spent in range(k + 1):
+                down[node][spent] = 1 + top[spent]
+        return best
+```
+
+=== 卡 ext-longest-path-with-different-adjacent-characters:v1
+原题：2246. Longest Path With Different Adjacent Characters（相邻字符不同的最长路径）
+卡：🔀 变式 2「分数最高的路」
+原题 每个点算 1 个，交出最长的路有几个点 → 改成 每个点有自己的分数 `points`，交出路上分数加起来最高是多少
+题目：一棵树有 `n` 个点，0 号是根，`parent[i]` 是 i 号的爸爸（根的写 -1），`s` 里第 i 个字母是 i 号的字母，`points` 里第 i 个数是 i 号的分数（都是正数）。找一条路，路上相邻两个点的字母都不一样，让路上的分数加起来最大，交出这个最大的分数。一个点自己也算一条路。
+大白话：每个点有自己的分数，找相邻字母不同、分数加起来最高的路。
+要用的写法：class Solution 里的方法 bestPathScore(parent, s, points)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"parent": [-1, 0, 0, 1], "s": "abac", "points": [2, 1, 5, 4]}, "out": 7}, {"in": {"parent": [-1], "s": "a", "points": [7]}, "out": 7}, {"in": {"parent": [-1, 0, 0, 1, 1, 2], "s": "abacbe", "points": [1, 2, 3, 4, 5, 6]}, "out": 9}, {"in": {"parent": [-1, 0, 0, 0], "s": "abcd", "points": [1, 10, 20, 30]}, "out": 51}, {"in": {"parent": [-1, 0, 1], "s": "aba", "points": [3, 3, 3]}, "out": 9}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def bestPathScore(self, parent: List[int], s: str, points: List[int]) -> int:
+        n = len(parent)
+        children = []
+        for i in range(n):
+            children.append([])
+        for i in range(1, n):
+            children[parent[i]].append(i)
+
+
+        order = [0]
+        index = 0
+        while index < len(order):
+            node = order[index]
+            index += 1
+            for child in children[node]:
+                order.append(child)
+
+
+        down = [1] * n
+        best = 0
+
+        for node in reversed(order):
+            first = 0
+            second = 0
+            for child in children[node]:
+                if s[child] == s[node]:
+                    continue
+                length = down[child]
+                if length > first:
+                    second = first
+                    first = length
+                elif length > second:
+                    second = length
+            down[node] = first + points[node]
+            best = max(best, first + second + points[node])
+        return best
+```
+
+=== 卡 ext-longest-path-with-different-adjacent-characters:u0
+原题：2246. Longest Path With Different Adjacent Characters（相邻字符不同的最长路径）
+卡：⬆️ 升级追问 1「有负分的最高分路」
+原题 每个点算 1 个，相邻字母不同，只交出最长的路有几个点 → 改成 每个点有分数 `points`（可以是负数），交出路上分数加起来最高的是多少，分数一样高就选点最少的那条，并交出它有几个点
+面试官问：如果每个点的分数可能是负数，分数一样高的路要选点最少的那条，还要说出它有几个点，你怎么改？
+题目：一棵树有 `n` 个点，0 号是根，`parent[i]` 是 i 号的爸爸（根的写 -1），`s` 里第 i 个字母是 i 号的字母，`points` 里第 i 个数是 i 号的分数（可以是负数，也可以是 0）。找一条路（至少有一个点），路上相邻两个点的字母都不一样，让路上的分数加起来最大；分数一样大的路，选点最少的那条。交出两个数：[最大的分数, 这条路有几个点]。
+大白话：在树上找相邻字母不同的路，让分数加起来最高（分数一样选点少的）。
+要用的写法：class Solution 里的方法 bestPathScore(parent, s, points)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"parent": [-1, 0, 0, 1], "s": "abca", "points": [4, -1, 3, 6]}, "out": [12, 4]}, {"in": {"parent": [-1, 0, 0], "s": "abc", "points": [0, 3, -3]}, "out": [3, 1]}, {"in": {"parent": [-1, 0, 0, 1, 1, 2], "s": "abacbe", "points": [-5, -2, -4, -1, -9, -3]}, "out": [-1, 1]}, {"in": {"parent": [-1, 0, 0, 0], "s": "aabc", "points": [2, 6, -1, -4]}, "out": [6, 1]}, {"in": {"parent": [-1], "s": "a", "points": [-7]}, "out": [-7, 1]}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def bestPathScore(self, parent: List[int], s: str, points: List[int]) -> List[int]:
+        n = len(parent)
+        children = []
+        for i in range(n):
+            children.append([])
+        for i in range(1, n):
+            children[parent[i]].append(i)
+
+
+        order = [0]
+        index = 0
+        while index < len(order):
+            node = order[index]
+            index += 1
+            for child in children[node]:
+                order.append(child)
+
+
+        down = [(0, 0)] * n
+        best = (points[0], -1)
+
+        for node in reversed(order):
+            first = (0, 0)
+            second = (0, 0)
+            for child in children[node]:
+                if s[child] == s[node]:
+                    continue
+                length = down[child]
+                if length > first:
+                    second = first
+                    first = length
+                elif length > second:
+                    second = length
+            down[node] = (first[0] + points[node], first[1] - 1)
+            whole = (first[0] + second[0] + points[node], first[1] + second[1] - 1)
+            best = max(best, whole)
+        return [best[0], -best[1]]
+```
+
+=== 卡 ext-k-th-largest-perfect-subtree-size-in-binary-tree:v2
+原题：3319. K-th Largest Perfect Subtree Size in Binary Tree（第 K 大的完美二叉子树的大小）
+卡：🏢 大厂面试追问「只留 k 个的小堆」
+原题 把所有完美子树的大小都记进 `sizes`，最后排好序拿第 `k` 个 → 改成 内存只够放 `k` 个数：`sizes` 里最多留 `k` 个最大的，用小根堆（最小的总在最前面）
+面试官问：如果完美子树特别多，内存只放得下 k 个数，不能全部记下来再排序，你怎么办？
+题目：给你二叉树的树根 `root` 和 `k`。完美子树是每层都长满的子树。把所有完美子树按大小（点的个数）从大到小排，交出第 `k` 个的大小，不到 `k` 棵就交出 -1。这次内存很小：任何时候最多只能记 `k` 个大小。
+大白话：找第 `k` 大的完美子树，只能记 `k` 个大小。
+要用的写法：class Solution 里的方法 kthLargestPerfectSubtree(root, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"root": [5, 3, 6, 5, 2, 5, 7, 1, 8, null, null, 6, 8], "k": 2}, "out": 3}, {"in": {"root": [1, 2, 3, 4, 5, 6, 7], "k": 1}, "out": 7}, {"in": {"root": [1, 2, 3, null, 4], "k": 3}, "out": -1}, {"in": {"root": [1, 2, 3, 4, 5, 6, 7], "k": 5}, "out": 1}, {"in": {"root": [1], "k": 1}, "out": 1}]
+这张卡现在的答案（时间 O(n log k) · 空间 O(k + h)）：
+```python
+import sys
+import heapq
+
+class Solution:
+    def kthLargestPerfectSubtree(self, root: Optional[TreeNode], k: int) -> int:
+        sys.setrecursionlimit(10000)
+        sizes = []
+
+
+        def perfect_size(node):
+            if node is None:
+                return 0
+            left = perfect_size(node.left)
+            right = perfect_size(node.right)
+            if left == -1 or right == -1 or left != right:
+                return -1
+            size = left + right + 1
+            heapq.heappush(sizes, size)
+            if len(sizes) > k:
+                heapq.heappop(sizes)
+            return size
+
+        perfect_size(root)
+        if k > len(sizes):
+            return -1
+        return sizes[0]
+```
+
+=== 卡 ext-k-th-largest-perfect-subtree-size-in-binary-tree:v6
+原题：3319. K-th Largest Perfect Subtree Size in Binary Tree（第 K 大的完美二叉子树的大小）
+卡：🧭 方向练习 1「第 k 大的子树和」
+原题 记下的是每棵完美子树有几个点，取第 `k` 大的大小 → 改成 记下的是每个点的子树和（这个点加上它下面所有点的数），取第 `k` 大的和
+面试官问：如果问的不是完美子树的大小，而是每个点的子树和的第 k 大，要改哪里？
+题目：给你一棵二叉树的树根 `root`，树里每个点上的数都是正整数，再给一个整数 `k`。每个点都有一个「子树和」：这个点加上它下面所有点的数加起来。把所有点的子树和从大到小排好（一样大的每个都算），交出第 `k` 个；不到 `k` 个就交出 -1。
+大白话：每个点算子树和，把所有子树和从大到小排，交出第 `k` 个。
+要用的写法：class Solution 里的方法 kthLargestSubtreeSum(root, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"root": [5, 3, 4, 2, 1, null, 6], "k": 2}, "out": 10}, {"in": {"root": [5, 3, 4, 2, 1, null, 6], "k": 4}, "out": 6}, {"in": {"root": [5, 3, 4, 2, 1, null, 6], "k": 7}, "out": -1}, {"in": {"root": [9], "k": 1}, "out": 9}]
+这张卡现在的答案（时间 O(n log n) · 空间 O(n)）：
+```python
+import sys
+
+class Solution:
+    def kthLargestSubtreeSum(self, root: Optional[TreeNode], k: int) -> int:
+        sys.setrecursionlimit(10000)
+        sizes = []
+
+
+        def subtree_sum(node):
+            if node is None:
+                return 0
+            left = subtree_sum(node.left)
+            right = subtree_sum(node.right)
+            size = left + right + node.val
+            sizes.append(size)
+            return size
+
+        subtree_sum(root)
+        sizes.sort(reverse=True)
+        if k > len(sizes):
+            return -1
+        return sizes[k - 1]
+```
+
+=== 卡 ext-check-balanced-string:v2
+原题：3340. Check Balanced String（检查平衡字符串）
+卡：🏢 大厂面试追问「最长的平衡一段」
+原题 判断整串数字是不是平衡的 → 改成 找出最长的连续一段（子串），在这一段里偶数位置和奇数位置上的数字和相等，交出它有多长
+面试官问：如果不看整串，而是要你找出最长的一段连续的平衡子串，有多长？
+题目：给你一串数字 `num`。从里面取连在一起的一段，在这一段里重新从 0 数位置：偶数位置上的数字之和等于奇数位置上的数字之和，这段就是平衡的。交出最长的平衡段有多长，一段也没有就交出 0。
+大白话：找最长的连着的一段，这一段里双数位置的和等于单数位置的和。
+要用的写法：class Solution 里的方法 longestBalanced(num)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"num": "9121"}, "out": 3}, {"in": {"num": "1234"}, "out": 0}, {"in": {"num": "24123"}, "out": 5}, {"in": {"num": "0"}, "out": 1}, {"in": {"num": "3112"}, "out": 2}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def longestBalanced(self, num: str) -> int:
+        even_sum = 0
+        odd_sum = 0
+        first = {0: -1}
+        best = 0
+        for i in range(len(num)):
+            digit = int(num[i])
+            if i % 2 == 0:
+                even_sum += digit
+            else:
+                odd_sum += digit
+            diff = even_sum - odd_sum
+            if diff in first:
+                best = max(best, i - first[diff])
+            else:
+                first[diff] = i
+        return best
+```
+
+=== 卡 ext-check-balanced-string:v5
+原题：3340. Check Balanced String（检查平衡字符串）
+卡：🏢 大厂面试追问 3「数一数平衡的段」
+原题 只看整串是不是平衡的，交出 True 或 False → 改成 数一数有多少段连续的数字（子串）是平衡的，每一段都从它自己的第 0 位重新数位置
+面试官问：如果不是问整串，而是要数有多少段连续的数字是平衡的（每段都从自己的第 0 位重新数位置），怎么做到不用一段一段去检查？
+题目：给你一串数字 `num`。数一数有多少段连续的数字（子串）是平衡的：这一段里从它自己的第一个数字开始数位置（0, 1, 2…），偶数位置上的数字和等于奇数位置上的数字和。位置不同的段分开算，哪怕长得一样。交出段数。
+大白话：数一数有多少段连着的数字是平衡的。
+要用的写法：class Solution 里的方法 countBalanced(num)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"num": "2112"}, "out": 2}, {"in": {"num": "0000"}, "out": 10}, {"in": {"num": "1234"}, "out": 0}, {"in": {"num": "3003"}, "out": 4}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def countBalanced(self, num: str) -> int:
+        even_sum = 0
+        odd_sum = 0
+        seen = {0: 1}
+        answer = 0
+        for i in range(len(num)):
+            digit = int(num[i])
+            if i % 2 == 0:
+                even_sum += digit
+            else:
+                odd_sum += digit
+            gap = even_sum - odd_sum
+            answer += seen.get(gap, 0)
+            seen[gap] = seen.get(gap, 0) + 1
+        return answer
+```
+
+=== 卡 ext-most-frequent-subtree-sum:v3
+原题：508. Most Frequent Subtree Sum（出现次数最多的子树元素和）
+卡：🏢 大厂面试追问 2「和是目标的子树数」
+原题 找出出现次数最多的子树和，一样多就都交出 → 改成 给一个目标数 `target`，数一数有几棵子树的和正好等于它
+面试官问：如果不问哪个和出现得最多，而是给你一个目标数，问有几棵子树的和正好是它呢？
+题目：给你一棵二叉树 `root` 和一个数 `target`。树上每个点都有一个「子树和」：以它为头的这一家人（它自己和所有后代）的数加起来。数一数，有几个点的子树和正好等于 `target`，交出这个个数。
+大白话：数一数，有几个点的子树和（它和它下面所有点的数加起来）正好等于 `target`。
+要用的写法：class Solution 里的方法 countSubtreesWithSum(root, target)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"root": [5, 2, -5], "target": 2}, "out": 2}, {"in": {"root": [1, 2, 3], "target": 7}, "out": 0}, {"in": {"root": [0, 0, 0], "target": 0}, "out": 3}, {"in": {"root": [3, -3, null, 3], "target": 3}, "out": 2}, {"in": {"root": [1], "target": 1}, "out": 1}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def countSubtreesWithSum(self, root: TreeNode | None, target: int) -> int:
+        count = {}
+
+        def subtree_sum(node):
+            if node is None:
+                return 0
+            total = node.val + subtree_sum(node.left) + subtree_sum(node.right)
+            count[total] = count.get(total, 0) + 1
+            return total
+
+        subtree_sum(root)
+        return count.get(target, 0)
+```
+
+=== 卡 ext-most-frequent-subtree-sum:v6
+原题：508. Most Frequent Subtree Sum（出现次数最多的子树元素和）
+卡：🧭 方向练习 1「走到叶子的路径数」
+原题 数的是每棵子树的和，看哪种和出现得最多 → 改成 不看整棵子树了，改成从任何一个点往下走、一直走到叶子（没有孩子的点）的路径，数有几条路径上的数之和正好等于 `target`
+面试官问：如果不数每棵子树的和，而是数从任何一个点往下走到叶子的路径中，有几条的和正好是 target，怎么做到不用一个点一个点地重新走？
+题目：给你一棵二叉树的根 `root` 和一个整数 `target`。一条路径是：从任何一个点出发，每次只能往下走到它的左孩子或右孩子，一直走到一个叶子（没有孩子的点）为止，只有一个点也算（那个点本身是叶子）。数一数有几条路径，路径上所有点的数之和正好等于 `target`。数可以是负数。交出路径条数。
+大白话：数一数有几条从某个点往下走到叶子的路，数字之和正好是 `target`。
+要用的写法：class Solution 里的方法 pathsToLeaf(root, target)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"root": [1, 2, 2, 1, null, null, 1], "target": 3}, "out": 2}, {"in": {"root": [0, 0, 0], "target": 0}, "out": 4}, {"in": {"root": [7], "target": 7}, "out": 1}, {"in": {"root": [5, 4, 8, 11, null, 13, 4, 7, 2, null, null, 5, 1], "target": 22}, "out": 3}, {"in": {"root": [1, -2, 3, 1, 3, -2, null, -1], "target": -1}, "out": 2}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def pathsToLeaf(self, root: TreeNode | None, target: int) -> int:
+        count = {}
+        count[0] = 1
+
+        def down_paths(node, total):
+            if node is None:
+                return 0
+            total = total + node.val
+            if node.left is None and node.right is None:
+                return count.get(total - target, 0)
+            count[total] = count.get(total, 0) + 1
+            found = down_paths(node.left, total) + down_paths(node.right, total)
+            count[total] -= 1
+            return found
+
+        return down_paths(root, 0)
+```
+
+=== 卡 ext-most-frequent-subtree-sum:u0
+原题：508. Most Frequent Subtree Sum（出现次数最多的子树元素和）
+卡：⬆️ 升级追问 1「把路径一条条交出来」
+原题 数每棵子树的和各出现几次，交出出现次数最多的和 → 改成 从任何一个点往下走到叶子、数之和正好是 `target` 的路径，不只数条数，要把每条路径上的数都交出来，按字典序排好
+面试官问：刚才只是数一数有几条路径。如果要把这些路径一条一条交出来，每条路径上的数都列出来，你怎么改？
+题目：给你一棵二叉树的根 `root`（点上的数可以是负数）和整数 `target`。一条路径是：从任何一个点出发，每次只能往下走到左孩子或右孩子，一直走到叶子（没有孩子的点）为止，只有一个点也算（它自己就是叶子）。把所有路径上的数之和正好等于 `target` 的路径找出来，每条交出它经过的所有数（从上到下）。所有路径按字典序从小到大排好，一模一样的路径出现几次就交出几次；一条都没有就交出 []。
+大白话：从任何点往下走到叶子，把数之和正好是目标的路径一条条交出来。
+要用的写法：class Solution 里的方法 pathsToLeaf(root, target)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"root": [1, -1, 1, null, 1], "target": 1}, "out": [[1], [1], [1, -1, 1]]}, {"in": {"root": [5, 4, 8, 11, null, 13, 4, 7, 2, null, null, 5, 1], "target": 22}, "out": [[4, 11, 7], [5, 4, 11, 2], [5, 8, 4, 5]]}, {"in": {"root": [5, 4, 8, 11, null, 13, 4, 7, 2, null, null, 5, 1], "target": 18}, "out": [[5, 8, 4, 1], [11, 7]]}, {"in": {"root": [2, 1, 1], "target": 3}, "out": [[2, 1], [2, 1]]}, {"in": {"root": [3, 2], "target": 9}, "out": []}]
+这张卡现在的答案（时间 O(n + k * h * log k) · 空间 O(n)）：
+```python
+class Solution:
+    def pathsToLeaf(self, root: TreeNode | None, target: int) -> list[list[int]]:
+        count = {}
+        count[0] = 1
+        answer = []
+        path = []
+        sums = [0]
+
+        def down_paths(node):
+            if node is None:
+                return
+            path.append(node.val)
+            sums.append(sums[-1] + node.val)
+            total = sums[-1]
+            if node.left is None and node.right is None:
+                if count.get(total - target, 0) > 0:
+                    for i in range(len(path)):
+                        if sums[i] == total - target:
+                            answer.append(path[i:])
+            else:
+                count[total] = count.get(total, 0) + 1
+                down_paths(node.left)
+                down_paths(node.right)
+                count[total] -= 1
+            path.pop()
+            sums.pop()
+
+        down_paths(root)
+        answer.sort()
+        return answer
+```
+
+=== 卡 ext-binary-tree-zigzag-level-order-traversal:v6
+原题：103. Binary Tree Zigzag Level Order Traversal（二叉树的锯齿形层序遍历）
+卡：🧭 方向练习 1「锯齿读到的最后一个」
+原题 每一层读出来的数都要交出来，一层一小排 → 改成 每一层只交出按锯齿方向读下来时最后读到的那个数，一层一个
+面试官问：如果每一层不用全部交出，只交出按锯齿方向读下来的最后一个数，你怎么做？
+题目：给你一棵二叉树的根 `root`，一层一层地读：第一层从左往右读，第二层从右往左读，之后来回交替。每一层只交出按这个方向读下来时最后读到的那个数，一层一个，从上到下排成一排。空树交出 []。
+大白话：每一层只交出按之字形方向读下来时最后读到的那个数。
+要用的写法：class Solution 里的方法 zigzagLastRead(root)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"root": [3, 9, 20, null, null, 15, 7]}, "out": [3, 9, 7]}, {"in": {"root": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}, "out": [1, 2, 7, 8]}, {"in": {"root": []}, "out": []}, {"in": {"root": [1, 2, null, 3, null, 4]}, "out": [1, 2, 3, 4]}, {"in": {"root": [1, 2, 3, 4, 5, 6, 7]}, "out": [1, 2, 7]}]
+这张卡现在的答案（时间 O(n) · 空间 O(w)）：
+```python
+from collections import deque
+
+
+
+
+
+
+class Solution:
+    def zigzagLastRead(self, root: TreeNode | None) -> list[int]:
+        if root is None:
+            return []
+        result = []
+        queue = deque([root])
+        left_to_right = True
+        while queue:
+            level = []
+            count = len(queue)
+            for i in range(count):
+                node = queue.popleft()
+                level.append(node.val)
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+            if left_to_right:
+                result.append(level[-1])
+            else:
+                result.append(level[0])
+            left_to_right = not left_to_right
+        return result
+```
+
+=== 卡 ext-binary-tree-zigzag-level-order-traversal:v8
+原题：103. Binary Tree Zigzag Level Order Traversal（二叉树的锯齿形层序遍历）
+卡：🧭 方向练习 3「锯齿读出来的数按列归堆」
+原题 读出来的数按层放成一小排，一层一排 → 改成 仍然按层、来回交替方向读，但读出来的数按「第几列」归堆：同一列的数放在一起，列号小的堆在前面
+面试官问：如果不按层交出，而是按列归堆：同一列的数放一起，列内按锯齿方向读到的先后排，你怎么做？
+题目：给你一棵二叉树的根 `root`。读数的顺序：一层一层读，第一层从左往右，第二层从右往左，之后来回交替。每个点还有一个列号：树根是第 0 列，往左孩子走列号减 1，往右孩子走列号加 1。把读出来的数按列号归堆，每一堆里的数按读到的先后排。交出所有堆，列号小的堆在前面。空树交出 []。
+大白话：按层来回读出数，再把读到的数按列号归堆交出。
+要用的写法：class Solution 里的方法 zigzagColumns(root)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"root": [3, 9, 20, null, null, 15, 7]}, "out": [[9], [3, 15], [20], [7]]}, {"in": {"root": [1, 2, 3, null, 4, 5, null, 6, null, 7]}, "out": [[2, 7, 6], [1, 4, 5], [3]]}, {"in": {"root": []}, "out": []}, {"in": {"root": [1]}, "out": [[1]]}, {"in": {"root": [1, 2, 3, 4, 5, 6, 7]}, "out": [[4], [2], [1, 5, 6], [3], [7]]}]
+这张卡现在的答案（时间 O(n log n) · 空间 O(n)）：
+```python
+from collections import deque
+
+
+
+
+
+
+class Solution:
+    def zigzagColumns(self, root: TreeNode | None) -> list[list[int]]:
+        if root is None:
+            return []
+        columns = {}
+        queue = deque([(root, 0)])
+        left_to_right = True
+        while queue:
+            level = []
+            count = len(queue)
+            for i in range(count):
+                node, col = queue.popleft()
+                level.append((col, node.val))
+                if node.left:
+                    queue.append((node.left, col - 1))
+                if node.right:
+                    queue.append((node.right, col + 1))
+            if not left_to_right:
+                level.reverse()
+            for col, val in level:
+                if col not in columns:
+                    columns[col] = []
+                columns[col].append(val)
+            left_to_right = not left_to_right
+        result = []
+        for col in sorted(columns):
+            result.append(columns[col])
+        return result
+```
+
+=== 卡 ext-binary-tree-zigzag-level-order-traversal:u0
+原题：103. Binary Tree Zigzag Level Order Traversal（二叉树的锯齿形层序遍历）
+卡：⬆️ 升级追问 1「每层最后读到的k个数」
+原题 每一层读出来的所有数都交出来，一层一小排 → 改成 每一层只交出按锯齿方向读下来时最后读到的 `k` 个数，按读到的先后排好，不够 `k` 个就全交
+面试官问：刚才每层只要最后读到的一个数。如果每层要最后读到的 k 个数，按读到的先后排好，不够 k 个就全交，你怎么改？
+题目：给你一棵二叉树的根 `root` 和整数 `k`。一层一层地读：第一层从左往右读，第二层从右往左读，之后来回交替。每一层只交出按这个方向读下来时最后读到的 `k` 个数，按读到的先后顺序排成一小排；这一层不够 `k` 个就全交。一层一小排，从上到下交出。空树交出 []。
+大白话：每一层只交出按锯齿方向读下来最后读到的 k 个数。
+要用的写法：class Solution 里的方法 zigzagLastK(root, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"root": [1, 2, 3, 4, 5, 6, 7, 8, 9], "k": 2}, "out": [[1], [3, 2], [6, 7], [9, 8]]}, {"in": {"root": [1, 2, 3, 4, 5, 6, 7, 8, 9], "k": 3}, "out": [[1], [3, 2], [5, 6, 7], [9, 8]]}, {"in": {"root": [1, 2, 3, 4, 5, 6, 7, 8, 9], "k": 1}, "out": [[1], [2], [7], [8]]}, {"in": {"root": [3, 9, 20, null, null, 15, 7], "k": 5}, "out": [[3], [20, 9], [15, 7]]}, {"in": {"root": [], "k": 2}, "out": []}]
+这张卡现在的答案（时间 O(n) · 空间 O(w)）：
+```python
+from collections import deque
+
+
+
+
+
+
+class Solution:
+    def zigzagLastK(self, root: TreeNode | None, k: int) -> list[list[int]]:
+        if root is None:
+            return []
+        result = []
+        queue = deque([root])
+        left_to_right = True
+        while queue:
+            level = []
+            count = len(queue)
+            for i in range(count):
+                node = queue.popleft()
+                level.append(node.val)
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+            if not left_to_right:
+                level.reverse()
+            result.append(level[-k:])
+            left_to_right = not left_to_right
+        return result
+```
+
+=== 卡 ext-binary-tree-zigzag-level-order-traversal:u1
+原题：103. Binary Tree Zigzag Level Order Traversal（二叉树的锯齿形层序遍历）
+卡：⬆️ 升级追问 2「边读边报最大列」
+原题 每一层读出来的数放成一小排，一层一排，读完整棵树才交出 → 改成 数一个一个流进来：每读到一个数，就马上说出到现在为止数之和最大的那一列的列号（一样大取列号小的）
+面试官问：如果数是一个一个流进来的，每读到一个数就要马上说出此刻列和最大的列号，不能等全部读完，你怎么改？
+题目：给你一棵二叉树的根 `root`，树上的数都是正整数。读数的顺序：一层一层读，第一层从左往右，第二层从右往左，之后来回交替。每个点还有一个列号：树根是第 0 列，往左孩子走列号减 1，往右孩子走列号加 1。每读到一个数，就把它加进自己那一列的和里，然后记下此刻列和最大的那一列的列号（一样大就取列号小的）。按读的顺序交出每次记下的列号，一个点一个。空树交出 []。
+大白话：数一个个流进来，每读到一个数就说出此刻列和最大的列号。
+要用的写法：class Solution 里的方法 zigzagBestColumn(root)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"root": [1, 2, 3, 4, 5, 6, 7]}, "out": [0, 1, 1, -2, 0, 0, 0]}, {"in": {"root": [3, 9, 20, null, null, 15, 7]}, "out": [0, 1, 1, 1, 1]}, {"in": {"root": [1, 2, 2]}, "out": [0, 1, -1]}, {"in": {"root": [4]}, "out": [0]}, {"in": {"root": []}, "out": []}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+from collections import deque
+
+
+
+
+
+
+class Solution:
+    def zigzagBestColumn(self, root: TreeNode | None) -> list[int]:
+        if root is None:
+            return []
+        sums = {0: 0}
+        best_col = 0
+        result = []
+        queue = deque([(root, 0)])
+        left_to_right = True
+        while queue:
+            level = []
+            count = len(queue)
+            for i in range(count):
+                node, col = queue.popleft()
+                level.append((col, node.val))
+                if node.left:
+                    queue.append((node.left, col - 1))
+                if node.right:
+                    queue.append((node.right, col + 1))
+            if not left_to_right:
+                level.reverse()
+            for col, val in level:
+                sums[col] = sums.get(col, 0) + val
+                if sums[col] > sums[best_col] or (sums[col] == sums[best_col] and col < best_col):
+                    best_col = col
+                result.append(best_col)
+            left_to_right = not left_to_right
+        return result
+```
+
+=== 卡 ext-binary-tree-level-order-traversal-ii:v5
+原题：107. Binary Tree Level Order Traversal II（二叉树的层序遍历 II）
+卡：🏢 大厂面试追问 3「一轮轮摘叶子」
+原题 按离树根的层数分组，最底下一层先交出 → 改成 按高度分组：像剥洋葱一样一轮一轮摘掉当前所有叶子，先摘下来的先交出
+面试官问：如果不按离树根的层数分组，而是像剥洋葱一样一轮一轮摘掉所有叶子，每一轮摘下来的是哪些点？
+题目：给你一棵二叉树 `root`，像剥洋葱一样一轮一轮摘叶子：每一轮把当前所有的叶子（没有孩子的点）一起摘下来，摘完以后新出现的叶子留给下一轮，直到树摘光。交出每一轮摘下来的数，一轮一组，每组里按从上到下、同一层从左到右的顺序排。
+大白话：一轮一轮摘叶子（没有孩子的点），交出每轮摘下来的数。
+要用的写法：class Solution 里的方法 findLeavesByHeight(root)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"root": [1, 2, 3, 4, 5]}, "out": [[3, 4, 5], [2], [1]]}, {"in": {"root": [1, 2, 3, 4, 5, null, 6, 7]}, "out": [[5, 6, 7], [3, 4], [2], [1]]}, {"in": {"root": [1]}, "out": [[1]]}, {"in": {"root": []}, "out": []}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+
+
+
+
+
+
+from collections import deque
+
+class Solution:
+    def findLeavesByHeight(self, root: TreeNode | None) -> list[list[int]]:
+        if root is None:
+            return []
+        levels = []
+        order = []
+        queue = deque([root])
+        while queue:
+            node = queue.popleft()
+            order.append(node)
+            if node.left:
+                queue.append(node.left)
+            if node.right:
+                queue.append(node.right)
+        height = {}
+        for node in reversed(order):
+            h = 1 + max(height.get(node.left, 0), height.get(node.right, 0))
+            height[node] = h
+            if h > len(levels):
+                levels.append([])
+            levels[h - 1].append(node.val)
+        for level in levels:
+            level.reverse()
+        return levels
+```
+
+=== 卡 ext-binary-tree-level-order-traversal-ii:v0
+原题：107. Binary Tree Level Order Traversal II（二叉树的层序遍历 II）
+卡：🔀 变式 1「从下往上、从右往左」
+原题 每一层从左往右读（最底下一层先交） → 改成 每一层改成从右往左读（还是最底下一层先交）
+题目：给你一棵二叉树 `root`（每个点最多两个孩子）。一层一层读出树上的数，但每一层都从右往左读。最底下一层先交，树根那层放最后，一层一排；空树交出 `[]`。
+大白话：每一层从右往左读，最底下一层先交，树根那层放最后。
+要用的写法：class Solution 里的方法 bottomUpRightToLeft(root)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"root": [1, 2, 3, 4, 5, null, 6]}, "out": [[6, 5, 4], [3, 2], [1]]}, {"in": {"root": [3, 9, 20, null, null, 15, 7]}, "out": [[7, 15], [20, 9], [3]]}, {"in": {"root": [1, 2, null, 3]}, "out": [[3], [2], [1]]}, {"in": {"root": [1]}, "out": [[1]]}, {"in": {"root": []}, "out": []}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+
+
+
+
+
+
+from collections import deque
+
+class Solution:
+    def bottomUpRightToLeft(self, root: TreeNode | None) -> list[list[int]]:
+        if root is None:
+            return []
+        levels = []
+        queue = deque([root])
+        while queue:
+            level = []
+            size = len(queue)
+            for _ in range(size):
+                node = queue.popleft()
+                level.append(node.val)
+                if node.right:
+                    queue.append(node.right)
+                if node.left:
+                    queue.append(node.left)
+            levels.append(level)
+
+        levels.reverse()
+        return levels
+```
+
+=== 卡 ext-binary-tree-level-order-traversal-ii:u0
+原题：107. Binary Tree Level Order Traversal II（二叉树的层序遍历 II）
+卡：⬆️ 升级追问 1「每层的宽度」
+原题 每一层的数都从左往右列出来，最底下一层先交 → 改成 每一层只交出两个数：最右边的点上的数，和这一层的宽度（最左、最右两个点之间的格子数，中间的空位也算），最底下一层先交
+面试官问：如果每层不只要数，还要知道这一层最左和最右两个点之间有多宽（中间的空位也算），而且最底下一层先交，你怎么改？
+题目：给你一棵二叉树 `root`。把树想成排满的样子：每层的格子数是上一层的两倍，一个点占第 `pos` 个格子（每层从左往右数，第一个格子是 0 号），它的左孩子占 `pos * 2` 号格子，右孩子占 `pos * 2 + 1` 号格子。一层的宽度是这一层最左边的点和最右边的点之间的格子数（包括这两个点，中间的空位也算）。每一层交出 [最右边的点上的数, 这一层的宽度]，最底下一层先交，树根那层放最后。空树交出 []。
+大白话：每层交出最右边点上的数和这层的宽度，最底下一层先交。
+要用的写法：class Solution 里的方法 levelWidthsBottom(root)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"root": [1, 3, 2, 5, 3, null, 9]}, "out": [[9, 4], [2, 2], [1, 1]]}, {"in": {"root": [1, 2, 3, null, 4, 5]}, "out": [[5, 2], [3, 2], [1, 1]]}, {"in": {"root": [1, 2, null, 3, null, 4]}, "out": [[4, 1], [3, 1], [2, 1], [1, 1]]}, {"in": {"root": [7]}, "out": [[7, 1]]}, {"in": {"root": []}, "out": []}]
+这张卡现在的答案（时间 O(n) · 空间 O(w)）：
+```python
+from collections import deque
+
+class Solution:
+    def levelWidthsBottom(self, root: TreeNode | None) -> list[list[int]]:
+        if root is None:
+            return []
+        levels = []
+        queue = deque([(root, 0)])
+        while queue:
+            size = len(queue)
+            right_val = queue[0][0].val
+            right_pos = queue[0][1]
+            for _ in range(size):
+                node, pos = queue.popleft()
+                if node.right:
+                    queue.append((node.right, pos * 2 + 1))
+                if node.left:
+                    queue.append((node.left, pos * 2))
+            levels.append([right_val, right_pos - pos + 1])
+
+        levels.reverse()
+        return levels
+```
+

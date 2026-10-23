@@ -1,0 +1,654 @@
+=== 卡 carl-design-linked-list:v6
+原题：707. Design Linked List（设计链表）
+卡：🧭 方向练习 1「两头都能走的链表」
+原题 单向链表：每次找位置都从头往后数，连在最后面加一节也要走完整条 → 改成 双向链表：两头各有一节假车厢，找位置从近的一头开始走，在最后面加、拆最后一节都不用走
+面试官问：如果链表要像两头都能进出的队伍那样，在最前面、最后面加和拆都很快，找中间的位置也只走一半，要怎么设计？
+题目：原题的链表改成双向：每节多一根 `prev`，两头各放假车厢 `head`、`tail`。多两个操作：`deleteAtTail` 拆最后一节；`lastSteps` 交出上一次操作里手指挪了几步（没找位置是 0）。找第 `index` 节时：`index < self.size - index` 就从头往后挪 `index` 步，否则从 `tail` 往前挪 `size - index` 步。`runOps` 交出每步的结果。
+大白话：做一个两头都能走的链条，在最后加、拆都快，还要说挪了几步。
+要用的写法：class Solution 里的方法 runOps(ops, vals)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"ops": ["addAtTail", "addAtTail", "addAtTail", "get", "lastSteps"], "vals": [[1], [2], [3], [2], []]}, "out": [null, null, null, 3, 1]}, {"in": {"ops": ["addAtTail", "addAtTail", "addAtTail", "addAtTail", "addAtTail", "get", "lastSteps", "get", "lastSteps", "deleteAtTail", "lastSteps", "addAtIndex", "lastSteps", "get"], "vals": [[10], [20], [30], [40], [50], [1], [], [3], [], [], [], [1, 15], [], [2]]}, "out": [null, null, null, null, null, 20, 1, 40, 2, null, 0, null, 1, 20]}, {"in": {"ops": ["deleteAtTail", "get", "addAtIndex", "lastSteps", "addAtHead", "addAtTail", "get", "get", "deleteAtIndex", "deleteAtIndex", "get"], "vals": [[], [0], [3, 7], [], [4], [6], [0], [1], [0], [5], [0]]}, "out": [null, -1, null, 0, null, null, 4, 6, null, null, 6]}, {"in": {"ops": ["addAtTail", "addAtTail", "addAtTail", "addAtTail", "addAtTail", "addAtTail", "addAtTail", "get", "lastSteps", "get", "lastSteps"], "vals": [[1], [2], [3], [4], [5], [6], [7], [3], [], [4], []]}, "out": [null, null, null, null, null, null, null, 4, 3, 5, 3]}]
+这张卡现在的答案（时间 按编号 O(n)，头尾加拆 O(1) · 空间 O(n)）：
+```python
+class MyLinkedList:
+    def __init__(self):
+        self.head = ListNode(0)
+        self.tail = ListNode(0)
+        self.head.next = self.tail
+        self.tail.prev = self.head
+        self.size = 0
+        self.steps = 0
+    def get(self, index: int) -> int:
+        self.steps = 0
+        if index < 0 or index >= self.size:
+            return -1
+        return self.find(index).val
+    def find(self, index: int) -> ListNode:
+        if index < self.size - index:
+            cur = self.head.next
+            for _ in range(index):
+                cur = cur.next
+                self.steps += 1
+        else:
+            cur = self.tail
+            for _ in range(self.size - index):
+                cur = cur.prev
+                self.steps += 1
+        return cur
+    def addAtHead(self, val: int) -> None:
+        self.addAtIndex(0, val)
+    def addAtTail(self, val: int) -> None:
+        self.addAtIndex(self.size, val)
+    def addAtIndex(self, index: int, val: int) -> None:
+        self.steps = 0
+        if index > self.size:
+            return
+        if index < 0:
+            index = 0
+        nxt = self.find(index)
+        node = ListNode(val, nxt)
+        node.prev = nxt.prev
+        nxt.prev.next = node
+        nxt.prev = node
+        self.size += 1
+    def deleteAtIndex(self, index: int) -> None:
+        self.steps = 0
+        if index < 0 or index >= self.size:
+            return
+        self.unlink(self.find(index))
+    def deleteAtTail(self) -> None:
+        self.steps = 0
+        if self.size > 0:
+            self.unlink(self.tail.prev)
+    def unlink(self, node: ListNode) -> None:
+        node.prev.next = node.next
+        node.next.prev = node.prev
+        self.size -= 1
+    def lastSteps(self) -> int:
+        return self.steps
+class Solution:
+    def runOps(self, ops: List[str], vals: List[List[int]]) -> List[Any]:
+        obj = MyLinkedList()
+        res = []
+        for op, v in zip(ops, vals):
+            res.append(getattr(obj, op)(*v))
+        return res
+```
+
+=== 卡 carl-design-linked-list:v7
+原题：707. Design Linked List（设计链表）
+卡：🧭 方向练习 2「查数也很快的链表」
+原题 链表只能按编号找，想知道某个数在不在，要从头一节一节数过去 → 改成 多一本「花名册」字典，记住每个数前面是哪一节：查数、按数拆、找下一节都不用从头走
+面试官问：想让链表按数字查找、按数字拆也不用每次从头数，怎么设计？
+题目：给原题的链表加一条规矩：车厢里的数各不相同，往里加一个已经有的数就什么也不做。再加三个操作，都不许从头走：`contains` 问某个数在不在（交出 True 或 False）；`removeValue` 拆掉装着某个数的那一节（没有就什么也不做）；`nextOf` 交出装着某个数的那一节的下一节里的数，没有就交出 -1。`runOps` 交出每一步的结果。
+大白话：给链条加一本花名册：查数、按数拆、找下一节都不用从头走。
+要用的写法：class Solution 里的方法 runOps(ops, vals)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"ops": ["addAtTail", "addAtTail", "addAtTail", "removeValue", "nextOf"], "vals": [[4], [7], [9], [7], [4]]}, "out": [null, null, null, null, 9]}, {"in": {"ops": ["addAtTail", "addAtTail", "addAtHead", "addAtTail", "contains", "removeValue", "nextOf", "contains", "addAtIndex", "nextOf"], "vals": [[5], [8], [3], [8], [8], [5], [3], [5], [1, 6], [3]]}, "out": [null, null, null, null, true, null, 8, false, null, 6]}, {"in": {"ops": ["addAtTail", "addAtTail", "addAtTail", "removeValue", "nextOf", "removeValue", "nextOf", "get", "removeValue", "contains", "get"], "vals": [[1], [2], [3], [1], [2], [3], [2], [0], [2], [2], [0]]}, "out": [null, null, null, null, 3, null, -1, 2, null, false, -1]}, {"in": {"ops": ["addAtTail", "addAtTail", "addAtTail", "deleteAtIndex", "contains", "nextOf", "addAtHead", "nextOf"], "vals": [[4], [7], [9], [1], [7], [4], [7], [7]]}, "out": [null, null, null, null, false, 9, null, 4]}]
+这张卡现在的答案（时间 按编号 O(n)，contains、removeValue、nextOf 都是 O(1) · 空间 O(n)）：
+```python
+class MyLinkedList:
+    def __init__(self):
+        self.dummy = ListNode(0)
+        self.size = 0
+        self.before = {}
+    def get(self, index: int) -> int:
+        if index < 0 or index >= self.size:
+            return -1
+        cur = self.dummy.next
+        for _ in range(index):
+            cur = cur.next
+        return cur.val
+    def addAtHead(self, val: int) -> None:
+        self.addAtIndex(0, val)
+    def addAtTail(self, val: int) -> None:
+        self.addAtIndex(self.size, val)
+    def addAtIndex(self, index: int, val: int) -> None:
+        if index > self.size or val in self.before:
+            return
+        if index < 0:
+            index = 0
+        prev = self.dummy
+        for _ in range(index):
+            prev = prev.next
+        prev.next = ListNode(val, prev.next)
+        self.before[val] = prev
+        if prev.next.next:
+            self.before[prev.next.next.val] = prev.next
+        self.size += 1
+    def deleteAtIndex(self, index: int) -> None:
+        if index < 0 or index >= self.size:
+            return
+        prev = self.dummy
+        for _ in range(index):
+            prev = prev.next
+        self.unlink(prev)
+    def unlink(self, prev: ListNode) -> None:
+        gone = prev.next
+        prev.next = gone.next
+        if gone.next:
+            self.before[gone.next.val] = prev
+        del self.before[gone.val]
+        self.size -= 1
+    def contains(self, val: int) -> bool:
+        return val in self.before
+    def removeValue(self, val: int) -> None:
+        if val in self.before:
+            self.unlink(self.before[val])
+    def nextOf(self, val: int) -> int:
+        if val not in self.before:
+            return -1
+        after = self.before[val].next.next
+        if after:
+            return after.val
+        return -1
+class Solution:
+    def runOps(self, ops: List[str], vals: List[List[int]]) -> List[Any]:
+        obj = MyLinkedList()
+        res = []
+        for op, v in zip(ops, vals):
+            res.append(getattr(obj, op)(*v))
+        return res
+```
+
+=== 卡 carl-design-linked-list:u1
+原题：707. Design Linked List（设计链表）
+卡：⬆️ 升级追问 2「按数插队的链表」
+原题 链表只能按编号找车厢，想把装着某个数的车厢挪走或插队，都要先从头一节一节数过去 → 改成 车厢里的数各不相同，多一本花名册 `before` 记住每个数前面是哪一节，按数「插到某数后面」和「挪到最前面」都不从头走
+面试官问：查数、拆车厢都不用从头走以后，如果还要按数字把一节车厢挪到最前面，或者插到某个数后面，也不许从头走，怎么做？
+题目：车厢里的数各不相同，往里加已有的数什么也不做。在原题的操作以外再加两个，都不许从头走：`insertAfter` 把装着 `val` 的新车厢插到装着 `x` 的那节后面（`x` 不在，或 `val` 已有，就什么也不做）；`moveToFront` 把装着 `val` 的那节挪到最前面（没有就什么也不做）。`runOps` 交出每步的结果。
+大白话：按数字（不是按位置）把车厢插到某数后面，或挪到最前面。
+要用的写法：class Solution 里的方法 runOps(ops, vals)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"ops": ["addAtTail", "addAtTail", "addAtTail", "moveToFront", "get", "get"], "vals": [[4], [7], [9], [9], [0], [1]]}, "out": [null, null, null, null, 9, 4]}, {"in": {"ops": ["addAtTail", "addAtTail", "addAtTail", "insertAfter", "insertAfter", "insertAfter", "get", "get", "get", "get", "get"], "vals": [[1], [2], [3], [2, 8], [3, 1], [5, 6], [0], [1], [2], [3], [4]]}, "out": [null, null, null, null, null, null, 1, 2, 8, 3, -1]}, {"in": {"ops": ["addAtHead", "addAtHead", "addAtHead", "addAtHead", "moveToFront", "moveToFront", "insertAfter", "moveToFront", "get", "get", "get", "get", "get"], "vals": [[1], [2], [3], [4], [1], [3], [4, 7], [2], [0], [1], [2], [3], [4]]}, "out": [null, null, null, null, null, null, null, null, 2, 3, 1, 4, 7]}, {"in": {"ops": ["addAtTail", "addAtTail", "moveToFront", "moveToFront", "insertAfter", "deleteAtIndex", "get", "get", "get"], "vals": [[5], [6], [5], [8], [6, 5], [0], [0], [1], [2]]}, "out": [null, null, null, null, null, null, 6, -1, -1]}]
+这张卡现在的答案（时间 insertAfter O(1)，moveToFront O(1)，get/按位置增删 O(n) · 空间 O(n)）：
+```python
+class MyLinkedList:
+    def __init__(self):
+        self.dummy = ListNode(0)
+        self.size = 0
+        self.before = {}
+    def get(self, index: int) -> int:
+        if index < 0 or index >= self.size:
+            return -1
+        cur = self.dummy.next
+        for _ in range(index):
+            cur = cur.next
+        return cur.val
+    def addAtHead(self, val: int) -> None:
+        self.addAtIndex(0, val)
+    def addAtTail(self, val: int) -> None:
+        self.addAtIndex(self.size, val)
+    def addAtIndex(self, index: int, val: int) -> None:
+        if index > self.size or val in self.before:
+            return
+        if index < 0:
+            index = 0
+        prev = self.dummy
+        for _ in range(index):
+            prev = prev.next
+        self.link(prev, val)
+    def link(self, prev: ListNode, val: int) -> None:
+        prev.next = ListNode(val, prev.next)
+        self.before[val] = prev
+        if prev.next.next:
+            self.before[prev.next.next.val] = prev.next
+        self.size += 1
+    def deleteAtIndex(self, index: int) -> None:
+        if index < 0 or index >= self.size:
+            return
+        prev = self.dummy
+        for _ in range(index):
+            prev = prev.next
+        self.unlink(prev)
+    def unlink(self, prev: ListNode) -> None:
+        gone = prev.next
+        prev.next = gone.next
+        if gone.next:
+            self.before[gone.next.val] = prev
+        del self.before[gone.val]
+        self.size -= 1
+    def insertAfter(self, x: int, val: int) -> None:
+        if x in self.before and val not in self.before:
+            self.link(self.before[x].next, val)
+    def moveToFront(self, val: int) -> None:
+        if val in self.before:
+            self.unlink(self.before[val])
+            self.link(self.dummy, val)
+class Solution:
+    def runOps(self, ops: List[str], vals: List[List[int]]) -> List[Any]:
+        obj = MyLinkedList()
+        res = []
+        for op, v in zip(ops, vals):
+            res.append(getattr(obj, op)(*v))
+        return res
+```
+
+=== 卡 carl-swap-nodes-in-pairs:v2
+原题：24. Swap Nodes in Pairs（两两交换链表中的节点）
+卡：🏢 大厂面试追问「最多换 k 对」
+原题 从头到尾每两节一组都要交换 → 改成 只交换前 `k` 组，后面的车厢都不动
+面试官问：如果最多只让你换 k 对，换完前 k 对，后面的就不动了呢？
+题目：给你一列火车（链表）的车头 `head` 和一个数 `k`。从车头开始每两节一组（第 1、2 节一组，第 3、4 节一组……），只把前 `k` 组交换位置，后面的车厢都不动；不够 `k` 组时，能换几组就换几组，落单的一节也不动。交出车头。
+大白话：每两节车厢一组交换位置，但最多只换前 `k` 组。
+要用的写法：class Solution 里的方法 swapFirstK(head, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"head": [1, 2, 3, 4, 5, 6], "k": 2}, "out": [2, 1, 4, 3, 5, 6]}, {"in": {"head": [1, 2, 3], "k": 5}, "out": [2, 1, 3]}, {"in": {"head": [1, 2, 3, 4], "k": 0}, "out": [1, 2, 3, 4]}, {"in": {"head": [7], "k": 1}, "out": [7]}, {"in": {"head": [9, 8], "k": 1}, "out": [8, 9]}]
+这张卡现在的答案（时间 O(n) · 空间 O(1)）：
+```python
+class Solution:
+    def swapFirstK(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        dummy = ListNode(0, head)
+        cur = dummy
+        while cur.next and cur.next.next and k > 0:
+            first = cur.next
+            second = cur.next.next
+            first.next = second.next
+            second.next = first
+            cur.next = second
+            cur = first
+            k -= 1
+        return dummy.next
+```
+
+=== 卡 carl-swap-nodes-in-pairs:v8
+原题：24. Swap Nodes in Pairs（两两交换链表中的节点）
+卡：🧭 方向练习 3「倒过来的几段车厢」
+原题 每两节车厢一组，交换这两节的位置，一路换到最后 → 改成 只倒指定的区间：给一些区间，把每个区间里的车厢倒过来，区间外面的车厢不动
+面试官问：如果只要把链表里指定的一段倒过来，而且有好几段，要怎么只扫一遍就做完？
+题目：给你火车的头节点 `head` 和一些要倒过来的区间 `ranges`，每个区间是两个数 `left` 和 `right`（从 1 开始数，前一个不大于后一个）。区间已经从前到后排好，互相不重叠。把每个区间那一段车厢倒过来，别的车厢不动。交出火车。比如 1→2→3→4→5，区间 [2, 4]，交出 1→4→3→2→5。
+大白话：把指定的几段车厢各自倒过来，别的车厢不动。
+要用的写法：class Solution 里的方法 reverseRanges(head, ranges)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"head": [1, 2, 3, 4, 5], "ranges": [[2, 4]]}, "out": [1, 4, 3, 2, 5]}, {"in": {"head": [1, 2, 3, 4, 5, 6, 7, 8], "ranges": [[1, 3], [5, 7]]}, "out": [3, 2, 1, 4, 7, 6, 5, 8]}, {"in": {"head": [1, 2, 3], "ranges": [[2, 2]]}, "out": [1, 2, 3]}, {"in": {"head": [1, 2, 3, 4], "ranges": [[1, 2], [3, 4]]}, "out": [2, 1, 4, 3]}, {"in": {"head": [5, 6, 7, 8, 9, 10], "ranges": [[1, 6]]}, "out": [10, 9, 8, 7, 6, 5]}]
+这张卡现在的答案（时间 O(n) · 空间 O(1)）：
+```python
+class Solution:
+    def reverseRanges(self, head: Optional[ListNode], ranges: List[List[int]]) -> Optional[ListNode]:
+        dummy = ListNode(0, head)
+        cur = dummy
+        pos = 0
+        for left, right in ranges:
+            while pos < left - 1:
+                cur = cur.next
+                pos += 1
+            first = cur.next
+            for _ in range(right - left):
+                second = first.next
+                first.next = second.next
+                second.next = cur.next
+                cur.next = second
+            cur = first
+            pos = right
+        return dummy.next
+```
+
+=== 卡 carl-swap-nodes-in-pairs:u0
+原题：24. Swap Nodes in Pairs（两两交换链表中的节点）
+卡：⬆️ 升级追问 1「重叠区间依次倒车厢」
+原题 每两节车厢一组，交换这两节的位置，一路换到最后 → 改成 按顺序把 `ranges` 里每个区间的车厢倒过来；区间可以乱序、重叠，后倒的是前面倒过的火车
+面试官问：刚才的区间排好了序、互不重叠。如果区间乱序、还会重叠，要按给出的顺序一个一个倒，怎么改？
+题目：给你火车的头节点 `head` 和一些区间 `ranges`，每个区间是两个数 `left` 和 `right`（从 1 开始数，`left` 不大于 `right`，也不超过车厢数）。区间不排序，可以重叠。按给出的顺序，一个一个把当前火车上这个区间里的车厢倒过来，后面的区间倒的是已经倒过的火车。交出最后的火车。比如 1→2→3→4→5，区间 [2, 4]、[1, 3]，交出 3→4→1→2→5。
+大白话：按顺序把每个区间（一段范围）里的车厢倒过来，区间可以重叠。
+要用的写法：class Solution 里的方法 reverseRangesInOrder(head, ranges)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"head": [1, 2, 3, 4, 5], "ranges": [[2, 4], [1, 3]]}, "out": [3, 4, 1, 2, 5]}, {"in": {"head": [1, 2, 3, 4, 5, 6], "ranges": [[1, 6], [2, 5]]}, "out": [6, 2, 3, 4, 5, 1]}, {"in": {"head": [1, 2, 3, 4], "ranges": [[3, 4], [1, 2], [2, 3]]}, "out": [2, 4, 1, 3]}, {"in": {"head": [1, 2, 3, 4, 5], "ranges": [[2, 2], [1, 5], [1, 5]]}, "out": [1, 2, 3, 4, 5]}, {"in": {"head": [7, 8, 9, 6, 5, 4], "ranges": [[1, 3], [3, 5], [4, 6], [2, 4]]}, "out": [9, 4, 5, 8, 7, 6]}]
+这张卡现在的答案（时间 O(q * n) · 空间 O(1)）：
+```python
+class Solution:
+    def reverseRangesInOrder(self, head: Optional[ListNode], ranges: List[List[int]]) -> Optional[ListNode]:
+        dummy = ListNode(0, head)
+        for left, right in ranges:
+            cur = dummy
+            for _ in range(left - 1):
+                cur = cur.next
+            first = cur.next
+            for _ in range(right - left):
+                second = first.next
+                first.next = second.next
+                second.next = cur.next
+                cur.next = second
+        return dummy.next
+```
+
+=== 卡 carl-linked-list-cycle-ii:v2
+原题：142. Linked List Cycle II（环形链表II）
+卡：🏢 大厂面试追问「圈里有几节车厢」
+原题 找出最先进入圈的那节车厢（圈的入口） → 改成 交出圈里一共有几节车厢（没有圈就交出 0）
+面试官问：如果还要你说出这个圈里一共有几节车厢呢？
+题目：火车的尾巴可能连回前面绕成一个圈。`cycleLength` 拿到车头 `head`，交出圈里一共有几节车厢，没有圈就交出 0。为了测试，`run` 先照 `nums` 造好火车（每个数一节），再把最后一节的钩子挂回第 `pos` 节（`pos` 是 -1 就不挂），然后把车头交给 `cycleLength`。
+大白话：数一数圈里一共有几节车厢，没有圈就交出 0。
+要用的写法：class Solution 里的方法 run(nums, pos)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [3, 2, 0, -4], "pos": 1}, "out": 3}, {"in": {"nums": [1, 2], "pos": 0}, "out": 2}, {"in": {"nums": [1], "pos": -1}, "out": 0}, {"in": {"nums": [5, 6, 7, 8, 9], "pos": 4}, "out": 1}, {"in": {"nums": [1, 2, 3, 4, 5, 6], "pos": -1}, "out": 0}]
+这张卡现在的答案（时间 O(n) · 空间 O(1)）：
+```python
+class Solution:
+    def cycleLength(self, head: Optional[ListNode]) -> int:
+        slow = head
+        fast = head
+        while fast and fast.next:
+            slow = slow.next
+            fast = fast.next.next
+            if slow is fast:
+                count = 1
+                p = slow.next
+                while p is not slow:
+                    p = p.next
+                    count += 1
+                return count
+        return 0
+    def run(self, nums: List[int], pos: int) -> int:
+        cars = [ListNode(x) for x in nums]
+        for i in range(len(cars) - 1):
+            cars[i].next = cars[i + 1]
+        if pos != -1:
+            cars[-1].next = cars[pos]
+        return self.cycleLength(cars[0])
+```
+
+=== 卡 carl-linked-list-cycle-ii:v8
+原题：142. Linked List Cycle II（环形链表II）
+卡：🧭 方向练习 3「图里最长的圈」
+原题 原题只有一列车，找最先进入圈的那一节（圈的入口） → 改成 换成一张图：每个点最多一条出路，求最长的圈有几个点，以及有几个这么长的圈
+面试官问：如果把链表换成一张图，每个点最多一条往外走的边，要找里面最长的圈，你怎么做？
+题目：有一些点，`edges` 的第 i 个数是点 i 唯一的出路：从点 i 走到点 `edges` 里写的那个数，写 -1 就表示这个点没有出路。沿着出路走一圈又回到自己，就是一个圈。请交出 [最长的圈有几个点, 有几个这么长的圈]；一个圈也没有就交出 [0, 0]。
+大白话：每个点最多一条出路，找最长的圈有几个点、有几个这么长。
+要用的写法：class Solution 里的方法 longestCycle(edges)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"edges": [1, 2, 0, 4, 5, 3, -1]}, "out": [3, 2]}, {"in": {"edges": [3, 3, 4, 2, 3]}, "out": [3, 1]}, {"in": {"edges": [1, 2, -1]}, "out": [0, 0]}, {"in": {"edges": [0, 0, 1, 2]}, "out": [1, 1]}, {"in": {"edges": [1, 0, 3, 4, 2, 5]}, "out": [3, 1]}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def longestCycle(self, edges: List[int]) -> List[int]:
+        cars = [ListNode(i) for i in range(len(edges))]
+        for i, j in enumerate(edges):
+            if j != -1:
+                cars[i].next = cars[j]
+        seen = set()
+        best = 0
+        count = 0
+        for head in cars:
+            if head in seen:
+                continue
+            slow = head
+            fast = head
+            while fast and fast.next and fast not in seen:
+                slow = slow.next
+                fast = fast.next.next
+                if slow is fast and fast not in seen:
+                    size = 1
+                    p = slow.next
+                    while p is not slow:
+                        p = p.next
+                        size += 1
+                    if size > best:
+                        best = size
+                        count = 1
+                    elif size == best:
+                        count += 1
+                    break
+            while head and head not in seen:
+                seen.add(head)
+                head = head.next
+        return [best, count]
+```
+
+=== 卡 carl-linked-list-cycle-ii:u0
+原题：142. Linked List Cycle II（环形链表II）
+卡：⬆️ 升级追问 1「每个点走过几个点」
+原题 一列火车，尾巴可能连回前面绕成圈，找最先进入圈的那一节（圈的入口） → 改成 换成一张图，每个点最多一条出路；对每个点交出：从它出发一路走下去，经过的不同点有几个
+面试官问：刚才求的是图里最长的圈。如果要对每个点交出「从它出发一直走，会经过几个不同的点」，怎么做才不用每个点都重新走一遍？
+题目：有一些点，`edges` 的第 i 个数是点 i 唯一的出路：从点 i 走到 `edges` 里写的那个数，写 -1 就表示这个点没有出路。从一个点出发，一直沿着出路走，直到没有路，或者走回到走过的点才停。请交出一个列表，第 i 个数是从点 i 出发一共经过多少个不同的点（点 i 自己算一个）。
+大白话：对每个点，数一数从它出发一路走下去，经过几个不同的点。
+要用的写法：class Solution 里的方法 countVisited(edges)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"edges": [1, 2, 0, 2, 3, -1]}, "out": [3, 3, 3, 4, 5, 1]}, {"in": {"edges": [1, 0, -1, 4, 5, 3]}, "out": [2, 2, 1, 3, 3, 3]}, {"in": {"edges": [1, 2, 3, -1]}, "out": [4, 3, 2, 1]}, {"in": {"edges": [0]}, "out": [1]}, {"in": {"edges": [2, 0, 1, 1, 3, 4, 5, 6, -1, 8]}, "out": [3, 3, 3, 4, 5, 6, 7, 8, 1, 2]}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def countVisited(self, edges: List[int]) -> List[int]:
+        cars = [ListNode(i) for i in range(len(edges))]
+        for i, j in enumerate(edges):
+            if j != -1:
+                cars[i].next = cars[j]
+        ans = [0] * len(edges)
+        for head in cars:
+            if ans[head.val]:
+                continue
+            slow = head
+            fast = head
+            while fast and fast.next and not ans[fast.val]:
+                slow = slow.next
+                fast = fast.next.next
+                if slow is fast and not ans[fast.val]:
+                    ring = [slow]
+                    p = slow.next
+                    while p is not slow:
+                        ring.append(p)
+                        p = p.next
+                    for car in ring:
+                        ans[car.val] = len(ring)
+                    break
+            path = []
+            while head and not ans[head.val]:
+                path.append(head)
+                head = head.next
+            steps = ans[head.val] if head else 0
+            for car in reversed(path):
+                steps += 1
+                ans[car.val] = steps
+        return ans
+```
+
+=== 卡 carl-intersection-of-two-linked-lists:v1
+原题：160. Intersection of Two Linked Lists（相交链表）
+卡：🔀 变式 2「一样的尾巴有多长」
+原题 找两列火车共用的那节车厢 → 改成 两列火车不共用车厢，只比车厢里的数：尾巴上连着几节的数一样
+题目：给你两列火车（链表）`headA`、`headB`，它们没有共用的车厢，车厢里的数可以重复。把两列火车的尾巴对齐，从最后一节往前一对一对比，交出最后连着有几节的数一模一样。有一列是空的就交出 0。
+大白话：两列火车把尾巴对齐，从最后一节往前比，数有几节的数一样。
+要用的写法：class Solution 里的方法 sameTail(headA, headB)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"headA": [3, 1, 2, 4], "headB": [9, 2, 4]}, "out": 2}, {"in": {"headA": [1, 2, 3], "headB": [1, 2, 3]}, "out": 3}, {"in": {"headA": [5, 6], "headB": [6, 5]}, "out": 0}, {"in": {"headA": [7, 7, 7], "headB": [7]}, "out": 1}, {"in": {"headA": [], "headB": [1]}, "out": 0}]
+这张卡现在的答案（时间 O(n + m) · 空间 O(1)）：
+```python
+class Solution:
+    def sameTail(self, headA: ListNode, headB: ListNode) -> int:
+        if not headA or not headB:
+            return 0
+        pa = headA
+        pb = headB
+        same = 0
+        while pa is not pb:
+            if pa and pb and pa.val == pb.val:
+                same += 1
+            else:
+                same = 0
+            pa = pa.next if pa else headB
+            pb = pb.next if pb else headA
+        return same
+```
+
+=== 卡 carl-intersection-of-two-linked-lists:v6
+原题：160. Intersection of Two Linked Lists（相交链表）
+卡：🧭 方向练习 1「两列有序的公共数」
+原题 原题里两列火车真的共用车厢，要找开始共用的那一节 → 改成 两列火车不共用车厢，但各自的数都从小到大排好，要找两列里都有的所有数
+面试官问：如果两条链表都已经从小到大排好、而且不共用节点，怎么在不借助集合的情况下找出它们共有的数？
+题目：`headA`、`headB` 是两列火车，各自车厢里的数都已经从小到大排好（可以有重复的数），两列不共用车厢。请交出两列里都有的数：一个数在两列里分别出现 a 次和 b 次，就交出 a、b 中小的那个次数，按从小到大排好。比如 [1, 2, 2, 3] 和 [2, 2, 2, 4] 交出 [2, 2]。
+大白话：两列各自排好的数里，找两列都有的数。
+要用的写法：class Solution 里的方法 commonValues(headA, headB)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"headA": [1, 2, 2, 3], "headB": [2, 2, 2, 4]}, "out": [2, 2]}, {"in": {"headA": [1, 3, 5, 7], "headB": [2, 4, 6]}, "out": []}, {"in": {"headA": [1, 1, 2, 5, 8], "headB": [1, 2, 2, 5, 9]}, "out": [1, 2, 5]}, {"in": {"headA": [], "headB": [1, 2]}, "out": []}, {"in": {"headA": [3, 3, 3], "headB": [3, 3]}, "out": [3, 3]}]
+这张卡现在的答案（时间 O(m + n) · 空间 O(1)）：
+```python
+class Solution:
+    def commonValues(self, headA: ListNode, headB: ListNode) -> List[int]:
+        pa = headA
+        pb = headB
+        common = []
+        while pa and pb:
+            if pa.val == pb.val:
+                common.append(pa.val)
+                pa = pa.next
+                pb = pb.next
+            elif pa.val < pb.val:
+                pa = pa.next
+            else:
+                pb = pb.next
+        return common
+```
+
+=== 卡 carl-palindrome-linked-list:v2
+原题：234. Palindrome Linked List（回文链表）
+卡：🏢 大厂面试追问「单词火车是回文吗」
+原题 每节车厢装一个数，一节一节地比 → 改成 每节车厢装一个单词，把单词按顺序拼起来，看这一串字母是不是回文
+面试官问：如果每节车厢装的是一个单词，要看整列火车拼起来是不是回文呢？
+题目：给你一列火车（链表）的车头 `head`，每节车厢装着一个小写单词（可能只有一个字母）。把所有单词按顺序拼成一长串字母，正着读和倒着读一样就交出 True，不然交出 False。比如 ab、c、ba 三节拼成 abcba，是回文。
+大白话：把每节车厢里的单词拼成一串字母，看是不是回文（正反读一样）。
+要用的写法：class Solution 里的方法 isPalindromeWords(head)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"head": ["ab", "c", "ba"]}, "out": true}, {"in": {"head": ["ab", "c", "ab"]}, "out": false}, {"in": {"head": ["race", "car"]}, "out": true}, {"in": {"head": ["abc"]}, "out": false}, {"in": {"head": ["a", "bb", "a"]}, "out": true}]
+这张卡现在的答案（时间 O(L) · 空间 O(L)）：
+```python
+class Solution:
+    def isPalindromeWords(self, head: Optional[ListNode]) -> bool:
+        vals = []
+        cur = head
+        while cur:
+            vals.extend(cur.val)
+            cur = cur.next
+        left = 0
+        right = len(vals) - 1
+        while left < right:
+            if vals[left] != vals[right]:
+                return False
+            left += 1
+            right -= 1
+        return True
+```
+
+=== 卡 carl-palindrome-linked-list:v8
+原题：234. Palindrome Linked List（回文链表）
+卡：🧭 方向练习 3「最长回文段有几个」
+原题 原题判断整条车是不是回文，两根手指从两头往中间比 → 改成 不判断整条了：找车里连着的最长回文段，交出它有几节，以及有几段这么长的
+面试官问：如果不要求整条链表是回文，而是找里面连着的最长回文段，还要数有几段这么长，怎么做？
+题目：`head` 是一列火车，每节车厢装一个整数。在这列车里找连着的一段车厢，使它的数正着读、倒着读一样（回文）。请交出 [最长的回文段有几节, 有几段这么长的]，位置不同就算不同的段；空车交出 [0, 0]。比如 [1, 2, 1, 2] 里最长的是 1 2 1 和 2 1 2，交出 [3, 2]。
+大白话：找连着的最长「正着倒着一样」的一段，数它有几节、有几段。
+要用的写法：class Solution 里的方法 longestPalindrome(head)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"head": [1, 2, 1, 2]}, "out": [3, 2]}, {"in": {"head": []}, "out": [0, 0]}, {"in": {"head": [1, 2, 3]}, "out": [1, 3]}, {"in": {"head": [2, 2, 2]}, "out": [3, 1]}, {"in": {"head": [1, 2, 2, 1, 3, 3]}, "out": [4, 1]}]
+这张卡现在的答案（时间 O(n^2) · 空间 O(n)）：
+```python
+class Solution:
+    def longestPalindrome(self, head: Optional[ListNode]) -> List[int]:
+        vals = []
+        cur = head
+        while cur:
+            vals.append(cur.val)
+            cur = cur.next
+        best = 0
+        count = 0
+        for i in range(len(vals)):
+            for left, right in ((i, i), (i, i + 1)):
+                while left >= 0 and right < len(vals) and vals[left] == vals[right]:
+                    left -= 1
+                    right += 1
+                size = right - left - 1
+                if size > best:
+                    best = size
+                    count = 1
+                elif size == best:
+                    count += 1
+        return [best, count]
+```
+
+=== 卡 carl-palindrome-linked-list:u0
+原题：234. Palindrome Linked List（回文链表）
+卡：⬆️ 升级追问 1「线性时间最长回文段」
+原题 把整条车的数抄进列表，用两根手指从两头往中间比，判断是不是回文 → 改成 找车里最长的回文段有几节、有几段这么长的，而且不能每个中心都从头往两边扩，要借用已算过的对称，做到 O(n)
+面试官问：刚才用「每个中心往两边扩」找最长回文段，遇到车厢全一样这种数据最坏要 O(n²)。如果车有几十万节，能不能做到 O(n)？
+题目：`head` 是一列火车，每节车厢装一个整数。在这列车里找连着的一段车厢，使它的数正着读、倒着读一样（回文）。请交出 [最长的回文段有几节, 有几段这么长的]，位置不同就算不同的段；空车交出 [0, 0]。车厢可能有几十万节，要在 O(n) 时间内做完。比如 [1, 2, 1, 2] 里最长的是 1 2 1 和 2 1 2，交出 [3, 2]。
+大白话：在一列火车里，找最长的、正着读倒着读一样的一段，还要数有几段这么长。
+要用的写法：class Solution 里的方法 longestPalindrome(head)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"head": [1, 2, 1, 2]}, "out": [3, 2]}, {"in": {"head": [5, 5, 5, 5]}, "out": [4, 1]}, {"in": {"head": [1, 2, 3, 4]}, "out": [1, 4]}, {"in": {"head": [3, 1, 2, 2, 1, 3, 3]}, "out": [6, 1]}, {"in": {"head": [1, 2, 1, 2, 1, 2, 2]}, "out": [5, 2]}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def longestPalindrome(self, head: Optional[ListNode]) -> List[int]:
+        vals = []
+        cur = head
+        while cur:
+            vals.append(cur.val)
+            cur = cur.next
+        t = [None]
+        for v in vals:
+            t.append(v)
+            t.append(None)
+        radius = [0] * len(t)
+        mid = 0
+        edge = 0
+        for i in range(len(t)):
+            if i < edge:
+                radius[i] = min(edge - i, radius[2 * mid - i])
+            while i - radius[i] - 1 >= 0 and i + radius[i] + 1 < len(t) and t[i - radius[i] - 1] == t[i + radius[i] + 1]:
+                radius[i] += 1
+            if i + radius[i] > edge:
+                mid = i
+                edge = i + radius[i]
+        best = max(radius)
+        if best == 0:
+            return [0, 0]
+        return [best, radius.count(best)]
+```
+
+=== 卡 carl-find-common-characters:v4
+原题：1002. Find Common Characters（查找常用字符）
+卡：🔀 变式 3「还剩哪些字母卡」
+原题 每个单词都有的字母：每个字母留最少的个数 → 改成 第一个单词是一盒字母卡，后面的单词来拿卡，交出盒子里还剩下的字母卡
+题目：给你一串单词 `words`。第一个单词里的每个字母是一张字母卡，装成一盒。后面的单词一个一个来拿卡：单词里的每个字母，从盒子里拿走一张同样的卡，盒子里没有了就算了。全部拿完以后，交出盒子里还剩下的字母卡（一张卡就是一个字母），顺序随便。
+大白话：第一个单词是一盒字母卡，后面的单词来拿卡，交出盒里还剩的卡。
+要用的写法：class Solution 里的方法 leftoverChars(words)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"words": ["hello", "he", "lo"]}, "anyOrder": true, "out": ["l"]}, {"in": {"words": ["apple", "pea"]}, "anyOrder": true, "out": ["p", "l"]}, {"in": {"words": ["abc"]}, "anyOrder": true, "out": ["a", "b", "c"]}, {"in": {"words": ["aab", "a", "a", "a"]}, "anyOrder": true, "out": ["b"]}, {"in": {"words": ["xyz", "abc"]}, "anyOrder": true, "out": ["x", "y", "z"]}]
+这张卡现在的答案（时间 O(L) · 空间 O(1)）：
+```python
+class Solution:
+    def leftoverChars(self, words: List[str]) -> List[str]:
+        common = Counter(words[0])
+        for w in words[1:]:
+            common -= Counter(w)
+        res = []
+        for ch, times in common.items():
+            res += [ch] * times
+        return res
+```
+
+=== 卡 carl-find-common-characters:v6
+原题：1002. Find Common Characters（查找常用字符）
+卡：🧭 方向练习 1「每个单词都有的字母」
+原题 字母要算个数：重复出现的字母也要交出（用 Counter 取最少的次数） → 改成 只问字母出现过没有：每个字母最多交一次，按字母表顺序排好
+面试官问：如果不关心每个字母在单词里出现了几次，只想知道哪些字母每个单词里都出现过，怎么做？
+题目：给你一串单词 `words`，每个单词都由小写字母组成。找出在每一个单词里都出现过的字母，不管它在单词里出现几次，每个字母只交一次，按字母表顺序排好。比如 bella、label、roller 里，e 和 l 每个单词里都有。
+大白话：找出每个单词里都出现过的字母，不管出现几次。
+要用的写法：class Solution 里的方法 commonChars(words)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"words": ["bella", "label", "roller"]}, "out": ["e", "l"]}, {"in": {"words": ["cool", "lock", "cook"]}, "out": ["c", "o"]}, {"in": {"words": ["abc", "def"]}, "out": []}, {"in": {"words": ["aab"]}, "out": ["a", "b"]}, {"in": {"words": ["zzz", "azz", "bzzz"]}, "out": ["z"]}]
+这张卡现在的答案（时间 O(N) · 空间 O(1)）：
+```python
+class Solution:
+    def commonChars(self, words: List[str]) -> List[str]:
+        common = set(words[0])
+        for w in words[1:]:
+            common &= set(w)
+        return sorted(common)
+```
+
+=== 卡 carl-find-common-characters:u0
+原题：1002. Find Common Characters（查找常用字符）
+卡：⬆️ 升级追问 1「整个单词一起拿卡」
+原题 拿卡时缺的就算了，单词里能拿几张就拿几张 → 改成 一个单词要把它需要的卡一次拿齐才算拿，缺哪怕一张就一张都不拿
+面试官问：如果一个单词必须把它要的卡一次拿齐才算数，缺一张就一张都不拿，盒子里最后还剩什么？
+题目：给你一串单词 `words`。第一个单词里的每个字母是一张字母卡，装成一盒。后面的单词按顺序来拿卡，规则变严了：一个单词要把它需要的卡一次拿齐才算拿，缺哪怕一张，这个单词就一张都不拿（盒子不动）。全拿完后，交出盒子里还剩下的字母卡，顺序随便。
+大白话：后面的单词来拿字母卡：要的卡一次拿齐才拿，缺一张就一张都不拿。
+要用的写法：class Solution 里的方法 leftoverWhole(words)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"words": ["aabb", "ab", "bbb"]}, "out": ["a", "b"], "anyOrder": true}, {"in": {"words": ["abc", "cc", "ab", "d"]}, "out": ["c"], "anyOrder": true}, {"in": {"words": ["aab", "a", "ab", "b"]}, "out": [], "anyOrder": true}, {"in": {"words": ["xyz", "x", "xx", "y"]}, "out": ["z"], "anyOrder": true}]
+这张卡现在的答案（时间 O(N) · 空间 O(1)）：
+```python
+class Solution:
+    def leftoverWhole(self, words: List[str]) -> List[str]:
+        common = Counter(words[0])
+        for w in words[1:]:
+            need = Counter(w)
+            if need & common == need:
+                common -= need
+        res = []
+        for ch, times in common.items():
+            res += [ch] * times
+        return res
+```
+

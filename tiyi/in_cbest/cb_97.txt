@@ -1,0 +1,564 @@
+=== 卡 ext-meeting-rooms-iii:v3
+原题：2402. Meeting Rooms III（会议室 III）
+卡：🏢 大厂面试追问 2「开会时间最长的房间」
+原题 比哪间房开的会议场数最多 → 改成 不比场数，比每间房开会的总时间（延后的会议，时长不变）最长
+面试官问：如果不比开了几场会，而是比每间房开会的总时间呢？
+题目：`meetings` 里每一项是 [开始, 结束]，开始时间互不相同。有 `n` 间会议室，编号 0 到 n-1。会议按开始时间从早到晚安排：每场会议用编号最小的空房间；一间房在它的会议结束的那一刻就是空的。没有空房间时，会议等到最早空出来的房间（有好几间一起空出来，选编号最小的），时长不变地往后推。不比场数，比每间房开会的总时间（每场会议的时长是 结束 - 开始），交出总时间最长的房间号；一样长交出编号小的。
+大白话：不比开了几场会，而是比每间房开会的总时间，交出最长的房号。
+要用的写法：class Solution 里的方法 mostBookedTime(n, meetings)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"n": 2, "meetings": [[0, 10], [1, 2], [3, 4], [5, 6]]}, "out": 0}, {"in": {"n": 3, "meetings": [[1, 20], [2, 10], [3, 5], [4, 9], [6, 8]]}, "out": 0}, {"in": {"n": 2, "meetings": [[0, 3], [1, 9], [5, 7]]}, "out": 1}, {"in": {"n": 3, "meetings": [[1, 2], [3, 4], [5, 6]]}, "out": 0}, {"in": {"n": 2, "meetings": [[1, 6], [2, 5], [3, 5], [5, 11], [8, 13]]}, "out": 0}]
+这张卡现在的答案（时间 O(m log m + m log n + n) · 空间 O(n)）：
+```python
+class Solution:
+    def mostBookedTime(self, n: int, meetings: List[List[int]]) -> int:
+        meetings.sort()
+        free_rooms = list(range(n))
+        busy_rooms = []
+        count = [0] * n
+        for start, end in meetings:
+            while busy_rooms and busy_rooms[0][0] <= start:
+                free_time, room = heapq.heappop(busy_rooms)
+                heapq.heappush(free_rooms, room)
+            if free_rooms:
+                room = heapq.heappop(free_rooms)
+                heapq.heappush(busy_rooms, (end, room))
+            else:
+                free_time, room = heapq.heappop(busy_rooms)
+                new_end = free_time + (end - start)
+                heapq.heappush(busy_rooms, (new_end, room))
+            count[room] += end - start
+        best_room = 0
+        for room in range(n):
+            if count[room] > count[best_room]:
+                best_room = room
+        return best_room
+```
+
+=== 卡 ext-meeting-rooms-iii:v5
+原题：2402. Meeting Rooms III（会议室 III）
+卡：🏢 大厂面试追问 3「最少要几间会议室」
+原题 房间数 `n` 是给定的，问哪间房开会最多 → 改成 反过来：每场会推迟不能超过 `maxDelay`，问最少要几间会议室
+面试官问：如果反过来，给定每场会最多推迟多久，问最少要几间会议室，怎么比一间一间试更快？
+题目：有若干场会议 `meetings`，每场 [开始, 结束]，开始时间各不相同。会议室编号小的先用：一场会议开始时若有空房，用编号最小的；没空房就等最早空出来的房间，会议推迟到那时才开，时长不变。每场会议推迟的时间都不能超过 `maxDelay`，问最少要几间会议室。
+大白话：每场会议推迟不能太久，问最少要几间会议室。
+要用的写法：class Solution 里的方法 minRooms(meetings, maxDelay)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"meetings": [[0, 10], [1, 5], [2, 7], [3, 4]], "maxDelay": 2}, "out": 3}, {"in": {"meetings": [[1, 20], [2, 10], [3, 5], [4, 9], [6, 8]], "maxDelay": 3}, "out": 4}, {"in": {"meetings": [[5, 9]], "maxDelay": 0}, "out": 1}, {"in": {"meetings": [[0, 10], [1, 5], [2, 7], [3, 4]], "maxDelay": 0}, "out": 4}, {"in": {"meetings": [[0, 10], [1, 5], [2, 7], [3, 4]], "maxDelay": 7}, "out": 2}]
+这张卡现在的答案（时间 O(M log^2 M) · 空间 O(M)）：
+```python
+class Solution:
+    def minRooms(self, meetings: List[List[int]], maxDelay: int) -> int:
+        meetings.sort()
+        low = 1
+        high = len(meetings)
+        while low < high:
+            mid = (low + high) // 2
+            if self.worstDelay(mid, meetings) <= maxDelay:
+                high = mid
+            else:
+                low = mid + 1
+        return low
+
+    def worstDelay(self, n: int, meetings: List[List[int]]) -> int:
+        free_rooms = list(range(n))
+        busy_rooms = []
+        worst = 0
+        for start, end in meetings:
+            while busy_rooms and busy_rooms[0][0] <= start:
+                free_time, room = heapq.heappop(busy_rooms)
+                heapq.heappush(free_rooms, room)
+            if free_rooms:
+                room = heapq.heappop(free_rooms)
+                heapq.heappush(busy_rooms, (end, room))
+            else:
+                free_time, room = heapq.heappop(busy_rooms)
+                worst = max(worst, free_time - start)
+                new_end = free_time + (end - start)
+                heapq.heappush(busy_rooms, (new_end, room))
+        return worst
+```
+
+=== 卡 ext-points-that-intersect-with-cars:v2
+原题：2848. Points That Intersect With Cars（与车相交的点）
+卡：🏢 大厂面试追问「坐标很大怎么数」
+原题 坐标最多到 100，可以把每个点都丢进袋子里 → 改成 坐标最大到 10 亿，一辆车可能盖住好几亿个点，不能一个一个点去数
+面试官问：如果坐标很大（到 10 亿），没法把每个点都丢进袋子里，该怎么数？
+题目：数轴上停着几辆车，`nums` 里每一项是一辆车的 [起点, 终点]（两头都算，1 ≤ 起点 ≤ 终点 ≤ 1000000000）。数一数至少被一辆车盖住的整数点一共有几个。坐标很大，不能把每个点都放进袋子里数。
+大白话：数轴上的车盖住的点特别多，数一数被盖住的整数点一共有几个。
+要用的写法：class Solution 里的方法 numberOfPoints(nums)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [[3, 6], [1, 5], [10, 1000000000]]}, "out": 999999997}, {"in": {"nums": [[3, 6], [1, 5], [4, 7]]}, "out": 7}, {"in": {"nums": [[1, 3], [5, 8]]}, "out": 7}, {"in": {"nums": [[1, 1000000000], [2, 3]]}, "out": 1000000000}, {"in": {"nums": [[4, 4], [4, 4], [1, 2]]}, "out": 3}]
+这张卡现在的答案（时间 O(n log n) · 空间 O(1)）：
+```python
+class Solution:
+    def numberOfPoints(self, nums: List[List[int]]) -> int:
+        nums.sort()
+        total = 0
+        last = 0
+        for car in nums:
+            start = car[0]
+            end = car[1]
+            start = max(start, last + 1)
+            if start <= end:
+                total += end - start + 1
+                last = end
+        return total
+```
+
+=== 卡 ext-points-that-intersect-with-cars:v3
+原题：2848. Points That Intersect With Cars（与车相交的点）
+卡：🏢 大厂面试追问 2「盖住的点连成几段」
+原题 数被车盖住的整数点一共有几个 → 改成 被盖住的点连在一起会连成一段一段，数一数一共连成了几段
+面试官问：如果不问盖住了几个点，而是问被盖住的点连成了几段，怎么办？
+题目：数轴上停着几辆车，`nums` 里每一项是一辆车的 [起点, 终点]，车盖住从起点到终点的每个整数点（两头都算）。被盖住的点如果是挨着的整数（比如 3 和 4），就连成同一段；中间隔着一个没盖住的点，就分成两段。交出被盖住的点一共连成了几段。
+大白话：被盖住的点连在一起会连成一段一段，数一数有几段。
+要用的写法：class Solution 里的方法 numberOfPieces(nums)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [[1, 3], [5, 8]]}, "out": 2}, {"in": {"nums": [[1, 3], [4, 6]]}, "out": 1}, {"in": {"nums": [[3, 6], [1, 5], [8, 9]]}, "out": 2}, {"in": {"nums": [[2, 2], [4, 4], [6, 6]]}, "out": 3}, {"in": {"nums": [[1, 10], [3, 4]]}, "out": 1}]
+这张卡现在的答案（时间 O(n * m) · 空间 O(m)）：
+```python
+class Solution:
+    def numberOfPieces(self, nums: List[List[int]]) -> int:
+        covered = set()
+        for car in nums:
+            start = car[0]
+            end = car[1]
+            for point in range(start, end + 1):
+                covered.add(point)
+        pieces = 0
+        for point in covered:
+            if point - 1 not in covered:
+                pieces += 1
+        return pieces
+```
+
+=== 卡 ext-car-pooling:v2
+原题：1094. Car Pooling（拼车）
+卡：🏢 大厂面试追问「地点很远怎么办」
+原题 地点编号最多到 1000，可以开 1001 块牌子 → 改成 地点编号最大到 10 亿，不能给每个地点都立一块牌子
+面试官问：如果地点的编号很大（到 10 亿），开不了那么长的一排牌子，该怎么办？
+题目：车只往东开，`trips` 里每趟行程是 [人数, 上车地点, 下车地点]，车有 `capacity` 个座位（和原题一样）。不同的是地点编号很大：0 ≤ 上车地点 < 下车地点 ≤ 1000000000。能把所有人都接送完就交出 True，否则交出 False。
+大白话：地点编号特别大，问拼车能不能把所有人接送完。
+要用的写法：class Solution 里的方法 carPooling(trips, capacity)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"trips": [[2, 1, 5], [3, 5, 1000000000]], "capacity": 3}, "out": true}, {"in": {"trips": [[2, 1, 5], [3, 3, 7]], "capacity": 4}, "out": false}, {"in": {"trips": [[1, 0, 1000000000], [1, 999999999, 1000000000]], "capacity": 1}, "out": false}, {"in": {"trips": [[3, 2, 7], [3, 7, 9], [8, 3, 9]], "capacity": 11}, "out": true}, {"in": {"trips": [[5, 100, 200]], "capacity": 4}, "out": false}]
+这张卡现在的答案（时间 O(n log n) · 空间 O(n)）：
+```python
+class Solution:
+    def carPooling(self, trips: list[list[int]], capacity: int) -> bool:
+        change = defaultdict(int)
+        for people, start, end in trips:
+            change[start] += people
+            change[end] -= people
+        in_car = 0
+        for spot in sorted(change):
+            in_car += change[spot]
+            if in_car > capacity:
+                return False
+        return True
+```
+
+=== 卡 ext-car-pooling:v5
+原题：1094. Car Pooling（拼车）
+卡：🏢 大厂面试追问 3「最多能接多少乘客」
+原题 一趟行程的人要么全接，要么全不接，只问能不能全部接送完 → 改成 座位不够时可以只接一部分人，问最多能接送多少个乘客
+面试官问：如果座位不够时，乘客可以只接一部分，最多能接送多少个乘客？
+题目：一辆车往东开，座位 `capacity` 个，`trips` 里每趟是 [人数, 上车地点, 下车地点]，地点在 0 到 1000 之间。每个乘客可以单独决定接不接（同一趟的人可以只接其中几个），接了就要送到下车地点，任何时候车上人数不能超过座位数。同一地点先下后上。交出最多能接送的乘客数。
+大白话：座位不够时可以只接一部分人，问最多能接送多少个乘客。
+要用的写法：class Solution 里的方法 maxPassengers(trips, capacity)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"trips": [[2, 1, 5], [3, 3, 7]], "capacity": 4}, "out": 4}, {"in": {"trips": [[2, 1, 5], [3, 3, 7], [1, 4, 6]], "capacity": 4}, "out": 4}, {"in": {"trips": [[3, 1, 4], [3, 4, 8], [2, 2, 9]], "capacity": 3}, "out": 6}, {"in": {"trips": [[2, 1, 5]], "capacity": 4}, "out": 2}, {"in": {"trips": [[2, 1, 5], [2, 2, 3], [2, 2, 8], [1, 3, 4]], "capacity": 3}, "out": 4}]
+这张卡现在的答案（时间 O((L + n) * log n) · 空间 O(L + n)）：
+```python
+class Solution:
+    def maxPassengers(self, trips: list[list[int]], capacity: int) -> int:
+        change = [0] * 1001
+        boarding = [[] for _ in range(1001)]
+        total = 0
+        for people, start, end in trips:
+            change[start] += people
+            change[end] -= people
+            boarding[start].append((-end, people))
+            total += people
+        in_car = 0
+        carried = []
+        dropped = 0
+        for spot in range(1001):
+            in_car += change[spot]
+            for group in boarding[spot]:
+                heapq.heappush(carried, group)
+            while in_car > capacity:
+                neg_end, people = heapq.heappop(carried)
+                cut = min(people, in_car - capacity)
+                in_car -= cut
+                dropped += cut
+                change[-neg_end] += cut
+                if people > cut:
+                    heapq.heappush(carried, (neg_end, people - cut))
+        return total - dropped
+```
+
+=== 卡 ext-number-of-flowers-in-full-bloom:v2
+原题：2251. Number of Flowers in Full Bloom（花期内花的数目）
+卡：🏢 大厂面试追问「最多同时开几朵」
+原题 每个人在某一天来看花，交出每个人来时开着几朵 → 改成 不再给来看花的人，只问：所有日子里，同时开着的花最多是几朵
+面试官问：如果不问每个人看到几朵，只问花园里最热闹的那天，最多同时开着几朵花？
+题目：给你每朵花的花期 `flowers`，每一项是 [开花日, 最后一天]（两头都算，最后一天花还开着）。在所有的日子里，同时开着的花最多是几朵？交出这个数。至少有 1 朵花。
+大白话：不问谁来看花，只问同时开着的花最多是几朵。
+要用的写法：class Solution 里的方法 mostFlowersInBloom(flowers)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"flowers": [[1, 6], [3, 7], [9, 12], [4, 13]]}, "out": 3}, {"in": {"flowers": [[1, 10], [3, 3]]}, "out": 2}, {"in": {"flowers": [[1, 2], [3, 4], [5, 6]]}, "out": 1}, {"in": {"flowers": [[1, 3], [3, 5], [5, 7]]}, "out": 2}, {"in": {"flowers": [[2, 2], [2, 2], [2, 2]]}, "out": 3}]
+这张卡现在的答案（时间 O(n log n) · 空间 O(n)）：
+```python
+import bisect
+
+
+class Solution:
+    def mostFlowersInBloom(self, flowers: List[List[int]]) -> int:
+        starts = []
+        ends = []
+        for flower in flowers:
+            starts.append(flower[0])
+            ends.append(flower[1])
+        starts.sort()
+        ends.sort()
+        most = 0
+        for t in starts:
+
+            opened = bisect.bisect_right(starts, t)
+            finished = bisect.bisect_left(ends, t)
+            most = max(most, opened - finished)
+        return most
+```
+
+=== 卡 ext-number-of-flowers-in-full-bloom:v7
+原题：2251. Number of Flowers in Full Bloom（花期内花的数目）
+卡：🧭 方向练习 2「至少这么美最便宜」
+原题 每个人来的日子 t，数那天开着几朵花 → 改成 每朵花有价格和美丽度，每个人想要至少多美的花，交出这样的花里最便宜的价格
+面试官问：如果每朵花有价格和美丽度，每个人只提一个最低美丽度要求，你怎么快速答出他最少要花多少钱？
+题目：`flowers` 里每一项 [价格, 美丽度] 是一朵花；`people` 里是每个人的要求：想买美丽度至少是 `t` 的花。对每个人，在美丽度不低于他要求的花里，交出最便宜的价格；一朵都没有，交出 -1。每个人最多买一朵，互相不影响。
+大白话：每朵花有价格和美丽度，每个人要至少多美的花，交出这样的花里最便宜的价格。
+要用的写法：class Solution 里的方法 cheapestFlower(flowers, people)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"flowers": [[10, 5], [4, 3], [8, 9]], "people": [1, 4, 6, 10]}, "out": [4, 8, 8, -1]}, {"in": {"flowers": [[3, 2], [7, 2]], "people": [2, 3]}, "out": [3, -1]}, {"in": {"flowers": [[5, 5]], "people": [5, 6, 1]}, "out": [5, -1, 5]}]
+这张卡现在的答案（时间 O((n + m) log n) · 空间 O(n)）：
+```python
+import bisect
+
+
+class Solution:
+    def cheapestFlower(self, flowers: List[List[int]], people: List[int]) -> List[int]:
+        looks = []
+        for flower in flowers:
+            looks.append((flower[1], flower[0]))
+        looks.sort()
+        beauties = []
+        for look in looks:
+            beauties.append(look[0])
+        cheapest = [0] * len(looks)
+        lowest = 10 ** 9
+        for i in range(len(looks) - 1, -1, -1):
+            lowest = min(lowest, looks[i][1])
+            cheapest[i] = lowest
+        answer = []
+        for t in people:
+            i = bisect.bisect_left(beauties, t)
+            if i == len(beauties):
+                answer.append(-1)
+            else:
+                answer.append(cheapest[i])
+        return answer
+```
+
+=== 卡 ext-total-cost-to-hire-k-workers:v1
+原题：2462. Total Cost to Hire K Workers（雇佣 K 位工人的总代价）
+卡：🔀 变式 2「每轮雇最贵的」
+原题 每轮雇两组里工钱最少的人 → 改成 每轮雇两组里工钱最多的人（两组最贵的一样多时，雇前面那组的）
+题目：一排工人的工钱 `costs`，要雇 `k` 轮，每轮雇一个人。每轮只从前面 `candidates` 个和后面 `candidates` 个还没雇的人里挑（不够就从剩下的全部人里挑）。这次老板想要最有经验的，每轮雇工钱最多的；一样多时雇排得靠前的那个。交出一共花多少钱。
+大白话：每轮雇两组里工钱最多的人，交出一共花多少钱。
+要用的写法：class Solution 里的方法 totalCost(costs, k, candidates)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"costs": [3, 9, 1, 8, 2], "k": 2, "candidates": 2}, "out": 17}, {"in": {"costs": [17, 12, 10, 2, 7, 2, 11, 20, 8], "k": 3, "candidates": 4}, "out": 49}, {"in": {"costs": [5, 5], "k": 1, "candidates": 1}, "out": 5}, {"in": {"costs": [1, 2, 3], "k": 3, "candidates": 1}, "out": 6}]
+这张卡现在的答案（时间 O((c + k) log c) · 空间 O(c)）：
+```python
+import heapq
+
+
+class Solution:
+    def totalCost(self, costs: List[int], k: int, candidates: int) -> int:
+        front = []
+        back = []
+        left = 0
+        right = len(costs) - 1
+
+        while len(front) < candidates and left <= right:
+            heapq.heappush(front, -costs[left])
+            left += 1
+        while len(back) < candidates and left <= right:
+            heapq.heappush(back, -costs[right])
+            right -= 1
+        total = 0
+        for _ in range(k):
+
+            if len(front) > 0 and (len(back) == 0 or front[0] <= back[0]):
+                total -= heapq.heappop(front)
+                if left <= right:
+                    heapq.heappush(front, -costs[left])
+                    left += 1
+            else:
+                total -= heapq.heappop(back)
+                if left <= right:
+                    heapq.heappush(back, -costs[right])
+                    right -= 1
+        return total
+```
+
+=== 卡 ext-total-cost-to-hire-k-workers:v6
+原题：2462. Total Cost to Hire K Workers（雇佣 K 位工人的总代价）
+卡：🧭 方向练习 1「全体里挑最便宜」
+原题 只能从前后各 `candidates` 个人里挑最便宜的，每雇一个再补一个 → 改成 没有「只看两头」的限制：从全部工人里每轮挑最便宜的，雇 k 位
+面试官问：如果没有「只看两头」的限制，每轮都能从所有还没雇的人里挑最便宜的，你怎么做？
+题目：`costs` 里是每位工人的工钱。现在没有「只看两头」的限制：每一轮都从所有还没雇的工人里挑工钱最少的那位雇下来，一共雇 `k` 轮。交出雇这 `k` 位一共要花多少钱。保证 `k` 不超过工人总数。
+大白话：每一轮都从没雇的工人里挑工钱最少的雇下来，雇 `k` 轮，算总共花多少钱。
+要用的写法：class Solution 里的方法 totalCost(costs, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"costs": [5, 3, 9, 1, 6], "k": 3}, "out": 9}, {"in": {"costs": [5, 5, 5], "k": 2}, "out": 10}, {"in": {"costs": [17, 12, 10, 2, 7, 2, 11, 20, 8], "k": 4}, "out": 19}, {"in": {"costs": [4], "k": 1}, "out": 4}]
+这张卡现在的答案（时间 O(n log n) · 空间 O(n)）：
+```python
+import heapq
+
+
+class Solution:
+    def totalCost(self, costs: List[int], k: int) -> int:
+        front = []
+        left = 0
+        right = len(costs) - 1
+        while left <= right:
+            heapq.heappush(front, costs[left])
+            left += 1
+        total = 0
+        for _ in range(k):
+            total += heapq.heappop(front)
+        return total
+```
+
+=== 卡 ext-total-cost-to-hire-k-workers:u0
+原题：2462. Total Cost to Hire K Workers（雇佣 K 位工人的总代价）
+卡：⬆️ 升级追问 1「多个 k 的总花费」
+原题 每轮雇两组里工钱最少的人，只问一个 `k`，交出这一个 `k` 的总花费 → 改成 每轮雇工钱最多的人（一样多雇前面的），一次问好多个 `k`，每个 `k` 都交出从头雇 `k` 轮的总花费
+面试官问：如果同一排工人要回答好多个不同的 k（每个 k 都从头雇起），你怎么避免每个 k 都重新模拟一遍？
+题目：一排工人的工钱 `costs`。每一轮只从前面 `candidates` 个和后面 `candidates` 个还没雇的人里（不够就从剩下的全部人里）雇工钱最多的一位，一样多雇靠前的。给你一串询问 `queries`，每个是一个 `k`：从头雇 `k` 轮一共花多少钱？交出每个询问的答案。保证每个 `k` 不超过工人数。
+大白话：一次问好多个 k，每个 k 都交出从头雇 k 轮的总花费。
+要用的写法：class Solution 里的方法 totalCost(costs, queries, candidates)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"costs": [17, 12, 10, 2, 7, 2, 11, 20, 8], "queries": [3, 1, 2], "candidates": 4}, "out": [49, 20, 37]}, {"in": {"costs": [1, 2, 4, 1], "queries": [2, 3], "candidates": 3}, "out": [6, 7]}, {"in": {"costs": [5, 9, 5, 9], "queries": [4, 1, 4], "candidates": 1}, "out": [28, 9, 28]}, {"in": {"costs": [7], "queries": [1], "candidates": 2}, "out": [7]}, {"in": {"costs": [3, 3, 3, 1, 3, 3], "queries": [6, 2, 5, 1], "candidates": 2}, "out": [16, 6, 15, 3]}]
+这张卡现在的答案（时间 O((c + K) log c + m) · 空间 O(c + K)）：
+```python
+import heapq
+
+
+class Solution:
+    def totalCost(self, costs: List[int], queries: List[int], candidates: int) -> List[int]:
+        front = []
+        back = []
+        left = 0
+        right = len(costs) - 1
+
+        while len(front) < candidates and left <= right:
+            heapq.heappush(front, -costs[left])
+            left += 1
+        while len(back) < candidates and left <= right:
+            heapq.heappush(back, -costs[right])
+            right -= 1
+        total = 0
+        totals = [0]
+        for _ in range(max(queries)):
+
+            if len(front) > 0 and (len(back) == 0 or front[0] <= back[0]):
+                total -= heapq.heappop(front)
+                if left <= right:
+                    heapq.heappush(front, -costs[left])
+                    left += 1
+            else:
+                total -= heapq.heappop(back)
+                if left <= right:
+                    heapq.heappush(back, -costs[right])
+                    right -= 1
+            totals.append(total)
+        return [totals[k] for k in queries]
+```
+
+=== 卡 ext-total-cost-to-hire-k-workers:u1
+原题：2462. Total Cost to Hire K Workers（雇佣 K 位工人的总代价）
+卡：⬆️ 升级追问 2「内存只放 k 个的雇人」
+原题 只能从前后各 `candidates` 个人里挑最便宜的，每雇一个再补一个 → 改成 没有「只看两头」的限制，工人名单一个一个读进来，内存只放得下大约 `k` 个数，从全部工人里挑最便宜的 `k` 位
+面试官问：如果工人名单长到内存放不下（只放得下大约 k 个数），还要从全体里挑出最便宜的 k 位，你怎么做？
+题目：`costs` 是一长串工人的工钱，只能一个一个读进来，内存只放得下大约 `k` 个数。每一轮从所有还没雇的工人里雇工钱最少的一位，一共雇 `k` 轮，交出总共花多少钱。保证 `k` 不超过工人总数。
+大白话：工人名单一个一个读，内存只够放约 k 个数，选出最便宜的 k 位。
+要用的写法：class Solution 里的方法 totalCost(costs, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"costs": [3, 1, 4, 1, 5], "k": 3}, "out": 5}, {"in": {"costs": [9, 2, 7, 2, 8, 6], "k": 4}, "out": 17}, {"in": {"costs": [4, 4, 2], "k": 1}, "out": 2}, {"in": {"costs": [6], "k": 1}, "out": 6}, {"in": {"costs": [5, 5, 5, 5], "k": 4}, "out": 20}]
+这张卡现在的答案（时间 O(n log k) · 空间 O(k)）：
+```python
+import heapq
+
+
+class Solution:
+    def totalCost(self, costs: List[int], k: int) -> int:
+        front = []
+        left = 0
+        right = len(costs) - 1
+        while left <= right:
+            heapq.heappush(front, -costs[left])
+            left += 1
+            if len(front) > k:
+                heapq.heappop(front)
+        total = 0
+        for _ in range(k):
+            total -= heapq.heappop(front)
+        return total
+```
+
+=== 卡 ext-determine-whether-matrix-can-be-obtained-by-rotation:v3
+原题：1886. Determine Whether Matrix Can Be Obtained By Rotation（判断矩阵经轮转后是否一致）
+卡：🏢 大厂面试追问 2「原地转方阵」
+原题 每转一次，就新造一个方阵 `turned` 来装转好的结果 → 改成 不许新造方阵，直接在 `mat` 自己身上对调、倒过来，额外空间只用 O(1)
+面试官问：如果不许再造一个新的方阵来装转好的结果，只能直接在原来的方阵上转呢？
+题目：给你两个 n×n 的方阵 `mat` 和 `target`，每次可以把 `mat` 顺时针转 90 度，转几次都行。问能不能让 `mat` 变得和 `target` 一模一样，能就交出 `True`，不能就交出 `False`。不许再造新的方阵，只能在 `mat` 自己身上动手。
+大白话：`mat` 顺时针转几次，能不能变得和 `target` 一模一样？
+要用的写法：class Solution 里的方法 findRotation(mat, target)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"mat": [[1, 2], [3, 4]], "target": [[3, 1], [4, 2]]}, "out": true}, {"in": {"mat": [[0, 0], [0, 1]], "target": [[1, 1], [1, 0]]}, "out": false}, {"in": {"mat": [[1, 2, 3], [4, 5, 6], [7, 8, 9]], "target": [[7, 4, 1], [8, 5, 2], [9, 6, 3]]}, "out": true}, {"in": {"mat": [[1, 2, 3], [4, 5, 6], [7, 8, 9]], "target": [[1, 4, 7], [2, 5, 8], [3, 6, 9]]}, "out": false}, {"in": {"mat": [[1]], "target": [[1]]}, "out": true}]
+这张卡现在的答案（时间 O(n^2) · 空间 O(1)）：
+```python
+class Solution:
+    def findRotation(self, mat: List[List[int]], target: List[List[int]]) -> bool:
+        n = len(mat)
+        for times in range(4):
+            if mat == target:
+                return True
+
+            for r in range(n):
+                for c in range(r + 1, n):
+                    mat[r][c], mat[c][r] = mat[c][r], mat[r][c]
+            for row in mat:
+                row.reverse()
+        return False
+```
+
+=== 卡 ext-determine-whether-matrix-can-be-obtained-by-rotation:v6
+原题：1886. Determine Whether Matrix Can Be Obtained By Rotation（判断矩阵经轮转后是否一致）
+卡：🧭 方向练习 1「移很多次能对上吗」
+原题 每次把方阵顺时针转 90 度，转 4 次就回到原样 → 改成 每一行向右循环移一位，一共移 k 次（k 可以大到 10 亿），问能不能变成 target
+面试官问：如果不是转 90 度，而是每一行都向右循环移 k 次，而且 k 大到 10 亿，你怎么做？
+题目：`mat` 和 `target` 是两个 n×n 的方阵。把 `mat` 的每一行都向右循环移 1 位（最右边的数跑到最左边），一共移 `k` 次，`k` 可以大到 10 亿，不能真的一次一次移。问移完以后是不是和 `target` 一模一样？交出 True 或 False。
+大白话：每一行都向右循环移 `k` 次，看移完是不是等于 `target`，`k` 可以特别大。
+要用的写法：class Solution 里的方法 findRotation(mat, target, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"mat": [[1, 2, 3], [4, 5, 6], [7, 8, 9]], "target": [[3, 1, 2], [6, 4, 5], [9, 7, 8]], "k": 1}, "out": true}, {"in": {"mat": [[1, 2], [3, 4]], "target": [[1, 2], [3, 4]], "k": 1000000000}, "out": true}, {"in": {"mat": [[1, 2], [3, 4]], "target": [[2, 1], [4, 3]], "k": 1000000001}, "out": true}, {"in": {"mat": [[1, 2, 3], [4, 5, 6], [7, 8, 9]], "target": [[3, 1, 2], [6, 4, 5], [9, 7, 8]], "k": 2}, "out": false}]
+这张卡现在的答案（时间 O(n^2) · 空间 O(n^2)）：
+```python
+class Solution:
+    def findRotation(self, mat: List[List[int]], target: List[List[int]], k: int) -> bool:
+        n = len(mat)
+        turned = []
+        for r in range(n):
+            new_row = []
+            for c in range(n):
+                new_row.append(mat[r][(c - k) % n])
+            turned.append(new_row)
+        if turned == target:
+            return True
+        return False
+```
+
+=== 卡 ext-determine-whether-matrix-can-be-obtained-by-rotation:u0
+原题：1886. Determine Whether Matrix Can Be Obtained By Rotation（判断矩阵经轮转后是否一致）
+卡：⬆️ 升级追问 1「整个表格连成一条移」
+原题 每次把方阵顺时针转 90 度，转 4 次就回到原样 → 改成 把整个表格按行连成一长条，整条向右循环移 `k` 次（`k` 可以大到 10 亿），再装回方阵，问和 `target` 是否一模一样
+面试官问：如果不是每一行各自移，而是把整个表格按行连成一长条再整体循环移 k 次（k 到 10 亿），你怎么判断能不能变成 target？
+题目：`mat` 和 `target` 是两个 n×n 的方阵。把 `mat` 按行从左到右、从上到下连成一长条（共 n×n 个数），整条向右循环移 1 位（最后一个数跑到最前面），一共移 `k` 次，`k` 可以大到 10 亿，不能真的一次一次移。再按行装回 n×n 的方阵。问是不是和 `target` 一模一样？交出 True 或 False。
+大白话：把方阵连成一长条，整条循环移 `k` 次，看是否变成 `target`。
+要用的写法：class Solution 里的方法 findRotation(mat, target, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"mat": [[1, 2], [3, 4]], "target": [[4, 1], [2, 3]], "k": 1}, "out": true}, {"in": {"mat": [[1, 2], [3, 4]], "target": [[2, 3], [4, 1]], "k": 3}, "out": true}, {"in": {"mat": [[1, 2], [3, 4]], "target": [[3, 4], [1, 2]], "k": 1}, "out": false}, {"in": {"mat": [[5]], "target": [[5]], "k": 1000000000}, "out": true}, {"in": {"mat": [[1, 2, 3], [4, 5, 6], [7, 8, 9]], "target": [[9, 1, 2], [3, 4, 5], [6, 7, 8]], "k": 1000000000}, "out": true}]
+这张卡现在的答案（时间 O(n^2) · 空间 O(n^2)）：
+```python
+class Solution:
+    def findRotation(self, mat: List[List[int]], target: List[List[int]], k: int) -> bool:
+        n = len(mat)
+        turned = []
+        for r in range(n):
+            new_row = []
+            for c in range(n):
+                source = (r * n + c - k) % (n * n)
+                new_row.append(mat[source // n][source % n])
+            turned.append(new_row)
+        if turned == target:
+            return True
+        return False
+```
+
+=== 卡 ext-spiral-matrix-iii:v2
+原题：885. Spiral Matrix III（螺旋矩阵 III）
+卡：🏢 大厂面试追问「第 k 个走到的格子」
+原题 按走到的先后，把每一格的坐标都存下来交出 → 改成 只交出第 `k` 个走到的格子的坐标，不把走过的格子都存下来，只数个数
+面试官问：如果方格很大，只要第 k 个走到的格子，不想把走过的格子都存下来呢？
+题目：方格有 `rows` 行、`cols` 列，从第 `rStart` 行第 `cStart` 列出发，像原题一样面朝东、顺时针一圈圈往外绕（走出方格也照样绕，但只算方格里的格子）。交出第 `k` 个走到的格子的坐标 [行, 列]（起点是第 1 个）。保证 1 ≤ `k` ≤ 格子总数。
+大白话：只要说出第 `k` 个走到的格子在哪，不用记下全部。
+要用的写法：class Solution 里的方法 spiralKth(rows, cols, rStart, cStart, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"rows": 2, "cols": 3, "rStart": 0, "cStart": 1, "k": 4}, "out": [1, 1]}, {"in": {"rows": 1, "cols": 4, "rStart": 0, "cStart": 0, "k": 4}, "out": [0, 3]}, {"in": {"rows": 3, "cols": 3, "rStart": 1, "cStart": 1, "k": 1}, "out": [1, 1]}, {"in": {"rows": 5, "cols": 6, "rStart": 1, "cStart": 4, "k": 30}, "out": [0, 0]}, {"in": {"rows": 3, "cols": 3, "rStart": 0, "cStart": 0, "k": 5}, "out": [0, 2]}]
+这张卡现在的答案（时间 O(L^2) · 空间 O(1)）：
+```python
+class Solution:
+    def spiralKth(self, rows: int, cols: int, rStart: int, cStart: int, k: int) -> list[int]:
+
+        directions = [[0, 1], [1, 0], [0, -1], [-1, 0]]
+        answer = [rStart, cStart]
+        count = 1
+        row = rStart
+        col = cStart
+        steps = 1
+        facing = 0
+        while count < k:
+
+            for _ in range(2):
+                row_step = directions[facing][0]
+                col_step = directions[facing][1]
+                for _ in range(steps):
+                    row += row_step
+                    col += col_step
+                    if 0 <= row < rows and 0 <= col < cols and count < k:
+                        count += 1
+                        answer = [row, col]
+                facing = (facing + 1) % 4
+            steps += 1
+        return answer
+```
+
+=== 卡 ext-spiral-matrix-iii:v3
+原题：885. Spiral Matrix III（螺旋矩阵 III）
+卡：🏢 大厂面试追问 2「白走了几步」
+原题 按走到的先后，把方格里每一格的坐标都记下来交出 → 改成 不记坐标了，只数：走到最后一个格子之前，有几步是走到方格外面去的
+面试官问：绕圈走的时候，有些步会走到方格外面白白浪费，你能数出一共白走了几步吗？
+题目：方格有 `rows` 行 `cols` 列，从第 `rStart` 行、第 `cStart` 列出发，面朝东，顺时针一圈圈往外绕着走（走到方格外面也照样往前走）。每走一步就算一步，一直走到方格里每个格子都走到过。问：到走到最后一个新格子的那一刻为止，一共有几步是走在方格外面的？交出这个步数。
+大白话：数一数：走到最后一个新格子之前，有几步是走在方格外面的。
+要用的写法：class Solution 里的方法 spiralMatrixIII(rows, cols, rStart, cStart)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"rows": 1, "cols": 3, "rStart": 0, "cStart": 1}, "out": 3}, {"in": {"rows": 2, "cols": 2, "rStart": 0, "cStart": 0}, "out": 0}, {"in": {"rows": 1, "cols": 4, "rStart": 0, "cStart": 0}, "out": 24}, {"in": {"rows": 5, "cols": 6, "rStart": 1, "cStart": 4}, "out": 40}, {"in": {"rows": 1, "cols": 1, "rStart": 0, "cStart": 0}, "out": 0}]
+这张卡现在的答案（时间 O((rows + cols)^2) · 空间 O(1)）：
+```python
+class Solution:
+    def spiralMatrixIII(self, rows: int, cols: int, rStart: int, cStart: int) -> int:
+
+        directions = [[0, 1], [1, 0], [0, -1], [-1, 0]]
+        inside = 1
+        outside = 0
+        row = rStart
+        col = cStart
+        steps = 1
+        facing = 0
+        while inside < rows * cols:
+
+            for _ in range(2):
+                row_step = directions[facing][0]
+                col_step = directions[facing][1]
+                for _ in range(steps):
+                    row += row_step
+                    col += col_step
+                    if 0 <= row < rows and 0 <= col < cols:
+                        inside += 1
+                        if inside == rows * cols:
+                            return outside
+                    else:
+                        outside += 1
+                facing = (facing + 1) % 4
+            steps += 1
+        return outside
+```
+

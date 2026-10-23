@@ -1,0 +1,781 @@
+=== 卡 ext-lfu-cache:v2
+原题：460. LFU Cache（LFU 缓存）
+卡：🏢 大厂面试追问「能主动删除的缓存」
+原题 柜子只有 `get` 和 `put`，东西只会在满了的时候被赶走 → 改成 多一个操作 `delete`：主动把编号 `key` 删掉，删掉了交出 `True`，柜子里本来就没有就交出 `False`
+面试官问：如果还要加一个 `delete` 操作，随时把某个编号从柜子里删掉，你怎么改？
+题目：还是原题的储物柜 `LFUCache`：最多放 `capacity` 样东西，满了先赶走用得最少的，一样少就赶走最久没用的。再加一个操作 `delete`：把编号 `key` 连同它的东西从柜子里拿掉，拿掉了交出 `True`，柜子里没有这个编号就交出 `False`。`get` 和 `put` 都和原题一样。
+大白话：在缓存里再加一个「删除」操作：把某个编号拿走。
+要用的写法：设计题：class LFUCache（类名、方法名、参数名和这张卡的答案一样）
+例子（verify_cbest.py 会拿这些检查）：[{"ops": ["LFUCache", "put", "put", "get", "delete", "put", "get", "get", "delete"], "args": [[2], [1, 1], [2, 2], [1], [1], [3, 3], [2], [3], [1]], "out": [null, null, null, 1, true, null, 2, 3, false]}, {"ops": ["LFUCache", "put", "put", "get", "delete", "get", "put", "put", "get", "get", "get"], "args": [[2], [1, 1], [2, 2], [2], [1], [2], [3, 3], [4, 4], [3], [2], [4]], "out": [null, null, null, 2, true, 2, null, null, -1, 2, 4]}, {"ops": ["LFUCache", "put", "delete", "delete", "get", "put", "get"], "args": [[1], [5, 50], [5], [5], [5], [5, 55], [5]], "out": [null, null, true, false, -1, null, 55]}, {"ops": ["LFUCache", "put", "put", "put", "get", "get", "delete", "put", "put", "get", "get", "get"], "args": [[3], [1, 1], [2, 2], [3, 3], [1], [1], [2], [4, 4], [5, 5], [3], [4], [1]], "out": [null, null, null, null, 1, 1, true, null, null, -1, 4, 1]}]
+这张卡现在的答案（时间 get O(1)，put O(1)，delete O(1) · 空间 O(capacity + u)）：
+```python
+from collections import defaultdict, OrderedDict
+
+class LFUCache:
+
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.values = {}
+        self.counts = {}
+        self.groups = defaultdict(OrderedDict)
+        self.min_count = 0
+
+    def add_use(self, key):
+
+        count = self.counts[key]
+        del self.groups[count][key]
+        if count == self.min_count and len(self.groups[count]) == 0:
+            self.min_count = count + 1
+        self.counts[key] = count + 1
+        self.groups[count + 1][key] = True
+
+    def get(self, key: int) -> int:
+        if key not in self.values:
+            return -1
+        self.add_use(key)
+        return self.values[key]
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.values:
+            self.values[key] = value
+            self.add_use(key)
+            return
+        if len(self.values) == self.capacity:
+
+            old_key, _ = self.groups[self.min_count].popitem(last=False)
+            del self.values[old_key]
+            del self.counts[old_key]
+        self.values[key] = value
+        self.counts[key] = 1
+        self.groups[1][key] = True
+        self.min_count = 1
+
+    def delete(self, key: int) -> bool:
+        if key not in self.values:
+            return False
+
+        del self.groups[self.counts[key]][key]
+        del self.values[key]
+        del self.counts[key]
+        return True
+```
+
+=== 卡 ext-lfu-cache:v3
+原题：460. LFU Cache（LFU 缓存）
+卡：🏢 大厂面试追问 2「能改容量的缓存」
+原题 柜子的容量 `capacity` 一开始定好，以后不会变 → 改成 多一个操作 `resize`：随时把容量改成新的 `capacity`，改小了要把多出来的东西按老规矩赶走
+面试官问：如果缓存的容量可以随时调整，比如突然调小，你怎么处理？
+题目：照原题设计 LFU 缓存 `LFUCache`，`get`、`put` 的规则不变。再加一个操作 `resize`，把容量改成新的 `capacity`（至少是 1）。要是柜子里的东西比新容量多，就一个一个赶走，规则和放满时一样：先赶用得最少的，一样少就赶最久没用的，直到不超过新容量。`resize` 不交出东西。
+大白话：在缓存里再加一个「改容量」操作，改小了要赶走多出来的东西。
+要用的写法：设计题：class LFUCache（类名、方法名、参数名和这张卡的答案一样）
+例子（verify_cbest.py 会拿这些检查）：[{"ops": ["LFUCache", "put", "put", "get", "resize", "get", "get"], "args": [[2], [1, 1], [2, 2], [1], [1], [2], [1]], "out": [null, null, null, 1, null, -1, 1]}, {"ops": ["LFUCache", "put", "put", "put", "get", "get", "get", "resize", "get", "get", "get"], "args": [[3], [1, 1], [2, 2], [3, 3], [1], [1], [2], [1], [1], [2], [3]], "out": [null, null, null, null, 1, 1, 2, null, 1, -1, -1]}, {"ops": ["LFUCache", "put", "resize", "put", "get", "put", "get", "get", "get"], "args": [[1], [1, 10], [2], [2, 20], [1], [3, 30], [2], [3], [1]], "out": [null, null, null, null, 10, null, -1, 30, 10]}, {"ops": ["LFUCache", "put", "put", "put", "resize", "get", "get", "get"], "args": [[3], [1, 1], [2, 2], [3, 3], [2], [1], [2], [3]], "out": [null, null, null, null, null, -1, 2, 3]}]
+这张卡现在的答案（时间 get O(1)，put O(1)，resize O(k + c) · 空间 O(n + c)）：
+```python
+from collections import defaultdict, OrderedDict
+
+class LFUCache:
+
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.values = {}
+        self.counts = {}
+        self.groups = defaultdict(OrderedDict)
+        self.min_count = 0
+
+    def add_use(self, key):
+
+        count = self.counts[key]
+        del self.groups[count][key]
+        if count == self.min_count and len(self.groups[count]) == 0:
+            self.min_count = count + 1
+        self.counts[key] = count + 1
+        self.groups[count + 1][key] = True
+
+    def get(self, key: int) -> int:
+        if key not in self.values:
+            return -1
+        self.add_use(key)
+        return self.values[key]
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.values:
+            self.values[key] = value
+            self.add_use(key)
+            return
+        if len(self.values) == self.capacity:
+
+            old_key, _ = self.groups[self.min_count].popitem(last=False)
+            del self.values[old_key]
+            del self.counts[old_key]
+        self.values[key] = value
+        self.counts[key] = 1
+        self.groups[1][key] = True
+        self.min_count = 1
+
+    def resize(self, capacity: int) -> None:
+        self.capacity = capacity
+        while len(self.values) > self.capacity:
+            old_key, _ = self.groups[self.min_count].popitem(last=False)
+            del self.values[old_key]
+            del self.counts[old_key]
+            while self.values and len(self.groups[self.min_count]) == 0:
+                self.min_count += 1
+```
+
+=== 卡 ext-ugly-number-ii:v5
+原题：264. Ugly Number II（丑数 II）
+卡：🏢 大厂面试追问 3「2x+1 与 3x+1 数列」
+原题 丑数是只用 2、3、5 相乘得到的数，每台机器把手指指着的数乘一个质数 → 改成 数列 S：1 在 S 里；S 里有 x，就有 2x+1 和 3x+1，只有这些。机器把手指指着的数乘 2 加 1、乘 3 加 1
+面试官问：如果数列的规则是：1 在里面，有 x 就有 2x+1 和 3x+1，要第 n 小的数，还能用丑数那套多指针吗？
+题目：有一个数列 S：1 在 S 里；如果 x 在 S 里，那么 2x+1 和 3x+1 也在 S 里；S 里没有别的数。把 S 里的数从小到大排好（相同的数只算一个），交出第 `n` 个数。
+大白话：数列里 1 在，有 x 就有 2x+1 和 3x+1，要第 n 小的数。
+要用的写法：class Solution 里的方法 nthNumber(n)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"n": 6}, "out": 10}, {"in": {"n": 14}, "out": 31}, {"in": {"n": 1}, "out": 1}, {"in": {"n": 2}, "out": 3}, {"in": {"n": 20}, "out": 55}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def nthNumber(self, n: int) -> int:
+        ugly = [1]
+        i2 = 0
+        i3 = 0
+        while len(ugly) < n:
+            next2 = ugly[i2] * 2 + 1
+            next3 = ugly[i3] * 3 + 1
+            smallest = min(next2, next3)
+            ugly.append(smallest)
+            if smallest == next2:
+                i2 += 1
+            if smallest == next3:
+                i3 += 1
+        return ugly[n - 1]
+```
+
+=== 卡 ext-ugly-number-ii:v0
+原题：264. Ugly Number II（丑数 II）
+卡：🔀 变式 1「加上 7 的丑数」
+原题 只用 2、3、5 相乘能得到的数 → 改成 只用 2、3、5、7 相乘能得到的数（多了一个 7）
+题目：只用 2、3、5、7 相乘能得到的正整数（1 也算），从小到大排成一队：1、2、3、4、5、6、7、8、9、10、12、14……交出第 `n` 个是几。
+大白话：只用 2、3、5、7 相乘能得到的数，从小到大数到第 n 个。
+要用的写法：class Solution 里的方法 nthHumbleNumber(n)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"n": 12}, "out": 14}, {"in": {"n": 1}, "out": 1}, {"in": {"n": 7}, "out": 7}, {"in": {"n": 20}, "out": 27}, {"in": {"n": 30}, "out": 49}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def nthHumbleNumber(self, n: int) -> int:
+        ugly = [1]
+        i2 = 0
+        i3 = 0
+        i5 = 0
+        i7 = 0
+        while len(ugly) < n:
+            next2 = ugly[i2] * 2
+            next3 = ugly[i3] * 3
+            next5 = ugly[i5] * 5
+            next7 = ugly[i7] * 7
+            smallest = min(next2, next3, next5, next7)
+            ugly.append(smallest)
+            if smallest == next2:
+                i2 += 1
+            if smallest == next3:
+                i3 += 1
+            if smallest == next5:
+                i5 += 1
+            if smallest == next7:
+                i7 += 1
+        return ugly[n - 1]
+```
+
+=== 卡 ext-smallest-subarrays-with-maximum-bitwise-or:v4
+原题：2411. Smallest Subarrays With Maximum Bitwise OR（按位或最大的最小子数组长度）
+卡：🔀 变式 3「首尾相连的最短段」
+原题 数组是一条直线，从 i 往右取到最后一个就不能再取了 → 改成 数组首尾相连成一个圈，从 i 往右取过最后一个以后，可以绕回开头接着取
+题目：一排不小于 0 的整数 `nums`（都小于 2 的 30 次方）首尾相连围成一个圈：最后一个数的右边是第一个数。对每个位置 i，从 i 开始往右取连在一起的一段（可以绕回开头，最多取一圈），让这段按位或的结果最大，交出最短要取多长，一共交出 n 个答案。
+大白话：数首尾连成圈，对每个位置，找绕圈取的最短段。
+要用的写法：class Solution 里的方法 smallestCircular(nums)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [3, 0, 0]}, "out": [1, 3, 2]}, {"in": {"nums": [1, 2, 4]}, "out": [3, 3, 3]}, {"in": {"nums": [5]}, "out": [1]}, {"in": {"nums": [0, 0]}, "out": [1, 1]}, {"in": {"nums": [1, 0, 2, 1, 3]}, "out": [3, 3, 2, 2, 1]}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def smallestCircular(self, nums: list[int]) -> list[int]:
+        n = len(nums)
+        nums = nums + nums
+
+        nearest = [-1] * 30
+        answer = [0] * (2 * n)
+        for i in range(2 * n - 1, -1, -1):
+            farthest = i
+            for b in range(30):
+                if (nums[i] >> b) & 1 == 1:
+                    nearest[b] = i
+                if nearest[b] > farthest:
+                    farthest = nearest[b]
+            answer[i] = farthest - i + 1
+        return answer[:n]
+```
+
+=== 卡 ext-smallest-subarrays-with-maximum-bitwise-or:v6
+原题：2411. Smallest Subarrays With Maximum Bitwise OR（按位或最大的最小子数组长度）
+卡：🧭 方向练习 1「每个起点的最短凑够段」
+原题 每个位置 i 要找按位或最大的最短一段 → 改成 每个位置 i 要找以 i 开头、和不小于 `target` 的最短一段，没有这样的段就写 0
+面试官问：如果不是或到最大，而是对每个起点找和不小于 target 的最短一段，数都是正数，怎么做到 O(n)？
+题目：给你一排正整数 `nums` 和一个正整数 `target`。对每个位置 i，从 i 开始往右取连在一起的一段，让这段的和不小于 `target`，这段最短多长？如果怎么取都凑不够，就写 0。交出一个列表，第 i 个是位置 i 的答案。
+大白话：对每个起点，找和不小于 `target` 的最短一段，没有就写 0。
+要用的写法：class Solution 里的方法 smallestSubarrays(nums, target)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [2, 3, 1, 2, 4, 3], "target": 7}, "out": [4, 4, 3, 3, 2, 0]}, {"in": {"nums": [1, 1, 1], "target": 5}, "out": [0, 0, 0]}, {"in": {"nums": [5], "target": 5}, "out": [1]}, {"in": {"nums": [4, 1, 7, 2, 3], "target": 8}, "out": [3, 2, 2, 0, 0]}, {"in": {"nums": [8, 1], "target": 8}, "out": [1, 0]}]
+这张卡现在的答案（时间 O(n) · 空间 O(1)）：
+```python
+class Solution:
+    def smallestSubarrays(self, nums: list[int], target: int) -> list[int]:
+        n = len(nums)
+
+        answer = [0] * n
+        farthest = n - 1
+        total = 0
+        for i in range(n - 1, -1, -1):
+            total += nums[i]
+            while farthest > i and total - nums[farthest] >= target:
+                total -= nums[farthest]
+                farthest -= 1
+            if total >= target:
+                answer[i] = farthest - i + 1
+        return answer
+```
+
+=== 卡 ext-smallest-subarrays-with-maximum-bitwise-or:u0
+原题：2411. Smallest Subarrays With Maximum Bitwise OR（按位或最大的最小子数组长度）
+卡：⬆️ 升级追问 1「环形限长的最短段」
+原题 数组是一条直线，每个位置往右取多长都行 → 改成 数组首尾相连成一个圈，而且每段最多只能取 `limit` 个数
+面试官问：如果圈上每段最多只能取 limit 个数，在这个限制里或出最大值的最短段，要怎么改？
+题目：一排不小于 0 的整数 `nums`（都小于 2 的 30 次方）首尾相连围成一个圈：最后一个数的右边是第一个数。对每个位置 i，从 i 开始往右取连在一起的一段（可以绕回开头），最多只能取 `limit` 个数（1 ≤ limit ≤ n）。在这些取法里，让这段按位或的结果最大，交出最短要取多长，一共交出 n 个答案。
+大白话：数字围成圈，每个位置往右取一段，让按位或最大，段最短。
+要用的写法：class Solution 里的方法 smallestCircularLimit(nums, limit)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [1, 2, 4], "limit": 2}, "out": [2, 2, 2]}, {"in": {"nums": [5, 0, 0, 2], "limit": 2}, "out": [1, 1, 2, 2]}, {"in": {"nums": [1, 2, 4], "limit": 3}, "out": [3, 3, 3]}, {"in": {"nums": [3, 1, 2, 8, 0, 4], "limit": 3}, "out": [1, 3, 2, 3, 3, 2]}, {"in": {"nums": [0, 0, 0], "limit": 3}, "out": [1, 1, 1]}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def smallestCircularLimit(self, nums: list[int], limit: int) -> list[int]:
+        n = len(nums)
+        nums = nums + nums
+
+        nearest = [-1] * 30
+        answer = [0] * (2 * n)
+        for i in range(2 * n - 1, -1, -1):
+            farthest = i
+            for b in range(30):
+                if (nums[i] >> b) & 1 == 1:
+                    nearest[b] = i
+                if farthest < nearest[b] < i + limit:
+                    farthest = nearest[b]
+            answer[i] = farthest - i + 1
+        return answer[:n]
+```
+
+=== 卡 ext-smallest-subarrays-with-maximum-bitwise-or:u1
+原题：2411. Smallest Subarrays With Maximum Bitwise OR（按位或最大的最小子数组长度）
+卡：⬆️ 升级追问 2「有负数的最短凑够段」
+原题 `nums` 全是正整数，往右加和只会变大，用两个指针缩窗口就行 → 改成 `nums` 里可以有 0 和负数，和不再一直变大，要用前缀和加单调栈、二分来找
+面试官问：如果 nums 里可以有 0 和负数，往右加的和不再一直变大，原来缩窗口的办法还行吗？怎么改？
+题目：给你一排整数 `nums`（可以有负数和 0）和一个正整数 `target`。对每个位置 i，从 i 开始往右取连在一起的一段，让这段的和不小于 `target`，这段最短多长？如果怎么取都凑不够，就写 0。交出一个列表，第 i 个是位置 i 的答案。
+大白话：每个位置往右取一段，和不小于 `target`，最短取多长。
+要用的写法：class Solution 里的方法 smallestSubarrays(nums, target)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [2, -1, 2, 3], "target": 3}, "out": [3, 3, 2, 1]}, {"in": {"nums": [5, -10, 6], "target": 5}, "out": [1, 0, 1]}, {"in": {"nums": [1, 1, 1], "target": 2}, "out": [2, 2, 0]}, {"in": {"nums": [-3, 4, -2, 1, 6, -5, 2], "target": 5}, "out": [5, 4, 3, 2, 1, 0, 0]}, {"in": {"nums": [0, 0, 0], "target": 1}, "out": [0, 0, 0]}]
+这张卡现在的答案（时间 O(n log n) · 空间 O(n)）：
+```python
+class Solution:
+    def smallestSubarrays(self, nums: list[int], target: int) -> list[int]:
+        n = len(nums)
+
+        prefix = [0] * (n + 1)
+        for i in range(n):
+            prefix[i + 1] = prefix[i] + nums[i]
+        answer = [0] * n
+        ends = []
+        tops = []
+        for i in range(n - 1, -1, -1):
+            while len(ends) > 0 and prefix[ends[-1] + 1] <= prefix[i + 1]:
+                ends.pop()
+                tops.pop()
+            ends.append(i)
+            tops.append(-prefix[i + 1])
+            k = bisect.bisect_right(tops, -(prefix[i] + target)) - 1
+            if k >= 0:
+                farthest = ends[k]
+                answer[i] = farthest - i + 1
+        return answer
+```
+
+=== 卡 ext-delete-node-in-a-linked-list:v2
+原题：237. Delete Node in a Linked List（删除链表中的节点）
+卡：🏢 大厂面试追问「可能删最后一节」
+原题 保证 `node` 不是最后一节，只给 `node`，拿不到车头 → 改成 `node` 可能是最后一节（甚至整列只有它一节），这次车头 `head` 也给你，删完交出新车头
+面试官问：如果要删的那一节可能是最后一节，我把车头也给你，你怎么删？
+题目：给你火车头 `head` 和火车上的一节车厢 `node`，把 `node` 删掉，交出删好以后的车头（火车空了就交出 None）。`node` 可能是最后一节；不是最后一节时，还要像原题一样一步删掉。为了测试，`run` 先照 `nums` 造好火车，再把车头和第 `pos` 节（从 0 数）交给 `deleteNode`。
+大白话：删掉一节车厢，它可能是最后一节，这次车头也给你。
+要用的写法：class Solution 里的方法 run(nums, pos)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [4, 5, 1, 9], "pos": 3}, "out": [4, 5, 1]}, {"in": {"nums": [4, 5, 1, 9], "pos": 1}, "out": [4, 1, 9]}, {"in": {"nums": [7], "pos": 0}, "out": null}, {"in": {"nums": [2, 8], "pos": 0}, "out": [8]}, {"in": {"nums": [3, 3, 3], "pos": 2}, "out": [3, 3]}]
+这张卡现在的答案（时间 不是最后一节 O(1)，最后一节 O(n) · 空间 O(1)）：
+```python
+
+
+
+
+
+
+class Solution:
+    def deleteNode(self, head, node):
+        """
+        :type node: ListNode
+        :rtype: ListNode 交出删好以后的车头
+        """
+        if node.next is not None:
+
+            node.val = node.next.val
+
+            node.next = node.next.next
+            return head
+
+        if head is node:
+            return None
+        prev = head
+        while prev.next is not node:
+            prev = prev.next
+        prev.next = None
+        return head
+
+    def run(self, nums: List[int], pos: int):
+        cars = [ListNode(x) for x in nums]
+        for i in range(len(cars) - 1):
+            cars[i].next = cars[i + 1]
+        return self.deleteNode(cars[0], cars[pos])
+```
+
+=== 卡 ext-delete-node-in-a-linked-list:v3
+原题：237. Delete Node in a Linked List（删除链表中的节点）
+卡：🏢 大厂面试追问 2「双向链表里删一节」
+原题 车厢只有 `next` 一个挂钩（单向），只给 `node` 就找不到前一节 → 改成 每节车厢多一个 `prev` 挂钩指着前一节（双向），不用抄数字，直接摘掉 `node`
+面试官问：如果链表是双向的，每节车厢还有指向前一节的 prev，删除要怎么改？
+题目：火车（链表）的每节车厢有两个挂钩：`next` 指着后一节，`prev` 指着前一节。只给你要删的那节车厢 `node`（它前后都有车厢），把它摘下来，不改任何车厢的数字。为了测试，`run` 先照 `nums` 造好火车，把第 `pos` 节（从 0 数，不是头也不是尾）交给 `deleteNode`，再交出剩下的数字。
+大白话：双向车厢里，直接摘掉 node 这一节，不改任何数字。
+要用的写法：class Solution 里的方法 run(nums, pos)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [4, 5, 1, 9], "pos": 1}, "out": [4, 1, 9]}, {"in": {"nums": [1, 2, 3], "pos": 1}, "out": [1, 3]}, {"in": {"nums": [7, 8, 9, 10, 11], "pos": 3}, "out": [7, 8, 9, 11]}, {"in": {"nums": [0, 5, 0], "pos": 1}, "out": [0, 0]}, {"in": {"nums": [3, 3, 3, 3], "pos": 2}, "out": [3, 3, 3]}]
+这张卡现在的答案（时间 O(1) · 空间 O(1)）：
+```python
+class Solution:
+    def deleteNode(self, node):
+        """
+        :type node: ListNode
+        :rtype: void Do not return anything, modify node in-place instead.
+        """
+        node.prev.next = node.next
+        node.next.prev = node.prev
+
+    def run(self, nums: List[int], pos: int):
+        cars = [ListNode(x) for x in nums]
+        for i, car in enumerate(cars):
+            car.prev = cars[i - 1] if i > 0 else None
+            car.next = cars[i + 1] if i + 1 < len(cars) else None
+        self.deleteNode(cars[pos])
+        left = []
+        car = cars[-1]
+        while car is not None:
+            left.insert(0, car.val)
+            car = car.prev
+        return left
+```
+
+=== 卡 ext-delete-nodes-from-linked-list-present-in-array:v2
+原题：3217. Delete Nodes From Linked List Present in Array（从链表中移除在数组中存在的节点）
+卡：🏢 大厂面试追问「排好序不用集合」
+原题 `nums` 和链表都没排序，先把 `nums` 装进集合 `remove` 再查 → 改成 `nums` 和链表都已经从小到大排好，不许用集合（不另外占地方），用一根手指在 `nums` 上往前走
+面试官问：如果链表和 nums 都已经从小到大排好了，而且内存很小、不能另外开集合，你怎么删？
+题目：给你一排从小到大排好的数 `nums`，和一列火车 `head`（链表，车厢里的数也从小到大排好）。把数在 `nums` 里出现过的车厢全部删掉，交出新的车头，保证至少会留下一节。这次内存很小，不许另外开集合或字典，只能用几个变量。
+大白话：两排数都从小到大，把火车上和 `nums` 一样的车厢拆掉。
+要用的写法：class Solution 里的方法 modifiedList(nums, head)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [1, 3, 4], "head": [1, 2, 3, 3, 5]}, "out": [2, 5]}, {"in": {"nums": [2, 2, 6], "head": [1, 2, 2, 6]}, "out": [1]}, {"in": {"nums": [0, 9], "head": [1, 2, 3]}, "out": [1, 2, 3]}, {"in": {"nums": [5], "head": [5, 5, 7]}, "out": [7]}]
+这张卡现在的答案（时间 O(m + n) · 空间 O(1)）：
+```python
+
+
+
+
+
+class Solution:
+    def modifiedList(self, nums: List[int], head: Optional[ListNode]) -> Optional[ListNode]:
+
+        k = 0
+
+        dummy = ListNode(0, head)
+        current = dummy
+        while current.next is not None:
+            while k < len(nums) and nums[k] < current.next.val:
+                k += 1
+            if k < len(nums) and nums[k] == current.next.val:
+                current.next = current.next.next
+            else:
+                current = current.next
+        return dummy.next
+```
+
+=== 卡 ext-delete-nodes-from-linked-list-present-in-array:v5
+原题：3217. Delete Nodes From Linked List Present in Array（从链表中移除在数组中存在的节点）
+卡：🏢 大厂面试追问 3「删掉一段一段的数」
+原题 要删的是一串单独的数，装进集合 `remove` 一个一个查 → 改成 要删的是一些区间，从 `low` 到 `high` 之间的数都要删，区间可以很长
+面试官问：如果要删的不是几个数，而是一些区间（比如 1 到 1000000 里所有的数），不能把每个数都装进集合，你怎么判断一节车厢要不要删？
+题目：给你一些区间 `ranges`（每个区间是 [low, high]，包括两头；区间可以叠在一起，顺序是乱的）和一个链表 `head`。把值落在任何一个区间里的车厢都删掉，交出剩下的链表。
+大白话：有些数是一整段一整段给的，车厢上的数落在哪一段里就拆掉。
+要用的写法：class Solution 里的方法 modifiedListByRanges(ranges, head)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"ranges": [[2, 3]], "head": [1, 2, 3, 4, 5]}, "out": [1, 4, 5]}, {"in": {"ranges": [[2, 3], [1, 10]], "head": [5, 12, 1, 3, 11, 10]}, "out": [12, 11]}, {"in": {"ranges": [[-5, -1], [10, 20]], "head": [-3, 0, 12, 15, 9, 20, 21]}, "out": [0, 9, 21]}, {"in": {"ranges": [], "head": [4, 4, 7]}, "out": [4, 4, 7]}, {"in": {"ranges": [[6, 8], [1, 2], [8, 9]], "head": [8, 9, 6, 3, 10, 2, 1]}, "out": [3, 10]}]
+这张卡现在的答案（时间 O(k log k + n log k) · 空间 O(k)）：
+```python
+class Solution:
+    def modifiedListByRanges(self, ranges: List[List[int]], head: Optional[ListNode]) -> Optional[ListNode]:
+        ranges.sort()
+        starts = []
+        ends = []
+        for low, high in ranges:
+            if len(ends) > 0 and low <= ends[-1]:
+                ends[-1] = max(ends[-1], high)
+            else:
+                starts.append(low)
+                ends.append(high)
+
+        dummy = ListNode(0, head)
+        current = dummy
+        while current.next is not None:
+            spot = bisect.bisect_right(starts, current.next.val) - 1
+            if spot >= 0 and current.next.val <= ends[spot]:
+                current.next = current.next.next
+            else:
+                current = current.next
+        return dummy.next
+```
+
+=== 卡 ext-design-skiplist:v6
+原题：1206. Design Skiplist（设计跳表）
+卡：🧭 方向练习 1「带值的跳表」
+原题 跳表里每个节点只存一个数，`search` 问这个数在不在 → 改成 每个节点除了键 `val` 还带一个值 `value`：`put` 放进去（键已有就改值），`get` 查值，`floorGet` 查键不超过它的最近一个
+面试官问：如果跳表里每个节点除了数（键）还要带一个值，还想查「键不超过某个数的最近一条」，节点和方法要怎么改？
+题目：做一个带值的跳表。`put` 放进键 `num` 和值 `value`，键已经有了就把值改掉；`get` 交出键 `target` 的值，没有就交出 -1；`erase` 删掉键 `num`，成功交出 True，没有交出 False；`floorGet` 在不超过 `target` 的键里找最大的，交出它的值，没有就交出 -1。键和值都不小于 0。
+大白话：做一个带值的跳表：放进键和值，按键查值，还能查不超过某个键的最近一个。
+要用的写法：设计题：class Skiplist（类名、方法名、参数名和这张卡的答案一样）
+例子（verify_cbest.py 会拿这些检查）：[{"ops": ["Skiplist", "put", "put", "get", "get", "floorGet"], "args": [[], [3, 30], [1, 10], [3], [2], [2]], "out": [null, null, null, 30, -1, 10]}, {"ops": ["Skiplist", "put", "put", "get", "erase", "get", "erase", "floorGet"], "args": [[], [5, 50], [5, 55], [5], [5], [5], [5], [9]], "out": [null, null, null, 55, true, -1, false, -1]}, {"ops": ["Skiplist", "put", "put", "put", "floorGet", "floorGet", "floorGet", "floorGet", "put", "floorGet"], "args": [[], [10, 1], [20, 2], [30, 3], [25], [30], [9], [100], [0, 7], [5]], "out": [null, null, null, null, 2, 3, -1, 3, null, 7]}, {"ops": ["Skiplist", "put", "get", "get", "floorGet"], "args": [[], [2, 0], [2], [1], [2]], "out": [null, null, 0, -1, 0]}]
+这张卡现在的答案（时间 get、put、erase、floorGet O(log n) · 空间 O(n)）：
+```python
+import random
+
+class SkipNode:
+    def __init__(self, val, height, value):
+        self.val = val
+        self.value = value
+        self.next = [None] * height
+
+class Skiplist:
+
+    def __init__(self):
+        self.max_height = 16
+        self.head = SkipNode(-1, self.max_height, -1)
+        self.height = 1
+
+    def find_before(self, num):
+
+        before = [self.head] * self.max_height
+        node = self.head
+        for floor in range(self.height - 1, -1, -1):
+            while node.next[floor] is not None and node.next[floor].val < num:
+                node = node.next[floor]
+            before[floor] = node
+        return before
+
+    def get(self, target: int) -> int:
+        before = self.find_before(target)
+        candidate = before[0].next[0]
+        if candidate is not None and candidate.val == target:
+            return candidate.value
+        return -1
+
+    def put(self, num: int, value: int) -> None:
+        before = self.find_before(num)
+        candidate = before[0].next[0]
+        if candidate is not None and candidate.val == num:
+            candidate.value = value
+            return
+
+        height = 1
+        while height < self.max_height and random.random() < 0.5:
+            height += 1
+        self.height = max(self.height, height)
+        new_node = SkipNode(num, height, value)
+        for floor in range(height):
+            new_node.next[floor] = before[floor].next[floor]
+            before[floor].next[floor] = new_node
+
+    def erase(self, num: int) -> bool:
+        before = self.find_before(num)
+        target = before[0].next[0]
+        if target is None or target.val != num:
+            return False
+        for floor in range(len(target.next)):
+            before[floor].next[floor] = target.next[floor]
+        return True
+
+    def floorGet(self, target: int) -> int:
+        before = self.find_before(target + 1)
+        if before[0] is self.head:
+            return -1
+        return before[0].value
+```
+
+=== 卡 ext-design-skiplist:v7
+原题：1206. Design Skiplist（设计跳表）
+卡：🧭 方向练习 2「第 k 小是几」
+原题 跳表只能问某个数在不在，没法按名次问第几小 → 改成 每个格子每一层多记一个跨度 `span`（往后跳一步名次加几），新加 `kth`：交出从小到大的第 `k` 个数
+面试官问：如果要问跳表里从小到大数的第 k 个数是几，一个一个往后数太慢了，怎么让每一次跳跃都知道自己跨过了多少个数？
+题目：在原来的跳表上再加一个操作 `kth`（参数是 `k`）：交出跳表里从小到大数的第 `k` 个数（从 1 数起，同一个数放了几个就算几个）；`k` 不在 1 到现在放的个数之间就交出 -1。数字都不小于 0。`search`、`add`、`erase` 照旧可以用。
+大白话：加一个操作：交出跳表里从小到大数的第 `k` 个数。
+要用的写法：设计题：class Skiplist（类名、方法名、参数名和这张卡的答案一样）
+例子（verify_cbest.py 会拿这些检查）：[{"ops": ["Skiplist", "add", "add", "add", "kth", "kth", "kth", "kth"], "args": [[], [5], [1], [3], [1], [2], [3], [4]], "out": [null, null, null, null, 1, 3, 5, -1]}, {"ops": ["Skiplist", "add", "add", "add", "add", "kth", "kth", "erase", "kth", "kth", "kth"], "args": [[], [4], [4], [2], [9], [2], [3], [4], [3], [4], [0]], "out": [null, null, null, null, null, 4, 4, true, 9, -1, -1]}, {"ops": ["Skiplist", "kth", "add", "kth"], "args": [[], [1], [7], [1]], "out": [null, -1, null, 7]}, {"ops": ["Skiplist", "add", "add", "add", "add", "add", "add", "add", "add", "add", "add", "add", "add", "kth", "kth", "kth", "erase", "kth", "search", "erase", "kth", "kth"], "args": [[], [8], [3], [11], [1], [6], [12], [2], [9], [5], [10], [4], [7], [1], [7], [12], [7], [7], [7], [100], [11], [12]], "out": [null, null, null, null, null, null, null, null, null, null, null, null, null, 1, 7, 12, true, 8, false, false, 12, -1]}]
+这张卡现在的答案（时间 search、add、erase、kth O(log n) · 空间 O(n)）：
+```python
+import random
+
+class SkipNode:
+    def __init__(self, val, height):
+        self.val = val
+        self.next = [None] * height
+        self.span = [1] * height
+
+class Skiplist:
+
+    def __init__(self):
+        self.max_height = 16
+        self.head = SkipNode(-1, self.max_height)
+        self.height = 1
+
+    def find_before(self, num):
+
+        before = [self.head] * self.max_height
+        rank = [0] * self.max_height
+        node = self.head
+        passed = 0
+        for floor in range(self.height - 1, -1, -1):
+            while node.next[floor] is not None and node.next[floor].val < num:
+                passed += node.span[floor]
+                node = node.next[floor]
+            before[floor] = node
+            rank[floor] = passed
+        return before, rank
+
+    def search(self, target: int) -> bool:
+        before = self.find_before(target)[0]
+        candidate = before[0].next[0]
+        return candidate is not None and candidate.val == target
+
+    def add(self, num: int) -> None:
+        before, rank = self.find_before(num)
+
+        height = 1
+        while height < self.max_height and random.random() < 0.5:
+            height += 1
+        self.height = max(self.height, height)
+        new_node = SkipNode(num, height)
+        for floor in range(self.max_height):
+            if floor < height:
+                new_node.next[floor] = before[floor].next[floor]
+                new_node.span[floor] = before[floor].span[floor] - (rank[0] - rank[floor])
+                before[floor].next[floor] = new_node
+                before[floor].span[floor] = rank[0] - rank[floor] + 1
+            else:
+                before[floor].span[floor] += 1
+
+    def erase(self, num: int) -> bool:
+        before = self.find_before(num)[0]
+        target = before[0].next[0]
+        if target is None or target.val != num:
+            return False
+        for floor in range(self.max_height):
+            if floor < len(target.next):
+                before[floor].span[floor] += target.span[floor] - 1
+                before[floor].next[floor] = target.next[floor]
+            else:
+                before[floor].span[floor] -= 1
+        return True
+
+    def kth(self, k: int) -> int:
+        node = self.head
+        passed = 0
+        for floor in range(self.height - 1, -1, -1):
+            while node.next[floor] is not None and passed + node.span[floor] <= k:
+                passed += node.span[floor]
+                node = node.next[floor]
+        if passed == k and k > 0:
+            return node.val
+        return -1
+```
+
+=== 卡 ext-design-skiplist:u0
+原题：1206. Design Skiplist（设计跳表）
+卡：⬆️ 升级追问 1「会过期的带值跳表」
+原题 每个节点带一个值 `value`，放进去就一直在 → 改成 每个键还带一个过期时间 `expire`：时间 `now` 不小于它，键就当作没有，`floorGet` 要跳过过期的键
+面试官问：如果每个键带一个过期时间，查的时候过期的键要当作不存在，floorGet 还要跳过它们，怎么改？
+题目：带值、会过期的跳表。`put` 放进键 `num`、值 `value`、过期时间 `expire`（键已有就覆盖）；`get` 交出没过期的键 `target` 的值，没有交出 -1；`erase` 删掉键 `num`，没过期交出 True，没有或过期交出 False；`floorGet` 在没过期且不超过 `target` 的键里找最大的，交出它的值，没有交出 -1。`now` 小于 `expire` 才没过期，`now` 只增不减。
+大白话：做一个带过期时间的跳表：键过了期就当不存在。
+要用的写法：设计题：class Skiplist（类名、方法名、参数名和这张卡的答案一样）
+例子（verify_cbest.py 会拿这些检查）：[{"ops": ["Skiplist", "put", "put", "put", "get", "floorGet", "get", "floorGet"], "args": [[], [1, 10, 5], [3, 30, 8], [5, 50, 3], [5, 2], [6, 4], [5, 4], [6, 9]], "out": [null, null, null, null, 50, 30, -1, -1]}, {"ops": ["Skiplist", "put", "put", "get", "erase", "erase", "put", "erase", "get"], "args": [[], [2, 20, 6], [2, 25, 9], [2, 7], [2, 8], [2, 8], [4, 40, 2], [4, 3], [4, 3]], "out": [null, null, null, 25, true, false, null, false, -1]}, {"ops": ["Skiplist", "put", "floorGet", "floorGet", "floorGet", "put", "floorGet"], "args": [[], [7, 70, 10], [7, 9], [6, 9], [100, 9], [8, 80, 12], [100, 10]], "out": [null, null, 70, -1, 70, null, 80]}, {"ops": ["Skiplist", "put", "put", "put", "put", "put", "floorGet", "floorGet", "floorGet", "erase", "floorGet", "get"], "args": [[], [2, 21, 4], [4, 41, 6], [6, 61, 5], [8, 81, 3], [9, 91, 9], [9, 3], [9, 4], [7, 5], [6, 5], [7, 5], [4, 6]], "out": [null, null, null, null, null, null, 91, 91, 41, false, 41, -1]}]
+这张卡现在的答案（时间 get、put、erase O(log n)，floorGet O((e + 1) * log n) · 空间 O(n)）：
+```python
+import random
+
+class SkipNode:
+    def __init__(self, val, height, value, expire):
+        self.val = val
+        self.value = value
+        self.expire = expire
+        self.next = [None] * height
+
+class Skiplist:
+
+    def __init__(self):
+        self.max_height = 16
+        self.head = SkipNode(-1, self.max_height, -1, 0)
+        self.height = 1
+
+    def find_before(self, num):
+
+        before = [self.head] * self.max_height
+        node = self.head
+        for floor in range(self.height - 1, -1, -1):
+            while node.next[floor] is not None and node.next[floor].val < num:
+                node = node.next[floor]
+            before[floor] = node
+        return before
+
+    def get(self, target: int, now: int) -> int:
+        before = self.find_before(target)
+        candidate = before[0].next[0]
+        if candidate is not None and candidate.val == target and now < candidate.expire:
+            return candidate.value
+        return -1
+
+    def put(self, num: int, value: int, expire: int) -> None:
+        before = self.find_before(num)
+        candidate = before[0].next[0]
+        if candidate is not None and candidate.val == num:
+            candidate.value = value
+            candidate.expire = expire
+            return
+
+        height = 1
+        while height < self.max_height and random.random() < 0.5:
+            height += 1
+        self.height = max(self.height, height)
+        new_node = SkipNode(num, height, value, expire)
+        for floor in range(height):
+            new_node.next[floor] = before[floor].next[floor]
+            before[floor].next[floor] = new_node
+
+    def erase(self, num: int, now: int) -> bool:
+        before = self.find_before(num)
+        target = before[0].next[0]
+        if target is None or target.val != num:
+            return False
+        for floor in range(len(target.next)):
+            before[floor].next[floor] = target.next[floor]
+        return now < target.expire
+
+    def floorGet(self, target: int, now: int) -> int:
+        while True:
+            node = self.find_before(target + 1)[0]
+            if node is self.head:
+                return -1
+            if now < node.expire:
+                return node.value
+            self.erase(node.val, now)
+```
+
+=== 卡 ext-design-skiplist:u1
+原题：1206. Design Skiplist（设计跳表）
+卡：⬆️ 升级追问 2「区间里的第 k 小」
+原题 `kth` 问的是整个跳表里从小到大的第 `k` 个数 → 改成 新加 `kthInRange`：只数 `low` 到 `high` 之间（包括两头）的数，交出其中从小到大的第 `k` 个
+面试官问：跳表已经能按名次问第 k 小了，如果只想问数值在 low 到 high 之间的第 k 小，怎么不用一个个数就答出来？
+题目：在会按名次问数的跳表（每个格子每一层记着往后跳一步名次加几）上做三个操作：`add` 放进一个数（同一个数可以放好几个）；`erase` 删掉一个 `num`，删成功交出 True，没有就交出 False；`kthInRange` 只看数值在 `low` 和 `high` 之间（包括两头）的数，交出其中从小到大的第 `k` 个（从 1 数起，同一个数放了几个就算几个），不够 `k` 个就交出 -1。数字都不小于 0。
+大白话：在跳表里问：数值在 `low` 到 `high` 之间的第 `k` 小是谁。
+要用的写法：设计题：class Skiplist（类名、方法名、参数名和这张卡的答案一样）
+例子（verify_cbest.py 会拿这些检查）：[{"ops": ["Skiplist", "add", "add", "add", "add", "add", "kthInRange", "kthInRange"], "args": [[], [5], [1], [3], [3], [7], [3, 7, 3], [3, 7, 5]], "out": [null, null, null, null, null, null, 5, -1]}, {"ops": ["Skiplist", "add", "add", "add", "add", "add", "add", "kthInRange", "kthInRange", "kthInRange", "erase", "kthInRange", "kthInRange", "kthInRange"], "args": [[], [5], [1], [9], [3], [3], [7], [3, 7, 1], [3, 7, 2], [3, 7, 4], [3], [3, 7, 2], [4, 8, 1], [10, 20, 1]], "out": [null, null, null, null, null, null, null, 3, 3, 7, true, 5, 5, -1]}, {"ops": ["Skiplist", "add", "add", "add", "kthInRange", "kthInRange", "kthInRange", "erase", "kthInRange"], "args": [[], [0], [0], [4], [0, 0, 2], [0, 4, 3], [5, 3, 1], [0], [0, 4, 2]], "out": [null, null, null, null, 0, 4, -1, true, 4]}, {"ops": ["Skiplist", "kthInRange", "add", "erase", "erase", "kthInRange"], "args": [[], [0, 9, 1], [6], [6], [6], [0, 9, 1]], "out": [null, -1, null, true, false, -1]}]
+这张卡现在的答案（时间 add、erase、kth、kthInRange O(log n) · 空间 O(n)）：
+```python
+import random
+
+class SkipNode:
+    def __init__(self, val, height):
+        self.val = val
+        self.next = [None] * height
+        self.span = [1] * height
+
+class Skiplist:
+
+    def __init__(self):
+        self.max_height = 16
+        self.head = SkipNode(-1, self.max_height)
+        self.height = 1
+
+    def find_before(self, num):
+
+        before = [self.head] * self.max_height
+        rank = [0] * self.max_height
+        node = self.head
+        passed = 0
+        for floor in range(self.height - 1, -1, -1):
+            while node.next[floor] is not None and node.next[floor].val < num:
+                passed += node.span[floor]
+                node = node.next[floor]
+            before[floor] = node
+            rank[floor] = passed
+        return before, rank
+
+    def add(self, num: int) -> None:
+        before, rank = self.find_before(num)
+
+        height = 1
+        while height < self.max_height and random.random() < 0.5:
+            height += 1
+        self.height = max(self.height, height)
+        new_node = SkipNode(num, height)
+        for floor in range(self.max_height):
+            if floor < height:
+                new_node.next[floor] = before[floor].next[floor]
+                new_node.span[floor] = before[floor].span[floor] - (rank[0] - rank[floor])
+                before[floor].next[floor] = new_node
+                before[floor].span[floor] = rank[0] - rank[floor] + 1
+            else:
+                before[floor].span[floor] += 1
+
+    def erase(self, num: int) -> bool:
+        before = self.find_before(num)[0]
+        target = before[0].next[0]
+        if target is None or target.val != num:
+            return False
+        for floor in range(self.max_height):
+            if floor < len(target.next):
+                before[floor].span[floor] += target.span[floor] - 1
+                before[floor].next[floor] = target.next[floor]
+            else:
+                before[floor].span[floor] -= 1
+        return True
+
+    def kth(self, k: int) -> int:
+        node = self.head
+        passed = 0
+        for floor in range(self.height - 1, -1, -1):
+            while node.next[floor] is not None and passed + node.span[floor] <= k:
+                passed += node.span[floor]
+                node = node.next[floor]
+        if passed == k and k > 0:
+            return node.val
+        return -1
+
+    def kthInRange(self, low: int, high: int, k: int) -> int:
+        skipped = self.find_before(low)[1][0]
+        value = self.kth(skipped + k)
+        return value if k >= 1 and 0 <= value <= high else -1
+```
+

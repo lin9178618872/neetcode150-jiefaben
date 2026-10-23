@@ -1,0 +1,795 @@
+=== 卡 ext-k-highest-ranked-items-within-a-price-range:v3
+原题：2146. K Highest Ranked Items Within a Price Range（价格范围内最高排名的 K 样物品）
+卡：🏢 大厂面试追问 2「最多走 limit 步」
+原题 能走到的格子，不管离起点多远都可以 → 改成 最多只能走 `limit` 步，走得到的格子里才能找物品
+面试官问：如果送货员最多只能走 limit 步呢？
+题目：`grid` 是商店地图：0 是墙，1 是空地，大于 1 的数是物品的价钱。从 `start` 出发，每步走上下左右一格，最多走 `limit` 步。在走得到的格子里，价钱在 `pricing` 范围内（两头都算）的物品中，按排名（步数少的、价钱低的、行小的、列小的）选出前 `k` 个，交出它们的位置 [行, 列]。
+大白话：最多只能走 limit 步，在走得到的格子里按排名找前 k 件物品。
+要用的写法：class Solution 里的方法 rankedWithin(grid, pricing, start, k, limit)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"grid": [[2, 3, 1], [1, 1, 4]], "pricing": [2, 4], "start": [0, 0], "k": 3, "limit": 2}, "out": [[0, 0], [0, 1]]}, {"in": {"grid": [[1, 2, 0, 1], [1, 3, 0, 1], [0, 2, 5, 1]], "pricing": [2, 5], "start": [0, 0], "k": 3, "limit": 1}, "out": [[0, 1]]}, {"in": {"grid": [[1, 2, 0, 1], [1, 3, 0, 1], [0, 2, 5, 1]], "pricing": [2, 5], "start": [0, 0], "k": 5, "limit": 3}, "out": [[0, 1], [1, 1], [2, 1]]}, {"in": {"grid": [[3, 1]], "pricing": [2, 5], "start": [0, 0], "k": 1, "limit": 0}, "out": [[0, 0]]}]
+这张卡现在的答案（时间 O(m * n + F log F) · 空间 O(m * n)）：
+```python
+class Solution:
+    def rankedWithin(self, grid: List[List[int]], pricing: List[int], start: List[int], k: int, limit: int) -> List[List[int]]:
+        rows = len(grid)
+        cols = len(grid[0])
+        low = pricing[0]
+        high = pricing[1]
+
+        steps = []
+        for r in range(rows):
+            steps.append([-1] * cols)
+        steps[start[0]][start[1]] = 0
+        queue = deque()
+        queue.append((start[0], start[1]))
+        found = []
+        while queue:
+            r, c = queue.popleft()
+            price = grid[r][c]
+            if low <= price <= high:
+                found.append((steps[r][c], price, r, c))
+            if steps[r][c] == limit:
+                continue
+            for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                nr = r + dr
+                nc = c + dc
+                if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+                    continue
+                if grid[nr][nc] == 0 or steps[nr][nc] != -1:
+                    continue
+                steps[nr][nc] = steps[r][c] + 1
+                queue.append((nr, nc))
+
+        found.sort()
+        answer = []
+        for distance, price, r, c in found[:k]:
+            answer.append([r, c])
+        return answer
+```
+
+=== 卡 ext-k-highest-ranked-items-within-a-price-range:v1
+原题：2146. K Highest Ranked Items Within a Price Range（价格范围内最高排名的 K 样物品）
+卡：🔀 变式 2「好几个入口」
+原题 只有一个起点 `start`，步数都从它算起 → 改成 有好几个入口 `starts`，每格的步数从离它最近的入口算起
+题目：商店地图 `grid` 里，0 是墙，1 是空地，别的数是物品的价钱；每步上下左右走一格。商店有好几个入口 `starts`（各不相同，都不是墙），物品的步数从离它最近的入口算。只看价钱在 `pricing` 范围里（两头都算）的物品，排名先比步数少，再比价钱低，再比行号小、列号小。按排名交出前 `k` 个物品的位置（不够就全交出）。
+大白话：商店有好几个入口，每件物品的步数从离它最近的入口算。
+要用的写法：class Solution 里的方法 highestRankedKItems(grid, pricing, starts, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"grid": [[3, 1, 1, 2]], "pricing": [2, 3], "starts": [[0, 1], [0, 3]], "k": 2}, "out": [[0, 3], [0, 0]]}, {"in": {"grid": [[1, 2, 0, 1], [1, 3, 0, 1], [0, 2, 5, 1]], "pricing": [2, 5], "starts": [[0, 0], [2, 3]], "k": 3}, "out": [[0, 1], [2, 2], [2, 1]]}, {"in": {"grid": [[1, 2, 0, 1], [1, 3, 3, 1], [0, 2, 5, 1]], "pricing": [2, 3], "starts": [[2, 3]], "k": 2}, "out": [[2, 1], [1, 2]]}, {"in": {"grid": [[2, 0, 2], [0, 1, 0], [2, 0, 2]], "pricing": [2, 2], "starts": [[1, 1]], "k": 4}, "out": []}, {"in": {"grid": [[5, 1], [1, 5]], "pricing": [5, 5], "starts": [[0, 1], [1, 0]], "k": 1}, "out": [[0, 0]]}]
+这张卡现在的答案（时间 O(rows * cols * log(rows * cols)) · 空间 O(rows * cols)）：
+```python
+class Solution:
+    def highestRankedKItems(self, grid: List[List[int]], pricing: List[int], starts: List[List[int]], k: int) -> List[List[int]]:
+        rows = len(grid)
+        cols = len(grid[0])
+        low = pricing[0]
+        high = pricing[1]
+
+        steps = []
+        for r in range(rows):
+            steps.append([-1] * cols)
+        queue = deque()
+        for start in starts:
+            steps[start[0]][start[1]] = 0
+            queue.append((start[0], start[1]))
+        found = []
+        while queue:
+            r, c = queue.popleft()
+            price = grid[r][c]
+            if low <= price <= high:
+                found.append((steps[r][c], price, r, c))
+            for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                nr = r + dr
+                nc = c + dc
+                if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+                    continue
+                if grid[nr][nc] == 0 or steps[nr][nc] != -1:
+                    continue
+                steps[nr][nc] = steps[r][c] + 1
+                queue.append((nr, nc))
+
+        found.sort()
+        answer = []
+        for distance, price, r, c in found[:k]:
+            answer.append([r, c])
+        return answer
+```
+
+=== 卡 ext-k-highest-ranked-items-within-a-price-range:u0
+原题：2146. K Highest Ranked Items Within a Price Range（价格范围内最高排名的 K 样物品）
+卡：⬆️ 升级追问 1「入口不同时开门」
+原题 好几个入口同时开门，每格的步数从离它最近的入口开始数 → 改成 入口不是同时开门：每个入口 [行, 列, 开门时间]，人要到开门后才能从那里出发，每格的时间是所有入口里最早能到的那个
+面试官问：刚才的入口是同时开门的，如果每个入口开门的时间不一样，物品的时间要算最早能到的，怎么改？
+题目：商店地图 `grid` 里，0 是墙，1 是空地，别的数是物品的价钱；每步上下左右走一格，花 1 个单位时间。入口 `starts` 里每个是 [行, 列, 开门时间]（位置各不相同，都不是墙），从开门时间那一刻才能从这个入口出发。物品的时间是所有入口里最早能到的。只看价钱在 `pricing` 范围里（两头都算）的物品，排名先比时间少，再比价钱低，再比行号小、列号小。按排名交出前 `k` 个物品的位置（不够就全交出）。
+大白话：入口在不同时间开门，找出价钱在范围里、排名最高的 k 件物品的位置。
+要用的写法：class Solution 里的方法 highestRankedKItems(grid, pricing, starts, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"grid": [[1, 2, 0], [1, 3, 1], [1, 4, 5]], "pricing": [2, 5], "starts": [[0, 0, 0], [2, 2, 1]], "k": 3}, "out": [[0, 1], [2, 2], [1, 1]]}, {"in": {"grid": [[1, 2, 0], [1, 3, 1], [1, 4, 5]], "pricing": [2, 5], "starts": [[0, 0, 0], [2, 2, 9]], "k": 3}, "out": [[0, 1], [1, 1], [2, 1]]}, {"in": {"grid": [[1, 3, 0, 2], [0, 0, 0, 4]], "pricing": [2, 4], "starts": [[0, 0, 2], [1, 3, 0]], "k": 5}, "out": [[1, 3], [0, 3], [0, 1]]}, {"in": {"grid": [[5, 1, 1, 6]], "pricing": [5, 6], "starts": [[0, 1, 4]], "k": 2}, "out": [[0, 0], [0, 3]]}]
+这张卡现在的答案（时间 O(m * n * log(m * n)) · 空间 O(m * n)）：
+```python
+class Solution:
+    def highestRankedKItems(self, grid: List[List[int]], pricing: List[int], starts: List[List[int]], k: int) -> List[List[int]]:
+        rows = len(grid)
+        cols = len(grid[0])
+        low = pricing[0]
+        high = pricing[1]
+
+        steps = []
+        for r in range(rows):
+            steps.append([-1] * cols)
+        queue = []
+        for start in starts:
+            heapq.heappush(queue, (start[2], start[0], start[1]))
+        found = []
+        while queue:
+            arrive, r, c = heapq.heappop(queue)
+            if steps[r][c] != -1:
+                continue
+            steps[r][c] = arrive
+            price = grid[r][c]
+            if low <= price <= high:
+                found.append((steps[r][c], price, r, c))
+            for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                nr = r + dr
+                nc = c + dc
+                if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+                    continue
+                if grid[nr][nc] == 0 or steps[nr][nc] != -1:
+                    continue
+                heapq.heappush(queue, (arrive + 1, nr, nc))
+
+        found.sort()
+        answer = []
+        for distance, price, r, c in found[:k]:
+            answer.append([r, c])
+        return answer
+```
+
+=== 卡 ext-reorganize-string:v2
+原题：767. Reorganize String（重构字符串）
+卡：🏢 大厂面试追问「只让最多的先坐」
+原题 用 `most_common` 把所有字母按个数从多到少排好队，再一个一个坐 → 改成 字符种类可能很多，不给所有字符排队：只找出最多的那个先坐，其他的按在 `s` 里第一次出现的顺序坐
+面试官问：如果字符种类非常多，给所有字符按个数排队太慢，能不能不排队？
+题目：把字符串 `s` 里的字符重新排一排，让挨着的两个字符都不一样，排不成就交出空字符串。这次字符种类可能很多，不许给所有字符按个数排队。坐法：个数最多的先坐（一样多时，在 `s` 里先出现的先坐），其他字符按在 `s` 里第一次出现的顺序坐；都是先隔一个坐满 0、2、4……号，再坐 1、3、5……号。
+大白话：重排字母，让挨着的字母都不一样，排不成就交出空字符串。
+要用的写法：class Solution 里的方法 reorganizeString(s)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"s": "abbccc"}, "out": "cacbcb"}, {"in": {"s": "aab"}, "out": "aba"}, {"in": {"s": "aaab"}, "out": ""}, {"in": {"s": "aabbcc"}, "out": "abacbc"}, {"in": {"s": "vvvlo"}, "out": "vlvov"}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+from collections import Counter
+
+
+class Solution:
+    def reorganizeString(self, s: str) -> str:
+        n = len(s)
+        counts = Counter(s)
+        top = max(counts, key=counts.get)
+        most = counts[top]
+        if most > (n + 1) // 2:
+            return ''
+        order = [(top, most)]
+        for letter in counts:
+            if letter != top:
+                order.append((letter, counts[letter]))
+        result = [''] * n
+        index = 0
+        for letter, count in order:
+            for _ in range(count):
+                result[index] = letter
+                index += 2
+                if index >= n:
+                    index = 1
+        return ''.join(result)
+```
+
+=== 卡 ext-reorganize-string:v3
+原题：767. Reorganize String（重构字符串）
+卡：🏢 大厂面试追问 2「任务不能挨着重复」
+原题 重排的是字符串 `s` 里的字母，交出字符串 → 改成 重排的是一排整数任务编号 `tasks`，交出一排整数，排不成交出 []
+面试官问：如果要重排的不是字母，而是一排任务编号（整数），要交出排好的列表呢？
+题目：`tasks` 是一排任务编号（整数）。把它们重新排一排，让挨着的两个编号都不一样，排不成就交出空列表 []。能排成时，按原题的办法排：次数多的编号先坐（一样多时，在 `tasks` 里先出现的先坐），先隔一个坐满 0、2、4……号，再坐 1、3、5……号。
+大白话：重排一排任务编号，让挨着的编号都不一样，排不成就交出空的一排。
+要用的写法：class Solution 里的方法 reorganizeTasks(tasks)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"tasks": [5, 7, 7, 5, 9]}, "out": [5, 7, 5, 9, 7]}, {"in": {"tasks": [3, 3, 3, 1]}, "out": []}, {"in": {"tasks": [1, 1, 2]}, "out": [1, 2, 1]}, {"in": {"tasks": [4]}, "out": [4]}]
+这张卡现在的答案（时间 O(n log n) · 空间 O(n)）：
+```python
+from collections import Counter
+
+
+class Solution:
+    def reorganizeTasks(self, tasks: List[int]) -> List[int]:
+        n = len(tasks)
+        order = Counter(tasks).most_common()
+        most = order[0][1]
+        if most > (n + 1) // 2:
+            return []
+        result = [0] * n
+        index = 0
+        for letter, count in order:
+            for _ in range(count):
+                result[index] = letter
+                index += 2
+                if index >= n:
+                    index = 1
+        return result
+```
+
+=== 卡 ext-maximum-number-of-weeks-for-which-you-can-work:v2
+原题：1953. Maximum Number of Weeks for Which You Can Work（你可以工作的最大周数）
+卡：🏢 大厂面试追问「能休息，最少几周」
+原题 每周都必须做任务，排不下去就停，问最多能工作几周 → 改成 可以休息（这周什么都不做），但要把所有任务都做完，问最少要几周
+面试官问：如果允许有的周休息，但一定要把所有任务都做完，最少要几周？
+题目：几个项目各有一些任务，`milestones` 是每个项目有几个任务。每周最多做一个任务，也可以休息（这周什么都不做），但连着两周不能做同一个项目的任务（中间休息过就不算连着）。所有任务都要做完，最少要几周？
+大白话：可以休息，但要把所有任务做完，最少要几周？
+要用的写法：class Solution 里的方法 minWeeksToFinish(milestones)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"milestones": [5, 2, 1]}, "out": 9}, {"in": {"milestones": [1, 2, 3]}, "out": 6}, {"in": {"milestones": [7]}, "out": 13}, {"in": {"milestones": [3, 3]}, "out": 6}]
+这张卡现在的答案（时间 O(n) · 空间 O(1)）：
+```python
+class Solution:
+    def minWeeksToFinish(self, milestones: list[int]) -> int:
+        total = sum(milestones)
+        biggest = max(milestones)
+        rest = total - biggest
+        if biggest <= rest + 1:
+            return total
+        return biggest * 2 - 1
+```
+
+=== 卡 ext-maximum-number-of-weeks-for-which-you-can-work:v7
+原题：1953. Maximum Number of Weeks for Which You Can Work（你可以工作的最大周数）
+卡：🧭 方向练习 2「隔几周才能再做它」
+原题 做完一个项目后，隔 1 周（不连着做）就能再做它，问最多能工作几周 → 改成 做完一个项目后，要隔至少 `gap` 周才能再做它，每周必须有活，问最多能工作几周
+面试官问：如果做过一个项目后，要隔至少 `gap` 周才能再做它，原来的公式还管用吗？你怎么做？
+题目：`milestones` 是每个项目的任务数。每周做一个任务；做过某个项目后，要隔至少 `gap` 周才能再做它（这期间只能做别的项目；`gap` 是 1 就是原题：不能连着做）。每周必须有任务可做，没有就停下。交出最多能工作几周。
+大白话：做过一个项目后，要隔至少 `gap` 周才能再做它。
+要用的写法：class Solution 里的方法 numberOfWeeks(milestones, gap)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"milestones": [5, 2, 1], "gap": 2}, "out": 5}, {"in": {"milestones": [4, 4, 1], "gap": 2}, "out": 5}, {"in": {"milestones": [5, 2, 1], "gap": 1}, "out": 7}, {"in": {"milestones": [3, 3, 3], "gap": 2}, "out": 9}, {"in": {"milestones": [1, 1, 1], "gap": 3}, "out": 3}]
+这张卡现在的答案（时间 O(n + total log n) · 空间 O(n)）：
+```python
+class Solution:
+    def numberOfWeeks(self, milestones: list[int], gap: int) -> int:
+        total = sum(milestones)
+        heap = []
+        for project in range(len(milestones)):
+            heap.append((-milestones[project], project))
+        heapq.heapify(heap)
+        waiting = deque()
+        for week in range(total):
+            while waiting and waiting[0][0] <= week:
+                heapq.heappush(heap, waiting.popleft()[1])
+            if not heap:
+                return week
+            left, project = heapq.heappop(heap)
+            if left + 1 < 0:
+                waiting.append((week + gap + 1, (left + 1, project)))
+        return total
+```
+
+=== 卡 ext-maximum-number-of-weeks-for-which-you-can-work:u0
+原题：1953. Maximum Number of Weeks for Which You Can Work（你可以工作的最大周数）
+卡：⬆️ 升级追问 1「每周同时做 w 个」
+原题 每周只做 1 个任务，做完一个项目后要隔至少 `gap` 周才能再做它 → 改成 每周要做 `w` 个任务，而且这 `w` 个要来自 `w` 个不同的项目；每个项目做完后仍要隔至少 `gap` 周
+面试官问：刚才每周只做 1 个任务。如果每周要同时做 `w` 个任务，而且必须来自不同的项目，冷却期还是 `gap` 周，最多能工作几周？
+题目：`milestones` 是每个项目的任务数。每周要做 `w` 个任务，并且这 `w` 个任务要来自 `w` 个不同的项目（同一周里同一个项目不能做两个）；做过某个项目后，要隔至少 `gap` 周才能再做它。这一周凑不够 `w` 个能做的项目，就停下。交出最多能工作几周。
+大白话：每周要做 w 个任务，来自不同项目；做过的项目要隔 gap 周才能再做，最多做几周？
+要用的写法：class Solution 里的方法 numberOfWeeks(milestones, gap, w)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"milestones": [2, 2, 2, 2], "gap": 1, "w": 2}, "out": 4}, {"in": {"milestones": [5, 5, 1, 1], "gap": 1, "w": 2}, "out": 3}, {"in": {"milestones": [3, 3, 2, 2], "gap": 1, "w": 2}, "out": 5}, {"in": {"milestones": [4, 1, 1, 1], "gap": 1, "w": 2}, "out": 2}, {"in": {"milestones": [2, 1, 1], "gap": 1, "w": 1}, "out": 4}]
+这张卡现在的答案（时间 O(m + total log m) · 空间 O(m)）：
+```python
+class Solution:
+    def numberOfWeeks(self, milestones: list[int], gap: int, w: int) -> int:
+        total = sum(milestones)
+        heap = []
+        for project in range(len(milestones)):
+            heap.append((-milestones[project], project))
+        heapq.heapify(heap)
+        waiting = deque()
+        for week in range(total):
+            while waiting and waiting[0][0] <= week:
+                heapq.heappush(heap, waiting.popleft()[1])
+            if len(heap) < w:
+                return week
+            for turn in range(w):
+                left, project = heapq.heappop(heap)
+                if left + 1 < 0:
+                    waiting.append((week + gap + 1, (left + 1, project)))
+        return total
+```
+
+=== 卡 ext-task-scheduler-ii:v3
+原题：2365. Task Scheduler II（任务调度器 II）
+卡：🏢 大厂面试追问 2「每个任务哪天做」
+原题 只问做完所有任务最少要几天 → 改成 交出每个任务具体是第几天做的，放成一排
+面试官问：如果不光要总共几天，还要说出每个任务是第几天做的呢？
+题目：`tasks` 是要按顺序做的任务种类，同一种任务两次之间至少隔 `space` 天。每天可以做下一个任务，也可以休息。尽量早地做，交出每个任务具体是第几天做的（天数从 1 开始数），放成一排，和 `tasks` 一一对应。
+大白话：算出每个任务具体是第几天做的，按顺序排成一排交出。
+要用的写法：class Solution 里的方法 taskDays(tasks, space)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"tasks": [1, 2, 1, 2, 3, 1], "space": 3}, "out": [1, 2, 5, 6, 7, 9]}, {"in": {"tasks": [5, 8, 8, 5], "space": 2}, "out": [1, 2, 5, 6]}, {"in": {"tasks": [7], "space": 5}, "out": [1]}, {"in": {"tasks": [1, 1, 1], "space": 0}, "out": [1, 2, 3]}]
+这张卡现在的答案（时间 O(n) · 空间 O(K)）：
+```python
+class Solution:
+    def taskDays(self, tasks: List[int], space: int) -> List[int]:
+
+        last_day = {}
+        day = 0
+        days = []
+        for task in tasks:
+            day += 1
+            if task in last_day:
+                day = max(day, last_day[task] + space + 1)
+            last_day[task] = day
+            days.append(day)
+        return days
+```
+
+=== 卡 ext-task-scheduler-ii:v5
+原题：2365. Task Scheduler II（任务调度器 II）
+卡：🏢 大厂面试追问 3「最大的间隔是多少」
+原题 已知 `space`，问做完所有任务最少要几天 → 改成 已知最多 `days` 天，问 `space` 最大能是多少，才能在这些天里做完所有任务
+面试官问：如果反过来：已知最多只有 days 天，同一种任务之间最多能隔多少天休息，才能做完所有任务？
+题目：有一排任务 `tasks`，要按顺序做，每天做下一个任务，或者休息一天。同一种任务两次之间要隔着至少 `space` 天休息。反过来：已知最多只有 `days` 天，问 `space` 最大是多少，才能在 `days` 天内做完所有任务？保证 `days` 不少于任务个数，而且至少有一种任务出现不止一次。交出这个最大的 `space`。
+大白话：已知最多 days 天，问同一种任务之间最多能隔几天，才能做完所有任务。
+要用的写法：class Solution 里的方法 biggestSpace(tasks, days)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"tasks": [5, 5, 5], "days": 7}, "out": 2}, {"in": {"tasks": [1, 2, 1, 2, 3, 1], "days": 9}, "out": 3}, {"in": {"tasks": [1, 1], "days": 2}, "out": 0}, {"in": {"tasks": [7, 8, 7], "days": 10}, "out": 8}]
+这张卡现在的答案（时间 O(n * log days) · 空间 O(K)）：
+```python
+class Solution:
+    def biggestSpace(self, tasks: List[int], days: int) -> int:
+        low = 0
+        high = days
+        while low < high:
+            space = (low + high + 1) // 2
+
+            last_day = {}
+            day = 0
+            for task in tasks:
+                day += 1
+                if task in last_day:
+                    day = max(day, last_day[task] + space + 1)
+                last_day[task] = day
+            if day <= days:
+                low = space
+            else:
+                high = space - 1
+        return low
+```
+
+=== 卡 ext-sliding-window-median:v2
+原题：480. Sliding Window Median（滑动窗口中位数）
+卡：🏢 大厂面试追问「不满 k 个也要报」
+原题 框里装满 `k` 个数以后才开始报中位数，一共报 n-k+1 次 → 改成 数一个一个流进来，每来一个都要报：还不满 `k` 个时，就用已经来的数算中位数
+面试官问：如果数是一个一个流进来的，还不满 k 个时也要马上报出中位数呢？
+题目：数一个一个流进来，`nums` 是它们来的顺序（至少有一个数），`k` 是框最多能装几个数。每来一个数，都要报出最近 `k` 个数的中位数（排好队站正中间的数，双数个时取中间两个的平均数）；还不满 `k` 个时，就用已经来的所有数。按顺序交出这些带小数点的数。
+大白话：每来一个数，就报出最近 `k` 个数的中位数（排好队站正中间的数）。
+要用的写法：class Solution 里的方法 medianStream(nums, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [1, 3, -1, -3, 5], "k": 3}, "out": [1.0, 2.0, 1.0, -1.0, -1.0]}, {"in": {"nums": [1, 3, -1, -3, 5, 3, 6, 7], "k": 3}, "out": [1.0, 2.0, 1.0, -1.0, -1.0, 3.0, 5.0, 6.0]}, {"in": {"nums": [5], "k": 1}, "out": [5.0]}, {"in": {"nums": [2, 4, 6, 8], "k": 2}, "out": [2.0, 3.0, 5.0, 7.0]}]
+这张卡现在的答案（时间 O(n * k) · 空间 O(k)）：
+```python
+import bisect
+
+
+class Solution:
+    def medianStream(self, nums: list[int], k: int) -> list[float]:
+
+        window = sorted(nums[:1])
+        answer = []
+        for i in range(1, len(nums) + 1):
+            size = len(window)
+            if size % 2 == 1:
+                median = float(window[size // 2])
+            else:
+                median = (window[size // 2 - 1] + window[size // 2]) / 2
+            answer.append(median)
+            if i == len(nums):
+                break
+
+            if i >= k:
+                old = nums[i - k]
+                position = bisect.bisect_left(window, old)
+                window.pop(position)
+            bisect.insort(window, nums[i])
+        return answer
+```
+
+=== 卡 ext-sliding-window-median:v4
+原题：480. Sliding Window Median（滑动窗口中位数）
+卡：🔀 变式 3「中位数最大的框」
+原题 交出每个框里的中位数，一共交出好几个数 → 改成 只交出中位数最大的那个框从哪里开始（并列时交最靠左的）
+题目：给你一排整数 `nums` 和框的大小 `k`（1 ≤ k ≤ 数的个数）。框从左往右一格一格挪，每个位置的框里都有一个中位数（排好队站正中间的数，双数个时取中间两个的平均数）。找出中位数最大的那个框，交出它的第一个数在 `nums` 里的位置（从 0 开始数）；有好几个框并列最大，交出最靠左的。
+大白话：找出中位数（排好队站正中间的数）最大的框，说出它从哪里开始。
+要用的写法：class Solution 里的方法 bestWindowStart(nums, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [2, 1, 5, 7, 2, 0, 5], "k": 3}, "out": 1}, {"in": {"nums": [1, 3, -1, -3, 5, 3, 6, 7], "k": 3}, "out": 5}, {"in": {"nums": [1, 2, 3, 4], "k": 2}, "out": 2}, {"in": {"nums": [4], "k": 1}, "out": 0}, {"in": {"nums": [3, 3, 3], "k": 2}, "out": 0}]
+这张卡现在的答案（时间 O(n * k) · 空间 O(k)）：
+```python
+import bisect
+
+
+class Solution:
+    def bestWindowStart(self, nums: list[int], k: int) -> int:
+
+        window = sorted(nums[:k])
+        best_median = None
+        best_start = 0
+        for i in range(k, len(nums) + 1):
+            if k % 2 == 1:
+                median = float(window[k // 2])
+            else:
+                median = (window[k // 2 - 1] + window[k // 2]) / 2
+            if best_median is None or median > best_median:
+                best_median = median
+                best_start = i - k
+            if i == len(nums):
+                break
+
+            old = nums[i - k]
+            position = bisect.bisect_left(window, old)
+            window.pop(position)
+            bisect.insort(window, nums[i])
+        return best_start
+```
+
+=== 卡 ext-sliding-window-median:u0
+原题：480. Sliding Window Median（滑动窗口中位数）
+卡：⬆️ 升级追问 1「按时间的窗口」
+原题 窗口是固定的 `k` 个数，每次进一个出一个，中位数最大的框就是答案 → 改成 窗口按时间算：每个数带着收到的时间，只看最近 `span` 个时间单位里的数，窗口里的数有多有少
+面试官问：刚才窗口里永远是固定的 k 个数。如果窗口按时间算，只看最近 `span` 个时间单位里收到的数，窗口里的数有多有少，哪一刻的中位数最大？
+题目：数 `nums[i]` 是在时间 `times[i]` 收到的（`times` 从小到大，可以有相同的时间）。每收到一个数，就看「最近 `span` 个时间单位里收到的所有数」：时间大于 现在的时间 - `span` 的，包括这个新数（`span` 至少是 1）。找出这些数的中位数（排好队站正中间的数，双数个时取中间两个的平均数）最大的那一刻，交出它是第几个数（从 0 数）；并列取最靠前的。
+大白话：只看最近 span 个时间单位里的数，找出哪一刻的中位数（排好队站正中间的数）最大。
+要用的写法：class Solution 里的方法 bestMomentByTime(nums, times, span)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [5, 1, 3, 8], "times": [1, 2, 4, 5], "span": 3}, "out": 3}, {"in": {"nums": [2, 9, 1, 1, 1], "times": [1, 2, 10, 11, 12], "span": 5}, "out": 1}, {"in": {"nums": [4, 4, 4], "times": [1, 2, 3], "span": 2}, "out": 0}, {"in": {"nums": [1, 2, 3, 10], "times": [1, 1, 1, 4], "span": 2}, "out": 3}, {"in": {"nums": [7, -3, -3, 6, 0, 8], "times": [1, 3, 4, 8, 9, 10], "span": 4}, "out": 0}]
+这张卡现在的答案（时间 O(n * w) · 空间 O(w)）：
+```python
+import bisect
+
+
+class Solution:
+    def bestMomentByTime(self, nums: list[int], times: list[int], span: int) -> int:
+
+        window = []
+        best_median = None
+        best_end = 0
+        left = 0
+        for i in range(len(nums)):
+            bisect.insort(window, nums[i])
+            while times[left] <= times[i] - span:
+                old = nums[left]
+                position = bisect.bisect_left(window, old)
+                window.pop(position)
+                left += 1
+            k = len(window)
+            if k % 2 == 1:
+                median = float(window[k // 2])
+            else:
+                median = (window[k // 2 - 1] + window[k // 2]) / 2
+            if best_median is None or median > best_median:
+                best_median = median
+                best_end = i
+        return best_end
+```
+
+=== 卡 ext-minimum-operations-to-make-median-of-array-equal-to-k:v4
+原题：3107. Minimum Operations to Make Median of Array Equal to K（使数组中位数等于 K 的最少操作数）
+卡：🔀 变式 3「让第 p 小等于 k」
+原题 要让排好队以后站在正中间（第 `len(nums) // 2` 格）的数正好等于 `k` → 改成 要让排好队以后站在第 `p` 格的数正好等于 `k`，`p` 由题目给出
+题目：给你一排整数 `nums`、一个整数 `k` 和一个位置 `p`（0 ≤ p < 数的个数）。每次可以把任意一个数加 1 或减 1。最少要操作几次，才能让 `nums` 从小到大排好队以后，站在第 `p` 格（格子从 0 开始数，第 0 格是最小的）的数正好等于 `k`？
+大白话：最少操作几次，让排好队后第 `p` 格的数正好是 `k`？
+要用的写法：class Solution 里的方法 minOperationsForRank(nums, k, p)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [2, 5, 6, 8, 5], "k": 4, "p": 1}, "out": 1}, {"in": {"nums": [2, 5, 6, 8, 5], "k": 7, "p": 3}, "out": 1}, {"in": {"nums": [3, 1, 2], "k": 10, "p": 0}, "out": 24}, {"in": {"nums": [4], "k": 4, "p": 0}, "out": 0}, {"in": {"nums": [1, 5, 9], "k": 3, "p": 2}, "out": 8}]
+这张卡现在的答案（时间 O(n log n) · 空间 O(1)）：
+```python
+class Solution:
+    def minOperationsForRank(self, nums: List[int], k: int, p: int) -> int:
+        nums.sort()
+        spot = p
+        operations = 0
+
+        i = spot
+        while i >= 0 and nums[i] > k:
+            operations += nums[i] - k
+            i -= 1
+
+        i = spot
+        while i < len(nums) and nums[i] < k:
+            operations += k - nums[i]
+            i += 1
+        return operations
+```
+
+=== 卡 ext-minimum-operations-to-make-median-of-array-equal-to-k:v8
+原题：3107. Minimum Operations to Make Median of Array Equal to K（使数组中位数等于 K 的最少操作数）
+卡：🧭 方向练习 3「数据流里每步的次数」
+原题 数组一次给全，排一次序就能算出答案 → 改成 数一个一个流进来，每来一个都要交出此刻的最少操作次数
+面试官问：如果数字不是一次给全，而是一个一个流进来，每来一个都要立刻交出此刻的最少操作次数，怎么做？
+题目：数字不是一次给全的：`stream` 里的数按顺序一个一个到来。每来一个数，就看现在已经来了的所有数，问最少要操作几次（每次把一个数加 1 或减 1），才能让它们的中位数（排好队后站在第 长度 // 2 格的数）变成 `k`。交出每来一个数之后的答案，一共和 `stream` 一样多个。
+大白话：数一个一个来，每来一个就算此刻最少操作次数。
+要用的写法：class Solution 里的方法 minOperationsEachStep(stream, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"stream": [3, 9, 1, 7], "k": 5}, "out": [2, 4, 2, 2]}, {"in": {"stream": [10, 1, 1, 1], "k": 3}, "out": [7, 7, 2, 2]}, {"in": {"stream": [6], "k": 6}, "out": [0]}, {"in": {"stream": [4, 4, 4], "k": 2}, "out": [2, 4, 4]}]
+这张卡现在的答案（时间 O(n^2) · 空间 O(n)）：
+```python
+class Solution:
+    def minOperationsEachStep(self, stream: List[int], k: int) -> List[int]:
+        nums = []
+        answers = []
+        for x in stream:
+            bisect.insort(nums, x)
+            middle = len(nums) // 2
+            operations = 0
+
+            i = middle
+            while i >= 0 and nums[i] > k:
+                operations += nums[i] - k
+                i -= 1
+
+            i = middle
+            while i < len(nums) and nums[i] < k:
+                operations += k - nums[i]
+                i += 1
+            answers.append(operations)
+        return answers
+```
+
+=== 卡 ext-minimum-operations-to-make-elements-within-k-subarrays-equal:v3
+原题：3505. Minimum Operations to Make Elements Within K Subarrays Equal（使 K 个子数组内元素相等的最少操作数）
+卡：🏢 大厂面试追问 2「最累的一段尽量轻」
+原题 把 `k` 段改成一样，要让所有段加起来的总步数最少 → 改成 让改得最多的那一段步数尽量少（最累的一段要最轻）
+面试官问：如果不是总共改的步数最少，而是想让改得最多的那一段尽量少呢？
+题目：给你一排整数 `nums`、每段的长度 `x` 和段数 `k`（保证 k * x 不超过数的个数）。挑出 `k` 段互不重叠、长度都是 `x` 的片段，把每段里的数改成全都一样（每步把一个数加 1 或减 1）。每段有自己要改的步数，请让「改得最多的那一段」的步数尽量少，交出这个最少的步数。
+大白话：挑 `k` 段，让改得最多的那一段步数尽量少。
+要用的写法：class Solution 里的方法 minMaxOperations(nums, x, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [1, 3, 2, 8, 9], "x": 2, "k": 2}, "out": 1}, {"in": {"nums": [5, -2, 1, 3, 7, 3, 6, 4, -1], "x": 3, "k": 2}, "out": 5}, {"in": {"nums": [3, 1, 2], "x": 2, "k": 1}, "out": 1}, {"in": {"nums": [2, 2, 2, 2], "x": 2, "k": 2}, "out": 0}, {"in": {"nums": [4, 1, 7, 5, 6, 2, 8, 3], "x": 2, "k": 3}, "out": 4}]
+这张卡现在的答案（时间 O(n log n + n * k) · 空间 O(n)）：
+```python
+import heapq
+
+
+class Solution:
+    def minMaxOperations(self, nums: List[int], x: int, k: int) -> int:
+        n = len(nums)
+        costs = self.window_costs(nums, x)
+
+        best = [0] * (n + 1)
+        for group in range(1, k + 1):
+            new_best = [float('inf')] * (n + 1)
+            for i in range(group * x, n + 1):
+                skip = new_best[i - 1]
+                take = max(best[i - x], costs[i - x])
+                new_best[i] = min(skip, take)
+            best = new_best
+        return best[n]
+
+    def window_costs(self, nums, x):
+        n = len(nums)
+        small = []
+        large = []
+        in_small = [False] * n
+        small_count = 0
+        small_sum = 0
+        large_sum = 0
+        costs = []
+        for i in range(n):
+            start = i - x + 1
+
+            if start > 0:
+                old = start - 1
+                if in_small[old]:
+                    small_count -= 1
+                    small_sum -= nums[old]
+                else:
+                    large_sum -= nums[old]
+
+            while len(small) > 0 and small[0][1] < start:
+                heapq.heappop(small)
+            while len(large) > 0 and large[0][1] < start:
+                heapq.heappop(large)
+
+            value = nums[i]
+            if len(small) > 0 and value <= -small[0][0]:
+                heapq.heappush(small, (-value, i))
+                in_small[i] = True
+                small_count += 1
+                small_sum += value
+            else:
+                heapq.heappush(large, (value, i))
+                large_sum += value
+
+            want = (min(i + 1, x) + 1) // 2
+            if small_count > want:
+                j = heapq.heappop(small)[1]
+                heapq.heappush(large, (nums[j], j))
+                in_small[j] = False
+                small_count -= 1
+                small_sum -= nums[j]
+                large_sum += nums[j]
+            elif small_count < want:
+                j = heapq.heappop(large)[1]
+                heapq.heappush(small, (-nums[j], j))
+                in_small[j] = True
+                small_count += 1
+                small_sum += nums[j]
+                large_sum -= nums[j]
+
+            if start >= 0:
+                while small[0][1] < start:
+                    heapq.heappop(small)
+                middle = -small[0][0]
+                large_count = x - small_count
+                cost = middle * small_count - small_sum + large_sum - middle * large_count
+                costs.append(cost)
+        return costs
+```
+
+=== 卡 ext-minimum-operations-to-make-elements-within-k-subarrays-equal:v0
+原题：3505. Minimum Operations to Make Elements Within K Subarrays Equal（使 K 个子数组内元素相等的最少操作数）
+卡：🔀 变式 1「段和段要隔开」
+原题 `k` 段只要不重叠就行，两段可以紧挨着 → 改成 相邻两段中间至少要隔开一个数，不能紧挨着
+题目：给你一排数 `nums` 和两个数 `x`、`k`。每次能把一个数加 1 或减 1。要在 `nums` 里挑出 `k` 段，每段是连着的 `x` 个数，段里的数要改成全都一样；段和段不能重叠，相邻两段中间还要至少隔开一个数。最少要改几次？保证 `nums` 放得下这么多段。
+大白话：要挑 `k` 段，相邻两段中间至少隔开一个数。
+要用的写法：class Solution 里的方法 minOperationsApart(nums, x, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [3, 3, 3, 3, 9], "x": 2, "k": 2}, "out": 6}, {"in": {"nums": [5, -2, 1, 3, 7, 3, 6, 4, -1], "x": 3, "k": 2}, "out": 8}, {"in": {"nums": [1, 1, 9, 9, 5], "x": 2, "k": 2}, "out": 4}, {"in": {"nums": [4, 1, 4, 1, 4], "x": 2, "k": 1}, "out": 3}, {"in": {"nums": [1, 2, 3], "x": 1, "k": 2}, "out": 0}]
+这张卡现在的答案（时间 O(n log n + n * k) · 空间 O(n)）：
+```python
+import heapq
+
+
+class Solution:
+    def minOperationsApart(self, nums: List[int], x: int, k: int) -> int:
+        n = len(nums)
+        costs = self.window_costs(nums, x)
+
+        best = [0] * (n + 1)
+        for group in range(1, k + 1):
+            new_best = [float('inf')] * (n + 1)
+            for i in range(group * x, n + 1):
+                skip = new_best[i - 1]
+                take = best[max(i - x - 1, 0)] + costs[i - x]
+                new_best[i] = min(skip, take)
+            best = new_best
+        return best[n]
+
+    def window_costs(self, nums, x):
+        n = len(nums)
+        small = []
+        large = []
+        in_small = [False] * n
+        small_count = 0
+        small_sum = 0
+        large_sum = 0
+        costs = []
+        for i in range(n):
+            start = i - x + 1
+
+            if start > 0:
+                old = start - 1
+                if in_small[old]:
+                    small_count -= 1
+                    small_sum -= nums[old]
+                else:
+                    large_sum -= nums[old]
+
+            while len(small) > 0 and small[0][1] < start:
+                heapq.heappop(small)
+            while len(large) > 0 and large[0][1] < start:
+                heapq.heappop(large)
+
+            value = nums[i]
+            if len(small) > 0 and value <= -small[0][0]:
+                heapq.heappush(small, (-value, i))
+                in_small[i] = True
+                small_count += 1
+                small_sum += value
+            else:
+                heapq.heappush(large, (value, i))
+                large_sum += value
+
+            want = (min(i + 1, x) + 1) // 2
+            if small_count > want:
+                j = heapq.heappop(small)[1]
+                heapq.heappush(large, (nums[j], j))
+                in_small[j] = False
+                small_count -= 1
+                small_sum -= nums[j]
+                large_sum += nums[j]
+            elif small_count < want:
+                j = heapq.heappop(large)[1]
+                heapq.heappush(small, (-nums[j], j))
+                in_small[j] = True
+                small_count += 1
+                small_sum += nums[j]
+                large_sum -= nums[j]
+
+            if start >= 0:
+                while small[0][1] < start:
+                    heapq.heappop(small)
+                middle = -small[0][0]
+                large_count = x - small_count
+                cost = middle * small_count - small_sum + large_sum - middle * large_count
+                costs.append(cost)
+        return costs
+```
+
+=== 卡 ext-minimum-operations-to-make-elements-within-k-subarrays-equal:u0
+原题：3505. Minimum Operations to Make Elements Within K Subarrays Equal（使 K 个子数组内元素相等的最少操作数）
+卡：⬆️ 升级追问 1「段数不限算净收益」
+原题 要凑出正好 `k` 段，每段改成全一样，求总共最少要改几步（段与段中间至少隔开一个数） → 改成 段数不限，每挑一段还能得到 `bonus` 的奖励；求「奖励总和 - 改的步数」最大是多少，并列时段数越少越好
+面试官问：刚才要凑出正好 `k` 段，如果段数不限，每凑出一段还能得到 `bonus` 的奖励，让「奖励 - 改的步数」最大，一层一层加段太慢，你怎么改？
+题目：给你一排数 `nums` 和两个数 `x`、`bonus`。每次能把一个数加 1 或减 1。可以挑任意多段（也可以一段都不挑），每段是连着的 `x` 个数，段里的数要改成全都一样；段和段不能重叠，相邻两段中间还要至少隔开一个数。每挑一段得到 `bonus` 的奖励，净收益 = 奖励总和 - 改的总次数。交出 [最大净收益, 用了几段]；净收益并列时，段数越少越好。
+大白话：挑任意多段连着的 x 个数改成全一样，奖励减去改的次数，求最大净收益。
+要用的写法：class Solution 里的方法 bestProfit(nums, x, bonus)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [1, 2, 1, 9, 8, 9, 9], "x": 3, "bonus": 6}, "out": [10, 2]}, {"in": {"nums": [1, 9, 1, 9], "x": 2, "bonus": 3}, "out": [0, 0]}, {"in": {"nums": [3, 3, 7, 2, 6], "x": 2, "bonus": 4}, "out": [4, 1]}, {"in": {"nums": [4, 4, 4, 4, 4], "x": 1, "bonus": 2}, "out": [6, 3]}, {"in": {"nums": [-3, -3, 5, -1, -1], "x": 2, "bonus": 3}, "out": [6, 2]}]
+这张卡现在的答案（时间 O(n log n) · 空间 O(n)）：
+```python
+import heapq
+
+
+class Solution:
+    def bestProfit(self, nums: List[int], x: int, bonus: int) -> List[int]:
+        n = len(nums)
+        costs = self.window_costs(nums, x)
+
+        best = [(0, 0)] * (n + 1)
+        for i in range(x, n + 1):
+            skip = best[i - 1]
+            before = best[max(i - x - 1, 0)]
+            take = (before[0] + bonus - costs[i - x], before[1] - 1)
+            best[i] = max(skip, take)
+        return [best[n][0], -best[n][1]]
+
+    def window_costs(self, nums, x):
+        n = len(nums)
+        small = []
+        large = []
+        in_small = [False] * n
+        small_count = 0
+        small_sum = 0
+        large_sum = 0
+        costs = []
+        for i in range(n):
+            start = i - x + 1
+
+            if start > 0:
+                old = start - 1
+                if in_small[old]:
+                    small_count -= 1
+                    small_sum -= nums[old]
+                else:
+                    large_sum -= nums[old]
+
+            while len(small) > 0 and small[0][1] < start:
+                heapq.heappop(small)
+            while len(large) > 0 and large[0][1] < start:
+                heapq.heappop(large)
+
+            value = nums[i]
+            if len(small) > 0 and value <= -small[0][0]:
+                heapq.heappush(small, (-value, i))
+                in_small[i] = True
+                small_count += 1
+                small_sum += value
+            else:
+                heapq.heappush(large, (value, i))
+                large_sum += value
+
+            want = (min(i + 1, x) + 1) // 2
+            if small_count > want:
+                j = heapq.heappop(small)[1]
+                heapq.heappush(large, (nums[j], j))
+                in_small[j] = False
+                small_count -= 1
+                small_sum -= nums[j]
+                large_sum += nums[j]
+            elif small_count < want:
+                j = heapq.heappop(large)[1]
+                heapq.heappush(small, (-nums[j], j))
+                in_small[j] = True
+                small_count += 1
+                small_sum += nums[j]
+                large_sum -= nums[j]
+
+            if start >= 0:
+                while small[0][1] < start:
+                    heapq.heappop(small)
+                middle = -small[0][0]
+                large_count = x - small_count
+                cost = middle * small_count - small_sum + large_sum - middle * large_count
+                costs.append(cost)
+        return costs
+```
+
