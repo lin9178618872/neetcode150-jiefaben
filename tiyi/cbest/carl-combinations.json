@@ -144,6 +144,258 @@
     "传给下一层的是「这件之前」被跳过的最便宜价格，不含这件自己"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 7)\n    return {'n': n, 'k': rng.randint(1, n), 'prices': [rng.randint(1, 6) for _ in range(n)], 'budget': rng.randint(1, 16)}"
+  },
+  "v2": {
+   "name": "排序 + 回溯去重",
+   "one": "先排序，回溯挑数；同一个位置上遇到和前一个一样的数就跳过",
+   "idea": "先把数从小到大排好，一样的数就挨在一起。然后一个个往篮子里挑，挑完一个就接着往后挑。关键是去重：在同一个位置上，如果这个数和前一个数一样，前一个已经挑过一轮了，再挑一遍会得到一模一样的挑法，所以跳过。篮子里装满 k 个就记下。例子 [2,1,2]、k=2：排好是 [1,2,2]，第一个位置挑 2 时，第二个 2 被跳过，只得到 [1,2]、[2,2]。",
+   "same": true,
+   "why_best": "暴力做法把所有挑法都生成出来，再放进集合去重，会先生成大量重复的挑法。这里排序后边挑边跳过重复，一个重复的也不生成，时间 O(n log n + C(n, k) * k)。挑法本身就有 C(n, k) 种，每种要抄一份耗 k，没法更快。这张卡现在的答案也是这样，已经最优。",
+   "steps": [
+    "先把 nums 从小到大排序，让一样的数挨在一起",
+    "用 path 当篮子，回溯函数 backtrack(start) 表示从 start 位置往后挑",
+    "篮子里有 k 个数，就抄一份记进结果，返回",
+    "在 start 到末尾之间一个个试：和前一个数一样（且不是 start 位置）就跳过",
+    "挑这个数放进篮子，递归挑下一个位置，回来后把它拿出来"
+   ],
+   "code": "class Solution:\n    def combineUnique(self, nums: List[int], k: int) -> List[List[int]]:\n        nums.sort()\n        size = len(nums)\n        result = []\n        path = []\n        def backtrack(start):\n            if len(path) == k:\n                result.append(path[:])\n                return\n            for i in range(start, size - (k - len(path)) + 1):\n                if i > start and nums[i] == nums[i - 1]:\n                    continue\n                path.append(nums[i])\n                backtrack(i + 1)\n                path.pop()\n        backtrack(0)\n        return result",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：nums 是一排数，k 是要挑的个数，交出所有不同的挑法",
+    "3": "从小到大排序，一样的数就会挨在一起",
+    "4": "size 是一共有几个数，后面反复用到",
+    "5": "result 装所有挑法",
+    "6": "path 是现在篮子里挑到的数",
+    "7": "回溯小函数：只能从 start 位置往后挑，避免挑出顺序不同的重复挑法",
+    "8": "篮子里已经有 k 个数了",
+    "9": "path[:] 是抄一份篮子放进结果，不抄的话后面篮子变了这份也会变",
+    "10": "这一种挑好了，回去挑下一种",
+    "11": "i 从 start 试到还够挑满 k 个的最后位置，后面数不够就不用试了",
+    "12": "不是第一个位置，并且和前一个数一样",
+    "13": "这个数的挑法前一个已经走过，跳过避免重复",
+    "14": "挑这个数，放进篮子",
+    "15": "接着从下一个位置往后挑，每个位置最多用一次",
+    "16": "pop 把刚挑的数拿出来，换下一个数试",
+    "17": "从位置 0 开始挑",
+    "18": "交出所有挑法"
+   },
+   "t": "O(n log n + C(n, k) * k)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度，k 是要挑的个数，C(n, k) 是从 n 个里挑 k 个的挑法数",
+   "why": "排序 n log n；每种挑法生成并抄一份要 k 步；排序和篮子、递归栈最多 n",
+   "traps": [
+    "要先排序，不然一样的数不挨在一起，跳过一样的数就判断不了",
+    "跳过的条件要带上 i > start，否则会连第一个也跳了，漏掉 [2,2] 这种",
+    "进结果要抄一份 path[:]，不然后面篮子改了结果也跟着变"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    nums = [rng.randint(1, 4) for _ in range(n)]\n    return {'nums': nums, 'k': rng.randint(1, n)}\n"
+  },
+  "v3": {
+   "name": "组合数跳过整块",
+   "one": "逐个位置确定数：用组合数算出以某个数打头有几种，m 比这块大就整块跳过",
+   "idea": "挑法按顺序排好，以 1 打头的排在最前面，一共有一大块。一个位置一个位置地定：先算「以当前数打头」的这一块有几种（用组合数，就是还要挑的数从剩下的数里挑），如果 m 比这块还大，说明第 m 种不在这块里，m 减去这块的数量，换下一个数再算；否则就定下这个数。例子 n=4、k=2、m=3：以 1 打头有 3 种，m=3 不比它大，定下 1；第二个数 2、3 各占 1 种，m 减到 1，定下 4，得 [1,4]。",
+   "same": false,
+   "why_best": "这张卡现在的答案用回溯把前 m 种挑法一种种列出来，时间 O((m + n) * k)，还要存下 m 种挑法，空间 O(m * k)，m 很大就撑不住。这里用组合数一次跳过一整块，时间只跟 n、k 有关，是 O(n * k)，空间 O(k)，和 m 的大小无关。",
+   "steps": [
+    "先用 math.comb(n, k) 算一共有几种，m 超出就交出 []",
+    "number 是现在要试的数，从 1 开始，result 装已经定下的数",
+    "一共要定 k 个位置，每个位置算出之后还要挑几个，记 remaining",
+    "算「以 number 打头」的挑法数 block，m 比 block 大就让 m 减去 block，number 加 1，再算",
+    "m 不比 block 大，就定下 number，放进 result，number 加 1，继续下一个位置"
+   ],
+   "code": "class Solution:\n    def combineAt(self, n: int, k: int, m: int) -> List[int]:\n        if m > math.comb(n, k):\n            return []\n        result = []\n        number = 1\n        for position in range(k):\n            remaining = k - position - 1\n            block = math.comb(n - number, remaining)\n            while m > block:\n                m -= block\n                number += 1\n                block = math.comb(n - number, remaining)\n            result.append(number)\n            number += 1\n        return result",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：从 1 到 n 挑 k 个数，交出按顺序排第 m 的那种挑法",
+    "3": "math.comb(n, k) 算出一共有几种挑法；m 比它还大就没有第 m 种",
+    "4": "挑法不够 m 种，交出空列表",
+    "5": "result 装已经定下的数",
+    "6": "number 是现在要试的数，从 1 开始往上",
+    "7": "一共要定 k 个位置，一个个来",
+    "8": "定下当前位置后，还要再挑几个数",
+    "9": "以 number 打头的挑法有多少种：后面比它大的 n - number 个里挑 remaining 个",
+    "10": "m 比这一块还大，说明第 m 种不在这块里",
+    "11": "整块跳过，m 减去这块的数量",
+    "12": "换下一个数打头",
+    "13": "重新算这个数打头的挑法数",
+    "14": "第 m 种就在这块里，定下这个数",
+    "15": "下一个位置只能挑更大的数，所以 number 加 1",
+    "16": "交出第 m 种挑法"
+   },
+   "t": "O(n * k)",
+   "s": "O(k)",
+   "def": "n 是数的范围，k 是要挑的个数",
+   "why": "number 最多从 1 走到 n，每次算组合数最多 k 步；只存 k 个数",
+   "traps": [
+    "m 是从 1 开始数的，超过一共的挑法数时要交出 []",
+    "以 number 打头剩下的数是 number 后面的，所以是 n - number 个里挑 remaining 个",
+    "定下一个数后 number 要加 1，下一个位置只能挑更大的数"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    k = rng.randint(1, n)\n    total = math.comb(n, k)\n    m = rng.randint(1, total) if rng.random() < 0.85 else rng.randint(total + 1, total + 3)\n    return {'n': n, 'k': k, 'm': m}\n"
+  },
+  "v0": {
+   "name": "回溯 + 隔一个挑",
+   "one": "回溯挑数，每挑一个数，下一个数从它加 2 开始找，保证不挨着",
+   "idea": "还是一个个往篮子里挑，不过挑了数 i 以后，下一个只能从 i+2 开始，这样 i+1 就不会被挑到，任意两个数都至少差 2。后面的数不够挑满 k 个时就不用试了：还要挑 need 个，每个至少再隔 1，所以当前数最大只能到 n - 2 * (need - 1)。例子 n=4、k=2：挑 1 后只能从 3 开始，得到 [1,3]、[1,4]；挑 2 后得到 [2,4]。",
+   "same": false,
+   "why_best": "这张卡现在的答案算「够不够挑」时按相邻的数算，没考虑要隔一个，会进到注定挑不满的死胡同，白白多走。这里用 n - 2 * (need - 1) 把范围收紧，每一步都一定能挑出结果，时间 O(k * C(n - k + 1, k))，也就是和结果数成正比。",
+   "steps": [
+    "用 path 当篮子，回溯函数 backtrack(start) 表示从 start 往后挑",
+    "算出还要挑几个 need，need 是 0 就抄一份记进结果，返回",
+    "当前数 number 从 start 试到 n - 2 * (need - 1)，再大就挑不满了",
+    "挑 number 放进篮子",
+    "递归时下一个数从 number + 2 开始，保证不挨着，回来后把它拿出来"
+   ],
+   "code": "class Solution:\n    def combineGap(self, n: int, k: int) -> List[List[int]]:\n        result = []\n        path = []\n        def backtrack(start):\n            need = k - len(path)\n            if need == 0:\n                result.append(path[:])\n                return\n            for number in range(start, n - 2 * (need - 1) + 1):\n                path.append(number)\n                backtrack(number + 2)\n                path.pop()\n        backtrack(1)\n        return result",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：从 1 到 n 挑 k 个互不挨着的数，交出所有挑法",
+    "3": "result 装所有挑法",
+    "4": "path 是现在篮子里挑到的数",
+    "5": "回溯小函数：只能从 start 往后挑",
+    "6": "还要再挑几个数",
+    "7": "不用再挑了，篮子里正好 k 个",
+    "8": "path[:] 是抄一份篮子放进结果，不抄的话后面篮子变了这份也会变",
+    "9": "这一种挑好了，回去挑下一种",
+    "10": "number 最大只能到 n - 2 * (need - 1)，再大后面就挑不满了",
+    "11": "挑这个数，放进篮子",
+    "12": "下一个数从 number + 2 开始，number + 1 被跳过，保证不挨着",
+    "13": "pop 把刚挑的数拿出来，换下一个数试",
+    "14": "从 1 开始挑",
+    "15": "交出所有挑法"
+   },
+   "t": "O(k * C(n - k + 1, k))",
+   "s": "O(k)",
+   "def": "n 是数的范围，k 是要挑的个数，C(n - k + 1, k) 是不挨着的挑法数",
+   "why": "每个分岔都能挑出结果，走过的步数和挑法数成正比，每种抄一份要 k；篮子和栈最多 k",
+   "traps": [
+    "下一个数从 number + 2 开始，不是 number + 1，不然会挑到挨着的",
+    "上限要按每个数之间隔 1 来算，写成 n - need + 1 会多走很多死路",
+    "进结果要抄一份 path[:]，不然后面篮子改了结果也跟着变"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    return {'n': n, 'k': rng.randint(1, n)}\n"
+  },
+  "v1": {
+   "name": "回溯可重复挑",
+   "one": "回溯挑数，挑了 i 以后下一个还从 i 开始，这样同一个数能重复挑",
+   "idea": "还是一个个往篮子里挑，只是挑了数 i 以后，下一个还从 i 开始找（不是 i+1），所以同一个数能反复挑，而且篮子里的数从来不会变小，不同顺序的同一种挑法不会重复出现。篮子里装满 k 个就记下。例子 n=2、k=3：先挑 1，再可以继续挑 1 或 2……得到 [1,1,1]、[1,1,2]、[1,2,2]、[2,2,2]。",
+   "same": true,
+   "why_best": "暴力做法把所有 k 次的先后顺序都列出来，再排序去重，会先生成大量重复的顺序。这里让篮子里的数只增不减，每种挑法只生成一次，时间 O(k * C(n + k - 1, k))，挑法本身就这么多种，每种要抄一份耗 k，没法更快。这张卡现在的答案也是这样，已经最优。",
+   "steps": [
+    "用 path 当篮子，回溯函数 backtrack(start) 表示从 start 往后挑",
+    "篮子里有 k 个数，就抄一份记进结果，返回",
+    "number 从 start 试到 n",
+    "挑 number 放进篮子",
+    "递归时下一个数还从 number 开始（可以重复挑），回来后把它拿出来"
+   ],
+   "code": "class Solution:\n    def combineRepeat(self, n: int, k: int) -> List[List[int]]:\n        result = []\n        path = []\n        def backtrack(start):\n            if len(path) == k:\n                result.append(path[:])\n                return\n            for number in range(start, n + 1):\n                path.append(number)\n                backtrack(number)\n                path.pop()\n        backtrack(1)\n        return result",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：从 1 到 n 挑 k 次，数可以重复，交出所有不同的挑法",
+    "3": "result 装所有挑法",
+    "4": "path 是现在篮子里挑到的数",
+    "5": "回溯小函数：只能从 start 往后挑，保证篮子里的数不变小",
+    "6": "篮子里已经有 k 个数了",
+    "7": "path[:] 是抄一份篮子放进结果，不抄的话后面篮子变了这份也会变",
+    "8": "这一种挑好了，回去挑下一种",
+    "9": "number 从 start 试到 n，range 不含最后一个，所以写 n + 1",
+    "10": "挑这个数，放进篮子",
+    "11": "下一个数还从 number 开始，所以同一个数能重复挑",
+    "12": "pop 把刚挑的数拿出来，换下一个数试",
+    "13": "从 1 开始挑",
+    "14": "交出所有挑法"
+   },
+   "t": "O(k * C(n + k - 1, k))",
+   "s": "O(k)",
+   "def": "n 是数的范围，k 是要挑的次数，C(n + k - 1, k) 是可重复挑 k 次的挑法数",
+   "why": "每个分岔都能挑出结果，走的步数和挑法数成正比，每种抄一份要 k；篮子和栈最多 k",
+   "traps": [
+    "递归传 number，不是 number + 1，传 number + 1 就不能重复挑了",
+    "下一个数不能从 1 重新开始，不然 [1,2] 和 [2,1] 会当成两种",
+    "进结果要抄一份 path[:]，不然后面篮子改了结果也跟着变"
+   ],
+   "gen": "def gen(rng):\n    return {'n': rng.randint(1, 5), 'k': rng.randint(1, 4)}\n"
+  },
+  "v6": {
+   "name": "乘除法算组合数",
+   "one": "挑法数就是组合数 C(n, k)，用连乘连除一步步算出来，最后再取余",
+   "idea": "从 n 个数里挑 k 个，一共有几种，就是组合数 C(n, k)，不用一种种列。可以一步步算：result 从 1 开始，i 从 1 数到 k，每一步先乘 (n-k+i)，再除以 i。每一步算出来的结果都正好是整数（C(n-k+i, i)），中间不会出现小数。最后对 1000000007 取余。挑 k 个和挑 n-k 个的种数一样，所以 k 取小的那个。例子 n=4、k=2：1×3÷1=3，再 3×4÷2=6，交出 6。",
+   "same": false,
+   "why_best": "这张卡现在的答案用回溯加记忆化，状态有 O(n * k) 个，每个要循环 O(n) 次，时间 O(n^2 * k)，还要存 O(n * k) 个结果。这里直接用公式连乘连除，只乘除 k 次，时间 O(k)，空间 O(1)。也可以直接写 math.comb(n, k) % 1000000007，原理一样。",
+   "steps": [
+    "挑的个数比 n 还多，挑不出来，交出 0",
+    "k 和 n - k 取小的那个，乘除的次数更少",
+    "result 从 1 开始，i 从 1 到 k",
+    "每一步 result 先乘 n - k + i，再整除 i，保持整数",
+    "走完交出 result 除以 1000000007 的余数"
+   ],
+   "code": "class Solution:\n    def combineCount(self, n: int, k: int) -> int:\n        if k > n:\n            return 0\n        k = min(k, n - k)\n        result = 1\n        for i in range(1, k + 1):\n            result = result * (n - k + i) // i\n        return result % 1000000007",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：从 1 到 n 挑 k 个，交出挑法数除以 1000000007 的余数",
+    "3": "要挑的比有的还多",
+    "4": "挑不出来，一种也没有",
+    "5": "挑 k 个和挑 n - k 个种数一样，取小的，乘除次数更少",
+    "6": "result 记目前算到的组合数，从 1 开始",
+    "7": "i 从 1 数到 k，一共乘除 k 次",
+    "8": "先乘 n - k + i，再用 // 整除 i；每一步的结果都是整数",
+    "9": "% 是取余数，最后再对 1000000007 取余"
+   },
+   "t": "O(k)",
+   "s": "O(1)",
+   "def": "k 是要挑的个数",
+   "why": "只循环 k 次；数最大约是 C(200, 60)，Python 的大整数乘除当成一步，只存一个 result",
+   "traps": [
+    "必须先乘后除，并且用 //：这样每一步都是整除，不会变成小数",
+    "取余放到最后：中间对余数做除法是不对的",
+    "k 比 n 大时要先交出 0，不然后面 n - k 是负数"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 120)\n    k = rng.randint(1, 40) if rng.random() < 0.8 else rng.randint(1, n)\n    return {'n': n, 'k': k}\n"
+  },
+  "v7": {
+   "name": "回溯 + 剩余和剪枝",
+   "one": "回溯挑数，下一个从 +2 开始，同时记剩下要凑的和，凑不成就提前停",
+   "idea": "还是一个个往篮子里挑，挑了数 i 以后，下一个从 i+2 开始，保证不挨着。同时记着「还差多少没凑」rest：挑一个数就让 rest 减去它。篮子里装满 k 个数时，rest 刚好是 0 才算一种挑法。因为是从小到大挑的，当前数已经比 rest 大，后面的数更大，就不用再试了。例子 n=7、k=2、target=8：挑 1 后只差 7，挑 7 正好，得到 [1,7]。",
+   "same": false,
+   "why_best": "这张卡现在的答案算「够不够挑」时没考虑要隔一个，会走进注定挑不满的死胡同。这里用 n - 2 * (need - 1) 收紧范围，只走能挑满 k 个、互不挨着的前缀，时间 O(k * C(n - k + 1, k))；再加上数比 rest 大就停，剪掉更多。",
+   "steps": [
+    "用 path 当篮子，回溯函数 backtrack(start, rest) 表示从 start 往后挑，还差 rest",
+    "算出还要挑几个 need，need 是 0 时看 rest 是不是 0，是就抄一份记进结果，然后返回",
+    "number 从 start 试到 n - 2 * (need - 1)",
+    "number 比 rest 还大，后面更大，直接停止尝试",
+    "挑 number，下一个从 number + 2 开始，rest 减去 number，回来后拿出来"
+   ],
+   "code": "class Solution:\n    def combineSum(self, n: int, k: int, target: int) -> List[List[int]]:\n        result = []\n        path = []\n        def backtrack(start, rest):\n            need = k - len(path)\n            if need == 0:\n                if rest == 0:\n                    result.append(path[:])\n                return\n            for number in range(start, n - 2 * (need - 1) + 1):\n                if number > rest:\n                    break\n                path.append(number)\n                backtrack(number + 2, rest - number)\n                path.pop()\n        backtrack(1, target)\n        return result",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：从 1 到 n 挑 k 个互不挨着、和为 target 的数，交出所有挑法",
+    "3": "result 装所有挑法",
+    "4": "path 是现在篮子里挑到的数",
+    "5": "回溯小函数：只能从 start 往后挑，rest 是还差多少没凑",
+    "6": "还要再挑几个数",
+    "7": "不用再挑了，篮子里正好 k 个",
+    "8": "还差的刚好是 0，才凑够了 target",
+    "9": "path[:] 是抄一份篮子放进结果，不抄的话后面篮子变了这份也会变",
+    "10": "这一种看完了，回去挑下一种",
+    "11": "number 最大只能到 n - 2 * (need - 1)，再大后面就挑不满了",
+    "12": "当前数已经比还差的大",
+    "13": "后面的数更大，更不可能，直接结束这一轮",
+    "14": "挑这个数，放进篮子",
+    "15": "下一个数从 number + 2 开始保证不挨着，还差的减去 number",
+    "16": "pop 把刚挑的数拿出来，换下一个数试",
+    "17": "从 1 开始挑，一开始还差整个 target",
+    "18": "交出所有挑法"
+   },
+   "t": "O(k * C(n - k + 1, k))",
+   "s": "O(k)",
+   "def": "n 是数的范围，k 是要挑的个数，C(n - k + 1, k) 是不挨着的挑法数",
+   "why": "走过的前缀都能延伸成不挨着的挑法，个数不超过挑法数的 k 倍；篮子和栈最多 k",
+   "traps": [
+    "不挨着：下一个数从 number + 2 开始，不是 number + 1",
+    "挑满 k 个后一定要检查 rest 是否正好是 0，不是 0 的不算",
+    "break 只能在从小到大挑的时候用：number 太大，后面的更大"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    k = rng.randint(1, 4)\n    return {'n': n, 'k': k, 'target': rng.randint(1, max(1, n * k))}\n"
   }
  }
 }

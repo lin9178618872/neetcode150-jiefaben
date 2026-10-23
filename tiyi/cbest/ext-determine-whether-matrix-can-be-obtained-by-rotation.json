@@ -115,6 +115,228 @@
     "10 亿次不能真的移，先取余再比对"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 4)\n    mat = [[rng.randint(0, 3) for _ in range(n)] for _ in range(n)]\n    flat = [x for row in mat for x in row]\n    total = n * n\n    shift = rng.randint(0, total + 2)\n    moved = [flat[(i - shift) % total] for i in range(total)]\n    target = [moved[r * n:(r + 1) * n] for r in range(n)]\n    if rng.random() < 0.3:\n        target[rng.randrange(n)][rng.randrange(n)] = rng.randint(0, 3)\n    return {'mat': mat, 'target': target, 'k': shift + total * rng.randint(0, 10 ** 8)}"
+  },
+  "v2": {
+   "name": "转四次比一比",
+   "one": "最多转 4 次（转 4 次回到原样），每次先比一比，一样就成功",
+   "idea": "像转手里的照片：转 4 次就回到原样，所以最多比 4 种样子。每次先看现在的 mat 和 target 一不一样，一样就成功；不一样，就顺时针转一次再比。长方形转完，行数和列数会对调，所以每次都造一个新表。顺时针转 90 度有个常用写法：把行倒过来，再按列取。例子 mat=[[1,2,3]]：转一次变成 [[1],[2],[3]]，和 target 一样，交出 True。",
+   "same": true,
+   "why_best": "每个格子至少要看一眼才能确定，所以不可能比 O(n * m) 更快；4 种样子也只是常数倍。现在的答案也是转 4 次、比 4 次，这里只是用 zip 把转表写短了，量级一样，已经是最优。",
+   "steps": [
+    "最多转 4 次就回到原样，所以循环 4 次",
+    "每次先比：mat 和 target 一模一样，就交出 True",
+    "不一样，就把 mat 顺时针转 90 度，得到一个新表",
+    "新表代替 mat，进入下一次循环",
+    "4 次都不一样，交出 False"
+   ],
+   "code": "class Solution:\n    def findRotation(self, mat: List[List[int]], target: List[List[int]]) -> bool:\n        for _ in range(4):\n            if mat == target:\n                return True\n            mat = [list(row) for row in zip(*mat[::-1])]\n        return False",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 findRotation：mat 和 target 是两个方格表，交出 mat 转几次能不能变成 target",
+    "3": "循环 4 次；用不到次数，所以变量名写成 _",
+    "4": "两个列表用 == 比较，每一行每个数都一样才算相等",
+    "5": "已经一样，交出 True",
+    "6": "mat[::-1] 把行的顺序倒过来；zip(*…) 把每一列取出来当新的一行；list 把它变回列表",
+    "7": "4 次都不一样，交出 False"
+   },
+   "t": "O(n * m)",
+   "s": "O(n * m)",
+   "def": "n 是 mat 的行数，m 是 mat 的列数",
+   "why": "最多转 4 次，每次造新表和比较都要把 n * m 个格子过一遍；新表有 n * m 个格子",
+   "traps": [
+    "先比再转，不然转 0 次就一样的情况会漏掉",
+    "长方形转完行数和列数对调，不能按正方形的下标去转",
+    "zip 给出的是元组，要用 list 变回列表，不然和 target 比不出相等"
+   ],
+   "gen": "def gen(rng):\n    r = rng.randint(1, 4)\n    c = rng.randint(1, 4)\n    mat = [[rng.randint(0, 2) for _ in range(c)] for _ in range(r)]\n    target = [row[:] for row in mat]\n    if rng.random() < 0.7:\n        for _ in range(rng.randint(0, 3)):\n            target = [list(row) for row in zip(*target[::-1])]\n    if rng.random() < 0.3:\n        i = rng.randrange(len(target))\n        j = rng.randrange(len(target[0]))\n        target[i][j] = rng.randint(0, 2)\n    return {'mat': mat, 'target': target}"
+  },
+  "v5": {
+   "name": "四种样子逐窗比对",
+   "one": "先把 target 转出最多 4 种样子，再拿小框在 mat 上滑，看每个小块在不在里面",
+   "idea": "先只转 target：转 0、1、2、3 次，一共最多 4 种样子，存进 shapes。然后拿一个和 target 一样大的小框，在 mat 上从左上到右下一格格滑，每个位置剪出一个小块，看它在不在 shapes 里，在就算一个。这样 target 只转了 4 次，不用每个位置都转。例子 mat=[[1,2,5],[3,4,3],[6,2,1]]、target=[[1,2],[3,4]]：位置 (0,0) 对上原样，位置 (1,1) 对上转 2 次，共 2 个。",
+   "same": true,
+   "why_best": "每个位置要把 n * n 的小块和最多 4 种样子比，最坏是 O(R * C * n^2)，现在的答案也是这样。更快的二维哈希（给每个小块算指纹）能到 O(R * C)，但很绕，面试一般不要求。",
+   "steps": [
+    "把 target 顺时针转 0、1、2、3 次，四种样子存进 shapes",
+    "小块的边长 n 就是 target 的行数",
+    "左上角 top、left 在 mat 里一格格滑，范围刚好能剪出 n×n 的小块",
+    "每个位置剪出小块 window",
+    "window 在 shapes 里就让 count 加 1，每个位置只算一次",
+    "全部滑完，交出 count"
+   ],
+   "code": "class Solution:\n    def countRotatedWindows(self, mat: List[List[int]], target: List[List[int]]) -> int:\n        n = len(target)\n        shapes = []\n        shape = target\n        for _ in range(4):\n            shapes.append(shape)\n            shape = [list(row) for row in zip(*shape[::-1])]\n        count = 0\n        for top in range(len(mat) - n + 1):\n            for left in range(len(mat[0]) - n + 1):\n                window = [row[left:left + n] for row in mat[top:top + n]]\n                if window in shapes:\n                    count += 1\n        return count",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countRotatedWindows：数 mat 里有几个小块能由 target 转出来",
+    "3": "n：小方阵 target 的边长",
+    "4": "shapes：target 转出来的各种样子",
+    "5": "shape：现在这一种样子，从原样开始",
+    "6": "转 4 次（0、1、2、3 次）",
+    "7": "先把这一种样子存起来",
+    "8": "mat[::-1] 把行的顺序倒过来；zip(*…) 把每一列取出来当新的一行；list 把它变回列表",
+    "9": "count：对上的位置数",
+    "10": "top 是小块上边的行号，只能滑到刚好剪得出 n 行的位置",
+    "11": "left 是小块左边的列号，同样只能滑到剪得出 n 列的位置",
+    "12": "剪出小块：先取 n 行 mat[top:top + n]，每行再取 row[left:left + n]（切片：取一段）",
+    "13": "in 看小块是不是等于 shapes 里的某一种",
+    "14": "对上了，这个位置算一个",
+    "15": "交出对上的位置数"
+   },
+   "t": "O(R * C * n^2)",
+   "s": "O(n^2)",
+   "def": "R 是 mat 的行数，C 是 mat 的列数，n 是 target 的边长",
+   "why": "R * C 个位置，每个位置剪小块、比较都要 n^2 次；shapes 和 window 只装几个 n × n 的表",
+   "traps": [
+    "滑动的范围是 len(mat) - n + 1，不是 len(mat)，不然会剪出不够大的小块",
+    "用 in 判断在不在 shapes 里，一个位置只加一次，不会因为几种样子一样而重复算",
+    "zip 转出来是元组，要用 list 变回列表，才能和切出的小块比出相等",
+    "target 只转 4 次存起来，不要在每个位置里重复转"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 3)\n    R = rng.randint(n, n + 3)\n    C = rng.randint(n, n + 3)\n    top = rng.choice([2, 3])\n    mat = [[rng.randint(0, top - 1) for _ in range(C)] for _ in range(R)]\n    target = [[rng.randint(0, top - 1) for _ in range(n)] for _ in range(n)]\n    if rng.random() < 0.6:\n        block = target\n        for _ in range(rng.randint(0, 3)):\n            block = [list(row) for row in zip(*block[::-1])]\n        i = rng.randint(0, R - n)\n        j = rng.randint(0, C - n)\n        for a in range(n):\n            for b in range(n):\n                mat[i + a][j + b] = block[a][b]\n    return {'mat': mat, 'target': target}"
+  },
+  "v0": {
+   "name": "转四次比一比",
+   "one": "最多转 4 次（转 4 次回到原样），每次先比一比，一样就交出已经转的次数",
+   "idea": "像转手里的照片：转 4 次就回到原样，所以最多试 4 种样子：转 0 次、1 次、2 次、3 次。从原样开始，每次先比较 mat 和 target，一样就交出已经转了几次；不一样，就顺时针转一次再比。顺时针转 90 度有个常用写法：把行倒过来，再按列取。例子 mat=[[0,1],[1,0]]、target=[[1,0],[0,1]]：原样不一样，转一次后一样，交出 1。",
+   "same": true,
+   "why_best": "每个格子至少要看一眼才能确定，不可能比 O(n^2) 更快；4 种样子只是常数倍。现在的答案也是转 4 次、比 4 次，这里只是用 zip 把转表写短了，量级一样，已经是最优。",
+   "steps": [
+    "最多转 4 次就回到原样，所以循环 4 次，times 就是已经转的次数",
+    "每次先比：mat 和 target 一模一样，就交出 times",
+    "不一样，就把 mat 顺时针转 90 度，得到一个新表",
+    "新表代替 mat，进入下一次循环",
+    "4 次都不一样，交出 -1"
+   ],
+   "code": "class Solution:\n    def minRotations(self, mat: List[List[int]], target: List[List[int]]) -> int:\n        for times in range(4):\n            if mat == target:\n                return times\n            mat = [list(row) for row in zip(*mat[::-1])]\n        return -1",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minRotations：交出最少顺时针转几次能变成 target",
+    "3": "times 取 0、1、2、3：正好是已经转的次数，所以第一次一样时就是最少",
+    "4": "两个列表用 == 比较，每一行每个数都一样才算相等",
+    "5": "已经一样，交出已经转的次数",
+    "6": "mat[::-1] 把行的顺序倒过来；zip(*…) 把每一列取出来当新的一行；list 把它变回列表",
+    "7": "4 次都不一样，怎么转都不行，交出 -1"
+   },
+   "t": "O(n^2)",
+   "s": "O(n^2)",
+   "def": "n 是方阵的边长",
+   "why": "最多转 4 次，每次造新表和比较都要把 n * n 个格子过一遍；新表有 n * n 个格子",
+   "traps": [
+    "先比再转，不然转 0 次就一样的情况会漏掉，答案就不是 0 了",
+    "交出的是转的次数 times，不是 True",
+    "怎么转都不行是交出 -1，不是 0",
+    "zip 给出的是元组，要用 list 变回列表，不然和 target 比不出相等"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 4)\n    mat = [[rng.randint(0, 2) for _ in range(n)] for _ in range(n)]\n    target = [row[:] for row in mat]\n    if rng.random() < 0.7:\n        for _ in range(rng.randint(0, 3)):\n            target = [list(row) for row in zip(*target[::-1])]\n    if rng.random() < 0.3:\n        i = rng.randrange(n)\n        j = rng.randrange(n)\n        target[i][j] = rng.randint(0, 2)\n    return {'mat': mat, 'target': target}"
+  },
+  "v1": {
+   "name": "原样和镜像各比一次",
+   "one": "翻两次回到原样，所以只比「原样」和「翻一次」两种样子",
+   "idea": "左右翻一次，就是把每一行倒过来；翻两次就回到原样。所以不管翻几次，mat 只可能是两种样子：原样，或者翻一次。只要这两种里有一种等于 target 就行。例子 mat=[[1,2],[3,4]]：翻一次变成 [[2,1],[4,3]]，等于 target，交出 True。",
+   "same": true,
+   "why_best": "翻两次回到原样，只要比两种样子；每个格子至少要看一眼才能确定，不可能比 O(n^2) 更快。现在的答案也是试两次，这里把循环写成直接比较，量级一样，已经是最优。",
+   "steps": [
+    "翻一次就是把每一行倒过来，得到 mirrored",
+    "翻两次回到原样，所以 mat 只有「原样」和「翻一次」两种样子",
+    "mat 等于 target，或者 mirrored 等于 target，就交出 True",
+    "两种都不等，交出 False"
+   ],
+   "code": "class Solution:\n    def canMirror(self, mat: List[List[int]], target: List[List[int]]) -> bool:\n        mirrored = [row[::-1] for row in mat]\n        return mat == target or mirrored == target",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 canMirror：交出 mat 左右翻几次能不能变成 target",
+    "3": "row[::-1] 把一行倒过来（切片：步长 -1 从后往前取）；对每一行都做，就是左右翻一次",
+    "4": "原样等于 target，或者翻一次等于 target，其中一种成立就是 True（or：任意一个对就行）"
+   },
+   "t": "O(n^2)",
+   "s": "O(n^2)",
+   "def": "n 是方阵的边长",
+   "why": "翻一次要过一遍 n * n 个格子，比较两次也是 n * n；mirrored 有 n * n 个格子",
+   "traps": [
+    "题目是左右翻：每一行倒过来，行的顺序不变，不要转 90 度",
+    "原样也算（翻 0 次，或者翻两次），所以 mat == target 也要比",
+    "row[::-1] 得到新列表，不会改动 mat 本身"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 4)\n    mat = [[rng.randint(0, 2) for _ in range(n)] for _ in range(n)]\n    r = rng.random()\n    if r < 0.3:\n        target = [row[:] for row in mat]\n    elif r < 0.6:\n        target = [row[::-1] for row in mat]\n    else:\n        target = [[rng.randint(0, 2) for _ in range(n)] for _ in range(n)]\n    if rng.random() < 0.2:\n        i = rng.randrange(n)\n        j = rng.randrange(n)\n        target[i][j] = rng.randint(0, 2)\n    return {'mat': mat, 'target': target}"
+  },
+  "v4": {
+   "name": "四个方向数相同格",
+   "one": "转 0 到 3 次，每种样子都数一数和 target 有几个格子相同，取最大",
+   "idea": "把 mat 转 0、1、2、3 次，每种样子都和 target 一格一格比，数相同的格子有几个，记下最大的。转表用一个常见写法：把行倒过来，再按列取。例子 mat=[[1,2],[3,4]]、target=[[3,1],[4,9]]：转一次变成 [[3,1],[4,2]]，三个格子相同（3、1、4），是最大的，交出 3。",
+   "same": true,
+   "why_best": "每种样子都要把 n * n 个格子比一遍，一共 4 种，是 O(n^2)；每个格子至少要看一眼，没法更快。现在的答案就是这个做法，这里只是用 zip 把转表写短了，已经是最优。",
+   "steps": [
+    "最多 4 种样子：转 0、1、2、3 次，所以循环 4 次",
+    "每种样子，用 same 数一数有几个格子和 target 相同",
+    "用 max 更新 best，记下最大的相同格数",
+    "把 mat 顺时针转 90 度，进入下一种样子",
+    "4 种都看完，交出 best"
+   ],
+   "code": "class Solution:\n    def bestMatch(self, mat: List[List[int]], target: List[List[int]]) -> int:\n        n = len(mat)\n        best = 0\n        for _ in range(4):\n            same = 0\n            for r in range(n):\n                for c in range(n):\n                    if mat[r][c] == target[r][c]:\n                        same += 1\n            best = max(best, same)\n            mat = [list(row) for row in zip(*mat[::-1])]\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 bestMatch：交出转 0 到 3 次里，最多有几个格子和 target 相同",
+    "3": "n：方阵的边长",
+    "4": "best：见过的最多相同格数",
+    "5": "循环 4 次：转 0、1、2、3 次这 4 种样子",
+    "6": "same：这一种样子里相同的格子数，每种样子都要从 0 开始数",
+    "7": "r 是行号，一行行看",
+    "8": "c 是列号，一格格看",
+    "9": "这一格的数和 target 同一位置的数一样",
+    "10": "相同的格子多了一个",
+    "11": "更新最大值（max 取较大的）",
+    "12": "mat[::-1] 把行的顺序倒过来；zip(*…) 把每一列取出来当新的一行；list 把它变回列表",
+    "13": "交出最大的相同格数"
+   },
+   "t": "O(n^2)",
+   "s": "O(n^2)",
+   "def": "n 是方阵的边长",
+   "why": "4 种样子，每种数格子 n * n 次，转表也是 n * n；转出的新表有 n * n 个格子",
+   "traps": [
+    "要先数再转，不然转 0 次的样子会漏掉",
+    "same 要在每种样子的开头清零，所以 same = 0 写在循环里面",
+    "交出的是最大的相同格子数，不是转几次",
+    "zip 给出的是元组，要用 list 变回列表，下标取值才能继续用"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 4)\n    k = rng.choice([2, 3, 5])\n    mat = [[rng.randint(0, k) for _ in range(n)] for _ in range(n)]\n    if rng.random() < 0.5:\n        target = [row[:] for row in mat]\n        for _ in range(rng.randint(0, 3)):\n            target = [list(row) for row in zip(*target[::-1])]\n        for _ in range(rng.randint(0, 3)):\n            target[rng.randrange(n)][rng.randrange(n)] = rng.randint(0, k)\n    else:\n        target = [[rng.randint(0, k) for _ in range(n)] for _ in range(n)]\n    return {'mat': mat, 'target': target}"
+  },
+  "v7": {
+   "name": "拼接后字符串查找",
+   "one": "把 target 接两遍，找 mat 第一次出现的位置，就是最少右移的次数",
+   "idea": "把 target 接在自己后面写两遍，mat 如果向右轮转几次能变成 target，那么 mat 一定出现在这两遍 target 里，出现的位置就是要转的次数；第一次出现的位置就是最少次数。为了不让 1 误配成 11 的一部分，每个数前后都加逗号，变成文字再用 find 查找。例子 mat=[1,2,3,4,5]、target=[4,5,1,2,3]：两遍是 4,5,1,2,3,4,5,1,2,3，mat 从第 3 个数（位置 2）开始，交出 2。",
+   "same": false,
+   "why_best": "现在的答案一次次轮转再比较，最多 n 次，每次 O(n)，是 O(n^2)。这里把 target 接两遍，用 find 一次查找就是 O(n)。更严谨的是 KMP（字符串匹配的经典算法，也是 O(n)），面试里可以顺口提，这里用 find 就够了。",
+   "steps": [
+    "两排长度不一样，不可能轮转成，直接交出 -1",
+    "把 mat 变成文字 pattern，每个数前后都加逗号",
+    "把 target 接两遍，也变成同样格式的文字 doubled",
+    "用 find 在 doubled 里找 pattern 第一次出现的位置，找不到就交出 -1",
+    "位置前面有几个逗号，就是 mat 从第几个数开始，也就是要轮转几次"
+   ],
+   "code": "class Solution:\n    def minRotation(self, mat: List[int], target: List[int]) -> int:\n        if len(mat) != len(target):\n            return -1\n        pattern = \",\" + \",\".join(map(str, mat)) + \",\"\n        doubled = \",\" + \",\".join(map(str, target + target)) + \",\"\n        index = doubled.find(pattern)\n        if index == -1:\n            return -1\n        return doubled[:index].count(\",\")",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minRotation：交出 mat 最少向右轮转几次能变成 target",
+    "3": "两排长度不一样，怎么轮转都不会一样",
+    "4": "交出 -1",
+    "5": "map(str, mat) 把每个数变成文字，用逗号连起来，前后再各加一个逗号，如 ,1,2,3,",
+    "6": "target + target 是把列表接两遍，处理成同样格式的文字",
+    "7": "find 找 pattern 第一次出现的位置（字符的位置），找不到是 -1",
+    "8": "没找到，说明轮转不出来",
+    "9": "交出 -1",
+    "10": "doubled[:index] 取位置前面的文字，数一数里面有几个逗号，就是前面有几个数，也就是轮转次数"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 mat 的长度",
+   "why": "join 变文字、接两遍、find 查找、切片和数逗号都只扫一遍，长度和 n 成正比；两个文字的长度也是 n 级别",
+   "traps": [
+    "每个数两边都要有逗号，不然 1 会误配成 11 的一部分",
+    "是在 target 的两遍里找 mat，别写反：写反了得到的是向左轮转的次数",
+    "find 给的是字符的位置，不是第几个数，要数前面有几个逗号才是",
+    "长度不同要先交出 -1，不然会误判"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    k = rng.choice([2, 3, 12])\n    mat = [rng.randint(0, k) for _ in range(n)]\n    r = rng.random()\n    if r < 0.6:\n        t = rng.randrange(n)\n        target = mat[n - t:] + mat[:n - t]\n    elif r < 0.8:\n        target = mat[:]\n        rng.shuffle(target)\n    else:\n        target = [rng.randint(0, k) for _ in range(n)]\n    return {'mat': mat, 'target': target}"
   }
  }
 }

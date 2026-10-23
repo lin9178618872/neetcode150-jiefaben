@@ -88,6 +88,178 @@
     "跳法数可能很大，Python 的整数不会溢出，不用取余"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(2, 14)\n    s = '0' + ''.join(rng.choice('0001') for _ in range(n - 1))\n    min_jump = rng.randint(1, min(4, n - 1))\n    max_jump = rng.randint(min_jump, min(n - 1, min_jump + 4))\n    return {'s': s, 'minJump': min_jump, 'maxJump': max_jump}"
+  },
+  "v5": {
+   "name": "广搜 + 最远标记",
+   "one": "按跳的次数一层一层往外扩，用一个最远标记保证每个格子只看一次",
+   "idea": "广搜（BFS）天然能数最少几步：第一次碰到某格时用的就是最少的跳数。难点是每个格子能跳到一大段，如果每次都把这一段看一遍会很慢。窍门：用 farthest 记「已经看过的最右位置」，新的一段只看 farthest 右边没看过的部分，因为那些格子早被跳数更少的格子看过了。例子 s=\"011010\"，范围 2~3：0 → 2 或 3 里能落的是 3，3 再到 5，共 2 次。",
+   "same": false,
+   "why_best": "这张卡现在的答案用单调队列，也是 O(n)，但要同时维护跳数和队列，不好懂。这里换成广搜加最远标记，时间还是 O(n)：每个格子只检查一次，进队最多一次，是面试里最常见的写法。",
+   "steps": [
+    "jumps[i] 记跳到 i 的最少次数，-1 表示还没到过，起点是 0 次，放进队列",
+    "farthest 记已经检查过的最右位置，一开始是 0",
+    "取出队头 cur，要检查的范围是 [cur+minJump, cur+maxJump] 里 farthest 右边的部分，别超过最后一格",
+    "范围里写着 '0' 的格子，记下 jumps[cur]+1 并放进队列",
+    "检查完更新 farthest，队列空了交出 jumps 的最后一项（够不着就是 -1）"
+   ],
+   "code": "class Solution:\n    def minJumps(self, s: str, minJump: int, maxJump: int) -> int:\n        n = len(s)\n        jumps = [-1] * n\n        jumps[0] = 0\n        queue = deque([0])\n        farthest = 0\n        while queue:\n            cur = queue.popleft()\n            start = max(cur + minJump, farthest + 1)\n            end = min(cur + maxJump, n - 1)\n            for nxt in range(start, end + 1):\n                if s[nxt] == '0':\n                    jumps[nxt] = jumps[cur] + 1\n                    queue.append(nxt)\n            farthest = max(farthest, end)\n        return jumps[n - 1]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minJumps：交出跳到最后一格的最少次数，跳不到交出 -1",
+    "3": "n 是格子的个数",
+    "4": "jumps[i] 是跳到第 i 格的最少次数，-1 表示还没到过",
+    "5": "起点不用跳，是 0 次",
+    "6": "deque 是双端队列，先进先出；先放进起点",
+    "7": "farthest 记已经检查过的最右位置，每个位置只检查一次",
+    "8": "队列里还有格子等着跳就继续",
+    "9": "取出最前面的格子，跳数最少的先处理",
+    "10": "要检查的范围从 cur+minJump 开始，但 farthest 以前的不用再看",
+    "11": "范围到 cur+maxJump 为止，不能超过最后一格",
+    "12": "range 不含右端点，所以 end 要加 1",
+    "13": "只能落在写着 '0' 的格子上",
+    "14": "第一次到这格，用的就是最少次数：cur 的次数加 1",
+    "15": "放进队列，等会儿从它继续跳",
+    "16": "这一段都检查过了，把最右位置往右推",
+    "17": "最后一格到过就是最少次数，没到过还是 -1"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 s 的长度",
+   "why": "每个格子最多进队一次，farthest 只往右走，所以检查的格子加起来不超过 n；jumps 和队列占 n",
+   "traps": [
+    "不用 farthest 的话，每次都把整段看一遍，会变成 O(n * maxJump)",
+    "要从 farthest + 1 开始看，已经看过的格子不能再检查",
+    "'1' 的格子不能落脚，但也要算在已检查的范围里，farthest 照常往右推"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 14)\n    s = '0' + ''.join(rng.choice('00001') for _ in range(n - 1))\n    lo = rng.randint(1, 3)\n    return {'s': s, 'minJump': lo, 'maxJump': lo + rng.randint(0, 3)}"
+  },
+  "v4": {
+   "name": "前缀和判断",
+   "one": "用前缀和一下子数出「能跳到我的那一段里有几个到得了的格子」",
+   "idea": "reach[i] 表示第 i 格到得了。起点是前 m 格里所有的 '0'。对后面的格子 i：能跳到它的位置在 [i-maxJump, i-minJump] 这一段，只要这一段里有一个到得了的，并且 i 自己是 '0'，i 就到得了。数一段里有几个，用前缀和（pre[k] 是前 k 个格子里到得了的个数，两个相减就是一段的个数）。例子 s=\"001000\"，m=2，间隔 2：起点是 0 和 1，位置 2 是 '1' 落不了，位置 3 从 1 跳 2 格到得了，再跳一次到 5，最后一格到得了，交出 True。",
+   "same": true,
+   "why_best": "每个格子都去看一整段是 O(n * maxJump)。这里用前缀和，一段的个数相减就得，每个格子 O(1)，总共 O(n)。每个格子至少要看一眼，没法更快。和这张卡现在的答案同样是 O(n)。",
+   "steps": [
+    "reach 记每个格子到不到得了，pre 记前缀和，前 m 格里写着 '0' 的都到得了",
+    "从第 m 格开始往后，算出能跳到 i 的那一段 [left, right]",
+    "这一段不空，并且里面至少有一个到得了的，i 又是 '0'，就标 i 到得了",
+    "每看完一个格子，更新前缀和",
+    "最后交出最后一格到不到得了"
+   ],
+   "code": "class Solution:\n    def canReachFromFirst(self, s: str, minJump: int, maxJump: int, m: int) -> bool:\n        n = len(s)\n        reach = [False] * n\n        pre = [0] * (n + 1)\n        for i in range(n):\n            if i < m:\n                reach[i] = s[i] == '0'\n            elif s[i] == '0':\n                left = max(i - maxJump, 0)\n                right = i - minJump\n                if right >= left and pre[right + 1] - pre[left] > 0:\n                    reach[i] = True\n            pre[i + 1] = pre[i] + reach[i]\n        return reach[n - 1]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 canReachFromFirst：前 m 格里任选 '0' 出发，能不能到最后一格",
+    "3": "n 是格子的个数",
+    "4": "reach[i] 为 True 表示第 i 格到得了",
+    "5": "pre[k] 是前 k 个格子里到得了的个数，多留一位方便相减",
+    "6": "从左往右一格一格看",
+    "7": "前 m 格是起点区",
+    "8": "起点区里写着 '0' 的格子就是起点，到得了",
+    "9": "后面的格子，自己得是 '0' 才能落脚",
+    "10": "能跳到 i 的最左位置是 i-maxJump，不能小于 0",
+    "11": "能跳到 i 的最右位置是 i-minJump",
+    "12": "这一段不空，且两个前缀和相减得出的个数大于 0",
+    "13": "有一个到得了的格子能跳过来，所以 i 到得了",
+    "14": "更新前缀和；True 当成 1 来加",
+    "15": "交出最后一格到不到得了"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 s 的长度",
+   "why": "每个格子只做一次前缀和相减；reach 和 pre 两张表各 n 个",
+   "traps": [
+    "pre 比 reach 长一位，一段 [left, right] 的个数是 pre[right + 1] - pre[left]",
+    "right 可能小于 0 或小于 left，要先判断这一段不空",
+    "前 m 格里的 '1' 不能当起点，也到不了"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(2, 14)\n    m = rng.randint(1, n - 1)\n    s = [rng.choice('00011') for _ in range(n)]\n    if '0' not in s[:m]:\n        s[rng.randrange(m)] = '0'\n    lo = rng.randint(1, 3)\n    return {'s': ''.join(s), 'minJump': lo, 'maxJump': lo + rng.randint(0, 3), 'm': m}"
+  },
+  "v6": {
+   "name": "动态规划 + 单调队列",
+   "one": "best[i] 记走到 i 的最高分，用单调队列在能跳来的一段里取最大",
+   "idea": "动态规划（把小问题的答案记下来，大问题直接拿来用）：best[i] 是走到第 i 格的最高分，它等于「能一步跳到 i 的那些格子里最高的 best」加上 score[i]。能跳到 i 的格子是一段滑动的区间，要在区间里一直取最大值，用单调队列（队里的分数从头到尾一直变小，队头永远是最大值）。例子 s=\"0000\"，score=[1,-2,5,3]，跳 1~2：best 依次是 1、-1、6、9。",
+   "same": true,
+   "why_best": "每个格子都去扫一整段找最大是 O(n * maxJump)；用堆是 O(n log n)。单调队列里每个格子最多进出一次，是 O(n)，每个格子至少要看一眼，没法更快。和这张卡现在的答案一样。",
+   "steps": [
+    "best[i] 记走到第 i 格的最高分，起点是 score[0]，没到过的是负无穷",
+    "i 往右走，把刚进入范围的格子 i-minJump 放进队列，先弹掉队尾比它小的",
+    "把已经够不着的队头（位置小于 i-maxJump）弹掉",
+    "队列里还有格子并且 i 是 '0'，best[i] 就是队头的分数加 score[i]",
+    "最后一格到过就交出它的 best，否则交出 None"
+   ],
+   "code": "class Solution:\n    def maxScore(self, s: str, score: List[int], minJump: int, maxJump: int) -> Optional[int]:\n        n = len(s)\n        unreached = float('-inf')\n        best = [unreached] * n\n        best[0] = score[0]\n        window = deque()\n        for i in range(1, n):\n            ready = i - minJump\n            if ready >= 0 and best[ready] != unreached:\n                while window and best[window[-1]] <= best[ready]:\n                    window.pop()\n                window.append(ready)\n            while window and window[0] < i - maxJump:\n                window.popleft()\n            if s[i] == '0' and window:\n                best[i] = best[window[0]] + score[i]\n        if best[n - 1] == unreached:\n            return None\n        return best[n - 1]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 maxScore：交出走到最后一格的最高总分，走不到交出 None",
+    "3": "n 是格子的个数",
+    "4": "负无穷，当作「没到过」的记号，比任何分数都小",
+    "5": "best[i] 是走到第 i 格的最高总分",
+    "6": "起点的分数也算",
+    "7": "单调队列：存位置，对应的 best 从头到尾一直变小，队头最大",
+    "8": "从第 1 格往右一格一格算",
+    "9": "ready 是刚好能跳到 i 的最近一格",
+    "10": "这一格存在，并且到得了，才放进队列",
+    "11": "队尾分数不比新来的高，就永远没机会当最大了",
+    "12": "把它从队尾弹掉",
+    "13": "新来的放到队尾，保持从大到小",
+    "14": "队头如果离 i 太远（超过 maxJump）就跳不过来了",
+    "15": "从队头弹掉",
+    "16": "i 能落脚，并且队里还有能跳来的格子",
+    "17": "队头分数最高，加上 i 自己的分数",
+    "18": "最后一格没到过",
+    "19": "走不到，交出 None",
+    "20": "否则交出最高总分"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 s 的长度",
+   "why": "每个格子最多进队和出队一次，所以是 n；best 和队列最多 n 个",
+   "traps": [
+    "分数可以是负数，所以没到过要用负无穷，不能用 0",
+    "队列存的是位置，比较要比 best[位置]，别拿位置本身比",
+    "弹队尾用「小于等于」：一样高的旧位置更靠左，更早过期，留着没用"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    s = '0' + ''.join(rng.choice('00001') for _ in range(n - 1))\n    lo = rng.randint(1, 3)\n    return {'s': s, 'score': [rng.randint(-5, 9) for _ in range(n)], 'minJump': lo, 'maxJump': lo + rng.randint(0, 3)}"
+  },
+  "v7": {
+   "name": "贪心记最远",
+   "one": "从左往右扫，只记「到得了的格子最远能跳到哪」，不用单独存每格",
+   "idea": "像接力：只要记住「到目前为止，所有到得了的格子里，最远能够到的位置 farthest」。一个格子 i 到得了，就要 i 自己是 '0'，并且 farthest 至少到 i（因为到得了的格子能跳 1 到 nums 格，中间的位置都够得着）。到得了后，就用 i + nums[i] 去更新 farthest。例子 s=\"0100\"，nums=[2,0,1,0]：起点最远到 2；位置 2 到得了，更新为 3；位置 3 到得了，交出 True。",
+   "same": false,
+   "why_best": "这张卡现在的答案多存了一张 reach 表，空间是 O(n)。其实只用一个 farthest 变量就够，时间还是 O(n)，空间降到 O(1)。每个格子至少要看一眼，时间没法更快。",
+   "steps": [
+    "只有一格时起点就是终点，直接交出 True",
+    "farthest 先放 nums[0]，表示起点最远能够到哪里",
+    "从第 1 格往右扫，格子是 '0' 并且 farthest 够得着它，它就到得了",
+    "到得了的是最后一格，就交出 True",
+    "否则用 i + nums[i] 更新 farthest，扫完还没到就交出 False"
+   ],
+   "code": "class Solution:\n    def canReach(self, s: str, nums: List[int]) -> bool:\n        n = len(s)\n        if n == 1:\n            return True\n        farthest = nums[0]\n        for i in range(1, n):\n            if s[i] == '0' and farthest >= i:\n                if i == n - 1:\n                    return True\n                farthest = max(farthest, i + nums[i])\n        return False",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 canReach：每格自带最远步数，能不能跳到最后一格",
+    "3": "n 是格子的个数",
+    "4": "只有一格",
+    "5": "起点就是最后一格，不用跳",
+    "6": "farthest 是到得了的格子里最远能够到的位置，先放起点的",
+    "7": "从第 1 格往右一格一格看",
+    "8": "i 是 '0' 才能落脚，并且 farthest 够得着它",
+    "9": "到得了的是最后一格",
+    "10": "成功，交出 True",
+    "11": "i 到得了，它最远能够到 i+nums[i]，取更大的",
+    "12": "扫完最后一格也没到得了，交出 False"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 s 的长度",
+   "why": "从左往右只扫一遍；只用一个 farthest 变量",
+   "traps": [
+    "只有一格时循环根本不执行，要先单独处理，不然会错交出 False",
+    "'1' 的格子不能落脚，也不能用它的 nums 去更新 farthest",
+    "farthest 够得着最后一格但最后一格是 '1'，答案是 False"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    s = '0' + ''.join(rng.choice('00001') for _ in range(n - 1))\n    return {'s': s, 'nums': [rng.choice([0, 1, 1, 2, 2, 3, 5]) for _ in range(n)]}"
   }
  }
 }

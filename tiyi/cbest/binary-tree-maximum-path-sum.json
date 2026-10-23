@@ -90,6 +90,217 @@
     "负的汇报要换成 0，否则会把没必要走的路也加进来"
    ],
    "gen": "def gen(rng):\n    while True:\n        n = rng.randint(1, 10)\n        vals = [rng.randint(-9, 9) for _ in range(n)]\n        left = [None] * n\n        right = [None] * n\n        parent = [None] * n\n        for i in range(1, n):\n            slots = [(p, s) for p in range(i) for s in (0, 1) if (right if s else left)[p] is None]\n            p, s = rng.choice(slots)\n            (right if s else left)[p] = i\n            parent[i] = p\n        def chain(u):\n            out = []\n            while u is not None:\n                out.append(u)\n                u = parent[u]\n            return out\n        sums = []\n        for u in range(n):\n            for v in range(u, n):\n                cu, cv = chain(u), chain(v)\n                lca = next(x for x in cu if x in cv)\n                nodes = (set(cu) ^ set(cv)) | {lca}\n                sums.append(sum(vals[x] for x in nodes))\n        if sums.count(max(sums)) != 1:\n            continue\n        out = []\n        queue = [0]\n        for node in queue:\n            if node is None:\n                out.append(None)\n            else:\n                out.append(vals[node])\n                queue.append(left[node])\n                queue.append(right[node])\n        while out[-1] is None:\n            out.pop()\n        return {'root': out}"
+  },
+  "v5": {
+   "name": "树形动态规划加长度表",
+   "one": "每个节点交出一张表：往下最多走 j 个节点的最大和，在这个节点拐弯时左右配对",
+   "idea": "原题的做法是：每个节点算出「往下走的最大和」，在节点拐弯时把左右两段加起来。现在路线最多 k 个节点，所以每个节点要交出一张表：「最多走 j 个节点，最大和是多少」。拐弯时，左边走 j 个、右边走 k-1-j 个（再加上自己 1 个正好 k 个），所有 j 里挑最好的。例子 [-10,9,20,null,null,15,7]、k=2：在 20 拐弯，左边 15 走 1 个，加 20 就是 35，这条路最多 2 个节点，答案 35。",
+   "same": true,
+   "why_best": "每个节点只处理一次，每次要对长度 j 从 0 走到 k-1，所以是 O(n * k)；时间就是「节点数 × 长度」，没有更简单的办法绕开长度这一维。网站上这张卡的答案也是同样的做法，已经是最优。",
+   "steps": [
+    "每个节点交出一张长度为 k 的表：下标 j 表示往下最多走 j 个节点的最大和",
+    "拿到左右孩子的表，在当前节点拐弯：左边 j 个、右边 k-1-j 个，挑最大的配对",
+    "当前节点的数加上拐弯的最大和，去更新全局的最大值 best",
+    "造当前节点自己的表：自己占 1 个，孩子那边最多 j-1 个，负数就取 0",
+    "走完整棵树，交出 best"
+   ],
+   "t": "O(n * k)",
+   "s": "O(h * k)",
+   "def": "n 是节点个数，k 是 k 的值，h 是树的高度",
+   "why": "每个节点要花 k 步配对、再花 k 步造表；递归最深 h 层，每层手里有最多三张长度 k 的表",
+   "traps": [
+    "拐弯时左右加起来最多 k-1 个节点，再加上当前节点才是 k 个，别算成 k 个",
+    "往下走的和是负数就取 0，意思是干脆不走，这样表才好配对",
+    "最大值 best 要从负无穷开始，全是负数的树答案就是负数"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    left = rng.randint(0, n - 1)\n    return [pool.pop(), rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef rand_bst(rng, values):\n    root = None\n    for value in values:\n        node = [value, None, None]\n        if root is None:\n            root = node\n            continue\n        cur = root\n        while True:\n            side = 1 if value < cur[0] else 2\n            if cur[side] is None:\n                cur[side] = node\n                break\n            cur = cur[side]\n    return root\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef all_nodes(node):\n    if node is None:\n        return []\n    return [node] + all_nodes(node[1]) + all_nodes(node[2])\n\ndef gen(rng):\n    n = rng.randint(1, 10)\n    return {'root': to_level(rand_tree(rng, n, [rng.randint(-9, 9) for _ in range(n)])), 'k': rng.randint(1, 5)}\n",
+   "code": "class Solution:\n    def maxPathSum(self, root: Optional[TreeNode], k: int) -> int:\n        best = float('-inf')\n\n        def dfs(node):\n            nonlocal best\n            if not node:\n                return [0] * k\n            left = dfs(node.left)\n            right = dfs(node.right)\n            bend = max(left[j] + right[k - 1 - j] for j in range(k))\n            best = max(best, node.val + bend)\n            down = [0] * k\n            for j in range(1, k):\n                down[j] = max(0, node.val + max(left[j - 1], right[j - 1]))\n            return down\n\n        dfs(root)\n        return best",
+   "lines": {
+    "1": "答案写在 Solution 这个类里",
+    "2": "定义方法：root 是树根，k 是路线最多经过的节点数，交出最大的路线和",
+    "3": "best 记下目前见过的最大路线和，先放负无穷大，任何路线和都比它大",
+    "5": "内部函数 dfs：返回一张表 down，down[j] 是从这个节点往下走、最多经过 j 个节点的最大和",
+    "6": "nonlocal 让内部函数能改外面的 best",
+    "7": "走到空位，往下走不了，每个长度的最大和都是 0（表里 k 项）",
+    "8": "交出这张全是 0 的表",
+    "9": "先拿到左孩子的表",
+    "10": "再拿到右孩子的表",
+    "11": "拐弯点就是当前节点：左边走 j 个、右边走 k-1-j 个，加起来最多 k-1 个，挑最好的 j",
+    "12": "经过当前节点的最好路线和 = 自己的数 + 拐弯两边的最大和，更新 best",
+    "13": "准备当前节点的表，长度 k，下标 j 就是「最多 j 个节点」，j 为 0 时什么都不走，是 0",
+    "14": "j 从 1 到 k-1：当前节点占 1 个，孩子那边最多再走 j-1 个",
+    "15": "两边孩子挑更好的一边；如果总和是负的，宁可不走，取 0",
+    "16": "把这张表交给爸爸用",
+    "18": "从树根开始走一遍，best 就被更新到最大",
+    "19": "交出最大的路线和"
+   }
+  },
+  "v0": {
+   "name": "树形递归",
+   "one": "每个节点算「从我出发一直往下走」的最大和，边算边记最大的",
+   "idea": "路线不能拐弯，只能从某个节点一路往下走，并且可以随时停。所以每个节点只要问两个孩子：「你们从自己出发往下走的最大和是多少？」挑更大的那个，如果都是负数就干脆不走，再加上自己的数，就是从我出发的最大和。每个节点都可能是起点，所以算出来就和全局最大值比一比。例子 [-10,9,20,null,null,15,7]：20 的下面选 15，是 35；根 -10 加 20 的 35 是 25，小于 35，答案 35。",
+   "same": true,
+   "why_best": "每个节点只看一次，时间是 O(n)；每个数都要读一遍，不可能更快；递归只占一条路的栈，空间 O(h)。网站上这张卡的答案思路相同，已经是最优。",
+   "steps": [
+    "写一个函数 down：算从某个节点出发一直往下走的最大和",
+    "走到空位就交出 0",
+    "左右孩子里挑更赚的，负数就不走（取 0）",
+    "当前节点的数加上挑好的一边，就是它的最大和",
+    "每个节点都用自己的和更新 best，最后交出 best"
+   ],
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是节点个数，h 是树的高度",
+   "why": "每个节点只处理一次；递归最深一条从树根往下的路，一共 h 层",
+   "traps": [
+    "不能拐弯，所以不能把左右两边加起来，只挑一边",
+    "孩子的和是负数时要取 0，表示不往下走",
+    "路线可以停在任何节点，best 要每个节点都更新，不能只在树根更新"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    left = rng.randint(0, n - 1)\n    return [pool.pop(), rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef rand_bst(rng, values):\n    root = None\n    for value in values:\n        node = [value, None, None]\n        if root is None:\n            root = node\n            continue\n        cur = root\n        while True:\n            side = 1 if value < cur[0] else 2\n            if cur[side] is None:\n                cur[side] = node\n                break\n            cur = cur[side]\n    return root\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef all_nodes(node):\n    if node is None:\n        return []\n    return [node] + all_nodes(node[1]) + all_nodes(node[2])\n\ndef gen(rng):\n    n = rng.randint(1, 10)\n    return {'root': to_level(rand_tree(rng, n, [rng.randint(-9, 9) for _ in range(n)]))}\n",
+   "code": "class Solution:\n    def maxPathSum(self, root: Optional[TreeNode]) -> int:\n        best = float('-inf')\n\n        def down(node):\n            nonlocal best\n            if not node:\n                return 0\n            gain = max(down(node.left), down(node.right), 0)\n            total = node.val + gain\n            best = max(best, total)\n            return total\n\n        down(root)\n        return best",
+   "lines": {
+    "1": "答案写在 Solution 这个类里",
+    "2": "定义方法：root 是树根，交出一直往下走的路线的最大和",
+    "3": "best 记下目前见过的最大路线和，先放负无穷大",
+    "5": "内部函数 down：交出「从这个节点出发一直往下走」的最大和",
+    "6": "nonlocal 让内部函数能改外面的 best",
+    "7": "走到空位（没有节点）",
+    "8": "没有节点可走，交出 0",
+    "9": "从左右孩子挑走起来更赚的一边，如果两边都是负的就不往下走（取 0）",
+    "10": "这个节点出发的最大路线和 = 自己的数 + 更赚的一边",
+    "11": "每个节点都可能是整条路线的起点，用它更新 best",
+    "12": "把这个和交给爸爸，爸爸可以接着往下走这条路线",
+    "14": "从树根开始走一遍",
+    "15": "best 里就是任意起点的最大路线和，交出去"
+   }
+  },
+  "v1": {
+   "name": "树形递归求最小",
+   "one": "和求最大一样的套路，只是把最大换成最小，正数就不要",
+   "idea": "和原题完全对称：原题里「负数就不要」，现在「正数就不要」，因为我们要让和越小越好。每个节点问左右孩子「你们往下走的最小和是多少？」，正数就当成 0（不走）。在当前节点拐弯，就是自己加上左右两段；往爸爸交的时候不能拐弯，只挑更小的一边。例子 [-1,-2,3]：根 -1 左边 -2、右边 3（正数取 0），拐弯是 -3，答案 -3。",
+   "same": true,
+   "why_best": "每个节点只看一次，是 O(n)，每个数都要读，不可能更快；递归只占一条路，空间 O(h)。网站上这张卡的答案也是这个做法，已经是最优。",
+   "steps": [
+    "写一个函数 down：算从某个节点出发往下走的最小和",
+    "孩子交上来的最小和如果是正数，就当成 0，表示不走",
+    "在当前节点拐弯：自己加左右两段，更新全局最小的 worst",
+    "往爸爸交的时候不拐弯，只挑左右里更小的一边",
+    "走完整棵树，交出 worst"
+   ],
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是节点个数，h 是树的高度",
+   "why": "每个节点只处理一次；递归最深一条从树根往下的路，一共 h 层",
+   "traps": [
+    "最大换成最小，取 0 的条件也要变：现在是正数才取 0",
+    "最小值 worst 要从正无穷开始，不能从 0 开始",
+    "往上交的时候只挑一边，拐弯只能发生在当前节点"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    left = rng.randint(0, n - 1)\n    return [pool.pop(), rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef rand_bst(rng, values):\n    root = None\n    for value in values:\n        node = [value, None, None]\n        if root is None:\n            root = node\n            continue\n        cur = root\n        while True:\n            side = 1 if value < cur[0] else 2\n            if cur[side] is None:\n                cur[side] = node\n                break\n            cur = cur[side]\n    return root\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef all_nodes(node):\n    if node is None:\n        return []\n    return [node] + all_nodes(node[1]) + all_nodes(node[2])\n\ndef gen(rng):\n    n = rng.randint(1, 10)\n    return {'root': to_level(rand_tree(rng, n, [rng.randint(-9, 9) for _ in range(n)]))}\n",
+   "code": "class Solution:\n    def minPathSum(self, root: Optional[TreeNode]) -> int:\n        worst = float('inf')\n\n        def down(node):\n            nonlocal worst\n            if not node:\n                return 0\n            left = min(down(node.left), 0)\n            right = min(down(node.right), 0)\n            worst = min(worst, node.val + left + right)\n            return node.val + min(left, right)\n\n        down(root)\n        return worst",
+   "lines": {
+    "1": "答案写在 Solution 这个类里",
+    "2": "定义方法：root 是树根，交出和最小的路线的和",
+    "3": "worst 记下目前见过的最小路线和，先放正无穷大，任何路线和都比它小",
+    "5": "内部函数 down：交出「从这个节点出发往下走」的最小和",
+    "6": "nonlocal 让内部函数能改外面的 worst",
+    "7": "走到空位（没有节点）",
+    "8": "没有节点可走，交出 0",
+    "9": "左孩子往下的最小和，如果是正的就不要这一段（取 0）",
+    "10": "右孩子往下的最小和，同样，正的就不要（取 0）",
+    "11": "在当前节点拐弯：自己加上左右两段，是经过它的最小路线和，更新 worst",
+    "12": "往上交的时候不能拐弯，只能挑左右里更小的一边接在自己后面",
+    "14": "从树根走一遍",
+    "15": "worst 就是所有路线里最小的和，交出去"
+   }
+  },
+  "v4": {
+   "name": "树形递归加正数挡路",
+   "one": "碰到 0 或负数就交出 0（走不通），正数才连起来算路线和",
+   "idea": "这是原题的变形：路线上每个节点都必须是正数，碰到 0 或负数就走不过去。所以每个节点先走完左右两边（因为孩子下面可能有自己的好路线），然后看自己：自己是 0 或负数，往上交 0，表示「这条路被我挡住了」；自己是正数，就把左边一段、自己、右边一段加起来，更新最大值，再往上交「自己加更大的一边」。例子 [2,3,null,-4,5]：-4 挡路，交 0；5 是 5；3 是 3 加 0 和 5 中更大的 5，是 8；根 2 加 3 的 8 是 10，答案 10。",
+   "same": true,
+   "why_best": "每个节点只看一次，是 O(n)，每个数都要读，不可能更快；递归只占一条路，空间 O(h)。网站上这张卡的答案思路相同，已经是最优。",
+   "steps": [
+    "写一个函数 down：算从某个节点出发往下走、全是正数的最大和",
+    "先把左右孩子都走完，拿到它们的结果（走不通是 0）",
+    "自己是 0 或负数，就交出 0，表示这条路被挡住了",
+    "自己是正数，就把左右两段加自己，更新 best",
+    "往爸爸交「自己加更大的一边」，最后交出 best"
+   ],
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是节点个数，h 是树的高度",
+   "why": "每个节点只处理一次；递归最深一条从树根往下的路，一共 h 层",
+   "traps": [
+    "当前节点是负数也要先走完孩子，孩子下面可能有自己的好路线",
+    "0 也挡路：要写小于等于 0，不是小于 0",
+    "一个正数都没有时答案是 0，best 要从 0 开始"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    left = rng.randint(0, n - 1)\n    return [pool.pop(), rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef rand_bst(rng, values):\n    root = None\n    for value in values:\n        node = [value, None, None]\n        if root is None:\n            root = node\n            continue\n        cur = root\n        while True:\n            side = 1 if value < cur[0] else 2\n            if cur[side] is None:\n                cur[side] = node\n                break\n            cur = cur[side]\n    return root\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef all_nodes(node):\n    if node is None:\n        return []\n    return [node] + all_nodes(node[1]) + all_nodes(node[2])\n\ndef gen(rng):\n    n = rng.randint(1, 10)\n    return {'root': to_level(rand_tree(rng, n, [rng.randint(-5, 9) for _ in range(n)]))}\n",
+   "code": "class Solution:\n    def maxPositivePath(self, root: Optional[TreeNode]) -> int:\n        best = 0\n\n        def down(node):\n            nonlocal best\n            if not node:\n                return 0\n            left = down(node.left)\n            right = down(node.right)\n            if node.val <= 0:\n                return 0\n            best = max(best, node.val + left + right)\n            return node.val + max(left, right)\n\n        down(root)\n        return best",
+   "lines": {
+    "1": "答案写在 Solution 这个类里",
+    "2": "定义方法：root 是树根，交出全是正数的路线里最大的和",
+    "3": "best 记下最大的路线和，一个正数节点都没有时答案就是 0，所以先放 0",
+    "5": "内部函数 down：交出「从这个节点出发往下走、全是正数」的最大和",
+    "6": "nonlocal 让内部函数能改外面的 best",
+    "7": "走到空位（没有节点）",
+    "8": "没有节点可走，交出 0",
+    "9": "先把左孩子的结果拿到（交出来的永远不小于 0，0 就是走不通）",
+    "10": "再把右孩子的结果拿到，不管当前节点能不能走，两边都要先走完",
+    "11": "当前节点是 0 或负数，它挡住了路",
+    "12": "往上交 0，表示这条路走不通",
+    "13": "当前节点是正数：左边一段、自己、右边一段连起来，是一条合格路线，更新 best",
+    "14": "往爸爸交的时候不拐弯，挑左右里更大的一边接在自己后面",
+    "16": "从树根走一遍",
+    "17": "交出最大的路线和"
+   }
+  },
+  "v7": {
+   "name": "前缀和余数加字典",
+   "one": "沿着路记前缀和除以 k 的余数，余数以前出现过几次，就多几条路线",
+   "idea": "往下走的路线，和是 k 的倍数，意思是「路线两头的前缀和除以 k 的余数一样」。所以从树根往下走时，用字典记下这条路上每个余数出现过几次：走到一个节点，算出新的余数，字典里这个余数以前出现过几次，就找到几条以当前节点为终点的路线。走完一个节点的两家后，要把它从字典里拿掉，免得别的分支用到。例子 [2,3,1]、k=3：从根 2 走，余数 2；到 3，余数 5%3=2，以前出现过 1 次，找到 1 条（只有 3）；到 1 走另一边，余数 0，字典里 0 一开始就有 1 个，找到 1 条（2+1=3），一共 2 条。",
+   "same": true,
+   "why_best": "暴力做法是枚举每个起点、每个终点，是 O(n * h)。这里每个节点只看一次，字典查一下就知道有几条，是 O(n)；每个节点都要看，所以不可能更快。网站上这张卡的答案也是这个做法，已经是最优。",
+   "steps": [
+    "字典 seen 记前缀和的余数出现次数，余数 0 一开始就有 1 次",
+    "往下走一个节点，把它的数加进前缀和，再对 k 取余",
+    "字典里这个余数出现过几次，就多几条路线，加到 total",
+    "把这个余数记进字典，再去走左边一家和右边一家",
+    "两家都走完，要把这个余数的次数减 1（把当前节点从路上拿掉）"
+   ],
+   "t": "O(n)",
+   "s": "O(h + min(n, k))",
+   "def": "n 是节点个数，h 是树的高度，k 是 k 的值",
+   "why": "每个节点处理一次，字典查写都是一下；递归最深 h 层，字典里的不同余数最多 min(n, k) 个",
+   "traps": [
+    "一开始字典里要放 {0: 1}，不然从树根出发的路线数漏了",
+    "走完两边要把余数的次数减 1，不然别的分支的路线会数错",
+    "数里有负数，Python 的 % 得到的余数永远不小于 0，可以放心用"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    left = rng.randint(0, n - 1)\n    return [pool.pop(), rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef rand_bst(rng, values):\n    root = None\n    for value in values:\n        node = [value, None, None]\n        if root is None:\n            root = node\n            continue\n        cur = root\n        while True:\n            side = 1 if value < cur[0] else 2\n            if cur[side] is None:\n                cur[side] = node\n                break\n            cur = cur[side]\n    return root\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef all_nodes(node):\n    if node is None:\n        return []\n    return [node] + all_nodes(node[1]) + all_nodes(node[2])\n\ndef gen(rng):\n    n = rng.randint(0, 10)\n    return {'root': to_level(rand_tree(rng, n, [rng.randint(-6, 9) for _ in range(n)])), 'k': rng.randint(1, 5)}\n",
+   "code": "from collections import defaultdict\n\n\nclass Solution:\n    def countPaths(self, root: Optional[TreeNode], k: int) -> int:\n        seen = defaultdict(int)\n        seen[0] = 1\n        total = 0\n\n        def dfs(node, prefix):\n            nonlocal total\n            if not node:\n                return\n            prefix = (prefix + node.val) % k\n            total += seen[prefix]\n            seen[prefix] += 1\n            dfs(node.left, prefix)\n            dfs(node.right, prefix)\n            seen[prefix] -= 1\n\n        dfs(root, 0)\n        return total",
+   "lines": {
+    "1": "引入 defaultdict：一种字典，查不到的键自动当成 0",
+    "4": "答案写在 Solution 这个类里",
+    "5": "定义方法：root 是树根，k 是除数，交出和是 k 的倍数的向下路线有几条",
+    "6": "seen 记「从树根走到当前路上，前缀和除以 k 的余数」各出现过几次",
+    "7": "还没走时前缀和是 0，余数 0 出现 1 次，这样从树根出发的路线也能数到",
+    "8": "total 是找到的路线条数",
+    "10": "内部函数 dfs：prefix 是从树根走到爸爸为止的前缀和除以 k 的余数",
+    "11": "nonlocal 让内部函数能改外面的 total",
+    "12": "走到空位就返回",
+    "13": "返回，这条路走完了",
+    "14": "把当前节点的数加进前缀和，只留除以 k 的余数",
+    "15": "如果以前出现过同样的余数，那一段中间的和就是 k 的倍数，每出现过一次就多一条路线",
+    "16": "把这个余数记进 seen，给下面的节点用",
+    "17": "去左边一家",
+    "18": "去右边一家",
+    "19": "两家都走完了，要把当前节点从路上拿掉，seen 里这个余数少一次",
+    "21": "从树根开始走，一开始的余数是 0",
+    "22": "交出路线条数"
+   }
   }
  }
 }

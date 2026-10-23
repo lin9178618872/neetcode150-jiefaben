@@ -141,6 +141,60 @@
     "heapq 本来就是小顶堆，不要把编号取负数"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 7)\n    rank = list(range(n))\n    rng.shuffle(rank)\n    pairs = [[a, b] for a in range(n) for b in range(n) if a != b]\n    if rng.random() < 0.7:\n        pairs = [[a, b] for a, b in pairs if rank[b] < rank[a]]\n    prerequisites = rng.sample(pairs, rng.randint(0, min(len(pairs), 8)))\n    return {'numCourses': n, 'prerequisites': prerequisites}"
+  },
+  "v6": {
+   "name": "入度拓扑排序",
+   "one": "把单词倒过来比出字母先后规则，再用入度做拓扑排序",
+   "idea": "外星人从最后一个字母往前比，所以把每个单词倒过来，就能像平常一样比了。看相邻两个倒过来的单词，找第一个不同的位置：前一个词的字母排在后一个词的字母前面，记一条规则。再做拓扑排序：数出每个字母前面有几个字母要先排（入度），入度是 0 的先排，排完把它指向的字母入度减 1，一直排到没有。例子 [ba, bc, ac]：倒过来是 ab、cb、ca；ab 和 cb 得出 a 在 c 前，cb 和 ca 得出 b 在 a 前，排出 b、a、c，交出 bac。",
+   "same": true,
+   "why_best": "暴力试所有字母排列，是阶乘级。这里每个单词只看一遍，每对相邻单词最多出一条规则，再做拓扑排序，总共 O(S)；每个字母至少要看一眼，不可能更快。这张卡现在的答案用递归加三种状态做同样的事，量级一样；这里用入度，不用递归，更好懂。",
+   "steps": [
+    "每个出现的字母放进 graph 和 indegree（入度先是 0）",
+    "看相邻的两个单词，各自倒过来；前一个更长又以后一个开头，就交出 \"\"",
+    "找第一个不同的位置，记一条「前一个词的字母排在后一个词的字母前」的规则，重复的不记",
+    "入度是 0 的字母放进队伍；取出一个排进 order，把它指向的字母入度减 1",
+    "减到 0 的字母放进队伍，一直到队伍空",
+    "order 的字母数和字母总数一样就连成字符串交出，否则交出 \"\""
+   ],
+   "t": "O(S)",
+   "s": "O(L)",
+   "def": "S 是所有单词的字母总数，L 是最长单词的长度",
+   "why": "每个单词倒过来、比较各花它的长度；字母最多 26 种，graph、queue 只装它们；倒过来的临时单词最长 L",
+   "traps": [
+    "要倒过来比：外星人从最后一个字母比，所以先用 [::-1] 把单词倒过来",
+    "倒过来后前一个更长、又以后一个开头，是矛盾，要交出 \"\"",
+    "同一条规则可能出现好几次，要用集合去重，不然入度会多算，字母永远排不出来",
+    "排出来的字母数少于全部字母，说明规则里有环，要交出 \"\"，只出现在单词里、没有规则的字母也要排进去"
+   ],
+   "gen": "def gen(rng):\n    def fine(words):\n        letters = {c for w in words for c in w}\n        graph = {c: set() for c in letters}\n        indeg = {c: 0 for c in letters}\n        for a, b in zip(words, words[1:]):\n            x, y = a[::-1], b[::-1]\n            if len(x) > len(y) and x.startswith(y):\n                return True\n            for p, q in zip(x, y):\n                if p != q:\n                    if q not in graph[p]:\n                        graph[p].add(q)\n                        indeg[q] += 1\n                    break\n        ready = [c for c in letters if indeg[c] == 0]\n        while ready:\n            if len(ready) > 1:\n                return False\n            c = ready.pop()\n            for d in graph[c]:\n                indeg[d] -= 1\n                if indeg[d] == 0:\n                    ready.append(d)\n        return True\n    for _ in range(300):\n        k = rng.randint(1, 4)\n        alphabet = rng.sample('abcde', k)\n        rank = {c: i for i, c in enumerate(alphabet)}\n        pool = set(alphabet)\n        for _ in range(rng.randint(0, 5)):\n            pool.add(''.join(rng.choice(alphabet) for _ in range(rng.randint(1, 3))))\n        words = sorted(pool, key=lambda w: [rank[c] for c in w[::-1]])\n        if rng.random() < 0.3:\n            rng.shuffle(words)\n        if fine(words):\n            return {'words': words}\n    return {'words': ['z']}",
+   "code": "from collections import deque\n\n\nclass Solution:\n    def foreignDictionary(self, words: List[str]) -> str:\n        graph = {letter: set() for word in words for letter in word}\n        indegree = {letter: 0 for letter in graph}\n        for i in range(len(words) - 1):\n            first, second = words[i][::-1], words[i + 1][::-1]\n            if len(first) > len(second) and first.startswith(second):\n                return \"\"\n            for a, b in zip(first, second):\n                if a != b:\n                    if b not in graph[a]:\n                        graph[a].add(b)\n                        indegree[b] += 1\n                    break\n        queue = deque(letter for letter in indegree if indegree[letter] == 0)\n        order = []\n        while queue:\n            letter = queue.popleft()\n            order.append(letter)\n            for nxt in graph[letter]:\n                indegree[nxt] -= 1\n                if indegree[nxt] == 0:\n                    queue.append(nxt)\n        return \"\".join(order) if len(order) == len(graph) else \"\"",
+   "lines": {
+    "1": "从 collections 里拿出 deque（双端队列，从队头取东西很快），当排队的队伍用",
+    "4": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "5": "words 是排好序的外星单词，交出字母从小到大连成的字符串",
+    "6": "graph：每个字母 → 要排在它后面的字母集合（集合会自动去重）",
+    "7": "indegree：每个字母前面还有几个字母要先排，一开始都是 0",
+    "8": "两两看相邻的单词",
+    "9": "[::-1] 把单词倒过来：外星人从最后一个字母比，倒过来就能像平常一样比",
+    "10": "前一个更长，而且后一个是它的开头",
+    "11": "短的应该排前面，这是矛盾，排不出来",
+    "12": "zip 把两个单词的字母一对一对地配起来",
+    "13": "第一个不同的位置",
+    "14": "「a 在 b 前」这条规则以前没记过",
+    "15": "记下：a 要排在 b 前面",
+    "16": "b 前面多了一个要先排的字母",
+    "17": "只有第一个不同的位置有用，后面的不用看",
+    "18": "前面没有任何要求的字母，可以先排，放进队伍",
+    "19": "排好的字母顺序",
+    "20": "队伍里还有可以排的字母",
+    "21": "popleft 从队头取出一个字母",
+    "22": "排进顺序里",
+    "23": "它要排在这些字母前面",
+    "24": "这些字母少了一个要先排的",
+    "25": "它前面的字母都排完了",
+    "26": "它也可以排了，放进队伍",
+    "27": "字母全排完了就连成字符串，没排完说明有环，交出 \"\""
+   }
   }
  }
 }

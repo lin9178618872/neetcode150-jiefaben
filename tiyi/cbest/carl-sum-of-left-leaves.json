@@ -93,6 +93,75 @@
     "deepest 和 total 在内层函数里要写 nonlocal，否则改的是新变量，外面看不到"
    ],
    "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.3:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.55:\n        left = rng.randint(0, n - 1)\n    elif r < 0.8:\n        left = n - 1 - rng.choice([0, 0, 1, 2])\n    else:\n        left = rng.choice([0, 0, 1, 2])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef gen(rng):\n    n = rng.randint(0, 18)\n    pool = [rng.randint(1, 9) for _ in range(n)]\n    root = to_level(rand_tree(rng, n, pool))\n    return {'root': root}"
+  },
+  "v1": {
+   "name": "递归累加左孩子",
+   "one": "每个节点把自己的左孩子的数加上，再加左右两边子树的结果",
+   "idea": "像家族里统计「老大」：每个家人先看自己有没有左孩子，有就把他身上的数记一笔，再让左边一家和右边一家各自去统计，最后把三部分加起来。不用管这个左孩子有没有自己的孩子。例子 root = [1,2,3,4,5]：1 的左孩子是 2，记 2；2 的左孩子是 4，记 4；3 没有孩子，5 是右孩子不记。总和 2 + 4 = 6。",
+   "same": true,
+   "why_best": "暴力做法也得把每个节点看一遍，没有更省的办法。这里每个节点只访问一次，是 O(n)；递归栈最深是树高 h，是 O(h)。这张卡现在的答案就是这个思路，已经是最优。",
+   "steps": [
+    "空树交出 0，这是递归的出口",
+    "如果当前节点有左孩子，把左孩子的数记作 left_value，没有就是 0",
+    "再让左子树、右子树各自算出自己的总和",
+    "把 left_value 加上两边的结果，交出去"
+   ],
+   "code": "class Solution:\n    def sumOfLeftChildren(self, root: Optional[TreeNode]) -> int:\n        if root is None:\n            return 0\n        left_value = root.left.val if root.left is not None else 0\n        return left_value + self.sumOfLeftChildren(root.left) + self.sumOfLeftChildren(root.right)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 sumOfLeftChildren：root 是树根，交出所有左孩子的数之和",
+    "3": "这个位置是空的吗？",
+    "4": "空位没有数可加，交出 0（递归的出口）",
+    "5": "有左孩子就取他的数，没有就是 0；a if 条件 else b 是一行写完的判断",
+    "6": "自己这一笔，加上左边一家的总和，再加上右边一家的总和"
+   },
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的节点数，h 是树的高度",
+   "why": "每个节点只访问一次，每次只做一次加法；递归最深走到树的高度那么深，栈就那么高",
+   "traps": [
+    "左孩子是 None 时不能直接写 root.left.val，会报错，要先判断",
+    "这张卡不要求是叶子，不要照搬原题去判断有没有孩子",
+    "不要漏掉对右子树的递归：右孩子自己的左孩子也要算"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef inorder_of(node):\n    if node is None:\n        return []\n    return inorder_of(node[1]) + [node[0]] + inorder_of(node[2])\n\ndef postorder_of(node):\n    if node is None:\n        return []\n    return postorder_of(node[1]) + postorder_of(node[2]) + [node[0]]\n\ndef level_of(node):\n    out = []\n    queue = [node] if node else []\n    for cur in queue:\n        out.append(cur[0])\n        if cur[1]:\n            queue.append(cur[1])\n        if cur[2]:\n            queue.append(cur[2])\n    return out\n\ndef leaf_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    if node[1] is None and node[2] is None:\n        return [acc]\n    return leaf_sums(node[1], acc) + leaf_sums(node[2], acc)\n\ndef prefix_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    return [acc] + prefix_sums(node[1], acc) + prefix_sums(node[2], acc)\n\ndef gen(rng):\n    n = rng.randint(0, 13)\n    pool = [rng.randint(-9, 9) for _ in range(n)]\n    return {'root': to_level(rand_tree(rng, n, pool))}"
+  },
+  "v7": {
+   "name": "二叉搜索树剪枝",
+   "one": "利用左小右大，值太小就不进左边，值太大就不进右边",
+   "idea": "二叉搜索树里，左边的数都比自己小，右边的都比自己大。数 low 到 high 之间的节点时，如果自己都不比 low 大，左边全是更小的数，一个也不会在范围里，整片左边可以不去；同理自己不比 high 小，右边就不用去。例子 [10,5,15,3,7,null,18]，low = 6、high = 15：10 在范围里记 1；5 不在，它的左边 3 不用看，只看右边 7，记 1；15 在范围里记 1，右边 18 不用看。共 3 个。",
+   "same": true,
+   "why_best": "不看搜索树的性质，要走完所有节点，是 O(n)。这里每次判断就能整片砍掉一边，只走到「路上的 h 个节点加上范围里的 k 个节点」，是 O(h + k)，已经没法更省：范围里的每个节点至少要数一次。这张卡现在的答案就是这样，已经是最优。",
+   "steps": [
+    "遇到空树（没有节点）就交出 0",
+    "如果自己的数在 low 到 high 之间，计数先记 1",
+    "自己的数比 low 大，左边才可能有合格的节点，才去左子树数",
+    "自己的数比 high 小，右边才可能有合格的节点，才去右子树数",
+    "把 count 交出去"
+   ],
+   "code": "class Solution:\n    def countInRange(self, root: Optional[TreeNode], low: int, high: int) -> int:\n        if root is None:\n            return 0\n        count = 1 if low <= root.val <= high else 0\n        if root.val > low:\n            count += self.countInRange(root.left, low, high)\n        if root.val < high:\n            count += self.countInRange(root.right, low, high)\n        return count",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countInRange：交出树里数落在 low 到 high 之间的节点个数",
+    "3": "这个位置是空的吗？",
+    "4": "空位一个也没有，交出 0",
+    "5": "low <= x <= high 是连着比较；自己在范围里先记 1，不在就是 0",
+    "6": "自己比 low 大，左边才有可能出现不小于 low 的数",
+    "7": "去左边数，把结果加进 count",
+    "8": "自己比 high 小，右边才有可能出现不大于 high 的数",
+    "9": "去右边数，把结果加进 count",
+    "10": "交出这一整棵树里在范围里的个数"
+   },
+   "t": "O(h + k)",
+   "s": "O(h)",
+   "def": "h 是树的高度，k 是落在范围里的节点个数",
+   "why": "每次判断能砍掉一边，只会走到树根到边界的那几条路和范围里的节点；栈最深是树高",
+   "traps": [
+    "比较要用 root.val > low 和 root.val < high，写成 >= 也对，但等号时少剪一点",
+    "要把左右两边的结果加起来，不是只留一边",
+    "判断「自己在不在范围」和「要不要去孩子」是两件事，别混在一个 if 里"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef inorder_of(node):\n    if node is None:\n        return []\n    return inorder_of(node[1]) + [node[0]] + inorder_of(node[2])\n\ndef postorder_of(node):\n    if node is None:\n        return []\n    return postorder_of(node[1]) + postorder_of(node[2]) + [node[0]]\n\ndef level_of(node):\n    out = []\n    queue = [node] if node else []\n    for cur in queue:\n        out.append(cur[0])\n        if cur[1]:\n            queue.append(cur[1])\n        if cur[2]:\n            queue.append(cur[2])\n    return out\n\ndef leaf_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    if node[1] is None and node[2] is None:\n        return [acc]\n    return leaf_sums(node[1], acc) + leaf_sums(node[2], acc)\n\ndef prefix_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    return [acc] + prefix_sums(node[1], acc) + prefix_sums(node[2], acc)\n\ndef bst_insert(node, value):\n    if node is None:\n        return [value, None, None]\n    if value < node[0]:\n        node[1] = bst_insert(node[1], value)\n    else:\n        node[2] = bst_insert(node[2], value)\n    return node\n\ndef gen(rng):\n    n = rng.randint(0, 12)\n    values = rng.sample(range(1, 40), n)\n    tree = None\n    for v in values:\n        tree = bst_insert(tree, v)\n    low = rng.randint(1, 38)\n    high = low + rng.randint(0, 25)\n    return {'root': to_level(tree), 'low': low, 'high': high}"
   }
  }
 }

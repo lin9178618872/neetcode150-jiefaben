@@ -171,6 +171,110 @@
     "顺时针只要最小的开头，逆时针要把每个开头都换算成出发点再取最小，所以要收集全部"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 6)\n    alpha = rng.choice(['ab', 'abc'])\n    haystack = ''.join(rng.choice(alpha) for _ in range(n))\n    m = rng.randint(0, 14)\n    if rng.random() < 0.7:\n        start = rng.randrange(n)\n        step = rng.choice([1, -1])\n        needle = ''.join(haystack[(start + step * i) % n] for i in range(m))\n        if rng.random() < 0.3 and m:\n            needle = needle[:-1] + rng.choice(alpha)\n    else:\n        needle = ''.join(rng.choice(alpha) for _ in range(m))\n    return {'haystack': haystack, 'needle': needle}"
+  },
+  "v2": {
+   "name": "KMP 找所有位置",
+   "one": "先给 needle 做前缀表，扫 haystack 时对不上就按表退，每次对满就记位置",
+   "idea": "像拿一把短尺在长布上对花纹：对到一半对不上时，不把尺子退回去重对，而是看已经对上的那一段，开头和结尾有多长是一样的，直接滑到那里接着对。先给 needle 做「前缀表」，记下每个位置的这个长度。例子 haystack = \"aaaa\"、needle = \"aa\"：对满一次，记下位置 0；按表只退回 1 个字符，继续对，又对满，记下位置 1，再记下位置 2。",
+   "same": false,
+   "why_best": "网站上的解法每个起点都切一段和 needle 比，要 O((n - m + 1) * m)。KMP 里 haystack 的指针从不往回走，扫一遍只要 O(n)，建表 O(m)，总共 O(n + m)，这是找子串的标准做法。",
+   "steps": [
+    "先给 needle 建前缀表 prefix：prefix[i] 是前 i+1 个字符里「头等于尾」的最长长度",
+    "从左到右扫 haystack，用 matched 记现在已经对上几个字符",
+    "当前字符对不上，就按前缀表把 matched 退回去，直到对上或退到 0",
+    "当前字符对上了，matched 加 1",
+    "matched 等于 needle 的长度，说明对满了，记下开头位置，再按表退一步继续找"
+   ],
+   "code": "class Solution:\n    def strStrAll(self, haystack: str, needle: str) -> List[int]:\n        m = len(needle)\n        prefix = [0] * m\n        length = 0\n        for i in range(1, m):\n            while length > 0 and needle[i] != needle[length]:\n                length = prefix[length - 1]\n            if needle[i] == needle[length]:\n                length += 1\n            prefix[i] = length\n        result = []\n        matched = 0\n        for i, char in enumerate(haystack):\n            while matched > 0 and char != needle[matched]:\n                matched = prefix[matched - 1]\n            if char == needle[matched]:\n                matched += 1\n            if matched == m:\n                result.append(i - m + 1)\n                matched = prefix[matched - 1]\n        return result",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：交出 needle 每次出现的开头位置，从小到大",
+    "3": "m 是 needle 的长度",
+    "4": "前缀表，一开始全是 0",
+    "5": "length：现在头尾相同的长度，建表时一直在变",
+    "6": "从 needle 的第二个字符开始建表，第一个位置永远是 0",
+    "7": "对不上：length 还大于 0 就退到更短的相同长度再试",
+    "8": "退到前缀表里记的上一个相同长度",
+    "9": "这个字符和 needle 里对应的字符一样",
+    "10": "头尾相同的长度加 1",
+    "11": "把这个位置的长度记进表里",
+    "12": "result 装找到的开头位置",
+    "13": "matched：现在 needle 已经对上了几个字符",
+    "14": "enumerate 同时给出位置 i 和字符 char，扫 haystack",
+    "15": "下一个字符对不上，而且已经对上过一些",
+    "16": "不从头来，按表退到还能接着用的长度",
+    "17": "这个字符和 needle 下一个字符一样",
+    "18": "已经对上的个数加 1",
+    "19": "全部对上了，找到一次",
+    "20": "这次的结尾是 i，开头就是 i - m + 1",
+    "21": "按表退一步，这样重叠出现的也不会漏掉",
+    "22": "交出所有开头位置，一次都没有就是空列表"
+   },
+   "t": "O(n + m)",
+   "s": "O(m)",
+   "def": "n 是 haystack 的长度，m 是 needle 的长度",
+   "why": "建表扫 needle 一遍是 m；扫 haystack 时 matched 加一次最多退一次，总共 O(n)；只有前缀表占 m 个格子",
+   "traps": [
+    "对满以后不能把 matched 清成 0，要退到 prefix[matched - 1]，否则会漏掉重叠的出现",
+    "开头位置是 i - m + 1，不是 i",
+    "用 while 退，不能用 if，可能要连续退好几步"
+   ],
+   "gen": "def gen(rng):\n    haystack = ''.join(rng.choice('ab') for _ in range(rng.randint(0, 16)))\n    needle = ''.join(rng.choice('ab') for _ in range(rng.randint(1, 4)))\n    return {'haystack': haystack, 'needle': needle}"
+  },
+  "v7": {
+   "name": "前缀树一起找",
+   "one": "把所有词放进一棵前缀树，从 haystack 每个位置往下走，第一次走到的词记下位置",
+   "idea": "像查字典的目录：把所有要找的词按字母一层一层放进一棵「前缀树」（共同开头的词共用同一条路）。然后从 haystack 的每个位置出发，顺着树往下走，走过的每个结点如果还没有记过位置，就记下现在的起点，因为起点从小到大，第一次记的就是最早的。例子 haystack = \"sadbutsad\"、needles = [sad, but]：从 0 走出 s-a-d，sad 记 0；从 3 走出 b-u-t，but 记 3。",
+   "same": false,
+   "why_best": "一个词一个词用 find 找，每个词都要扫一遍 haystack，要 O(q * n)。网站上的解法对每种长度都把整句扫一遍并切片，也比较慢。前缀树让所有词一起找，每个起点最多走最长词那么多步。更快的 Aho-Corasick 是 O(n + W)，但很难懂，面试一般不要求。",
+   "steps": [
+    "用三个列表建树：children 放每个结点的下一层，first 放每个结点的最早位置，word_nodes 放每个词的结点",
+    "把每个词一个字母一个字母放进树，记下它走到的结点编号",
+    "根结点的位置设为 0，这样空词直接得到 0",
+    "从 haystack 的每个起点 start 出发，顺着树往下走，走不通就停",
+    "走到的结点如果 first 还是 -1，就记下 start",
+    "按 needles 的顺序，交出每个词结点上的 first"
+   ],
+   "code": "class Solution:\n    def strStr(self, haystack: str, needles: List[str]) -> List[int]:\n        children = [{}]\n        first = [-1]\n        word_nodes = []\n        for word in needles:\n            node = 0\n            for char in word:\n                if char not in children[node]:\n                    children.append({})\n                    first.append(-1)\n                    children[node][char] = len(children) - 1\n                node = children[node][char]\n            word_nodes.append(node)\n        first[0] = 0\n        n = len(haystack)\n        for start in range(n):\n            node = 0\n            for i in range(start, n):\n                char = haystack[i]\n                if char not in children[node]:\n                    break\n                node = children[node][char]\n                if first[node] == -1:\n                    first[node] = start\n        return [first[node] for node in word_nodes]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：交出每个词第一次出现的开头位置",
+    "3": "children[结点] 是字典：字母 → 下一个结点的编号，0 号是根",
+    "4": "first[结点]：走到这个结点的最早起点，-1 表示还没走到过",
+    "5": "按顺序记每个词最后走到的结点编号",
+    "6": "把每个词放进树",
+    "7": "每个词都从根结点出发",
+    "8": "一个字母一个字母往下走",
+    "9": "这条路还没有，需要新建",
+    "10": "新建一个结点，它的下一层暂时是空字典",
+    "11": "新结点的最早位置先记 -1",
+    "12": "新结点的编号就是列表最后一个下标，接到当前结点下面",
+    "13": "走到这个字母对应的下一个结点",
+    "14": "这个词走完了，记下它的结点；空词就是根结点 0",
+    "15": "根结点位置设成 0，空词交出 0",
+    "16": "n 是 haystack 的长度",
+    "17": "把 haystack 每个位置都当一次起点，从小到大",
+    "18": "每次都从树根开始走",
+    "19": "从起点往后一个字符一个字符读",
+    "20": "取出当前字符",
+    "21": "树里没有这条路，没有词以这段开头",
+    "22": "停止这个起点，换下一个起点",
+    "23": "顺着树往下走一步",
+    "24": "这个结点以前没走到过，现在是最早的起点",
+    "25": "记下最早的起点，以后不再改",
+    "26": "按 needles 原来的顺序，取出每个词结点的位置，重复的词得到同样的值"
+   },
+   "t": "O(W + n * L + q)",
+   "s": "O(W + q)",
+   "def": "n 是 haystack 的长度，W 是所有词的总长度，L 是最长的词的长度，q 是词的个数",
+   "why": "建树走 W 步；haystack 每个起点最多往下走 L 步；树最多 W + 1 个结点，再加上 q 个词的结点编号",
+   "traps": [
+    "记位置前要判断 first[node] == -1，不然后面的起点会把更早的位置盖掉",
+    "空词没有走任何字母，结点是根，所以要把 first[0] 设成 0",
+    "重复的词走到同一个结点，交出时各取一次就行",
+    "走不通的时候要 break，不然会读到 children 里没有的路"
+   ],
+   "gen": "def gen(rng):\n    haystack = ''.join(rng.choice('ab') for _ in range(rng.randint(0, 12)))\n    needles = [''.join(rng.choice('ab') for _ in range(rng.randint(0, 5))) for _ in range(rng.randint(1, 6))]\n    return {'haystack': haystack, 'needles': needles}"
   }
  }
 }

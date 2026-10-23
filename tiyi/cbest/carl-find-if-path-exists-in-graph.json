@@ -160,6 +160,143 @@
     "起点等于终点时交出 [source]，走不到交出 []"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 7)\n    edges = [[rng.randrange(n), rng.randrange(n), rng.randint(1, 4)] for _ in range(rng.randint(0, 12))]\n    return {'n': n, 'edges': edges, 'source': rng.randrange(n), 'destination': rng.randrange(n)}"
+  },
+  "v2": {
+   "name": "搜一遍给城市分组",
+   "one": "先搜一遍给每个城市标上所在的片区编号，每次提问只比两个编号是否一样",
+   "idea": "像给城市划片区：互相走得通的城市属于同一个片区。先建好每个城市的邻居名单，再从没标过的城市出发，一路走遍它能到的所有城市，把它们都标上同一个片区编号。以后每次提问，只要比一比两座城市的编号是不是一样，不用再搜。例子 n = 5、edges = [[0,1],[1,2],[3,4]]：片区是 {0,1,2} 和 {3,4}，问 [0,3] 编号不同，是 False。",
+   "same": true,
+   "why_best": "每次提问都重新搜一遍是 O(q * (n + m))。这里只搜一次分好组，是 O(n + m)，每次提问比两个编号是 O(1)，总共 O(n + m + q)。并查集也是同样量级，但这样写更好懂。这张卡现在的答案已经是最优。",
+   "steps": [
+    "根据 edges 建邻居名单 graph，每条路两头都要记",
+    "准备 group：每个城市的片区编号，起初都没标",
+    "按顺序看每个城市，没标过的就用栈走遍它能到的城市，全标成同一个编号",
+    "对每个提问 [a, b]，比较 group[a] 和 group[b] 是否相等，按顺序收集交出"
+   ],
+   "code": "class Solution:\n    def validPaths(self, n: int, edges: List[List[int]], queries: List[List[int]]) -> List[bool]:\n        graph = [[] for _ in range(n)]\n        for u, v in edges:\n            graph[u].append(v)\n            graph[v].append(u)\n        group = [-1] * n\n        for start in range(n):\n            if group[start] != -1:\n                continue\n            group[start] = start\n            stack = [start]\n            while stack:\n                city = stack.pop()\n                for nxt in graph[city]:\n                    if group[nxt] == -1:\n                        group[nxt] = start\n                        stack.append(nxt)\n        return [group[a] == group[b] for a, b in queries]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：n 个城市，edges 是马路，queries 是很多对要问的城市，交出每一问的结果",
+    "3": "邻居名单：每个城市一张空名单（不能写成 [[]] * n，那样会共用同一张）",
+    "4": "每条马路连着 u 和 v 两座城市",
+    "5": "马路是双向的，u 的邻居里加上 v",
+    "6": "v 的邻居里也要加上 u",
+    "7": "片区编号：-1 表示还没标过",
+    "8": "按顺序看每个城市，当作一个新片区的起点",
+    "9": "已经标过，说明属于以前的片区",
+    "10": "跳过它，看下一个城市",
+    "11": "新片区，就用起点编号当片区编号",
+    "12": "栈里放着「标了但邻居还没看」的城市",
+    "13": "栈里还有城市，就继续走",
+    "14": "pop() 拿出栈尾的一座城市",
+    "15": "看它的每一个邻居 nxt",
+    "16": "邻居还没标过",
+    "17": "就标上同一个片区编号",
+    "18": "放进栈，等会儿去看它的邻居",
+    "19": "每个提问比较两座城市的片区编号，一样就是 True，按顺序收集成列表"
+   },
+   "t": "O(n + m + q)",
+   "s": "O(n + m)",
+   "def": "n 是城市个数，m 是马路条数，q 是提问的个数",
+   "why": "建名单和搜一遍分组共 n + m 步，每个提问比较一下是 1 步，共 q 步；邻居名单装 m 条路的两头，编号表和栈装 n 项",
+   "traps": [
+    "马路是双向的，建名单时两头都要加，否则 b 走不到 a",
+    "标编号要在放进栈的时候，不然同一座城市会被重复放进栈",
+    "[2, 2] 这种自己问自己的，编号相同，会自然得到 True，不用特判"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    edges = []\n    for _ in range(rng.randint(0, n)):\n        if n >= 2:\n            u, v = rng.sample(range(n), 2)\n            edges.append([u, v])\n    queries = [[rng.randrange(n), rng.randrange(n)] for _ in range(rng.randint(1, 6))]\n    return {'n': n, 'edges': edges, 'queries': queries}"
+  },
+  "v1": {
+   "name": "广度优先搜索",
+   "one": "从起点一层一层往外走，第几层碰到终点，就是最少走几条马路",
+   "idea": "像往水里扔石头，水波一圈一圈散开：先到的是离起点 1 步的城市，再是 2 步的，所以第一次碰到终点时走的步数一定最少。用一个队列（先进先出，像排队）按顺序处理城市，每个城市记着是第几步到的，已经去过的不再去。例子 edges = [[0,1],[1,2],[2,3],[0,2]]、从 0 到 3：0 走一步到 1 和 2，从 2 再走一步到 3，一共 2 步。",
+   "same": true,
+   "why_best": "最少步数要用广度优先，每座城市和每条马路最多看一次，是 O(n + m)。深度优先走到的不一定是最短的路。每个点至少要看一眼，没法更快。这张卡现在的答案已经是最优。",
+   "steps": [
+    "根据 edges 建邻居名单 graph，每条路两头都要记",
+    "队列 queue 里放（城市，走了几步），一开始放（source，0）",
+    "每次从队头拿出一座城市，是终点就交出步数",
+    "不是的话，把没去过的邻居记上，步数加 1 放进队尾",
+    "队列空了还没碰到终点，交出 -1"
+   ],
+   "code": "class Solution:\n    def minSteps(self, n: int, edges: List[List[int]], source: int, destination: int) -> int:\n        graph = [[] for _ in range(n)]\n        for u, v in edges:\n            graph[u].append(v)\n            graph[v].append(u)\n        visited = [False] * n\n        visited[source] = True\n        queue = deque([(source, 0)])\n        while queue:\n            city, steps = queue.popleft()\n            if city == destination:\n                return steps\n            for nxt in graph[city]:\n                if not visited[nxt]:\n                    visited[nxt] = True\n                    queue.append((nxt, steps + 1))\n        return -1",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：n 个城市，edges 是马路，交出 source 到 destination 的最少马路数",
+    "3": "邻居名单：每个城市一张空名单",
+    "4": "每条马路连着 u 和 v 两座城市",
+    "5": "马路是双向的，u 的邻居里加上 v",
+    "6": "v 的邻居里也要加上 u",
+    "7": "本子：记录每座城市有没有去过",
+    "8": "起点先记上",
+    "9": "deque 是两头都能快速进出的队列；放进（城市，走了几步），起点是 0 步",
+    "10": "队列里还有城市没处理，就继续",
+    "11": "popleft() 拿出队头，先来的先处理，同时取出城市和步数",
+    "12": "到终点了吗",
+    "13": "是就交出步数；广度优先先到的一定是最短的",
+    "14": "看这座城市的每一个邻居 nxt",
+    "15": "没去过才处理",
+    "16": "先记上，免得被重复放进队列",
+    "17": "放进队尾，步数比当前多 1",
+    "18": "队列空了还没到终点，说明走不到，交出 -1"
+   },
+   "t": "O(n + m)",
+   "s": "O(n + m)",
+   "def": "n 是城市个数，m 是马路条数",
+   "why": "每座城市最多进队一次，每条路最多被看两次；邻居名单装 m 条路的两头，本子和队列装 n 项",
+   "traps": [
+    "要用队列（先进先出）才能保证最短，用栈得到的不一定是最短的",
+    "起点就是终点时，步数是 0，所以要在拿出城市时判断",
+    "记本子要在放进队列时，不然同一座城市会被重复放进去",
+    "到不了要交出 -1，别漏掉最后一行"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    edges = []\n    for _ in range(rng.randint(0, n + 2)):\n        if n >= 2:\n            u, v = rng.sample(range(n), 2)\n            edges.append([u, v])\n    return {'n': n, 'edges': edges, 'source': rng.randrange(n), 'destination': rng.randrange(n)}"
+  },
+  "v6": {
+   "name": "格子地图广度优先搜索",
+   "one": "把每个格子当作一座城市，上下左右相邻的空地就是马路，从左上角搜到右下角",
+   "idea": "格子地图其实就是一张图：每个 0 的格子是一座城市，和上下左右相邻的 0 格子之间有路，不用另外建邻居名单，用「上下左右」四个方向直接算出邻居。从左上角出发，用队列一圈一圈往外走，走过的格子记在本子里，能走到右下角就是 True。例子 [[0,0,1],[1,0,1],[1,0,0]]：从 (0,0) 走到 (0,1)、(1,1)、(2,1)、(2,2)，到了终点，交出 True。",
+   "same": true,
+   "why_best": "每个格子最多进队一次，每次看四个方向，是 O(rows * cols)；每个格子至少要看一眼才能确定，没法更快。直接在格子上搜，不用建邻居名单。这张卡现在的答案已经是最优。",
+   "steps": [
+    "如果左上角就是墙，直接交出 False",
+    "本子 visited 和 grid 一样大，起点记上，队列里放起点",
+    "每次拿出一个格子，是右下角就交出 True",
+    "往上下左右四个方向看，没出界、不是墙、没去过的格子记上并放进队列",
+    "队列空了还没到终点，交出 False"
+   ],
+   "code": "class Solution:\n    def validPath(self, grid: List[List[int]]) -> bool:\n        rows, cols = len(grid), len(grid[0])\n        if grid[0][0] == 1:\n            return False\n        visited = [[False] * cols for _ in range(rows)]\n        visited[0][0] = True\n        queue = deque([(0, 0)])\n        while queue:\n            row, col = queue.popleft()\n            if row == rows - 1 and col == cols - 1:\n                return True\n            for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:\n                nr, nc = row + dr, col + dc\n                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0 and not visited[nr][nc]:\n                    visited[nr][nc] = True\n                    queue.append((nr, nc))\n        return False",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：grid 里 0 是路、1 是墙，交出能不能从左上角走到右下角",
+    "3": "一共几行几列，同时赋值给两个名字",
+    "4": "左上角是墙，根本站不上去",
+    "5": "直接交出 False",
+    "6": "和地图一样大的本子，记录每个格子去没去过",
+    "7": "起点先记上",
+    "8": "队列里放（行，列），先放进起点",
+    "9": "队列里还有格子没处理，就继续",
+    "10": "popleft() 拿出队头的格子，同时取出行和列",
+    "11": "走到右下角了吗",
+    "12": "是就交出 True",
+    "13": "四个方向的变化量：下、上、右、左，dr 是行变化，dc 是列变化",
+    "14": "算出邻居格子的行和列",
+    "15": "要同时满足：没出界、是路、没去过；先判断出界，才不会取到不存在的格子",
+    "16": "先记上，免得被重复放进队列",
+    "17": "放进队尾，等会儿从它继续走",
+    "18": "能走的格子都走遍了也没到终点，交出 False"
+   },
+   "t": "O(rows * cols)",
+   "s": "O(rows * cols)",
+   "def": "rows 是 grid 的行数，cols 是 grid 的列数",
+   "why": "每个格子最多进队一次，每次看 4 个方向；本子和队列最多装 rows * cols 项",
+   "traps": [
+    "判断出界要放在判断 grid[nr][nc] 之前，不然会越界出错",
+    "起点是墙时要直接交出 False，不然会错把墙当起点",
+    "只有 1 个格子时起点就是终点，拿出队头判断时会交出 True",
+    "别走斜线，只能上下左右四个方向"
+   ],
+   "gen": "def gen(rng):\n    rows, cols = rng.randint(1, 5), rng.randint(1, 5)\n    grid = [[0 if rng.random() < 0.7 else 1 for _ in range(cols)] for _ in range(rows)]\n    return {'grid': grid}"
   }
  }
 }

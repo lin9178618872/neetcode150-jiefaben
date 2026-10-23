@@ -146,6 +146,273 @@
     "两头都算：是「比 hi + 1 小的个数」减去「比 lo 小的个数」"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    nums = sorted(rng.randint(-4, 4) for _ in range(n))\n    shift = rng.randint(0, n - 1)\n    nums = nums[shift:] + nums[:shift]\n    lo = rng.randint(-5, 5)\n    return {'nums': nums, 'lo': lo, 'hi': lo + rng.randint(0, 6)}"
+  },
+  "v3": {
+   "name": "二分找边界",
+   "one": "从大到小排，用两次二分找「第一个不大于 target」和「第一个不大于 target-1」",
+   "idea": "想象从大到小排队：先找「第一个不大于 target 的人」，如果他就是 target，他的位置就是第一次出现的位置。再找「第一个不大于 target-1 的人」，他前面一位就是最后一个 target。每次都用二分（每次砍掉一半）：看中间的数，比 x 大，答案在右边；否则答案在中间或左边。例子 nums = [9,8,8,8,5,3]、target = 8：第一个不大于 8 的在位置 1；第一个不大于 7 的是 5，在位置 4，前一位是 3，交出 [1, 3]。",
+   "same": true,
+   "why_best": "暴力从头到尾扫一遍是 O(n)。数组是排好序的，每次二分砍掉一半，两次二分一共 O(log n)，不可能再快（每次比较最多排除一半的位置）。这张卡现在的答案就是这个思路，已经是最优。",
+   "steps": [
+    "写一个小函数 first_at_most(x)，用二分找第一个不大于 x 的位置",
+    "二分时看中间数：比 x 大就丢掉左半边，否则丢掉右半边",
+    "先算 start = first_at_most(target)，是第一次出现的位置",
+    "start 出界或那里的数不是 target，说明没有，交出 [-1, -1]",
+    "再算 first_at_most(target - 1) 减 1 得到 end，交出 [start, end]"
+   ],
+   "code": "class Solution:\n    def searchRangeDesc(self, nums: List[int], target: int) -> List[int]:\n        def first_at_most(x):\n            left, right = 0, len(nums)\n            while left < right:\n                mid = (left + right) // 2\n                if nums[mid] > x:\n                    left = mid + 1\n                else:\n                    right = mid\n            return left\n        start = first_at_most(target)\n        if start == len(nums) or nums[start] != target:\n            return [-1, -1]\n        end = first_at_most(target - 1) - 1\n        return [start, end]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：nums 从大到小排好，交出 [第一个位置, 最后一个位置]",
+    "3": "小函数：找第一个不大于 x 的位置，都比 x 大就交出 len(nums)",
+    "4": "答案在 left 到 right 之间；right 取 len(nums) 表示可能一个都不满足",
+    "5": "范围里还有位置，就继续砍",
+    "6": "// 是除后取整数部分，取中间位置",
+    "7": "中间的数比 x 大，从大到小排，它和它左边都不是答案",
+    "8": "丢掉左半边，从 mid 右边一格开始找",
+    "9": "中间的数不大于 x，它可能就是答案",
+    "10": "丢掉右半边，但保留 mid 本身",
+    "11": "范围缩成一个位置，就是第一个不大于 x 的位置",
+    "12": "第一个不大于 target 的位置，如果有 target 就是第一次出现处",
+    "13": "位置出界，或者那里的数不是 target",
+    "14": "说明 target 不在 nums 里",
+    "15": "第一个不大于 target-1 的位置，往前退一格就是最后一个 target",
+    "16": "交出第一次和最后一次出现的位置"
+   },
+   "t": "O(log n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "两次二分，每次都把范围砍掉一半，所以是 log n；只用了几个数字变量",
+   "traps": [
+    "right 要从 len(nums) 开始，因为可能所有数都比 x 大，答案在最后面",
+    "从大到小排，比较方向和普通二分相反：nums[mid] > x 才往右找",
+    "先判断 start == len(nums) 再读 nums[start]，不然会越界",
+    "target - 1 能用，是因为数都是整数"
+   ],
+   "gen": "def gen(rng):\n    nums = sorted((rng.randint(-5, 6) for _ in range(rng.randint(0, 10))), reverse=True)\n    return {'nums': nums, 'target': rng.randint(-6, 7)}"
+  },
+  "v5": {
+   "name": "倍增探路再二分",
+   "one": "先用 1、2、4、8 往外探到够远，再在这一段里二分，找开头和结尾",
+   "idea": "像往一条看不到头的走廊里找东西：先把探路的位置 right 每次翻倍，直到那里的数不小于 x（出了数组会得到很大的数，所以一定会停）。这样答案一定落在刚探过的这一段里，再在这一段里二分。找 target 的第一次和最后一次出现，就是两次查找：第一个不小于 target 的位置，和第一个不小于 target+1 的位置减 1。例子 nums = [1,3,5,5,5,8]、target = 5：探到位置 2 的数 5 不小于 5 就停，二分得 start = 2；找 6 得位置 5，减 1 得 end = 4。",
+   "same": true,
+   "why_best": "不知道长度就没法直接设右边界。倍增探路最多 O(log n) 次，再在这段里二分 O(log n)，总共 O(log n)；暴力一格一格往后数是 O(n)。这张卡现在的答案就是这个做法，已经是最优。",
+   "steps": [
+    "写 get(i)：i 在 nums 里就交出 nums[i]，出界就交出很大的数 2**31 - 1",
+    "写 first_at_least(x)：right 从 1 开始翻倍，直到 get(right) 不小于 x",
+    "在 left 到 right 里二分，找第一个不小于 x 的位置",
+    "start = first_at_least(target)，那里的数不是 target 就交出 [-1, -1]",
+    "end = first_at_least(target + 1) - 1，交出 [start, end]"
+   ],
+   "code": "class Solution:\n    def searchRange(self, nums: List[int], target: int) -> List[int]:\n        def get(i):\n            return nums[i] if i < len(nums) else 2**31 - 1\n        def first_at_least(x):\n            left, right = 0, 1\n            while get(right) < x:\n                left = right + 1\n                right *= 2\n            while left < right:\n                mid = (left + right) // 2\n                if get(mid) < x:\n                    left = mid + 1\n                else:\n                    right = mid\n            return left\n        start = first_at_least(target)\n        if get(start) != target:\n            return [-1, -1]\n        end = first_at_least(target + 1) - 1\n        return [start, end]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：交出 target 第一次和最后一次出现的位置",
+    "3": "模拟题目的 get：只能这样问第 i 个数",
+    "4": "没出界就交出 nums[i]，出界交出 2**31 - 1（很大的数）",
+    "5": "小函数：找第一个不小于 x 的位置",
+    "6": "先假设答案在位置 0 到 1 之间",
+    "7": "right 处的数还比 x 小，说明探得不够远",
+    "8": "这一段都比 x 小，下次从 right 右边开始",
+    "9": "探路的位置翻倍，*= 是「乘上再赋值」",
+    "10": "答案已经被夹在 left 到 right 里，开始二分",
+    "11": "// 是除后取整数部分，取中间位置",
+    "12": "中间的数比 x 小，答案在它右边",
+    "13": "丢掉左半边",
+    "14": "中间的数不小于 x，它可能就是答案",
+    "15": "丢掉右半边，保留 mid",
+    "16": "范围缩成一个位置，就是第一个不小于 x 的位置",
+    "17": "第一个不小于 target 的位置",
+    "18": "那里的数不是 target，说明没有",
+    "19": "没有就交出 [-1, -1]",
+    "20": "第一个不小于 target+1 的位置，往前退一格就是最后一个 target",
+    "21": "交出第一次和最后一次出现的位置"
+   },
+   "t": "O(log n)",
+   "s": "O(1)",
+   "def": "n 是 nums 里数的个数",
+   "why": "倍增探路约 log n 次，再二分约 log n 次，要做两遍；只用了几个数字变量",
+   "traps": [
+    "right 要从 1 开始：从 0 开始乘 2 还是 0，会一直原地不动",
+    "倍增时 left = right + 1：这一段已经确认比 x 小，不用再看",
+    "出界不能直接读 nums[i]，要用 get 换成很大的数",
+    "数都是整数，才能用 target + 1 找最后一个位置"
+   ],
+   "gen": "def gen(rng):\n    nums = sorted(rng.randint(0, 10) for _ in range(rng.randint(0, 10)))\n    return {'nums': nums, 'target': rng.randint(-1, 11)}"
+  },
+  "v1": {
+   "name": "二分找两头",
+   "one": "找第一个不小于 lo 的位置和第一个大于 hi 的位置，中间一段就是答案",
+   "idea": "数是从小到大排好的，所以「大小在 lo 到 hi 之间」的数一定连成一段。这一段的开头，是第一个不小于 lo 的位置；结尾，是第一个大于 hi 的位置再往前退一格。两个位置都用二分（每次砍掉一半）找。例子 nums = [1,3,5,7,9]、lo = 4、hi = 8：第一个不小于 4 的是 5，位置 2；第一个大于 8 的是 9，位置 4，退一格是 3，交出 [2, 3]。如果开头比结尾还靠后，这一段是空的，交出 [-1, -1]。",
+   "same": true,
+   "why_best": "暴力扫一遍是 O(n)。数组有序，每次二分砍掉一半，两次二分是 O(log n)，不可能再快。这张卡现在的答案也是 O(log n)，已经是最优；这里用「开头比结尾靠后就是空」一句话判断，比分情况更简单。",
+   "steps": [
+    "写 first_at_least(x)，用二分找第一个不小于 x 的位置",
+    "开头 start = first_at_least(lo)",
+    "数是整数，「大于 hi」就是「不小于 hi + 1」，所以 end = first_at_least(hi + 1) - 1",
+    "start 比 end 大，说明这一段是空的，交出 [-1, -1]",
+    "否则交出 [start, end]"
+   ],
+   "code": "class Solution:\n    def searchBetween(self, nums: List[int], lo: int, hi: int) -> List[int]:\n        def first_at_least(x):\n            left, right = 0, len(nums)\n            while left < right:\n                mid = (left + right) // 2\n                if nums[mid] < x:\n                    left = mid + 1\n                else:\n                    right = mid\n            return left\n        start = first_at_least(lo)\n        end = first_at_least(hi + 1) - 1\n        if start > end:\n            return [-1, -1]\n        return [start, end]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：交出大小在 lo 到 hi 之间的数的 [开头, 结尾] 位置",
+    "3": "小函数：找第一个不小于 x 的位置，都比 x 小就交出 len(nums)",
+    "4": "答案在 left 到 right 之间，right 取 len(nums) 表示可能在最后面",
+    "5": "范围里还有位置，就继续砍",
+    "6": "// 是除后取整数部分，取中间位置",
+    "7": "中间的数比 x 小，它和它左边都不是答案",
+    "8": "丢掉左半边",
+    "9": "中间的数不小于 x，它可能就是答案",
+    "10": "丢掉右半边，保留 mid",
+    "11": "范围缩成一个位置，就是答案",
+    "12": "这一段的开头：第一个不小于 lo 的位置",
+    "13": "第一个大于 hi 的位置，往前退一格就是这一段的结尾",
+    "14": "开头比结尾还靠后，说明这一段一个数都没有",
+    "15": "没有数，交出 [-1, -1]",
+    "16": "交出这一段的开头和结尾位置"
+   },
+   "t": "O(log n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "两次二分，每次砍掉一半，所以是 log n；只用了几个数字变量",
+   "traps": [
+    "hi 本身也要算，所以找的是「第一个大于 hi」即不小于 hi + 1 的位置，不能直接找 hi",
+    "start > end 就是一个数都没有，别漏掉这个判断",
+    "交出的是位置，不是数本身"
+   ],
+   "gen": "def gen(rng):\n    nums = sorted(rng.randint(-5, 9) for _ in range(rng.randint(0, 10)))\n    lo = rng.randint(-6, 10)\n    return {'nums': nums, 'lo': lo, 'hi': lo + rng.randint(0, 6)}"
+  },
+  "v4": {
+   "name": "二分找边界",
+   "one": "一次二分找第一个不小于 target 的位置，再找第一个大于 target 的位置",
+   "idea": "最后一个比 target 小的位置，就是「第一个不小于 target 的位置」往前退一格；第一个比 target 大的位置，就是「第一个不小于 target+1 的位置」。两次都用二分（每次砍掉一半）。例子 nums = [1,3,3,5,7]、target = 3：第一个不小于 3 的位置是 1，退一格得 0；第一个不小于 4 的是 5，位置 3，交出 [0, 3]。左边没有更小的数时，位置 0 退一格正好是 -1；右边没有更大的数时，结果正好是 nums 的长度，都不用特殊处理。",
+   "same": true,
+   "why_best": "暴力扫一遍是 O(n)，二分每次砍掉一半，两次是 O(log n)，不可能再快。这张卡现在的答案就是这个写法，已经是最优，而且连「左边没有」「右边没有」都不用单独判断。",
+   "steps": [
+    "写 first_at_least(x)，用二分找第一个不小于 x 的位置",
+    "before = first_at_least(target) - 1：它前面一格就是最后一个比 target 小的",
+    "after = first_at_least(target + 1)：第一个比 target 大的",
+    "交出 [before, after]"
+   ],
+   "code": "class Solution:\n    def searchNeighbors(self, nums: List[int], target: int) -> List[int]:\n        def first_at_least(x):\n            left, right = 0, len(nums)\n            while left < right:\n                mid = (left + right) // 2\n                if nums[mid] < x:\n                    left = mid + 1\n                else:\n                    right = mid\n            return left\n        before = first_at_least(target) - 1\n        after = first_at_least(target + 1)\n        return [before, after]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：交出夹住 target 的两个位置",
+    "3": "小函数：找第一个不小于 x 的位置，都比 x 小就交出 len(nums)",
+    "4": "答案在 left 到 right 之间，right 取 len(nums) 表示可能在最后面",
+    "5": "范围里还有位置，就继续砍",
+    "6": "// 是除后取整数部分，取中间位置",
+    "7": "中间的数比 x 小，它和它左边都不是答案",
+    "8": "丢掉左半边",
+    "9": "中间的数不小于 x，它可能就是答案",
+    "10": "丢掉右半边，保留 mid",
+    "11": "范围缩成一个位置，就是答案",
+    "12": "第一个不小于 target 的位置往前退一格，就是最后一个比它小的；没有就是 -1",
+    "13": "第一个不小于 target+1 的位置，就是第一个比 target 大的；没有就是 len(nums)",
+    "14": "交出夹住 target 的两个位置"
+   },
+   "t": "O(log n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "两次二分，每次砍掉一半，所以是 log n；只用了几个数字变量",
+   "traps": [
+    "right 要从 len(nums) 开始，这样右边没有更大的数时才能自然得到 len(nums)",
+    "target 不在 nums 里也照样能用，因为只关心夹住它的两个位置",
+    "最后一个比 target 小的，要往前退一格，别忘了 - 1"
+   ],
+   "gen": "def gen(rng):\n    nums = sorted(rng.randint(-5, 6) for _ in range(rng.randint(0, 10)))\n    return {'nums': nums, 'target': rng.randint(-6, 7)}"
+  },
+  "v6": {
+   "name": "循环里反复二分",
+   "one": "对每个 target 各做一次「找开头、找结尾」的二分，答案按顺序放进列表",
+   "idea": "在排好的数组里找一个 target 的第一次和最后一次出现：用二分找「第一个不小于 target 的位置」得到开头，再找「第一个不小于 target+1 的位置」往前退一格得到结尾。现在有一串 targets，就对每个数各做一遍，答案按顺序放进列表。例子 nums = [5,7,7,8,8,10]、targets = [8,6,5]：8 得 [3,4]；6 不在，得 [-1,-1]；5 得 [0,0]。",
+   "same": true,
+   "why_best": "每个 target 都要查一次，每次二分 O(log n)，q 个就是 O(q * log n)，而且不用排序、不用额外空间。换成别的办法（比如先排序 targets 再合并）反而更复杂也没有更快，所以这已经是最合适的写法，和这张卡现在的答案一样。",
+   "steps": [
+    "写 first_at_least(x)，用二分找第一个不小于 x 的位置",
+    "准备空列表 ans，一个一个看 targets 里的 target",
+    "start = first_at_least(target)，没有 target 就往 ans 放 [-1, -1]",
+    "有的话 end = first_at_least(target + 1) - 1，往 ans 放 [start, end]",
+    "全部问完，交出 ans"
+   ],
+   "code": "class Solution:\n    def searchRanges(self, nums: List[int], targets: List[int]) -> List[List[int]]:\n        def first_at_least(x):\n            left, right = 0, len(nums)\n            while left < right:\n                mid = (left + right) // 2\n                if nums[mid] < x:\n                    left = mid + 1\n                else:\n                    right = mid\n            return left\n        ans = []\n        for target in targets:\n            start = first_at_least(target)\n            if start == len(nums) or nums[start] != target:\n                ans.append([-1, -1])\n            else:\n                ans.append([start, first_at_least(target + 1) - 1])\n        return ans",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：对 targets 里每个数交出一对 [第一个位置, 最后一个位置]",
+    "3": "小函数：找第一个不小于 x 的位置，都比 x 小就交出 len(nums)",
+    "4": "答案在 left 到 right 之间，right 取 len(nums) 表示可能在最后面",
+    "5": "范围里还有位置，就继续砍",
+    "6": "// 是除后取整数部分，取中间位置",
+    "7": "中间的数比 x 小，它和它左边都不是答案",
+    "8": "丢掉左半边",
+    "9": "中间的数不小于 x，它可能就是答案",
+    "10": "丢掉右半边，保留 mid",
+    "11": "范围缩成一个位置，就是答案",
+    "12": "空列表，按顺序装每个 target 的答案",
+    "13": "一个一个看要找的数",
+    "14": "第一个不小于 target 的位置",
+    "15": "位置出界，或者那里的数不是 target",
+    "16": "没有这个数，append 把 [-1, -1] 放到 ans 最后",
+    "17": "有这个数",
+    "18": "开头是 start，结尾是第一个不小于 target+1 的位置退一格",
+    "19": "交出所有答案，顺序和 targets 一样"
+   },
+   "t": "O(q * log n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度，q 是 targets 的长度",
+   "why": "q 个 target，每个做两次二分，每次 log n；除了要交出的答案，只用了几个数字变量",
+   "traps": [
+    "没有的数也要放 [-1, -1]，不能跳过，不然答案和 targets 对不上号",
+    "targets 是空的时，循环一次都不走，交出 []，不用特殊处理",
+    "先判断 start == len(nums) 再读 nums[start]，不然会越界"
+   ],
+   "gen": "def gen(rng):\n    nums = sorted(rng.randint(0, 6) for _ in range(rng.randint(0, 10)))\n    return {'nums': nums, 'targets': [rng.randint(-1, 7) for _ in range(rng.randint(0, 5))]}"
+  },
+  "v7": {
+   "name": "拉直后二分",
+   "one": "把矩阵当成一长排数，用除法和取余把编号换回行和列，再二分",
+   "idea": "矩阵每行有序，而且每行开头不小于上一行结尾，所以从上到下、从左到右读出来，就是一长排从小到大的数。给它们编号 0 到 rows*cols-1，第 mid 个数在第 mid // cols 行、第 mid % cols 列（// 是除后取整数，% 是余数）。然后和普通二分一样：找第一个不小于 target 的编号，再找第一个不小于 target+1 的编号退一格。例子 [[1,3,3],[3,5,7]]、target = 3：编号 1 和 3 的数是 3，对应 (0,1) 和 (1,0)。",
+   "same": true,
+   "why_best": "暴力扫整张矩阵是 O(m * n)。把矩阵看成一长排有序的数后，二分只要 O(log(m * n))，不可能再快。这张卡现在的答案就是这个做法，已经是最优。",
+   "steps": [
+    "算出 rows、cols 和一共有多少个数 total",
+    "first_at_least(x)：在编号 0 到 total 里二分，找第一个不小于 x 的编号",
+    "编号 mid 对应的数是 matrix[mid // cols][mid % cols]",
+    "start 出界或那里的数不是 target，交出 []",
+    "end 是 first_at_least(target + 1) 减 1，把两个编号换回 [行, 列] 交出"
+   ],
+   "code": "class Solution:\n    def searchMatrixRange(self, matrix: List[List[int]], target: int) -> List[List[int]]:\n        rows, cols = len(matrix), len(matrix[0])\n        total = rows * cols\n        def first_at_least(x):\n            left, right = 0, total\n            while left < right:\n                mid = (left + right) // 2\n                if matrix[mid // cols][mid % cols] < x:\n                    left = mid + 1\n                else:\n                    right = mid\n            return left\n        start = first_at_least(target)\n        if start == total or matrix[start // cols][start % cols] != target:\n            return []\n        end = first_at_least(target + 1) - 1\n        return [[start // cols, start % cols], [end // cols, end % cols]]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：交出 target 第一次和最后一次出现的 [行, 列]",
+    "3": "矩阵有几行、几列",
+    "4": "一共有多少个数，也就是「拉直后」的长度",
+    "5": "小函数：找第一个不小于 x 的编号，都比 x 小就交出 total",
+    "6": "编号从 0 到 total，right 取 total 表示可能在最后面",
+    "7": "范围里还有编号，就继续砍",
+    "8": "// 是除后取整数部分，取中间编号",
+    "9": "把编号换回行和列，取出那个数，比 x 小",
+    "10": "它和它前面都不是答案，丢掉左半边",
+    "11": "那个数不小于 x，它可能就是答案",
+    "12": "丢掉右半边，保留 mid",
+    "13": "范围缩成一个编号，就是答案",
+    "14": "第一个不小于 target 的编号",
+    "15": "编号出界，或者那里的数不是 target",
+    "16": "矩阵里没有 target，交出空列表",
+    "17": "第一个不小于 target+1 的编号退一格，就是最后一个 target 的编号",
+    "18": "编号 // cols 是行，编号 % cols 是列"
+   },
+   "t": "O(log(m * n))",
+   "s": "O(1)",
+   "def": "m 是矩阵的行数，n 是矩阵的列数",
+   "why": "把 m * n 个数当成一排二分，每次砍掉一半，所以是 log(m * n)；只用了几个数字变量",
+   "traps": [
+    "编号换行列：行是 mid // cols，列是 mid % cols，别用 rows 去除",
+    "没有 target 交出 []，不是 [-1, -1]",
+    "先判断 start == total 再读矩阵，不然会越界"
+   ],
+   "gen": "def gen(rng):\n    rows = rng.randint(1, 4)\n    cols = rng.randint(1, 4)\n    flat = sorted(rng.randint(0, 8) for _ in range(rows * cols))\n    matrix = [flat[r * cols:(r + 1) * cols] for r in range(rows)]\n    return {'matrix': matrix, 'target': rng.randint(-1, 9)}"
   }
  }
 }

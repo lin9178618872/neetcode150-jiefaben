@@ -134,6 +134,174 @@
     "先取 segments = min(k, len(nums1))，k 特别大时表才不会白白变长"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    return {'nums1': [rng.randint(-8, 12) for _ in range(n)], 'nums2': [rng.randint(-8, 12) for _ in range(n)], 'k': rng.randint(1, 5)}"
+  },
+  "v2": {
+   "name": "两段最大和（动态规划）",
+   "one": "两次互换就是挑两段不重叠的段，用四个数边扫边记最优",
+   "idea": "两次互换如果有重叠，重叠的地方换了两次等于没换，所以只需要考虑两段不重叠的段。把每个位置「换过来能多得多少」算出来，问题就变成：挑最多两段连着的，让多得的总和最大。像两次摆摊，第一次摊位收摊后才能开第二次。边扫边记四个数：第一段正在收的钱、第一段最好的结果、第二段正在收的钱、两段最好的结果。例子 [60,60,60] 和 [10,90,10]：多得 -50、+30、-50，只换中间一格，总和 210。",
+   "same": true,
+   "why_best": "暴力做法枚举两段的四个端点，再求和，是 O(n⁴) 甚至更慢。这里扫一遍，每个位置只做几次比较，是 O(n)，空间 O(1)，已经没法更快。这张卡现在的答案思路相同，这里把两个方向合成一个辅助方法，不用把代码抄两遍。",
+   "steps": [
+    "先想清楚：两次互换重叠的部分等于没换，所以只要看不重叠的两段",
+    "辅助方法 bestScore(mine, other)：假设最后较大的是 mine 这一排，算它最大能到多少",
+    "每个位置算多得 change = other 的数 - mine 的数",
+    "边扫边记：第一段正在收的、第一段最好的、第二段正在收的、最多两段最好的",
+    "最后 mine 的总和加上最好的多得，两个方向各算一次取最大"
+   ],
+   "code": "class Solution:\n    def maximumsSplicedTwice(self, nums1: List[int], nums2: List[int]) -> int:\n        return max(self.bestScore(nums1, nums2), self.bestScore(nums2, nums1))\n    def bestScore(self, mine: List[int], other: List[int]) -> int:\n        first_running = 0\n        first_best = 0\n        second_running = 0\n        second_best = 0\n        for mine_value, other_value in zip(mine, other):\n            change = other_value - mine_value\n            first_running = max(first_running, 0) + change\n            second_running = max(second_running, first_best) + change\n            first_best = max(first_best, first_running)\n            second_best = max(second_best, second_running, first_best)\n        return sum(mine) + second_best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：两排数，交出换完以后较大那排的最大总和",
+    "3": "分别算让 nums1 最大和让 nums2 最大，取更大的",
+    "4": "辅助方法：mine 是想让它变大的那排，other 是另一排",
+    "5": "第一段：以当前位置结尾的最大多得",
+    "6": "到目前为止，一段能多得的最大值（可以一段都不换，所以从 0 起）",
+    "7": "第二段：以当前位置结尾、前面已经有一段做完的最大多得",
+    "8": "到目前为止，最多两段能多得的最大值",
+    "9": "zip 把两排同样位置的数配成一对，一起往后看",
+    "10": "这个位置换过来，mine 这排多得（或少得）多少",
+    "11": "前面是负的就不要了，重新从这里开始第一段，再加上这一格",
+    "12": "第二段要么接着延长，要么在前面最好的第一段之后新开，再加这一格",
+    "13": "更新一段能多得的最大值",
+    "14": "两段最好的：取第二段结果、只用一段的结果、原来的最大",
+    "15": "mine 原来的总和加上最好的多得就是它最大能到的分数"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums1 的长度",
+   "why": "每个位置只做几次比较，一共扫两遍（两个方向）；只用了几个变量，不随 n 变大",
+   "traps": [
+    "第二段用的是更新之前的 first_best，先算 second_running 再更新 first_best，顺序别反",
+    "最多换两次，一次或不换也行，所以 first_best、second_best 都要从 0 开始",
+    "两个方向都要算：较大的那排可能是 nums1，也可能是 nums2"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    return {'nums1': [rng.randint(1, 20) for _ in range(n)], 'nums2': [rng.randint(1, 20) for _ in range(n)]}"
+  },
+  "v4": {
+   "name": "前缀和累加",
+   "one": "每多换一格就多一份变化，边加边记最大的那个前缀",
+   "idea": "只能换开头的一段，就是从第 0 格起往后一格一格加长。每加长一格，nums1 的总和就变化「nums2 的数 - nums1 的数」。像一边走一边记账，记下账上最高的那一刻就是换到那里最划算，一格都不换（账是 0）也算一种。例子 [1,6,2] 和 [5,2,1]：变化累加是 4、0、-1，最高是 4，nums1 总和 9+4=13。两个方向都算，取较大的。",
+   "same": true,
+   "why_best": "暴力做法枚举换几格，每次重新求和，是 O(n²)。这里一边扫一边累加变化，只扫一遍，是 O(n)，空间 O(1)，已经没法更快。这张卡现在的答案思路相同，这里把两个方向合成一个辅助方法，不用抄两遍。",
+   "steps": [
+    "辅助方法 bestScore(mine, other)：算让 mine 这排变大，最多能到多少",
+    "从第 0 格往后走，每格算 other 的数 - mine 的数，累加成 prefix_change",
+    "每走一步，如果累加变化比记录的最大变化更大，就更新记录",
+    "最后 mine 的总和加上最大变化，就是它能到的最大总和",
+    "nums1、nums2 各算一次，交出更大的"
+   ],
+   "code": "class Solution:\n    def maxPrefixSpliced(self, nums1: List[int], nums2: List[int]) -> int:\n        return max(self.bestScore(nums1, nums2), self.bestScore(nums2, nums1))\n    def bestScore(self, mine: List[int], other: List[int]) -> int:\n        prefix_change = 0\n        best_change = 0\n        for mine_value, other_value in zip(mine, other):\n            prefix_change += other_value - mine_value\n            best_change = max(best_change, prefix_change)\n        return sum(mine) + best_change",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：两排数，交出只换开头一段后较大那排的最大总和",
+    "3": "分别算让 nums1 最大和让 nums2 最大，取更大的",
+    "4": "辅助方法：mine 是想让它变大的那排，other 是另一排",
+    "5": "换掉前面这些格以后，mine 的总和变化了多少，一格不换就是 0",
+    "6": "目前见过的最大变化，从 0 起，因为可以一格都不换",
+    "7": "zip 把两排同样位置的数配成一对，从第 0 格往后看",
+    "8": "多换一格：这一格换过来多得（或少得）的加进变化里",
+    "9": "如果这一刻的变化更大就记下来",
+    "10": "mine 原来的总和加上最大变化"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums1 的长度",
+   "why": "两个方向各扫一遍，每格只做一次加法和一次比较；只用了几个变量",
+   "traps": [
+    "最大变化要从 0 起：一格都不换也是允许的，不能比不换还差",
+    "变化是 other 的数 - mine 的数，减反了会算成另一个方向",
+    "两个方向都要算，较大的那排可能是 nums2"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    return {'nums1': [rng.randint(1, 20) for _ in range(n)], 'nums2': [rng.randint(1, 20) for _ in range(n)]}"
+  },
+  "v6": {
+   "name": "最大段和记端点",
+   "one": "边找「多得最多的一段」边记下它从哪开始、到哪结束",
+   "idea": "把每个位置换过来多得多少算出来，问题就是找「和最大的一段」，找到还要说出它从哪到哪。像记账：账上的数变成负的就把账清零、下一格重新开始记，同时记住这一段从哪格开始。每次账创出新高，就把当时的开始位置和当前位置存下来。nums1、nums2 各找一遍，选让较大总和更高的那个；谁也不比不换高，就交出 [-1, -1]。",
+   "same": true,
+   "why_best": "暴力做法枚举所有 (left, right) 再求和，是 O(n²) 或 O(n³)。这里扫一遍，每次只多记一个开始位置，是 O(n)，空间 O(1)，已经没法更快。这张卡现在的答案思路相同，这里把两个方向合成一个辅助方法，不用抄两遍。",
+   "steps": [
+    "辅助方法 bestSegment(mine, other)：找让 mine 总和变得最多的一段，交出多得多少、left、right",
+    "每格算 other 的数 - mine 的数，累加成 running，累加到 0 或负数就清零，开始位置跳到下一格",
+    "每次 running 创出新高，就记下这一段的 left 和 right",
+    "nums1、nums2 各调用一次，算出各自最高能到多少",
+    "只有比不换时最大的总和还高才交出这一段，否则交出 [-1, -1]"
+   ],
+   "code": "class Solution:\n    def splicedSegment(self, nums1: List[int], nums2: List[int]) -> List[int]:\n        answer = [-1, -1]\n        best_score = max(sum(nums1), sum(nums2))\n        for mine, other in ((nums1, nums2), (nums2, nums1)):\n            gain, left, right = self.bestSegment(mine, other)\n            total = sum(mine) + gain\n            if total > best_score:\n                best_score = total\n                answer = [left, right]\n        return answer\n    def bestSegment(self, mine: List[int], other: List[int]) -> tuple[int, int, int]:\n        running = 0\n        start = 0\n        best_gain = 0\n        left = -1\n        right = -1\n        for i in range(len(mine)):\n            running += other[i] - mine[i]\n            if running <= 0:\n                running = 0\n                start = i + 1\n            elif running > best_gain:\n                best_gain = running\n                left = start\n                right = i\n        return best_gain, left, right",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：两排数，交出要换的那一段 [left, right]",
+    "3": "答案先放 [-1, -1]，表示换了也不比不换高",
+    "4": "不换的时候，较大那排的总和，换了要比它高才算",
+    "5": "两个方向都试：先让 nums1 变大，再让 nums2 变大",
+    "6": "拿到这个方向最好的一段：多得多少、从哪格到哪格",
+    "7": "换了以后 mine 这排的总和",
+    "8": "比目前最好的分数还高，才值得换",
+    "9": "记下新的最高分",
+    "10": "记下换的这一段",
+    "11": "交出答案",
+    "12": "辅助方法：找让 mine 总和增加最多的一段",
+    "13": "以当前位置结尾的这一段，多得了多少",
+    "14": "当前这一段是从哪一格开始的",
+    "15": "见过的最大多得，从 0 起（不换）",
+    "16": "最好那一段的开头，-1 表示还没有",
+    "17": "最好那一段的结尾，-1 表示还没有",
+    "18": "从左往右看每一个位置 i",
+    "19": "把这一格换过来多得（或少得）的加上",
+    "20": "这一段到这里已经不赚了，留着只会拖后腿",
+    "21": "清零重新记",
+    "22": "新的一段从下一格开始",
+    "23": "还在赚，而且创了新高",
+    "24": "记下新的最大多得",
+    "25": "最好那一段从 start 开始",
+    "26": "到当前位置 i 结束",
+    "27": "一次交出三个数：多得多少、开头、结尾"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums1 的长度",
+   "why": "两个方向各扫一遍，每格只做几次加法和比较；只用了几个变量",
+   "traps": [
+    "running 清零的同时 start 要跳到 i + 1，不是 i",
+    "要严格比不换高才交出这一段，一样高就交出 [-1, -1]",
+    "left 和 right 是从 0 数起、两头都算的位置，别写成长度"
+   ],
+   "gen": "def gen(rng):\n    while True:\n        n = rng.randint(1, 8)\n        a = [rng.randint(1, 9) for _ in range(n)]\n        b = [rng.randint(1, 9) for _ in range(n)]\n        t1, t2 = sum(a), sum(b)\n        scores = []\n        for l in range(n):\n            for r in range(l, n):\n                d = sum(b[l:r + 1]) - sum(a[l:r + 1])\n                scores.append(max(t1 + d, t2 - d))\n        top = max(scores)\n        if top <= max(t1, t2) or scores.count(top) == 1:\n            return {'nums1': a, 'nums2': b}"
+  },
+  "v7": {
+   "name": "最大段和（取反）",
+   "one": "把一段取反，总和会多出 -2 倍这段的和，找这个多出来的最大值",
+   "idea": "把一段连着的数全变成相反数，总和就变成：原来的总和 减去 这一段和的 2 倍。要总和最大，就是找一段，让「这一段和的 -2 倍」最大，也就是找「-2×数」组成的数列里和最大的一段。像记账，账变负了就清零重来，最高的那一刻就是收益最大的取反。一段都不取反也行，所以最大收益至少是 0。例子 [-2,1,-2]：原来总和 -3，把整段取反变成 [2,-1,2]，总和 3。",
+   "same": true,
+   "why_best": "暴力做法枚举每一段再求和，是 O(n²)。这里是经典的「最大子段和」（Kadane），扫一遍就好，是 O(n)，空间 O(1)，已经没法更快。这张卡现在的答案思路相同，已经是最优。",
+   "steps": [
+    "先求原来整排数的总和 sum(nums1)",
+    "把每个数 num 取反的效果看成 -2 * num：取反这一段，总和就多出这些数的和",
+    "边扫边记 extra：以当前位置结尾的这一段最大多得，变成负的就清零",
+    "best_extra 记下见过的最大多得，从 0 起，因为可以一段都不取反",
+    "原来的总和加上 best_extra 就是答案"
+   ],
+   "code": "class Solution:\n    def maxSumAfterFlip(self, nums1: List[int]) -> int:\n        extra = 0\n        best_extra = 0\n        for num in nums1:\n            extra = max(0, extra - 2 * num)\n            best_extra = max(best_extra, extra)\n        return sum(nums1) + best_extra",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums1 是一排数，交出取反一段后的最大总和",
+    "3": "以当前位置结尾的一段，取反后总和多出多少",
+    "4": "见过的最大多出值，从 0 起，因为可以一段都不取反",
+    "5": "从左往右看每个数 num",
+    "6": "取反这一格，总和多出 -2 * num；前面累计是负的就丢掉重来，取 0",
+    "7": "更新见过的最大多出值",
+    "8": "原来的总和加上最大多出值"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums1 的长度",
+   "why": "只扫一遍，每个数做一次计算；只用了几个变量",
+   "traps": [
+    "取反一段多出来的是 -2 倍这段的和，不是 -1 倍，因为这一段原来也在总和里",
+    "extra 小于 0 时要重新从 0 开始，不要带着负数往后走",
+    "best_extra 从 0 起，什么都不取反的总和也是一种答案"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    return {'nums1': [rng.randint(-9, 9) for _ in range(n)]}"
   }
  }
 }

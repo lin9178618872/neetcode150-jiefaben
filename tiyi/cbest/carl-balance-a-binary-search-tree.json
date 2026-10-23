@@ -231,6 +231,224 @@
     "不同的数不到 k 种时，所有数都会被留下，不用另外判断"
    ],
    "gen": "def to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef make_bst(rng, values, ties=False):\n    root = None\n    for v in values:\n        if root is None:\n            root = [v, None, None]\n            continue\n        cur = root\n        while True:\n            if v == cur[0] and ties:\n                side = rng.choice([1, 2])\n            else:\n                side = 1 if v < cur[0] else 2\n            if cur[side] is None:\n                cur[side] = [v, None, None]\n                break\n            cur = cur[side]\n    return root\n\ndef level(root):\n    if root is None:\n        return []\n    return to_level(root)\n\ndef gen(rng):\n    n = rng.randint(1, 14)\n    top = rng.choice([3, 5, 8])\n    values = [rng.randint(1, top) for _ in range(n)]\n    k = rng.randint(1, top + 1)\n    return {'root': level(make_bst(rng, values, ties=True)), 'k': k}"
+  },
+  "v2": {
+   "name": "剪枝中序加二分建树",
+   "one": "中序遍历时跳过范围外的子树，抄出范围内的数，再每次取正中间当树根",
+   "idea": "像从排好队的名册里只留一段：二叉搜索树的中序遍历（左、自己、右）本来就是从小到大。走的时候可以偷懒：节点比 low 还小，左边全更小，不用进；节点比 high 还大，右边全更大，不用进。抄出范围内的数后，每次取正中间的数当树根，左半搭左子树，右半搭右子树。例子范围 2 到 5，抄出 [2,3,4,5]，中间是 3，得到 [3,2,4,null,null,null,5]。",
+   "same": false,
+   "why_best": "网站上的做法是普通中序遍历，每个节点都走一遍，是 O(n) 时间。利用搜索树的性质剪掉范围外的子树，只走路径和范围内的节点，是 O(h + k)；搭树每个数只用一次，是 O(k)。k 比 n 小很多时更快，写法几乎一样。",
+   "steps": [
+    "中序遍历二叉搜索树：左、自己、右，数就是从小到大",
+    "自己不比 low 大就不进左子树，自己不比 high 小就不进右子树",
+    "在 low 到 high 之间的数按顺序放进 vals",
+    "每次取 vals 一段正中间的数当树根，偏左的那个",
+    "左半段搭左子树，右半段搭右子树，一直到段里没有数"
+   ],
+   "t": "O(h + k)",
+   "s": "O(h + k)",
+   "def": "h 是原树的高度，k 是落在 low 到 high 之间的数的个数",
+   "why": "中序只走路径和范围内的节点；搭树每个数用一次；空间是递归栈 O(h) 加 vals 里的 k 个数",
+   "traps": [
+    "范围包括两头，判断用 low <= node.val <= high，别漏掉等号",
+    "剪枝的条件是 node.val > low 才进左边、node.val < high 才进右边，别写反",
+    "两个中间数时取偏左的，(left + right) // 2 刚好是偏左"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    values = rng.sample(range(1, 41), n)\n    a = rng.choice(values)\n    b = rng.choice(values)\n    low = min(a, b) - rng.randint(0, 2)\n    high = max(a, b) + rng.randint(0, 2)\n    return {'root': to_level(make_bst(values)), 'low': low, 'high': high}\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef make_bst(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = [v, None, None]\n            continue\n        cur = root\n        while True:\n            side = 1 if v < cur[0] else 2\n            if cur[side] is None:\n                cur[side] = [v, None, None]\n                break\n            cur = cur[side]\n    return root\n",
+   "code": "class Solution:\n    def balanceRange(self, root: TreeNode, low: int, high: int) -> TreeNode:\n        vals = []\n        def inorder(node):\n            if node is None:\n                return\n            if node.val > low:\n                inorder(node.left)\n            if low <= node.val <= high:\n                vals.append(node.val)\n            if node.val < high:\n                inorder(node.right)\n\n        inorder(root)\n\n        def build(left, right):\n            if left > right:\n                return None\n            middle = (left + right) // 2\n            node = TreeNode(vals[middle])\n            node.left = build(left, middle - 1)\n            node.right = build(middle + 1, right)\n            return node\n\n        return build(0, len(vals) - 1)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 balanceRange：root 是二叉搜索树，只留 low 到 high 之间的数再搭平衡树",
+    "3": "vals 按从小到大装留下的数",
+    "4": "内部函数 inorder：中序遍历（左、自己、右），二叉搜索树这样走出来就是从小到大",
+    "5": "走到空的地方了",
+    "6": "没东西可看，返回上一层",
+    "7": "自己比 low 大，左边才可能有 low 以上的数；否则左边全太小，跳过",
+    "8": "先走左子树",
+    "9": "自己在范围里（包括两头）",
+    "10": "把自己放进 vals，放进去时已经是从小到大",
+    "11": "自己比 high 小，右边才可能有 high 以下的数；否则右边全太大，跳过",
+    "12": "再走右子树",
+    "14": "从树根开始走，把范围里的数按顺序抄进 vals",
+    "16": "内部函数 build：用 vals 里下标 left 到 right 的数搭一棵平衡的树",
+    "17": "这一段没有数了",
+    "18": "没有数就是空树",
+    "19": "取正中间的下标；// 是整除，两个中间数时取偏左的",
+    "20": "用中间的数造一个新节点当头",
+    "21": "中间左边的数搭成左子树",
+    "22": "中间右边的数搭成右子树",
+    "23": "交出这个节点，它就是这一段的树根",
+    "25": "用整个 vals 搭树，交出树根"
+   }
+  },
+  "v3": {
+   "name": "收集排序再二分建树",
+   "one": "先把所有数收出来排好序，再每次取正中间的数当树根，左右各搭一半",
+   "idea": "像把一堆散乱的卡片搭成金字塔：先把所有数字收集起来排成从小到大一排（这棵树不是搜索树，走出来的顺序不可信，所以要排序）。然后每次取这一段正中间的数当树根，左边一半搭左子树，右边一半搭右子树，这样左右高度最多差 1。例子 [3,1,2]：收出来排好是 [1,2,3]，中间是 2，得到 [2,1,3]。",
+   "same": true,
+   "why_best": "要让搭出来的树满足「左小右大」，就必须知道数的大小顺序，随便的树要排序，是 O(n log n)；排好后搭树是 O(n)。不排序没法保证搜索树的性质，所以没法更快。这张卡现在的答案已经是最优。",
+   "steps": [
+    "中序遍历（或任何遍历）把树上所有的数收进 vals",
+    "把 vals 从小到大排序",
+    "每次取 vals 一段正中间的数当树根，偏左的那个",
+    "左半段搭左子树，右半段搭右子树",
+    "一直到段里没有数，返回空；交出最上面的树根"
+   ],
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是树上节点的个数",
+   "why": "排序是 O(n log n)，遍历和搭树各 O(n)；vals 装 n 个数，递归栈最深 O(log n)",
+   "traps": [
+    "随便的树中序遍历出来不是从小到大，必须排序再搭",
+    "两个中间数时取偏左的，(left + right) // 2 刚好是偏左",
+    "搭树时下标范围是 left 到 right 都包括，左半段是 middle - 1 结尾"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 14)\n    vals = rng.sample(range(1, 60), n)\n    mode = 1 if rng.random() < 0.7 else rng.choice([0, 2])\n    return {'root': to_level(rand_tree(rng, vals, mode))}\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef rand_tree(rng, vals, mode):\n    if not vals:\n        return None\n    n = len(vals)\n    if mode == 1:\n        left = (n - 1) // 2 + rng.choice([0, 0, 0, 1, -1])\n    elif mode == 2 and rng.random() < 0.7:\n        left = rng.choice([0, n - 1])\n    else:\n        left = rng.randint(0, n - 1)\n    left = max(0, min(n - 1, left))\n    return [vals[0], rand_tree(rng, vals[1:1 + left], mode), rand_tree(rng, vals[1 + left:], mode)]\n",
+   "code": "class Solution:\n    def treeToBalancedBST(self, root: TreeNode) -> TreeNode:\n        vals = []\n        def inorder(node):\n            if node is None:\n                return\n            inorder(node.left)\n            vals.append(node.val)\n            inorder(node.right)\n\n        inorder(root)\n        vals.sort()\n\n        def build(left, right):\n            if left > right:\n                return None\n            middle = (left + right) // 2\n            node = TreeNode(vals[middle])\n            node.left = build(left, middle - 1)\n            node.right = build(middle + 1, right)\n            return node\n\n        return build(0, len(vals) - 1)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 treeToBalancedBST：root 是一棵随便的二叉树，交出搭好的平衡搜索树",
+    "3": "vals 装树上所有的数",
+    "4": "内部函数 inorder：把树上每个节点的数都收进 vals",
+    "5": "走到空的地方了",
+    "6": "没东西可看，返回上一层",
+    "7": "先走左子树",
+    "8": "把自己的数放进 vals",
+    "9": "再走右子树",
+    "11": "从树根开始，把所有数收进 vals",
+    "12": "这棵树不是搜索树，收出来的数没有顺序，要自己从小到大排好（sort 原地排序）",
+    "14": "内部函数 build：用 vals 里下标 left 到 right 的数搭一棵平衡的树",
+    "15": "这一段没有数了",
+    "16": "没有数就是空树",
+    "17": "取正中间的下标；// 是整除，两个中间数时取偏左的",
+    "18": "用中间的数造一个新节点当头",
+    "19": "中间左边的数搭成左子树",
+    "20": "中间右边的数搭成右子树",
+    "21": "交出这个节点，它就是这一段的树根",
+    "23": "用整个 vals 搭树，交出树根"
+   }
+  },
+  "v0": {
+   "name": "中序遍历接成直线",
+   "one": "中序遍历从小到大走，每走到一个数就造新节点接在直线末尾的右边",
+   "idea": "像串糖葫芦：二叉搜索树中序遍历（左、自己、右）走出来正好从小到大。准备一个占位的头节点 dummy 和一个指着串尾的 tail，每走到一个数，就造一个新节点接在 tail 右边，再把 tail 挪过去。走完后 dummy 的右孩子就是最小的数，整串都是右孩子。例子 [2,1,3]：先接 1，再接 2，最后接 3，得到 [1,null,2,null,3]。",
+   "same": false,
+   "why_best": "网站上的做法先把所有数抄进列表再搭树，要额外装 n 个数，是 O(n) 空间。这里边走边接，不用先抄，额外空间只是递归栈 O(h)（新节点是要交出的答案，不算）；时间都是 O(n)，每个节点只走一次，不可能更快。",
+   "steps": [
+    "造一个占位头节点 dummy，tail 指着它",
+    "中序遍历：先走左子树，再处理自己，再走右子树",
+    "处理自己：造同样数字的新节点接在 tail 右边",
+    "tail 挪到新节点上，继续走右子树",
+    "走完后交出 dummy 的右孩子，就是最小的数"
+   ],
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的节点个数，h 是树的高度",
+   "why": "每个节点走一次、造一个新节点；额外空间只有递归栈，深度是树高（新串是交出的答案不算）",
+   "traps": [
+    "要用 nonlocal 声明 tail，不然在内部函数里改不了外层的 tail",
+    "新节点的 left 保持空，只接 right，别把原来的左孩子带过来",
+    "要先走左子树再接自己，顺序反了就不是从小到大"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    values = rng.sample(range(1, 41), n)\n    return {'root': to_level(make_bst(values))}\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef make_bst(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = [v, None, None]\n            continue\n        cur = root\n        while True:\n            side = 1 if v < cur[0] else 2\n            if cur[side] is None:\n                cur[side] = [v, None, None]\n                break\n            cur = cur[side]\n    return root\n",
+   "code": "class Solution:\n    def increasingBST(self, root: TreeNode) -> TreeNode:\n        dummy = TreeNode(0)\n        tail = dummy\n\n        def inorder(node):\n            nonlocal tail\n            if node is None:\n                return\n            inorder(node.left)\n            tail.right = TreeNode(node.val)\n            tail = tail.right\n            inorder(node.right)\n\n        inorder(root)\n        return dummy.right",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 increasingBST：root 是二叉搜索树，交出拉成直线后的树根",
+    "3": "dummy 是个占位的头节点，真正的树根是它的右孩子，这样第一个节点也不用特殊处理",
+    "4": "tail 指着直线目前的最后一个节点，新节点都接在它后面",
+    "6": "内部函数 inorder：中序遍历（左、自己、右），走出来就是从小到大",
+    "7": "tail 在外层，要改它就得写 nonlocal，不然会当成新变量",
+    "8": "走到空的地方了",
+    "9": "没东西可看，返回上一层",
+    "10": "先走左子树，比自己小的先接上",
+    "11": "造一个同样数字的新节点，接在直线末尾的右边",
+    "12": "tail 往后挪到这个新节点上",
+    "13": "再走右子树，比自己大的后接上",
+    "15": "从树根开始，按从小到大一个个接成直线",
+    "16": "占位头节点的右孩子就是最小的数，交出它"
+   }
+  },
+  "v6": {
+   "name": "后序算高度顺手数",
+   "one": "一次后序遍历：先算左右子树的高度，高度差超过 1 就记一个失衡节点",
+   "idea": "像检查一栋楼每层的左右两翼：想知道一个节点是否失衡，要先知道左右子树各有多高。所以让函数先去问左右孩子「你们多高」（后序：先左右、再自己），拿到两个高度后，差超过 1 就把计数加 1，再把自己的高度（较高一边加 1）告诉上一层。每个节点只算一次。例子 [1,2,null,3]：3 高 1，2 的左边高 1、右边 0，没失衡；1 的左边高 2、右边 0，差 2，失衡，一共 1 个。",
+   "same": false,
+   "why_best": "暴力做法每个节点都重新数一遍左右子树高度，最坏 O(n²)。网站上的做法用字典记高度避免重复，是 O(n) 时间，但额外装了字典和列表，是 O(n) 空间。这里一次后序遍历边算高度边计数，不需要额外存储，时间 O(n)，空间只有递归栈 O(h)。",
+   "steps": [
+    "写一个函数 height，交出一棵树的高度，空树是 0",
+    "先算左子树和右子树的高度",
+    "两个高度差的绝对值超过 1，失衡个数加 1",
+    "交出自己的高度：较高的一边加 1",
+    "从树根调用一次，交出失衡个数"
+   ],
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的节点个数，h 是树的高度",
+   "why": "每个节点只算一次高度、做常数次比较；只用了递归栈，深度是树高",
+   "traps": [
+    "要先算完左右高度再判断，所以是先递归、后判断（后序）",
+    "失衡是高度差大于 1，等于 1 不算",
+    "要用 nonlocal 声明 count，不然内部函数里加不上"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(0, 14)\n    vals = rng.sample(range(1, 60), n)\n    mode = 1 if rng.random() < 0.7 else rng.choice([0, 2])\n    return {'root': to_level(rand_tree(rng, vals, mode))}\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef rand_tree(rng, vals, mode):\n    if not vals:\n        return None\n    n = len(vals)\n    if mode == 1:\n        left = (n - 1) // 2 + rng.choice([0, 0, 0, 1, -1])\n    elif mode == 2 and rng.random() < 0.7:\n        left = rng.choice([0, n - 1])\n    else:\n        left = rng.randint(0, n - 1)\n    left = max(0, min(n - 1, left))\n    return [vals[0], rand_tree(rng, vals[1:1 + left], mode), rand_tree(rng, vals[1 + left:], mode)]\n",
+   "code": "class Solution:\n    def countUnbalanced(self, root: TreeNode) -> int:\n        count = 0\n\n        def height(node):\n            nonlocal count\n            if node is None:\n                return 0\n            left = height(node.left)\n            right = height(node.right)\n            if abs(left - right) > 1:\n                count += 1\n            return 1 + max(left, right)\n\n        height(root)\n        return count",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countUnbalanced：root 是二叉树，交出左右高度差超过 1 的节点个数",
+    "3": "count 记失衡的节点有几个",
+    "5": "内部函数 height：交出以 node 为根的树的高度，顺便数失衡的节点",
+    "6": "count 在外层，要改它就得写 nonlocal，不然会当成新变量",
+    "7": "走到空树了",
+    "8": "空树高度是 0",
+    "9": "先算左子树的高度",
+    "10": "再算右子树的高度",
+    "11": "abs 是绝对值；两边高度差超过 1，这个节点失衡",
+    "12": "失衡的节点数加 1",
+    "13": "自己这棵树的高度：较高的一边再加自己这一层",
+    "15": "从树根开始算一遍，数就记在 count 里",
+    "16": "交出失衡的节点个数"
+   }
+  },
+  "v7": {
+   "name": "找回顺序再二分建树",
+   "one": "找到最小的数把数组转回从小到大，再每次取正中间的数当树根",
+   "idea": "像一本被翻错页的书：有序数组转了几位后，最小的数不在开头，但它就是本来的第一页。先找到最小的数的位置，把它前后两段对调拼起来，顺序就回来了。然后每次取正中间的数当树根，左半段搭左子树，右半段搭右子树。例子 [3,4,1,2]：最小是 1，拼成 [1,2,3,4]，中间取偏左的 2，得到 [2,1,3,null,null,null,4]。",
+   "same": true,
+   "why_best": "找回顺序用 min 和切片是 O(n)；用二分找旋转点能降到 O(log n)，但搭树每个数都要建一个节点，本来就要 O(n)，总时间没变，所以面试一般不用二分。这张卡现在的答案已经是最优。",
+   "steps": [
+    "找最小的数的位置 start，它是本来的开头",
+    "把 nums 从 start 开始接上前面那段，得到从小到大的 vals",
+    "每次取 vals 一段正中间的数当树根，偏左的那个",
+    "左半段搭左子树，右半段搭右子树",
+    "一直到段里没有数，返回空；交出最上面的树根"
+   ],
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "找最小值、切片拼接和搭树都是 O(n)；vals 装 n 个数，递归栈最深 O(log n)",
+   "traps": [
+    "一位都没转时，最小的数就在开头，start 是 0，切片照样对",
+    "要拼成 nums[start:] + nums[:start]，两段顺序别写反",
+    "两个中间数时取偏左的，(left + right) // 2 刚好是偏左"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    values = sorted(rng.sample(range(-20, 40), n))\n    shift = rng.randint(0, n - 1)\n    return {'nums': values[shift:] + values[:shift]}",
+   "code": "class Solution:\n    def sortedRotatedToBST(self, nums: List[int]) -> TreeNode:\n        start = nums.index(min(nums))\n        vals = nums[start:] + nums[:start]\n\n        def build(left, right):\n            if left > right:\n                return None\n            middle = (left + right) // 2\n            node = TreeNode(vals[middle])\n            node.left = build(left, middle - 1)\n            node.right = build(middle + 1, right)\n            return node\n\n        return build(0, len(vals) - 1)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 sortedRotatedToBST：nums 是被转过几位的有序数组，交出平衡搜索树的树根",
+    "3": "min 找最小的数，index 找它的位置；最小的数就是本来的开头",
+    "4": "切片把数组从最小的数那里重新接起来，就恢复成从小到大",
+    "6": "内部函数 build：用 vals 里下标 left 到 right 的数搭一棵平衡的树",
+    "7": "这一段没有数了",
+    "8": "没有数就是空树",
+    "9": "取正中间的下标；// 是整除，两个中间数时取偏左的",
+    "10": "用中间的数造一个新节点当头",
+    "11": "中间左边的数搭成左子树",
+    "12": "中间右边的数搭成右子树",
+    "13": "交出这个节点，它就是这一段的树根",
+    "15": "用整个 vals 搭树，交出树根"
+   }
   }
  }
 }

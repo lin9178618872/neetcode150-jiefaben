@@ -184,6 +184,98 @@
     "合并时用 start <= 最后一段的结尾，首尾挨着不合；结尾要取 max"
    ],
    "gen": "def disjoint(rng):\n    result = []\n    pos = rng.randint(0, 3)\n    for _ in range(rng.randint(0, 5)):\n        start = pos + rng.randint(0, 3)\n        end = start + rng.randint(0, 4)\n        result.append([start, end])\n        pos = end + 1\n    return result\n\n\ndef gen(rng):\n    return {'lists': [disjoint(rng) for _ in range(rng.randint(0, 6))]}"
+  },
+  "v2": {
+   "name": "排序扫描线",
+   "one": "每个区间拆成开头加 1、结尾后一格减 1 两个事件，排序后一路扫，数到 k 就是大家都盖着",
+   "idea": "像数一条路上有几盏灯亮着：每份清单里的一个区间，就是一盏灯在「开头」亮、在「结尾后一格」灭。把所有亮灭事件排好队，从左往右扫，随时记下现在亮着几盏。亮着的灯数等于清单数 k，就说明每份清单都盖着这里。例子 3 份清单：走到 2，三盏灯都亮；走到 4，[0,3] 灭了，交出 [2, 3]，接着 [4,10] 亮起；走到 6 又交出 [4, 5]。",
+   "same": false,
+   "why_best": "现在的答案一份份往下合并，每一轮都要把上一轮的结果扫一遍，最坏是 O(k * N)。这里把所有区间的开头、结尾事件放在一起排一次序，只扫一遍，是 O(N log N)（N 是区间总数），k 再大也不用多扫。",
+   "steps": [
+    "每个区间变成两个事件：在开头加 1，在结尾后一格减 1",
+    "把所有事件排好序，同一个位置先减后加",
+    "covered 记现在有几份清单盖着，last 记上一个事件的位置，从左往右处理每个事件",
+    "处理事件之前，如果 covered 等于 k，而且位置往前走了，就交出 [last, 位置 - 1]",
+    "然后 covered 加上这个事件的变化，last 换成这个位置",
+    "全部处理完，交出 result"
+   ],
+   "code": "class Solution:\n    def intervalIntersectionAll(self, lists: List[List[List[int]]]) -> List[List[int]]:\n        k = len(lists)\n        events = []\n        for oneList in lists:\n            for start, end in oneList:\n                events.append((start, 1))\n                events.append((end + 1, -1))\n        events.sort()\n        result = []\n        covered = 0\n        last = 0\n        for position, change in events:\n            if covered == k and position > last:\n                result.append([last, position - 1])\n            covered += change\n            last = position\n        return result",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 intervalIntersectionAll：lists 是 k 份清单，交出每份都盖住的区间",
+    "3": "k 是清单的份数，亮着的灯数数到它才算每份都盖着",
+    "4": "events 装所有事件，每个事件是（位置，变化）一对",
+    "5": "一份份清单看",
+    "6": "一次拿出区间的开头 start 和结尾 end（拆开赋值）",
+    "7": "开头处有一份清单开始盖着：变化 +1",
+    "8": "两头都算，所以结尾后一格才不盖：位置 end + 1，变化 -1",
+    "9": "sort 排序：先按位置，位置一样时 -1 排在 1 前面（元组一项项比）",
+    "10": "result 装要交出的区间",
+    "11": "covered：现在有几份清单盖着，一开始是 0",
+    "12": "last：上一个事件的位置",
+    "13": "从左往右一个个处理事件，同时拿出位置和变化",
+    "14": "处理之前每份清单都盖着（covered 等于 k），而且位置往前走了，这一段就是答案",
+    "15": "这一段是 last 到 position - 1（position 本身已经不盖了）",
+    "16": "处理这个事件：covered 加上变化",
+    "17": "记住这个位置，下一段从这里开始",
+    "18": "交出所有区间"
+   },
+   "t": "O(N log N)",
+   "s": "O(N)",
+   "def": "N 是所有清单里区间的总个数",
+   "why": "每个区间产生 2 个事件，排序 O(N log N)，再扫一遍；事件列表最多装 2N 项",
+   "traps": [
+    "结尾事件的位置要用 end + 1，因为区间两头都算",
+    "同一个位置要先减后加：元组排序时 -1 本来就排在 1 前面，别改成反的",
+    "同一份清单里首尾紧挨着的两个区间，交出时要分成两块，不合并",
+    "要先用 covered 判断再改它：用的是处理这个事件之前的数"
+   ],
+   "gen": "def gen(rng):\n    k = rng.randint(1, 4)\n    lists = []\n    for _ in range(k):\n        one = []\n        pos = rng.randint(0, 3)\n        for _ in range(rng.randint(0, 4)):\n            start = pos + rng.randint(0, 3)\n            end = start + rng.randint(0, 5)\n            one.append([start, end])\n            pos = end + 1\n        if rng.random() < 0.85 and not one:\n            one.append([rng.randint(0, 3), rng.randint(4, 12)])\n        lists.append(one)\n    return {'lists': lists}"
+  },
+  "v5": {
+   "name": "双指针一次扫",
+   "one": "两份清单都只往前走，把第一份每个区间被第二份挖掉后剩下的块交出来",
+   "idea": "像撕胶带：第一份的每个区间是一条胶带，第二份的区间是要挖掉的部分。拿着一条胶带，把第二份里和它重叠的区间从左到右一块块挖掉：挖之前剩下的那一段交出去，最后剩的尾巴也交出去。两份清单都排好序，所以第二份的指针只往前走。例子：[1,7] 被 [3,4] 挖掉，先交出 [1,2]；再被 [6,10] 挖掉，交出 [5,5]。",
+   "same": true,
+   "why_best": "暴力做法把第一份的每个整数点都拿去第二份里查，点数可能很大。这里两份清单都只往前走一遍，是 O(n + m)，只用几个变量，空间 O(1)；每个区间至少要看一眼，没法更快。现在的答案就是这个做法，已经最优。",
+   "steps": [
+    "result 装答案，j 指着第二份里还没用完的区间",
+    "一个个看第一份的区间，start 和 end 是它还没处理的范围",
+    "j 往前跳过所有结尾比 start 还小的区间，它们碰不到后面的区间",
+    "再用 k 往后看每个和当前区间重叠的区间：它前面剩下的一段交出去，start 挪到它结尾后一格",
+    "挖完了，如果 start 还没超过 end，剩下的尾巴 [start, end] 交出去"
+   ],
+   "code": "class Solution:\n    def intervalDifference(self, firstList: List[List[int]], secondList: List[List[int]]) -> List[List[int]]:\n        result = []\n        j = 0\n        for start, end in firstList:\n            while j < len(secondList) and secondList[j][1] < start:\n                j += 1\n            k = j\n            while k < len(secondList) and secondList[k][0] <= end:\n                cutStart, cutEnd = secondList[k]\n                if cutStart > start:\n                    result.append([start, cutStart - 1])\n                start = cutEnd + 1\n                k += 1\n            if start <= end:\n                result.append([start, end])\n        return result",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 intervalDifference：交出第一份盖住、第二份没盖住的块",
+    "3": "result 装要交出的块",
+    "4": "j：第二份里第一个还可能碰到后面区间的位置",
+    "5": "一个个看第一份的区间，拆成开头 start 和结尾 end",
+    "6": "第二份的区间 j 结尾比 start 还小，说明它在左边很远",
+    "7": "那它再也碰不到后面的区间，j 往前走一步",
+    "8": "k 从 j 开始往后看，不动 j，因为后面的区间可能还会碰到同一个",
+    "9": "只要第二份的区间 k 开头不超过 end，它就和当前区间重叠",
+    "10": "拿出这个要挖掉的区间的开头和结尾",
+    "11": "挖掉区间开头比 start 大，说明 start 到它前一格还剩一块",
+    "12": "把这块 [start, 它的开头 - 1] 交出去",
+    "13": "剩下的部分从挖掉区间结尾后一格开始（两头都算）",
+    "14": "k 往后看下一个重叠区间",
+    "15": "挖完之后，start 还没超过 end",
+    "16": "说明还有一块尾巴 [start, end]，交出去",
+    "17": "全部看完，交出 result"
+   },
+   "t": "O(n + m)",
+   "s": "O(1)",
+   "def": "n 是 firstList 的长度，m 是 secondList 的长度",
+   "why": "j 和 k 只往前走，每个第二份区间只会碰到相邻的几个第一份区间，总共不超过 n + m；只用几个变量",
+   "traps": [
+    "k 往后看的时候不要动 j：后面的第一份区间可能还会碰到同一个第二份区间",
+    "挖掉区间的开头不比 start 大时，前面没有剩下的块，不能交出空区间",
+    "start 要挪到 cutEnd + 1，因为区间两头都算",
+    "不同区间切出的块不合并，每个第一份区间单独处理"
+   ],
+   "gen": "def gen(rng):\n    def make():\n        one = []\n        pos = rng.randint(0, 3)\n        for _ in range(rng.randint(0, 4)):\n            start = pos + rng.randint(0, 3)\n            end = start + rng.randint(0, 5)\n            one.append([start, end])\n            pos = end + 1\n        return one\n    return {'firstList': make(), 'secondList': make()}"
   }
  }
 }

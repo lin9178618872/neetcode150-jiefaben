@@ -108,6 +108,134 @@
     "第一列的 ways 永远是 1（只有一条路直着下来），ways[0] 不用改"
    ],
    "gen": "def gen(rng):\n    rows = rng.randint(1, 5)\n    cols = rng.randint(1, 5)\n    top = rng.randint(1, 4)\n    return {'grid': [[rng.randint(0, top) for _ in range(cols)] for _ in range(rows)]}"
+  },
+  "v1": {
+   "name": "动态规划填表（外加一圈边）",
+   "one": "每格记走到这里的最小和，石头格一直写无穷大，最后看右下角",
+   "idea": "每个格子都问一句：我是从上面走来，还是从左边走来，哪边更省？每格记下走到这儿的最小和。石头不能走，就让它一直写着“无穷大”（走不通）。表外面多围一圈无穷大，这样第一行、第一列不用特殊照顾。例子 [[1,-1],[-1,1]]：右下角的上面和左边都是石头，只能拿到无穷大，所以交出 -1。",
+   "same": true,
+   "why_best": "这张卡现在的答案已经是 O(m * n) 时间：暴力把每条路线都走一遍，路线数是指数级，而这里每格只看上面和左边两个格子。每格至少要读一次，不可能更快。表还可以压成一行省空间，但面试里写二维表最清楚。",
+   "steps": [
+    "准备表 best，比地图多一行一列，全部填无穷大 inf",
+    "把 best[0][1] 设成 0，让起点那格从“出发前花费 0”算起",
+    "逐格往右往下走，写着 -1 的石头格跳过，让它留着 inf",
+    "不是石头的格子：最小和 = 上面和左边里较小的 + 这格的数",
+    "看右下角：还是 inf 就交出 -1，否则交出那个最小和"
+   ],
+   "code": "class Solution:\n    def minPathSumWithRocks(self, grid: List[List[int]]) -> int:\n        rows = len(grid)\n        cols = len(grid[0])\n        inf = float('inf')\n        best = [[inf] * (cols + 1) for _ in range(rows + 1)]\n        best[0][1] = 0\n        for r in range(rows):\n            for c in range(cols):\n                if grid[r][c] != -1:\n                    best[r + 1][c + 1] = min(best[r][c + 1], best[r + 1][c]) + grid[r][c]\n        if best[rows][cols] == inf:\n            return -1\n        return best[rows][cols]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minPathSumWithRocks：grid 是地图，交出最小和或 -1",
+    "3": "rows 是地图的行数",
+    "4": "cols 是地图的列数（第一行有几个数）",
+    "5": "inf 表示无穷大（比任何和都大），用来标记“走不到”",
+    "6": "造表 best：比地图多一行一列，全填 inf；best[r + 1][c + 1] 对应地图的 (r, c)",
+    "7": "起点左边那格（best[0][1]）设成 0，这样起点就等于 0 加上自己的数",
+    "8": "外层循环：一行一行看",
+    "9": "内层循环：一列一列看",
+    "10": "不是石头才计算；石头格不动，一直是 inf",
+    "11": "走到这格的最小和：取上面、左边里较小的，再加上这格的数（inf 加数还是 inf）",
+    "12": "右下角还是 inf，说明哪条路都走不到",
+    "13": "交出 -1",
+    "14": "否则右下角就是最小和，交出它"
+   },
+   "t": "O(m * n)",
+   "s": "O(m * n)",
+   "def": "m 是 grid 的行数，n 是 grid 的列数",
+   "why": "每个格子只算一次；表和地图一样大，所以空间也是 m * n",
+   "traps": [
+    "表要比地图多一圈，best 的下标比 grid 大 1，别写岔",
+    "石头格要跳过、留着 inf，不能把 -1 加进和里",
+    "造二维表不能写 [[inf] * 列数] * 行数，那样每一行是同一个列表"
+   ],
+   "gen": "def gen(rng):\n    m = rng.randint(1, 5); n = rng.randint(1, 5)\n    g = [[rng.choice([-1, -1, rng.randint(0, 9), rng.randint(0, 9), rng.randint(0, 9)]) for _ in range(n)] for _ in range(m)]\n    g[0][0] = rng.randint(0, 9)\n    return {'grid': g}"
+  },
+  "v6": {
+   "name": "逐行动态规划",
+   "one": "只留上一行的最小和，每格从左上或正上两个格子里挑小的",
+   "idea": "三角形一行一行往下走。每一格只能从上一行的“左上”或“正上”走来，所以只要记住上一行每格的最小和，不用整张表。最左一格只有正上一个来路，最右一格只有左上一个来路。例子 [[2],[3,4],[6,5,7],[4,1,8,3]]：第二行是 [5,6]，第三行是 [11,10,13]，最后一行是 [15,11,18,16]。",
+   "same": false,
+   "why_best": "这张卡现在的答案存了整张 O(n^2) 的表。其实每一行只用到上一行，只留一行就够，额外空间降到 O(n)；时间还是 O(n^2)，因为每个数都要看一次，没法更快。",
+   "steps": [
+    "用 best 记上一行每格的最小和，一开始只有顶上那个数",
+    "从第 1 行开始，一行一行往下算，每行造一个新列表 new_best",
+    "最左一格只能从正上来，最右一格只能从左上来",
+    "中间的格子从左上、正上里挑较小的，再加上这格的数",
+    "这一行算完，new_best 换成 best，最后交出 best"
+   ],
+   "code": "class Solution:\n    def minPathSums(self, grid: List[List[int]]) -> List[int]:\n        best = [grid[0][0]]\n        for r in range(1, len(grid)):\n            new_best = []\n            for c in range(r + 1):\n                if c == 0:\n                    cheapest = best[0]\n                elif c == r:\n                    cheapest = best[r - 1]\n                else:\n                    cheapest = min(best[c - 1], best[c])\n                new_best.append(cheapest + grid[r][c])\n            best = new_best\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minPathSums：grid 是三角形，交出最后一行每格的最小路线和",
+    "3": "best 记当前这一行每格的最小和，第 0 行只有顶上那个数",
+    "4": "从第 1 行开始一行一行往下，len(grid) 是总行数",
+    "5": "new_best 装这一行算出来的结果",
+    "6": "第 r 行有 r + 1 个数，c 是这一行的第几个",
+    "7": "最左一格：只能从正上那格走来",
+    "8": "来路就是上一行的第 0 个",
+    "9": "最右一格（c 等于 r）：只能从左上走来",
+    "10": "来路就是上一行最后一个，下标 r - 1",
+    "11": "中间的格子：左上、正上两条路都行",
+    "12": "取这两个里较小的",
+    "13": "这格的最小和 = 较小的来路 + 这格的数",
+    "14": "这一行算完，换成新的一行，旧的扔掉",
+    "15": "交出最后一行"
+   },
+   "t": "O(n^2)",
+   "s": "O(n)",
+   "def": "n 是三角形的行数",
+   "why": "三角形一共约 n * n / 2 个数，每个只算一次；只同时留着相邻两行，最多 n 个数",
+   "traps": [
+    "最左、最右两格来路只有一个，直接用 best[c - 1] 或 best[c] 会越界",
+    "第 r 行有 r + 1 个数，内层循环是 range(r + 1) 不是 range(r)",
+    "一定要把 new_best 赋给 best，不然下一行还在用旧的"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 7)\n    return {'grid': [[rng.randint(-9, 9) for _ in range(r + 1)] for r in range(n)]}"
+  },
+  "v7": {
+   "name": "堆优化最短路",
+   "one": "用堆每次取花费最少的格子往四周扩，更便宜就更新邻居",
+   "idea": "能走回头路，从上到下扫一遍就不对了。把每个格子当成路口，走进去要付代价。用堆（每次能立刻拿出最小的那个）管着等处理的格子：每次拿出目前花费最少的格子，往上下左右看一圈，能让邻居花得更少就更新并放进堆。代价都不是负数，所以拿出来的格子花费不会再变小。例子 [[3,2],[8,1]]：3 → 2 → 1，一共 6。",
+   "same": true,
+   "why_best": "暴力把所有（能绕圈的）路线都试一遍，路线多到数不清。堆每次拿花费最小的格子，每个格子只有变便宜才进堆，是 O(m * n * log(m * n))。代价不为负时这就是标准做法，面试里没有更简单更快的写法，这张卡现在的答案已经是它。",
+   "steps": [
+    "建表 best 记起点到每格的最小花费，全是 inf，起点是它自己的代价",
+    "堆里放（花费，行，列），先放进起点",
+    "每次从堆里拿出花费最少的格子；比表里记的大就是过期的，跳过",
+    "往上下左右四个邻居看，在地图里并且花得更少，就更新表并放进堆",
+    "堆空了，best 右下角就是答案"
+   ],
+   "code": "class Solution:\n    def minPathSum(self, grid: List[List[int]]) -> int:\n        rows = len(grid)\n        cols = len(grid[0])\n        best = [[float('inf')] * cols for _ in range(rows)]\n        best[0][0] = grid[0][0]\n        heap = [(grid[0][0], 0, 0)]\n        while heap:\n            cost, r, c = heapq.heappop(heap)\n            if cost > best[r][c]:\n                continue\n            for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:\n                nr = r + dr\n                nc = c + dc\n                if 0 <= nr < rows and 0 <= nc < cols and cost + grid[nr][nc] < best[nr][nc]:\n                    best[nr][nc] = cost + grid[nr][nc]\n                    heapq.heappush(heap, (best[nr][nc], nr, nc))\n        return best[rows - 1][cols - 1]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minPathSum：grid 每格是走进去的代价，交出最少总代价",
+    "3": "rows 是行数",
+    "4": "cols 是列数",
+    "5": "best[r][c] 记到这格目前知道的最小花费，一开始全是无穷大",
+    "6": "起点要付自己那格的代价",
+    "7": "堆里放（花费，行，列）三个一组；Python 的堆按第一个数排，最小的在最前面",
+    "8": "堆里还有格子要处理，就继续",
+    "9": "heapq.heappop 拿出花费最少的一个（heapq 是 Python 自带的堆工具）",
+    "10": "这条记录比表里的大，说明早就有更便宜的走法了，是过期的",
+    "11": "直接跳过，处理下一个",
+    "12": "上下左右四个方向，(dr, dc) 是行和列各走多少",
+    "13": "邻居的行",
+    "14": "邻居的列",
+    "15": "邻居在地图里，并且从这里走过去更便宜才处理",
+    "16": "更新邻居的最小花费",
+    "17": "用 heapq.heappush 把邻居放进堆，等着以后扩它",
+    "18": "交出右下角的最小花费"
+   },
+   "t": "O(m * n * log(m * n))",
+   "s": "O(m * n)",
+   "def": "m 是 grid 的行数，n 是 grid 的列数",
+   "why": "每个格子最多几次进堆，堆最多约 m * n 项，每次进出堆是 log；表和堆都和地图一样大",
+   "traps": [
+    "拿出来的记录要和 best 比，比表里大的是过期的，要跳过，不然会重复扩",
+    "起点那格的代价也要付，别把起点设成 0",
+    "更新邻居时用“花得更少”才放进堆，用小于等于会死循环式地重复"
+   ],
+   "gen": "def gen(rng):\n    m = rng.randint(1, 5); n = rng.randint(1, 5)\n    return {'grid': [[rng.randint(0, 9) for _ in range(n)] for _ in range(m)]}"
   }
  }
 }

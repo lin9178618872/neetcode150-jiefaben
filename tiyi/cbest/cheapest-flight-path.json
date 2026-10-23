@@ -90,6 +90,98 @@
     "起点自己的价格是 0（不飞也算到了），不要写成 -1"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(2, 6)\n    flights = []\n    for _ in range(rng.randint(n - 1, 2 * n + 2)):\n        a, b = rng.sample(range(n), 2)\n        flights.append([a, b, rng.randint(1, 20)])\n    return {'n': n, 'flights': flights, 'src': rng.randrange(n), 'k': rng.randint(0, 4)}"
+  },
+  "v4": {
+   "name": "Bellman-Ford 按趟数",
+   "one": "把航班一轮一轮地看，每轮只多坐一趟，中转费在出发城市不是起点时加上",
+   "idea": "像一轮一轮地问价：第 1 轮问「坐 1 趟飞机，到各城市最少多少钱」，第 2 轮问「坐 2 趟」……最多问 k + 1 轮。每一轮都拿上一轮的价格表去算新价格，所以每轮最多多坐一趟。如果这趟航班不是从起点出发，说明已经中转过一次，要多付 fee。例子：0→1→2 价格 100 + 100，第 2 趟从城市 1 出发，加 50，一共 250，比直飞 500 便宜。",
+   "same": true,
+   "why_best": "用 Dijkstra 要把「城市 + 已经坐了几趟」一起当状态，状态数是 n * k，代码更绕。这里每轮扫一遍所有航班，一共 k + 1 轮，是 O(k * (n + E))，还很好懂，是这类「限制趟数」的标准做法，网站上的答案思路一样，已经是最优。",
+   "steps": [
+    "prices 记起点到每个城市目前最少的钱，起点是 0，其他是无穷大",
+    "一共做 k + 1 轮，每轮先复制一份 prices 叫 new_prices",
+    "这一轮看每趟航班 s→d：s 还到不了就跳过",
+    "算这趟的花费：从起点出发只付票价，否则再加 fee",
+    "到 d 的新价格比 new_prices[d] 小就更新；一轮结束用 new_prices 换掉 prices",
+    "最后看 prices[dst]：还是无穷大交出 -1，否则交出它"
+   ],
+   "code": "class Solution:\n    def findCheapestPriceWithFee(self, n: int, flights: List[List[int]], src: int, dst: int, k: int, fee: int) -> int:\n        prices = [float(\"inf\")] * n\n        prices[src] = 0\n        for _ in range(k + 1):\n            new_prices = prices.copy()\n            for s, d, p in flights:\n                if prices[s] == float(\"inf\"):\n                    continue\n                cost = p if s == src else p + fee\n                if prices[s] + cost < new_prices[d]:\n                    new_prices[d] = prices[s] + cost\n            prices = new_prices\n        return -1 if prices[dst] == float(\"inf\") else prices[dst]",
+   "t": "O(k * (n + E))",
+   "s": "O(n)",
+   "def": "k 是最多中转次数，n 是城市个数，E 是 flights 的趟数",
+   "why": "一共 k + 1 轮，每轮复制 n 个价格并扫 E 趟航班；只存两张长度 n 的价格表",
+   "traps": [
+    "每轮必须用旧表 prices 算、写进新表 new_prices，直接改 prices 会让一轮坐多趟",
+    "中转费只在「出发城市不是起点」时才加，从起点直飞不加",
+    "轮数是 k + 1，不是 k：最多中转 k 次就是最多坐 k + 1 趟",
+    "终点还是无穷大要交出 -1，不能直接交出 inf"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(2, 5)\n    src = rng.randrange(n)\n    dst = rng.choice([c for c in range(n) if c != src])\n    flights = []\n    for _ in range(rng.randint(0, 9)):\n        s = rng.randrange(n)\n        d = rng.choice([c for c in range(n) if c != s and c != src] or [s])\n        if d != s and d != src:\n            flights.append([s, d, rng.randint(1, 20)])\n    return {'n': n, 'flights': flights, 'src': src, 'dst': dst, 'k': rng.randint(0, 3), 'fee': rng.randint(0, 10)}",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "交出最少要花的钱，飞不到交出 -1",
+    "3": "起点到每个城市目前最少的钱，开始都是无穷大（还到不了）",
+    "4": "起点到起点不用花钱",
+    "5": "最多坐 k + 1 趟，所以做 k + 1 轮；下划线表示这个变量用不到",
+    "6": "复制一份：这一轮只能用上一轮的价格，保证每轮只多坐一趟",
+    "7": "看每趟航班：s 出发，d 到达，票价 p",
+    "8": "s 还到不了",
+    "9": "这趟航班用不上，跳过",
+    "10": "从起点出发只付票价，从别处出发说明中转了，要再加 fee",
+    "11": "走这趟航班到 d 比已知的更便宜",
+    "12": "更新 d 的最少花费",
+    "13": "这一轮结束，用新价格表换掉旧的",
+    "14": "到不了交出 -1，否则交出最少花费"
+   }
+  },
+  "v6": {
+   "name": "Dijkstra 比价钱和趟数",
+   "one": "小顶堆按（总票价，趟数）从小到大取，先比价钱，价钱一样再比趟数",
+   "idea": "像找最省钱的路，价钱一样时要选趟数少的：把「价钱」和「趟数」绑成一对，价钱小的排前面，价钱一样趟数少的排前面。每个城市记下目前最好的一对。用小顶堆（堆顶永远是最小的）每次取出最好的城市，往它能飞的城市扩展，只要新的一对更好就更新。因为票价都是正数，先取出的一对一定是最终最好的。例子 0→1→2 是 [200, 2]，直飞要 500，所以交出 [200, 2]。",
+   "same": true,
+   "why_best": "不限中转次数的最短路，标准做法就是 Dijkstra：每个城市最终只确定一次，是 O(E log E)。Bellman-Ford 要扫 n 轮，是 O(n * E)，更慢。把趟数放进比较的第二位，是最少改动就能满足「价钱一样趟数最少」的写法；网站上的答案已经是它，已经最优。",
+   "steps": [
+    "把航班按出发城市分组，存成每个城市能飞到哪里、票价多少",
+    "best 记每个城市目前最好的（总票价，趟数），起点是 (0, 0)，其他是无穷大",
+    "把起点放进小顶堆，每次取出最小的一项",
+    "取出的是终点就直接交出它的（总票价，趟数）；比记录差的是过期项，跳过",
+    "对每个能飞的城市算（票价 + 本趟，趟数 + 1），比记录更小就更新并放进堆",
+    "堆空了还没到终点，交出 [-1, -1]"
+   ],
+   "code": "class Solution:\n    def cheapestFewest(self, n: int, flights: List[List[int]], src: int, dst: int) -> List[int]:\n        adj = [[] for _ in range(n)]\n        for s, d, p in flights:\n            adj[s].append((d, p))\n        best = [(float(\"inf\"), float(\"inf\"))] * n\n        best[src] = (0, 0)\n        heap = [(0, 0, src)]\n        while heap:\n            price, trips, city = heapq.heappop(heap)\n            if (price, trips) > best[city]:\n                continue\n            if city == dst:\n                return [price, trips]\n            for next_city, fare in adj[city]:\n                candidate = (price + fare, trips + 1)\n                if candidate < best[next_city]:\n                    best[next_city] = candidate\n                    heapq.heappush(heap, (candidate[0], candidate[1], next_city))\n        return [-1, -1]",
+   "t": "O(E log E)",
+   "s": "O(n + E)",
+   "def": "n 是城市个数，E 是 flights 的趟数",
+   "why": "每趟航班最多让一项进堆一次，堆里最多 E 项，每次进出是 log E；邻接表装 E 趟，记录表 n 项",
+   "traps": [
+    "元组的顺序要写成（价钱，趟数，城市）：先比价钱，价钱一样再比趟数",
+    "堆里取出的项比记录差，要跳过，不然会重复展开同一个城市",
+    "这里不限中转，所以不用「趟数 ≤ k」的限制；Bellman-Ford 的轮数限制别带过来",
+    "飞不到要交出 [-1, -1]，不是只交一个 -1"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(2, 6)\n    src = rng.randrange(n)\n    dst = rng.choice([c for c in range(n) if c != src])\n    flights = []\n    for _ in range(rng.randint(0, 10)):\n        s = rng.randrange(n)\n        d = rng.randrange(n)\n        if s != d:\n            flights.append([s, d, rng.randint(1, 9)])\n    return {'n': n, 'flights': flights, 'src': src, 'dst': dst}",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "交出 [最低总票价, 最少趟数]，飞不到交出 [-1, -1]",
+    "3": "每个城市一个小列表，装它能直飞到的（城市，票价）",
+    "4": "看每趟航班：s 出发，d 到达，票价 p",
+    "5": "记在出发城市 s 的列表里",
+    "6": "每个城市目前最好的（总票价，趟数），开始都是无穷大",
+    "7": "起点：花了 0 元，坐了 0 趟",
+    "8": "小顶堆：放（总票价，趟数，城市），元组先比价钱，再比趟数",
+    "9": "堆里还有项就继续",
+    "10": "heappop 取出（价钱，趟数）最小的一项",
+    "11": "比这个城市记录的更差，是过期项",
+    "12": "跳过它，处理下一项",
+    "13": "取出的是终点",
+    "14": "这一项就是最好的，交出",
+    "15": "看从这里能直飞到的每个城市",
+    "16": "飞过去：总票价加票价，趟数加 1",
+    "17": "元组比较：价钱更低，或价钱一样趟数更少",
+    "18": "更新那个城市的最好记录",
+    "19": "heappush 放进堆里等着处理",
+    "20": "堆空了还没到终点，说明飞不到"
+   }
   }
  }
 }

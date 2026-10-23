@@ -181,6 +181,109 @@
     "取的是两个限制里大的，取小的会把能留的砖拆多"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    return {'heights': [rng.randint(1, 9) for _ in range(n)], 'peak': rng.randint(0, n - 1)}"
+  },
+  "v6": {
+   "name": "最长不降子序列",
+   "one": "用二分求每座塔结尾的最长不降序列，左右两边加起来找最长山形",
+   "idea": "要拿走的塔最少，就是留下的塔最多：留下的塔要先不降再不升，是一座「山」。对每座塔当山顶，左边要找以它结尾的最长不降序列，右边要找以它开头的最长不升序列。求最长不降序列有个二分的好办法：维护一个 tails 列表，每来一个数就用二分找位置替换。例子 [3,1,4,2]：山顶是 4 时，左边 3,4（2 座），右边 4,2（2 座），共留 3 座，拿走 1 座。",
+   "same": true,
+   "why_best": "暴力做法对每个山顶都枚举子序列，指数级。用 O(n²) 动态规划求两边的最长序列也行，但每个位置都扫一遍前面。这里用二分，每座塔只花 O(log n)，总共 O(n log n)。这张卡现在的答案已经是这个做法。",
+   "steps": [
+    "从左往右求 up：以每座塔结尾的最长不降序列的长度",
+    "把数组倒过来再求一次，再倒回来，得到 down：从每座塔开始往右最长不升序列的长度",
+    "每座塔当山顶，up 加 down 再减一（山顶被算了两次）就是能留下的塔数",
+    "取留下的塔数最大值 best",
+    "总座数减去 best 就是最少要拿走的"
+   ],
+   "code": "from bisect import bisect_right\n\nclass Solution:\n    def minimumRemovals(self, heights: List[int]) -> int:\n        n = len(heights)\n        up = self.longestEndingAt(heights)\n        down = self.longestEndingAt(heights[::-1])[::-1]\n        best = 0\n        for peak in range(n):\n            best = max(best, up[peak] + down[peak] - 1)\n        return n - best\n\n    def longestEndingAt(self, heights: List[int]) -> List[int]:\n        tails = []\n        lengths = []\n        for h in heights:\n            j = bisect_right(tails, h)\n            if j == len(tails):\n                tails.append(h)\n            else:\n                tails[j] = h\n            lengths.append(j + 1)\n        return lengths",
+   "lines": {
+    "1": "从 bisect 工具包拿出 bisect_right：在有序列表里二分找「第一个比它大的位置」",
+    "3": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "4": "定义方法：heights 是每座塔的高度，交出最少拿走几座",
+    "5": "n 是塔的座数",
+    "6": "up[i]：以第 i 座塔结尾、不变矮往上走的最长序列长度",
+    "7": "heights[::-1] 把数组倒过来，求完再倒回来，就得到往右走不变高的最长长度",
+    "8": "best 记最多能留下几座塔",
+    "9": "让每一座塔都试着当山顶",
+    "10": "两边长度相加，山顶被算了两次要减一，和 best 比大小取大的",
+    "11": "总座数减去最多能留的座数，就是最少拿走的",
+    "13": "辅助方法：求以每个数结尾的最长不降序列的长度",
+    "14": "tails[j] 记长度为 j + 1 的不降序列里，最小的结尾数，它始终是从小到大排好的",
+    "15": "lengths 装每个位置的答案",
+    "16": "一座一座塔往右看",
+    "17": "二分找 h 该放的位置：允许相等，所以找第一个比 h 大的位置",
+    "18": "如果 h 不比任何结尾小，说明能接在最长序列后面",
+    "19": "序列变长一格，h 当新的结尾",
+    "20": "否则 h 能让某个长度的结尾变得更小",
+    "21": "把那个位置的结尾换成更小的 h，以后更好接",
+    "22": "以 h 结尾的最长序列长度就是 j + 1，记下来",
+    "23": "交出每座塔的答案"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 heights 的长度",
+   "why": "两趟各走 n 座塔，每座塔做一次二分，花 O(log n)；up、down、tails 等列表最多装 n 个数",
+   "traps": [
+    "允许平着走（相等），所以二分要用 bisect_right，不是 bisect_left",
+    "山顶会在 up 和 down 里各算一次，要减一",
+    "倒过来求完要再倒回来，让下标和原来的塔对上"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    return {'heights': [rng.randint(1, 6) for _ in range(n)]}"
+  },
+  "v7": {
+   "name": "单调栈",
+   "one": "用单调栈算出每座塔当山顶时左右两边各能留多少砖，加起来取最大",
+   "idea": "每座塔当山顶，左边的塔不能比右边矮的邻居高，要一路被压低；右边也一样。算左边时，找到离它最近、不比它高的塔 j，j 的左边已经算好了，剩下 j 和 i 之间的塔都被压成和 i 一样高。栈是用来找这个 j 的：栈里的高度从底到顶不降，比 i 高的先弹出。例子 [4,2,3,1]：山顶在位置 0，右边压成 2,2,1，共 4+2+2+1 = 9。",
+   "same": true,
+   "why_best": "暴力做法每个山顶都扫左右两边，是 O(n²)，十万座会超时。这里单调栈（栈里的数从底到顶一直不降）让每座塔只进栈、出栈一次，总共 O(n)。这张卡现在的答案已经是这个做法。",
+   "steps": [
+    "从左往右用单调栈，算出 left[i]：i 当山顶时，左边（含 i）最多能留多少砖",
+    "从右往左同样做一次，算出 right[i]",
+    "栈里比当前塔高的先弹出，弹完剩下的栈顶就是最近的不比它高的塔",
+    "栈顶的结果加上中间被压成一样高的部分，没有栈顶就全压成一样高",
+    "每座塔当山顶：left 加 right 减去自己（算了两次），取最大"
+   ],
+   "code": "class Solution:\n    def maximumSumOfHeights(self, heights: List[int]) -> int:\n        n = len(heights)\n        left = [0] * n\n        stack = []\n        for i in range(n):\n            while stack and heights[stack[-1]] > heights[i]:\n                stack.pop()\n            if stack:\n                left[i] = left[stack[-1]] + heights[i] * (i - stack[-1])\n            else:\n                left[i] = heights[i] * (i + 1)\n            stack.append(i)\n        right = [0] * n\n        stack = []\n        for i in range(n - 1, -1, -1):\n            while stack and heights[stack[-1]] > heights[i]:\n                stack.pop()\n            if stack:\n                right[i] = right[stack[-1]] + heights[i] * (stack[-1] - i)\n            else:\n                right[i] = heights[i] * (n - i)\n            stack.append(i)\n        best = 0\n        for peak in range(n):\n            total = left[peak] + right[peak] - heights[peak]\n            best = max(best, total)\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：heights 是每座塔最高的高度，交出山形最多的砖数",
+    "3": "n 是塔的座数",
+    "4": "left[i] 记 i 当山顶时，从最左边到 i 最多留多少砖",
+    "5": "栈里放塔的位置，从底到顶高度不降",
+    "6": "从左往右，算每座塔的 left",
+    "7": "栈顶的塔比当前塔高，它挡不住当前塔，要弹出",
+    "8": "弹出栈顶（pop 是拿走最上面一个）",
+    "9": "栈里还剩塔，栈顶就是左边最近的不比它高的塔",
+    "10": "栈顶那边的结果直接拿来用，中间的塔都压成 heights[i] 这么高",
+    "11": "栈空了：左边没有塔比它矮",
+    "12": "从最左边到 i 这 i + 1 座全压成 heights[i] 这么高",
+    "13": "把 i 压进栈，后面的塔会用到",
+    "14": "right[i] 记 i 当山顶时，从 i 到最右边最多留多少砖",
+    "15": "栈清空，重新用",
+    "16": "从右往左，算每座塔的 right",
+    "17": "和左边一样，比当前塔高的先弹出",
+    "18": "弹出栈顶",
+    "19": "栈里还剩塔，栈顶是右边最近的不比它高的塔",
+    "20": "栈顶那边的结果直接用，中间的塔压成 heights[i] 这么高",
+    "21": "栈空了：右边没有塔比它矮",
+    "22": "从 i 到最右边这 n - i 座全压成 heights[i] 这么高",
+    "23": "把 i 压进栈",
+    "24": "best 记目前最多的砖数",
+    "25": "让每座塔当山顶",
+    "26": "山顶这一座被左右各算了一次，要减掉一次",
+    "27": "和 best 比大小，取大的",
+    "28": "交出最多的砖数"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 heights 的长度",
+   "why": "每个位置在每趟里只进栈一次、出栈一次；left、right 和栈各最多装 n 个数",
+   "traps": [
+    "弹栈的条件是严格大于，相等的塔不用弹",
+    "山顶的高度被 left 和 right 各算一次，要减掉一次",
+    "从右往左算时栈要清空重来，并且距离是 stack[-1] - i"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    return {'heights': [rng.randint(1, 9) for _ in range(n)]}"
   }
  }
 }

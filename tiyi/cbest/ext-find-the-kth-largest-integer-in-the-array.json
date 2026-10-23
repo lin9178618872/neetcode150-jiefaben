@@ -123,6 +123,233 @@
     "只有 kth 才往答案里放，而且要用 str 变回文字"
    ],
    "gen": "def gen(rng):\n    def pick():\n        return rng.choice([rng.randint(0, 12), rng.randint(10 ** 18, 10 ** 20)])\n    pool = [pick() for _ in range(rng.randint(1, 6))]\n    nums = [str(v) for v in pool]\n    ops = []\n    for _ in range(rng.randint(1, 10)):\n        kind = rng.choice(['add', 'remove', 'kth'])\n        if kind == 'add':\n            v = pick()\n            pool.append(v)\n            ops.append(['add', str(v)])\n        elif kind == 'remove' and len(pool) > 1:\n            v = rng.choice(pool)\n            pool.remove(v)\n            ops.append(['remove', str(v)])\n        else:\n            ops.append(['kth', str(rng.randint(1, len(pool)))])\n    return {'nums': nums, 'ops': ops}"
+  },
+  "v2": {
+   "name": "先比位数再比文字",
+   "one": "文字不变整数：先比位数，位数一样再直接比文字，从大到小排好取第 k 个",
+   "idea": "比两段没有多余 0 的整数文字谁大：位数多的一定更大；位数一样，就从左往右一位一位比，谁先出现更大的数字谁大，这正好就是 Python 直接比文字的结果。所以排序时把（位数，文字）当成比较的依据，从大到小排好，取第 k 个。例子 [\"9\",\"10\",\"123\",\"2\"]：位数最多的 123 最大，其次是 10，再是 9 和 2（同样一位，9 比 2 大），所以顺序是 123、10、9、2，第 2 个是 \"10\"。",
+   "same": true,
+   "why_best": "暴力做法两两比大小，是 O(n²)。这里一次排序，是 O(n log n) 次比较，每次比较最多看 L 位，一共 O(n * L * log n)，额外空间 O(n)。还有堆（O(n * L * log k)）和快速选择的做法，面试一般不要求。这张卡现在的答案先把文字复制进新列表再排序，多此一举，思路是一样的。",
+   "steps": [
+    "每段文字的比较依据是一对数：（位数 len(text)，文字本身 text）",
+    "先比位数：位数多的更大；位数一样再比文字本身",
+    "按这个依据把 nums 从大到小排好，得到 ordered",
+    "第 k 大就是排好后的第 k 个，也就是下标 k - 1"
+   ],
+   "t": "O(n * L * log n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度，L 是最长那段文字的位数",
+   "why": "排序要比 n log n 次，每次比较最多看 L 位；ordered 是一个装 n 段文字的新列表",
+   "traps": [
+    "只直接比文字会错：比如 \"9\" 比 \"10\" 大，所以一定要先比位数",
+    "第 k 大的下标是 k - 1，不是 k",
+    "这题不许用 int 变整数，位数很长时会装不下"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    nums = [str(rng.randint(0, 10 ** rng.randint(1, 22))) for _ in range(n)]\n    return {'nums': nums, 'k': rng.randint(1, n)}",
+   "code": "class Solution:\n    def kthLargestNumber(self, nums: List[str], k: int) -> str:\n        ordered = sorted(nums, key=lambda text: (len(text), text), reverse=True)\n        return ordered[k - 1]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法 kthLargestNumber：nums 是一排用文字写的整数，交出第 k 大的文字",
+    "3": "sorted 排出新列表；key 指定比较依据（位数，文字）；lambda 是临时小函数；reverse=True 从大到小",
+    "4": "第 k 大在下标 k - 1，因为下标从 0 开始数"
+   }
+  },
+  "v5": {
+   "name": "正数求和加小顶堆",
+   "one": "最大的和是所有正数相加，从它往下「少拿一点」，用堆依次找出最小的少拿量",
+   "idea": "最大的和 biggest 是把所有正数加起来。其他挑法的和，都是从 biggest 里「少拿一点」：扔掉一个正数，或者多拿一个负数，少的量正好是某些数取绝对值后的和。所以第 k 大的和 = biggest - 第 k 小的少拿量。把绝对值排好序，用小顶堆（堆顶永远是最小的）一个一个冒出最小的挑法。例子 [\"2\",\"4\",\"-2\"]：biggest = 6，绝对值 [2,2,4]，少拿量从小到大 0、2、2、4、4，第 5 小是 4，答案 6 - 4 = 2。",
+   "same": true,
+   "why_best": "暴力做法列出 2 的 n 次方个和再排序，是 O(2ⁿ * n)。这里只让堆吐出前 k 小的少拿量，一共是 O(n log n + k log k)，空间 O(n + k)。这张卡现在的答案已经是这个经典做法，没有更简单的写法能更快。",
+   "steps": [
+    "把文字变成整数，所有正数加起来得 biggest，每个数取绝对值存进 values",
+    "values 从小到大排好；少拿量就是从 values 里挑一些数加起来的和",
+    "堆里放（少拿量，最后选的数的下标），一开始放只选 values[0] 的方案",
+    "重复 k - 1 次：取出堆顶最小的方案，再放进它的两个后继方案",
+    "两个后继：再加上下一个数；或者把最后选的数换成下一个数",
+    "最后一次取出的 removed 是第 k 小的少拿量，交出 biggest - removed 的文字"
+   ],
+   "t": "O(n log n + k log k)",
+   "s": "O(n + k)",
+   "def": "n 是 nums 的长度，k 是 k 的值",
+   "why": "排序花 n log n；堆里最多约 2k 个方案，取 k - 1 次，每次堆操作 log k；values 和堆装得下 n 和 k 个",
+   "traps": [
+    "k 等于 1 时一次都不取，答案就是 biggest（空挑法）",
+    "一定要先取绝对值再排序，不取绝对值堆里的和会越来越小，顺序就乱了",
+    "每个方案要生出两个后继，漏一个会少挑法，重复一个会多算",
+    "最后要用 str 变回文字，LeetCode 要求交出文字"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    nums = [str(rng.randint(-30, 30)) for _ in range(n)]\n    if rng.random() < 0.3:\n        nums[0] = str(rng.randint(-10 ** 18, 10 ** 18))\n    return {'nums': nums, 'k': rng.randint(1, min(2 ** n, 40))}",
+   "code": "import heapq\n\n\nclass Solution:\n    def kthLargestSubseqSum(self, nums: List[str], k: int) -> str:\n        values = []\n        biggest = 0\n        for text in nums:\n            value = int(text)\n            if value > 0:\n                biggest += value\n            values.append(abs(value))\n        values.sort()\n        heap = [(values[0], 0)]\n        removed = 0\n        for _ in range(k - 1):\n            removed, i = heapq.heappop(heap)\n            if i + 1 < len(values):\n                heapq.heappush(heap, (removed + values[i + 1], i + 1))\n                heapq.heappush(heap, (removed - values[i] + values[i + 1], i + 1))\n        return str(biggest - removed)",
+   "lines": {
+    "1": "把 Python 自带的堆工具 heapq 拿进来用",
+    "4": "LeetCode 规定答案写在 Solution 这个类里",
+    "5": "定义方法 kthLargestSubseqSum：nums 是文字写的整数，交出第 k 大的和（文字）",
+    "6": "values 装每个数的绝对值",
+    "7": "biggest 是最大的和：所有正数加起来",
+    "8": "一段一段文字看",
+    "9": "用 int 把文字变成整数",
+    "10": "是正数，就加进 biggest",
+    "11": "+= 是加上去：把这个正数加进 biggest",
+    "12": "abs 取绝对值，存进 values",
+    "13": "从小到大排好 values；少拿量要从最小的开始冒",
+    "14": "堆里装（少拿量，最后选的数的下标）；元组比大小先比第一个数，所以堆顶是少拿量最小的",
+    "15": "removed 是当前取出的少拿量，0 表示什么都不少拿（第 1 大）",
+    "16": "要取 k - 1 次；循环里用不到的计数变量习惯写成 _",
+    "17": "heappop 取出堆顶（最小的方案），i 是它最后选的数的下标",
+    "18": "还有下一个数可以用",
+    "19": "后继一：保留已选的，再多选下一个数",
+    "20": "后继二：把最后选的数 values[i] 换成下一个数 values[i + 1]",
+    "21": "最后的 removed 是第 k 小的少拿量，最大的和减去它，再用 str 变回文字交出"
+   }
+  },
+  "v1": {
+   "name": "集合去重再排序",
+   "one": "把整数放进集合去掉重复，再从大到小排好，取第 k 个",
+   "idea": "像清点收藏的卡片：同样的卡只留一张。集合（set，不存重复的东西）正好能做到，把每段文字变成整数放进去，重复的自动合并。然后从大到小排好，第 k 个就是答案，最后变回文字。例子 [\"7\",\"10\",\"10\",\"2\"]，k = 2：放进集合只剩 7、10、2，从大到小是 10、7、2，第 2 个是 7。",
+   "same": false,
+   "why_best": "这张卡现在的答案每次用 in 列表 查重，一次是 O(n)，一共 O(n²)。这里用集合查重和加入都是 O(1)，再排一次序，一共 O(n log n)，空间 O(n)。还可以用大小为 k 的小顶堆做到 O(n log k)，但排序更好懂，面试里也常这么写。",
+   "steps": [
+    "准备一个空集合 distinct，记看过的不一样的整数",
+    "把每段文字变成整数放进集合，重复的自动只剩一个",
+    "把集合里的整数从大到小排好，得到 ordered",
+    "第 k 大就是第 k 个，下标是 k - 1，变回文字交出"
+   ],
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "放进集合每个数 O(1)，共 n 个；再排序 O(n log n)；集合和列表最多装 n 个数",
+   "traps": [
+    "要先把文字变成整数再比，直接比文字 \"9\" 会比 \"10\" 大",
+    "一样的数只算一次，所以不能直接排 nums，要先放进集合",
+    "交出的是文字，最后要用 str 变回去"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    nums = [str(rng.randint(0, 12)) for _ in range(n)]\n    return {'nums': nums, 'k': rng.randint(1, len(set(nums)))}",
+   "code": "class Solution:\n    def kthLargestDistinct(self, nums: List[str], k: int) -> str:\n        distinct = set()\n        for text in nums:\n            distinct.add(int(text))\n        ordered = sorted(distinct, reverse=True)\n        return str(ordered[k - 1])",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法 kthLargestDistinct：nums 是文字写的整数，交出不一样的数里第 k 大的文字",
+    "3": "distinct 是空集合：集合不会存重复的数，查有没有一下就知道",
+    "4": "一段一段文字看",
+    "5": "int 把文字变成整数，add 放进集合；已经有的就不会再多一个",
+    "6": "sorted 把集合排成列表，reverse=True 从大到小",
+    "7": "第 k 大在下标 k - 1；str 把整数变回文字再交出"
+   }
+  },
+  "v4": {
+   "name": "直接排文字",
+   "one": "不转整数，文字本来就能像查字典一样比大小，倒着排好取第 k 个",
+   "idea": "Python 比两段文字，就是像查字典那样：先比第一个字，一样再比第二个字……所以不用变整数，直接把 nums 倒着（从大到小）排好，第 k 个就是答案。例子 [\"10\",\"9\",\"100\"]：比第一个字，\"9\" 最大；\"10\" 和 \"100\" 前两个字一样，\"100\" 更长所以更大，顺序是 \"9\"、\"100\"、\"10\"。k = 3 就是 \"10\"。",
+   "same": true,
+   "why_best": "暴力做法两两比大小，是 O(n²)。这里一次排序，是 O(n log n) 次比较，每次比较最多看 L 个字，共 O(n * L * log n)，额外空间 O(n)。这张卡现在的答案先复制一遍再排，思路一样，直接 sorted 更短。",
+   "steps": [
+    "不用变整数，Python 比文字就是像查字典那样比",
+    "用 sorted(nums, reverse=True) 从大到小排好，得到 ordered",
+    "第 k 大就是第 k 个，下标 k - 1，交出这段文字"
+   ],
+   "t": "O(n * L * log n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度，L 是最长那段文字的长度",
+   "why": "排序比 n log n 次，每次比较最多看 L 个字；ordered 是装 n 段文字的新列表",
+   "traps": [
+    "这张卡是按文字顺序比，不能用 int 变整数，否则 \"9\" 会排在 \"10\" 后面",
+    "第 k 大的下标是 k - 1",
+    "一样的文字各占一个位置，不要去重"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    nums = [str(rng.randint(0, 10 ** rng.randint(1, 22))) for _ in range(n)]\n    return {'nums': nums, 'k': rng.randint(1, n)}",
+   "code": "class Solution:\n    def kthByText(self, nums: List[str], k: int) -> str:\n        ordered = sorted(nums, reverse=True)\n        return ordered[k - 1]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法 kthByText：nums 是文字写的整数，按查字典的顺序交出第 k 大的文字",
+    "3": "sorted 排出新列表（不改 nums）；文字之间直接比大小就是字典顺序；reverse=True 从大到小",
+    "4": "第 k 个在下标 k - 1，因为下标从 0 开始数"
+   }
+  },
+  "v6": {
+   "name": "小顶堆只留 k 个",
+   "one": "用大小最多 k 的小顶堆，堆顶是第 k 大；新数比堆顶大就换掉堆顶",
+   "idea": "像只有 k 个座位的领奖台：台上永远坐着目前最大的 k 个，最小的那位坐在最外面（堆顶，小顶堆总是最小的在最上面）。没坐满就直接坐；坐满了，新来的比最外面的大，就把最外面的换下去，算换了 1 次。最后最外面的就是第 k 大。例子 [\"3\",\"6\",\"7\",\"10\"]，k = 2：3、6 坐上；7 比 3 大换掉 3；10 比 6 大换掉 6，换了 2 次，台上是 7 和 10，堆顶 7。",
+   "same": true,
+   "why_best": "把所有数排好是 O(n log n)。这里堆最多 k 个，每个数最多一次 O(log k) 的操作，是 O(n log k) 时间、O(k) 空间，而且题目就要求只留 k 个。这张卡现在的答案已经是这个做法。",
+   "steps": [
+    "准备一个空堆 heap 和换的次数 swaps = 0",
+    "一个一个看数，先把文字变成整数 value",
+    "堆还没坐满 k 个，就直接放进去",
+    "坐满了，value 比堆顶大，就换掉堆顶，swaps 加 1",
+    "否则什么都不做；最后交出 [堆顶的文字, swaps]"
+   ],
+   "t": "O(n * log k)",
+   "s": "O(k)",
+   "def": "n 是 nums 的长度，k 是 k 的值",
+   "why": "每个数最多做一次堆操作，堆最多 k 个所以是 log k；堆里最多装 k 个数",
+   "traps": [
+    "要先用 int 变成整数再放进堆，文字放进堆会按字典顺序比，结果就错了",
+    "没坐满时直接放，不能算换了一次",
+    "新数和堆顶一样大不换，要写 > 不是 >=",
+    "交出的第一项是文字，要用 str 变回去"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    nums = [str(rng.randint(0, 10 ** rng.randint(1, 22))) for _ in range(n)]\n    return {'nums': nums, 'k': rng.randint(1, n)}",
+   "code": "import heapq\n\n\nclass Solution:\n    def kthLargestAndSwaps(self, nums: List[str], k: int) -> List:\n        heap = []\n        swaps = 0\n        for text in nums:\n            value = int(text)\n            if len(heap) < k:\n                heapq.heappush(heap, value)\n            elif value > heap[0]:\n                heapq.heapreplace(heap, value)\n                swaps += 1\n        return [str(heap[0]), swaps]",
+   "lines": {
+    "1": "把 Python 自带的堆工具 heapq 拿进来用",
+    "4": "LeetCode 规定答案写在 Solution 这个类里",
+    "5": "定义方法 kthLargestAndSwaps：交出 [第 k 大的文字, 换了几次]",
+    "6": "heap 是小顶堆，用普通列表装：heap[0] 永远是最小的",
+    "7": "swaps 记换了几次",
+    "8": "一段一段文字看",
+    "9": "用 int 把文字变成整数，才能按大小比",
+    "10": "堆还没坐满 k 个",
+    "11": "heappush 放进堆，堆会自己保持最小的在 heap[0]",
+    "12": "坐满了，新数比堆顶（目前最小的）大",
+    "13": "heapreplace 一步完成：去掉堆顶，再放进新数",
+    "14": "换了一次，计数加 1",
+    "15": "堆顶就是第 k 大，用 str 变回文字，连同次数一起交出"
+   }
+  },
+  "v7": {
+   "name": "小顶堆加集合",
+   "one": "小顶堆只留最大的 k 个不一样的数，集合记还在堆里的数，每来一个就报堆顶",
+   "idea": "像只有 k 个座位的领奖台，一样的数只坐一次。座位上的最小数在最外面（小顶堆，堆顶总是最小的）。新来的数如果已经在台上就不理；不在就坐上去，超过 k 个就让最外面的最小数下台。台上坐满 k 个时，最外面的就是第 k 大，报出来；不够 k 个报空字符串。例子 [\"5\",\"3\",\"5\",\"8\",\"1\"]，k = 2：5 单独，报 \"\"；3 坐上，报 \"3\"；5 已在，报 \"3\"；8 来了 3 下台，台上 5、8，报 \"5\"；1 坐上又下台，报 \"5\"。",
+   "same": false,
+   "why_best": "暴力做法每来一个就重新去重、排序，是 O(n² log n)。这张卡现在的答案用堆加集合 seen，每个数 O(log k)，但 seen 会记下所有出现过的数，空间 O(n)。这里集合只记还在堆里的数，下台的数就从集合里去掉，空间只要 O(k)，时间还是 O(n log k)。",
+   "steps": [
+    "准备空堆 heap、集合 inside（只记还在堆里的数）、空列表 answers",
+    "看一个数，变成整数 value；不在 inside 里才处理",
+    "放进 inside 和堆；堆超过 k 个，就取出最小的，并从 inside 里去掉它",
+    "堆不到 k 个，这一次报空字符串",
+    "否则报堆顶的文字，每次报的结果都放进 answers，最后交出"
+   ],
+   "t": "O(n * log k)",
+   "s": "O(k)",
+   "def": "n 是 nums 的长度，k 是 k 的值",
+   "why": "每个数最多做几次堆和集合操作，堆最多 k 个所以是 log k；堆和集合都最多装 k 个数",
+   "traps": [
+    "数下台后要从 inside 里也去掉，不然集合会越来越大",
+    "一样的数不能放进堆两次，否则第 k 大会被重复的数占掉",
+    "不够 k 个时报的是空字符串 \"\"，不是 0",
+    "要先变成整数再放堆，文字会按字典顺序比"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    nums = [str(rng.randint(0, 12)) for _ in range(n)]\n    return {'nums': nums, 'k': rng.randint(1, 5)}",
+   "code": "import heapq\n\n\nclass Solution:\n    def kthLargestEachTime(self, nums: List[str], k: int) -> List[str]:\n        heap = []\n        inside = set()\n        answers = []\n        for text in nums:\n            value = int(text)\n            if value not in inside:\n                inside.add(value)\n                heapq.heappush(heap, value)\n                if len(heap) > k:\n                    inside.remove(heapq.heappop(heap))\n            if len(heap) < k:\n                answers.append(\"\")\n            else:\n                answers.append(str(heap[0]))\n        return answers",
+   "lines": {
+    "1": "把 Python 自带的堆工具 heapq 拿进来用",
+    "4": "LeetCode 规定答案写在 Solution 这个类里",
+    "5": "定义方法 kthLargestEachTime：每来一个数交出一次第 k 大，装成列表",
+    "6": "heap 是小顶堆，用列表装：heap[0] 永远是最小的",
+    "7": "inside 是集合，记还在堆里的数，用来判断重复",
+    "8": "answers 装每一次报的结果",
+    "9": "数是一个一个流进来的，一段一段文字看",
+    "10": "用 int 把文字变成整数，才能按大小比",
+    "11": "这个数不在堆里才要处理；已经在的数不会再算一次",
+    "12": "先记进集合",
+    "13": "heappush 放进堆，堆会自己保持最小的在 heap[0]",
+    "14": "堆超过 k 个了",
+    "15": "heappop 取出最小的，remove 从集合里去掉它；它下台了",
+    "16": "堆里还不够 k 个不一样的数",
+    "17": "报空字符串",
+    "18": "否则（堆里已经够 k 个）",
+    "19": "堆顶就是第 k 大，用 str 变回文字再报",
+    "20": "交出每一次报的结果"
+   }
   }
  }
 }

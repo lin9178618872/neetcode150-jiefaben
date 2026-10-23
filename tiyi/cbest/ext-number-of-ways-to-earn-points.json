@@ -175,6 +175,228 @@
     "数的是 True 的个数，0 分也算一个；sum 会把 True 当成 1"
    ],
    "gen": "def gen(rng):\n    types = [[rng.choice([1, 2, 3, 5, 10 ** 9]), rng.randint(1, 8)] for _ in range(rng.randint(1, 4))]\n    return {'target': rng.randint(0, 30), 'types': types}"
+  },
+  "v2": {
+   "name": "按题型分组背包",
+   "one": "每种题型试做 k 道，方案数要乘上「从 count 道里挑 k 道」的挑法数",
+   "idea": "像分组装箱：一种题型是一组，可以做 0 到 count 道。现在每道题都不一样，所以做 k 道有「从 count 道里挑 k 道」种挑法，叫组合数。先把这种题型的组合数列成表 choose，再用动态规划（把小问题的答案记下来）：ways[score] 乘上 choose[k]，加到 ways[score + k * marks] 上。例子 target = 5、types = [[3,1],[2,2]]：做 1 道 1 分的有 3 种挑法，配合 2 道 2 分……合起来 5 种。",
+   "same": true,
+   "why_best": "暴力做法把每道题选或不选都试一遍，是指数级。这里按题型一组一组算，每个分数最多试 min(count, target / marks) 个 k，是 O(target * S)，只用两张长 target + 1 的表。网站上的解法也是这样，已经是最优。",
+   "steps": [
+    "ways[score] 记凑出 score 分有几种做法，ways[0] = 1",
+    "一种一种题型处理，先算 choose[k]：从 count 道里挑 k 道有几种挑法",
+    "对每个 score 和 k，把 ways[score] * choose[k] 加到 new_ways[score + k * marks]",
+    "score + k * marks 超过 target 就不用再试更大的 k 了，每次加完都对 MOD 取余",
+    "处理完一种题型就让 ways 变成 new_ways，最后交出 ways[target]"
+   ],
+   "code": "class Solution:\n    def waysToReachTargetDistinct(self, target: int, types: List[List[int]]) -> int:\n        MOD = 10**9 + 7\n        ways = [0] * (target + 1)\n        ways[0] = 1\n        for count, marks in types:\n            choose = [1]\n            for k in range(count):\n                choose.append(choose[-1] * (count - k) // (k + 1))\n            new_ways = [0] * (target + 1)\n            for score in range(target + 1):\n                for k in range(count + 1):\n                    new_score = score + k * marks\n                    if new_score > target:\n                        break\n                    new_ways[new_score] = (new_ways[new_score] + ways[score] * choose[k]) % MOD\n            ways = new_ways\n        return ways[target]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：target 是要考到的分数，types 里每项是 [有几道, 每道几分]，交出做法数",
+    "3": "答案要除以 10**9 + 7 取余数，MOD 先存起来，每次加完都取余，数字不会变太大",
+    "4": "ways[score] 记「已经考虑过的题型」凑出 score 分有几种做法，一开始全是 0",
+    "5": "一道题都不做，凑出 0 分有 1 种做法",
+    "6": "一种一种题型处理；for 里直接拆开：count 是有几道，marks 是每道几分",
+    "7": "choose[k] 是从 count 道里挑 k 道的挑法数，挑 0 道只有 1 种",
+    "8": "一个一个往后推 choose",
+    "9": "choose[-1] 是最后一项；挑 k+1 道的挑法数 = 挑 k 道的 × (count - k) ÷ (k + 1)，// 是整除",
+    "10": "new_ways 记算完这种题型后的做法数，先全设 0",
+    "11": "枚举已经凑到的分数 score",
+    "12": "这种题型做 k 道，从 0 道试到 count 道",
+    "13": "做完后一共是多少分",
+    "14": "超过 target 了",
+    "15": "再多做更超，k 不用试了；break 是跳出这层 for",
+    "16": "多出 ways[score] × 挑法数 种做法，加到 new_score 上，% MOD 取余",
+    "17": "这种题型处理完了，换成新的表",
+    "18": "交出正好考到 target 分的做法数"
+   },
+   "t": "O(target * S)",
+   "s": "O(target + c)",
+   "def": "target 是目标分数，S 是所有题型的道数加起来，c 是单种题型最多的道数",
+   "why": "每个分数对每种题型最多试 count 个 k，加起来是 target * S；两张长 target 的表加一张 choose 表",
+   "traps": [
+    "同一种题里每道题都不一样，所以要乘组合数，不是只加 1",
+    "组合数用「乘一个数再整除」一步步推，// 前面乘完再除才是整数",
+    "最后一次取余别漏，每次累加都要 % MOD",
+    "new_ways 要新建一张，不能直接在 ways 上改，不然同一种题型会被用两次"
+   ],
+   "gen": "def gen(rng):\n    types = [[rng.randint(1, 4), rng.randint(1, 5)] for _ in range(rng.randint(1, 4))]\n    return {'target': rng.randint(0, 15), 'types': types}"
+  },
+  "v3": {
+   "name": "按题型分组背包",
+   "one": "每种题型必须做 1 到 count 道，一种一种题型把做法数滚下去",
+   "idea": "像一张一张过关：一种题型是一关，这一关必须做 1 到 count 道，每道 marks 分。ways[score] 记「前面几关」凑出 score 分的做法数。过一关，就要把每个旧的 score 配上 k 道（k 从 1 到 count），变成 score + k * marks 分。注意 k 从 1 开始，所以不做这种题的路不会被带下去。例子 target = 6、types = [[6,1],[3,2],[2,3]]：只有 1 分×1 道、2 分×1 道、3 分×1 道，凑出 6 分，1 种做法。",
+   "same": true,
+   "why_best": "暴力做法把每种题型各做几道的所有组合都试一遍，是指数级。这里一种题型一关，每个分数最多试 count 个 k，是 O(T * target * c)。网站上的解法也是这个思路，已经是最优；还有用滑动求和降到 O(T * target) 的写法，题目的道数不大，面试一般不要求。",
+   "steps": [
+    "ways[score] 记前面几种题型凑出 score 分的做法数，ways[0] = 1",
+    "一种一种题型处理，新建 new_ways，全是 0",
+    "对每个 score，k 从 1 试到 count，把 ways[score] 加到 new_ways[score + k * marks]",
+    "score + k * marks 超过 target 就停，每次加完对 MOD 取余",
+    "这种题型处理完，让 ways 变成 new_ways；最后交出 ways[target]"
+   ],
+   "code": "class Solution:\n    def waysAllTypes(self, target: int, types: List[List[int]]) -> int:\n        MOD = 10**9 + 7\n        ways = [0] * (target + 1)\n        ways[0] = 1\n        for count, marks in types:\n            new_ways = [0] * (target + 1)\n            for score in range(target + 1):\n                for k in range(1, count + 1):\n                    new_score = score + k * marks\n                    if new_score > target:\n                        break\n                    new_ways[new_score] = (new_ways[new_score] + ways[score]) % MOD\n            ways = new_ways\n        return ways[target]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：target 是要考到的分数，types 里每项是 [有几道, 每道几分]，交出做法数",
+    "3": "答案要除以 10**9 + 7 取余数，MOD 先存起来，每次加完都取余，数字不会变太大",
+    "4": "ways[score] 记「已经考虑过的题型」凑出 score 分有几种做法，一开始全是 0",
+    "5": "一道题都不做，凑出 0 分有 1 种做法",
+    "6": "一种一种题型处理；for 里直接拆开：count 是有几道，marks 是每道几分",
+    "7": "new_ways 记这种题型处理完后的做法数；因为这种题必须做，旧的不能直接留下，所以先全设 0",
+    "8": "枚举已经凑到的分数 score",
+    "9": "这种题至少做 1 道：k 从 1 试到 count",
+    "10": "做完后一共是多少分",
+    "11": "超过 target 了",
+    "12": "再多做更超，k 不用试了；break 是跳出这层 for",
+    "13": "多出 ways[score] 种做法，加到 new_score 上，% MOD 取余",
+    "14": "这种题型处理完了，换成新的表",
+    "15": "交出正好考到 target 分的做法数"
+   },
+   "t": "O(T * target * c)",
+   "s": "O(target)",
+   "def": "T 是题型的种数，target 是目标分数，c 是单种题型最多的道数",
+   "why": "每种题型对 target 个分数各试最多 c 个 k；只用两张长 target + 1 的表",
+   "traps": [
+    "k 要从 1 开始，从 0 开始就等于允许一道都不做",
+    "new_ways 要新建成全 0，不能先复制 ways，不然「没做这种题」的路会混进来",
+    "每次累加都要 % MOD，别只在最后取余"
+   ],
+   "gen": "def gen(rng):\n    types = [[rng.randint(1, 4), rng.randint(1, 5)] for _ in range(rng.randint(1, 4))]\n    return {'target': rng.randint(0, 15), 'types': types}"
+  },
+  "v0": {
+   "name": "分数封顶的背包",
+   "one": "凑到 target 分以上都算 target 分，这样最后只看 ways[target]",
+   "idea": "像打游戏的血条有上限：分数一超过 target，就当作刚好 target 分，因为「至少 target 分」不管多出多少都算同一类。其余和原题一样，一种题型一关，做 0 到 count 道。例子 target = 3、types = [[2,1],[1,2]]：做 2 道 1 分再做 1 道 2 分是 4 分，封顶后算 3 分；做 1 道 1 分加 1 道 2 分正好 3 分。一共 2 种做法。",
+   "same": true,
+   "why_best": "暴力做法把每种题型各做几道都试一遍，是指数级。这里把多出来的分数合并到 target 一格，表只有 target + 1 项，是 O(n * target * c)，和网站上的解法一样，已经是最优思路。",
+   "steps": [
+    "ways[score] 记凑出 score 分的做法数，ways[0] = 1，超过 target 的都合并到 target 一格",
+    "一种一种题型处理，新建 new_ways，全是 0",
+    "对每个 score，k 从 0 试到 count，算出 score + k * marks",
+    "分数超过 target 就改成 target，再把 ways[score] 加进去，对 MOD 取余",
+    "处理完这种题型就换成 new_ways，最后交出 ways[target]"
+   ],
+   "code": "class Solution:\n    def waysToReachAtLeast(self, target: int, types: List[List[int]]) -> int:\n        MOD = 10**9 + 7\n        ways = [0] * (target + 1)\n        ways[0] = 1\n        for count, marks in types:\n            new_ways = [0] * (target + 1)\n            for score in range(target + 1):\n                for k in range(count + 1):\n                    new_score = score + k * marks\n                    if new_score > target:\n                        new_score = target\n                    new_ways[new_score] = (new_ways[new_score] + ways[score]) % MOD\n            ways = new_ways\n        return ways[target]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：target 是要考到的最低分数，types 里每项是 [有几道, 每道几分]，交出做法数",
+    "3": "答案要除以 10**9 + 7 取余数，MOD 先存起来，每次加完都取余，数字不会变太大",
+    "4": "ways[score] 记「已经考虑过的题型」凑出 score 分有几种做法，一开始全是 0",
+    "5": "一道题都不做，凑出 0 分有 1 种做法",
+    "6": "一种一种题型处理；for 里直接拆开：count 是有几道，marks 是每道几分",
+    "7": "new_ways 记这种题型处理完后的做法数，先全设 0",
+    "8": "枚举已经凑到的分数 score",
+    "9": "这种题型做 k 道，从 0 道试到 count 道",
+    "10": "做完后一共是多少分",
+    "11": "超过 target 了，也算「至少 target 分」",
+    "12": "统一当作 target 分，放进最后一格",
+    "13": "多出 ways[score] 种做法，加到 new_score 上，% MOD 取余",
+    "14": "这种题型处理完了，换成新的表",
+    "15": "交出考到至少 target 分的做法数"
+   },
+   "t": "O(n * target * c)",
+   "s": "O(target)",
+   "def": "n 是 types 的长度，target 是目标分数，c 是单种题型最多的道数",
+   "why": "每种题型对 target 个分数各试最多 c 个 k；只用两张长 target + 1 的表",
+   "traps": [
+    "超过 target 不能 break，要把它算到 target 那一格，不然多出来的做法会丢掉",
+    "k 要从 0 开始，一道都不做也是一种选择",
+    "new_ways 要新建成全 0，不要直接改 ways"
+   ],
+   "gen": "def gen(rng):\n    types = [[rng.randint(1, 4), rng.randint(1, 5)] for _ in range(rng.randint(1, 4))]\n    return {'target': rng.randint(0, 15), 'types': types}"
+  },
+  "v6": {
+   "name": "有限加无限背包",
+   "one": "道数有限的按分组背包，不限道数的用「完全背包」一遍扫过去",
+   "idea": "像买东西：有的商品有限量（count 道），有的商品想买几件都行（count 是 0）。有限量的，照原来一关一关过：新建一张表，对每个分数试做 0 到 count 道。不限量的，用完全背包：score 从小往大走，ways[score] 加上 ways[score - marks]，因为 score - marks 那一格可能已经算过这种题，正好表示「再多做一道」。例子 target = 6、types = [[0,2],[2,1]]：做 3 道 2 分，或 2 道 1 分加 2 道 2 分，共 2 种。",
+   "same": true,
+   "why_best": "暴力做法把每种题型各做几道都试一遍，是指数级。这里有限的题型每个分数最多试 count 个选择，不限的只扫一遍，总共是 O(n * target * c)，和网站上的解法一样，已经是最优。",
+   "steps": [
+    "ways[score] 记凑出 score 分的做法数，ways[0] = 1",
+    "一种一种题型处理；count 是 0 表示不限道数",
+    "不限道数：score 从 marks 往上走，ways[score] 加上 ways[score - marks]，在原表上改",
+    "有限道数：新建 new_ways，对每个 score 试 k 从 0 到 count，超过 target 就停",
+    "每次累加都对 MOD 取余，最后交出 ways[target]"
+   ],
+   "code": "class Solution:\n    def waysToReachTarget(self, target: int, types: List[List[int]]) -> int:\n        MOD = 10**9 + 7\n        ways = [0] * (target + 1)\n        ways[0] = 1\n        for count, marks in types:\n            if count == 0:\n                for score in range(marks, target + 1):\n                    ways[score] = (ways[score] + ways[score - marks]) % MOD\n                continue\n            new_ways = [0] * (target + 1)\n            for score in range(target + 1):\n                for k in range(count + 1):\n                    new_score = score + k * marks\n                    if new_score > target:\n                        break\n                    new_ways[new_score] = (new_ways[new_score] + ways[score]) % MOD\n            ways = new_ways\n        return ways[target]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：target 是要考到的分数，types 里每项是 [最多几道（0 表示不限）, 每道几分]",
+    "3": "答案要除以 10**9 + 7 取余数，MOD 先存起来，每次加完都取余，数字不会变太大",
+    "4": "ways[score] 记「已经考虑过的题型」凑出 score 分有几种做法，一开始全是 0",
+    "5": "一道题都不做，凑出 0 分有 1 种做法",
+    "6": "一种一种题型处理；for 里直接拆开：count 是有几道，marks 是每道几分",
+    "7": "count 是 0：这种题多得做不完，想做几道都行",
+    "8": "score 从小往大走；比 marks 小的分数这种题放不进去",
+    "9": "再多做 1 道：score - marks 那格可能已经用过这种题，所以能一道一道无限加",
+    "10": "这种题型处理完了，直接看下一种；continue 是跳过这一轮循环剩下的部分",
+    "11": "有限道数：new_ways 记处理完后的做法数，先全设 0",
+    "12": "枚举已经凑到的分数 score",
+    "13": "这种题型做 k 道，从 0 道试到 count 道",
+    "14": "做完后一共是多少分",
+    "15": "超过 target 了",
+    "16": "再多做更超，k 不用试了；break 是跳出这层 for",
+    "17": "多出 ways[score] 种做法，加到 new_score 上，% MOD 取余",
+    "18": "这种题型处理完了，换成新的表",
+    "19": "交出正好考到 target 分的做法数"
+   },
+   "t": "O(n * target * c)",
+   "s": "O(target)",
+   "def": "n 是 types 的长度，target 是目标分数，c 是有限题型里最多的道数",
+   "why": "有限的题型每个分数最多试 c 个 k，不限的只扫一遍 target；只用两张长 target + 1 的表",
+   "traps": [
+    "不限道数时 score 要从小往大走，从大往小走就变成每种题最多做 1 道",
+    "有限道数的题型要用新表，不能直接在 ways 上改",
+    "count 是 0 不是「一道都没有」，而是「不限」，别把它当成 range(0) 跳过"
+   ],
+   "gen": "def gen(rng):\n    types = [[rng.choice([0, 0, 1, 2, 3, 4]), rng.randint(1, 6)] for _ in range(rng.randint(1, 4))]\n    return {'target': rng.randint(0, 20), 'types': types}"
+  },
+  "v7": {
+   "name": "滑动求和背包",
+   "one": "用「隔 marks 一格累加」的 running 表，一次算出一整段，每种题型只扫 target 次",
+   "idea": "原来要枚举做 0 到 count 道，也就是把 ways 里「隔 marks 一格」的最多 count + 1 个数加起来。道数很大时，换成滑动求和：running[score] 记隔 marks 一格往前全部加起来的和。做 0 到 count 道的总数，就是 running[score] 减去 count + 1 道以前的那一大段。例子 target = 5、types = [[100000,1],[100000,2]]：共 3 种。",
+   "same": true,
+   "why_best": "网站上的三层循环每个分数要试 count 个 k，count 大到 10 亿就超时。这里用滑动求和，每种题型每个分数只做常数次加减，是 O(n * target)，已经是最优：每个分数每种题型至少看一次。",
+   "steps": [
+    "running[score] 记 ways 里隔 marks 一格往前的所有项加起来",
+    "一种一种题型处理，对每个 score 先算 running[score]",
+    "running[score] 等于 ways[score] 加上 running[score - marks]，marks 太大够不着就不加",
+    "做 0 到 count 道的总数，是 running[score] 减去更远的那一大段",
+    "每种题型处理完让 ways 变成 new_ways，每步对 MOD 取余，最后交出 ways[target]"
+   ],
+   "code": "class Solution:\n    def waysToReachTarget(self, target: int, types: List[List[int]]) -> int:\n        MOD = 10**9 + 7\n        ways = [0] * (target + 1)\n        ways[0] = 1\n        for count, marks in types:\n            new_ways = [0] * (target + 1)\n            running = [0] * (target + 1)\n            for score in range(target + 1):\n                running[score] = ways[score]\n                if score >= marks:\n                    running[score] = (running[score] + running[score - marks]) % MOD\n                new_ways[score] = running[score]\n                back = score - (count + 1) * marks\n                if back >= 0:\n                    new_ways[score] = (new_ways[score] - running[back]) % MOD\n            ways = new_ways\n        return ways[target]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：target 是要考到的分数，types 里每项是 [最多几道, 每道几分]，count 可能大到 10**9",
+    "3": "答案要除以 10**9 + 7 取余数，MOD 先存起来，每次加完都取余，数字不会变太大",
+    "4": "ways[score] 记「已经考虑过的题型」凑出 score 分有几种做法，一开始全是 0",
+    "5": "一道题都不做，凑出 0 分有 1 种做法",
+    "6": "一种一种题型处理；for 里直接拆开：count 是有几道，marks 是每道几分",
+    "7": "new_ways 记这种题型处理完后的做法数",
+    "8": "running[score] 记 ways[score]、ways[score - marks]、ways[score - 2 * marks]……的总和",
+    "9": "score 从小往大走，前面的 running 都已经算好了",
+    "10": "先放上自己这一项",
+    "11": "往前隔 marks 一格还有数",
+    "12": "加上前面那一格已经算好的整串总和，不用重新一个一个加",
+    "13": "先假设做 0 到无穷多道都行",
+    "14": "多做了 count + 1 道才到得了的那些项，要从总和里去掉，back 是它们开始的位置",
+    "15": "back 在表里面，说明有要去掉的",
+    "16": "减掉超出 count 道的那一段；Python 的 % 遇到负数也会给出非负的余数",
+    "17": "这种题型处理完了，换成新的表",
+    "18": "交出正好考到 target 分的做法数"
+   },
+   "t": "O(n * target)",
+   "s": "O(target)",
+   "def": "n 是 types 的长度，target 是目标分数",
+   "why": "每种题型每个分数只做几次加减，和 count 多大无关；三张长 target + 1 的表",
+   "traps": [
+    "back 要用 (count + 1) * marks，不是 count * marks，少算一道就多减或少减一项",
+    "running 里的加法也要对 MOD 取余，不然数会越来越大",
+    "减法之后取余不要漏，不然会出现负数",
+    "ways 和 running 里存的是不同东西，别用 ways[score - marks] 去代替 running[score - marks]"
+   ],
+   "gen": "def gen(rng):\n    types = [[rng.choice([1, 2, 3, 5, 10, 100000, 10**9]), rng.randint(1, 6)] for _ in range(rng.randint(1, 4))]\n    return {'target': rng.randint(0, 30), 'types': types}"
   }
  }
 }

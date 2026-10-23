@@ -1,0 +1,813 @@
+=== 卡 ext-detonate-the-maximum-bombs:v1
+原题：2101. Detonate the Maximum Bombs（引爆最多的炸弹）
+卡：🔀 变式 2「只算到第 k 秒」
+原题 连锁反应一直传下去，被炸到的炸弹都会接着爆炸 → 改成 一秒一秒往外炸，只算到第 `k` 秒为止
+题目：每个炸弹 `bombs[i]` 是 [x, y, 半径]。第 0 秒你亲手点燃一个炸弹；每过 1 秒，上一秒刚爆炸的炸弹会点燃它圆圈里（距离不超过半径）还没炸的炸弹。只算到第 `k` 秒为止，最多能让几个炸弹爆炸？
+大白话：炸弹一秒一秒往外炸，只算到第 `k` 秒，最多炸几个。
+要用的写法：class Solution 里的方法 maximumDetonation(bombs, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"bombs": [[0, 0, 2], [2, 0, 2], [4, 0, 2], [6, 0, 2]], "k": 1}, "out": 3}, {"in": {"bombs": [[0, 0, 2], [2, 0, 2], [4, 0, 2], [6, 0, 2]], "k": 3}, "out": 4}, {"in": {"bombs": [[2, 1, 3], [6, 1, 4]], "k": 1}, "out": 2}, {"in": {"bombs": [[0, 0, 2], [2, 0, 2], [4, 0, 2], [6, 0, 2]], "k": 0}, "out": 1}]
+这张卡现在的答案（时间 O(n^3) · 空间 O(n^2)）：
+```python
+from collections import deque
+
+
+class Solution:
+    def maximumDetonation(self, bombs: List[List[int]], k: int) -> int:
+        n = len(bombs)
+        reach = [[] for _ in range(n)]
+        for i in range(n):
+            xi, yi, ri = bombs[i]
+            for j in range(n):
+                if i != j:
+                    dx = bombs[j][0] - xi
+                    dy = bombs[j][1] - yi
+                    if dx * dx + dy * dy <= ri * ri:
+                        reach[i].append(j)
+        best = 0
+        for start in range(n):
+            exploded = {start}
+            queue = deque([(start, 0)])
+            while queue:
+                bomb, second = queue.popleft()
+                if second == k:
+                    continue
+                for nxt in reach[bomb]:
+                    if nxt not in exploded:
+                        exploded.add(nxt)
+                        queue.append((nxt, second + 1))
+            best = max(best, len(exploded))
+        return best
+```
+
+=== 卡 ext-detonate-the-maximum-bombs:v4
+原题：2101. Detonate the Maximum Bombs（引爆最多的炸弹）
+卡：🔀 变式 3「只炸得到更小的炸弹」
+原题 圆圈里的炸弹都会被点燃 → 改成 圆圈里的炸弹中，只有半径比自己小的才会被点燃
+题目：每个炸弹是 [x, y, 半径]。一个炸弹爆炸时，只会点燃同时满足两件事的炸弹：在它的圆圈里（距离不超过半径），而且半径严格比它小。点燃的炸弹再继续连锁。只许亲手点燃一个炸弹，最多能让几个炸弹爆炸？
+大白话：一个炸弹只会点燃圈里半径比它小的炸弹，求最多炸几个。
+要用的写法：class Solution 里的方法 maximumDetonationSmaller(bombs)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"bombs": [[0, 0, 3], [1, 0, 3], [2, 0, 1]]}, "out": 2}, {"in": {"bombs": [[0, 0, 5], [2, 0, 3], [4, 0, 1], [9, 0, 2]]}, "out": 3}, {"in": {"bombs": [[5, 5, 2]]}, "out": 1}, {"in": {"bombs": [[0, 0, 2], [1, 0, 2]]}, "out": 1}]
+这张卡现在的答案（时间 O(n^3) · 空间 O(n^2)）：
+```python
+from collections import deque
+
+
+class Solution:
+    def maximumDetonationSmaller(self, bombs: List[List[int]]) -> int:
+        n = len(bombs)
+        reach = [[] for _ in range(n)]
+        for i in range(n):
+            xi, yi, ri = bombs[i]
+            for j in range(n):
+                if i != j:
+                    dx = bombs[j][0] - xi
+                    dy = bombs[j][1] - yi
+                    if dx * dx + dy * dy <= ri * ri and bombs[j][2] < ri:
+                        reach[i].append(j)
+        best = 0
+        for start in range(n):
+            exploded = {start}
+            queue = deque([start])
+            while queue:
+                bomb = queue.popleft()
+                for nxt in reach[bomb]:
+                    if nxt not in exploded:
+                        exploded.add(nxt)
+                        queue.append(nxt)
+            best = max(best, len(exploded))
+        return best
+```
+
+=== 卡 ext-detonate-the-maximum-bombs:v6
+原题：2101. Detonate the Maximum Bombs（引爆最多的炸弹）
+卡：🧭 方向练习 1「互相炸得到的一团」
+原题 圈子里有，就点得着，不管对方炸不炸得到自己 → 改成 两个炸弹互相都在对方的圈子里才算连着，问连成的最大一团有多少个炸弹
+面试官问：如果两个炸弹必须互相都在对方的爆炸圈里才算连着，最大的一团有几个炸弹？
+题目：给你一些炸弹 `bombs`，每个是 [x, y, 半径]。只有两个炸弹互相都在对方的爆炸圈里（距离既不超过这个的半径，也不超过那个的半径），它们才算连在一起；连在一起的还能接着连成一团。交出最大的一团有多少个炸弹。
+大白话：找出互相都炸得到对方、连成的最大一团。
+要用的写法：class Solution 里的方法 largestMutualGroup(bombs)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"bombs": [[0, 0, 5], [3, 0, 1], [0, 4, 5]]}, "out": 2}, {"in": {"bombs": [[0, 0, 3], [2, 0, 2], [4, 0, 2], [9, 9, 1]]}, "out": 3}, {"in": {"bombs": [[1, 1, 1]]}, "out": 1}, {"in": {"bombs": [[0, 0, 1], [0, 0, 5]]}, "out": 2}]
+这张卡现在的答案（时间 O(n^3) · 空间 O(n^2)）：
+```python
+from collections import deque
+
+
+class Solution:
+    def largestMutualGroup(self, bombs: List[List[int]]) -> int:
+        n = len(bombs)
+        reach = [[] for _ in range(n)]
+        for i in range(n):
+            xi, yi, ri = bombs[i]
+            for j in range(n):
+                if i != j:
+                    dx = bombs[j][0] - xi
+                    dy = bombs[j][1] - yi
+                    rj = bombs[j][2]
+                    if dx * dx + dy * dy <= min(ri, rj) ** 2:
+                        reach[i].append(j)
+        best = 0
+        for start in range(n):
+            exploded = {start}
+            queue = deque([start])
+            while queue:
+                bomb = queue.popleft()
+                for nxt in reach[bomb]:
+                    if nxt not in exploded:
+                        exploded.add(nxt)
+                        queue.append(nxt)
+            best = max(best, len(exploded))
+        return best
+```
+
+=== 卡 ext-detonate-the-maximum-bombs:v7
+原题：2101. Detonate the Maximum Bombs（引爆最多的炸弹）
+卡：🧭 方向练习 2「每个炸弹各炸几个」
+原题 只留下最多的那个数，别的炸弹的结果都扔掉 → 改成 给每个炸弹都算出只点燃它一共会炸掉几个，交出一整张表
+面试官问：不只要最多能炸几个，而是要对每个炸弹都说出只点燃它能炸几个，交出整张表，怎么做？
+题目：给你一些炸弹 `bombs`，每个是 [x, y, 半径]。炸弹在谁的圈子里（距离不超过半径），谁就会被点燃，被点燃的炸弹接着连锁爆炸。对每个炸弹各算一次：只亲手点燃它，一共会炸掉几个（包括它自己）。交出一个列表，第 i 项是点燃 i 号炸弹的结果。
+大白话：给每个炸弹都算一次：只点它，一共炸掉几个。
+要用的写法：class Solution 里的方法 detonationCounts(bombs)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"bombs": [[0, 0, 3], [3, 0, 1], [3, 4, 5]]}, "out": [2, 1, 3]}, {"in": {"bombs": [[0, 0, 3], [2, 0, 2], [4, 0, 2], [9, 9, 1]]}, "out": [3, 3, 3, 1]}, {"in": {"bombs": [[1, 1, 1]]}, "out": [1]}, {"in": {"bombs": [[0, 0, 1], [0, 0, 5], [10, 10, 2]]}, "out": [2, 2, 1]}]
+这张卡现在的答案（时间 O(n^3) · 空间 O(n^2)）：
+```python
+from collections import deque
+
+
+class Solution:
+    def detonationCounts(self, bombs: List[List[int]]) -> List[int]:
+        n = len(bombs)
+        reach = [[] for _ in range(n)]
+        for i in range(n):
+            xi, yi, ri = bombs[i]
+            for j in range(n):
+                if i != j:
+                    dx = bombs[j][0] - xi
+                    dy = bombs[j][1] - yi
+                    if dx * dx + dy * dy <= ri * ri:
+                        reach[i].append(j)
+        counts = []
+        for start in range(n):
+            exploded = {start}
+            queue = deque([start])
+            while queue:
+                bomb = queue.popleft()
+                for nxt in reach[bomb]:
+                    if nxt not in exploded:
+                        exploded.add(nxt)
+                        queue.append(nxt)
+            counts.append(len(exploded))
+        return counts
+```
+
+=== 卡 ext-maximum-number-of-fish-in-a-grid:v5
+原题：2658. Maximum Number of Fish in a Grid（网格图中鱼的最大数目）
+卡：🏢 大厂面试追问 3「有限时间挑池塘」
+原题 渔夫只挑一个池塘，把它的鱼抓完，不用考虑花多少时间 → 改成 渔夫只有 `hours` 小时，抓一个池塘要花的小时数等于它的水格数，可以挑好几个池塘，求最多的鱼
+面试官问：如果渔夫只有 hours 小时，抓一个池塘要花的小时等于它的水格数，怎么挑池塘才能抓到最多的鱼？
+题目：给你一张网格 `grid`：0 是陆地，大于 0 的是水，数字是这格水里有几条鱼。上下左右连着的水是同一个池塘。抓一个池塘要把它整个抓完，池塘里有几格水就要花几小时。你一共有 `hours` 小时，可以挑好几个池塘（每个要么抓完，要么不抓），最多能抓几条鱼？
+大白话：渔夫只有 `hours` 小时，挑几个池塘抓完，求最多抓几条鱼。
+要用的写法：class Solution 里的方法 maxFishInHours(grid, hours)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"grid": [[3, 0, 2], [1, 0, 0], [0, 4, 4]], "hours": 3}, "out": 10}, {"in": {"grid": [[4, 3, 0, 3], [0, 3, 0, 3], [0, 0, 0, 0], [3, 3, 0, 0]], "hours": 4}, "out": 12}, {"in": {"grid": [[0, 0], [0, 0]], "hours": 5}, "out": 0}, {"in": {"grid": [[5]], "hours": 0}, "out": 0}, {"in": {"grid": [[2, 2, 2]], "hours": 2}, "out": 0}]
+这张卡现在的答案（时间 O(m * n + P * hours) · 空间 O(m * n + hours)）：
+```python
+class Solution:
+    def maxFishInHours(self, grid: list[list[int]], hours: int) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        def catch(r, c):
+
+            if r < 0 or r >= rows or c < 0 or c >= cols:
+                return 0, 0
+            if grid[r][c] == 0:
+                return 0, 0
+            fish = grid[r][c]
+            cells = 1
+            grid[r][c] = 0
+            for next_r, next_c in [(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)]:
+                more_cells, more_fish = catch(next_r, next_c)
+                cells += more_cells
+                fish += more_fish
+            return cells, fish
+
+        best = [0] * (hours + 1)
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] > 0:
+                    cells, fish = catch(r, c)
+                    for left in range(hours, cells - 1, -1):
+                        best[left] = max(best[left], best[left - cells] + fish)
+        return best[hours]
+```
+
+=== 卡 ext-maximum-number-of-fish-in-a-grid:v0
+原题：2658. Maximum Number of Fish in a Grid（网格图中鱼的最大数目）
+卡：🔀 变式 1「斜着也连着的池塘」
+原题 上下左右挨着的水，才连成同一个池塘 → 改成 斜着挨着的水也算连着（一共 8 个方向）
+题目：网格 `grid` 里 0 是陆地，大于 0 的格子是水，数字是这格有几条鱼。这次斜着挨着的水也算连在一起（上、下、左、右，再加四个斜角）。渔夫从一格水出发，只能在连着的水里走，最多能抓几条鱼？
+大白话：斜着挨着的水也算连在一起，渔夫在连着的水里最多抓几条鱼。
+要用的写法：class Solution 里的方法 findMaxFish(grid)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"grid": [[2, 0], [0, 3]]}, "out": 5}, {"in": {"grid": [[0, 2, 1, 0], [4, 0, 0, 3], [1, 0, 0, 4], [0, 3, 2, 0]]}, "out": 20}, {"in": {"grid": [[1, 0, 0], [0, 0, 0], [0, 0, 5]]}, "out": 5}, {"in": {"grid": [[0, 0], [0, 0]]}, "out": 0}]
+这张卡现在的答案（时间 O(m * n) · 空间 O(m * n)）：
+```python
+class Solution:
+    def findMaxFish(self, grid: List[List[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        def catch(r, c):
+
+            if r < 0 or r >= rows or c < 0 or c >= cols:
+                return 0
+            if grid[r][c] == 0:
+                return 0
+            fish = grid[r][c]
+            grid[r][c] = 0
+            fish += catch(r + 1, c)
+            fish += catch(r - 1, c)
+            fish += catch(r, c + 1)
+            fish += catch(r, c - 1)
+            fish += catch(r + 1, c + 1)
+            fish += catch(r + 1, c - 1)
+            fish += catch(r - 1, c + 1)
+            fish += catch(r - 1, c - 1)
+            return fish
+
+        best = 0
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] > 0:
+                    best = max(best, catch(r, c))
+        return best
+```
+
+=== 卡 ext-maximum-number-of-fish-in-a-grid:v1
+原题：2658. Maximum Number of Fish in a Grid（网格图中鱼的最大数目）
+卡：🔀 变式 2「有 k 张渔网」
+原题 渔夫只能挑一个池塘，把它的鱼抓完 → 改成 渔夫有 `k` 张网，每张网能抓完一个池塘
+题目：网格 `grid` 里 0 是陆地，大于 0 的格子是水，数字是这格有几条鱼，上下左右连着的水是一个池塘。渔夫有 `k` 张网，每张网能把一个池塘的鱼全部抓完。他最多能抓几条鱼？池塘不到 `k` 个，就全部抓完。
+大白话：渔夫有 `k` 张网，每张网抓完一个池塘，求最多抓几条鱼。
+要用的写法：class Solution 里的方法 findMaxFish(grid, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"grid": [[1, 0, 2], [0, 0, 2], [5, 0, 0]], "k": 2}, "out": 9}, {"in": {"grid": [[1, 0, 2], [0, 0, 2], [5, 0, 0]], "k": 1}, "out": 5}, {"in": {"grid": [[1, 0, 2], [0, 0, 2], [5, 0, 0]], "k": 5}, "out": 10}, {"in": {"grid": [[0, 0], [0, 0]], "k": 1}, "out": 0}, {"in": {"grid": [[0, 2, 1, 0], [4, 0, 0, 3], [1, 0, 0, 4], [0, 3, 2, 0]], "k": 2}, "out": 12}]
+这张卡现在的答案（时间 O(m * n log(m * n)) · 空间 O(m * n)）：
+```python
+class Solution:
+    def findMaxFish(self, grid: List[List[int]], k: int) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        def catch(r, c):
+
+            if r < 0 or r >= rows or c < 0 or c >= cols:
+                return 0
+            if grid[r][c] == 0:
+                return 0
+            fish = grid[r][c]
+            grid[r][c] = 0
+            fish += catch(r + 1, c)
+            fish += catch(r - 1, c)
+            fish += catch(r, c + 1)
+            fish += catch(r, c - 1)
+            return fish
+
+        ponds = []
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] > 0:
+                    ponds.append(catch(r, c))
+        ponds.sort(reverse=True)
+        return sum(ponds[:k])
+```
+
+=== 卡 ext-maximum-number-of-fish-in-a-grid:v6
+原题：2658. Maximum Number of Fish in a Grid（网格图中鱼的最大数目）
+卡：🧭 方向练习 1「数够鱼的池塘」
+原题 只交出鱼最多的那个池塘的鱼数 → 改成 不问最多的鱼，而是数有几个池塘的鱼加起来不少于 `k` 条
+面试官问：如果不问最多能抓多少鱼，而是问有几个池塘的鱼不少于 k 条，你的搜法要怎么改？
+题目：网格 `grid` 里 0 是陆地，大于 0 的格子是水，数字是这格里的鱼数；上下左右挨着的水连成一个池塘。再给你一个整数 `k`，数一数有几个池塘，里面的鱼加起来不少于 `k` 条。交出这个个数；一个池塘也没有，就交出 0。
+大白话：数一数有几个池塘的鱼加起来不少于 `k` 条。
+要用的写法：class Solution 里的方法 countRichPonds(grid, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"grid": [[0, 2, 0], [3, 4, 0], [0, 0, 5]], "k": 6}, "out": 1}, {"in": {"grid": [[0, 2, 0], [3, 4, 0], [0, 0, 5]], "k": 5}, "out": 2}, {"in": {"grid": [[1, 0, 1], [0, 0, 0], [1, 0, 1]], "k": 2}, "out": 0}, {"in": {"grid": [[3, 3], [3, 3]], "k": 12}, "out": 1}, {"in": {"grid": [[0, 0], [0, 0]], "k": 1}, "out": 0}]
+这张卡现在的答案（时间 O(m * n) · 空间 O(m * n)）：
+```python
+class Solution:
+    def countRichPonds(self, grid: List[List[int]], k: int) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        def catch(r, c):
+
+            if r < 0 or r >= rows or c < 0 or c >= cols:
+                return 0
+            if grid[r][c] == 0:
+                return 0
+            fish = grid[r][c]
+            grid[r][c] = 0
+            fish += catch(r + 1, c)
+            fish += catch(r - 1, c)
+            fish += catch(r, c + 1)
+            fish += catch(r, c - 1)
+            return fish
+
+        ponds = 0
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] > 0:
+                    if catch(r, c) >= k:
+                        ponds += 1
+        return ponds
+```
+
+=== 卡 ext-maximum-number-of-fish-in-a-grid:v7
+原题：2658. Maximum Number of Fish in a Grid（网格图中鱼的最大数目）
+卡：🧭 方向练习 2「填一格陆地再抓」
+原题 渔夫只能在原来的水里抓鱼，地图不能改 → 改成 可以先把一块陆地变成水（里面有 `f` 条鱼），再让渔夫去抓
+面试官问：如果可以先把一块陆地变成水（里面有 f 条鱼），再让渔夫去抓，最多能抓多少条鱼？
+题目：网格 `grid` 里 0 是陆地，大于 0 的格子是水，数字是这格里的鱼数；上下左右挨着的水连成一个池塘。你最多可以挑一块陆地把它变成水，这格新水里有 `f` 条鱼。变完以后，渔夫从任意一格水出发，只在连着的水里走，把鱼全抓走。交出最多能抓多少条鱼。
+大白话：最多把一块陆地变成水，再抓到最多的鱼。
+要用的写法：class Solution 里的方法 findMaxFish(grid, f)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"grid": [[2, 0, 3], [0, 0, 0]], "f": 1}, "out": 6}, {"in": {"grid": [[3, 3], [0, 3]], "f": 1}, "out": 10}, {"in": {"grid": [[1, 2], [3, 4]], "f": 7}, "out": 10}, {"in": {"grid": [[0, 0], [0, 0]], "f": 3}, "out": 3}, {"in": {"grid": [[4, 0, 0], [0, 0, 6], [1, 0, 0]], "f": 2}, "out": 8}]
+这张卡现在的答案（时间 O(m * n) · 空间 O(m * n)）：
+```python
+class Solution:
+    def findMaxFish(self, grid: List[List[int]], f: int) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+        label = [[0] * cols for _ in range(rows)]
+        total = [0]
+
+        def catch(r, c):
+
+            if r < 0 or r >= rows or c < 0 or c >= cols:
+                return 0
+            if grid[r][c] == 0:
+                return 0
+            fish = grid[r][c]
+            grid[r][c] = 0
+            label[r][c] = len(total)
+            fish += catch(r + 1, c)
+            fish += catch(r - 1, c)
+            fish += catch(r, c + 1)
+            fish += catch(r, c - 1)
+            return fish
+
+        best = 0
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] > 0:
+                    total.append(catch(r, c))
+                    best = max(best, total[-1])
+
+        for r in range(rows):
+            for c in range(cols):
+                if label[r][c] == 0:
+                    seen = set()
+                    gain = f
+                    for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                        if 0 <= nr < rows and 0 <= nc < cols:
+                            pond = label[nr][nc]
+                            if pond > 0 and pond not in seen:
+                                seen.add(pond)
+                                gain += total[pond]
+                    best = max(best, gain)
+        return best
+```
+
+=== 卡 ext-count-the-number-of-houses-at-a-certain-distance-ii:v3
+原题：3017. Count the Number of Houses at a Certain Distance II（按距离统计房屋对数目 II）
+卡：🏢 大厂面试追问 2「最远的两栋房子」
+原题 对每个 k，数出最少要走 k 条街的房子对有几对 → 改成 只交出一个数：离得最远的两栋房子，最少要走几条街
+面试官问：如果不用交出每种距离的对数，只想知道离得最远的两栋房子要走几条街，怎么改？
+题目：1 到 `n` 号房子排成一条街，相邻的房子之间有一条街。`x` 号和 `y` 号之间还有一条近路，两个方向都能走，也算一条街。两栋房子之间走最少的街来算距离。找出离得最远的两栋房子，交出它们之间的距离（最少要走几条街）。只有一栋房子时交出 0。
+大白话：找出离得最远的两栋房子，说出它们之间最少要走几步。
+要用的写法：class Solution 里的方法 farthestPair(n, x, y)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"n": 6, "x": 1, "y": 5}, "out": 3}, {"in": {"n": 3, "x": 1, "y": 3}, "out": 1}, {"in": {"n": 1, "x": 1, "y": 1}, "out": 0}, {"in": {"n": 5, "x": 3, "y": 3}, "out": 4}, {"in": {"n": 8, "x": 2, "y": 7}, "out": 4}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def farthestPair(self, n: int, x: int, y: int) -> int:
+        if x > y:
+            x, y = y, x
+
+        change = [0] * n
+        for i in range(1, n + 1):
+
+            to_first = min(i - 1, abs(i - y) + x)
+            to_last = min(n - i, abs(i - x) + 1 + (n - y))
+            to_x = min(abs(i - x), abs(i - y) + 1)
+            to_y = min(abs(i - y), abs(i - x) + 1)
+            outside = max(x - i, 0) + max(i - y, 0)
+
+            change[0] += 2
+            change[to_first] -= 1
+            change[to_last] -= 1
+            change[to_x] += 1
+            change[to_y] += 1
+            change[outside + (y - x) // 2] -= 1
+            change[outside + (y - x + 1) // 2] -= 1
+        farthest = 0
+        walkers = 0
+        for d in range(n):
+            walkers += change[d]
+            if walkers > 0:
+                farthest = d + 1
+        return farthest
+```
+
+=== 卡 ext-count-the-number-of-houses-at-a-certain-distance-ii:v8
+原题：3017. Count the Number of Houses at a Certain Distance II（按距离统计房屋对数目 II）
+卡：🧭 方向练习 3「单行近路要走 w 步」
+原题 近路两个方向都能走，而且只要 1 步 → 改成 近路只能从 `x` 走到 `y`，不能反过来，而且走一趟要 `w` 步
+面试官问：如果近路只能单向走、还要 w 步，n 又很大，怎么在线性时间里数出每种步数的有序房子对？
+题目：1 到 `n` 号房子排成一条街，相邻两座房子之间有一条路，两个方向都能走、算 1 步。另有一条单行近路：只能从 `x` 号走到 `y` 号，不能反过来，走一趟要 `w` 步。对每个 k，数一数从 A 走到 B 最少要 k 步的（出发，到达）房子对有几对（A 到 B 和 B 到 A 是不同的对）。交出长度为 `n` 的列表。`n` 可能大到 100000。
+大白话：近路只能单向走，还要 `w` 步，数每种步数的有序房子对。
+要用的写法：class Solution 里的方法 countOfPairs(n, x, y, w)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"n": 5, "x": 1, "y": 3, "w": 1}, "out": [9, 6, 4, 1, 0]}, {"in": {"n": 6, "x": 2, "y": 5, "w": 2}, "out": [10, 9, 7, 3, 1, 0]}, {"in": {"n": 4, "x": 1, "y": 3, "w": 5}, "out": [6, 4, 2, 0]}, {"in": {"n": 7, "x": 1, "y": 7, "w": 3}, "out": [12, 10, 9, 8, 2, 1, 0]}, {"in": {"n": 3, "x": 2, "y": 2, "w": 1}, "out": [4, 2, 0]}]
+这张卡现在的答案（时间 O(n) · 空间 O(n)）：
+```python
+class Solution:
+    def countOfPairs(self, n: int, x: int, y: int, w: int) -> List[int]:
+        change = [0] * n
+
+        def fill(lo, hi, sign):
+            lo = max(lo, 1)
+            if lo <= hi:
+                change[lo - 1] += sign
+                change[hi] -= sign
+
+        def spread(center, base, a, b, sign):
+            fill(base + center - min(b, center), base + center - a, sign)
+            fill(base + max(a, center + 1) - center, base + b - center, sign)
+
+        for i in range(1, n + 1):
+
+            c = abs(i - x) + w
+            lo, hi = n + 1, 0
+            if i < y and y - i > c:
+                lo, hi = (c + i + y) // 2 + 1, n
+            if i > y and i - y > c:
+                lo, hi = 1, (i + y - c - 1) // 2
+
+            spread(i, 0, 1, n, 1)
+            spread(i, 0, lo, hi, -1)
+            spread(y, c, lo, hi, 1)
+        answer = []
+        walkers = 0
+        for d in range(n):
+            walkers += change[d]
+            answer.append(walkers)
+        return answer
+```
+
+=== 卡 ext-escape-the-spreading-fire:v2
+原题：2258. Escape the Spreading Fire（逃离火灾）
+卡：🏢 大厂面试追问「不猜数字直接算」
+原题 用猜数字（二分）一次次猜要等几分钟，每猜一次都要把地图走一遍 → 改成 不许猜数字：火和人各把地图走一遍，就直接算出最多能等几分钟
+面试官问：每猜一次就要把地图走一遍，能不能不猜，只走两遍地图就算出答案？
+题目：地图 `grid` 里 0 是草地，1 是火，2 是墙。你在左上角，安全屋在右下角，每分钟走一格；火每分钟往上下左右的草地烧一格。路上的格子要比火早到，安全屋和火同时到也行。交出出发前最多能等几分钟；逃不掉交出 -1，等多久都行交出 10**9。这次不许一次次猜，火和人各走一遍地图就要算出来。
+大白话：算出出发前最多能在原地等几分钟，还能安全逃到安全屋。
+要用的写法：class Solution 里的方法 maximumMinutes(grid)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"grid": [[0, 0, 0], [0, 2, 0], [1, 2, 0]]}, "out": 1}, {"in": {"grid": [[0, 2, 0, 0, 0, 0, 0], [0, 0, 0, 2, 2, 1, 0], [0, 2, 0, 0, 1, 2, 0], [0, 0, 2, 2, 2, 0, 2], [0, 0, 0, 0, 0, 0, 0]]}, "out": 3}, {"in": {"grid": [[0, 0, 0, 0], [0, 1, 2, 0], [0, 2, 0, 0]]}, "out": -1}, {"in": {"grid": [[0, 0, 0], [2, 2, 0], [1, 2, 0]]}, "out": 1000000000}, {"in": {"grid": [[0, 0, 0, 1], [0, 0, 2, 2], [0, 0, 0, 0], [0, 2, 2, 0], [0, 0, 0, 0]]}, "out": 1}]
+这张卡现在的答案（时间 O(m * n) · 空间 O(m * n)）：
+```python
+from collections import deque
+
+
+class Solution:
+    def maximumMinutes(self, grid: List[List[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+        INF = float('inf')
+        moves = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+
+        fire_time = [[INF] * cols for _ in range(rows)]
+        queue = deque()
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] == 1:
+                    fire_time[r][c] = 0
+                    queue.append((r, c))
+        while queue:
+            r, c = queue.popleft()
+            for dr, dc in moves:
+                nr = r + dr
+                nc = c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                    if fire_time[nr][nc] == INF:
+                        fire_time[nr][nc] = fire_time[r][c] + 1
+                        queue.append((nr, nc))
+
+
+        my_time = [[INF] * cols for _ in range(rows)]
+        my_time[0][0] = 0
+        queue = deque([(0, 0)])
+        while queue:
+            r, c = queue.popleft()
+            for dr, dc in moves:
+                nr = r + dr
+                nc = c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                    if my_time[nr][nc] == INF:
+                        my_time[nr][nc] = my_time[r][c] + 1
+                        queue.append((nr, nc))
+
+
+        home = my_time[rows - 1][cols - 1]
+        fire_home = fire_time[rows - 1][cols - 1]
+        if home == INF:
+            return -1
+        if fire_home == INF:
+            return 10**9
+        answer = fire_home - home
+        if answer < 0:
+            return -1
+        for r, c in [(rows - 1, cols - 2), (rows - 2, cols - 1)]:
+            if my_time[r][c] + answer < fire_time[r][c]:
+                return answer
+        return answer - 1
+```
+
+=== 卡 ext-escape-the-spreading-fire:v0
+原题：2258. Escape the Spreading Fire（逃离火灾）
+卡：🔀 变式 1「人会翻墙」
+原题 人和火一样，只能走草地，墙走不过去 → 改成 人会翻墙：墙上也能走（火还是烧不过墙）
+题目：地图 `grid` 里 0 是草地，1 是火，2 是墙。你在左上角，安全屋在右下角，每分钟往上下左右走一格；火每分钟往上下左右的草地烧一格，墙挡得住火。这次你会翻墙：墙上也能走。路上的格子要比火早到，安全屋和火同时到也行。交出出发前最多能等几分钟；逃不掉交出 -1，等多久都行交出 10**9。
+大白话：你会翻墙时，算出出发前最多能等几分钟。
+要用的写法：class Solution 里的方法 maximumMinutesClimbWalls(grid)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"grid": [[0, 2, 0, 0], [0, 1, 2, 0]]}, "out": 1}, {"in": {"grid": [[0, 0, 1], [0, 0, 2], [0, 2, 0]]}, "out": 1}, {"in": {"grid": [[0, 0, 0], [0, 2, 0], [1, 2, 0]]}, "out": 1}, {"in": {"grid": [[0, 2], [2, 0]]}, "out": 1000000000}, {"in": {"grid": [[0, 1], [0, 0]]}, "out": -1}]
+这张卡现在的答案（时间 O(m * n log(m * n)) · 空间 O(m * n)）：
+```python
+from collections import deque
+
+
+class Solution:
+    def maximumMinutesClimbWalls(self, grid: List[List[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+        INF = float('inf')
+        moves = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+
+        fire_time = [[INF] * cols for _ in range(rows)]
+        queue = deque()
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] == 1:
+                    fire_time[r][c] = 0
+                    queue.append((r, c))
+        while queue:
+            r, c = queue.popleft()
+            for dr, dc in moves:
+                nr = r + dr
+                nc = c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                    if fire_time[nr][nc] == INF:
+                        fire_time[nr][nc] = fire_time[r][c] + 1
+                        queue.append((nr, nc))
+
+
+        def can_escape(wait):
+            if fire_time[0][0] <= wait:
+                return False
+            my_time = [[INF] * cols for _ in range(rows)]
+            my_time[0][0] = wait
+            queue = deque([(0, 0)])
+            while queue:
+                r, c = queue.popleft()
+                for dr, dc in moves:
+                    nr = r + dr
+                    nc = c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] != 1:
+                        if my_time[nr][nc] == INF:
+                            arrive = my_time[r][c] + 1
+                            if nr == rows - 1 and nc == cols - 1:
+                                if arrive <= fire_time[nr][nc]:
+                                    return True
+                            elif arrive < fire_time[nr][nc]:
+                                my_time[nr][nc] = arrive
+                                queue.append((nr, nc))
+            return False
+
+
+        answer = -1
+        low = 0
+        high = rows * cols
+        while low <= high:
+            mid = (low + high) // 2
+            if can_escape(mid):
+                answer = mid
+                low = mid + 1
+            else:
+                high = mid - 1
+        if answer == rows * cols:
+            return 10**9
+        return answer
+```
+
+=== 卡 ext-escape-the-spreading-fire:v1
+原题：2258. Escape the Spreading Fire（逃离火灾）
+卡：🔀 变式 2「火烧得慢」
+原题 火每分钟往旁边烧一格 → 改成 火烧得慢，每 2 分钟才往旁边烧一格
+题目：地图 `grid` 里 0 是草地，1 是火，2 是墙。你在左上角，安全屋在右下角，每分钟往上下左右走一格。这次火烧得慢：每 2 分钟才往上下左右的草地烧一格，墙挡得住火。路上的格子要比火早到，安全屋和火同时到也行。交出出发前最多能等几分钟；逃不掉交出 -1，等多久都行交出 10**9。
+大白话：火烧得慢时，算出出发前最多能等几分钟。
+要用的写法：class Solution 里的方法 maximumMinutesSlowFire(grid)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"grid": [[0, 1], [0, 0]]}, "out": 0}, {"in": {"grid": [[0, 0, 0], [0, 2, 0], [1, 2, 0]]}, "out": 3}, {"in": {"grid": [[0, 0, 0, 0], [0, 0, 0, 0], [1, 0, 0, 0]]}, "out": 1}, {"in": {"grid": [[0, 0], [0, 0]]}, "out": 1000000000}, {"in": {"grid": [[0, 2, 0], [0, 2, 0], [0, 2, 0]]}, "out": -1}]
+这张卡现在的答案（时间 O(m * n log(m * n)) · 空间 O(m * n)）：
+```python
+from collections import deque
+
+
+class Solution:
+    def maximumMinutesSlowFire(self, grid: List[List[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+        INF = float('inf')
+        moves = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+
+        fire_time = [[INF] * cols for _ in range(rows)]
+        queue = deque()
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] == 1:
+                    fire_time[r][c] = 0
+                    queue.append((r, c))
+        while queue:
+            r, c = queue.popleft()
+            for dr, dc in moves:
+                nr = r + dr
+                nc = c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                    if fire_time[nr][nc] == INF:
+                        fire_time[nr][nc] = fire_time[r][c] + 2
+                        queue.append((nr, nc))
+
+
+        def can_escape(wait):
+            if fire_time[0][0] <= wait:
+                return False
+            my_time = [[INF] * cols for _ in range(rows)]
+            my_time[0][0] = wait
+            queue = deque([(0, 0)])
+            while queue:
+                r, c = queue.popleft()
+                for dr, dc in moves:
+                    nr = r + dr
+                    nc = c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                        if my_time[nr][nc] == INF:
+                            arrive = my_time[r][c] + 1
+                            if nr == rows - 1 and nc == cols - 1:
+                                if arrive <= fire_time[nr][nc]:
+                                    return True
+                            elif arrive < fire_time[nr][nc]:
+                                my_time[nr][nc] = arrive
+                                queue.append((nr, nc))
+            return False
+
+
+        answer = -1
+        low = 0
+        high = 2 * rows * cols
+        while low <= high:
+            mid = (low + high) // 2
+            if can_escape(mid):
+                answer = mid
+                low = mid + 1
+            else:
+                high = mid - 1
+        if answer == 2 * rows * cols:
+            return 10**9
+        return answer
+```
+
+=== 卡 ext-escape-the-spreading-fire:v4
+原题：2258. Escape the Spreading Fire（逃离火灾）
+卡：🔀 变式 3「最下面一行都是出口」
+原题 安全屋只有右下角一个，要走到那里 → 改成 最下面一行的任何一格草地都是出口，走到哪个都行
+题目：地图 `grid` 里 0 是草地，1 是火，2 是墙。火每分钟往上下左右的草地烧一格，墙挡火。你从左上角出发（它是草地，地图至少有 2 行），每分钟走一格草地。走到最下面一行的任何一格草地，就算逃出去了。到出口时和火同时到也行，走到别的格子火必须还没到。出发前最多能在原地等几分钟？马上出发都逃不掉交出 -1，等多久都行交出 10**9。
+大白话：最下面一行任何一格草地都是出口，算出最多能等几分钟。
+要用的写法：class Solution 里的方法 maximumMinutesBottomRow(grid)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"grid": [[0, 0, 0, 1], [0, 0, 0, 0]]}, "out": 2}, {"in": {"grid": [[0, 1], [0, 0]]}, "out": 0}, {"in": {"grid": [[0, 0], [0, 0]]}, "out": 1000000000}, {"in": {"grid": [[0, 0], [2, 2]]}, "out": -1}]
+这张卡现在的答案（时间 O(m * n log(m * n)) · 空间 O(m * n)）：
+```python
+from collections import deque
+
+
+class Solution:
+    def maximumMinutesBottomRow(self, grid: List[List[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+        INF = float('inf')
+        moves = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+
+        fire_time = [[INF] * cols for _ in range(rows)]
+        queue = deque()
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] == 1:
+                    fire_time[r][c] = 0
+                    queue.append((r, c))
+        while queue:
+            r, c = queue.popleft()
+            for dr, dc in moves:
+                nr = r + dr
+                nc = c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                    if fire_time[nr][nc] == INF:
+                        fire_time[nr][nc] = fire_time[r][c] + 1
+                        queue.append((nr, nc))
+
+
+        def can_escape(wait):
+            if fire_time[0][0] <= wait:
+                return False
+            my_time = [[INF] * cols for _ in range(rows)]
+            my_time[0][0] = wait
+            queue = deque([(0, 0)])
+            while queue:
+                r, c = queue.popleft()
+                for dr, dc in moves:
+                    nr = r + dr
+                    nc = c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                        if my_time[nr][nc] == INF:
+                            arrive = my_time[r][c] + 1
+                            if nr == rows - 1:
+                                if arrive <= fire_time[nr][nc]:
+                                    return True
+                            elif arrive < fire_time[nr][nc]:
+                                my_time[nr][nc] = arrive
+                                queue.append((nr, nc))
+            return False
+
+
+        answer = -1
+        low = 0
+        high = rows * cols
+        while low <= high:
+            mid = (low + high) // 2
+            if can_escape(mid):
+                answer = mid
+                low = mid + 1
+            else:
+                high = mid - 1
+        if answer == rows * cols:
+            return 10**9
+        return answer
+```
+
+=== 卡 ext-escape-the-spreading-fire:v6
+原题：2258. Escape the Spreading Fire（逃离火灾）
+卡：🧭 方向练习 1「火烧遍要几分钟」
+原题 有一个人要从左上角逃到右下角，问他最多能原地等几分钟 → 改成 没有人了，只看火：交出火最后烧到的那一分钟，和永远烧不到的草地有几格
+面试官问：如果现在没有人逃生了，只想知道火要多少分钟才烧完，还有哪些草地永远烧不到，怎么算？
+题目：给你一张地图 `grid`：0 是草地，1 是着火的格子，2 是墙。火每分钟蔓延到上下左右相邻的草地，烧不过墙；一开始着火的格子是第 0 分钟烧着的。交出 [火烧到最后一块草地是第几分钟, 永远烧不到的草地有几格]。一块草地也没烧到，分钟就是 0。
+大白话：没有人逃生了，只看火烧到第几分钟，几格草地烧不到。
+要用的写法：class Solution 里的方法 burnReport(grid)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"grid": [[1, 0, 0], [2, 2, 0], [0, 2, 0]]}, "out": [4, 1]}, {"in": {"grid": [[0, 0, 0, 0], [0, 2, 2, 0], [0, 2, 1, 0], [0, 0, 0, 0]]}, "out": [6, 0]}, {"in": {"grid": [[1, 0, 0, 2, 0], [0, 2, 0, 2, 0], [0, 0, 0, 2, 1]]}, "out": [4, 0]}, {"in": {"grid": [[0, 2, 0]]}, "out": [0, 2]}]
+这张卡现在的答案（时间 O(m * n) · 空间 O(m * n)）：
+```python
+from collections import deque
+
+
+class Solution:
+    def burnReport(self, grid: List[List[int]]) -> List[int]:
+        rows = len(grid)
+        cols = len(grid[0])
+        INF = float('inf')
+        moves = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+
+        fire_time = [[INF] * cols for _ in range(rows)]
+        queue = deque()
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] == 1:
+                    fire_time[r][c] = 0
+                    queue.append((r, c))
+        while queue:
+            r, c = queue.popleft()
+            for dr, dc in moves:
+                nr = r + dr
+                nc = c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                    if fire_time[nr][nc] == INF:
+                        fire_time[nr][nc] = fire_time[r][c] + 1
+                        queue.append((nr, nc))
+
+
+        last_minute = 0
+        safe_cells = 0
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] == 0:
+                    if fire_time[r][c] == INF:
+                        safe_cells += 1
+                    else:
+                        last_minute = max(last_minute, fire_time[r][c])
+        return [last_minute, safe_cells]
+```
+

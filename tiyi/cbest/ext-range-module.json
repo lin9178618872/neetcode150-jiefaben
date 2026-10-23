@@ -210,6 +210,67 @@
     "贴着边也要合并，比如 [1,3) 和 [3,5)，否则段数会多、最长段会算短"
    ],
    "gen": "def gen(rng):\n    ops = ['RangeModule']\n    args = [[]]\n    for _ in range(rng.randint(1, 14)):\n        left = rng.randint(0, 25)\n        right = left + rng.randint(1, 8)\n        ops.append(rng.choice(['addRange']))\n        args.append([left, right])\n    return {'ops': ops, 'args': args}"
+  },
+  "v3": {
+   "name": "有序段列表加二分",
+   "one": "把记着的数字存成排好序、互不相连的段，用二分找到第一个还没走完的段",
+   "idea": "把记着的范围存成一段一段 [开始, 结束)，段和段互不重叠、按位置排好：开始都放在 starts，结束都放在 ends。问「从 left 往右第一个记着的数」：用二分（每次砍掉一半）在 ends 里找第一个结束位置比 left 大的段。没有就交出 -1；有的话，如果这段已经包住 left，答案就是 left 自己，否则就是这段的开始。例子里记着 [10, 14) 和 [16, 20)：问 14，第一个结束比 14 大的是 [16, 20)，交出 16。",
+   "same": true,
+   "why_best": "如果每次都从头一段段扫，nextTracked 是 O(n)。这里段是排好序的，二分只要 O(log n)。addRange 和 removeRange 用列表切片整体替换，是 O(n)；要更快得用平衡树，面试里一般不要求。网站上这张卡的答案思路相同，已经是最优。",
+   "steps": [
+    "starts 和 ends 两个列表，按位置从小到大记每一段的开始和结束",
+    "addRange：二分找出和新范围碰到的那几段，合成一段整体换进去",
+    "removeRange：二分找出被削到的那几段，只留两头没被删的那点，换回去",
+    "nextTracked：二分找第一个结束位置比 left 大的段",
+    "没有这样的段交出 -1，否则交出 left 和这段开始里较大的那个"
+   ],
+   "code": "import bisect\n\n\nclass RangeModule:\n    def __init__(self):\n        self.starts = []\n        self.ends = []\n\n    def addRange(self, left: int, right: int) -> None:\n        i = bisect.bisect_left(self.ends, left)\n        j = bisect.bisect_right(self.starts, right)\n        if i < j:\n            left = min(left, self.starts[i])\n            right = max(right, self.ends[j - 1])\n        self.starts[i:j] = [left]\n        self.ends[i:j] = [right]\n\n    def nextTracked(self, left: int) -> int:\n        i = bisect.bisect_right(self.ends, left)\n        if i == len(self.ends):\n            return -1\n        return max(left, self.starts[i])\n\n    def removeRange(self, left: int, right: int) -> None:\n        i = bisect.bisect_right(self.ends, left)\n        j = bisect.bisect_left(self.starts, right)\n        if i >= j:\n            return\n        keep_starts = []\n        keep_ends = []\n        if self.starts[i] < left:\n            keep_starts.append(self.starts[i])\n            keep_ends.append(left)\n        if self.ends[j - 1] > right:\n            keep_starts.append(right)\n            keep_ends.append(self.ends[j - 1])\n        self.starts[i:j] = keep_starts\n        self.ends[i:j] = keep_ends",
+   "lines": {
+    "1": "导入 bisect，Python 自带的二分工具",
+    "4": "类 RangeModule 就是要做的盒子",
+    "5": "构造方法：创建盒子时先准备好空盒子",
+    "6": "starts 按顺序装每一段的开始",
+    "7": "ends 按顺序装每一段的结束，不包括这个数",
+    "9": "addRange：把 [left, right) 这一段记下来",
+    "10": "bisect_left 二分：找第一个结束位置不小于 left 的段，从这段开始会碰到新范围",
+    "11": "bisect_right 二分：找第一个开始位置比 right 大的段，到它前面为止都碰得到",
+    "12": "有碰到的段",
+    "13": "新范围的开始，取新范围和碰到的第一段的开始里较小的",
+    "14": "新范围的结束，取新范围和碰到的最后一段的结束里较大的",
+    "15": "切片赋值 [i:j] = [left]：把碰到的这些段整体换成合成的一段",
+    "16": "ends 同样换成合成后的结束",
+    "18": "nextTracked：交出从 left 往右第一个记着的数",
+    "19": "二分找第一个结束位置比 left 大的段，只有这样的段才可能含有 left 或在 left 右边",
+    "20": "没有这样的段，往右一个都没记",
+    "21": "交出 -1",
+    "22": "段的开始比 left 小，说明这段包住了 left，交出 left；否则交出这段开始",
+    "24": "removeRange：把 [left, right) 这一段删掉",
+    "25": "二分找第一个结束位置比 left 大的段，从它开始会被削到",
+    "26": "二分找第一个开始位置不小于 right 的段，到它前面为止会被削到",
+    "27": "没有被削到的段，什么都不用做",
+    "28": "直接结束",
+    "29": "keep_starts 装削完后要留下的开始",
+    "30": "keep_ends 装削完后要留下的结束",
+    "31": "第一段左边有一截在 left 前面",
+    "32": "留下 [原开始, left)：开始记进 keep_starts",
+    "33": "结束记进 keep_ends",
+    "34": "最后一段右边有一截在 right 后面",
+    "35": "留下 [right, 原结束)：开始记进 keep_starts",
+    "36": "结束记进 keep_ends",
+    "37": "把被削到的那些段换成留下来的（可能是 0 段、1 段或 2 段）",
+    "38": "ends 同样换掉"
+   },
+   "t": "addRange O(n)，nextTracked O(log n)，removeRange O(n)",
+   "s": "O(n)",
+   "def": "n 是盒子里现在记着的段数（挨着的已合成一段）",
+   "why": "二分找位置是 log n；列表切片替换要搬动后面的段，是 n；盒子里最多装 n 段的开始和结束",
+   "traps": [
+    "ends 里存的是「不包括」的结束，所以「已经包住 left」要看 ends > left，不是 >= left",
+    "没有段的结束比 left 大时一定要先判断，不然 starts[i] 会越界",
+    "addRange 用 bisect_left(ends, left) 才能把紧挨着的段也合在一起",
+    "先判断有没有碰到的段，再去读 starts[i]、ends[j - 1]"
+   ],
+   "gen": "def gen(rng):\n    ops = ['RangeModule']\n    args = [[]]\n    for _ in range(rng.randint(1, 14)):\n        name = rng.choice(['addRange', 'addRange', 'removeRange', 'nextTracked', 'nextTracked'])\n        ops.append(name)\n        if name == 'nextTracked':\n            args.append([rng.randint(0, 30)])\n        else:\n            left = rng.randint(0, 25)\n            args.append([left, left + rng.randint(1, 8)])\n    return {'ops': ops, 'args': args}"
   }
  }
 }

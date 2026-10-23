@@ -96,6 +96,96 @@
     "矮堆的人数是 总数 // 2 + 1，不是一半，这样第 长度 // 2 格才在矮堆里"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    return {'stream': [rng.randint(1, 14) for _ in range(n)], 'k': rng.randint(1, 14)}"
+  },
+  "v2": {
+   "name": "排序加前缀和二分",
+   "one": "只排一次序并算好前缀和，每个询问用二分找位置，直接套公式",
+   "idea": "像先把成绩单排好队、再做一本「前 i 个人分数之和」的账（前缀和），以后每个询问都不用重算。询问 k：中位数是排好后正中间的数。k 比它大，就要把中间到第一个不小于 k 的位置的数都抬到 k；k 比它小，就要把第一个大于 k 的位置到中间的数都压到 k。位置用二分找，步数用前缀和一减就得。例子 nums = [2,5,6,8,5]、k = 4：排好 [2,5,5,6,8]，中间是 5，压下去的有 5、5，步数 1 + 1 = 2。",
+   "same": false,
+   "why_best": "这张卡现在的答案每个询问都要从中间一格一格地扫，是 O(n * q)。这里只排一次（O(n log n)）、算一次前缀和，每个询问二分 O(log n)，总共 O(n log n + q log n)。",
+   "steps": [
+    "把 nums 排好序，并做前缀和 prefix（prefix[i] 是前 i 个数的和）",
+    "每个询问 k，和中间的数比大小",
+    "k 更大：二分找第一个不小于 k 的位置，把中间到那里的数抬到 k",
+    "k 更小：二分找第一个大于 k 的位置，把那里到中间的数压到 k",
+    "一样大就是 0 步；按顺序把每个询问的步数放进答案"
+   ],
+   "code": "import bisect\n\n\nclass Solution:\n    def minOperationsQueries(self, nums: List[int], queries: List[int]) -> List[int]:\n        sorted_nums = sorted(nums)\n        middle = len(sorted_nums) // 2\n        prefix = [0]\n        for num in sorted_nums:\n            prefix.append(prefix[-1] + num)\n        answers = []\n        for k in queries:\n            if k > sorted_nums[middle]:\n                end = bisect.bisect_left(sorted_nums, k)\n                operations = k * (end - middle) - (prefix[end] - prefix[middle])\n            elif k < sorted_nums[middle]:\n                start = bisect.bisect_right(sorted_nums, k)\n                operations = (prefix[middle + 1] - prefix[start]) - k * (middle + 1 - start)\n            else:\n                operations = 0\n            answers.append(operations)\n        return answers",
+   "lines": {
+    "1": "引入 bisect（二分工具），在有序列表里快速找位置",
+    "4": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "5": "定义方法：nums 是一排数，queries 是很多个目标 k，交出每个目标的最少操作次数",
+    "6": "sorted 排好序，得到新列表，不改动原来的 nums",
+    "7": "中位数的位置：// 是整除，长度除以 2 向下取整",
+    "8": "前缀和：prefix[i] 表示排好序的前 i 个数的和，一开始是 0",
+    "9": "按顺序一个一个加",
+    "10": "新的和 = 上一个和 + 这个数（prefix[-1] 是最后一个）",
+    "11": "answers 按询问的顺序装答案",
+    "12": "一个询问一个询问地回答",
+    "13": "目标比现在的中位数大，要把一些数抬高",
+    "14": "二分找第一个不小于 k 的位置；它前面的数都比 k 小",
+    "15": "中间到 end 前的数都抬到 k：k 乘个数，减去它们原来的和",
+    "16": "目标比现在的中位数小，要把一些数压低",
+    "17": "二分找第一个大于 k 的位置；它和它后面的数都比 k 大",
+    "18": "start 到中间的数都压到 k：它们原来的和，减去 k 乘个数",
+    "19": "目标正好等于中位数",
+    "20": "不用操作",
+    "21": "记下这个询问的答案",
+    "22": "交出所有询问的答案"
+   },
+   "t": "O(n log n + q log n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度，q 是 queries 的长度",
+   "why": "排序 O(n log n)，前缀和 O(n)，每个询问二分 O(log n)；排好的列表和前缀和各装 n 个数",
+   "traps": [
+    "k 比中位数大时，只改中间及以后比 k 小的数，前面的数不用动",
+    "压低时是 bisect_right，抬高时是 bisect_left，别用混",
+    "前缀和第 0 项是 0，prefix[i] 是前 i 个数的和",
+    "不要直接改 nums 的顺序，用 sorted 得到新列表"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    return {'nums': [rng.randint(-15, 15) for _ in range(n)], 'queries': [rng.randint(-20, 20) for _ in range(rng.randint(1, 6))]}"
+  },
+  "v5": {
+   "name": "排序后逐层抬高",
+   "one": "排好序后从中位数往右，把相邻的数一层一层抬到同一高度，预算花完为止",
+   "idea": "要抬高中位数，右边（含中位数）所有比它小的数都得抬上去，不然排好后中位数会往回缩。像往水池里灌水：从中位数这格开始，先抬到下一个数的高度，再把这两格一起抬到下下个数的高度……每一层要花「宽度 * 高度差」。预算够就上一层，不够就在当前层按宽度平分，高度只能再升 预算 // 宽度。例子 nums = [2,5,6,8,5]、budget = 4：排好 [2,5,5,6,8]，5 抬到 6 花 1，再往上要花 2 * 2 = 4，预算只剩 3，平分得 3 // 2 = 1，最大中位数 6 + 1 = 7。",
+   "same": false,
+   "why_best": "这张卡现在的答案对每个猜的中位数都要重新扫一遍，再套二分，是 O(n log n + n log budget)。这里排好序后一层一层往上灌，只扫一遍，是 O(n log n)，瓶颈只剩排序。",
+   "steps": [
+    "把 nums 排好序，找到中位数位置 middle，level 是现在的高度",
+    "width 表示已经一起抬的格数，一开始是 1",
+    "往右看下一个数，抬到它的高度要花 高度差 * width",
+    "预算够就花掉，level 升到那个数，width 加 1",
+    "预算不够就停，剩下的预算平分给 width 格，level 再加 预算 // width"
+   ],
+   "code": "class Solution:\n    def maxMedianWithBudget(self, nums: List[int], budget: int) -> int:\n        sorted_nums = sorted(nums)\n        middle = len(sorted_nums) // 2\n        level = sorted_nums[middle]\n        width = 1\n        for i in range(middle + 1, len(sorted_nums)):\n            cost = (sorted_nums[i] - level) * width\n            if cost > budget:\n                break\n            budget -= cost\n            level = sorted_nums[i]\n            width += 1\n        return level + budget // width",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一排数，budget 是最多能操作几次，交出中位数最大能到多少",
+    "3": "排好序，得到新列表",
+    "4": "中位数的位置：// 是整除",
+    "5": "level 是现在抬到的高度，先是原来的中位数",
+    "6": "width 是现在一起抬的格数，一开始只有中位数这 1 格",
+    "7": "从中位数右边那个数开始，一个一个往右看",
+    "8": "把这些格一起抬到这个数的高度要花的次数",
+    "9": "预算不够抬到这一层",
+    "10": "不再往右了，跳出循环",
+    "11": "预算够，花掉这些次数",
+    "12": "高度升到这个数的高度",
+    "13": "这个数也加入一起抬的队伍，宽度加 1",
+    "14": "剩下的预算平分给 width 格，每格再升 budget // width"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "排序 O(n log n)；之后只从中位数往右扫一遍，最多 n 步；排好序的新列表装 n 个数",
+   "traps": [
+    "只有中位数和它右边的数需要抬，左边的数不用管",
+    "花预算时要用 高度差 * width，不是只花高度差",
+    "循环结束后别忘了把剩下的预算平分加上去",
+    "要用 sorted 得到新列表，别改动原来的 nums"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    return {'nums': [rng.randint(-10, 20) for _ in range(n)], 'budget': rng.randint(0, 30)}"
   }
  }
 }

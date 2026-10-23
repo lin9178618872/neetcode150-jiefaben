@@ -161,6 +161,298 @@
     "清单项要写成 \"add a\" 这样的字符串，才能直接比大小：add、change、delete 的顺序自然就对了"
    ],
    "gen": "def gen(rng):\n    s = ''.join(rng.choice('abc') for _ in range(rng.randint(0, 6)))\n    p = ''.join(rng.choice('abc') for _ in range(rng.randint(0, 6)))\n    return {'s': s, 'p': p, 'delete': rng.randint(1, 4), 'add': rng.randint(1, 4), 'change': rng.randint(1, 5)}"
+  },
+  "v2": {
+   "name": "动态规划（数配法）",
+   "one": "填表：从后往前，星号那一组「吃 0 个」和「吃 1 个」的配法数相加",
+   "idea": "小帮手 ways[i][j]：s 从第 i 个字母起、p 从第 j 个字符起，一共有几种配法能正好配完。和原题只问能不能一样，只是把「或」换成「加」：看 p[j] 后面是不是星号。是：这一组可以吃 0 个（跳过这两个字符），也可以吃掉一个字母继续留着，两种配法不会重复，直接相加。不是星号：这个字符配上了才能看后面。从后往前填表。例子 s = aa、p = a*a*：配法有 3 种。",
+   "same": true,
+   "why_best": "暴力把每个星号吃几个全试一遍，最坏是指数级。填表每个格子只算一次，是 O(m * n)。这张卡现在的答案是带记忆的递归，量级一样；这里写成填表，不怕递归太深。",
+   "steps": [
+    "ways[i][j] 记 s[i:] 和 p[j:] 的配法数，ways[m][n] = 1（都用完是一种配法）",
+    "i 从 m 往 0、j 从 n - 1 往 0，从后往前填",
+    "先看 s[i] 能不能配上 p[j]：字母没用完，且字母相同或 p[j] 是点",
+    "p[j + 1] 是星号：配法数 = 吃 0 个（ways[i][j + 2]）+ 能配上时吃一个（ways[i + 1][j]）",
+    "不是星号：能配上就等于 ways[i + 1][j + 1]，配不上是 0",
+    "交出 ways[0][0]"
+   ],
+   "code": "class Solution:\n    def countMatch(self, s: str, p: str) -> int:\n        m, n = len(s), len(p)\n        ways = [[0] * (n + 1) for _ in range(m + 1)]\n        ways[m][n] = 1\n        for i in range(m, -1, -1):\n            for j in range(n - 1, -1, -1):\n                first = i < m and (s[i] == p[j] or p[j] == \".\")\n                if j + 1 < n and p[j + 1] == \"*\":\n                    ways[i][j] = ways[i][j + 2]\n                    if first:\n                        ways[i][j] += ways[i + 1][j]\n                elif first:\n                    ways[i][j] = ways[i + 1][j + 1]\n        return ways[0][0]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countMatch：s 是字符串，p 是规律，交出配法数",
+    "3": "m 是 s 的长度，n 是 p 的长度",
+    "4": "二维表，(m + 1) 行 (n + 1) 列，全是 0；行是 s 的位置，列是 p 的位置",
+    "5": "两个都用完了，是一种配法",
+    "6": "i 从 m 倒着数到 0；-1 表示每次减 1",
+    "7": "j 从 n - 1 倒着数到 0",
+    "8": "s 里还有字母，并且它等于 p[j] 或 p[j] 是点，说明第一个字符能配上",
+    "9": "p[j] 后面跟着星号",
+    "10": "星号这一组吃 0 个字母：直接跳过 p 的这两个字符",
+    "11": "第一个字符配得上，还可以吃掉 s[i]",
+    "12": "吃掉一个字母，p 不动（星号还能继续吃），把这些配法加上",
+    "13": "后面不是星号，第一个字符又配得上",
+    "14": "两边各往后走一格，配法数不变",
+    "15": "整个 s 和整个 p 的配法数"
+   },
+   "t": "O(m * n)",
+   "s": "O(m * n)",
+   "def": "m 是 s 的长度，n 是 p 的长度",
+   "why": "表有 (m + 1) * (n + 1) 个格子，每个格子算一下就好",
+   "traps": [
+    "吃 0 个和吃 1 个是两种不同的配法，要用加号不是 or",
+    "没配上时 ways[i][j] 保持 0，别忘了初始是 0",
+    "只有 i < m 才能访问 s[i] 和 ways[i + 1]，否则下标越界"
+   ],
+   "gen": "def gen(rng):\n    s = ''.join(rng.choice('ab') for _ in range(rng.randint(0, 6)))\n    p = ''.join(rng.choice('ab.') + rng.choice(['', '*']) for _ in range(rng.randint(0, 4)))\n    return {'s': s, 'p': p}"
+  },
+  "v3": {
+   "name": "对每个字符串填表",
+   "one": "规律不变，对每个字符串各做一遍匹配填表，配得上就计数",
+   "idea": "规律 p 一直不变，所以对 words 里每个字符串都做一次「正则匹配」：小帮手 can[i][j] 表示 s 从第 i 个字母起、p 从第 j 个字符起能不能配完。看 p[j] 后面是不是星号：是，就「吃 0 个」或者「配上就吃一个继续」，有一种行就行；不是，就这个字符配上再看后面。配得上的字符串数一数。例子 p = a*b、words = [aa, ab, aab, abc]：ab 和 aab 能配上，交出 2。",
+   "same": true,
+   "why_best": "暴力把每个星号吃几个全试一遍，最坏指数级。每个字符串填表是 O(m * n)，k 个字符串一共 O(k * m * n)。这张卡现在的答案是带记忆的递归，量级一样；这里写成填表，不怕递归太深。",
+   "steps": [
+    "countMatches 对 words 里每个字符串调用一次 isMatch，配得上就算 1 个",
+    "isMatch 里 can[i][j] 记 s[i:] 和 p[j:] 能不能配完，can[m][n] 是 True",
+    "从后往前填：先看 s[i] 能不能配上 p[j]（字母相同或 p[j] 是点）",
+    "p[j + 1] 是星号：吃 0 个（can[i][j + 2]），或者配上后吃一个（can[i + 1][j]）",
+    "不是星号：配上了就看 can[i + 1][j + 1]",
+    "can[0][0] 就是这个字符串能不能配上"
+   ],
+   "code": "class Solution:\n    def countMatches(self, words: List[str], p: str) -> int:\n        return sum(1 for word in words if self.isMatch(word, p))\n\n    def isMatch(self, s: str, p: str) -> bool:\n        m, n = len(s), len(p)\n        can = [[False] * (n + 1) for _ in range(m + 1)]\n        can[m][n] = True\n        for i in range(m, -1, -1):\n            for j in range(n - 1, -1, -1):\n                first = i < m and (s[i] == p[j] or p[j] == \".\")\n                if j + 1 < n and p[j + 1] == \"*\":\n                    can[i][j] = can[i][j + 2] or (first and can[i + 1][j])\n                else:\n                    can[i][j] = first and can[i + 1][j + 1]\n        return can[0][0]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countMatches：words 是一串字符串，p 是规律，交出能配上的个数",
+    "3": "每个配得上的 word 贡献 1，sum 把这些 1 加起来；self.isMatch 调用下面的方法",
+    "5": "判断一个字符串 s 能不能被规律 p 完整配上",
+    "6": "m 是 s 的长度，n 是 p 的长度",
+    "7": "二维表，can[i][j] 表示 s[i:] 能不能被 p[j:] 配完，先全是 False",
+    "8": "两边都用完了，配上了",
+    "9": "i 从 m 倒着数到 0",
+    "10": "j 从 n - 1 倒着数到 0",
+    "11": "s 里还有字母，并且它等于 p[j] 或 p[j] 是点，第一个字符能配上",
+    "12": "p[j] 后面跟着星号",
+    "13": "吃 0 个就跳过这一组；或者配上了吃一个，p 不动",
+    "14": "后面不是星号",
+    "15": "第一个字符配上了，两边各往后走一格",
+    "16": "整个 s 和整个 p 能不能配上"
+   },
+   "t": "O(k * m * n)",
+   "s": "O(m * n)",
+   "def": "k 是 words 的长度，m 是最长字符串的长度，n 是 p 的长度",
+   "why": "每个字符串填一张 (m + 1) * (n + 1) 的表，k 个字符串；表用完就丢",
+   "traps": [
+    "规律要对每个字符串从头匹配，不能只匹配第一个就交出结果",
+    "空字符串也可能配上（比如 p 是 a*），words 里有 \"\" 要照常算",
+    "first 为假时不能访问 can[i + 1]，要用 and 短路"
+   ],
+   "gen": "def gen(rng):\n    words = [''.join(rng.choice('ab') for _ in range(rng.randint(0, 5))) for _ in range(rng.randint(1, 6))]\n    p = ''.join(rng.choice('ab.') + rng.choice(['', '*']) for _ in range(rng.randint(0, 4)))\n    return {'words': words, 'p': p}"
+  },
+  "v0": {
+   "name": "动态规划（只配开头）",
+   "one": "填表：规律 p 用完就算配上，不要求 s 也用完",
+   "idea": "和原题的填表一样，只改「什么时候算成功」。小帮手 can[i][j] 表示 s 从第 i 个字母起、p 从第 j 个字符起能不能配上。原题要 s 和 p 一起用完才算数；这张卡只要 p 用完就算成功，s 剩多少都不管，所以每一行最右边（j = n）都是 True。其余和原题一样：星号可以吃 0 个，或者配上吃一个。例子 s = abc、p = a.：p 配上开头 ab，交出 True。",
+   "same": true,
+   "why_best": "暴力把每个星号吃几个全试一遍，最坏指数级。填表每格只算一次，是 O(m * n)。这张卡现在的答案是带记忆的递归，量级一样；这里写成填表，不怕递归太深。",
+   "steps": [
+    "can[i][j] 记 s[i:] 开头能不能被 p[j:] 配上，每一行最后一格（p 用完）是 True",
+    "从后往前填，i 从 m 往 0，j 从 n - 1 往 0",
+    "先看 s[i] 能不能配上 p[j]：字母没用完，且字母相同或 p[j] 是点",
+    "p[j + 1] 是星号：吃 0 个（can[i][j + 2]），或者配上后吃一个（can[i + 1][j]）",
+    "不是星号：配上了就看 can[i + 1][j + 1]",
+    "交出 can[0][0]"
+   ],
+   "code": "class Solution:\n    def isMatchStart(self, s: str, p: str) -> bool:\n        m, n = len(s), len(p)\n        can = [[False] * n + [True] for _ in range(m + 1)]\n        for i in range(m, -1, -1):\n            for j in range(n - 1, -1, -1):\n                first = i < m and (s[i] == p[j] or p[j] == \".\")\n                if j + 1 < n and p[j + 1] == \"*\":\n                    can[i][j] = can[i][j + 2] or (first and can[i + 1][j])\n                else:\n                    can[i][j] = first and can[i + 1][j + 1]\n        return can[0][0]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 isMatchStart：p 只要配上 s 开头的一段，就交出 True",
+    "3": "m 是 s 的长度，n 是 p 的长度",
+    "4": "每一行是 n 个 False 再接一个 True；最后一格对应 p 用完，不管 s 剩多少都算配上",
+    "5": "i 从 m 倒着数到 0",
+    "6": "j 从 n - 1 倒着数到 0",
+    "7": "s 里还有字母，并且它等于 p[j] 或 p[j] 是点，第一个字符能配上",
+    "8": "p[j] 后面跟着星号",
+    "9": "吃 0 个就跳过这一组；或者配上了吃一个，p 不动",
+    "10": "后面不是星号",
+    "11": "第一个字符配上了，两边各往后走一格",
+    "12": "从 s 的最开头开始，p 能不能配上一段"
+   },
+   "t": "O(m * n)",
+   "s": "O(m * n)",
+   "def": "m 是 s 的长度，n 是 p 的长度",
+   "why": "表有 (m + 1) * (n + 1) 个格子，每个格子算一下就好",
+   "traps": [
+    "p 用完（j = n）就是成功，不要再要求 i == m",
+    "s 用完时（i = m）p 里剩的星号组还可以吃 0 个，要照常算",
+    "first 为假时不能访问 can[i + 1]，要用 and 短路"
+   ],
+   "gen": "def gen(rng):\n    s = ''.join(rng.choice('ab') for _ in range(rng.randint(0, 6)))\n    p = ''.join(rng.choice('ab.') + rng.choice(['', '*']) for _ in range(rng.randint(0, 4)))\n    return {'s': s, 'p': p}"
+  },
+  "v1": {
+   "name": "动态规划（加号）",
+   "one": "填表：加号那一组必须先吃 1 个，再决定停下还是继续吃",
+   "idea": "还是填表，只改星号那一段。小帮手 can[i][j] 表示 s 从第 i 个字母起、p 从第 j 个字符起能不能配完。p[j] 后面是加号时，至少要吃一个：先要 p[j] 配上 s[i]，吃掉后有两种走法，一是这一组到此结束（can[i + 1][j + 2]），二是留着继续吃（can[i + 1][j]）。例子 s = aab、p = a+b：吃一个 a 后留着，再吃一个 a 结束，再配 b，True。",
+   "same": true,
+   "why_best": "暴力把每个加号吃几个全试一遍，最坏指数级。填表每格只算一次，是 O(m * n)。这张卡现在的答案是带记忆的递归，量级一样；这里写成填表，不怕递归太深。",
+   "steps": [
+    "can[i][j] 记 s[i:] 和 p[j:] 能不能配完，can[m][n] 是 True",
+    "从后往前填，i 从 m 往 0，j 从 n - 1 往 0",
+    "先看 s[i] 能不能配上 p[j]：字母没用完，且字母相同或 p[j] 是点",
+    "p[j + 1] 是加号：必须先配上；然后看结束（can[i + 1][j + 2]）或继续吃（can[i + 1][j]）",
+    "不是加号：配上了就看 can[i + 1][j + 1]",
+    "交出 can[0][0]"
+   ],
+   "code": "class Solution:\n    def isMatchPlus(self, s: str, p: str) -> bool:\n        m, n = len(s), len(p)\n        can = [[False] * (n + 1) for _ in range(m + 1)]\n        can[m][n] = True\n        for i in range(m, -1, -1):\n            for j in range(n - 1, -1, -1):\n                first = i < m and (s[i] == p[j] or p[j] == \".\")\n                if j + 1 < n and p[j + 1] == \"+\":\n                    can[i][j] = first and (can[i + 1][j + 2] or can[i + 1][j])\n                else:\n                    can[i][j] = first and can[i + 1][j + 1]\n        return can[0][0]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 isMatchPlus：加号让前一个字符出现至少 1 次，判断能不能配完整个 s",
+    "3": "m 是 s 的长度，n 是 p 的长度",
+    "4": "二维表，can[i][j] 表示 s[i:] 能不能被 p[j:] 配完，先全是 False",
+    "5": "两边都用完了，配上了",
+    "6": "i 从 m 倒着数到 0",
+    "7": "j 从 n - 1 倒着数到 0",
+    "8": "s 里还有字母，并且它等于 p[j] 或 p[j] 是点，第一个字符能配上",
+    "9": "p[j] 后面跟着加号",
+    "10": "至少先吃一个；吃完后这一组可以结束，也可以留着继续吃",
+    "11": "后面不是加号",
+    "12": "第一个字符配上了，两边各往后走一格",
+    "13": "整个 s 和整个 p 能不能配上"
+   },
+   "t": "O(m * n)",
+   "s": "O(m * n)",
+   "def": "m 是 s 的长度，n 是 p 的长度",
+   "why": "表有 (m + 1) * (n + 1) 个格子，每个格子算一下就好",
+   "traps": [
+    "加号不能吃 0 个，所以不要写 can[i][j + 2] 这条「跳过」",
+    "先要 first 为真，再看后面的两种走法",
+    "first 为假时不能访问 can[i + 1]，要用 and 短路"
+   ],
+   "gen": "def gen(rng):\n    s = ''.join(rng.choice('ab') for _ in range(rng.randint(0, 6)))\n    p = ''.join(rng.choice('ab.') + rng.choice(['', '+']) for _ in range(rng.randint(0, 4)))\n    return {'s': s, 'p': p}"
+  },
+  "v4": {
+   "name": "动态规划（问号）",
+   "one": "填表：问号那一组可以吃 0 个，或者配上吃 1 个然后结束",
+   "idea": "还是填表，只改星号那一段。小帮手 can[i][j] 表示 s 从第 i 个字母起、p 从第 j 个字符起能不能配完。p[j] 后面是问号时，这一组只有两种选择：吃 0 个（跳过这两个字符，can[i][j + 2]），或者吃 1 个（要先配上，然后 s 和 p 都往后，can[i + 1][j + 2]）。不会再留着继续吃。例子 s = ac、p = ab?c：b 吃 0 个，a 和 c 配上，True。",
+   "same": true,
+   "why_best": "暴力把每个问号吃不吃全试一遍，是 O(2^k)（k 是问号个数）。填表每格只算一次，是 O(m * n)。这张卡现在的答案是带记忆的递归，量级一样；这里写成填表，不怕递归太深。",
+   "steps": [
+    "can[i][j] 记 s[i:] 和 p[j:] 能不能配完，can[m][n] 是 True",
+    "从后往前填，i 从 m 往 0，j 从 n - 1 往 0",
+    "先看 s[i] 能不能配上 p[j]：字母没用完，且字母相同或 p[j] 是点",
+    "p[j + 1] 是问号：吃 0 个（can[i][j + 2]），或者配上吃 1 个（can[i + 1][j + 2]）",
+    "不是问号：配上了就看 can[i + 1][j + 1]",
+    "交出 can[0][0]"
+   ],
+   "code": "class Solution:\n    def isMatchOpt(self, s: str, p: str) -> bool:\n        m, n = len(s), len(p)\n        can = [[False] * (n + 1) for _ in range(m + 1)]\n        can[m][n] = True\n        for i in range(m, -1, -1):\n            for j in range(n - 1, -1, -1):\n                first = i < m and (s[i] == p[j] or p[j] == \".\")\n                if j + 1 < n and p[j + 1] == \"?\":\n                    can[i][j] = can[i][j + 2] or (first and can[i + 1][j + 2])\n                else:\n                    can[i][j] = first and can[i + 1][j + 1]\n        return can[0][0]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 isMatchOpt：问号让前一个字符出现 0 次或 1 次，判断能不能配完整个 s",
+    "3": "m 是 s 的长度，n 是 p 的长度",
+    "4": "二维表，can[i][j] 表示 s[i:] 能不能被 p[j:] 配完，先全是 False",
+    "5": "两边都用完了，配上了",
+    "6": "i 从 m 倒着数到 0",
+    "7": "j 从 n - 1 倒着数到 0",
+    "8": "s 里还有字母，并且它等于 p[j] 或 p[j] 是点，第一个字符能配上",
+    "9": "p[j] 后面跟着问号",
+    "10": "吃 0 个就跳过这一组；或者配上吃 1 个，两边都往后，这一组结束",
+    "11": "后面不是问号",
+    "12": "第一个字符配上了，两边各往后走一格",
+    "13": "整个 s 和整个 p 能不能配上"
+   },
+   "t": "O(m * n)",
+   "s": "O(m * n)",
+   "def": "m 是 s 的长度，n 是 p 的长度",
+   "why": "表有 (m + 1) * (n + 1) 个格子，每个格子算一下就好",
+   "traps": [
+    "问号吃 1 个以后这一组就结束了，要跳到 j + 2，不是 j",
+    "吃 0 个要跳过 p 的两个字符（字符和问号）",
+    "first 为假时不能访问 can[i + 1]，要用 and 短路"
+   ],
+   "gen": "def gen(rng):\n    s = ''.join(rng.choice('ab') for _ in range(rng.randint(0, 6)))\n    p = ''.join(rng.choice('ab.') + rng.choice(['', '?']) for _ in range(rng.randint(0, 5)))\n    return {'s': s, 'p': p}"
+  },
+  "v6": {
+   "name": "动态规划（路径通配符）",
+   "one": "填表：问号配一个非斜杠字符，星号配一串非斜杠字符",
+   "idea": "小帮手 can[i][j] 表示 s 从第 i 个字符起、p 从第 j 个字符起能不能配完。没有「前一个字符」了，只看 p[j] 本身：是星号，就让它配空（can[i][j + 1]），或者配走 s[i]（不是斜杠）然后星号留着继续配（can[i + 1][j]）；是问号，配任意一个不是斜杠的字符；是别的字符，只能配它自己。例子 s = a/b.py、p = */*.py：第一个星号配 a，斜杠对斜杠，第二个星号配 b，True。",
+   "same": true,
+   "why_best": "暴力把每个星号配几个全试一遍，最坏指数级。填表每格只算一次，是 O(m * n)。这张卡现在的答案是带记忆的递归，量级一样；这里写成填表，不怕递归太深。",
+   "steps": [
+    "can[i][j] 记 s[i:] 和 p[j:] 能不能配完，can[m][n] 是 True",
+    "从后往前填，i 从 m 往 0，j 从 n - 1 往 0",
+    "p[j] 是星号：配空（can[i][j + 1]），或者 s[i] 不是斜杠就配走它（can[i + 1][j]）",
+    "p[j] 不是星号：s[i] 等于它，或者它是问号且 s[i] 不是斜杠，才算配上",
+    "配上了就看 can[i + 1][j + 1]",
+    "交出 can[0][0]"
+   ],
+   "code": "class Solution:\n    def isMatch(self, s: str, p: str) -> bool:\n        m, n = len(s), len(p)\n        can = [[False] * (n + 1) for _ in range(m + 1)]\n        can[m][n] = True\n        for i in range(m, -1, -1):\n            for j in range(n - 1, -1, -1):\n                if p[j] == \"*\":\n                    can[i][j] = can[i][j + 1] or (i < m and s[i] != \"/\" and can[i + 1][j])\n                else:\n                    one = i < m and (s[i] == p[j] or (p[j] == \"?\" and s[i] != \"/\"))\n                    can[i][j] = one and can[i + 1][j + 1]\n        return can[0][0]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 isMatch：判断路径 s 能不能被规律 p 完整配上",
+    "3": "m 是 s 的长度，n 是 p 的长度",
+    "4": "二维表，can[i][j] 表示 s[i:] 能不能被 p[j:] 配完，先全是 False",
+    "5": "两边都用完了，配上了",
+    "6": "i 从 m 倒着数到 0",
+    "7": "j 从 n - 1 倒着数到 0",
+    "8": "星号：能配任意一串非斜杠字符，可以是空",
+    "9": "配空；或者 s[i] 不是斜杠，星号配走它后继续留着",
+    "10": "不是星号，只配一个字符",
+    "11": "字符相同，或者 p[j] 是问号且 s[i] 不是斜杠，才配得上",
+    "12": "配上了，两边各往后走一格",
+    "13": "整个 s 和整个 p 能不能配上"
+   },
+   "t": "O(m * n)",
+   "s": "O(m * n)",
+   "def": "m 是 s 的长度，n 是 p 的长度",
+   "why": "表有 (m + 1) * (n + 1) 个格子，每个格子算一下就好",
+   "traps": [
+    "星号和问号都不能配斜杠，但斜杠本身可以被 p 里的斜杠配上",
+    "星号可以是空，所以要有 can[i][j + 1] 这条「配空」",
+    "i == m 时不能访问 s[i] 和 can[i + 1]，要用 i < m 短路"
+   ],
+   "gen": "def gen(rng):\n    s = ''.join(rng.choice('ab./') for _ in range(rng.randint(0, 8)))\n    p = ''.join(rng.choice('ab./?*') for _ in range(rng.randint(0, 6)))\n    return {'s': s, 'p': p}"
+  },
+  "v7": {
+   "name": "填表（只留两行）",
+   "one": "不用递归，从后往前一行一行填表，只留当前行和下面一行",
+   "idea": "小帮手 can[i][j] 表示 s 从第 i 个字母起、p 从第 j 个字符起能不能配完。原来是递归往下问，现在从后往前一行一行填：每一格只依赖「同一行右边」和「下面一行」，所以用 cur 存当前行、below 存下面一行就够，不用存整张表。看 p[j] 后面是不是星号：是，就吃 0 个（cur[j + 2]），或者配上吃一个（below[j]）。例子 s = aab、p = c*a*b：c 吃 0 个，a 吃两个，b 配上，True。",
+   "same": false,
+   "why_best": "这张卡现在的答案用字典存下整张 (m+1)×(n+1) 的表，空间 O(m * n)，长到 2000 时很占内存。每行只用到下面一行，两行就够，空间降到 O(n)；时间还是 O(m * n)，每格至少算一次。",
+   "steps": [
+    "below 是下面一行（s 少一个字母的结果），一开始全是 False",
+    "i 从 m 往 0 一行一行填，每行新建 cur，cur[n] 只有 i == m 时是 True",
+    "j 从 n - 1 往 0，先看 s[i] 能不能配上 p[j]：字母没用完，且字母相同或 p[j] 是点",
+    "p[j + 1] 是星号：吃 0 个（cur[j + 2]），或者配上吃一个（below[j]）",
+    "不是星号：配上了就等于 below[j + 1]",
+    "一行填完，cur 变成下一轮的 below，最后交出 below[0]"
+   ],
+   "code": "class Solution:\n    def isMatch(self, s: str, p: str) -> bool:\n        m, n = len(s), len(p)\n        below = [False] * (n + 1)\n        for i in range(m, -1, -1):\n            cur = [False] * (n + 1)\n            cur[n] = i == m\n            for j in range(n - 1, -1, -1):\n                match = i < m and (s[i] == p[j] or p[j] == \".\")\n                if j + 1 < n and p[j + 1] == \"*\":\n                    cur[j] = cur[j + 2] or (match and below[j])\n                elif match:\n                    cur[j] = below[j + 1]\n            below = cur\n        return below[0]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 isMatch：判断 p 能不能配上整个 s，不用递归",
+    "3": "m 是 s 的长度，n 是 p 的长度",
+    "4": "below 是「s 往后多走一个字母」那一行的结果，先全是 False",
+    "5": "i 从 m 倒着数到 0，一行一行往上填",
+    "6": "cur 是当前这一行，先全是 False",
+    "7": "p 用完了：只有 s 也用完（i == m）才算配上",
+    "8": "j 从 n - 1 倒着数到 0，右边的格子先填好",
+    "9": "s 里还有字母，并且它等于 p[j] 或 p[j] 是点，第一个字符能配上",
+    "10": "p[j] 后面跟着星号",
+    "11": "吃 0 个就跳过这一组；或者配上了吃一个，p 不动，去下面一行",
+    "12": "后面不是星号，第一个字符配上了",
+    "13": "两边各往后走一格，去下面一行右边那格",
+    "14": "这一行填完，下一轮把它当作「下面一行」",
+    "15": "最后填的是 i = 0 那一行，第 0 格就是整个 s 和整个 p 的结果"
+   },
+   "t": "O(m * n)",
+   "s": "O(n)",
+   "def": "m 是 s 的长度，n 是 p 的长度",
+   "why": "每格算一次，一共 (m + 1) * (n + 1) 格；只留两行，每行 n + 1 个",
+   "traps": [
+    "填表要从后往前，且 cur[j] 依赖右边的 cur[j + 2]，所以 j 要倒着走",
+    "cur[n] 只有 i == m 才是 True，别每行都写 True",
+    "match 为假时不能访问 below，要用 and 短路（i == m 时 below 没有意义）"
+   ],
+   "gen": "def gen(rng):\n    s = ''.join(rng.choice('ab') for _ in range(rng.randint(0, 8)))\n    p = ''.join(rng.choice('ab.') + rng.choice(['', '*']) for _ in range(rng.randint(0, 5)))\n    return {'s': s, 'p': p}"
   }
  }
 }

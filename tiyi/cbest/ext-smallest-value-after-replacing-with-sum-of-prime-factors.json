@@ -97,6 +97,134 @@
     "更新最佳要用 >，不是 >=，这样次数一样多时留下小的数"
    ],
    "gen": "def gen(rng):\n    return {'limit': rng.choice([rng.randint(2, 20), rng.randint(2, 300), rng.randint(2, 600)])}"
+  },
+  "v2": {
+   "name": "筛法 + 递推",
+   "one": "先筛出每个数最小的质因数，再用「去掉一个质因数」的结果递推出所有数的质因数和",
+   "idea": "一个一个试除太慢。先像筛子一样，给每个数记下它最小的质因数（smallest_factor）。有了它，n 的质因数和 = (n 除以最小质因数 的质因数和) + 最小质因数，直接拿前面的答案用。最后 best[n]：和等于自己就是 n，否则就等于 best[和]（和比 n 小，已经算过）。例子 n = 4：最小质因数 2，4 // 2 = 2 的和是 2，所以 4 的和是 4，best[4] = 4。",
+   "same": false,
+   "why_best": "网站上这张卡的答案对每个数都试除到平方根，一共 O(limit * √limit)。这里用筛法（像埃氏筛，倍数一起划掉）一次记下最小质因数，每个数的和 O(1) 推出来，总共 O(limit log log limit)，更好。",
+   "steps": [
+    "smallest_factor[x] 一开始写成 x 自己",
+    "用 p 从 2 到根号 limit：p 还是自己就是质数，p 的倍数没被改过就记成 p",
+    "factor_sum[n] = factor_sum[n // 最小质因数] + 最小质因数",
+    "和等于 n，best[n] 就是 n；否则 best[n] = best[和]",
+    "把每个数的 best 依次放进 answer，交出"
+   ],
+   "code": "class Solution:\n    def smallestValues(self, limit: int) -> list[int]:\n        smallest_factor = list(range(limit + 1))\n        for p in range(2, int(limit ** 0.5) + 1):\n            if smallest_factor[p] == p:\n                for multiple in range(p * p, limit + 1, p):\n                    if smallest_factor[multiple] == multiple:\n                        smallest_factor[multiple] = p\n        factor_sum = [0] * (limit + 1)\n        best = [0] * (limit + 1)\n        answer = []\n        for n in range(2, limit + 1):\n            factor = smallest_factor[n]\n            factor_sum[n] = factor_sum[n // factor] + factor\n            if factor_sum[n] == n:\n                best[n] = n\n            else:\n                best[n] = best[factor_sum[n]]\n            answer.append(best[n])\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 smallestValues：limit 是最大的数，交出 2 到 limit 每个数的最小值",
+    "3": "list(range(limit + 1)) 是 [0, 1, ..., limit]；先假设每个数最小的质因数是自己",
+    "4": "只需要试到根号 limit：** 0.5 是开平方，int 取整数",
+    "5": "p 还是自己，说明前面没有数整除它，p 是质数",
+    "6": "从 p * p 开始，每隔 p 取一个：p 的倍数；更小的倍数早被更小的质数处理过",
+    "7": "这个倍数还没有被更小的质数标过，才改",
+    "8": "p 就是它最小的质因数",
+    "9": "factor_sum[n] 记 n 所有质因数（重复也算）的和；[0] * k 是 k 个 0",
+    "10": "best[n] 记 n 一直换下去的最小值",
+    "11": "answer 装要交出去的答案，按 2、3、……的顺序",
+    "12": "从小到大一个一个算，这样用到的小数的答案已经有了",
+    "13": "取出 n 最小的质因数",
+    "14": "// 是整除；去掉一个最小质因数后剩下的数的和，再加上这个质因数",
+    "15": "和等于自己，再换也不变，说明 n 就是最小值",
+    "16": "最小值就是 n 自己",
+    "17": "和比 n 小：换过去以后接着换",
+    "18": "和比 n 小，它的答案前面已经算好了，直接拿来用",
+    "19": "append 是放到列表最后，把这个数的答案记进 answer",
+    "20": "交出 2 到 limit 每个数的最小值"
+   },
+   "t": "O(limit log log limit)",
+   "s": "O(limit)",
+   "def": "limit 是输入的 limit 的值",
+   "why": "筛最小质因数是 limit 乘 log log limit（倍数一起划掉），后面每个数 O(1)；三个表各 limit 个数",
+   "traps": [
+    "要从小到大算，best[和] 用到的和比 n 小，必须已经算好",
+    "筛倍数从 p * p 开始，且只改还没被标过的，别把小质因数盖掉",
+    "n 是质数时 factor_sum[n] 等于 n，best[n] 就是 n，别再往下查"
+   ],
+   "gen": "def gen(rng):\n    return {'limit': rng.randint(2, 80)}"
+  },
+  "v4": {
+   "name": "试除分解 + 最多 k 轮",
+   "one": "最多做 k 轮：每轮用试除法把 n 换成它的质因数和，和没变就提前停",
+   "idea": "质因数是乘起来等于 n 的质数。做法像拆积木：从 2 开始，能整除就把这个数拆出来加进和里，一直拆到根号 n 为止，剩下的大于 1 的部分也是一个质因数。每一轮把 n 换成这个和，最多换 k 轮；如果和等于 n，说明再换也不变，提前停。例子 n = 15、k = 2：15 = 3 × 5，和是 8；8 = 2×2×2，和是 6，两轮做完，交出 6。",
+   "same": true,
+   "why_best": "每一轮换数要试除到根号 n，是 O(√n)；n 换一次就明显变小，轮数不会太多，所以总共还是 O(√n) 量级，而且每个数都至少要分解一次，没有更简单的办法。这张卡现在的答案已经是最优思路，这里去掉重复，写得更紧凑。",
+   "steps": [
+    "最多做 k 轮，每轮先把和 total 设成 0",
+    "用 factor 从 2 开始试，rest 是还没拆完的部分",
+    "factor 能整除 rest，就把 factor 加进 total，rest 除以 factor",
+    "试到 factor * factor 超过 rest，剩下 rest 大于 1 就也加进 total",
+    "total 等于 n 就停，不然 n 换成 total，进入下一轮"
+   ],
+   "code": "class Solution:\n    def smallestValueWithin(self, n: int, k: int) -> int:\n        for _ in range(k):\n            total = 0\n            rest = n\n            factor = 2\n            while factor * factor <= rest:\n                while rest % factor == 0:\n                    total += factor\n                    rest //= factor\n                factor += 1\n            if rest > 1:\n                total += rest\n            if total == n:\n                break\n            n = total\n        return n",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 smallestValueWithin：n 是起点，k 是最多换几次，交出最后的数",
+    "3": "最多做 k 轮；_ 表示这个循环变量我们用不着",
+    "4": "total 是这一轮要算的质因数的和",
+    "5": "rest 是还没拆完的部分，一开始是整个 n",
+    "6": "从最小的质数 2 开始试",
+    "7": "只试到根号 rest：再大的因数，配对的另一个因数已经试过了",
+    "8": "% 是取余数；余数是 0 说明 factor 能整除 rest，同一个因数可能要拆好几次",
+    "9": "拆出一个质因数 factor，加进和里",
+    "10": "rest 除以 factor（// 是整除），继续看还能不能拆",
+    "11": "这个 factor 拆完了，试下一个",
+    "12": "试完后 rest 还大于 1，剩下的是一个更大的质因数",
+    "13": "把它也加进和里",
+    "14": "和等于 n 说明已经换不动了",
+    "15": "break 是跳出 for 循环，提前停下",
+    "16": "这一轮换完了，下一轮从新的数开始",
+    "17": "交出最后的数"
+   },
+   "t": "O(sqrt n)",
+   "s": "O(1)",
+   "def": "n 是输入的数 n 的大小",
+   "why": "每轮试除到根号 n，换一次数就明显变小，总共还是根号 n 量级；只用几个变量",
+   "traps": [
+    "同一个质因数要拆多次（12 是 2、2、3），里层要用 while 不是 if",
+    "试完后剩下大于 1 的 rest 要加上，它也是质因数",
+    "k 是 0 时一次都不换，直接交出 n"
+   ],
+   "gen": "def gen(rng):\n    return {'n': rng.randint(2, 10 ** rng.randint(1, 6)), 'k': rng.randint(0, 6)}"
+  },
+  "v6": {
+   "name": "哈希集合判重复",
+   "one": "把换出来的数都放进集合，新数一出现在集合里，就是第一个重复的数",
+   "idea": "一直换数，迟早会转圈。像走迷宫时在走过的地方做记号：把出现过的数放进集合（一查就知道有没有），每换出新数先问「见过吗」，见过就是第一个第二次出现的数。n 自己也算见过一次。例子 n = 2：2 → 4 → 16 → 37 → 58 → 89 → 145 → 42 → 20 → 4，4 在集合里，交出 4。",
+   "same": false,
+   "why_best": "网站上这张卡的答案把见过的数放在列表里，每次 `in` 要从头找，是 O(m^2)（m 是转圈前换出多少个不同的数）。这里换成集合，每次查 O(1)，总共 O(m)；还有只用 O(1) 空间的快慢指针，面试一般不要求。",
+   "steps": [
+    "seen 集合先放进 n，因为 n 自己也算出现过一次",
+    "算当前数各位数字的平方和 total",
+    "total 已经在 seen 里，它就是第一个重复的数，交出",
+    "不在，就放进 seen，再把 n 换成 total，重复"
+   ],
+   "code": "class Solution:\n    def firstRepeat(self, n: int) -> int:\n        seen = {n}\n        while True:\n            total = 0\n            for digit in str(n):\n                total += int(digit) ** 2\n            if total in seen:\n                return total\n            seen.add(total)\n            n = total",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 firstRepeat：n 是起点，交出第一个第二次出现的数",
+    "3": "seen 是集合（查有没有一下就知道）；先放进 n，因为 n 自己也算出现过一次",
+    "4": "一直换下去；因为一定会重复，所以一定会在里面 return",
+    "5": "total 是这一轮要算的各位数字的平方和",
+    "6": "str(n) 把数变成文字，一个字符一个字符取出来",
+    "7": "int 把字符变回数字，** 2 是平方，加进和里",
+    "8": "in 查集合：这个数以前出现过吗",
+    "9": "出现过，它就是第一个第二次出现的数",
+    "10": "没出现过，记进集合",
+    "11": "下一轮从这个新数开始换"
+   },
+   "t": "O(m + log n)",
+   "s": "O(m)",
+   "def": "n 是输入的数，m 是转圈前换出来的不同的数的个数",
+   "why": "第一次要看 n 的每一位（log n），换出来的数都不大；每轮查集合是 O(1)，集合最多装 m 个数",
+   "traps": [
+    "n 自己也算出现过，要先放进 seen，不然 n 转回来时会漏掉",
+    "交出的是重复出现的数 total，不是它的上一个数",
+    "判断重复要在放进集合之前，先查再放"
+   ],
+   "gen": "def gen(rng):\n    return {'n': rng.randint(1, 10 ** rng.randint(1, 8))}"
   }
  }
 }

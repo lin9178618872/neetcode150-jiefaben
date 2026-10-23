@@ -91,6 +91,216 @@
     "和必须大于 0，和是 0 或负数的段不能算，也不能数进 count"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    nums = [rng.randint(-5, 6) for _ in range(n)]\n    l = rng.randint(1, n)\n    r = rng.randint(l, n + 1)\n    return {'nums': nums, 'l': l, 'r': r}"
+  },
+  "v5": {
+   "name": "贪心 + 单调队列",
+   "one": "从左往右，每个位置一出现合格段就立刻挑它，再用单调队列快速判断合格",
+   "idea": "像排日程：想让会议尽量多，就要每个会议越早结束越好。所以从左往右走，一发现以当前位置结尾的合格段，马上挑走，然后下一段从它后面重新开始。怎么快速判断「以 end 结尾、段长在 l 到 r 之间、和大于 0」有没有？用前缀和，段和 = prefix[end+1] - prefix[起点]，只要起点里前缀和最小的那个能让它大于 0 就行。这个最小值用单调队列（队里的前缀和从头到尾一直变大）在滑动的起点范围里取。例子 nums = [3,-2,1,-5,4,-1,2]、l = 2、r = 3：[3,-2] 和为 1，挑中；之后 [4,-1] 和为 3，再挑一段，共 2 段。",
+   "same": false,
+   "why_best": "先说为什么贪心对：越早结尾的段越不挡后面。这张卡现在的答案每个结尾都往回扫最多 r 个起点，是 O(n * r)，r 大时很慢。这里用单调队列每次 O(1) 取到合法起点里前缀和最小的那个，每个位置最多进出队一次，是 O(n)，多用 O(n) 空间换时间。",
+   "steps": [
+    "先算前缀和 prefix，这样任何一段的和都是两个前缀和的差",
+    "end 从左往右走，把刚好够长（长度 l）的起点放进单调队列",
+    "放之前把队尾前缀和不比它小的起点扔掉，队列里前缀和保持从小到大",
+    "把离 end 太远（段长超过 r）的起点从队头扔掉",
+    "队头起点前缀和最小，若 prefix[end + 1] 比它大，就挑中一段",
+    "挑中后计数加 1，free 跳到 end + 1，并把队列清空，新段只能从后面开始"
+   ],
+   "code": "class Solution:\n    def maxDisjointSegments(self, nums: List[int], l: int, r: int) -> int:\n        n = len(nums)\n        prefix = [0] * (n + 1)\n        for i in range(n):\n            prefix[i + 1] = prefix[i] + nums[i]\n        count = 0\n        free = 0\n        window = deque()\n        for end in range(n):\n            newest = end - l + 1\n            if newest >= free:\n                while window and prefix[window[-1]] >= prefix[newest]:\n                    window.pop()\n                window.append(newest)\n            while window and window[0] < end - r + 1:\n                window.popleft()\n            if window and prefix[end + 1] > prefix[window[0]]:\n                count += 1\n                free = end + 1\n                window.clear()\n        return count",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是整数，段长在 l 到 r 之间、和大于 0，交出最多能挑几段",
+    "3": "n 是数的个数",
+    "4": "prefix[i] 记前 i 个数的和（前缀和），先全放 0",
+    "5": "依次把每个数的贡献加上去",
+    "6": "前 i + 1 个数的和 = 前 i 个数的和 + 第 i 个数",
+    "7": "count 记已经挑了几段",
+    "8": "free 是还没被占用的最左位置，新的段只能从这里或更右边开始",
+    "9": "window 是双端队列（两头都能进出），存可以当起点的位置",
+    "10": "end 是这一段的结尾位置，从左往右试；越早结尾越不挡后面的段",
+    "11": "段至少长 l，所以结尾是 end 时，最靠右的起点是 end - l + 1",
+    "12": "这个起点没被前面挑的段占用，才能当候选起点（l 要不小于 1）",
+    "13": "队尾的起点前缀和不比新起点小，它又更早过期，永远用不上",
+    "14": "把这个没用的起点从队尾扔掉",
+    "15": "把新起点放进队尾；队列里前缀和从队头到队尾一直变大",
+    "16": "队头的起点离 end 太远，段长会超过 r",
+    "17": "popleft 把队头那个太远的起点扔掉",
+    "18": "队头起点的前缀和最小；段和 = prefix[end + 1] - 它，大于 0 就有合格段",
+    "19": "挑中一段，计数加 1",
+    "20": "这段用到了 end，后面的段只能从 end + 1 开始",
+    "21": "旧的候选起点都在 end 以前，全部作废，清空队列",
+    "22": "交出最多能挑的段数"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "每个位置最多进队一次、出队一次，所以总共 O(n)；prefix 和队列最多装 n + 1 个数",
+   "traps": [
+    "队列里放的是位置，不是前缀和的值，因为还要用位置判断有没有过期",
+    "挑中一段后一定要清空队列并更新 free，否则会和刚挑的段重叠",
+    "要求是和大于 0，用的是严格大于；队尾比较时用 >=，相等的旧起点也没用"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    nums = [rng.randint(-4, 5) for _ in range(n)]\n    l = rng.randint(1, 3)\n    return {'nums': nums, 'l': l, 'r': l + rng.randint(0, 3)}"
+  },
+  "v0": {
+   "name": "枚举起点往右累加",
+   "one": "每个位置当起点，往右最多走 r 步边走边累加，数合格的段",
+   "idea": "像数一数一条路上有多少段「赚钱」的路：每个位置当一次起点，往右一格一格走，边走边把沿路的数加到 total 里。走的格数不超过 r；走够 l 格以后，每走一格就看一眼和是不是大于 0，是就记一段。例子 nums = [3,-2,1,4]、l = 2、r = 3：起点 0 走到 [3,-2] 和 1，[3,-2,1] 和 2，都合格；起点 1 有 [-2,1]（-1，不算）、[-2,1,4]（3，合格）；起点 2 有 [1,4]（5，合格）。共 4 段。",
+   "same": true,
+   "why_best": "暴力做法每一段都重新加一遍和，是 O(n * r²)。这里同一个起点往右时，和是一路累加的，每一段 O(1) 就得到和，总共 O(n * r)。还有用前缀和加树状数组或归并排序数「前缀和更大的对数」的 O(n log n) 做法，写起来难得多，面试一般不要求。这张卡现在的答案量级一样，已经是常用最优。",
+   "steps": [
+    "count 记个数；每个位置当一次起点 start",
+    "total 清零，终点 end 从 start 往右走，最多走 r 个数",
+    "每走一格把 nums[end] 加进 total，不重新加",
+    "段长不小于 l 并且 total 大于 0，count 加 1",
+    "所有起点都试完，交出 count"
+   ],
+   "code": "class Solution:\n    def countPositiveSubarrays(self, nums: List[int], l: int, r: int) -> int:\n        n = len(nums)\n        count = 0\n        for start in range(n):\n            total = 0\n            for end in range(start, min(n, start + r)):\n                total += nums[end]\n                if end - start + 1 >= l and total > 0:\n                    count += 1\n        return count",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：数一数长度在 l 到 r 之间、和大于 0 的段有几段",
+    "3": "n 是数的个数",
+    "4": "count 记合格的段有几段",
+    "5": "start 是段的起点，每个位置都当一次起点",
+    "6": "total 是从 start 开始往右加出来的和，每换一个起点就重新从 0 开始",
+    "7": "end 是段的终点；段最长 r 个数，所以最多走到 start + r - 1，也不能超出 n",
+    "8": "把新终点的数加进和，这样不用每次重新加一遍",
+    "9": "段长 end - start + 1 不小于 l，而且和大于 0，才算好段",
+    "10": "是好段，计数加 1",
+    "11": "交出好段的个数"
+   },
+   "t": "O(n * r)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度，r 是 r 的值",
+   "why": "每个起点最多往右走 min(n, r) 步，每步只做一次加法和比较；只用几个变量",
+   "traps": [
+    "每换一个起点，total 要重新清零，否则会把上一个起点的和带过来",
+    "终点上限是 min(n, start + r)，漏掉 min 会越界",
+    "长度够了不代表和大于 0，两个条件要同时满足"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    nums = [rng.randint(-4, 5) for _ in range(n)]\n    l = rng.randint(1, 3)\n    return {'nums': nums, 'l': l, 'r': l + rng.randint(0, 4)}"
+  },
+  "v1": {
+   "name": "枚举起点 + 取余绕圈",
+   "one": "每个位置当起点，往后走 1 到 r 步，用取余绕回开头，累加求最小正和",
+   "idea": "数围成一圈，像在环形跑道上量一段路。对每个起点往后走，走到末尾就绕回开头：下标对 n 取余数（% n）就是「走到头回到 0」。走的步数从 1 到 r，边走边把数累加到 total，一旦步数不小于 l 并且 total 大于 0，就拿它和已有的最小值比。例子 nums = [-1,4,3,2]、l = 2、r = 3：从下标 3 开始，[2,-1] 和 1，绕过了圈尾，这就是最小的正和，答案 1。",
+   "same": true,
+   "why_best": "暴力做法把每一段的和重新加一遍，是 O(n * r²)。这里同一个起点往后走时和是累加的，每一段 O(1)，总共 O(n * r)。再快要在滑动范围里找「比某个数大的最小值」，得用有序集合或平衡树，面试一般不要求。这张卡现在的答案量级一样，已经是常用最优。",
+   "steps": [
+    "best 先放 -1；圈上每个位置轮流当起点 start",
+    "total 清零，段长 length 从 1 往上走到 r",
+    "每次把第 length 个数加进 total，下标用 % n 绕回圈头",
+    "length 不小于 l 并且 total 大于 0 时，拿它和 best 比",
+    "更小就更新 best；全部走完交出 best"
+   ],
+   "code": "class Solution:\n    def minimumSumSubarray(self, nums: List[int], l: int, r: int) -> int:\n        n = len(nums)\n        best = -1\n        for start in range(n):\n            total = 0\n            for length in range(1, r + 1):\n                total += nums[(start + length - 1) % n]\n                if length >= l and total > 0:\n                    if best == -1 or total < best:\n                        best = total\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 围成一圈，找长度在 l 到 r 之间、和大于 0 的最小的和",
+    "3": "n 是数的个数，也是一圈的长度",
+    "4": "best 记目前最小的正数和，-1 表示还没找到",
+    "5": "圈上每个位置都当一次起点",
+    "6": "total 是从 start 往后加出来的和，换起点就清零",
+    "7": "段长从 1 一直试到 r",
+    "8": "新加的是第 length 个数；% n 是取余数，走到圈尾后绕回开头",
+    "9": "段长够了，和又大于 0，才可能是答案",
+    "10": "还没有答案，或者这个和比已有的更小",
+    "11": "更新最小的正数和",
+    "12": "交出最小的正数和；一段都没有就是 -1"
+   },
+   "t": "O(n * r)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度，r 是 r 的值",
+   "why": "n 个起点，每个起点最多往后走 r 步，每步只做一次加法和比较；只用几个变量",
+   "traps": [
+    "绕圈要用 % n，直接写 nums[start + length - 1] 会越界",
+    "best 用 -1 表示没找到，比较时要先判断 best == -1",
+    "总和要大于 0 才算，和为 0 或负数的段要跳过"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    nums = [rng.randint(-5, 6) for _ in range(n)]\n    l = rng.randint(1, n)\n    return {'nums': nums, 'l': l, 'r': rng.randint(l, n)}"
+  },
+  "v6": {
+   "name": "滑动窗口",
+   "one": "右端往右走，左端能丢就丢，每个右端留下最小的够格窗口",
+   "idea": "像称重：数都是正数，一排数从左往右放进篮子，右端每放一个，就从最左边往外拿，拿到再拿就不够 s 为止。这时篮子里的和是「以右端结尾、不小于 s」的所有段里最小的（段越短和越小）。对每个右端都这样做一次，取其中最小的和。例子 nums = [2,3,1,2,4,3]、s = 8：右端走到第四个数 2 时，窗口 [2,3,1,2] 和为 8，去掉左边的 2 变 6 不够，所以留 8；之后的窗口和是 10、9，都更大，答案是 8。",
+   "same": true,
+   "why_best": "暴力做法对每个起点都往右加到够为止，是 O(n²)。因为数都是正数，窗口变长和变大、变短和变小，所以左右两端只往右走，每个数最多进出一次，是 O(n)。每个数至少要看一眼，没法更快。这张卡现在的答案也是这样，已经是最优。",
+   "steps": [
+    "准备窗口的左端 start、窗口的和 total，和记最小和的 best",
+    "右端 end 从左往右走，把 nums[end] 加进 total",
+    "只要去掉最左边的数后和还不小于 s，就去掉它，start 右移",
+    "缩完后，如果 total 不小于 s，就拿它和 best 比，留小的",
+    "走完以后交出 best，一直没找到就是 -1"
+   ],
+   "code": "class Solution:\n    def minimumSumSubarray(self, nums: List[int], s: int) -> int:\n        best = -1\n        start = 0\n        total = 0\n        for end in range(len(nums)):\n            total += nums[end]\n            while total - nums[start] >= s:\n                total -= nums[start]\n                start += 1\n            if total >= s:\n                if best == -1 or total < best:\n                    best = total\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是正整数，在和不小于 s 的段里交出最小的和",
+    "3": "best 记目前最小的和，-1 表示还没找到",
+    "4": "start 是窗口的左端",
+    "5": "total 是窗口里所有数的和",
+    "6": "end 是窗口的右端，从左往右走",
+    "7": "右端新进来一个数，加进窗口的和",
+    "8": "去掉最左边的数后和还不小于 s，说明它可以丢",
+    "9": "把最左边的数从和里减掉",
+    "10": "左端右移一格，窗口缩小",
+    "11": "缩完以后，如果窗口的和还不小于 s，它就是以 end 结尾的合格段里和最小的",
+    "12": "还没有答案，或者这个和比已有的小",
+    "13": "更新最小的和",
+    "14": "交出最小的和；一段都没有就是 -1"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "左右两个指针都只往右走，各最多 n 步；只用了几个变量",
+   "traps": [
+    "能缩窗口的条件是「去掉左边的数后和仍不小于 s」，缩过头就不合格了",
+    "这个做法靠数都是正数：有 0 或负数，缩窗口就不一定让和变小",
+    "每个 end 都要看一次缩完的窗口，不是只看最后一次"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    nums = [rng.randint(1, 8) for _ in range(n)]\n    return {'nums': nums, 's': rng.randint(1, 30)}"
+  },
+  "v7": {
+   "name": "前缀和 + 有序列表二分",
+   "one": "段的和等于两个前缀和的差，在排好序的旧前缀和里二分找刚好比它小一点的",
+   "idea": "一段的和 = 右端的前缀和 - 左端之前的前缀和。想让这个差大于 0 又尽量小，就要在以前出现过的前缀和里找「比现在小的数里最大的那个」。把以前的前缀和一直保持从小到大排好，用二分（每次砍掉一半）一下就能找到它。例子 nums = [3,-5,4,-2]：前缀和依次是 3、-2、2、0，开头还有一个 0。走到 2 时旧的里比 2 小的最大是 0，差 2；走到 0 时旧的里有 -2，差 2……最后得到答案 2。",
+   "same": true,
+   "why_best": "暴力做法每个起点往右加一遍，是 O(n²)。这里每个位置只做一次二分加一次插入，二分是 O(log n)。Python 的列表插入要把后面的数挪一格，最坏是 O(n)，所以整体写 O(n²)，但这个挪动是内部很快的整块搬运，实际很快。用平衡树或 SortedList 能做到 O(n log n)，面试一般不要求，这是最常见的写法。",
+   "steps": [
+    "把前缀和记在 prefix 里，已出现过的前缀和放进排好序的 seen，先放一个 0",
+    "每看一个数，更新 prefix",
+    "用 bisect_left 找到 prefix 在 seen 里的位置",
+    "位置前面那个数是「比 prefix 小的最大值」，差就是候选答案，留最小",
+    "再用 insort 把 prefix 插进 seen，保持有序",
+    "走完以后交出 best，没有就是 -1"
+   ],
+   "code": "class Solution:\n    def minimumSumSubarray(self, nums: List[int]) -> int:\n        best = -1\n        prefix = 0\n        seen = [0]\n        for num in nums:\n            prefix += num\n            i = bisect.bisect_left(seen, prefix)\n            if i > 0:\n                total = prefix - seen[i - 1]\n                if best == -1 or total < best:\n                    best = total\n            bisect.insort(seen, prefix)\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：长度不限，交出所有和大于 0 的段里最小的和",
+    "3": "best 记目前最小的正数和，-1 表示还没找到",
+    "4": "prefix 是从头加到当前位置的和（前缀和）",
+    "5": "seen 是已经出现过的前缀和，从小到大排好；开头的 0 代表「什么都没取」",
+    "6": "依次看每个数",
+    "7": "更新前缀和：现在它代表某一段的右端",
+    "8": "二分查找：prefix 该插在 seen 的哪个位置，左边的都比它小",
+    "9": "i 大于 0 说明 seen 里有比 prefix 小的数",
+    "10": "seen[i - 1] 是比 prefix 小的数里最大的，差就是以当前为右端的最小正和",
+    "11": "还没有答案，或者这个差更小",
+    "12": "更新最小的正数和",
+    "13": "把 prefix 插进 seen 并保持从小到大，供后面的位置去找",
+    "14": "交出最小的正数和；没有就是 -1"
+   },
+   "t": "O(n^2)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "每个数做一次二分 O(log n)，但 insort 往列表里插入要挪后面的数，最坏 O(n)；seen 最多装 n + 1 个数",
+   "traps": [
+    "必须先查再插：先插入的话，prefix 会和自己配成差 0",
+    "要找的是严格比 prefix 小的数，所以用 bisect_left 再取 i - 1",
+    "seen 开头要放 0，不然从头开始的段（整段前缀）会被漏掉"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    return {'nums': [rng.randint(-6, 7) for _ in range(n)]}"
   }
  }
 }

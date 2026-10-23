@@ -190,6 +190,111 @@
     "要交出的是时间点，不是 best 里的位置，别忘了去 times 里取"
    ],
    "gen": "def gen(rng):\n    ops = ['StockPrice']\n    args = [[]]\n    time = 0\n    for i in range(rng.randint(1, 25)):\n        if i == 0 or rng.random() < 0.5:\n            if i == 0 or rng.random() < 0.7:\n                time += rng.randint(1, 3)\n            ops.append('update')\n            args.append([time, rng.randint(1, 15)])\n        else:\n            op = rng.choice(['current', 'maximum', 'minimum', 'firstReach'])\n            ops.append(op)\n            args.append([rng.randint(1, 17)] if op == 'firstReach' else [])\n    return {'ops': ops, 'args': args}"
+  },
+  "v5": {
+   "name": "双堆加窗口过滤",
+   "one": "字典记价格，两个堆找最高最低价，查询时把过期和滑出窗口的记录扔掉",
+   "idea": "像一块只看最近几天的行情板：字典记每个时间点现在的价格；最高价、最低价各用一个堆（堆：一下就能拿到最大或最小的容器）。堆里的旧记录先不管，查询时看堆顶：价格和字典对不上（后来改过），或者时间已经滑出窗口，就扔掉再看下一条。窗口只会往后走，扔掉的记录以后也用不上。例子 window = 2：记了 (1,10)、(2,5)、(3,7)，最晚时间是 3，窗口里是时间 2 和 3，最高价 7，最低价 5。",
+   "same": true,
+   "why_best": "暴力做法每次查询把窗口里的价格全扫一遍，是 O(n)。这里用双堆加懒删除（先不删，查到再扔），每条记录最多进出堆一次，update 是 O(log n)，查询均摊 O(log n)。窗口只往后滑，扔掉的记录不会再有用，所以这张卡现在的答案已经是最优。",
+   "steps": [
+    "字典 price_at 记「时间 → 价格」，latest 记最晚的时间，window 记窗口大小",
+    "update：写进字典，更新 latest，再往两个堆各放一条记录",
+    "最低价堆放 (价格, 时间)，最高价堆放 (-价格, 时间)，让堆顶就是要的价格",
+    "maximum、minimum：看堆顶，对不上字典或滑出窗口就扔掉，再看下一条",
+    "堆顶合格就交出它的价格（最高价堆要把负号取回来）"
+   ],
+   "t": "update O(log n)，current O(1)，maximum、minimum 均摊 O(log n)",
+   "s": "O(n)",
+   "def": "n 是 update 被调用的次数",
+   "why": "update 往两个堆各放一条，每次 log n；每条记录最多被扔一次，所以查询均摊 log n；字典和堆最多装 n 条",
+   "traps": [
+    "窗口条件是 timestamp > latest - window，等于 latest - window 的时间点已经滑出窗口",
+    "只看价格不够，还要核对字典：同一个时间改过价，堆里的旧记录就是过期的",
+    "最高价堆里放的是 -price，取出来要再取负",
+    "时间可能乱序，latest 要取较大的，不能直接用最新来的时间覆盖"
+   ],
+   "gen": "def gen(rng):\n    window = rng.randint(1, 4)\n    ops = ['StockPrice', 'update']\n    args = [[window], [rng.randint(1, 8), rng.randint(1, 20)]]\n    for _ in range(rng.randint(3, 14)):\n        kind = rng.choice(['update', 'update', 'maximum', 'minimum', 'current'])\n        ops.append(kind)\n        if kind == 'update':\n            args.append([rng.randint(1, 8), rng.randint(1, 20)])\n        else:\n            args.append([])\n    return {'ops': ops, 'args': args}",
+   "code": "import heapq\n\nclass StockPrice:\n    def __init__(self, window: int):\n        self.window = window\n        self.price_at = {}\n        self.latest = 0\n        self.low_heap = []\n        self.high_heap = []\n\n    def update(self, timestamp: int, price: int) -> None:\n        self.price_at[timestamp] = price\n        self.latest = max(self.latest, timestamp)\n        heapq.heappush(self.low_heap, (price, timestamp))\n        heapq.heappush(self.high_heap, (-price, timestamp))\n\n    def current(self) -> int:\n        return self.price_at[self.latest]\n\n    def maximum(self) -> int:\n        while True:\n            negative_price, timestamp = self.high_heap[0]\n            price = -negative_price\n            if self.price_at[timestamp] == price and timestamp > self.latest - self.window:\n                return price\n            heapq.heappop(self.high_heap)\n\n    def minimum(self) -> int:\n        while True:\n            price, timestamp = self.low_heap[0]\n            if self.price_at[timestamp] == price and timestamp > self.latest - self.window:\n                return price\n            heapq.heappop(self.low_heap)",
+   "lines": {
+    "1": "引入 heapq 模块，它能把列表当成「小顶堆」用（堆顶永远是最小的）",
+    "3": "设计题：把整套功能放进 StockPrice 这个类里",
+    "4": "创建对象时自动运行，window 是窗口大小；self 就是这个对象自己",
+    "5": "记下窗口大小，后面判断时间点有没有滑出窗口要用",
+    "6": "字典：键是时间，值是这个时间现在的价格；改正就直接覆盖",
+    "7": "目前见过的最晚的时间；时间都 >= 1，所以从 0 开始",
+    "8": "小顶堆，放 (价格, 时间)，堆顶是最低价格",
+    "9": "heapq 只有小顶堆，所以最高价堆里放 (-价格, 时间)，堆顶就是最高价格",
+    "11": "记录或改正一个时间点的价格",
+    "12": "写进字典；同一个时间再来一次就覆盖",
+    "13": "时间可能乱序到来，所以最晚的时间取较大的；max 返回两个数里大的",
+    "14": "heappush 往堆里放一条 (价格, 时间)，堆会自己调整好顺序",
+    "15": "放 -price：负号让最大的价格变成最小的数，排到堆顶",
+    "17": "返回最新价格",
+    "18": "最晚时间对应的价格，查一下字典就有",
+    "20": "返回窗口里的最高价格",
+    "21": "一直看堆顶，直到找到没过期、也没滑出窗口的记录",
+    "22": "堆顶 high_heap[0]（只看不取出）拆成取负后的价格和时间",
+    "23": "把负号取回来，就是这条记录真正的价格",
+    "24": "字典里的价格和堆顶一样（没改过），且时间大于 latest - window（还在窗口里），就是答案",
+    "25": "合格，交出这个最高价格",
+    "26": "不合格：改过价或滑出了窗口，扔掉堆顶，再看下一条；窗口只往后走，扔掉的以后也用不上",
+    "28": "返回窗口里的最低价格",
+    "29": "一直看堆顶，直到找到没过期、也没滑出窗口的记录",
+    "30": "堆顶 low_heap[0]（只看不取出）拆成价格和时间",
+    "31": "字典里的价格和堆顶一样，且时间还在窗口里，就是答案",
+    "32": "合格，交出这个最低价格",
+    "33": "不合格，扔掉堆顶，再看下一条"
+   }
+  },
+  "v7": {
+   "name": "有序列表加二分",
+   "one": "价格一直从小到大排好放在列表里，第 k 大、最大、最小都是直接按位置取",
+   "idea": "像一排永远按高矮站好的队伍：每次记新价格，就二分找到该站的位置插进去；改正某个时间的价格，先把旧价格找出来请走，再让新价格入队。队伍排好后，最高价是最后一个，最低价是第一个，第 k 大就是倒数第 k 个，一下就取到，不用再用两个堆。例子：价格 10、5、8 排成 [5, 8, 10]，kthLargest(1) 是 10，kthLargest(2) 是 8。",
+   "same": false,
+   "why_best": "暴力做法每次问第 k 大都重新排序，是 O(n log n)。现在的答案把最高、最低价另用两个堆，多费事；这里一个排好的列表就够了，最高、最低、第 k 大都是 O(1)，update 是 O(n)（列表插入要挪数）。还有更快的树状数组、平衡树（update O(log n)），面试一般不要求。",
+   "steps": [
+    "字典 price_at 记「时间 → 价格」，latest 记最晚的时间，sorted_prices 放从小到大的价格",
+    "update：这个时间记过，就先用二分在 sorted_prices 里找到旧价格并拿掉",
+    "把新价格写进字典，再用 insort 插进 sorted_prices 的正确位置",
+    "kthLargest：从小到大排好，交出倒数第 k 个",
+    "maximum 交出最后一个，minimum 交出第一个，current 查字典里最晚时间的价格"
+   ],
+   "t": "update O(n)，current O(1)，kthLargest O(1)，maximum O(1)，minimum O(1)",
+   "s": "O(n)",
+   "def": "n 是现在记着价格的时间点个数",
+   "why": "update 二分找位置是 log n，但列表插入、拿掉要挪后面的数，是 n；查询都是直接按位置取；字典和列表最多装 n 个",
+   "traps": [
+    "改正价格时必须先把旧价格从列表里拿掉，否则同一个时间的价格会算两次",
+    "第 k 大是倒数第 k 个，下标写 -k，不是 k - 1",
+    "拿掉旧价格用 bisect_left 找位置，别用 remove（它要从头扫，更慢）",
+    "k 保证不超过时间点个数，所以不用再检查越界"
+   ],
+   "gen": "def gen(rng):\n    ops = ['StockPrice', 'update']\n    args = [[], [rng.randint(1, 8), rng.randint(1, 8)]]\n    times = {args[1][0]}\n    for _ in range(rng.randint(3, 14)):\n        kind = rng.choice(['update', 'update', 'kthLargest', 'kthLargest', 'maximum', 'minimum', 'current'])\n        ops.append(kind)\n        if kind == 'update':\n            time = rng.randint(1, 8)\n            times.add(time)\n            args.append([time, rng.randint(1, 8)])\n        elif kind == 'kthLargest':\n            args.append([rng.randint(1, len(times))])\n        else:\n            args.append([])\n    return {'ops': ops, 'args': args}",
+   "code": "import bisect\n\nclass StockPrice:\n    def __init__(self):\n        self.price_at = {}\n        self.latest = 0\n        self.sorted_prices = []\n\n    def update(self, timestamp: int, price: int) -> None:\n        if timestamp in self.price_at:\n            old_price = self.price_at[timestamp]\n            self.sorted_prices.pop(bisect.bisect_left(self.sorted_prices, old_price))\n        self.price_at[timestamp] = price\n        bisect.insort(self.sorted_prices, price)\n        self.latest = max(self.latest, timestamp)\n\n    def current(self) -> int:\n        return self.price_at[self.latest]\n\n    def kthLargest(self, k: int) -> int:\n        return self.sorted_prices[-k]\n\n    def maximum(self) -> int:\n        return self.sorted_prices[-1]\n\n    def minimum(self) -> int:\n        return self.sorted_prices[0]",
+   "lines": {
+    "1": "引入 bisect 模块，它能在排好序的列表里二分查找、按顺序插入",
+    "3": "设计题：把整套功能放进 StockPrice 这个类里",
+    "4": "创建对象时自动运行，把要用的东西准备好；self 就是这个对象自己",
+    "5": "字典：键是时间，值是这个时间现在的价格；改正就直接覆盖",
+    "6": "目前见过的最晚的时间；时间都 >= 1，所以从 0 开始",
+    "7": "sorted_prices：现在所有时间点的价格，一直从小到大排好",
+    "9": "记录或改正一个时间点的价格",
+    "10": "这个时间以前记过：这次是改正，旧价格要从排好的列表里拿掉",
+    "11": "取出这个时间的旧价格",
+    "12": "bisect_left 二分找到旧价格的位置（O(log n)），pop 把它拿掉；一样大的只拿一个",
+    "13": "写进字典；同一个时间再来一次就覆盖",
+    "14": "insort 把新价格插到刚好的位置，列表保持从小到大",
+    "15": "时间可能乱序到来，所以最晚的时间取较大的",
+    "17": "返回最新价格",
+    "18": "最晚时间对应的价格，查一下字典就有",
+    "20": "返回第 k 大的价格（一样大的各算一个）",
+    "21": "列表从小到大，倒数第 k 个（-k）就是第 k 大",
+    "23": "返回最高价格",
+    "24": "列表最后一个就是最大的",
+    "26": "返回最低价格",
+    "27": "列表第一个就是最小的"
+   }
   }
  }
 }

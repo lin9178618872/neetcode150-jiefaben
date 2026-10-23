@@ -86,6 +86,177 @@
     "不用再从第 1 天走到最后一天，没有出行的日子不影响答案"
    ],
    "gen": "def gen(rng):\n    size = rng.randint(1, 14)\n    days = sorted(rng.sample(range(1, rng.choice([20, 45, 80])), min(size, 19)))\n    return {'days': days, 'costs': [rng.randint(1, 8), rng.randint(2, 18), rng.randint(3, 40)]}"
+  },
+  "v0": {
+   "name": "按天记账动态规划",
+   "one": "每天记一个「到这天为止最少花多少」，出行日试四种票取最小",
+   "idea": "像记账本：每天一页，写「到这一天为止，所有出行日都有票最少花了多少」。不出行的日子不用花钱，抄昨天的数。出行日要买一张票管到今天：买 1 天票就是昨天的数加票价；买 7 天票就是 7 天前的数加票价；15 天、30 天票同理，四种取最小。例子 days = [1,2,3,10,11,12]：第 12 天买 15 天票，往回 15 天是第 0 天，0 + 9 = 9，就是答案。",
+   "same": true,
+   "why_best": "暴力做法每个出行日都把四种票试一遍，要 4 的 n 次方种。这里每一天只算一次，每次比 4 种票，是 O(D)，D 最多 365。每一天都要看一眼，没法更快。网站上的答案也是这个思路，已经是最优。",
+   "steps": [
+    "准备 cost 表，cost[day] 是到第 day 天为止的最少花费，cost[0] = 0",
+    "从第 1 天一直算到最后一个出行日",
+    "不是出行日：cost[day] 直接等于 cost[day - 1]",
+    "是出行日：四种票各算一遍「往回 length 天的花费 + 票价」，取最小",
+    "最后交出 cost[last_day]"
+   ],
+   "code": "class Solution:\n    def mincostTickets(self, days: List[int], costs: List[int]) -> int:\n        lengths = [1, 7, 30, 15]\n        travel_days = set(days)\n        last_day = days[-1]\n        cost = [0] * (last_day + 1)\n        for day in range(1, last_day + 1):\n            if day not in travel_days:\n                cost[day] = cost[day - 1]\n            else:\n                cost[day] = min(cost[max(0, day - length)] + price for length, price in zip(lengths, costs))\n        return cost[last_day]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：days 是出行日，costs 是四种票的价钱，交出最少总花费",
+    "3": "四种票能管几天，顺序和 costs 一一对应：1 天、7 天、30 天、15 天",
+    "4": "把出行日放进集合（一查就知道今天要不要出行）",
+    "5": "last_day 是最后一个出行日，表只要算到这一天",
+    "6": "cost[day] 记「到第 day 天为止，出行日都有票」最少花多少钱；第 0 天是 0",
+    "7": "从第 1 天一天一天算到最后一天",
+    "8": "今天不出行，不用买票",
+    "9": "花费和昨天一样",
+    "10": "今天要出行，就得有一张票管到今天",
+    "11": "对每种票：今天买它，它往回管 length 天，所以加上「再往前 length 天」的花费和票价 price；四种取最小。zip 把长度和价钱一对一对配起来，max(0, …) 防止下标变负",
+    "12": "最后一天的花费就是答案"
+   },
+   "t": "O(D)",
+   "s": "O(D)",
+   "def": "D 是最后一个出行日的日期（days[-1]）",
+   "why": "day 从 1 走到 D，每天最多比 4 种票；cost 表有 D + 1 个格子",
+   "traps": [
+    "往回看用 max(0, day - length)，不然前几天下标会变成负数",
+    "不出行的日子也要把 cost 填上（抄昨天的），后面才能往回查",
+    "costs 的顺序是 1、7、30、15 天，lengths 要按同样顺序写",
+    "买票是从今天往回管，不是往后管，所以查的是 day - length 那格"
+   ],
+   "gen": "def gen(rng):\n    top = rng.choice([10, 20, 45])\n    days = sorted(rng.sample(range(1, top + 1), rng.randint(1, min(top, 12))))\n    return {'days': days, 'costs': [rng.randint(1, 20) for _ in range(4)]}"
+  },
+  "v1": {
+   "name": "按天记账再数天数",
+   "one": "先算出到每个出行日最少花多少，再数花费不超过预算的出行日",
+   "idea": "先像记账本那样，每天一页记「到这天为止所有出行日都有票最少花多少」。这个数只会越来越大，所以不超过 budget 的出行日，正好就是从第一个出行日起能坐的那几天。算法分两步：先把账本算完，再数有几个出行日的花费 ≤ budget。例子 budget = 7、days = [1,4,6,7,8,20]：到第 7 天买 7 天票共 7 元，不超预算；到第 8 天要 9 元，超了，所以坐 4 天。",
+   "same": true,
+   "why_best": "暴力做法要试各种买票顺序，是指数级。这里账本每天只算一次，每次比 3 种票，是 O(D)，最后再数一遍出行日。每一天都要看一眼，没法更快。网站上的答案也是这样，已经是最优。",
+   "steps": [
+    "准备 cost 表，cost[day] 是到第 day 天为止的最少花费",
+    "一天一天算：不出行抄昨天，出行日三种票取最小",
+    "账本算完后，一个一个看出行日",
+    "出行日的花费不超过 budget 就把 trips 加 1",
+    "交出 trips"
+   ],
+   "code": "class Solution:\n    def maxTrips(self, days: List[int], costs: List[int], budget: int) -> int:\n        lengths = [1, 7, 30]\n        travel_days = set(days)\n        last_day = days[-1]\n        cost = [0] * (last_day + 1)\n        for day in range(1, last_day + 1):\n            if day not in travel_days:\n                cost[day] = cost[day - 1]\n            else:\n                cost[day] = min(cost[max(0, day - length)] + price for length, price in zip(lengths, costs))\n        trips = 0\n        for day in days:\n            if cost[day] <= budget:\n                trips += 1\n        return trips",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：budget 是手里的钱，交出最多能坐几个出行日",
+    "3": "三种票能管几天，顺序和 costs 对应：1 天、7 天、30 天",
+    "4": "把出行日放进集合，一查就知道今天要不要出行",
+    "5": "last_day 是最后一个出行日",
+    "6": "cost[day] 记「到第 day 天为止，出行日都有票」最少花多少钱",
+    "7": "从第 1 天一天一天算",
+    "8": "今天不出行",
+    "9": "花费和昨天一样",
+    "10": "今天要出行",
+    "11": "三种票各算「往回 length 天的花费 + 票价」，取最小；max(0, …) 防止下标变负",
+    "12": "trips 数能坐的出行日有几个",
+    "13": "按顺序看每个出行日",
+    "14": "到这天为止要花的钱没超过 budget，就还能坐",
+    "15": "能坐就加 1",
+    "16": "交出能坐的出行日个数"
+   },
+   "t": "O(D)",
+   "s": "O(D)",
+   "def": "D 是最后一个出行日的日期（days[-1]）",
+   "why": "记账本一天一格，最多 D 格，每格比 3 种票；最后数出行日最多 D 个",
+   "traps": [
+    "题目要的是出行日的个数，不是花了多少钱",
+    "只数出行日，不出行的日子不算「坐」",
+    "预算刚好等于花费也能坐，要写 <= 不是 <",
+    "没有一个出行日买得起时，交出 0"
+   ],
+   "gen": "def gen(rng):\n    top = rng.choice([10, 20, 45])\n    days = sorted(rng.sample(range(1, top + 1), rng.randint(1, min(top, 12))))\n    return {'days': days, 'costs': [rng.randint(1, 15) for _ in range(3)], 'budget': rng.randint(0, 40)}"
+  },
+  "v4": {
+   "name": "按天记账动态规划",
+   "one": "还是每天记账，只有周票往回看的位置改成「这个自然周的前一天」",
+   "idea": "还是记账本，cost[day] 是到第 day 天为止最少花多少。不一样的是周票只管自然周（1~7、8~14……）：今天买周票，管的是今天所在的这一整周，所以账本要查「这一周开始之前那一天」。第 day 天所在周之前一天是 (day - 1) // 7 * 7。例子 day = 9：9 在第 8~14 天这周，前一天是第 7 天，用 cost[7] 加周票价钱。",
+   "same": true,
+   "why_best": "暴力做法每个出行日试三种票，是指数级。这里每天只算一次，每次比 3 种买法，是 O(D)，每一天都要看一眼，没法更快。网站上的答案也是这个写法，已经是最优。",
+   "steps": [
+    "cost[day] 记到第 day 天为止的最少花费，cost[0] = 0",
+    "不出行的日子，花费抄昨天的",
+    "出行日买 1 天票：cost[day - 1] 加 costs[0]",
+    "买周票：cost[(day - 1) // 7 * 7] 加 costs[1]；买 30 天票：往回 30 天",
+    "三种取最小，最后交出 cost[last_day]"
+   ],
+   "code": "class Solution:\n    def mincostTickets(self, days: List[int], costs: List[int]) -> int:\n        travel_days = set(days)\n        last_day = days[-1]\n        cost = [0] * (last_day + 1)\n        for day in range(1, last_day + 1):\n            if day not in travel_days:\n                cost[day] = cost[day - 1]\n            else:\n                one_day = cost[day - 1] + costs[0]\n                week = cost[(day - 1) // 7 * 7] + costs[1]\n                thirty_days = cost[max(0, day - 30)] + costs[2]\n                cost[day] = min(one_day, week, thirty_days)\n        return cost[last_day]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：days 是出行日，costs 是 1 天票、周票、30 天票的价钱",
+    "3": "把出行日放进集合，一查就知道今天要不要出行",
+    "4": "last_day 是最后一个出行日",
+    "5": "cost[day] 记「到第 day 天为止，出行日都有票」最少花多少钱",
+    "6": "从第 1 天一天一天算",
+    "7": "今天不出行",
+    "8": "花费和昨天一样",
+    "9": "今天要出行",
+    "10": "买 1 天票：昨天的花费加 1 天票价钱",
+    "11": "买周票：它管整个自然周，今天所在周的前一天是 (day - 1) // 7 * 7（// 是整除），再加周票价钱",
+    "12": "买 30 天票：往回 30 天的花费加票价，max(0, …) 防止下标变负",
+    "13": "三种买法取最小",
+    "14": "最后一天的花费就是答案"
+   },
+   "t": "O(D)",
+   "s": "O(D)",
+   "def": "D 是最后一个出行日的日期（days[-1]）",
+   "why": "day 从 1 走到 D，每天只比 3 种买法；cost 表有 D + 1 个格子",
+   "traps": [
+    "周票往回看的是自然周的开头，不是往回 7 天",
+    "第 7 天和第 8 天不在同一周：(day - 1) // 7，不是 day // 7",
+    "30 天票还是往回 30 天，用 max(0, …) 防止下标变负",
+    "不出行的日子也要填 cost，不然后面会读到空的"
+   ],
+   "gen": "def gen(rng):\n    top = rng.choice([10, 20, 45])\n    days = sorted(rng.sample(range(1, top + 1), rng.randint(1, min(top, 12))))\n    return {'days': days, 'costs': [rng.randint(1, 20) for _ in range(3)]}"
+  },
+  "v6": {
+   "name": "只看出行日加双指针",
+   "one": "账本只给出行日开格子，7 天、30 天票往回的位置用两个只往右走的指针找",
+   "idea": "日子大到 10 亿，每天一格开不下。好在出行日只有几个，账本只给出行日开格子：cost[i] 是前 i 个出行日最少花多少。买 7 天票要往回找「今天 7 天内最早的出行日在哪」，再取它之前的花费。出行日一路变大，这个位置只会往右走，所以用两个指针（下标）追着走就行，不用每次二分。例子 days = [1,4,6,7,8,20]：到第 7 天，没有日期 ≤ 0 的出行日，所以 week_start = 0，7 天票把前面的出行日全管了，算 cost[0] + 7。",
+   "same": false,
+   "why_best": "暴力做法每个出行日试三种票，是指数级。网站上的答案用二分找往回的位置，每次 O(log n)，一共 O(n log n)。这里出行日从小到大，两个指针都只往右走，每个指针总共最多走 n 步，是 O(n)。",
+   "steps": [
+    "cost[i] 记前 i 个出行日的最少花费，cost[0] = 0",
+    "week_start、month_start 两个指针先都指向第 0 个出行日",
+    "看第 i 个出行日 today，把指针右移，越过管不到的出行日",
+    "三种票各算「指针位置的花费 + 票价」，取最小",
+    "交出 cost[n]"
+   ],
+   "code": "class Solution:\n    def mincostTickets(self, days: List[int], costs: List[int]) -> int:\n        n = len(days)\n        cost = [0] * (n + 1)\n        week_start = 0\n        month_start = 0\n        for i in range(1, n + 1):\n            today = days[i - 1]\n            while days[week_start] <= today - 7:\n                week_start += 1\n            while days[month_start] <= today - 30:\n                month_start += 1\n            one_day = cost[i - 1] + costs[0]\n            seven_days = cost[week_start] + costs[1]\n            thirty_days = cost[month_start] + costs[2]\n            cost[i] = min(one_day, seven_days, thirty_days)\n        return cost[n]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：days 是出行日（可以很大，但个数少），交出最少总花费",
+    "3": "n 是出行日的个数，只给出行日开格子",
+    "4": "cost[i] 记「前 i 个出行日都有票」最少花多少钱，cost[0] = 0",
+    "5": "week_start：7 天票往回管到哪里，前 week_start 个出行日不在这张票的范围内",
+    "6": "month_start：30 天票的同样位置",
+    "7": "i 从 1 到 n，一个出行日一个出行日算",
+    "8": "today 是第 i 个出行日的日期",
+    "9": "7 天票管 today - 6 到 today：日期 ≤ today - 7 的出行日都管不到，指针就往右挪过它们",
+    "10": "指针往右挪一格",
+    "11": "30 天票同理：日期 ≤ today - 30 的出行日管不到",
+    "12": "指针往右挪一格",
+    "13": "买 1 天票：前 i - 1 个出行日的花费加 1 天票价",
+    "14": "买 7 天票：前 week_start 个出行日的花费加票价",
+    "15": "买 30 天票：前 month_start 个出行日的花费加票价",
+    "16": "三种取最小，记进 cost[i]",
+    "17": "前 n 个出行日的花费就是答案"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 days 的长度",
+   "why": "两个指针总共最多各往右走 n 步，每个出行日只算 3 种买法；cost 表有 n + 1 个格子",
+   "traps": [
+    "票管 7 天是 today - 6 到 today，所以日期 ≤ today - 7 的才越过",
+    "cost 的下标是「出行日的个数」，不是日期",
+    "指针只能往右，不能回头：出行日一路变大",
+    "指针不会越界，因为 today 本身一定大于 today - 7"
+   ],
+   "gen": "def gen(rng):\n    top = rng.choice([15, 40, 1000, 10 ** 9])\n    days = sorted(rng.sample(range(1, top + 1), rng.randint(1, min(top, 12))))\n    return {'days': days, 'costs': [rng.randint(1, 20) for _ in range(3)]}"
   }
  }
 }

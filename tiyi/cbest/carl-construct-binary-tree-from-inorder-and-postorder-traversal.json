@@ -163,6 +163,229 @@
     "返回的就是 stack 本身，不用再反过来，从左到右读已经是出现的顺序"
    ],
    "gen": "def gen(rng):\n    def shape(n):\n        left = [None] * n\n        right = [None] * n\n        free = [(0, 0), (0, 1)]\n        for i in range(1, n):\n            k = rng.randrange(len(free)) if rng.random() < 0.6 else len(free) - 1\n            parent, side = free.pop(k)\n            if side == 0:\n                left[parent] = i\n            else:\n                right[parent] = i\n            free += [(i, 0), (i, 1)]\n        return left, right\n\n    out = []\n\n    def walk(i, left, right, vals):\n        if i is None:\n            out.append(None)\n            return\n        walk(left[i], left, right, vals)\n        walk(right[i], left, right, vals)\n        out.append(vals[i])\n\n    for _ in range(rng.randint(0, 3)):\n        n = rng.randint(1, 6)\n        vals = [rng.randint(0, 30) for _ in range(n)]\n        left, right = shape(n)\n        walk(0, left, right, vals)\n    return {'postorder': out}\n"
+  },
+  "v3": {
+   "name": "字典定位递归检查",
+   "one": "按后序找根、按中序切左右，每一步检查根在不在这一段里",
+   "idea": "像对两张名单：后序表的最后一个是根，在中序表里找到他，左边是左子树，右边是右子树。如果这个人根本不在中序表这一段里，两张表就对不上。左边有几个人，后序表前面对应就占几个，剩下的是右边。先用字典记下每个人在中序表的位置，一查就知道。例子 inorder = [1,2,3]、postorder = [3,1,2]：根是 2，中序位置 1，左边只有 1，后序表左边那一段是 [3]，根是 3，不在中序的左边那一段，交出 False。",
+   "same": true,
+   "why_best": "暴力做法每次在中序表里一个个找根，是 O(n²)。这里先用字典记位置，每个节点查一下，是 O(n)，字典占 O(n)；每个数至少要看一次，没法更快。这张卡现在的答案就是这个写法，已经是最优。",
+   "steps": [
+    "用字典 position 记每个数在 inorder 里的位置",
+    "帮手 fits(in_left, in_right, post_left, post_right) 检查一段",
+    "这一段是空的，当然对得上，交出 True",
+    "取后序这段的最后一个当根，查它的中序位置，不在这一段里就交出 False",
+    "算出左边有几个人，分别检查左段和右段，两边都对才交出 True"
+   ],
+   "code": "class Solution:\n    def canBuild(self, inorder: List[int], postorder: List[int]) -> bool:\n        position = {value: i for i, value in enumerate(inorder)}\n\n        def fits(in_left, in_right, post_left, post_right):\n            if in_left > in_right:\n                return True\n            root_value = postorder[post_right]\n            mid = position.get(root_value, -1)\n            if mid < in_left or mid > in_right:\n                return False\n            left_size = mid - in_left\n            if not fits(in_left, mid - 1, post_left, post_left + left_size - 1):\n                return False\n            return fits(mid + 1, in_right, post_left + left_size, post_right - 1)\n\n        return fits(0, len(inorder) - 1, 0, len(postorder) - 1)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 canBuild：交出两张名单能不能是同一棵树的中序表和后序表",
+    "3": "字典：键是中序表里的数，值是它的位置；enumerate 同时给出位置 i 和数 value",
+    "5": "帮手函数：检查中序的 in_left 到 in_right、后序的 post_left 到 post_right 这两段",
+    "6": "中序这一段是空的吗？",
+    "7": "空段没有人，当然对得上",
+    "8": "后序这一段的最后一个是根",
+    "9": "查根在中序表的位置，字典 get 查不到就交出 -1",
+    "10": "根不在中序这一段里，说明两张表对不上",
+    "11": "对不上，交出 False",
+    "12": "根左边有几个人，就是左子树的大小",
+    "13": "检查左段：中序是根的左边，后序是这段的前 left_size 个",
+    "14": "左边就对不上了，不用看右边",
+    "15": "再检查右段：中序是根的右边，后序是剩下的（去掉最后的根）",
+    "17": "从整张表开始检查"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是名单的长度",
+   "why": "字典查位置是一下；每个数只作为根被检查一次；字典装 n 项，递归栈最深不超过 n",
+   "traps": [
+    "根的中序位置必须在当前这一段里，只检查字典里有没有不够",
+    "左子树的大小是 mid - in_left，后序的左右分界要用它算",
+    "后序用的是最后一个当根，不是第一个",
+    "名单里的数不一样时，查字典要用 get，直接用 [] 会报错"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef inorder_of(node):\n    if node is None:\n        return []\n    return inorder_of(node[1]) + [node[0]] + inorder_of(node[2])\n\ndef postorder_of(node):\n    if node is None:\n        return []\n    return postorder_of(node[1]) + postorder_of(node[2]) + [node[0]]\n\ndef level_of(node):\n    out = []\n    queue = [node] if node else []\n    for cur in queue:\n        out.append(cur[0])\n        if cur[1]:\n            queue.append(cur[1])\n        if cur[2]:\n            queue.append(cur[2])\n    return out\n\ndef leaf_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    if node[1] is None and node[2] is None:\n        return [acc]\n    return leaf_sums(node[1], acc) + leaf_sums(node[2], acc)\n\ndef prefix_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    return [acc] + prefix_sums(node[1], acc) + prefix_sums(node[2], acc)\n\ndef gen(rng):\n    n = rng.randint(0, 8)\n    pool = rng.sample(range(1, 30), n)\n    tree = rand_tree(rng, n, pool)\n    ino, post = inorder_of(tree), postorder_of(tree)\n    r = rng.random()\n    if n >= 2 and r < 0.25:\n        i = rng.randrange(n - 1)\n        post[i], post[i + 1] = post[i + 1], post[i]\n    elif n >= 1 and r < 0.4:\n        post[rng.randrange(n)] = 99\n    elif n >= 2 and r < 0.55:\n        rng.shuffle(post)\n    return {'inorder': ino, 'postorder': post}"
+  },
+  "v5": {
+   "name": "按位置一路向下找分叉",
+   "one": "不建树，每一步看 p、q 在根的哪一边，同一边就继续往下，分开了根就是答案",
+   "idea": "两个家人最近的共同祖先，就是第一次把他们分到两边（或者其中一个就是根）的那个人。后序表最后一个是根，在中序表里找到他的位置：p 和 q 都在左边，就去左子树；都在右边，就去右子树；一个左一个右、或者其中一个就是根，根就是答案。用字典先记好每个数的中序位置。例子 中序 [9,3,15,20,7]、后序 [9,15,7,20,3]、p = 15、q = 7：根 3，两个都在右边；右边的根 20，15 在左、7 在右，答案 20。",
+   "same": true,
+   "why_best": "暴力做法先把树搭出来再找祖先，要 O(n) 时间和 O(n) 空间。这里只建一个位置字典，再顺着一条路往下走，一共 O(n)，没法更快：要读入两张表。这张卡现在的答案是递归写法，这里改成循环，复杂度一样，已经是最优。",
+   "steps": [
+    "用字典 position 记每个数在中序表的位置，并取出 p、q 的位置",
+    "用三个数表示当前这棵子树：中序左端、后序左端、后序右端",
+    "取后序最右边的数当根，查它的中序位置 mid，算出左边有几个人",
+    "p、q 都在 mid 左边就去左子树；都在右边就去右子树",
+    "否则根就是答案，直接交出"
+   ],
+   "code": "class Solution:\n    def lowestCommonAncestor(self, inorder: List[int], postorder: List[int], p: int, q: int) -> int:\n        position = {value: i for i, value in enumerate(inorder)}\n        p_position = position[p]\n        q_position = position[q]\n        in_left = 0\n        post_left = 0\n        post_right = len(postorder) - 1\n        while True:\n            root_value = postorder[post_right]\n            mid = position[root_value]\n            left_size = mid - in_left\n            if p_position < mid and q_position < mid:\n                post_right = post_left + left_size - 1\n            elif p_position > mid and q_position > mid:\n                in_left = mid + 1\n                post_left, post_right = post_left + left_size, post_right - 1\n            else:\n                return root_value",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 lowestCommonAncestor：交出 p 和 q 最近的共同祖先的数",
+    "3": "字典：键是中序表里的数，值是它的位置；enumerate 同时给出位置和数",
+    "4": "p 在中序表里的位置",
+    "5": "q 在中序表里的位置",
+    "6": "当前子树在中序表里的左端，开始是整张表的左端",
+    "7": "当前子树在后序表里的左端",
+    "8": "当前子树在后序表里的右端，也就是根的位置",
+    "9": "一直往下走，直到找到分叉的地方（一定会找到，所以不会死循环）",
+    "10": "后序这一段的最后一个是根",
+    "11": "根在中序表的位置",
+    "12": "根左边有几个人，就是左子树的大小",
+    "13": "p 和 q 都在根的左边吗？",
+    "14": "是，只看左子树：后序右端变成左子树的最后一个",
+    "15": "p 和 q 都在根的右边吗？",
+    "16": "是，只看右子树：中序左端挪到根的右边",
+    "17": "后序去掉左子树和根，剩下的是右子树；同时改两个数要用一行赋值",
+    "18": "否则 p 和 q 在两边，或者其中一个就是根",
+    "19": "这个根就是最近的共同祖先"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是名单的长度",
+   "why": "建字典要走一遍 n 个数；之后每次往下一层只做几次加减，最多走树高那么多层；字典装 n 项",
+   "traps": [
+    "p 或 q 自己就是根时，不是「都在一边」，要交出根",
+    "p 和 q 可以是同一个数，都在一边就继续往下，直到它自己成了根",
+    "后序右端要先用旧的 left_size 算，别先改 in_left 再算",
+    "用字典存位置，不要每次在中序表里 index 找，会变慢"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef inorder_of(node):\n    if node is None:\n        return []\n    return inorder_of(node[1]) + [node[0]] + inorder_of(node[2])\n\ndef postorder_of(node):\n    if node is None:\n        return []\n    return postorder_of(node[1]) + postorder_of(node[2]) + [node[0]]\n\ndef level_of(node):\n    out = []\n    queue = [node] if node else []\n    for cur in queue:\n        out.append(cur[0])\n        if cur[1]:\n            queue.append(cur[1])\n        if cur[2]:\n            queue.append(cur[2])\n    return out\n\ndef leaf_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    if node[1] is None and node[2] is None:\n        return [acc]\n    return leaf_sums(node[1], acc) + leaf_sums(node[2], acc)\n\ndef prefix_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    return [acc] + prefix_sums(node[1], acc) + prefix_sums(node[2], acc)\n\ndef gen(rng):\n    n = rng.randint(1, 10)\n    pool = rng.sample(range(1, 40), n)\n    tree = rand_tree(rng, n, pool)\n    ino, post = inorder_of(tree), postorder_of(tree)\n    return {'inorder': ino, 'postorder': post, 'p': rng.choice(ino), 'q': rng.choice(ino)}"
+  },
+  "v0": {
+   "name": "字典定位后序倒着建镜像",
+   "one": "从后序表末尾依次取根，先建右边当作左孩子，再建左边当作右孩子",
+   "idea": "后序表是「左、右、根」，倒着读就是「根、右、左」。照这个顺序取根，每取一个根，去中序表找到他的位置，把他右边那一段建成他的左孩子，再把他左边那一段建成他的右孩子，就是镜子里的树。用一个指针 post_index 从后序表末尾往前走，字典记好中序位置。例子 中序 [2,1,3]、后序 [2,3,1]：先取 1 当根；右边 [3] 建成左孩子；左边 [2] 建成右孩子，结果 [1,3,2]。",
+   "same": true,
+   "why_best": "暴力做法是先搭出原来的树再翻转，要走两遍，每次在中序表里找根还是 O(n²)。这里一遍建好，字典查位置，是 O(n)，空间 O(n)；树本身要交出去，每个节点至少建一次，没法更快。这张卡现在的答案同样是 O(n)，已经是最优。",
+   "steps": [
+    "用字典 position 记每个数在中序表的位置，post_index 指向后序表末尾",
+    "帮手 build(in_left, in_right) 建中序这一段对应的镜像树，段空就交出 None",
+    "取 postorder[post_index] 当根，post_index 往前挪一格",
+    "先建右边那一段当根的左孩子，再建左边那一段当根的右孩子",
+    "交出这个根；最后从整张中序表开始建"
+   ],
+   "code": "class Solution:\n    def buildMirrorTree(self, inorder: List[int], postorder: List[int]) -> Optional[TreeNode]:\n        position = {value: i for i, value in enumerate(inorder)}\n        post_index = len(postorder) - 1\n\n        def build(in_left, in_right):\n            nonlocal post_index\n            if in_left > in_right:\n                return None\n            root = TreeNode(postorder[post_index])\n            post_index -= 1\n            mid = position[root.val]\n            root.left = build(mid + 1, in_right)\n            root.right = build(in_left, mid - 1)\n            return root\n\n        return build(0, len(inorder) - 1)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 buildMirrorTree：交出这棵树在镜子里的样子的树根",
+    "3": "字典：键是中序表里的数，值是它的位置；enumerate 同时给出位置和数",
+    "4": "后序表里下一个要取的位置，从最后一个开始",
+    "6": "帮手函数：建中序 in_left 到 in_right 这一段对应的镜像树",
+    "7": "nonlocal 的意思是：改的是外面的 post_index",
+    "8": "这一段是空的吗？",
+    "9": "没有人，交出空树",
+    "10": "后序当前这个数就是根，造一个节点",
+    "11": "指针往前挪一格，下一个要取的是右边那棵子树的根",
+    "12": "根在中序表里的位置",
+    "13": "镜子里左右互换：原来右边那段建成左孩子；倒着读，右边先取",
+    "14": "原来左边那段建成右孩子",
+    "15": "把建好的这棵树交出去",
+    "17": "从整张中序表开始建，空表会得到 None"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是名单的长度",
+   "why": "每个数只建一次节点，查字典是一下；字典装 n 项，递归栈最深不超过 n",
+   "traps": [
+    "倒着读后序是「根、右、左」，所以要先建右边段，再建左边段，顺序反了会错",
+    "镜子树里右边那段接在 root.left，左边那段接在 root.right",
+    "post_index 要用 nonlocal，不然改的是新变量",
+    "不要用 postorder.pop() 去改输入的列表"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef inorder_of(node):\n    if node is None:\n        return []\n    return inorder_of(node[1]) + [node[0]] + inorder_of(node[2])\n\ndef postorder_of(node):\n    if node is None:\n        return []\n    return postorder_of(node[1]) + postorder_of(node[2]) + [node[0]]\n\ndef level_of(node):\n    out = []\n    queue = [node] if node else []\n    for cur in queue:\n        out.append(cur[0])\n        if cur[1]:\n            queue.append(cur[1])\n        if cur[2]:\n            queue.append(cur[2])\n    return out\n\ndef leaf_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    if node[1] is None and node[2] is None:\n        return [acc]\n    return leaf_sums(node[1], acc) + leaf_sums(node[2], acc)\n\ndef prefix_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    return [acc] + prefix_sums(node[1], acc) + prefix_sums(node[2], acc)\n\ndef gen(rng):\n    n = rng.randint(0, 9)\n    pool = rng.sample(range(1, 40), n)\n    tree = rand_tree(rng, n, pool)\n    return {'inorder': inorder_of(tree), 'postorder': postorder_of(tree)}"
+  },
+  "v1": {
+   "name": "字典定位直接写前序",
+   "one": "照搭树的步骤走，但不建节点，进到一段就先把根的数记下来",
+   "idea": "后序表的最后一个是根，在中序表里找到他，左边是左子树，右边是右子树。前序要的是「根、左、右」，所以每进一段，先把根记进结果，再处理左边那段，最后处理右边那段，不用真的建节点。字典记好中序位置，一查就知道根在哪。例子 中序 [9,3,15,20,7]、后序 [9,15,7,20,3]：根 3 先记；左边 [9] 记 9；右边根 20 记 20，再记 15、7，结果 [3,9,20,15,7]。",
+   "same": true,
+   "why_best": "暴力做法先搭树再前序遍历，要多建 n 个节点，也是 O(n) 的量级，用在中序里线性找根还会变成 O(n²)。这里用字典查位置，每个数只访问一次，是 O(n)，空间 O(n)；要交出 n 个数，没法更快。这张卡现在的答案就是这个写法，已经是最优。",
+   "steps": [
+    "用字典 position 记每个数在中序表的位置，结果列表 preorder 先空着",
+    "帮手 walk(in_left, in_right, post_left, post_right) 处理一段，段空就返回",
+    "取后序这段最后一个当根，马上记进 preorder",
+    "算出左边有几个人，先处理左段，再处理右段",
+    "从整张表开始，最后交出 preorder"
+   ],
+   "code": "class Solution:\n    def buildPreorder(self, inorder: List[int], postorder: List[int]) -> List[int]:\n        position = {value: i for i, value in enumerate(inorder)}\n        preorder = []\n\n        def walk(in_left, in_right, post_left, post_right):\n            if in_left > in_right:\n                return\n            root_value = postorder[post_right]\n            preorder.append(root_value)\n            mid = position[root_value]\n            left_size = mid - in_left\n            walk(in_left, mid - 1, post_left, post_left + left_size - 1)\n            walk(mid + 1, in_right, post_left + left_size, post_right - 1)\n\n        walk(0, len(inorder) - 1, 0, len(postorder) - 1)\n        return preorder",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 buildPreorder：交出这棵树的前序表（自己、左、右）",
+    "3": "字典：键是中序表里的数，值是它的位置；enumerate 同时给出位置和数",
+    "4": "preorder 是要交出的前序表，先空着",
+    "6": "帮手函数：处理中序、后序里对应的一段",
+    "7": "这一段是空的吗？",
+    "8": "没有人，什么也不用做",
+    "9": "后序这一段的最后一个是根",
+    "10": "前序是先说自己，所以马上记下根",
+    "11": "根在中序表里的位置",
+    "12": "根左边有几个人，就是左子树的大小",
+    "13": "先处理左边：中序是根的左边，后序是前 left_size 个",
+    "14": "再处理右边：中序是根的右边，后序是剩下的（去掉最后的根）",
+    "16": "从整张表开始，空表什么也不会记",
+    "17": "交出前序表"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是名单的长度",
+   "why": "每个数只当一次根，查字典是一下；字典和结果各装 n 个数，递归栈最深不超过 n",
+   "traps": [
+    "前序要先记根再走左右，顺序是「自己、左、右」，先走孩子再记就成了后序",
+    "左边的后序范围是 post_left 到 post_left + left_size - 1，别算错一格",
+    "不用建 TreeNode，直接记数就好"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef inorder_of(node):\n    if node is None:\n        return []\n    return inorder_of(node[1]) + [node[0]] + inorder_of(node[2])\n\ndef postorder_of(node):\n    if node is None:\n        return []\n    return postorder_of(node[1]) + postorder_of(node[2]) + [node[0]]\n\ndef level_of(node):\n    out = []\n    queue = [node] if node else []\n    for cur in queue:\n        out.append(cur[0])\n        if cur[1]:\n            queue.append(cur[1])\n        if cur[2]:\n            queue.append(cur[2])\n    return out\n\ndef leaf_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    if node[1] is None and node[2] is None:\n        return [acc]\n    return leaf_sums(node[1], acc) + leaf_sums(node[2], acc)\n\ndef prefix_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    return [acc] + prefix_sums(node[1], acc) + prefix_sums(node[2], acc)\n\ndef gen(rng):\n    n = rng.randint(0, 9)\n    pool = rng.sample(range(1, 40), n)\n    tree = rand_tree(rng, n, pool)\n    return {'inorder': inorder_of(tree), 'postorder': postorder_of(tree)}"
+  },
+  "v6": {
+   "name": "按层序依次插入",
+   "one": "把中序位置当成搜索树的大小，按层序一个个插进树里",
+   "idea": "中序表里的位置有个规律：左边的人位置小，右边的人位置大，就像二叉搜索树按位置排序。层序表又保证爸爸总在孩子前面。所以按层序一个个取人，每个人从树根开始，位置比当前节点小就往左，大就往右，走到空位就放下，他一定落在自己该在的地方。例子 中序 [2,1], 层序 [1,2]：1 是根；2 的位置 0 比 1 的位置 1 小，往左放，得到 [1,2]。",
+   "same": false,
+   "why_best": "网站上的现在答案每一层都用列表推导重新筛一遍，要 O(n²) 时间和 O(n²) 空间。这里每个人只从树根往下走一次，不复制任何名单，时间 O(n * h)，空间 O(n)。还有用链表倒着删的 O(n) 做法，不好懂，面试一般不要求。",
+   "steps": [
+    "用字典 position 记每个数在中序表的位置；空表直接交出 None",
+    "层序表第一个数当树根",
+    "对后面每个数，从树根出发，比较中序位置：小的往左走，大的往右走",
+    "走到的空位就放下这个新节点，换下一个数",
+    "全部放完，最后交出树根"
+   ],
+   "code": "class Solution:\n    def buildTree(self, inorder: List[int], levelorder: List[int]) -> Optional[TreeNode]:\n        if not levelorder:\n            return None\n        position = {value: i for i, value in enumerate(inorder)}\n        root = TreeNode(levelorder[0])\n        for value in levelorder[1:]:\n            node = root\n            while True:\n                if position[value] < position[node.val]:\n                    if node.left is None:\n                        node.left = TreeNode(value)\n                        break\n                    node = node.left\n                else:\n                    if node.right is None:\n                        node.right = TreeNode(value)\n                        break\n                    node = node.right\n        return root",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 buildTree：交出由中序表和层序表搭出的树的树根",
+    "3": "层序表是空的吗？",
+    "4": "没有人，交出空树",
+    "5": "字典：键是中序表里的数，值是它的位置；enumerate 同时给出位置和数",
+    "6": "层序第一个是根，造出这个节点",
+    "7": "从第二个开始一个个放；[1:] 是切片，去掉第一个",
+    "8": "每个人都从树根出发往下找位置",
+    "9": "一直往下走，直到把新节点放下（放下时用 break 跳出）",
+    "10": "新来的人中序位置比当前节点小，该去左边",
+    "11": "左边是空位吗？",
+    "12": "是，放在这里",
+    "13": "放好了，跳出 while，去放下一个人",
+    "14": "左边已经有人，走到他那里继续比",
+    "15": "否则中序位置更大，该去右边",
+    "16": "右边是空位吗？",
+    "17": "是，放在这里",
+    "18": "放好了，跳出 while",
+    "19": "右边已经有人，走到他那里继续比",
+    "20": "全放完了，交出树根"
+   },
+   "t": "O(n * h)",
+   "s": "O(n)",
+   "def": "n 是节点个数，h 是树的高度",
+   "why": "每个数从树根往下走一次，最多走树高那么多步；字典装 n 项，建出的树本身是要交出的答案",
+   "traps": [
+    "比的是中序位置 position[...]，不是节点上的数，比数会放错",
+    "层序保证爸爸在前，所以按层序顺序插就对，不能换顺序",
+    "放下节点后要 break，不然 while True 会停不下来",
+    "空表要先判断，不然 levelorder[0] 会报错"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef inorder_of(node):\n    if node is None:\n        return []\n    return inorder_of(node[1]) + [node[0]] + inorder_of(node[2])\n\ndef postorder_of(node):\n    if node is None:\n        return []\n    return postorder_of(node[1]) + postorder_of(node[2]) + [node[0]]\n\ndef level_of(node):\n    out = []\n    queue = [node] if node else []\n    for cur in queue:\n        out.append(cur[0])\n        if cur[1]:\n            queue.append(cur[1])\n        if cur[2]:\n            queue.append(cur[2])\n    return out\n\ndef leaf_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    if node[1] is None and node[2] is None:\n        return [acc]\n    return leaf_sums(node[1], acc) + leaf_sums(node[2], acc)\n\ndef prefix_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    return [acc] + prefix_sums(node[1], acc) + prefix_sums(node[2], acc)\n\ndef gen(rng):\n    n = rng.randint(0, 11)\n    pool = rng.sample(range(1, 40), n)\n    tree = rand_tree(rng, n, pool)\n    return {'inorder': inorder_of(tree), 'levelorder': level_of(tree)}"
   }
  }
 }

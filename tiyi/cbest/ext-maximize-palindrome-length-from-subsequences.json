@@ -180,6 +180,271 @@
     "一对都配不上时 longest 是 0，要先交出空字符串，不然 half 是 0 会拼出空串还以为有答案"
    ],
    "gen": "def gen(rng):\n    alphabet = 'abc'[:rng.randint(2, 3)]\n    word1 = ''.join(rng.choice(alphabet) for _ in range(rng.randint(1, 7)))\n    word2 = ''.join(rng.choice(alphabet) for _ in range(rng.randint(1, 7)))\n    return {'word1': word1, 'word2': word2}"
+  },
+  "v2": {
+   "name": "接起来的区间 DP",
+   "one": "把两个单词接成一个串做回文动态规划，再把顺序反过来做一遍，取大的",
+   "idea": "先看 word1 在前：把 word1 + word2 接成一个字符串 s，求最长回文子序列的区间动态规划（把小问题的答案记在表里），只在两头字母一样、左头在 word1、右头在 word2 时才更新答案，这样保证两个单词各出至少一个字母。再把顺序换成 word2 在前，同样做一遍，取更大的。例子 \"ab\"、\"b\"：ab 接 b 得 abb，两头 a、b 不一样，用 b 和 b，答案 3。",
+   "same": true,
+   "why_best": "暴力要试两个单词所有挑法，有 2^(n+m) 种。这里把两个单词接成一串，用区间动态规划，每种顺序是 O((n + m)^2)，做两种顺序，总共还是 O((n + m)^2)，空间 O((n + m)^2)。这是这类题的标准做法。这张卡现在的答案已经是这个思路。",
+   "steps": [
+    "外层循环试两种顺序：word1 在前，或者 word2 在前",
+    "把前一个单词和后一个单词接成 joined，split 记前一个单词的长度",
+    "建表 best[i][j]：joined[i..j] 里最长回文子序列的长度",
+    "两头字母一样，等于里面那格加 2；如果左头在前一个单词、右头在后一个单词，就更新答案",
+    "两头不一样，取去掉左头或去掉右头中较大的；最后交出 answer"
+   ],
+   "code": "class Solution:\n    def longestPalindromeAnyOrder(self, word1: str, word2: str) -> int:\n        answer = 0\n        for first, second in [(word1, word2), (word2, word1)]:\n            joined = first + second\n            size = len(joined)\n            split = len(first)\n            best = [[0] * size for _ in range(size)]\n            for i in range(size - 1, -1, -1):\n                best[i][i] = 1\n                for j in range(i + 1, size):\n                    if joined[i] == joined[j]:\n                        best[i][j] = best[i + 1][j - 1] + 2\n                        if i < split and j >= split:\n                            answer = max(answer, best[i][j])\n                    else:\n                        best[i][j] = max(best[i + 1][j], best[i][j - 1])\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：两个单词谁在前都行，交出最长回文的长度",
+    "3": "answer 记目前找到的最长回文，拼不出就保持 0",
+    "4": "试两种顺序：一次 word1 在前，一次 word2 在前",
+    "5": "把两个单词接成一个字符串",
+    "6": "size 是接起来后的长度",
+    "7": "split 是前一个单词的长度，位置小于 split 的字母属于前一个单词",
+    "8": "size * size 的表，best[i][j] 是 joined[i..j] 里最长回文子序列的长度",
+    "9": "i 从右往左走；range(size - 1, -1, -1) 是 size-1、……、0",
+    "10": "单个字母本身是长度 1 的回文",
+    "11": "j 从 i 右边一位往右走",
+    "12": "两头字母一样",
+    "13": "它俩当作回文的两头：里面的答案加 2",
+    "14": "左头在前一个单词、右头在后一个单词，两边都出了字母",
+    "15": "这样拼出的回文合格，更新 answer；max 是取较大的那个数",
+    "16": "两头字母不一样",
+    "17": "舍掉左头或右头，取较长的",
+    "18": "交出最长的回文长度"
+   },
+   "t": "O((n + m)^2)",
+   "s": "O((n + m)^2)",
+   "def": "n 是 word1 的长度，m 是 word2 的长度",
+   "why": "两种顺序各填一张 (n + m) * (n + m) 的表，每格只看相邻几格；表是 (n + m)^2 格",
+   "traps": [
+    "答案只能在「左头在前一个单词、右头在后一个单词」时更新，否则一个单词会一个字母都不出",
+    "不能直接交出 best[0][size - 1]：它可能只用了一个单词的字母",
+    "两种顺序都要试，每次接起来的串和 split 都要重新算",
+    "i 要从右往左走，因为要用到 i + 1 那一行"
+   ],
+   "gen": "def gen(rng):\n    return {'word1': ''.join(rng.choice('abc') for _ in range(rng.randint(1, 6))),\n            'word2': ''.join(rng.choice('abc') for _ in range(rng.randint(1, 6)))}"
+  },
+  "v5": {
+   "name": "区间 DP 存回文串",
+   "one": "表里直接存每个区间最好的回文串，长度大优先，一样长取字典序小的",
+   "idea": "动态规划（把小问题的答案记在表里，大问题直接拿来用）：把 word1 + word2 接成 joined，best[i][j] 存 joined[i..j] 里最好的回文子序列本身。两头字母一样，就是「左头 + 里面那格 + 右头」；不一样，就在「去掉左头」和「去掉右头」里挑更好的：更长的，一样长挑字典序小的。只在左头在 word1、右头在 word2 时才更新答案。例子 \"ab\"、\"ab\"：最后答案 \"aba\"。",
+   "same": true,
+   "why_best": "暴力要试每种挑法再比，有 2^(n+m) 种。这里用区间动态规划，(n + m)^2 格，每格要拼或比较字符串，最长 n + m，是 O((n + m)^3)，空间也是 O((n + m)^3)。只存长度的 O((n + m)^2) 写法没法直接比字典序，要多一步还原，比较绕，面试一般写这个。这张卡现在的答案已经是这个思路。",
+   "steps": [
+    "把两个单词接成 joined，split 是 word1 的长度，建表 best[i][j] 存回文本身",
+    "单个字母的区间，回文就是这个字母",
+    "两头字母一样：左头加里面那格再加右头；左头在 word1、右头在 word2 时，和 answer 比较，更好就换",
+    "两头不一样：在「去掉左头」「去掉右头」两个回文里挑更长的，一样长挑字典序小的",
+    "最后交出 answer，一个都拼不出就是空字符串"
+   ],
+   "code": "class Solution:\n    def longestPalindrome(self, word1: str, word2: str) -> str:\n        joined = word1 + word2\n        size = len(joined)\n        split = len(word1)\n        best = [[\"\"] * size for _ in range(size)]\n        answer = \"\"\n        for i in range(size - 1, -1, -1):\n            best[i][i] = joined[i]\n            for j in range(i + 1, size):\n                if joined[i] == joined[j]:\n                    best[i][j] = joined[i] + best[i + 1][j - 1] + joined[j]\n                    if i < split and j >= split:\n                        if len(best[i][j]) > len(answer) or (len(best[i][j]) == len(answer) and best[i][j] < answer):\n                            answer = best[i][j]\n                else:\n                    left = best[i + 1][j]\n                    right = best[i][j - 1]\n                    if len(left) > len(right) or (len(left) == len(right) and left < right):\n                        best[i][j] = left\n                    else:\n                        best[i][j] = right\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 longestPalindrome：交出最长回文本身，一样长取字典序最小的",
+    "3": "把两个单词接成一个字符串",
+    "4": "size 是接起来后的长度",
+    "5": "split 是 word1 的长度，位置小于 split 的字母属于 word1",
+    "6": "size * size 的表，best[i][j] 是 joined[i..j] 里最好的回文本身，一开始是空字符串",
+    "7": "answer 记目前找到的最好的合格回文，拼不出就保持空",
+    "8": "i 从右往左走；range(size - 1, -1, -1) 是 size-1、……、0",
+    "9": "单个字母本身就是回文",
+    "10": "j 从 i 右边一位往右走",
+    "11": "两头字母一样",
+    "12": "左头加里面那格的回文再加右头；字符串用 + 就能接起来",
+    "13": "左头在 word1、右头在 word2，两边都出了字母",
+    "14": "更长，或者一样长但字典序更小（字符串的 < 就是比字典序）",
+    "15": "这个回文更好，换成它",
+    "16": "两头字母不一样",
+    "17": "去掉左头后最好的回文",
+    "18": "去掉右头后最好的回文",
+    "19": "left 更长，或者一样长但字典序更小",
+    "20": "选 left",
+    "21": "否则选 right 这一边",
+    "22": "选 right",
+    "23": "交出最好的回文本身"
+   },
+   "t": "O((n + m)^3)",
+   "s": "O((n + m)^3)",
+   "def": "n 是 word1 的长度，m 是 word2 的长度",
+   "why": "(n + m)^2 个格子，每格拼接或比较字符串最长 n + m；每格存一个最长 n + m 的字符串",
+   "traps": [
+    "一样长的要比字典序，只比长度会交出不是字典序最小的",
+    "答案只能在「左头在 word1、右头在 word2」时更新，不能直接用 best[0][size - 1]",
+    "两头一样时是「左头 + 里面 + 右头」，不要忘了字符串加法的顺序",
+    "拼不出要交出空字符串 \"\"，不是 0"
+   ],
+   "gen": "def gen(rng):\n    return {'word1': ''.join(rng.choice('abc') for _ in range(rng.randint(1, 6))),\n            'word2': ''.join(rng.choice('abc') for _ in range(rng.randint(1, 6)))}"
+  },
+  "v0": {
+   "name": "接起来的区间 DP",
+   "one": "把两个单词接成一个串做回文动态规划，单个字母不算，只数成对的",
+   "idea": "动态规划（把小问题的答案记在表里，大问题直接拿来用）：把 word1 + word2 接成 joined，best[i][j] 是 joined[i..j] 里最长的双数长回文子序列。两头字母一样，就当作回文的两头，长度是里面加 2；不一样，就舍掉左头或右头取较大的。只在左头在 word1、右头在 word2 时才更新答案。单个字母不算回文，所以对角线是 0。例子 \"abb\"、\"a\"：a、b、b、a 里 a 和 a 当两头，里面 bb 当 2，共 4。",
+   "same": true,
+   "why_best": "暴力要试两个单词所有挑法，有 2^(n+m) 种。这里把两个单词接成一串，用区间动态规划，(n + m)^2 格，每格只看相邻几格，是 O((n + m)^2)，空间 O((n + m)^2)。这是这类题的标准做法。这张卡现在的答案已经是这个思路。",
+   "steps": [
+    "把两个单词接成 joined，split 是 word1 的长度，建表 best[i][j]，一开始全是 0",
+    "i 从右往左、j 从 i 右边一位往右走",
+    "两头字母一样，等于里面那格加 2；左头在 word1、右头在 word2 时更新答案",
+    "两头字母不一样，取去掉左头或去掉右头中较大的",
+    "最后交出 answer"
+   ],
+   "code": "class Solution:\n    def longestEvenPalindrome(self, word1: str, word2: str) -> int:\n        joined = word1 + word2\n        size = len(joined)\n        split = len(word1)\n        best = [[0] * size for _ in range(size)]\n        answer = 0\n        for i in range(size - 1, -1, -1):\n            for j in range(i + 1, size):\n                if joined[i] == joined[j]:\n                    best[i][j] = best[i + 1][j - 1] + 2\n                    if i < split and j >= split:\n                        answer = max(answer, best[i][j])\n                else:\n                    best[i][j] = max(best[i + 1][j], best[i][j - 1])\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 longestEvenPalindrome：交出最长双数长回文的长度",
+    "3": "把两个单词接成一个字符串",
+    "4": "size 是接起来后的长度",
+    "5": "split 是 word1 的长度，位置小于 split 的字母属于 word1",
+    "6": "size * size 的表，best[i][j] 是 joined[i..j] 里最长双数长回文的长度，一开始全是 0",
+    "7": "answer 记目前找到的最长合格回文，拼不出就保持 0",
+    "8": "i 从右往左走；range(size - 1, -1, -1) 是 size-1、……、0",
+    "9": "j 从 i 右边一位往右走；单个字母不算，对角线保持 0",
+    "10": "两头字母一样",
+    "11": "它俩当作回文的两头：里面的答案加 2",
+    "12": "左头在 word1、右头在 word2，两边都出了字母",
+    "13": "这样拼出的回文合格，更新 answer；max 是取较大的那个数",
+    "14": "两头字母不一样",
+    "15": "舍掉左头或右头，取较长的",
+    "16": "交出最长的双数长回文长度"
+   },
+   "t": "O((n + m)^2)",
+   "s": "O((n + m)^2)",
+   "def": "n 是 word1 的长度，m 是 word2 的长度",
+   "why": "(n + m) * (n + m) 个格子，每格只看相邻几格；表是 (n + m)^2 格",
+   "traps": [
+    "单个字母不能当中间，所以 best[i][i] 是 0，不是 1",
+    "答案只能在「左头在 word1、右头在 word2」时更新，否则一个单词会一个字母都不出",
+    "不能直接交出 best[0][size - 1]：它可能只用了一个单词的字母",
+    "i 要从右往左走，因为要用到 i + 1 那一行"
+   ],
+   "gen": "def gen(rng):\n    return {'word1': ''.join(rng.choice('abc') for _ in range(rng.randint(1, 6))),\n            'word2': ''.join(rng.choice('abc') for _ in range(rng.randint(1, 6)))}"
+  },
+  "v1": {
+   "name": "最长公共子序列",
+   "one": "两边出一样多，就是 word1 和 word2 反过来的最长公共子序列的 2 倍",
+   "idea": "两个单词各出 k 个字母，接起来是回文：word1 挑出的字母从左到右，要和 word2 挑出的字母从右到左一模一样。也就是 word1 和「word2 反过来」的公共子序列（按顺序跳着挑出的相同字母）。所以答案是它们最长公共子序列长度的 2 倍，用动态规划（把小问题的答案记在表里）求。例子 \"abc\"、\"ba\"：word2 反过来是 \"ab\"，最长公共子序列 2，答案 4。",
+   "same": false,
+   "why_best": "这张卡现在的答案把两个单词接起来做 O((n + m)^2) 的区间动态规划。其实两边出一样多的回文就是 word1 和 word2 反过来的最长公共子序列的 2 倍，只要 O(n * m)，空间也是 O(n * m)，比 (n + m)^2 小，而且是最经典的题。",
+   "steps": [
+    "把 word2 反过来，得到 reversed2",
+    "建表 common，common[i][j] 是两串各看前 i、j 个字母时的最长公共子序列",
+    "新看的两个字母一样，等于左上角那格加 1",
+    "不一样，取上面那格和左边那格中较大的",
+    "交出 common[n][m] 的 2 倍，一个公共字母都没有就是 0"
+   ],
+   "code": "class Solution:\n    def longestBalancedPalindrome(self, word1: str, word2: str) -> int:\n        reversed2 = word2[::-1]\n        n, m = len(word1), len(reversed2)\n        common = [[0] * (m + 1) for _ in range(n + 1)]\n        for i in range(1, n + 1):\n            for j in range(1, m + 1):\n                if word1[i - 1] == reversed2[j - 1]:\n                    common[i][j] = common[i - 1][j - 1] + 1\n                else:\n                    common[i][j] = max(common[i - 1][j], common[i][j - 1])\n        return 2 * common[n][m]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 longestBalancedPalindrome：两边出一样多，交出最长回文的长度",
+    "3": "word2[::-1] 是切片：把 word2 倒过来",
+    "4": "n、m 是两个字符串的长度；一行同时给两个变量赋值",
+    "5": "(n+1) * (m+1) 的表，common[i][j] 是 word1 前 i 个字母、reversed2 前 j 个字母的最长公共子序列的长度",
+    "6": "i 是 word1 看了前几个字母",
+    "7": "j 是 reversed2 看了前几个字母",
+    "8": "新看的两个字母一样（下标要减 1）",
+    "9": "两个字母都去掉后的结果再加 1",
+    "10": "新字母不一样",
+    "11": "各去掉一个字母，取较大的；max 是取较大的那个数",
+    "12": "每个公共字母在回文里成对出现，答案是长度的 2 倍"
+   },
+   "t": "O(n * m)",
+   "s": "O(n * m)",
+   "def": "n 是 word1 的长度，m 是 word2 的长度",
+   "why": "两层循环分别跑 n、m 次，每格只看相邻几格；表有 (n + 1) * (m + 1) 格",
+   "traps": [
+    "要和 word2 反过来比，不是和 word2 本身比",
+    "结果要乘 2：每个公共字母在回文里成对出现",
+    "下标要减 1：表里的 i 对应字符串的第 i - 1 个字母",
+    "表要多开一行一列放 0，方便第一个字母直接取前面的格子"
+   ],
+   "gen": "def gen(rng):\n    return {'word1': ''.join(rng.choice('abc') for _ in range(rng.randint(1, 6))),\n            'word2': ''.join(rng.choice('abc') for _ in range(rng.randint(1, 6)))}"
+  },
+  "v4": {
+   "name": "区间 DP 加单词回文",
+   "one": "接成一个串做回文动态规划，答案再和两个单词各自的最长回文比大小",
+   "idea": "动态规划（把小问题的答案记在表里，大问题直接拿来用）：把 word1 + word2 接成 joined，best[i][j] 是 joined[i..j] 里最长回文子序列的长度。两头字母一样，就是里面那格加 2；左头在 word1、右头在 word2 时，更新「两个单词都出字母」的答案。有一个单词可以不出，所以最后还要和 word1 自己的最长回文、word2 自己的最长回文比大小。例子 \"abcba\"、\"xyz\"：word1 自己就能出 5。",
+   "same": true,
+   "why_best": "暴力要试两个单词所有挑法，有 2^(n+m) 种。这里把两个单词接成一串，用区间动态规划，(n + m)^2 格，每格只看相邻几格，是 O((n + m)^2)，空间 O((n + m)^2)。这是这类题的标准做法。这张卡现在的答案已经是这个思路。",
+   "steps": [
+    "把两个单词接成 joined，split 是 word1 的长度，建表 best[i][j]",
+    "单个字母的区间是 1，两头一样时等于里面那格加 2，不一样取去掉一头中较大的",
+    "左头在 word1、右头在 word2 时，更新 answer（两个单词都出字母）",
+    "word1 自己的最长回文是 best[0][split - 1]，word2 自己的是 best[split][size - 1]",
+    "把三个数取最大交出"
+   ],
+   "code": "class Solution:\n    def longestPalindrome(self, word1: str, word2: str) -> int:\n        joined = word1 + word2\n        size = len(joined)\n        split = len(word1)\n        best = [[0] * size for _ in range(size)]\n        answer = 0\n        for i in range(size - 1, -1, -1):\n            best[i][i] = 1\n            for j in range(i + 1, size):\n                if joined[i] == joined[j]:\n                    best[i][j] = best[i + 1][j - 1] + 2\n                    if i < split and j >= split:\n                        answer = max(answer, best[i][j])\n                else:\n                    best[i][j] = max(best[i + 1][j], best[i][j - 1])\n        return max(answer, best[0][split - 1], best[split][size - 1])",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 longestPalindrome：有一个单词可以不出，交出最长回文的长度",
+    "3": "把两个单词接成一个字符串",
+    "4": "size 是接起来后的长度",
+    "5": "split 是 word1 的长度，位置小于 split 的字母属于 word1",
+    "6": "size * size 的表，best[i][j] 是 joined[i..j] 里最长回文子序列的长度",
+    "7": "answer 记两个单词都出字母时的最长回文",
+    "8": "i 从右往左走；range(size - 1, -1, -1) 是 size-1、……、0",
+    "9": "单个字母本身是长度 1 的回文",
+    "10": "j 从 i 右边一位往右走",
+    "11": "两头字母一样",
+    "12": "它俩当作回文的两头：里面的答案加 2",
+    "13": "左头在 word1、右头在 word2，两边都出了字母",
+    "14": "更新 answer；max 是取较大的那个数",
+    "15": "两头字母不一样",
+    "16": "舍掉左头或右头，取较长的",
+    "17": "再和只用 word1、只用 word2 的最长回文比，取最大的交出"
+   },
+   "t": "O((n + m)^2)",
+   "s": "O((n + m)^2)",
+   "def": "n 是 word1 的长度，m 是 word2 的长度",
+   "why": "(n + m) * (n + m) 个格子，每格只看相邻几格；表是 (n + m)^2 格",
+   "traps": [
+    "只用一个单词的情况也要比：别忘了 best[0][split - 1] 和 best[split][size - 1]",
+    "answer 只在左头在 word1、右头在 word2 时更新",
+    "单个字母本身是回文，所以 best[i][i] 是 1",
+    "i 要从右往左走，因为要用到 i + 1 那一行"
+   ],
+   "gen": "def gen(rng):\n    return {'word1': ''.join(rng.choice('abc') for _ in range(rng.randint(1, 6))),\n            'word2': ''.join(rng.choice('abc') for _ in range(rng.randint(1, 6)))}"
+  },
+  "v6": {
+   "name": "区间 DP 带百搭牌",
+   "one": "两头一样或有一个是 ?，就当作一对，长度加 2；否则舍掉一头取大的",
+   "idea": "动态规划（把小问题的答案记在表里，大问题直接拿来用）：best[i][j] 是 s[i..j] 里最长回文子序列的长度。两头字母一样，或者有一头是 ?（百搭牌，能当成任何字母），就把它俩当作一对回文的两头，长度是里面的答案加 2；否则舍掉左头或右头，取较长的。单个字母的区间是 1。例子 \"ab?a\"：两个 a 做两头，里面 b 和 ? 是一对，答案 4。",
+   "same": true,
+   "why_best": "暴力要试每个子序列，有 2^n 种。这里用区间动态规划，n * n 个区间，每个区间只看相邻几格，是 O(n^2)，表是 O(n^2)。这是最长回文子序列的标准做法，只是多判一下 ?。还能用滚动的两行把空间降到 O(n)，一般不要求。这张卡现在的答案已经是这个思路。",
+   "steps": [
+    "建表 best[i][j]：s[i..j] 里最长回文子序列的长度",
+    "单个字母的区间是 1，i 从右往左、j 从 i 右边一位往右走",
+    "两头字母一样，或者有一头是 ?，等于去掉两头的里面那格加 2",
+    "否则取「去掉左头」和「去掉右头」中较大的",
+    "最后交出整个字符串那一格 best[0][n - 1]"
+   ],
+   "code": "class Solution:\n    def longestPalindrome(self, s: str) -> int:\n        n = len(s)\n        best = [[0] * n for _ in range(n)]\n        for i in range(n - 1, -1, -1):\n            best[i][i] = 1\n            for j in range(i + 1, n):\n                if s[i] == s[j] or s[i] == \"?\" or s[j] == \"?\":\n                    best[i][j] = best[i + 1][j - 1] + 2\n                else:\n                    best[i][j] = max(best[i + 1][j], best[i][j - 1])\n        return best[0][n - 1]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 longestPalindrome：交出最长回文子序列的长度",
+    "3": "n 是 s 的长度",
+    "4": "n * n 的表，best[i][j] 是 s[i..j] 里最长回文子序列的长度",
+    "5": "i 从右往左走；range(n - 1, -1, -1) 是 n-1、n-2、……、0",
+    "6": "单个字母本身是长度 1 的回文",
+    "7": "j 从 i 右边一位往右走",
+    "8": "两头字母一样，或者有一头是百搭牌 ?，就能配成一对",
+    "9": "它俩当作回文的两头：里面的答案加 2",
+    "10": "配不成一对",
+    "11": "舍掉左头或右头，取较长的；max 是取较大的那个数",
+    "12": "整个字符串的答案"
+   },
+   "t": "O(n^2)",
+   "s": "O(n^2)",
+   "def": "n 是 s 的长度",
+   "why": "有 n * n 个区间，每个区间只看相邻几格；n * n 的表",
+   "traps": [
+    "两个 ? 对在一起也行，所以要用 or 判断，不能只比较字母是否相同",
+    "单个字母（包括 ?）长度是 1，best[i][i] 要设成 1",
+    "i 要从右往左走，因为要用到 i + 1 那一行"
+   ],
+   "gen": "def gen(rng):\n    return {'s': ''.join(rng.choice('ab?c') for _ in range(rng.randint(1, 10)))}"
   }
  }
 }

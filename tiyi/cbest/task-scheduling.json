@@ -85,6 +85,133 @@
     "是 `(max_count - 1) * (n + 1)`，段数是次数减 1，每段 n+1 秒"
    ],
    "gen": "def gen(rng):\n    letters = rng.choice(['AB', 'ABC', 'ABCD', 'ABCDEF'])\n    tasks = [rng.choice(letters) for _ in range(rng.randint(1, 12))]\n    return {'tasks': tasks, 'n': rng.choice([0, 1, 2, 3, 5, 10 ** 9])}"
+  },
+  "v0": {
+   "name": "数次数套公式",
+   "one": "用个数最多的任务算出最少总时间，减去任务数就是空闲秒数",
+   "idea": "把时间分成一轮一轮，每轮 n + 1 秒，个数最多的任务（设有 c 个）每轮做一个，所以前 c - 1 轮是满的，最后一轮只要放下所有「并列最多」的任务。总时间 = (c - 1) * (n + 1) + 并列个数；如果任务太多塞满了，就不用空闲，总时间就是任务数。例子 X、X、Y、Y，n = 2：(2-1)*3 + 2 = 5 秒，4 个任务，空闲 1 秒。",
+   "same": false,
+   "why_best": "网站上的解法用堆和队列一秒一秒地模拟，每一秒都要进出堆，时间是总秒数乘 log。这里只数一遍每种任务的个数再套公式，是 O(L)，空间最多 26 种字母是 O(1)。每个任务至少要看一眼，所以没法更快。",
+   "steps": [
+    "用 Counter 数出每种任务各有几个",
+    "找出最多的个数 max_count",
+    "数出有几种任务并列达到这个最多个数",
+    "总时间取「任务总数」和公式结果里大的那个",
+    "总时间减去任务总数，就是空闲的秒数"
+   ],
+   "code": "from collections import Counter\n\nclass Solution:\n    def idleTime(self, tasks: List[str], n: int) -> int:\n        counts = Counter(tasks)\n        max_count = max(counts.values())\n        max_tasks = sum(1 for count in counts.values() if count == max_count)\n        total_time = max(len(tasks), (max_count - 1) * (n + 1) + max_tasks)\n        return total_time - len(tasks)",
+   "lines": {
+    "1": "引入 Counter，数每种任务各有几个",
+    "3": "LeetCode 规定答案写在 Solution 这个类里",
+    "4": "方法 idleTime：tasks 是任务名字，n 是同一种任务之间要隔开的秒数，交出空闲的秒数",
+    "5": "每种任务有几个，比如 A 有 3 个",
+    "6": "个数最多的那种任务有几个，它决定了最少要排几轮",
+    "7": "有几种任务的个数并列最多；它们都要出现在最后一轮",
+    "8": "最少总时间：前面 max_count - 1 轮每轮 n + 1 秒，再加最后一轮；如果任务太多，就是任务总数",
+    "9": "总时间里除了在做任务的秒数，剩下的就是空闲的"
+   },
+   "t": "O(L + T)",
+   "s": "O(1)",
+   "def": "L 是 tasks 的长度，T 是任务的种类数",
+   "why": "数一遍任务是 O(L)，再扫一遍每种任务的个数是 O(T)；种类最多 26 种，Counter 最多 26 项",
+   "traps": [
+    "公式要和「任务总数」取大的，任务多得塞满时不会有空闲",
+    "并列最多的任务要加进最后一轮，不能只加 1",
+    "前面是 max_count - 1 轮（不是 max_count 轮），最后一轮单独算"
+   ],
+   "gen": "def gen(rng):\n    letters = 'ABCDE'[:rng.randint(1, 5)]\n    tasks = [rng.choice(letters) for _ in range(rng.randint(1, 14))]\n    return {'tasks': tasks, 'n': rng.randint(1, 4)}"
+  },
+  "v4": {
+   "name": "堆加冷却队列模拟",
+   "one": "每秒做剩得最多的任务，做过的先进冷却队列，到时再放回堆",
+   "idea": "像排班：每一秒都挑「还剩得最多」的那种任务做一个，做完它要歇 n 秒，就先放进一个冷却队列，等歇够了再放回堆里。只模拟 limit 秒，做了几个就数几个。例子 tasks = [A,A,A,B]、n = 2、limit = 4：第 1 秒做 A，第 2 秒做 B，第 3 秒 A 还在冷却，空闲，第 4 秒 A 回来了，做 A，共 3 个。",
+   "same": true,
+   "why_best": "剩得最多的先做，这样不容易最后只剩一种任务卡在冷却里；这是这类题公认的做法。「每种任务最多做几次」之类的公式在限时的最后一轮会算错，所以要老老实实模拟；每秒只做堆的常数次操作，网站上的解法已经是最优。",
+   "steps": [
+    "数出每种任务还剩几个，存成负数放进堆（堆顶是剩得最多的）",
+    "一秒一秒过，最多过 limit 秒",
+    "堆里有任务就弹出一个来做，做完数加 1",
+    "这种任务没做完，就放进冷却队列，记下回来的那一秒",
+    "队头冷却结束，就放回堆里；堆和队都空了就提前结束"
+   ],
+   "code": "import heapq\nfrom collections import Counter, deque\n\nclass Solution:\n    def maxDone(self, tasks: List[str], n: int, limit: int) -> int:\n        heap = [-count for count in Counter(tasks).values()]\n        heapq.heapify(heap)\n        waiting = deque()\n        done = 0\n        for second in range(1, limit + 1):\n            if not heap and not waiting:\n                break\n            if heap:\n                left = heapq.heappop(heap) + 1\n                done += 1\n                if left < 0:\n                    waiting.append((left, second + n))\n            if waiting and waiting[0][1] == second:\n                heapq.heappush(heap, waiting.popleft()[0])\n        return done",
+   "lines": {
+    "1": "引入 heapq，Python 自带的堆工具",
+    "2": "Counter 数每种任务有几个，deque 是两头都能快速进出的队列",
+    "4": "LeetCode 规定答案写在 Solution 这个类里",
+    "5": "方法 maxDone：tasks 是任务，n 是冷却秒数，limit 是能用的秒数，交出最多做完几个",
+    "6": "每种任务还剩几个，存成负数，这样小顶堆的堆顶就是剩得最多的",
+    "7": "一次把列表变成堆",
+    "8": "冷却中的任务排成队，记（还剩几个的负数, 哪一秒回到堆里）",
+    "9": "已经做完的任务数",
+    "10": "一秒一秒过，从第 1 秒到第 limit 秒",
+    "11": "堆里没任务，也没有在冷却的任务",
+    "12": "全部做完了，不用再过时间",
+    "13": "这一秒有任务可以做",
+    "14": "弹出剩得最多的那种做一个；负数加 1 就是还剩的少了一个",
+    "15": "做完一个任务，计数加 1",
+    "16": "这种任务还没做完",
+    "17": "让它进队冷却，到第 second + n 秒结束时回到堆里",
+    "18": "队头的任务冷却结束的这一秒到了",
+    "19": "从队头拿出来，放回堆里，下一秒又能做了",
+    "20": "交出这些秒里做完的任务数"
+   },
+   "t": "O(L + limit * log T)",
+   "s": "O(T)",
+   "def": "L 是 tasks 的长度，T 是任务的种类数，limit 是能用的秒数",
+   "why": "数任务 O(L)；最多过 limit 秒，每秒做一两次堆操作，每次 O(log T)；堆和队里最多 T 种任务",
+   "traps": [
+    "任务做完要先冷却再回堆，不能直接放回，否则同一种会连着做",
+    "回到堆里的时间是 second + n，再放到这一秒结束时检查",
+    "堆和冷却队都空了就要停，不然白白多数很多空闲秒"
+   ],
+   "gen": "def gen(rng):\n    letters = 'ABCDE'[:rng.randint(1, 5)]\n    tasks = [rng.choice(letters) for _ in range(rng.randint(1, 12))]\n    return {'tasks': tasks, 'n': rng.randint(0, 4), 'limit': rng.randint(0, 16)}"
+  },
+  "v7": {
+   "name": "大顶堆加暂存一格",
+   "one": "每格挑剩得最多的任务，刚用过的先拿在手里歇一格再放回堆",
+   "idea": "像排座位：每一格都请「还剩得最多」的那种任务来坐，一样多就请字母靠前的。刚坐过的任务不能连着坐，就先拿在手里，等下一格开始前再放回堆里（堆：最多的永远在最上面）。例子 [A,A,B]：先排 A，A 暂存；堆里只有 B，排 B，再放回 A，排 A，得到 [A,B,A]；如果 [A,A]，排完 A 堆就空了、手里还有 A，排不出来，交出 []。",
+   "same": true,
+   "why_best": "暴力要试所有排法，是指数级。这里每格只弹出一次、放回一次堆，是 O(n log m)，每个任务至少要排一次所以不能更快。网站上的解法用时间和冷却队列实现，这里用一个变量 held 暂存，写法更短，但量级一样，思路已经是最优。",
+   "steps": [
+    "数出每种任务的个数，做成（个数的负数, 名字）放进堆",
+    "堆不空就弹出剩得最多的一种，排在这一格",
+    "手里暂存着的任务放回堆里，因为已经隔了一格",
+    "刚排的这种如果还有剩，就拿在手里，下一格再放回",
+    "堆空了手里还有任务，说明排不出来，交出空列表"
+   ],
+   "code": "import heapq\nfrom collections import Counter\n\nclass Solution:\n    def reorganize(self, tasks: List[str]) -> List[str]:\n        heap = [(-count, name) for name, count in Counter(tasks).items()]\n        heapq.heapify(heap)\n        result = []\n        held = None\n        while heap or held:\n            if not heap:\n                return []\n            negative_count, name = heapq.heappop(heap)\n            result.append(name)\n            if held:\n                heapq.heappush(heap, held)\n                held = None\n            if negative_count + 1 < 0:\n                held = (negative_count + 1, name)\n        return result",
+   "lines": {
+    "1": "引入 heapq，Python 自带的堆工具",
+    "2": "Counter 数每种任务有几个",
+    "4": "LeetCode 规定答案写在 Solution 这个类里",
+    "5": "方法 reorganize：tasks 是任务名字，交出相邻不一样的排法，排不出来交出空列表",
+    "6": "每种任务做成（剩余个数的负数, 名字）；负数让剩得最多的排最前，一样多时名字靠前的先",
+    "7": "一次把列表变成堆",
+    "8": "result 装排好的名字",
+    "9": "held 是刚用过、这一格还不能再用的任务，先拿在手里",
+    "10": "堆里还有任务，或者手里还拿着一个，就继续排",
+    "11": "堆空了但手里还有：只剩同一种任务，没法隔开",
+    "12": "排不出来，交出空列表",
+    "13": "弹出剩得最多的一种（并列时字母靠前的）",
+    "14": "这一格就排它",
+    "15": "上一格用的那种任务已经隔了一格",
+    "16": "现在可以放回堆里，下一格又能用了",
+    "17": "手里清空",
+    "18": "这种任务还没排完（负数加 1 表示少了一个）",
+    "19": "先拿在手里，这一格之后才放回堆，保证不会连着排",
+    "20": "交出排好的名字"
+   },
+   "t": "O(n log m)",
+   "s": "O(m)",
+   "def": "n 是 tasks 的长度，m 是任务的种类数",
+   "why": "每个任务排一格，每格一次弹出一次放回，每次 O(log m)；堆里最多 m 种任务",
+   "traps": [
+    "刚排的任务不能马上放回堆，要先暂存，等下一格弹出之后才放回",
+    "剩得一样多时要按名字靠前的先排，所以元组第二项放名字",
+    "堆空了但手里还有任务，必须交出 []，不能把它硬排进去"
+   ],
+   "gen": "def gen(rng):\n    letters = 'ABCD'[:rng.randint(1, 4)]\n    tasks = [rng.choice(letters) for _ in range(rng.randint(1, 10))]\n    return {'tasks': tasks}"
   }
  }
 }

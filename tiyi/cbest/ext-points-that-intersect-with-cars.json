@@ -79,6 +79,129 @@
     "第一辆车一定开新的一段，所以 last 一开始要设得足够小（负无穷）"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 6)\n    nums = []\n    for _ in range(n):\n        start = rng.randint(1, 30)\n        nums.append([start, start + rng.randint(0, 5)])\n    return {'nums': nums}"
+  },
+  "v5": {
+   "name": "贪心 + 最远表",
+   "one": "从左往右走，遇到没被留下的车盖住的点，就留一辆能盖住它又伸得最远的车",
+   "idea": "像铺路：从最左边往右走，遇到第一个「还没被留下的车盖住」的点，就在能盖住它的车里挑伸得最远的那辆留下，它能一路盖到终点，再继续往右找下一个没盖住的点。先开一张表 farthest，记「从每个起点出发的车最远到哪」，走的时候就不用每个点都把所有车重看一遍。例子 [[3,6],[1,5],[4,7]]：走到 1 留 [1,5]；走到 6，起点不超过 6 的车里 [4,7] 最远，留它，共 2 辆。",
+   "same": true,
+   "why_best": "暴力做法要试各种留哪些车的组合，是指数级。贪心每次选伸得最远的车，不会错。现在的答案也是这个贪心，只是每个点都要把所有车重扫一遍，约 100 * n 次；这里先建 farthest 表，量级同样是 O(n)，但少扫很多遍。",
+   "steps": [
+    "开一张表 farthest，记从每个起点出发的车最远开到哪，扫一遍所有车填好",
+    "point 从 1 走到 100，best_end 记起点不超过 point 的车最远到哪",
+    "chosen_end 记已经留下的车盖到哪，一开始是 0",
+    "如果 point 超出了 chosen_end，而 best_end 能盖住 point，就要再留一辆",
+    "留下的是伸得最远的那辆：count 加 1，chosen_end 变成 best_end",
+    "走完 100 个点，交出 count"
+   ],
+   "code": "class Solution:\n    def minCarsToKeep(self, nums: List[List[int]]) -> int:\n        farthest = [0] * 101\n        for start, end in nums:\n            farthest[start] = max(farthest[start], end)\n        count = 0\n        chosen_end = 0\n        best_end = 0\n        for point in range(1, 101):\n            best_end = max(best_end, farthest[point])\n            if point > chosen_end and best_end >= point:\n                count += 1\n                chosen_end = best_end\n        return count",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minCarsToKeep：nums 每项是一辆车的 [起点, 终点]，交出最少要留几辆",
+    "3": "farthest[x]：起点是 x 的车，最远开到哪，没有就是 0（坐标最大是 100，所以开 101 格）",
+    "4": "每辆车拿出起点 start 和终点 end",
+    "5": "同一个起点有好几辆车，只记最远的那辆（max 取较大）",
+    "6": "count：已经留下的车数",
+    "7": "chosen_end：已经留下的车一路盖到哪里，一开始什么都没盖，是 0",
+    "8": "best_end：起点不超过当前点的所有车里，最远能到哪",
+    "9": "把点从 1 走到 100",
+    "10": "把以这个点为起点的车也算进来，更新 best_end",
+    "11": "这个点还没被留下的车盖住，而且有车能盖住它（best_end 够得到）",
+    "12": "必须再留一辆，count 加 1",
+    "13": "留下伸得最远的那辆：它一路盖到 best_end",
+    "14": "交出最少要留的车数"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "扫一遍车填 farthest，再扫 100 个点；坐标最大是固定的 100，所以 farthest 只有 101 格",
+   "traps": [
+    "best_end 要在每个点都更新，不能跳着走，不然会漏掉被跳过的起点",
+    "没有车盖住这个点时 best_end 小于 point，不能留车",
+    "同一个起点有好几辆车，要用 max 只记最远的那辆",
+    "point 超过 chosen_end 才留新车，已经被盖住的点不用再留"
+   ],
+   "gen": "def gen(rng):\n    hi = rng.choice([8, 15, 100])\n    cars = []\n    for _ in range(rng.randint(1, 7)):\n        start = rng.randint(1, hi)\n        end = min(hi, start + rng.randint(0, 6))\n        cars.append([start, end])\n    return {'nums': cars}"
+  },
+  "v4": {
+   "name": "排序后跳段数点",
+   "one": "把车按起点排好，一段一段数新增的点，不用一个点一个点放进集合",
+   "idea": "像翻书页数页码：先把车按起点排好，用 last 记已经数到的最大点。每辆车只数它新增的那一段（从 last 的下一个点或自己的起点开始，到终点），算出这段有几个点：如果 k 不超过它，第 k 个点就在这一段里，直接算出；否则 k 减去它，继续下一辆。例子 [[3,6],[1,2]]、k=4：排好是 [1,2]、[3,6]；第一段 2 个点，k 变成 2；第二段第 2 个点是 4。",
+   "same": false,
+   "why_best": "现在的答案把每辆车盖住的每个点都放进集合再排序，是 O(n * L * log(n * L))（L 是车的长度）。这里只给 n 辆车排序，每辆车一步算出有几个点，是 O(n log n)，和车有多长没有关系。",
+   "steps": [
+    "把车按起点从小到大排好，last 记已经数到的最大点，一开始是 0",
+    "一辆车一辆车看：新增的这一段从 last + 1 和起点里较大的那个开始",
+    "如果开头已经超过终点，这辆车没有新点，跳过",
+    "这一段有 count 个点；k 不超过 count，第 k 个点就是开头加 k - 1，交出它",
+    "否则 k 减去 count，last 记成这辆车的终点，接着看下一辆",
+    "所有车都看完还没找到，说明不够 k 个，交出 -1"
+   ],
+   "code": "class Solution:\n    def kthPoint(self, nums: List[List[int]], k: int) -> int:\n        last = 0\n        for start, end in sorted(nums):\n            first = max(start, last + 1)\n            if first <= end:\n                count = end - first + 1\n                if k <= count:\n                    return first + k - 1\n                k -= count\n                last = end\n        return -1",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 kthPoint：nums 是车，k 是要找第几小的被盖住的点",
+    "3": "last：已经数过的最大点；点都是正整数，所以从 0 开始",
+    "4": "sorted 把车按起点从小到大排好，一辆辆拿出起点和终点",
+    "5": "新增的这段从哪开始：不能早于起点，也不能早于 last 的下一个点（前面的车已经数过）",
+    "6": "开头没超过终点，说明这辆车还有新点",
+    "7": "这一段新增的点数：终点减开头再加 1（两头都算）",
+    "8": "第 k 个点就在这一段里",
+    "9": "交出这一段里的第 k 个：开头往后数 k - 1 个",
+    "10": "第 k 个不在这一段，k 减掉这一段的点数",
+    "11": "这一段数完了，last 移到这辆车的终点",
+    "12": "所有车都数完还不够 k 个，交出 -1"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "sorted 排序 O(n log n)，每辆车只算一下，不用一个点一个点数；排好序的副本装 n 辆车",
+   "traps": [
+    "不同的车会重叠，每辆车只数 last 之后新增的点，不能把整辆车的长度都加上",
+    "k 是从 1 开始数的，所以交出的是 first + k - 1，不是 first + k",
+    "last 只在这辆车有新点时才更新，这样它只会变大，不会变小",
+    "车的起点要先排序，不然 last 记的就不是前面已经数过的点"
+   ],
+   "gen": "def gen(rng):\n    cars = []\n    for _ in range(rng.randint(1, 6)):\n        start = rng.randint(1, 20)\n        cars.append([start, start + rng.randint(0, 6)])\n    return {'nums': cars, 'k': rng.randint(1, 28)}"
+  },
+  "v6": {
+   "name": "差分数组",
+   "one": "起点处加 1、终点后一格减 1，一路累加，累加出来的最大值就是答案",
+   "idea": "像数商场里同一时刻有多少人：每辆车在起点处「进场 +1」，在终点后一格处「离场 -1」，把这些变化记在一排格子里（差分数组：只记变化，不记总数）。再从左往右一路累加，每个点累加出来的数，就是这个点上叠了几辆车，取最大的。例子 [[3,6],[1,5],[4,7]]：累加到点 4、5 时是 3，是最大的，交出 3。",
+   "same": true,
+   "why_best": "暴力做法对每个点数一遍有几辆车盖着，是 O(100 * n)。这里每辆车只改两个格子，再把格子扫一遍，是 O(n)；每辆车至少要看一眼，没法更快。现在的答案就是这个做法，已经最优。",
+   "steps": [
+    "开一个长 102 的差分数组 diff，全是 0",
+    "每辆车：起点的格子加 1，终点后一格的格子减 1",
+    "on_road 记现在这个点叠了几辆车，best 记见过的最大值",
+    "从左往右扫每个格子，on_road 加上这个格子的变化",
+    "每扫一格，用 max 更新 best，最后交出 best"
+   ],
+   "code": "class Solution:\n    def maxOverlap(self, nums: List[List[int]]) -> int:\n        diff = [0] * 102\n        for start, end in nums:\n            diff[start] += 1\n            diff[end + 1] -= 1\n        best = 0\n        on_road = 0\n        for change in diff:\n            on_road += change\n            best = max(best, on_road)\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 maxOverlap：nums 每项是一辆车的 [起点, 终点]，交出叠得最多的车数",
+    "3": "diff：差分数组，坐标最大 100，要放得下 end + 1，所以开 102 格",
+    "4": "每辆车拿出起点 start 和终点 end",
+    "5": "车从起点开始盖住：这个格子加 1",
+    "6": "车盖到终点为止，终点后一格不盖了：减 1",
+    "7": "best：见过的最大车数",
+    "8": "on_road：现在这个点上叠着几辆车",
+    "9": "从左往右看每个格子的变化 change",
+    "10": "累加变化，就得到这个点上叠着的车数",
+    "11": "更新最大值（max 取较大的）",
+    "12": "交出最大的叠车数"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "每辆车改两个格子，再把 102 个格子扫一遍；坐标范围固定，diff 的大小不随 n 变",
+   "traps": [
+    "终点两头都算，所以减 1 要放在 end + 1，不是 end",
+    "数组要开到 102 才放得下 end + 1，最大是 101",
+    "diff 里的数只是变化，要累加之后才是叠的车数"
+   ],
+   "gen": "def gen(rng):\n    hi = rng.choice([8, 20, 100])\n    cars = []\n    for _ in range(rng.randint(1, 8)):\n        start = rng.randint(1, hi)\n        cars.append([start, min(100, start + rng.randint(0, hi))])\n    return {'nums': cars}"
   }
  }
 }

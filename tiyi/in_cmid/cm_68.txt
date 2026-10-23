@@ -1,0 +1,547 @@
+=== 卡 ext-stock-price-fluctuation:v5
+原题：2034. Stock Price Fluctuation （股票价格波动）
+卡：🏢 大厂面试追问 3「只看最近几天的股价」
+原题 最高价、最低价要看所有时间点现在的价格 → 改成 创建时给一个窗口 `window`，最高价、最低价只看最近 `window` 个时间点
+面试官问：如果最高价和最低价只看最近 window 个时间点，滑出窗口的旧记录怎么处理？
+题目：设计一个股价记录本 `StockPrice`，创建时给一个窗口大小 `window`。`update` 记下（或改正）某个时间点的价格，时间点可能乱序送来；`current` 交出最晚那个时间点的价格；`maximum` 和 `minimum` 只看窗口里的时间点：比最晚时间点小不到 `window` 的那些（时间点大于 最晚时间点 减 `window`），交出它们现在价格里的最高和最低。
+大白话：最高价、最低价只看最近 `window` 个时间点。
+要用的写法：设计题：class StockPrice（类名、方法名、参数名和这张卡的答案一样）
+例子（verify_cbest.py 会拿这些检查）：[{"ops": ["StockPrice", "update", "update", "update", "maximum", "minimum"], "args": [[2], [1, 10], [2, 5], [3, 7], [], []], "out": [null, null, null, null, 7, 5]}, {"ops": ["StockPrice", "update", "update", "maximum", "update", "maximum", "minimum", "update", "minimum", "update", "maximum", "minimum", "current"], "args": [[2], [1, 10], [2, 5], [], [3, 7], [], [], [2, 1], [], [4, 3], [], [], []], "out": [null, null, null, 10, null, 7, 5, null, 1, null, 7, 3, 3]}, {"ops": ["StockPrice", "update", "update", "maximum", "update", "maximum", "minimum", "update", "maximum"], "args": [[1], [5, 3], [2, 9], [], [6, 1], [], [], [6, 8], []], "out": [null, null, null, 3, null, 1, 1, null, 8]}, {"ops": ["StockPrice", "update", "update", "maximum", "update", "maximum", "minimum"], "args": [[10], [1, 10], [2, 5], [], [1, 3], [], []], "out": [null, null, null, 10, null, 5, 3]}]
+这张卡现在的答案（时间 update O(log n)，current O(1)，maximum、minimum 均摊 O(log n) · 空间 O(n)）：
+```python
+import heapq
+
+class StockPrice:
+
+    def __init__(self, window: int):
+
+        self.window = window
+        self.price_at = {}
+        self.latest = 0
+
+        self.low_heap = []
+        self.high_heap = []
+
+    def update(self, timestamp: int, price: int) -> None:
+        self.price_at[timestamp] = price
+        if timestamp > self.latest:
+            self.latest = timestamp
+        heapq.heappush(self.low_heap, (price, timestamp))
+        heapq.heappush(self.high_heap, (-price, timestamp))
+
+    def current(self) -> int:
+        return self.price_at[self.latest]
+
+    def maximum(self) -> int:
+        while True:
+            top = self.high_heap[0]
+            price = -top[0]
+            timestamp = top[1]
+            if self.price_at[timestamp] == price and timestamp > self.latest - self.window:
+                return price
+
+            heapq.heappop(self.high_heap)
+
+    def minimum(self) -> int:
+        while True:
+            top = self.low_heap[0]
+            price = top[0]
+            timestamp = top[1]
+            if self.price_at[timestamp] == price and timestamp > self.latest - self.window:
+                return price
+
+            heapq.heappop(self.low_heap)
+```
+
+=== 卡 ext-stock-price-fluctuation:v7
+原题：2034. Stock Price Fluctuation （股票价格波动）
+卡：🧭 方向练习 2「随时问第k大的价格」
+原题 只能问最新价、最高价和最低价，用两个堆就够了 → 改成 多一个 `kthLargest`：问现在所有时间点的价格里第 `k` 大的是多少（一样大的各算一个）
+面试官问：如果还要随时回答现在所有价格里第 k 大是多少，两个堆不够用了，怎么办？
+题目：做一个股票价格记录本 `StockPrice`：`update` 记下（或改正）某个时间点的价格，时间点可能乱序送来，`current`、`maximum`、`minimum` 和原来一样。新增 `kthLargest`：给一个名次 `k`，把现在所有时间点的价格从大到小排，交出第 `k` 个（一样大的各算一个）。保证 `k` 不超过现在有价格的时间点个数。
+大白话：做一个股票记录本，多一个操作：问现在所有价格里第 `k` 大。
+要用的写法：设计题：class StockPrice（类名、方法名、参数名和这张卡的答案一样）
+例子（verify_cbest.py 会拿这些检查）：[{"ops": ["StockPrice", "update", "update", "update", "kthLargest", "kthLargest"], "args": [[], [1, 10], [2, 5], [3, 8], [1], [2]], "out": [null, null, null, null, 10, 8]}, {"ops": ["StockPrice", "update", "update", "update", "update", "kthLargest", "maximum", "kthLargest", "kthLargest"], "args": [[], [3, 6], [1, 9], [2, 6], [1, 3], [1], [], [2], [3]], "out": [null, null, null, null, null, 6, 6, 6, 3]}, {"ops": ["StockPrice", "update", "kthLargest"], "args": [[], [4, 7], [1]], "out": [null, null, 7]}]
+这张卡现在的答案（时间 update O(n)，kthLargest O(1)，current O(1)，maximum、minimum 均摊 O(log n) · 空间 O(n)）：
+```python
+import heapq
+import bisect
+
+class StockPrice:
+
+    def __init__(self):
+
+        self.price_at = {}
+        self.latest = 0
+        self.sorted_prices = []
+
+        self.low_heap = []
+        self.high_heap = []
+
+    def update(self, timestamp: int, price: int) -> None:
+        if timestamp in self.price_at:
+            old = self.price_at[timestamp]
+            self.sorted_prices.pop(bisect.bisect_left(self.sorted_prices, old))
+        self.price_at[timestamp] = price
+        bisect.insort(self.sorted_prices, price)
+        if timestamp > self.latest:
+            self.latest = timestamp
+        heapq.heappush(self.low_heap, (price, timestamp))
+        heapq.heappush(self.high_heap, (-price, timestamp))
+
+    def current(self) -> int:
+        return self.price_at[self.latest]
+
+    def kthLargest(self, k: int) -> int:
+        return self.sorted_prices[-k]
+
+    def maximum(self) -> int:
+        while True:
+            top = self.high_heap[0]
+            price = -top[0]
+            timestamp = top[1]
+            if self.price_at[timestamp] == price:
+                return price
+
+            heapq.heappop(self.high_heap)
+
+    def minimum(self) -> int:
+        while True:
+            top = self.low_heap[0]
+            price = top[0]
+            timestamp = top[1]
+            if self.price_at[timestamp] == price:
+                return price
+
+            heapq.heappop(self.low_heap)
+```
+
+=== 卡 ext-first-bad-version:v3
+原题：278. First Bad Version（第一个错误的版本）
+卡：🏢 大厂面试追问 2「两个小组的检查」
+原题 版本坏没坏，要问现成的工具 `isBadVersion` → 改成 有两个小组各给一张检查表 `bad1` 和 `bad2`，只要有一个小组说坏就算坏
+面试官问：如果有两个小组各自检查版本，只要有一个说坏就算坏呢？
+题目：版本 1 到 `n`。两个小组各查了一遍，结果写在两张表 `bad1` 和 `bad2` 里：表里第 v 个（从第 1 个数起）是 True，就说明这个小组认为版本 v 坏了。只要有一个小组说坏，这个版本就算坏。每张表都是前面好、从某个版本起后面全坏，保证至少有一个坏版本。找出第一个坏版本。
+大白话：两个小组各检查一遍，只要有一个说坏就算坏，找第一个坏版本。
+要用的写法：class Solution 里的方法 firstBadVersion(n, bad1, bad2)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"n": 5, "bad1": [false, false, false, true, true], "bad2": [false, false, true, true, true]}, "out": 3}, {"in": {"n": 4, "bad1": [false, true, true, true], "bad2": [false, false, false, true]}, "out": 2}, {"in": {"n": 3, "bad1": [false, false, false], "bad2": [false, false, true]}, "out": 3}, {"in": {"n": 1, "bad1": [true], "bad2": [false]}, "out": 1}]
+这张卡现在的答案（时间 O(log n) · 空间 O(1)）：
+```python
+class Solution:
+    def firstBadVersion(self, n: int, bad1: List[bool], bad2: List[bool]) -> int:
+        left = 1
+        right = n
+        while left < right:
+            middle = (left + right) // 2
+            if bad1[middle - 1] or bad2[middle - 1]:
+                right = middle
+            else:
+                left = middle + 1
+        return left
+```
+
+=== 卡 ext-first-bad-version:v5
+原题：278. First Bad Version（第一个错误的版本）
+卡：🏢 大厂面试追问 3「哪条线最先坏」
+原题 只有一条产品线，找出它第一个坏的版本号 → 改成 有好几条产品线各一张检查表，找出最先坏的那条线和它坏的第一个版本
+面试官问：如果有好几条产品线，要找出最先坏的那条线和版本，能不能少做几次二分？
+题目：一共有 `n` 个版本（版本 1 到 n），好几条产品线都发了这些版本。`bad[p]` 是第 p 条线的检查表：第 v 个（从第 1 个数起）是 True，就说明这条线的版本 v 是坏的。每张表都是前面好、从某个版本起后面全坏，而且每条线至少有一个坏版本。交出 [线的编号, 版本号]：坏得最早的那个版本，以及是哪条线（线的编号从 0 数起，版本一样早时交出编号小的）。
+大白话：好几条产品线，找出最早坏的那个版本和它是哪条线。
+要用的写法：class Solution 里的方法 firstBadVersion(n, bad)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"n": 4, "bad": [[false, false, true, true], [false, true, true, true]]}, "out": [1, 2]}, {"in": {"n": 5, "bad": [[false, false, false, true, true], [false, false, true, true, true], [false, false, true, true, true], [false, true, true, true, true]]}, "out": [3, 2]}, {"in": {"n": 1, "bad": [[true]]}, "out": [0, 1]}, {"in": {"n": 3, "bad": [[false, false, true], [false, false, true], [false, false, true]]}, "out": [0, 3]}, {"in": {"n": 6, "bad": [[false, false, false, false, false, true], [false, false, false, true, true, true], [false, false, true, true, true, true], [true, true, true, true, true, true]]}, "out": [3, 1]}]
+这张卡现在的答案（时间 O(p * log n) · 空间 O(1)）：
+```python
+class Solution:
+    def firstBadVersion(self, n: int, bad: List[List[bool]]) -> List[int]:
+        best = n + 1
+        who = -1
+        for p in range(len(bad)):
+            if best > 1 and bad[p][best - 2]:
+                left = 1
+                right = best - 1
+                while left < right:
+                    middle = (left + right) // 2
+                    if bad[p][middle - 1]:
+                        right = middle
+                    else:
+                        left = middle + 1
+                best = left
+                who = p
+        return [who, best]
+```
+
+=== 卡 ext-first-bad-version:v1
+原题：278. First Bad Version（第一个错误的版本）
+卡：🔀 变式 2「bug 够多才算坏」
+原题 版本坏没坏，要问现成的工具 `isBadVersion` → 改成 每个版本有几个 bug（程序里的错误），bug 数达到 `k` 就算坏版本
+题目：版本 1 到 `n`，`bugs[v - 1]` 是版本 v 有几个 bug（程序里的小错误）。越往后 bug 只会变多、不会变少。一个版本的 bug 数达到 `k`（大于或等于 `k`）就算坏版本。保证至少有一个坏版本，找出第一个坏版本的号码。
+大白话：每个版本有几个 bug，bug 数达到 `k` 就算坏，找第一个坏版本。
+要用的写法：class Solution 里的方法 firstBadVersion(n, bugs, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"n": 6, "bugs": [0, 1, 1, 3, 4, 6], "k": 3}, "out": 4}, {"in": {"n": 3, "bugs": [2, 2, 2], "k": 2}, "out": 1}, {"in": {"n": 5, "bugs": [0, 0, 0, 0, 1], "k": 1}, "out": 5}, {"in": {"n": 4, "bugs": [1, 2, 5, 5], "k": 4}, "out": 3}]
+这张卡现在的答案（时间 O(log n) · 空间 O(1)）：
+```python
+
+
+
+class Solution:
+    def firstBadVersion(self, n: int, bugs: List[int], k: int) -> int:
+        left = 1
+        right = n
+        while left < right:
+            middle = (left + right) // 2
+            if bugs[middle - 1] >= k:
+                right = middle
+            else:
+                left = middle + 1
+        return left
+```
+
+=== 卡 ext-first-bad-version:v4
+原题：278. First Bad Version（第一个错误的版本）
+卡：🔀 变式 3「一共几个坏版本」
+原题 至少有一个坏版本，找出第一个坏的版本号 → 改成 数一数一共有几个坏版本，可能一个坏的也没有
+题目：版本 1 到 `n`。给你一张表 `bad`，表里第 v 个（从第 1 个数起）是 True，就说明版本 v 坏了。前面的版本都是好的，从某个版本开始后面全是坏的，但这次可能一个坏版本都没有。数一数一共有几个坏版本。
+大白话：数一数一共有几个坏版本，可能一个也没有。
+要用的写法：class Solution 里的方法 countBadVersions(n, bad)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"n": 5, "bad": [false, false, false, true, true]}, "out": 2}, {"in": {"n": 3, "bad": [false, false, false]}, "out": 0}, {"in": {"n": 4, "bad": [true, true, true, true]}, "out": 4}, {"in": {"n": 6, "bad": [false, false, true, true, true, true]}, "out": 4}]
+这张卡现在的答案（时间 O(log n) · 空间 O(1)）：
+```python
+class Solution:
+    def countBadVersions(self, n: int, bad: List[bool]) -> int:
+        left = 1
+        right = n + 1
+        while left < right:
+            middle = (left + right) // 2
+            if bad[middle - 1]:
+                right = middle
+            else:
+                left = middle + 1
+        return n - left + 1
+```
+
+=== 卡 ext-plates-between-candles:v2
+原题：2055. Plates Between Candles（蜡烛之间的盘子）
+卡：🏢 大厂面试追问「圆桌上的盘子」
+原题 桌子是一排直的，问题的范围都是从左端到右端 → 改成 桌子是圆的（最后一个挨着第一个），右端比左端小时，这段从左端往后走、绕回开头到右端
+面试官问：如果桌子是圆的，问题的范围可以从最后绕回开头呢？
+题目：`s` 是摆在圆桌上的一圈盘子 * 和蜡烛 |，最后一个挨着第一个。每个问题 [左端, 右端]：从左端顺着往后走到右端（右端比左端小时，要走过最后一个再绕回开头）。数一数这一段里被左右两边蜡烛夹住的盘子有几个，按顺序交出答案。
+大白话：桌子是圆的，一段可以从最后绕回开头，数夹住的盘子。
+要用的写法：class Solution 里的方法 platesBetweenCandlesCircle(s, queries)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"s": "**|*|*", "queries": [[4, 2], [2, 4]]}, "out": [3, 1]}, {"in": {"s": "*|**|***|", "queries": [[8, 1], [4, 1], [0, 8]]}, "out": [1, 4, 5]}, {"in": {"s": "|*|", "queries": [[2, 1], [0, 2], [1, 0]]}, "out": [0, 1, 0]}, {"in": {"s": "**|**", "queries": [[3, 1], [0, 4]]}, "out": [0, 0]}]
+这张卡现在的答案（时间 O(n + q) · 空间 O(n)）：
+```python
+class Solution:
+    def platesBetweenCandlesCircle(self, s: str, queries: List[List[int]]) -> List[int]:
+        size = len(s)
+        s = s + s
+        n = len(s)
+
+        plates = [0] * (n + 1)
+        for i in range(n):
+            plates[i + 1] = plates[i]
+            if s[i] == '*':
+                plates[i + 1] += 1
+
+        left_candle = [-1] * n
+        last = -1
+        for i in range(n):
+            if s[i] == '|':
+                last = i
+            left_candle[i] = last
+
+        right_candle = [n] * n
+        last = n
+        for i in range(n - 1, -1, -1):
+            if s[i] == '|':
+                last = i
+            right_candle[i] = last
+        answer = []
+        for query in queries:
+            if query[1] < query[0]:
+                query = [query[0], query[1] + size]
+            start = right_candle[query[0]]
+            end = left_candle[query[1]]
+            if start < end:
+                answer.append(plates[end] - plates[start])
+            else:
+                answer.append(0)
+        return answer
+```
+
+=== 卡 ext-plates-between-candles:v0
+原题：2055. Plates Between Candles（蜡烛之间的盘子）
+卡：🔀 变式 1「夹住的点心有几块」
+原题 数一数被蜡烛夹住的盘子有几个 → 改成 每个盘子上写着装了几块点心（1 到 9），数一数夹住的点心一共几块
+题目：一排东西 `s`：'|' 是蜡烛，数字 '1' 到 '9' 是盘子，数字是盘子里有几块点心。`queries` 里每个问题 [左端, 右端] 问一段：被这段里左右两边的蜡烛夹住的盘子，一共装了几块点心？按顺序交出每个问题的答案。
+大白话：盘子里装着点心，数一数被夹住的点心一共几块。
+要用的写法：class Solution 里的方法 snacksBetweenCandles(s, queries)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"s": "12|34|567|", "queries": [[2, 5], [5, 9]]}, "out": [7, 18]}, {"in": {"s": "|9|", "queries": [[0, 2], [0, 1], [1, 2]]}, "out": [9, 0, 0]}, {"in": {"s": "5|1|1|5", "queries": [[0, 6], [1, 5], [2, 3]]}, "out": [2, 2, 0]}, {"in": {"s": "99", "queries": [[0, 1]]}, "out": [0]}]
+这张卡现在的答案（时间 O(n + q) · 空间 O(n)）：
+```python
+class Solution:
+    def snacksBetweenCandles(self, s: str, queries: List[List[int]]) -> List[int]:
+        n = len(s)
+
+        plates = [0] * (n + 1)
+        for i in range(n):
+            plates[i + 1] = plates[i]
+            if s[i] != '|':
+                plates[i + 1] += int(s[i])
+
+        left_candle = [-1] * n
+        last = -1
+        for i in range(n):
+            if s[i] == '|':
+                last = i
+            left_candle[i] = last
+
+        right_candle = [n] * n
+        last = n
+        for i in range(n - 1, -1, -1):
+            if s[i] == '|':
+                last = i
+            right_candle[i] = last
+        answer = []
+        for query in queries:
+            start = right_candle[query[0]]
+            end = left_candle[query[1]]
+            if start < end:
+                answer.append(plates[end] - plates[start])
+            else:
+                answer.append(0)
+        return answer
+```
+
+=== 卡 ext-plates-between-candles:v1
+原题：2055. Plates Between Candles（蜡烛之间的盘子）
+卡：🔀 变式 2「没被夹住的盘子」
+原题 数被左右两边蜡烛夹住的盘子 → 改成 数这段里没被夹住的盘子（在最左那支蜡烛左边，或最右那支右边）
+题目：一排东西 `s`：'*' 是盘子，'|' 是蜡烛。`queries` 里每个问题 [左端, 右端] 问一段（含两头）：这段里有几个盘子没被蜡烛夹住？夹住的意思是它的左边和右边在这段里都有蜡烛。按顺序交出每个问题的答案。
+大白话：数一数这一段里没被蜡烛夹住的盘子有几个。
+要用的写法：class Solution 里的方法 platesOutsideCandles(s, queries)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"s": "**|**|***|", "queries": [[0, 4], [3, 9]]}, "out": [4, 2]}, {"in": {"s": "*|*|*", "queries": [[0, 4], [1, 3], [0, 0]]}, "out": [2, 0, 1]}, {"in": {"s": "***", "queries": [[0, 2]]}, "out": [3]}, {"in": {"s": "||", "queries": [[0, 1]]}, "out": [0]}]
+这张卡现在的答案（时间 O(n + q) · 空间 O(n)）：
+```python
+class Solution:
+    def platesOutsideCandles(self, s: str, queries: List[List[int]]) -> List[int]:
+        n = len(s)
+
+        plates = [0] * (n + 1)
+        for i in range(n):
+            plates[i + 1] = plates[i]
+            if s[i] == '*':
+                plates[i + 1] += 1
+
+        left_candle = [-1] * n
+        last = -1
+        for i in range(n):
+            if s[i] == '|':
+                last = i
+            left_candle[i] = last
+
+        right_candle = [n] * n
+        last = n
+        for i in range(n - 1, -1, -1):
+            if s[i] == '|':
+                last = i
+            right_candle[i] = last
+        answer = []
+        for query in queries:
+            start = right_candle[query[0]]
+            end = left_candle[query[1]]
+            total = plates[query[1] + 1] - plates[query[0]]
+            if start < end:
+                answer.append(total - (plates[end] - plates[start]))
+            else:
+                answer.append(total)
+        return answer
+```
+
+=== 卡 ext-plates-between-candles:v7
+原题：2055. Plates Between Candles（蜡烛之间的盘子）
+卡：🧭 方向练习 2「只存蜡烛位置用二分」
+原题 为每个位置存「左边最近的蜡烛」和「右边最近的蜡烛」两个数组 → 改成 不存这两个数组，只存蜡烛的位置，用二分（`bisect`）去找左右最近的蜡烛
+面试官问：如果内存很紧，不能开两个和桌子一样长的数组，只存蜡烛的位置，还能快速回答每个问题吗？
+题目：给你一排盘子「*」和蜡烛「|」组成的字符串 `s`，还有很多个问题 `queries`，每个问题是 [左端, 右端]（从 0 数起，两头都算）：这一段里被左右两边蜡烛夹住的盘子有几个？为了省空间，不许开和 `s` 一样长的数组，只许存蜡烛的位置。每个问题交出一个数，按顺序放进列表。
+大白话：只存蜡烛的位置，回答每段里被蜡烛夹住的盘子有几个。
+要用的写法：class Solution 里的方法 platesBetweenCandles(s, queries)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"s": "**|**|***|", "queries": [[2, 5], [5, 9]]}, "out": [2, 3]}, {"in": {"s": "|**|*|", "queries": [[0, 5], [1, 4], [1, 2]]}, "out": [3, 0, 0]}, {"in": {"s": "***", "queries": [[0, 2]]}, "out": [0]}, {"in": {"s": "|*|", "queries": [[0, 2], [1, 1]]}, "out": [1, 0]}, {"in": {"s": "*|**|***|*", "queries": [[0, 9], [3, 8], [2, 5]]}, "out": [5, 3, 0]}]
+这张卡现在的答案（时间 O(n + q * log n) · 空间 O(n)）：
+```python
+class Solution:
+    def platesBetweenCandles(self, s: str, queries: List[List[int]]) -> List[int]:
+        n = len(s)
+
+        candles = []
+        for i in range(n):
+            if s[i] == '|':
+                candles.append(i)
+
+        answer = []
+        for query in queries:
+            start = bisect.bisect_left(candles, query[0])
+            end = bisect.bisect_right(candles, query[1]) - 1
+            if start < end:
+                answer.append(candles[end] - candles[start] - (end - start))
+            else:
+                answer.append(0)
+        return answer
+```
+
+=== 卡 ext-find-target-indices-after-sorting-array:v2
+原题：2089. Find Target Indices After Sorting Array（找出数组排序后的目标下标）
+卡：🏢 大厂面试追问「数一个个送来」
+原题 数一次全给你，交出排好以后 `target` 的位置 → 改成 数一个一个送来，每来一个都要交出：把已经来的数排好，`target` 站在哪些位置
+面试官问：如果数字是一个一个送来的，每来一个都要马上说出 target 现在排在哪些位置呢？
+题目：数一个一个送来，顺序就是 `nums` 里的顺序；再给你 `target`。每来一个数，都要回答：把已经来的这些数从小到大排好，等于 `target` 的数站在哪些位置（从 0 数，从小到大写）？把每次的答案按顺序交出来。
+大白话：数字一个一个送来，每来一个，就说出 target 现在排在哪些位置。
+要用的写法：class Solution 里的方法 targetIndicesStream(nums, target)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [2, 1, 2], "target": 2}, "out": [[0], [1], [1, 2]]}, {"in": {"nums": [5, 3, 1, 3], "target": 3}, "out": [[], [0], [1], [1, 2]]}, {"in": {"nums": [4, 4], "target": 4}, "out": [[0], [0, 1]]}, {"in": {"nums": [1, 2, 9], "target": 7}, "out": [[], [], []]}]
+这张卡现在的答案（时间 O(n^2) · 空间 O(1)）：
+```python
+class Solution:
+    def targetIndicesStream(self, nums: List[int], target: int) -> List[List[int]]:
+        smaller = 0
+        same = 0
+        result = []
+        for num in nums:
+            if num < target:
+                smaller += 1
+            elif num == target:
+                same += 1
+            answer = []
+            for i in range(smaller, smaller + same):
+                answer.append(i)
+            result.append(answer)
+        return result
+```
+
+=== 卡 ext-find-target-indices-after-sorting-array:v0
+原题：2089. Find Target Indices After Sorting Array（找出数组排序后的目标下标）
+卡：🔀 变式 1「从大到小排好找位置」
+原题 把 `nums` 从小到大排好 → 改成 把 `nums` 从大到小排好，再看 `target` 在哪些位置
+题目：给你一串数 `nums` 和一个数 `target`。把 `nums` 从大到小排好以后，等于 `target` 的数都在哪些位置（从 0 数）？把这些位置从小到大交出来，一个都没有就交出空列表。
+大白话：从大到小排好队，等于 target 的数站在哪些位置。
+要用的写法：class Solution 里的方法 targetIndices(nums, target)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [1, 2, 5, 2, 3], "target": 2}, "out": [2, 3]}, {"in": {"nums": [1, 2, 5, 2, 3], "target": 5}, "out": [0]}, {"in": {"nums": [4, 4, 4], "target": 4}, "out": [0, 1, 2]}, {"in": {"nums": [1, 2, 3], "target": 9}, "out": []}, {"in": {"nums": [3, 1, 3, 7], "target": 1}, "out": [3]}]
+这张卡现在的答案（时间 O(n) · 空间 O(1)）：
+```python
+class Solution:
+    def targetIndices(self, nums: List[int], target: int) -> List[int]:
+        bigger = 0
+        same = 0
+        for num in nums:
+            if num > target:
+                bigger += 1
+            elif num == target:
+                same += 1
+        answer = []
+        for i in range(bigger, bigger + same):
+            answer.append(i)
+        return answer
+```
+
+=== 卡 ext-find-target-indices-after-sorting-array:v4
+原题：2089. Find Target Indices After Sorting Array（找出数组排序后的目标下标）
+卡：🔀 变式 3「按离 0 远近排队」
+原题 把数按大小从小到大排队 → 改成 把数按「离 0 的远近」排队，离 0 一样远的（比如 -3 和 3）并排
+题目：给你一串整数 `nums`（可能有负数）。大家按「离 0 的远近」排队：离 0 近的站前面，一样远的（比如 -3 和 3）算并排。再给你 `target`，交出所有和 `target` 离 0 一样远的数，排好队以后站的位置（位置从 0 开始，从小到大交出）。一个也没有就交出空列表。
+大白话：按离 0 的远近排队，看和 target 离 0 一样远的数站哪。
+要用的写法：class Solution 里的方法 sameDistanceIndices(nums, target)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [-4, 1, 4, -1, 3], "target": 4}, "out": [3, 4]}, {"in": {"nums": [3, -1, 2, -3], "target": -3}, "out": [2, 3]}, {"in": {"nums": [5, -2, 0], "target": 2}, "out": [1]}, {"in": {"nums": [1, 2, 3], "target": 7}, "out": []}]
+这张卡现在的答案（时间 O(n) · 空间 O(1)）：
+```python
+class Solution:
+    def sameDistanceIndices(self, nums: List[int], target: int) -> List[int]:
+        smaller = 0
+        same = 0
+        for num in nums:
+            if abs(num) < abs(target):
+                smaller += 1
+            elif abs(num) == abs(target):
+                same += 1
+        answer = []
+        for i in range(smaller, smaller + same):
+            answer.append(i)
+        return answer
+```
+
+=== 卡 ext-find-target-indices-after-sorting-array:v6
+原题：2089. Find Target Indices After Sorting Array（找出数组排序后的目标下标）
+卡：🧭 方向练习 1「数很大又问很多个」
+原题 只有一个 `target`，每次都从头扫一遍数一数 → 改成 数大到 10 的 9 次方、数组很长，不开计数数组；`nums` 不变，要回答很多个 `targets`
+面试官问：数大到 10 的 9 次方，数组很长，还要对同一个数组问很多个目标，怎么比每次扫一遍更快？
+题目：给你一串数 `nums`（数可以大到 10 的 9 次方，数组也可以很长，不要开计数数组）和很多个目标 `targets`。把 `nums` 从小到大排好，对每个目标，交出它在排好的数组里站的所有位置（从 0 数起，从小到大），没有就交出空列表。交出一个列表，按顺序放每个目标的位置列表。
+大白话：很多个目标，每个说出它在排好的数组里站的所有位置。
+要用的写法：class Solution 里的方法 targetIndices(nums, targets)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [1, 2, 5, 2, 3], "targets": [2, 5, 4]}, "out": [[1, 2], [4], []]}, {"in": {"nums": [1000000000, 7, 1000000000, 7, 7], "targets": [7, 1000000000]}, "out": [[0, 1, 2], [3, 4]]}, {"in": {"nums": [5], "targets": [5, 6]}, "out": [[0], []]}, {"in": {"nums": [4, 4, 4, 4], "targets": [4, 3, 9]}, "out": [[0, 1, 2, 3], [], []]}]
+这张卡现在的答案（时间 O(n log n + n * m) · 空间 O(n)）：
+```python
+class Solution:
+    def targetIndices(self, nums: List[int], targets: List[int]) -> List[List[int]]:
+        nums = sorted(nums)
+        result = []
+        for target in targets:
+            smaller = bisect.bisect_left(nums, target)
+            same = bisect.bisect_right(nums, target) - smaller
+            answer = []
+            for i in range(smaller, smaller + same):
+                answer.append(i)
+            result.append(answer)
+        return result
+```
+
+=== 卡 ext-find-target-indices-after-sorting-array:v7
+原题：2089. Find Target Indices After Sorting Array（找出数组排序后的目标下标）
+卡：🧭 方向练习 2「每个数排好后站哪」
+原题 只关心一个 `target` 排好以后站在哪 → 改成 不看 `target`，`nums` 里每个数都要交出排好以后站的位置；一样大的按原来的先后顺序站
+面试官问：如果不是只看一个目标，而是要交出每个数排好以后站的位置（一样大的按原来的先后站），怎么做？
+题目：给你一串数 `nums`。把它们从小到大排好；一样大的数，原来在前面的就排在前面。对 `nums` 里的每个数，交出它排好以后站的位置（从 0 数起）。交出一个列表，第 i 个是第 i 个数的位置，所以每个位置恰好用一次。
+大白话：每个数排好以后站在哪个位置。
+要用的写法：class Solution 里的方法 sortedPositions(nums)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [3, 1, 3, 2]}, "out": [2, 0, 3, 1]}, {"in": {"nums": [5, 5, 5]}, "out": [0, 1, 2]}, {"in": {"nums": [4, 2, 9, 2, 4, 1]}, "out": [3, 1, 5, 2, 4, 0]}, {"in": {"nums": [7]}, "out": [0]}, {"in": {"nums": [-1, -1, -5, 0]}, "out": [1, 2, 0, 3]}]
+这张卡现在的答案（时间 O(n log n) · 空间 O(n)）：
+```python
+class Solution:
+    def sortedPositions(self, nums: List[int]) -> List[int]:
+        smaller = 0
+        count = {}
+        for num in nums:
+            count[num] = count.get(num, 0) + 1
+        start = {}
+        for num in sorted(count):
+            start[num] = smaller
+            smaller += count[num]
+        answer = []
+        for num in nums:
+            answer.append(start[num])
+            start[num] += 1
+        return answer
+```
+
+=== 卡 ext-minimum-operations-to-exceed-threshold-value-i:v5
+原题：3065. Minimum Operations to Exceed Threshold Value I（超过阈值的最少操作数 I）
+卡：🏢 大厂面试追问 3「合并最小的两个数」
+原题 每次只能删掉最小的那个数，数要删几次 → 改成 每次拿出最小的两个数，合成一个新数放回去，要合成几次才能都不小于 `k`
+面试官问：如果操作改成每次把最小的两个数合成一个新数放回去，要几次才能让所有数都不小于 k？
+题目：给你一排正整数 `nums` 和门槛 `k`。每次操作：拿出最小的两个数 x 和 y（x 不大于 y），换成一个新数 x×2+y 放回去。最少操作几次，才能让数组里每个数都不小于 `k`？保证一定能做到。
+大白话：每次把最小的两个数合成一个新数，最少合几次才能都不小于 k。
+要用的写法：class Solution 里的方法 minOperations(nums, k)（方法名和参数名要和这张卡的答案一模一样）
+例子（verify_cbest.py 会拿这些检查）：[{"in": {"nums": [1, 1, 2, 4, 9], "k": 10}, "out": 4}, {"in": {"nums": [2, 11, 10, 1, 3], "k": 10}, "out": 2}, {"in": {"nums": [5, 6], "k": 3}, "out": 0}, {"in": {"nums": [1, 2], "k": 2}, "out": 1}, {"in": {"nums": [1, 1, 1, 1], "k": 5}, "out": 3}]
+这张卡现在的答案（时间 O(n log n) · 空间 O(n)）：
+```python
+import heapq
+
+class Solution:
+    def minOperations(self, nums: List[int], k: int) -> int:
+        heap = list(nums)
+        heapq.heapify(heap)
+        count = 0
+        while heap[0] < k:
+            first = heapq.heappop(heap)
+            second = heapq.heappop(heap)
+            heapq.heappush(heap, first * 2 + second)
+            count += 1
+        return count
+```
+

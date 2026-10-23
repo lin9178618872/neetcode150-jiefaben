@@ -211,6 +211,151 @@
     "人可以一件活都不拿，所以工人编号往后换就够了，不用管前面的人有没有装满"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 7)\n    return {'nums': [rng.randint(1, 9) for _ in range(n)], 'speeds': [rng.randint(1, 4) for _ in range(rng.randint(1, 3))]}"
+  },
+  "v5": {
+   "name": "状态压缩记忆化数分法",
+   "one": "每组总从最小没用的数开头、组里下标一路变大，每种分法只数一遍，再记忆化",
+   "idea": "分法被数很多遍，是因为组的先后、组里数的先后不同。办法是定死顺序：每开新的一组，必须先选「还没用的数里下标最小的」，这一组后面的数下标只能越选越大，这样每种分法只会走一遍。再用一个二进制数 used（第 i 位是 1 就是用掉了第 i 个数）当状态，算过的状态直接拿答案（记忆化）。例子 [1,1,2,2]，k=2，每组和 3：下标 0 的 1 配下标 2 的 2，或配下标 3 的 2，一共 2 种。",
+   "same": false,
+   "why_best": "这张卡现在的答案思路对，但把 used 列表变成元组当钥匙，每个状态多花 O(n)，时间 O(n^3 * 2^n)，空间 O(n^2 * 2^n)。这里用一个整数 used 当钥匙，时间降到 O(n^2 * 2^n)，空间降到 O(n * 2^n)，写法也更短。",
+   "steps": [
+    "算总和 total，除不尽 k 或最大的数超过每组应有的和 target，就交出 0",
+    "用整数 used 记哪些数已经用掉，count(used, begin, current_sum) 数还有几种装法",
+    "所有数都用完，就是找到一种分法，交出 1",
+    "从 begin 往后试每个没用的数，加上去不能超过 target",
+    "装满 target 就开新的一组（begin 回到 0），否则继续这一组，begin 变成 i + 1",
+    "开新的一组时只试最小的没用的数，试完一个就停，不会重复数",
+    "用 cache 记住算过的状态，交出 count(0, 0, 0)"
+   ],
+   "code": "from functools import cache\n\nclass Solution:\n    def countKSubsetPartitions(self, nums: List[int], k: int) -> int:\n        total = sum(nums)\n        if total % k != 0:\n            return 0\n        target = total // k\n        if max(nums) > target:\n            return 0\n        n = len(nums)\n        all_used = (1 << n) - 1\n\n        @cache\n        def count(used, begin, current_sum):\n            if used == all_used:\n                return 1\n            ways = 0\n            for i in range(begin, n):\n                if (used >> i) & 1 or current_sum + nums[i] > target:\n                    continue\n                new_sum = current_sum + nums[i]\n                if new_sum == target:\n                    ways += count(used | (1 << i), 0, 0)\n                else:\n                    ways += count(used | (1 << i), i + 1, new_sum)\n                if current_sum == 0:\n                    break\n            return ways\n\n        return count(0, 0, 0)",
+   "lines": {
+    "1": "从 functools 拿来 cache：给函数记住「算过的输入 → 答案」，同样的输入不再重算",
+    "3": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "4": "定义方法 countKSubsetPartitions：nums 是一排正整数，k 是组数，交出分法的种数",
+    "5": "total 是所有数的总和",
+    "6": "总和除不尽 k，每组不可能一样多",
+    "7": "交出 0 种",
+    "8": "每组应该正好加到 target；// 是整除",
+    "9": "最大的数比 target 还大，放哪组都超过",
+    "10": "交出 0 种",
+    "11": "n 是数的个数",
+    "12": "all_used 是二进制全 1：(1 << n) 是 2 的 n 次方，减 1 后每一位都是 1，表示全部用完",
+    "14": "@cache 装饰器：下面这个函数算过的结果会自动记住",
+    "15": "count 数「用掉 used 这些数、当前这组已装 current_sum、这组只能选下标 begin 以后的数」时还有几种装法",
+    "16": "所有数都用完了，说明每组都正好装满，这是一种分法",
+    "17": "交出 1",
+    "18": "ways 累加后面各种选法的种数",
+    "19": "i 从 begin 往后试每个数",
+    "20": "(used >> i) & 1 是 1 说明第 i 个数已经用过；再加上它会超过 target 也不行",
+    "21": "跳过这个数，看下一个",
+    "22": "new_sum 是放进第 i 个数以后这一组的和",
+    "23": "这一组正好装满 target",
+    "24": "开新的一组：used | (1 << i) 把第 i 位变成 1，begin 和当前和都回到 0",
+    "25": "else：这一组还没装满",
+    "26": "继续这一组：下标只能往后选，begin 变成 i + 1",
+    "27": "当前和是 0，说明这是新的一组的开头，开头必须是最小的没用的数",
+    "28": "试完这一个开头就停，不然同一种分法会因为组的先后被数很多遍",
+    "29": "交出这个状态下的种数",
+    "31": "从什么都没用、新的一组开始算，交出答案"
+   },
+   "t": "O(n^2 * 2^n)",
+   "s": "O(n * 2^n)",
+   "def": "n 是 nums 的长度",
+   "why": "状态是 (used, begin)，最多 n * 2^n 个，每个状态最多试 n 个数；缓存里记这么多状态",
+   "traps": [
+    "每开新的一组只能试最小的没用的数，漏掉 break 同一种分法会被数很多遍",
+    "组里的数下标只能往后选（begin 变成 i + 1），回头选会把同一组的不同顺序数成不同分法",
+    "数按位置算，两个相同的数换一换算两种，不能把相同的数合并",
+    "装满一组后 begin 和当前和都要回到 0"
+   ],
+   "gen": "def gen(rng):\n    if rng.random() < 0.6:\n        k = rng.randint(1, 3)\n        target = rng.randint(2, 7)\n        nums = []\n        for _ in range(k):\n            left = target\n            for _ in range(2):\n                part = rng.randint(1, left)\n                nums.append(part)\n                left -= part\n                if left == 0:\n                    break\n            if left > 0:\n                nums.append(left)\n        rng.shuffle(nums)\n    else:\n        nums = [rng.randint(1, 4) for _ in range(rng.randint(1, 8))]\n        k = rng.randint(1, 4)\n    return {'nums': nums, 'k': k}"
+  },
+  "v4": {
+   "name": "状态压缩 DP",
+   "one": "用二进制数记用了哪些数，filled 记当前这组装了多少，看能不能全部用完",
+   "idea": "像装箱：每组要装满 target。先看总和能不能被 target 整除。用一个二进制数 mask 表示「哪些数已经用掉」，再用 filled[mask] 记「用掉这些数后，手上这一组装了多少」（-1 表示做不到）。一个一个往里加，装不下就不行，装满了用 % target 变回 0，开新的一组。全部用完时 filled 是 0，说明每组都正好装满。例子 [3,3,3]，target 3：一个一个放，每放一个就装满，最后回到 0，成功。",
+   "same": false,
+   "why_best": "这张卡现在的答案用带记忆的回溯，用元组当钥匙，时间 O(n^2 * 2^n)，空间 O(n * 2^n)。这里用一个整数 mask 当下标，一张一维表 filled，时间降到 O(n * 2^n)，空间降到 O(2^n)，也不用递归。",
+   "steps": [
+    "总和不能被 target 整除，就交出 False",
+    "建表 filled，filled[0] = 0，其余 -1 表示还没到过",
+    "按 mask 从小到大走，到过的 mask 才往下算，逐个试还没用的数 i",
+    "手上这组加上 nums[i] 不超过 target 才能放",
+    "放进去后用 % target 记新的装载量，装满就变回 0",
+    "全部数用完时 filled 是 0，就交出 True，否则 False"
+   ],
+   "code": "class Solution:\n    def canPartitionIntoSum(self, nums: List[int], target: int) -> bool:\n        total = sum(nums)\n        if total % target != 0:\n            return False\n        n = len(nums)\n        filled = [-1] * (1 << n)\n        filled[0] = 0\n        for mask in range(1 << n):\n            if filled[mask] == -1:\n                continue\n            for i in range(n):\n                if mask & (1 << i):\n                    continue\n                if filled[mask] + nums[i] > target:\n                    continue\n                filled[mask | (1 << i)] = (filled[mask] + nums[i]) % target\n        return filled[(1 << n) - 1] == 0",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 canPartitionIntoSum：nums 是一排正整数，target 是每组要加到的数，交出能不能分",
+    "3": "total 是所有数的总和",
+    "4": "总和除不尽 target，一定分不成整数组",
+    "5": "直接交出 False",
+    "6": "n 是数的个数",
+    "7": "filled 有 2^n 格（1 << n 就是 2 的 n 次方），每个二进制数 mask 一格；-1 表示这种用法做不到",
+    "8": "一个数都没用时，手上这一组装了 0",
+    "9": "把 0 到 2^n - 1 每个 mask 都走一遍，mask 的第 i 位是 1 就表示第 i 个数已经用掉",
+    "10": "这种用法做不到，就不能从它往下走",
+    "11": "continue 看下一个 mask",
+    "12": "试着把第 i 个数放进去",
+    "13": "mask & (1 << i) 不是 0，说明第 i 个数已经用过",
+    "14": "continue 看下一个数",
+    "15": "手上这一组再加 nums[i] 会超过 target，不能放",
+    "16": "continue 看下一个数",
+    "17": "放进去：mask | (1 << i) 把第 i 位变成 1；装满 target 时 % target 变回 0，开新的一组",
+    "18": "全部数都用完（二进制全是 1）时 filled 是 0，说明每一组都正好装满"
+   },
+   "t": "O(n * 2^n)",
+   "s": "O(2^n)",
+   "def": "n 是 nums 的长度",
+   "why": "一共 2^n 个 mask，每个 mask 最多试 n 个数；filled 表有 2^n 格",
+   "traps": [
+    "装满一组要用 % target 变回 0，不然下一组的装载量会算错",
+    "总和除不尽 target 要先交出 False",
+    "mask & (1 << i) 不为 0 说明用过了，漏掉这个判断同一个数会用两次",
+    "最后看 filled[全 1] == 0，不是看它不等于 -1"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    nums = [rng.randint(1, 6) for _ in range(n)]\n    total = sum(nums)\n    if rng.random() < 0.6:\n        target = rng.choice([x for x in range(1, total + 1) if total % x == 0])\n    else:\n        target = rng.randint(1, 12)\n    return {'nums': nums, 'target': target}"
+  },
+  "v7": {
+   "name": "背包 DP（可凑出的和）",
+   "one": "一组的和 s 落在某个区间就行，用布尔表记哪些和能凑出来",
+   "idea": "只分两组，设一组的和是 s，另一组就是 total - s，差是 total - 2s。要差不超过 d，s 就得在 low 到 high 之间。所以只要问：能不能挑出一些数，和落进这个区间。用一张布尔表 reachable：reachable[s] 是 True 就表示能凑出和 s。每来一个数 num，从大到小把 reachable[s - num] 为 True 的位置 s 也点亮（从大到小，同一个数才不会用两次）。例子 [3,3,2,2,2]，d=0：总和 12，区间是 6 到 6，3 加 3 凑出 6，成功。",
+   "same": false,
+   "why_best": "这张卡现在的答案用带记忆的递归，记 (位置, 当前和) 最多 n * S 个状态，空间 O(n * S)，数字几百个时递归也深。这里用一维布尔表，时间还是 O(n * S)，空间降到 O(S)，没有递归。用大整数位运算的写法更快，但新手难懂，面试一般不要求。",
+   "steps": [
+    "算总和 total，一组的和 s 要满足 low 不超过 s 不超过 high",
+    "reachable[s] 记能不能凑出和 s，先只有 reachable[0] 是 True（一个数都不挑）",
+    "每来一个数 num，从大到小看每个和 amount",
+    "如果 reachable[amount - num] 是 True，说明加上 num 就能凑出 amount，把它点亮",
+    "全部数处理完，看 low 到 high 之间有没有被点亮的和，有就交出 True"
+   ],
+   "code": "class Solution:\n    def canSplitTwoGroups(self, nums: List[int], d: int) -> bool:\n        total = sum(nums)\n        low = max(0, (total - d + 1) // 2)\n        high = min(total, (total + d) // 2)\n        reachable = [False] * (high + 1)\n        reachable[0] = True\n        for num in nums:\n            for amount in range(high, num - 1, -1):\n                if reachable[amount - num]:\n                    reachable[amount] = True\n        return any(reachable[low:high + 1])",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 canSplitTwoGroups：nums 是一排正整数，d 是允许的差，交出能不能分成两组",
+    "3": "total 是所有数的总和",
+    "4": "low 是一组的和最少要多少：两组差不超过 d，所以 s 至少是 (total - d) / 2 向上取整；// 是整除，不小于 0",
+    "5": "high 是一组的和最多要多少：s 至多是 (total + d) // 2，不超过 total",
+    "6": "reachable 有 high + 1 格，第 s 格表示能不能凑出和 s",
+    "7": "一个数都不挑，和是 0，所以 reachable[0] 是 True",
+    "8": "依次处理每个数 num",
+    "9": "amount 从 high 倒着走到 num；倒着走，同一个数才不会被用两次",
+    "10": "reachable[amount - num] 是 True，说明加上 num 能凑出 amount",
+    "11": "把 reachable[amount] 点亮",
+    "12": "reachable[low:high + 1] 是 low 到 high 这一段（切片）；any 只要有一个 True 就交出 True"
+   },
+   "t": "O(n * S)",
+   "s": "O(S)",
+   "def": "n 是 nums 的长度，S 是 nums 的总和",
+   "why": "每个数把长度不超过 S + 1 的表扫一遍，共 n 遍；只用一张最多 S + 1 格的布尔表",
+   "traps": [
+    "amount 要从大到小走，从小到大同一个数会被用很多次",
+    "low 要向上取整：(total - d + 1) // 2；写成 (total - d) // 2 会放进不合格的和",
+    "一组可以是空的，reachable[0] 要先点亮",
+    "要看的是 low 到 high 这一段，不是只看 reachable[high]"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 14)\n    return {'nums': [rng.randint(1, 9) for _ in range(n)], 'd': rng.randint(0, 6)}"
   }
  }
 }

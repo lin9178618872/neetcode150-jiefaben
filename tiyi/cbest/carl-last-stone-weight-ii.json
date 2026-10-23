@@ -123,6 +123,244 @@
     "最后除以 6，不是除以 3 或 2：三堆的先后排列有 3 × 2 × 1 = 6 种"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(3, 8)\n    stones = [rng.randint(1, 5) for _ in range(n)]\n    if sum(stones) % 3 and rng.random() < 0.8:\n        stones[-1] += (3 - sum(stones) % 3) % 3\n    return {'stones': stones}"
+  },
+  "v3": {
+   "name": "背包判断能不能凑出",
+   "one": "重的一堆正好是（总重 + diff）的一半，问能不能凑出这个重量",
+   "idea": "两堆的和是总重 total，差是 diff，所以重的那一堆正好是 (total + diff) 的一半，叫它 target。问题就变成：能不能从石头里挑几块，重量正好是 target？这是背包（每块石头选或不选）：reachable[w] 记「能不能凑出重量 w」。例子 stones = [1, 2, 5]、diff = 4：总重 8，target = 6，挑 1 和 5 正好 6，所以是 True。",
+   "same": true,
+   "why_best": "暴力把每块石头分进左堆或右堆，是 O(2^n)。这里转成「凑出 target」的背包，是 O(n * target)。这张卡现在的答案已经是这个做法，只是用的是最大重量表，这里改成更直白的「能不能凑出」；用位运算整体移动的更快写法，面试一般不要求。",
+   "steps": [
+    "total 是总重；diff 比 total 大，或 total + diff 是奇数，直接交出 False",
+    "重的一堆是 target = (total + diff) // 2，问能不能挑出正好 target 的石头",
+    "reachable[w] 记能不能凑出重量 w，开始只有 0 能凑出",
+    "每块石头，w 从 target 倒着走到 stone；reachable[w - stone] 为真，reachable[w] 就为真",
+    "交出 reachable[target]"
+   ],
+   "code": "class Solution:\n    def canSplitWithDiff(self, stones: List[int], diff: int) -> bool:\n        total = sum(stones)\n        if diff > total or (total + diff) % 2 == 1:\n            return False\n        target = (total + diff) // 2\n        reachable = [False] * (target + 1)\n        reachable[0] = True\n        for stone in stones:\n            for weight in range(target, stone - 1, -1):\n                if reachable[weight - stone]:\n                    reachable[weight] = True\n        return reachable[target]",
+   "t": "O(n * target)",
+   "s": "O(target)",
+   "why": "每块石头把长度 target + 1 的表走一遍；表只有 target + 1 格",
+   "traps": [
+    "total + diff 是奇数时分不出来，要先判断，不然整除会取错",
+    "weight 要从大到小，从小到大同一块石头会被用好多次",
+    "diff 比总重还大时 target 会超出总重，要先交出 False"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    stones = [rng.randint(1, 10) for _ in range(n)]\n    total = sum(stones)\n    if rng.random() < 0.6:\n        diff = abs(sum(s if rng.random() < 0.5 else -s for s in stones))\n    else:\n        diff = rng.randint(0, total + 2)\n    return {'stones': stones, 'diff': diff}",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 canSplitWithDiff：分两堆，问重量差能不能正好是 diff",
+    "3": "total 是所有石头的总重（sum 把列表里的数加起来）",
+    "4": "diff 比总重还大，或者 total + diff 是奇数（不能整除 2），肯定分不出",
+    "5": "这两种情况直接交出 False",
+    "6": "重的一堆 + 轻的一堆 = total，重的 - 轻的 = diff，所以重的一堆是 (total + diff) // 2",
+    "7": "reachable[w]：能不能挑出重量正好是 w 的石头，开 target + 1 格",
+    "8": "什么石头都不挑，重量是 0，所以 0 能凑出",
+    "9": "石头一块一块来",
+    "10": "weight 从 target 倒着走到 stone；倒着走，这块石头才只会被挑一次",
+    "11": "挑了这块，前面要能凑出 weight - stone",
+    "12": "能凑出，那 weight 也就能凑出",
+    "13": "交出能不能凑出 target"
+   },
+   "def": "n 是 stones 的长度，target 是（总重 + diff）的一半"
+  },
+  "v5": {
+   "name": "二维背包加从前往后挑",
+   "one": "先用表记「后面的石头能不能凑出某重量」，再从前往后挑下标",
+   "idea": "先找出轻堆最重能到多少（不超过总重一半）。要下标列表最小，就从第一块石头开始问：挑这块，后面的石头还凑得出剩下的重量吗？凑得出就挑它。为了随时能回答，先用一张表 can[i][w] 记「从第 i 块往后，能不能凑出重量 w」。例子 [4, 3, 3, 2]：总重 12，轻堆最多 6，挑 0 号（4）后还剩 2，后面有 2，所以是 [0, 3]。",
+   "same": true,
+   "why_best": "暴力试每块石头选或不选，是 O(2^n)。这里背包表是 O(n * S)，再从前往后一次挑出下标。要说出具体哪几块，就得留住每一块之后的状态，一排表不够，所以空间也是 O(n * S)，和这张卡现在的答案一样，是面试常用的做法。",
+   "steps": [
+    "target 是总重的一半，can[i][w] 记「从第 i 块往后挑，能不能凑出 w」",
+    "表从后往前填：第 i 块可以不挑，或者挑了再看后面能不能凑出 w - stone",
+    "找轻堆的重量：从 target 往小找，第一个 can[0][rest] 为真的就是",
+    "从前往后看每块：它不超过 rest，且后面能凑出 rest - stone，就挑它",
+    "挑了就把 rest 减去它的重量，最后交出下标列表"
+   ],
+   "code": "class Solution:\n    def lightPile(self, stones: List[int]) -> List[int]:\n        count = len(stones)\n        target = sum(stones) // 2\n        can = [[False] * (target + 1) for _ in range(count + 1)]\n        can[count][0] = True\n        for i in range(count - 1, -1, -1):\n            stone = stones[i]\n            for weight in range(target + 1):\n                can[i][weight] = can[i + 1][weight] or (weight >= stone and can[i + 1][weight - stone])\n        rest = target\n        while not can[0][rest]:\n            rest -= 1\n        pile = []\n        for i, stone in enumerate(stones):\n            if stone <= rest and can[i + 1][rest - stone]:\n                pile.append(i)\n                rest -= stone\n        return pile",
+   "t": "O(n * S)",
+   "s": "O(n * S)",
+   "why": "表有 n + 1 行、约 S / 2 列，每格算一下；挑下标只从前到后走一遍",
+   "traps": [
+    "要从前往后挑：第一个下标尽量小，所以能挑就挑；从后往前挑会得到别的分法",
+    "can[count][0] 要设成 True，没有石头时凑出 0 是可以的",
+    "判断「后面能凑出」要看 can[i + 1]，不是 can[i]，不然这块石头会被算两次"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    return {'stones': [rng.randint(1, 9) for _ in range(n)]}",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 lightPile：交出轻堆里石头的下标，要列表最小的那种",
+    "3": "count 是石头的块数",
+    "4": "轻堆不超过总重的一半，target 是总重 // 2（整除）",
+    "5": "can[i][w]：只用第 i 块和它后面的石头，能不能凑出 w；多一行放「一块都没有」",
+    "6": "没有石头可用时，只能凑出 0",
+    "7": "i 从最后一块倒着走到第 0 块，后面的行先填好",
+    "8": "stone 是第 i 块的重量",
+    "9": "weight 是要凑的重量，从 0 到 target",
+    "10": "不挑第 i 块，就看后面能不能凑出 weight；挑它，就看后面能不能凑出 weight - stone；有一个行就行",
+    "11": "rest 是轻堆要凑到的重量，先试 target",
+    "12": "凑不出就继续往小试，直到找到最重的能凑出的重量（0 一定能）",
+    "13": "重量减 1，再试一次",
+    "14": "pile 装挑中的下标",
+    "15": "enumerate 同时给出下标 i 和重量 stone，从前往后看",
+    "16": "这块不超过 rest，且后面的石头能凑出剩下的重量，就挑它（下标小的先挑，列表才最小）",
+    "17": "把下标记进 pile",
+    "18": "剩下要凑的重量变小",
+    "19": "交出下标列表"
+   },
+   "def": "n 是 stones 的长度，S 是全部石头重量的和"
+  },
+  "v0": {
+   "name": "背包凑近一半",
+   "one": "让轻的一份尽量接近总重的一半，重的那份就是总重减去它",
+   "idea": "两个小朋友分石头，要让重的那份最轻，就是让轻的那份尽量重、又不超过总重的一半。轻的那份最多能凑出多重，用背包（每块石头选或不选）：best[w] 记「不超过 w 最多能凑出多重」。例子 [2, 7, 4, 1, 8, 1]：总重 23，一半是 11，最多凑出 11，重的那份是 23 - 11 = 12。",
+   "same": true,
+   "why_best": "暴力把每块石头分给谁都试一遍，是 O(2^n)。背包每块石头只更新一遍表，是 O(n * S)，S 是总重。这张卡现在的答案已经是这个标准做法；用位运算整体移动的更快写法，面试一般不要求。",
+   "steps": [
+    "total 是总重，half 是它的一半，轻的那份不会超过 half",
+    "best[w] 记「不超过 w 最多能凑出多重」，开始全是 0",
+    "每块石头 stone，w 从 half 倒着走到 stone，取「不挑」和「挑它」里大的",
+    "轻的那份最重是 best[half]，重的那份就是 total - best[half]"
+   ],
+   "code": "class Solution:\n    def heavierPile(self, stones: List[int]) -> int:\n        total = sum(stones)\n        half = total // 2\n        best = [0] * (half + 1)\n        for stone in stones:\n            for weight in range(half, stone - 1, -1):\n                best[weight] = max(best[weight], best[weight - stone] + stone)\n        return total - best[half]",
+   "t": "O(n * S)",
+   "s": "O(S)",
+   "why": "每块石头把长度约 S / 2 的表走一遍；表的长度和 S 成正比",
+   "traps": [
+    "weight 要从大到小走，从小到大同一块石头会被挑好几次",
+    "重的那份是 total 减轻的那份，不是 total 减 half",
+    "表要开 half + 1 格，不然 best[half] 会越界"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    return {'stones': [rng.randint(1, 10) for _ in range(n)]}",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 heavierPile：交出重的那份最少有多重",
+    "3": "total 是所有石头的总重",
+    "4": "half 是总重的一半（// 是整除），轻的那份不会比它重",
+    "5": "best[w] 是不超过 w 最多能凑出多重，开 half + 1 格，开始都是 0",
+    "6": "石头一块一块来",
+    "7": "weight 从 half 倒着走到 stone；倒着走，这块石头才只会被挑一次",
+    "8": "不挑这块是 best[weight]；挑它是 best[weight - stone] 再加上它；取大的（max）",
+    "9": "重的那份 = 总重 - 轻的那份最重能到多少"
+   },
+   "def": "n 是 stones 的长度，S 是全部石头重量的和"
+  },
+  "v1": {
+   "name": "背包数方法数",
+   "one": "背包表里存「凑出重量 w 有几种挑法」，再找最重的凑得出的重量",
+   "idea": "把背包表里每一格换成数量：ways[w] 记「挑出的石头正好重 w，有几种挑法」，一块都不挑算 ways[0] = 1。每块石头来了，ways[w] 加上 ways[w - stone]（挑它的那些）。最后从一半 half 往小找，第一个 ways 不是 0 的重量就是篮子最重能装到的，它的数量就是答案。例子 [2, 3, 3, 6]：half 是 7，最重凑 6，有 {6} 和 {3, 3} 两种。",
+   "same": true,
+   "why_best": "暴力把所有挑法列出来数，是 O(2^n)。这里把背包的「最大重量」换成「方法数」，每块石头更新一遍表，是 O(n * S)，S 是总重。这张卡现在的答案已经是这个标准做法。",
+   "steps": [
+    "half 是总重的一半，ways[w] 记「正好重 w 的挑法数」，ways[0] = 1（一块不挑）",
+    "每块石头 stone，w 从 half 倒着走到 stone，ways[w] 加上 ways[w - stone]",
+    "从 half 往小走，找到第一个 ways 不是 0 的重量 best",
+    "交出 ways[best]"
+   ],
+   "code": "class Solution:\n    def countBestBaskets(self, stones: List[int]) -> int:\n        half = sum(stones) // 2\n        ways = [0] * (half + 1)\n        ways[0] = 1\n        for stone in stones:\n            for weight in range(half, stone - 1, -1):\n                ways[weight] += ways[weight - stone]\n        best = half\n        while ways[best] == 0:\n            best -= 1\n        return ways[best]",
+   "t": "O(n * S)",
+   "s": "O(S)",
+   "why": "每块石头把长度约 S / 2 的表走一遍；最后往小找最多走 S / 2 格",
+   "traps": [
+    "weight 要从大到小，不然同一块石头被挑好几次，挑法数会变多",
+    "一块都不挑也算一种，ways[0] 要写 1 不是 0",
+    "最重的重量不一定正好是 half，要往小找到第一个能凑出的"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    return {'stones': [rng.randint(1, 10) for _ in range(n)]}",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countBestBaskets：交出篮子装到最重时有几种挑法",
+    "3": "half 是总重的一半（// 是整除），篮子不能超过它",
+    "4": "ways[w] 是「正好重 w」的挑法数，开 half + 1 格，开始都是 0",
+    "5": "一块都不挑，重量 0，算 1 种",
+    "6": "石头一块一块来",
+    "7": "weight 从 half 倒着走到 stone；倒着走，这块石头才只会被挑一次",
+    "8": "挑它的那些挑法数，等于「没它时凑出 weight - stone」的挑法数，加进来",
+    "9": "best 从 half 开始试，看最重能凑到多重",
+    "10": "这一格是 0 说明凑不出，就往小走一格（ways[0] 是 1，一定会停）",
+    "11": "往小走一格",
+    "12": "交出最重重量的挑法数"
+   },
+   "def": "n 是 stones 的长度，S 是全部石头重量的和"
+  },
+  "v4": {
+   "name": "加一维记石头块数",
+   "one": "背包再加一维记挑了几块，轻的一堆最多挑 k 块",
+   "idea": "原来的背包只管重量，现在还要管块数：best[used][w] 记「最多挑 used 块、不超过 w，最重能凑多少」。每块石头来了，块数从大往小更新，保证这块只被用一次。轻的一堆最多 k 块，所以答案是总重减去两倍的 best[k][half]。例子 [2, 7, 4, 1, 8, 1]、k = 1：总重 23，一半是 11，只挑 1 块，最重挑 8，答案 23 - 16 = 7。",
+   "same": true,
+   "why_best": "暴力把每块石头分进两堆，是 O(2^n)。这里背包多加一维块数，是 O(n * k * S)，S 是总重。这张卡现在的答案已经是这个标准做法。",
+   "steps": [
+    "half 是总重的一半，best[used][w] 记「最多挑 used 块、不超过 w，最重能凑多少」",
+    "每块石头 stone，块数 used 从 k 倒着走到 1，重量 weight 从 half 倒着走到 stone",
+    "best[used][weight] 取「不挑」和「挑它（用 best[used - 1][weight - stone]）」里大的",
+    "轻的一堆最重是 best[k][half]，答案是总重减去它的两倍"
+   ],
+   "code": "class Solution:\n    def lastStoneWeightIIAtMost(self, stones: List[int], k: int) -> int:\n        total = sum(stones)\n        half = total // 2\n        best = [[0] * (half + 1) for _ in range(k + 1)]\n        for stone in stones:\n            for used in range(k, 0, -1):\n                for weight in range(half, stone - 1, -1):\n                    best[used][weight] = max(best[used][weight], best[used - 1][weight - stone] + stone)\n        return total - 2 * best[k][half]",
+   "t": "O(n * k * S)",
+   "s": "O(k * S)",
+   "why": "每块石头走 k 行、每行约 S / 2 格；表有 k + 1 行、每行约 S / 2 格",
+   "traps": [
+    "块数 used 也要从大到小，不然同一块石头会被挑两次",
+    "答案是 total - 2 * best[k][half]：重的一堆是 total - best，差要再减一次",
+    "第 0 行（一块不挑）全是 0，不用动，所以 used 走到 1 就停"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    return {'stones': [rng.randint(1, 10) for _ in range(n)], 'k': rng.randint(1, n + 1)}",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 lastStoneWeightIIAtMost：轻的一堆最多 k 块，交出最小重量差",
+    "3": "total 是所有石头的总重",
+    "4": "half 是总重的一半（// 是整除），轻的一堆不会比它重",
+    "5": "best[used][w]：最多挑 used 块、不超过 w，最重能凑多少；共 k + 1 行，开始全是 0",
+    "6": "石头一块一块来",
+    "7": "used 从 k 倒着走到 1；倒着走，这块石头才只会被挑一次",
+    "8": "weight 从 half 倒着走到 stone，同样倒着走",
+    "9": "不挑这块，保持原样；挑它，就是少挑一块（used - 1）时的结果再加上它；取大的（max）",
+    "10": "轻的一堆最重是 best[k][half]，重的一堆是剩下的，差 = 总重 - 2 * 轻的一堆"
+   },
+   "def": "n 是 stones 的长度，k 是参数 k 的值，S 是全部石头重量的和"
+  },
+  "v7": {
+   "name": "两个重量的背包",
+   "one": "记前两堆的重量 a、b，第三堆就是剩下的，找最重那堆最小的",
+   "idea": "分成三堆，只要记前两堆的重量 a 和 b，第三堆就是 total - a - b。用一张二维表 can[a][b] 记「前两堆能不能正好是 a、b」。每块石头来了，有三种去处：放第一堆、放第二堆、放第三堆（第三堆不用记）。最后看所有能凑出的 (a, b)，取三堆里最重那堆最小的。例子 [4, 3, 2, 1]：分成 {4}、{3, 1}、{2}，最重是 4。",
+   "same": true,
+   "why_best": "暴力把每块石头放进三堆里试，是 O(3^n)。这里记两堆的重量，每块石头把 S × S 的表更新一遍，是 O(n * S²)，S 是总重。这是面试常用的做法；用位运算整体移动的更快写法，面试一般不要求。",
+   "steps": [
+    "total 是总重，can[a][b] 记「前两堆能不能正好重 a 和 b」，开始只有 can[0][0] 为真",
+    "每块石头 stone，a 和 b 都从大到小走，避免同一块石头被放两次",
+    "能放第一堆（can[a - stone][b]）或第二堆（can[a][b - stone]），can[a][b] 就为真",
+    "放第三堆不用记：can[a][b] 本来就为真时，它保持为真",
+    "对每个为真的 (a, b)，算 max(a, b, total - a - b)，取最小的交出"
+   ],
+   "code": "class Solution:\n    def minHeaviest(self, stones: List[int]) -> int:\n        total = sum(stones)\n        can = [[False] * (total + 1) for _ in range(total + 1)]\n        can[0][0] = True\n        for stone in stones:\n            for a in range(total, -1, -1):\n                for b in range(total, -1, -1):\n                    if (a >= stone and can[a - stone][b]) or (b >= stone and can[a][b - stone]):\n                        can[a][b] = True\n        best = total\n        for a in range(total + 1):\n            for b in range(total + 1):\n                if can[a][b]:\n                    best = min(best, max(a, b, total - a - b))\n        return best",
+   "t": "O(n * S^2)",
+   "s": "O(S^2)",
+   "why": "每块石头把 (S + 1) × (S + 1) 的表走一遍；表有这么多格",
+   "traps": [
+    "a 和 b 都要从大到小走，不然同一块石头会被放进好几堆",
+    "第三堆是 total - a - b，不用另开一维",
+    "放第三堆时 can[a][b] 不用改：它本来为真就保持为真"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 6)\n    return {'stones': [rng.randint(1, 8) for _ in range(n)]}",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minHeaviest：交出三堆里最重那堆的最小重量",
+    "3": "total 是所有石头的总重",
+    "4": "can[a][b]：前两堆能不能正好重 a 和 b，是 (total + 1) × (total + 1) 的表",
+    "5": "什么石头都没放，两堆都是 0，能做到",
+    "6": "石头一块一块来",
+    "7": "a 是第一堆的重量，从大到小走；倒着走，这块石头才只会放一次",
+    "8": "b 是第二堆的重量，同样从大到小走",
+    "9": "这块放第一堆（之前第一堆是 a - stone），或者放第二堆（之前第二堆是 b - stone），只要有一种做得到",
+    "10": "那么 (a, b) 现在就做得到",
+    "11": "best 先设成最大的可能：总重",
+    "12": "再把所有 (a, b) 过一遍：a 是第一堆",
+    "13": "b 是第二堆",
+    "14": "这组做得到，第三堆就是 total - a - b",
+    "15": "三堆里最重的是 max(a, b, total - a - b)，best 取最小的（min）",
+    "16": "交出最小的最重堆"
+   },
+   "def": "n 是 stones 的长度，S 是全部石头重量的和"
   }
  }
 }

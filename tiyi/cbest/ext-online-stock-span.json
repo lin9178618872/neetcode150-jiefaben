@@ -179,6 +179,263 @@
     "往右数要用新的 StockSpanner，旧栈里还留着左边那一遍的东西，会算错"
    ],
    "gen": "def gen(rng):\n    prices = [rng.randint(1, 6) for _ in range(rng.randint(0, 9))]\n    return {'ops': ['StockSpanner', 'longestWindows'], 'args': [[], [prices]]}"
+  },
+  "v2": {
+   "name": "单调栈（看跌）",
+   "one": "用栈合并连着的不低于今天的天数，今天的跨度就是它们加起来",
+   "idea": "栈（一摞盘子，后放的先拿）里放「价格 + 它的跨度」，价格从底到顶一直变大。今天来了新价格，就把栈顶价格不低于今天的都弹出来，它们的跨度加到今天头上，因为它们已经替我数过了；最后把今天压进栈。例子 100、80、60、70、60：到第二个 60 时栈里是 (60,3) 和 (70,1)，70 不低于 60，弹出，跨度 1+1=2；再看 60，也不低于 60，弹出，再加 3，一共 5。",
+   "same": true,
+   "why_best": "暴力做法每天都从今天往前一天一天数，最坏每次数 n 天，总共是 O(n²)。这里用单调栈，每个价格只进栈一次、出栈一次，均摊每次 next 是 O(1)。每天至少要读一次价格，没法更快；这张卡现在的答案已经是这个做法。",
+   "steps": [
+    "准备空栈 self.stack，里面放（价格，跨度）",
+    "每天 next(price)：span 先算 1，也就是今天自己",
+    "只要栈顶价格不低于今天（>=），就弹出它，把它的跨度加到 span 上",
+    "把（今天价格，span）压进栈",
+    "把今天的跨度 span 交出去"
+   ],
+   "code": "class StockSpanner:\n\n    def __init__(self):\n        self.stack = []\n\n    def next(self, price: int) -> int:\n        span = 1\n        while self.stack and self.stack[-1][0] >= price:\n            old_price, old_span = self.stack.pop()\n            span += old_span\n        self.stack.append((price, span))\n        return span",
+   "lines": {
+    "1": "设计题：做一个 StockSpanner 类（装数据和方法的盒子）",
+    "3": "做盒子时自动运行的方法，用来准备数据",
+    "4": "栈：一个列表，里面放（价格，跨度）这样的一对一对",
+    "6": "每天报一次价格 price，交出今天的跨度",
+    "7": "span 是今天的跨度，先算 1，也就是今天自己这一天",
+    "8": "栈不空，并且栈顶（stack[-1]）那一对的价格（[0]）不低于今天（>=，一样贵也算）",
+    "9": "pop 弹出栈顶那一对，一次赋给两个变量 old_price 和 old_span",
+    "10": "弹出的那些天，它们的跨度也都算在今天头上",
+    "11": "把（今天的价格，今天的跨度）包成一对压进栈",
+    "12": "交出今天的跨度"
+   },
+   "t": "next 均摊 O(1)",
+   "s": "O(n)",
+   "def": "n 是已经报过价的天数",
+   "why": "每个价格最多进栈一次、出栈一次，所以平均每次 next 是一下就好；栈最坏装下所有 n 天",
+   "traps": [
+    "弹栈条件是 >=，和今天一样贵的也要弹出并算进跨度",
+    "span 要从 1 开始，今天自己也算一天",
+    "栈里存的是合并后的跨度，不是 1，要用 old_span 累加"
+   ],
+   "gen": "def gen(rng):\n    ops = ['StockSpanner']\n    args = [[]]\n    for _ in range(rng.randint(1, 20)):\n        ops.append('next')\n        args.append([rng.randint(1, 9)])\n    return {'ops': ops, 'args': args}"
+  },
+  "v3": {
+   "name": "单调栈 + 记最大值",
+   "one": "照常用栈算今天的跨度，再用一个变量记下出现过的最大跨度",
+   "idea": "栈（一摞盘子，后放的先拿）里放「价格 + 它的跨度」，价格从底到顶一直变小。今天来了新价格，就把栈顶价格不超过今天的都弹出来，跨度加到今天头上，再把今天压进栈。另外用一个变量 best 记下到今天为止最大的跨度，每天交出 best。例子 100、80、60、70：70 那天弹出 60，跨度 2，best 从 1 变成 2。",
+   "same": true,
+   "why_best": "暴力做法每天都从今天往前一天一天数，最坏每次数 n 天，总共是 O(n²)。这里用单调栈，每个价格只进栈一次、出栈一次，均摊每次 next 是 O(1)。每天至少要读一次价格，没法更快；这张卡现在的答案已经是这个做法。多记一个最大值只是 O(1) 的比较。",
+   "steps": [
+    "准备空栈 self.stack 和变量 self.best（最大跨度，开始是 0）",
+    "每天 next(price)：span 先算 1，也就是今天自己",
+    "只要栈顶价格不超过今天（<=），就弹出它，把它的跨度加到 span 上",
+    "把（今天价格，span）压进栈",
+    "best 取自己和 span 里大的那个，交出 best"
+   ],
+   "code": "class StockSpanner:\n\n    def __init__(self):\n        self.stack = []\n        self.best = 0\n\n    def next(self, price: int) -> int:\n        span = 1\n        while self.stack and self.stack[-1][0] <= price:\n            old_price, old_span = self.stack.pop()\n            span += old_span\n        self.stack.append((price, span))\n        self.best = max(self.best, span)\n        return self.best",
+   "lines": {
+    "1": "设计题：做一个 StockSpanner 类（装数据和方法的盒子）",
+    "3": "做盒子时自动运行的方法，用来准备数据",
+    "4": "栈：一个列表，里面放（价格，跨度）这样的一对一对",
+    "5": "best：到今天为止出现过的最大跨度，开始是 0",
+    "7": "每天报一次价格 price，交出到今天为止的最大跨度",
+    "8": "span 是今天的跨度，先算 1，也就是今天自己这一天",
+    "9": "栈不空，并且栈顶（stack[-1]）那一对的价格（[0]）不超过今天（<=）",
+    "10": "pop 弹出栈顶那一对，一次赋给两个变量 old_price 和 old_span",
+    "11": "弹出的那些天，它们的跨度也都算在今天头上",
+    "12": "把（今天的价格，今天的跨度）包成一对压进栈",
+    "13": "max 取两个数里大的：今天的跨度比 best 大就更新",
+    "14": "交出最大跨度 best，不是今天的跨度"
+   },
+   "t": "next 均摊 O(1)",
+   "s": "O(n)",
+   "def": "n 是已经报过价的天数",
+   "why": "每个价格最多进栈一次、出栈一次，所以平均每次 next 是一下就好；栈最坏装下所有 n 天",
+   "traps": [
+    "交出的是 best，不是今天的 span",
+    "best 要在栈操作做完之后更新，用的是今天最终的 span",
+    "弹栈条件是 <=，一样贵的也要算进跨度"
+   ],
+   "gen": "def gen(rng):\n    ops = ['StockSpanner']\n    args = [[]]\n    for _ in range(rng.randint(1, 20)):\n        ops.append('next')\n        args.append([rng.randint(1, 9)])\n    return {'ops': ops, 'args': args}"
+  },
+  "v0": {
+   "name": "单调栈（严格更低）",
+   "one": "用栈合并比今天低的天数，一样贵就停下，不再往前数",
+   "idea": "栈（一摞盘子，后放的先拿）里放「价格 + 它的跨度」，价格从底到顶不会变大。今天来了新价格，只把栈顶价格比今天低的弹出来，它们的跨度加到今天头上；和今天一样贵的就停下，不弹。最后把今天压进栈。例子 3、3、5：第二个 3 遇到栈顶的 3，一样贵，不弹，跨度 1；到 5，弹出两个 3，跨度 1+1+1=3。",
+   "same": true,
+   "why_best": "暴力做法每天都从今天往前一天一天数，最坏每次数 n 天，总共是 O(n²)。这里用单调栈，每个价格只进栈一次、出栈一次，均摊每次 next 是 O(1)。每天至少要读一次价格，没法更快；这张卡现在的答案已经是这个做法。",
+   "steps": [
+    "准备空栈 self.stack，里面放（价格，跨度）",
+    "每天 next(price)：span 先算 1，也就是今天自己",
+    "只要栈顶价格比今天低（<），就弹出它，把它的跨度加到 span 上",
+    "栈顶和今天一样贵或更贵，就停，不弹",
+    "把（今天价格，span）压进栈，交出 span"
+   ],
+   "code": "class StockSpanner:\n\n    def __init__(self):\n        self.stack = []\n\n    def next(self, price: int) -> int:\n        span = 1\n        while self.stack and self.stack[-1][0] < price:\n            old_price, old_span = self.stack.pop()\n            span += old_span\n        self.stack.append((price, span))\n        return span",
+   "lines": {
+    "1": "设计题：做一个 StockSpanner 类（装数据和方法的盒子）",
+    "3": "做盒子时自动运行的方法，用来准备数据",
+    "4": "栈：一个列表，里面放（价格，跨度）这样的一对一对",
+    "6": "每天报一次价格 price，交出今天的跨度",
+    "7": "span 是今天的跨度，先算 1，也就是今天自己这一天",
+    "8": "栈不空，并且栈顶（stack[-1]）那一对的价格（[0]）比今天低（<，一样贵就停）",
+    "9": "pop 弹出栈顶那一对，一次赋给两个变量 old_price 和 old_span",
+    "10": "弹出的那些天，它们的跨度也都算在今天头上",
+    "11": "把（今天的价格，今天的跨度）包成一对压进栈",
+    "12": "交出今天的跨度"
+   },
+   "t": "next 均摊 O(1)",
+   "s": "O(n)",
+   "def": "n 是已经报过价的天数",
+   "why": "每个价格最多进栈一次、出栈一次，所以平均每次 next 是一下就好；栈最坏装下所有 n 天",
+   "traps": [
+    "弹栈条件是 <，不是 <=，一样贵的要停下来",
+    "span 要从 1 开始，今天自己也算一天",
+    "一样贵的天不弹，所以栈里可以有价格相同的几对"
+   ],
+   "gen": "def gen(rng):\n    ops = ['StockSpanner']\n    args = [[]]\n    for _ in range(rng.randint(1, 20)):\n        ops.append('next')\n        args.append([rng.randint(1, 9)])\n    return {'ops': ops, 'args': args}"
+  },
+  "v1": {
+   "name": "单调栈 + 区间价格和",
+   "one": "栈里存每段的价格总和，弹出的段加到今天头上",
+   "idea": "栈（一摞盘子，后放的先拿）里放「价格 + 这一段价格的总和」，价格从底到顶一直变小。今天来了新价格，总和先算今天自己的价格，再把栈顶价格不超过今天的都弹出来，它们的总和加进来；最后把（今天价格，总和）压进栈。例子 100、80、60、70：到 70 时弹出 60，总和 70+60=130。",
+   "same": true,
+   "why_best": "暴力做法每天都从今天往前一天一天数，最坏每次数 n 天，总共是 O(n²)。这里用单调栈，每个价格只进栈一次、出栈一次，均摊每次 next 是 O(1)。每天至少要读一次价格，没法更快；这张卡现在的答案已经是这个做法。这里存的是总和，不再是天数。",
+   "steps": [
+    "准备空栈 self.stack，里面放（价格，这一段的价格总和）",
+    "每天 next(price)：total 先等于今天的价格",
+    "只要栈顶价格不超过今天（<=），就弹出它，把它的总和加到 total 上",
+    "把（今天价格，total）压进栈",
+    "交出 total"
+   ],
+   "code": "class StockSpanner:\n\n    def __init__(self):\n        self.stack = []\n\n    def next(self, price: int) -> int:\n        total = price\n        while self.stack and self.stack[-1][0] <= price:\n            old_price, old_total = self.stack.pop()\n            total += old_total\n        self.stack.append((price, total))\n        return total",
+   "lines": {
+    "1": "设计题：做一个 StockSpanner 类（装数据和方法的盒子）",
+    "3": "做盒子时自动运行的方法，用来准备数据",
+    "4": "栈：一个列表，里面放（价格，这一段的价格总和）",
+    "6": "每天报一次价格 price，交出今天这一段的价格总和",
+    "7": "total 先等于今天自己的价格",
+    "8": "栈不空，并且栈顶（stack[-1]）那一对的价格（[0]）不超过今天（<=）",
+    "9": "pop 弹出栈顶那一对，一次赋给两个变量 old_price 和 old_total",
+    "10": "弹出的那些段，它们的总和也都加到今天头上",
+    "11": "把（今天的价格，今天这一段的总和）包成一对压进栈",
+    "12": "交出今天的总和"
+   },
+   "t": "next 均摊 O(1)",
+   "s": "O(n)",
+   "def": "n 是已经报过价的天数",
+   "why": "每个价格最多进栈一次、出栈一次，所以平均每次 next 是一下就好；栈最坏装下所有 n 天",
+   "traps": [
+    "起点是今天的价格 price，不是 1，因为要加的是价格不是天数",
+    "栈里存的是合并后的总和，累加 old_total，别用 old_price",
+    "弹栈条件是 <=，一样贵的也要合并进来"
+   ],
+   "gen": "def gen(rng):\n    ops = ['StockSpanner']\n    args = [[]]\n    for _ in range(rng.randint(1, 20)):\n        ops.append('next')\n        args.append([rng.randint(1, 9)])\n    return {'ops': ops, 'args': args}"
+  },
+  "v6": {
+   "name": "单调栈（等涨价）",
+   "one": "栈里放还在等更高价的日子，今天更贵就把它们弹出并算等了几天",
+   "idea": "栈（一摞盘子，后放的先拿）里放「价格 + 日子」，都是还在等更高价的日子，价格从底到顶不会变大。今天来了新价格，就把栈顶价格比今天低的都弹出来，它们终于等到了，各等了「今天 − 它的日子」天；最后把今天压进栈。例子 5、3、4、2、6：到 6 那天，依次弹出 2（等 1 天）、4（等 2 天）、5（等 4 天），交出 [1, 2, 4]。",
+   "same": true,
+   "why_best": "暴力做法每天都回头把每个还在等的日子查一遍，最坏每次 O(n)。这里每个日子只进栈一次、出栈一次，均摊每次 next 是 O(1)。每天至少要读一次价格，没法更快，现在的答案已经是这个做法。",
+   "steps": [
+    "准备空栈 self.stack，放（价格，日子）；self.today 记今天是第几天，从 0 开始",
+    "每天 next(price)：准备空列表 waits 装这一天的结果",
+    "只要栈顶价格比今天低（<），就弹出它，把「今天 − 它的日子」放进 waits",
+    "把（今天价格，今天日子）压进栈，today 加 1",
+    "交出 waits，里面已经是从晚到早的顺序"
+   ],
+   "code": "class StockSpanner:\n\n    def __init__(self):\n        self.stack = []\n        self.today = 0\n\n    def next(self, price: int) -> List[int]:\n        waits = []\n        while self.stack and self.stack[-1][0] < price:\n            old_price, old_day = self.stack.pop()\n            waits.append(self.today - old_day)\n        self.stack.append((price, self.today))\n        self.today += 1\n        return waits",
+   "lines": {
+    "1": "设计题：做一个 StockSpanner 类（装数据和方法的盒子）",
+    "3": "做盒子时自动运行的方法，用来准备数据",
+    "4": "栈：放（价格，日子），都是还在等更高价的日子",
+    "5": "today：今天是第几天，从 0 开始数",
+    "7": "每天报一次价格 price，交出这一天刚等到涨价的那些日子各等了几天",
+    "8": "waits：装今天的结果，一开始是空的",
+    "9": "栈不空，并且栈顶（stack[-1]）那一对的价格（[0]）比今天低（<）",
+    "10": "pop 弹出栈顶那一对，一次赋给两个变量 old_price 和 old_day",
+    "11": "它等到了涨价：等了「今天 − 它的日子」天，放进 waits",
+    "12": "把（今天的价格，今天的日子）包成一对压进栈",
+    "13": "天数加 1，明天就是下一天",
+    "14": "交出 waits；弹出顺序本来就是从晚到早，不用再排"
+   },
+   "t": "next 均摊 O(1)",
+   "s": "O(n)",
+   "def": "n 是已经报过价的天数",
+   "why": "每个价格最多进栈一次、出栈一次，所以平均每次 next 是一下就好；栈最坏装下所有 n 天",
+   "traps": [
+    "先把结果算完再压今天，顺序反了今天会和自己比",
+    "弹栈条件是 <，一样贵不算「更高」，不能弹",
+    "today 要在压栈之后才加 1，不然日子会错位",
+    "没有弹出任何日子时要交出空列表 []"
+   ],
+   "gen": "def gen(rng):\n    ops = ['StockSpanner']\n    args = [[]]\n    for _ in range(rng.randint(1, 20)):\n        ops.append('next')\n        args.append([rng.randint(1, 9)])\n    return {'ops': ops, 'args': args}"
+  },
+  "v5": {
+   "name": "二分 + 可撤销栈",
+   "one": "栈用二分查位置，只改一格并记下旧值，撤销时原样还回去",
+   "idea": "栈（一摞盘子）里放天数，对应的价格从底到顶一直变小，所以今天的位置可以用二分（每次砍掉一半）找。今天的跨度 = 今天 − 栈里比它更高的那一天。放今天时只改栈里的一格，并把「改了哪格、原来是什么、原来多大」记进历史；撤销时按记录还原，一步就好。例子 100、80、90：到 90 时，80 那格被改成 90，记下旧值；撤销后 80 又回来了。",
+   "same": false,
+   "why_best": "这张卡现在的答案弹出旧项再原样压回，撤销要一个个还原，next 和 undo 最坏都是 O(n)，反复 next、undo 就会很慢。这里每次只改一格，next 用二分是 O(log n)，undo 是 O(1)；还有更复杂的做法，面试一般不要求。",
+   "steps": [
+    "prices 记下所有价格，stack 放栈里的天数，size 是栈当前的大小，history 记撤销用的信息",
+    "next：在栈里二分，找第一个价格不超过今天的位置 low",
+    "跨度 = 今天的日子 − stack[low-1] 那一天（low 是 0 就是今天加 1）",
+    "把今天写在 low 这一格（或接在最后），记下（low，旧值，旧的大小），size 改成 low+1",
+    "undo：弹出最近一条记录，把那一格还成旧值，size 和 prices 也还原"
+   ],
+   "code": "class StockSpanner:\n\n    def __init__(self):\n        self.prices = []\n        self.stack = []\n        self.size = 0\n        self.history = []\n\n    def next(self, price: int) -> int:\n        low, high = 0, self.size\n        while low < high:\n            mid = (low + high) // 2\n            if self.prices[self.stack[mid]] <= price:\n                high = mid\n            else:\n                low = mid + 1\n        today = len(self.prices)\n        if low > 0:\n            span = today - self.stack[low - 1]\n        else:\n            span = today + 1\n        if low < len(self.stack):\n            replaced = self.stack[low]\n            self.stack[low] = today\n        else:\n            replaced = -1\n            self.stack.append(today)\n        self.history.append((low, replaced, self.size))\n        self.size = low + 1\n        self.prices.append(price)\n        return span\n\n    def undo(self) -> None:\n        if not self.history:\n            return\n        low, replaced, old_size = self.history.pop()\n        if replaced == -1:\n            self.stack.pop()\n        else:\n            self.stack[low] = replaced\n        self.size = old_size\n        self.prices.pop()",
+   "lines": {
+    "1": "设计题：做一个 StockSpanner 类（装数据和方法的盒子）",
+    "3": "做盒子时自动运行的方法，用来准备数据",
+    "4": "prices：所有还没被撤销的价格，下标就是第几天",
+    "5": "stack：栈，放天数，对应价格从底到顶一直变小",
+    "6": "size：栈现在真正有多大（stack 后面可能有旧的、不用的格子）",
+    "7": "history：每次 next 的记录，撤销时要用",
+    "9": "每天报一次价格 price，交出今天的跨度",
+    "10": "二分的范围 [low, high)：在栈的有效部分里找位置",
+    "11": "范围没砍完就继续",
+    "12": "mid 是中间位置，// 是整除",
+    "13": "这一格的价格不超过今天：答案在它或它左边",
+    "14": "high 缩到 mid",
+    "15": "否则这一格比今天高：答案在它右边",
+    "16": "low 挪到 mid + 1",
+    "17": "今天是第几天：现在已有的价格个数",
+    "18": "low 大于 0：左边有比今天更高的那一天",
+    "19": "跨度 = 今天 − 那一天的位置",
+    "20": "否则左边没有更高的：从第一天数起，今天加 1 天",
+    "21": "跨度就是今天的位置加 1",
+    "22": "low 还在 stack 现有的长度里：要覆盖那一格",
+    "23": "先记下那一格的旧值",
+    "24": "把今天写到这一格",
+    "25": "否则 low 正好在最后：要接在栈的末尾",
+    "26": "记旧值为 -1，表示这一格是新接的",
+    "27": "append 把今天接在栈末尾",
+    "28": "记下（改了哪格，旧值，旧的 size），撤销要用",
+    "29": "栈有效大小变成 low + 1：后面的都被今天盖住了",
+    "30": "把今天的价格记进 prices",
+    "31": "交出跨度",
+    "33": "undo：撤销最近一次 next，不返回东西",
+    "34": "没有可撤销的 next：什么也不做",
+    "35": "直接结束，不报错",
+    "36": "取出最近一条记录，拆成三个变量",
+    "37": "旧值是 -1：那一格是新接的",
+    "38": "把它从栈末尾去掉",
+    "39": "否则那一格是被覆盖的",
+    "40": "把那一格还成旧值",
+    "41": "栈的有效大小还原",
+    "42": "把今天的价格从 prices 去掉"
+   },
+   "t": "next O(log n)，undo O(1)",
+   "s": "O(n)",
+   "def": "n 是还没被撤销的报价天数",
+   "why": "next 在栈里二分一次，是 log n；undo 只还原一格；prices、栈和历史最多各装 n 个",
+   "traps": [
+    "二分的条件是「价格 <= 今天」，等价的价格也要被盖住",
+    "撤销一定要还原 size 和 prices，不只是 stack",
+    "没有可撤销的 next 时，undo 直接返回，不能报错",
+    "栈末尾可能有旧的、不用的格子，二分范围要用 size，不是 len(stack)"
+   ],
+   "gen": "def gen(rng):\n    ops = ['StockSpanner']\n    args = [[]]\n    for _ in range(rng.randint(1, 25)):\n        if rng.random() < 0.3:\n            ops.append('undo')\n            args.append([])\n        else:\n            ops.append('next')\n            args.append([rng.randint(1, 9)])\n    return {'ops': ops, 'args': args}"
   }
  }
 }

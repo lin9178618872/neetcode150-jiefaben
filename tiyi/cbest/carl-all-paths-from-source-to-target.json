@@ -93,6 +93,231 @@
     "记路线要用 path[:] 复制，直接放 path 的话，最后 paths 里全是空的"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(2, 7)\n    graph = []\n    for i in range(n):\n        nxts = [j for j in range(n) if j != i and rng.random() < 0.45]\n        rng.shuffle(nxts)\n        graph.append(nxts)\n    return {'graph': graph}"
+  },
+  "v3": {
+   "name": "广度优先找最短路",
+   "one": "一层一层往外走，第一次走到某城市时记下从哪来，走到终点后倒着还原路线",
+   "idea": "像往水里扔石头，水波一圈一圈向外扩：第 1 圈是 0 号城市直接能去的，第 2 圈是再走一步能到的……所以第一次碰到终点时，经过的城市一定最少。这叫广度优先（一层一层往外找，用队列排队）。每个城市第一次被碰到时记下「从哪个城市来的」。因为每个城市的去处已经从小到大排好，先碰到的路线编号就更小。最后从终点顺着「从哪来」倒着走回 0，再反过来。例子 1 里 0 能直达 4，路线是 [0, 4]。",
+   "same": false,
+   "why_best": "这张卡现在的答案是回溯，把所有路线都走一遍再挑最短，是 O(2^n)。这里广度优先，每个城市只进队一次、每条路只看一次，是 O(V + E)；第一次到终点就是最短的，不用把所有路线都找出来。",
+   "steps": [
+    "用字典 parent 记每个城市是从哪个城市来的，0 号城市标成 -1，用队列 queue 排队",
+    "从队头取出一个城市，是终点就停；否则按顺序看它能去的城市",
+    "没来过的城市，记下从哪来，放进队尾",
+    "队列空了、终点还没记过，说明走不到，交出空列表",
+    "从终点顺着 parent 一路退回 0，把经过的城市收集起来",
+    "反过来排成从 0 到终点的顺序，交出"
+   ],
+   "code": "class Solution:\n    def shortestPath(self, graph: List[List[int]]) -> List[int]:\n        target = len(graph) - 1\n        parent = {0: -1}\n        queue = deque([0])\n        while queue:\n            node = queue.popleft()\n            if node == target:\n                break\n            for nxt in graph[node]:\n                if nxt not in parent:\n                    parent[nxt] = node\n                    queue.append(nxt)\n        if target not in parent:\n            return []\n        path = []\n        node = target\n        while node != -1:\n            path.append(node)\n            node = parent[node]\n        return path[::-1]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 shortestPath：graph 是每座城市能去的城市，交出最短的路线",
+    "3": "最后一座城市的编号就是终点",
+    "4": "parent 记每个城市是从哪个城市来的，0 号是起点，用 -1 表示没有来处",
+    "5": "队列 queue（deque：先进先出的排队）里先放起点",
+    "6": "队列不空就继续往外走",
+    "7": "popleft 取出队头，也就是最早排进来的城市",
+    "8": "取到终点了，最短路线已经找到",
+    "9": "停止循环",
+    "10": "按从小到大的顺序看这个城市能去的城市",
+    "11": "没来过的城市才需要处理（来过的已经有更短或一样短的路线）",
+    "12": "记下它是从 node 来的",
+    "13": "放进队尾，等着往外走",
+    "14": "终点没被记过，说明走不到",
+    "15": "交出空列表",
+    "16": "path 用来收集倒着走的城市",
+    "17": "从终点开始",
+    "18": "没退到起点之前一直往回退",
+    "19": "把当前城市收进 path",
+    "20": "换成它的来处",
+    "21": "path[::-1] 是把列表倒过来，得到从 0 到终点的顺序"
+   },
+   "t": "O(V + E)",
+   "s": "O(V)",
+   "def": "V 是城市数，E 是路的条数",
+   "why": "每个城市最多进队一次，每条路最多看一次；parent 字典和队列最多装 V 个城市",
+   "traps": [
+    "要在入队时就记下 parent，不要等出队，不然同一个城市会进队很多次",
+    "路线要倒着还原，最后别忘了反过来，得到的才是从 0 开始的顺序",
+    "同样短时要取编号小的，所以要按 graph 里排好的顺序看去处，不能乱序",
+    "起点就是终点时（只有一座城市），要交出 [0]，上面的写法会正确处理"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    graph = [[j for j in range(i + 1, n) if rng.random() < 0.4] for i in range(n)]\n    return {'graph': graph}"
+  },
+  "v5": {
+   "name": "记忆化算最少过路费",
+   "one": "算出每座城市到终点最少要多少过路费，并记下该走哪一步，再从 0 号顺着走",
+   "idea": "像问路：每座城市只要知道「从我这里到终点，最少花多少钱、第一步该去哪」，就够了。它的答案由下一站的答案推出来：选「这条路的过路费 + 下一站到终点的最少钱」最小的那一站；一样便宜时选编号小的下一站，这样整条路线编号也最小。每座城市只算一次（记在字典里）。最后从 0 号开始，一站一站照记下的第一步走到终点。例子 1 里 0 到 1 花 1，1 到 2 花 1，2 到 3 花 1，共 3 最便宜。",
+   "same": false,
+   "why_best": "这张卡现在的答案是回溯，把所有路线都走一遍再比，是 O(2^n × n)。这里每座城市只算一次最少过路费，每条路只看一次，是 O(V + E)，用的是动态规划（把小问题的答案记下来，大问题直接拿来用）。",
+   "steps": [
+    "写 fee_from(node)：算 node 到终点最少要多少过路费，终点自己是 0",
+    "没算过的城市，把它每条路的「过路费 + 下一站的最少钱」连同下一站编号当成一对",
+    "用 min 取最小的一对：先比钱，钱一样再比下一站编号，记进 best",
+    "没路能走到终点的城市，钱是无穷大（inf），不会被选中",
+    "调用 fee_from(0) 把需要的城市都算好",
+    "从 0 号开始，每次走 best 里记的下一站，直到走到终点，交出路线"
+   ],
+   "code": "class Solution:\n    def cheapestPath(self, graph: List[List[int]], cost: List[List[int]]) -> List[int]:\n        target = len(graph) - 1\n        inf = float('inf')\n        best = {}\n        def fee_from(node):\n            if node == target:\n                return 0\n            if node not in best:\n                choice = (inf, -1)\n                for j, nxt in enumerate(graph[node]):\n                    choice = min(choice, (cost[node][j] + fee_from(nxt), nxt))\n                best[node] = choice\n            return best[node][0]\n        fee_from(0)\n        path = [0]\n        while path[-1] != target:\n            path.append(best[path[-1]][1])\n        return path",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 cheapestPath：graph 是去处，cost 是对应的过路费，交出最便宜的路线",
+    "3": "最后一座城市是终点",
+    "4": "inf 是无穷大，表示「走不到终点」",
+    "5": "best 是字典：每座城市对应 (最少过路费, 该去的下一站)",
+    "6": "fee_from 算从 node 到终点最少要多少过路费",
+    "7": "已经到了终点，不用再花钱",
+    "8": "交出 0",
+    "9": "这座城市还没算过才算（算过的直接用）",
+    "10": "先放一个「走不到」的初始值，钱是无穷大",
+    "11": "逐条路看：j 是第几条路，nxt 是下一站",
+    "12": "这条路的钱 = 过路费 + 下一站到终点最少的钱，连同 nxt 一起比；元组先比钱、钱一样再比 nxt",
+    "13": "记下这座城市的最佳选择",
+    "14": "交出这座城市到终点的最少过路费",
+    "15": "先把 0 号城市算好，路上用到的城市也会被算好",
+    "16": "path 从 0 号城市开始",
+    "17": "没走到终点就继续",
+    "18": "看 path 最后一站记着该去哪（[1] 是元组的第二项），走过去",
+    "19": "路线走完了，交出"
+   },
+   "t": "O(V + E)",
+   "s": "O(V)",
+   "def": "V 是城市数，E 是路的条数",
+   "why": "每座城市只算一次，每条路只看一次；best 字典和递归栈最多 V 个城市",
+   "traps": [
+    "钱一样时要选编号小的下一站，所以元组是（钱, 下一站），顺序别反",
+    "到了终点要交出 0，不然会继续往下找",
+    "过路费要用 cost[node][j]，j 是 graph[node] 里的位置，不是城市编号",
+    "要用字典把算过的城市存起来，不存就变回指数级的回溯"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(2, 8)\n    adj = [[j for j in range(i + 1, n) if rng.random() < 0.45] for i in range(n)]\n    chain = sorted(rng.sample(range(1, n - 1), rng.randint(0, n - 2)) + [0, n - 1])\n    for a, b in zip(chain, chain[1:]):\n        if b not in adj[a]:\n            adj[a].append(b)\n    for row in adj:\n        rng.shuffle(row)\n    cost = [[rng.randint(1, 4) for _ in row] for row in adj]\n    return {'graph': adj, 'cost': cost}"
+  },
+  "v0": {
+   "name": "回溯找全部路线",
+   "one": "从 start 出发一站一站往下走，走到最后一座城市就把路线记下来，再退一步换路",
+   "idea": "像走迷宫留面包屑：从 start 出发，每到一座城市，就看它能去的每个城市，一个一个走过去。走到最后一座城市，就把走过的路线抄一份存起来；然后退回上一步，换另一条路。这叫回溯（走完一条路就退一步换下一条）。地图没有环，不会走回头路。例子 graph = [[1],[2,3],[3],[]]、start = 1：走 1→2→3 记下，退回，再走 1→3 记下，共 2 条。",
+   "same": true,
+   "why_best": "题目要交出所有路线，每条路线本身就有 O(n) 长，最坏有 2^n 条，光是写出答案就要 O(n × 2^n)，不可能更快。这张卡现在的答案已经是这样的回溯，这里写法相同，只是起点换成 start。",
+   "steps": [
+    "终点是最后一座城市（编号 n - 1）；path 记当前走过的路线，result 存找到的路线",
+    "写 walk(node)：现在在 node 这座城市",
+    "node 是终点，就把 path 复制一份存进 result，返回",
+    "否则把 node 能去的每个城市依次加进 path，往下走",
+    "走回来以后把它从 path 末尾拿走，再试下一个去处",
+    "从 walk(start) 开始，最后交出 result"
+   ],
+   "code": "class Solution:\n    def allPathsFromStart(self, graph: List[List[int]], start: int) -> List[List[int]]:\n        target = len(graph) - 1\n        result = []\n        path = [start]\n        def walk(node):\n            if node == target:\n                result.append(path[:])\n                return\n            for nxt in graph[node]:\n                path.append(nxt)\n                walk(nxt)\n                path.pop()\n        walk(start)\n        return result",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 allPathsFromStart：graph 是每座城市能去的城市，start 是起点，交出所有路线",
+    "3": "最后一座城市的编号就是终点",
+    "4": "result 存所有找到的路线",
+    "5": "path 是现在走过的路线，一开始只有起点",
+    "6": "walk 表示现在站在 node 这座城市，继续往下走",
+    "7": "到了终点",
+    "8": "path[:] 是复制一份（切片），不然后面 path 变了，存的也跟着变",
+    "9": "这条路线走完了，返回",
+    "10": "把这座城市能去的每个城市都试一遍",
+    "11": "先把下一站加进路线",
+    "12": "去下一站继续走",
+    "13": "回来后把下一站拿走（撤销），换另一个去处",
+    "14": "从起点开始走",
+    "15": "交出所有路线"
+   },
+   "t": "O(n * 2^n)",
+   "s": "O(n)",
+   "def": "n 是城市数",
+   "why": "最坏有 2^n 条路线，每条路线复制一次要 O(n)；path 和递归栈最多 n 层（答案本身不算）",
+   "traps": [
+    "存路线要用 path[:] 复制，直接存 path 的话，后面会被改掉",
+    "走回来要 path.pop() 撤销，少了路线就会越走越长",
+    "起点就是终点时，路线是只含起点的 [start]，不用特殊处理",
+    "终点是 len(graph) - 1，不是 0 号开始的 n"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    graph = [[j for j in range(i + 1, n) if rng.random() < 0.4] for i in range(n)]\n    return {'graph': graph, 'start': rng.randrange(n)}"
+  },
+  "v6": {
+   "name": "记忆化数路线",
+   "one": "记下每座城市「到终点有几条路线」，每座城市只算一次，把各去处的条数加起来",
+   "idea": "像问路再汇总：从某座城市到终点有几条路线，等于它每个下一站到终点路线数的总和。走到终点算 1 条；走到死胡同算 0 条。同一座城市会被很多条路线经过，所以算过一次就记进字典（备忘本），下次直接拿，不再重复算。这叫记忆化（记下算过的结果）。例子 graph = [[1,2],[3],[3],[]]：城市 1 到终点 1 条，城市 2 也是 1 条，0 号就是 1 + 1 = 2 条。",
+   "same": true,
+   "why_best": "暴力把所有路线一条一条列出来，最坏有 2^n 条，是指数级。这张卡现在的答案已经用字典记下每座城市的条数，每座城市算一次、每条路看一次，是 O(V + E)，这里也一样。每条路至少要看一次，没法更快。",
+   "steps": [
+    "终点是最后一座城市（编号 n - 1）；用字典 memo 记每座城市到终点的路线数",
+    "写 ways(node)：算从 node 到终点有几条路线",
+    "node 是终点，交出 1",
+    "没算过的城市，把它每个下一站的路线数加起来，记进 memo",
+    "交出 memo 里记的数",
+    "调用 ways(0) 交出答案"
+   ],
+   "code": "class Solution:\n    def countPaths(self, graph: List[List[int]]) -> int:\n        target = len(graph) - 1\n        memo = {}\n        def ways(node):\n            if node == target:\n                return 1\n            if node not in memo:\n                memo[node] = sum(ways(nxt) for nxt in graph[node])\n            return memo[node]\n        return ways(0)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countPaths：graph 是每座城市能去的城市，交出路线的条数",
+    "3": "最后一座城市的编号就是终点",
+    "4": "memo 是备忘本（字典）：城市 → 它到终点的路线数",
+    "5": "ways 算从 node 出发到终点有几条路线",
+    "6": "站在终点，只有「不走」这 1 条路线",
+    "7": "交出 1",
+    "8": "这座城市还没算过才算",
+    "9": "它的路线数 = 每个下一站路线数之和；sum 把括号里的数加起来，没有去处就是 0",
+    "10": "交出备忘本里记的数",
+    "11": "从 0 号城市开始算，交出答案"
+   },
+   "t": "O(V + E)",
+   "s": "O(V)",
+   "def": "V 是城市数，E 是路的条数",
+   "why": "每座城市只算一次，每条路只看一次；memo 字典和递归栈最多 V 个城市",
+   "traps": [
+    "一定要把算过的结果存进 memo，不存就会重复算，变回指数级",
+    "走到死胡同（不是终点又没去处）要算 0 条，sum 空列表正好是 0",
+    "终点交出 1 而不是 0，不然所有路线数都是 0",
+    "路线数会很大，Python 的整数不会溢出，不用取余"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    graph = [[j for j in range(i + 1, n) if rng.random() < 0.5] for i in range(n)]\n    return {'graph': graph}"
+  },
+  "v7": {
+   "name": "广度优先找路",
+   "one": "用队列一层一层往外走，跳过封城的和走过的城市，碰到终点就是 True",
+   "idea": "像往外扩散的水波：从 0 号城市出发，把它能去的、没封城、没来过的城市排进队里，再从队头取一个继续扩散。因为地图可能有环，所以要记下来过的城市（用集合），不会绕圈。封了的城市一开始就放进「来过」的集合里，就不会被走到。碰到最后一座城市就返回 True；队里没人了还没碰到，就是 False。例子 1 封了 1 号，0 还能走 2，再走 3，所以 True。",
+   "same": true,
+   "why_best": "暴力把所有路线都列出来，有环还会走不完。这张卡现在的答案已经是 O(V + E) 的深搜，这里用广度优先，复杂度一样，每个城市最多进队一次，也不会因为路线很长爆递归。每条路至少要看一次，没法更快。",
+   "steps": [
+    "终点是最后一座城市；用集合 seen 记「不能再走」的城市，先放进封城的和 0 号",
+    "队列 queue 里先放 0 号城市",
+    "从队头取出一个城市，是终点就交出 True",
+    "看它能去的每个城市，没在 seen 里就记进 seen 并排进队尾",
+    "队列空了还没碰到终点，交出 False"
+   ],
+   "code": "class Solution:\n    def canReach(self, graph: List[List[int]], blocked: List[int]) -> bool:\n        target = len(graph) - 1\n        seen = set(blocked)\n        seen.add(0)\n        queue = deque([0])\n        while queue:\n            node = queue.popleft()\n            if node == target:\n                return True\n            for nxt in graph[node]:\n                if nxt not in seen:\n                    seen.add(nxt)\n                    queue.append(nxt)\n        return False",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 canReach：graph 是去处，blocked 是封了的城市，交出 True 或 False",
+    "3": "最后一座城市的编号就是终点",
+    "4": "seen 先放封城的城市（集合：一查就知道在不在），它们不能进",
+    "5": "再把 0 号放进去，免得绕回来又走一遍",
+    "6": "队列 queue（deque：先进先出的排队）里先放起点",
+    "7": "队列不空就继续往外走",
+    "8": "popleft 取出队头的城市",
+    "9": "走到终点了",
+    "10": "交出 True",
+    "11": "看这座城市能去的每个城市",
+    "12": "没封城、没来过才走",
+    "13": "记下来过，不会再进第二次",
+    "14": "排进队尾，等着往外走",
+    "15": "队列空了还没到终点，说明走不通"
+   },
+   "t": "O(V + E)",
+   "s": "O(V)",
+   "def": "V 是城市数，E 是路的条数",
+   "why": "每个城市最多进队一次，每条路最多看一次；seen 和队列最多装 V 个城市",
+   "traps": [
+    "有环时一定要记走过的城市，否则会一直绕圈走不完",
+    "终点被封城时，它在 seen 里，永远进不了队，结果是 False",
+    "一进队就记进 seen，不是等取出时才记，否则同一个城市会进队很多次",
+    "用 set 查成员是一下就好，别用列表，列表要从头找"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    graph = [sorted(rng.sample(range(n), rng.randint(0, min(3, n)))) for _ in range(n)]\n    blocked = rng.sample(range(1, n), rng.randint(0, n - 1))\n    return {'graph': graph, 'blocked': blocked}"
   }
  }
 }

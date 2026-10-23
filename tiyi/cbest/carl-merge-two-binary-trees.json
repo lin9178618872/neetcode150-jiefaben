@@ -75,6 +75,201 @@
     "往下递归传的是每个节点的左孩子（右孩子）组成的新列表，不是原来的节点"
    ],
    "gen": "def gen(rng):\n    def shape(n):\n        left = [None] * n\n        right = [None] * n\n        free = [(0, 0), (0, 1)]\n        for i in range(1, n):\n            k = rng.randrange(len(free)) if rng.random() < 0.6 else len(free) - 1\n            parent, side = free.pop(k)\n            if side == 0:\n                left[parent] = i\n            else:\n                right[parent] = i\n            free += [(i, 0), (i, 1)]\n        return left, right\n\n    def level(vals, left, right):\n        out = []\n        queue = [0] if vals else []\n        head = 0\n        while head < len(queue):\n            i = queue[head]\n            head += 1\n            if i is None:\n                out.append(None)\n                continue\n            out.append(vals[i])\n            queue.append(left[i])\n            queue.append(right[i])\n        while out and out[-1] is None:\n            out.pop()\n        return out\n\n    def tree():\n        n = rng.randint(0, 7)\n        vals = [rng.randint(1, 9) for _ in range(n)]\n        left, right = shape(n)\n        return level(vals, left, right)\n\n    return {'root1': tree(), 'root2': tree(), 'root3': tree()}\n"
+  },
+  "v5": {
+   "name": "队列逐层叠树",
+   "one": "用队列装着要叠的一对节点，数加到第一棵上，需要继续叠的孩子对再放进队列",
+   "idea": "不用递归，自己排一个队（队列：先放进去的先拿出来）。队里每一项是「两棵树同一个位置的两个节点」。拿出一对，把第二个的数加到第一个上；然后看左孩子：两边都有，就把这一对左孩子放进队尾；第一棵没有，就直接把第二棵的左孩子接过来。右孩子同理。例子 [1,3,2] 和 [2,1,3,null,4]：先叠根 1+2=3，左边 3 和 1 都有，排进队，右边 2 和 3 也排进队，一层一层叠下去。",
+   "same": true,
+   "why_best": "递归写法在树像长链时会爆栈。队列写法只处理两棵树重叠的部分，时间 O(min(m, n))，每个位置只看一次，没法更快；空间只是队里最宽一层的节点对，不会爆栈。网站上的答案已经是这个思路，这里改成直接叠到第一棵上，写得更短。",
+   "steps": [
+    "第一棵空就交出第二棵，第二棵空就交出第一棵",
+    "队列 queue 里先放（root1, root2）这一对",
+    "每次拿出一对 node1、node2，把 node2 的数加到 node1 上",
+    "左右孩子两边都有，就把这一对孩子放进队尾，之后再叠",
+    "第一棵这一边没有孩子，就直接接上第二棵的孩子；最后交出 root1"
+   ],
+   "code": "class Solution:\n    def mergeTrees(self, root1: Optional[TreeNode], root2: Optional[TreeNode]) -> Optional[TreeNode]:\n        if root1 is None:\n            return root2\n        if root2 is None:\n            return root1\n        queue = deque([(root1, root2)])\n        while queue:\n            node1, node2 = queue.popleft()\n            node1.val += node2.val\n            if node1.left is not None and node2.left is not None:\n                queue.append((node1.left, node2.left))\n            elif node1.left is None:\n                node1.left = node2.left\n            if node1.right is not None and node2.right is not None:\n                queue.append((node1.right, node2.right))\n            elif node1.right is None:\n                node1.right = node2.right\n        return root1",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 mergeTrees：root1、root2 是两棵树的树根，交出叠好的树根",
+    "3": "第一棵是空的",
+    "4": "那叠出来就是第二棵",
+    "5": "第二棵是空的",
+    "6": "那叠出来就是第一棵",
+    "7": "deque 是双端队列，先放进去的先拿出来；里面放（第一棵的节点，第二棵的节点）一对",
+    "8": "队里还有没叠的一对，就继续",
+    "9": "popleft() 从队头拿出一对，分别叫 node1、node2",
+    "10": "两个都有，数相加，结果直接写在 node1 上",
+    "11": "左边两棵树都有孩子",
+    "12": "把这一对左孩子放进队尾，之后再叠",
+    "13": "只有第二棵可能有左孩子（第一棵没有）",
+    "14": "直接把第二棵的左边一整枝接过来，它是空的也没关系",
+    "15": "右边两棵树都有孩子",
+    "16": "把这一对右孩子放进队尾，之后再叠",
+    "17": "只有第二棵可能有右孩子（第一棵没有）",
+    "18": "直接把第二棵的右边一整枝接过来",
+    "19": "叠好的结果都在 root1 这棵树上，交出树根"
+   },
+   "t": "O(min(m, n))",
+   "s": "O(w)",
+   "def": "m 是 root1 的节点数，n 是 root2 的节点数，w 是重叠部分最宽一层的节点数",
+   "why": "只有两棵树重叠的位置才会入队、出队，每个位置一次；队里最多装下重叠部分最宽的一层",
+   "traps": [
+    "两边都有孩子才入队；只有一边有孩子就直接接上，别再入队",
+    "这份写法会直接改动 root1，如果题目要保留原树，要像网站上那样造新节点",
+    "第一棵没有孩子时，才接第二棵的；第一棵有、第二棵没有，什么都不用做"
+   ],
+   "gen": "def to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef rand_tree(rng, n, top):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.35:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.7:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, 0, 1, n - 1, n - 2])\n    left = max(0, min(n - 1, left))\n    return [rng.randint(1, top), rand_tree(rng, left, top), rand_tree(rng, n - 1 - left, top)]\n\ndef gen(rng):\n    top = rng.choice([3, 6, 9])\n    return {'root1': to_level(rand_tree(rng, rng.randint(0, 9), top)), 'root2': to_level(rand_tree(rng, rng.randint(0, 9), top))}\n"
+  },
+  "v0": {
+   "name": "同步递归叠树",
+   "one": "两棵树一起往下走，同一个位置留下大的数，只有一棵有就用那一棵",
+   "idea": "两棵树像两张透明纸叠在一起，从树根开始一起往下看。某个位置两张纸上都有数，就留下大的那个；只有一张有，那一整枝直接拿来用，不用再往下看。每个位置的左右两边，交给自己去叠。例子 [1,3,2,5] 和 [2,1,3,null,4,null,7]：根是 max(1,2)=2，左边 max(3,1)=3，右边 max(2,3)=3，右边的 7 只有第二棵有，直接接上。",
+   "same": true,
+   "why_best": "每个位置最多看一次，只走两棵树重叠的部分，时间 O(min(n, m))；一边没了就整枝直接拿走，不用再看，每个重叠位置至少要看一眼，没法更快。网站上的答案已经是这个写法。",
+   "steps": [
+    "如果有一棵树是空的，按题目规则直接决定交出什么",
+    "两棵树都有节点，就造一个新节点，写上规定的数",
+    "新节点的左孩子，交给自己去处理两棵树的左孩子",
+    "新节点的右孩子，交给自己去处理两棵树的右孩子",
+    "最后把这个新节点交出去"
+   ],
+   "code": "class Solution:\n    def mergeTrees(self, root1: Optional[TreeNode], root2: Optional[TreeNode]) -> Optional[TreeNode]:\n        if root1 is None:\n            return root2\n        if root2 is None:\n            return root1\n        merged = TreeNode(max(root1.val, root2.val))\n        merged.left = self.mergeTrees(root1.left, root2.left)\n        merged.right = self.mergeTrees(root1.right, root2.right)\n        return merged",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 mergeTrees：root1、root2 是两棵树的树根，交出叠好的树根",
+    "3": "第一棵在这个位置没有节点",
+    "4": "就直接用第二棵的这一枝（也可能是空的）",
+    "5": "第二棵在这个位置没有节点",
+    "6": "就直接用第一棵的这一枝",
+    "7": "两边都有，造新节点，数留下大的那个",
+    "8": "左孩子：把两棵树的左边一枝交给自己去叠",
+    "9": "右孩子：把两棵树的右边一枝交给自己去叠",
+    "10": "交出叠好的这个节点"
+   },
+   "t": "O(min(n, m))",
+   "s": "O(min(h1, h2))",
+   "def": "n 是 root1 的节点数，m 是 root2 的节点数，h1 是 root1 的高度，h2 是 root2 的高度",
+   "why": "只有两棵树重叠的位置才会继续往下走，每个位置一次；递归栈的深度是重叠部分的深度",
+   "traps": [
+    "两棵树都是空时 return root2 也是对的（交出空），不用单独写",
+    "一边为空要整枝直接用，别还往下递归",
+    "留下大的数用 max，别写成相加"
+   ],
+   "gen": "def to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef rand_tree(rng, n, top):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.35:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.7:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, 0, 1, n - 1, n - 2])\n    left = max(0, min(n - 1, left))\n    return [rng.randint(1, top), rand_tree(rng, left, top), rand_tree(rng, n - 1 - left, top)]\n\ndef gen(rng):\n    top = rng.choice([3, 6, 9])\n    return {'root1': to_level(rand_tree(rng, rng.randint(0, 9), top)), 'root2': to_level(rand_tree(rng, rng.randint(0, 9), top))}\n"
+  },
+  "v1": {
+   "name": "同步递归取重叠",
+   "one": "两棵树一起往下走，有一边没人就整枝不要，两边都有才留下并把数相加",
+   "idea": "两棵树像两张透明纸叠在一起，从树根开始一起往下看。只有两张纸上同一个位置都有数，这个位置才留下，数是两个数相加；只要有一张纸在这个位置是空的，这个位置和它下面所有的，一起不要。每个位置的左右两边，交给自己去叠。例子 [1,3,2,5] 和 [2,1,3,null,4,null,7]：根 1+2=3，左边 3+1=4，右边 2+3=5；再往下，第二棵没有 5 那个位置，就不要，最后是 [3,4,5]。",
+   "same": true,
+   "why_best": "每个重叠的位置只看一次，一遇到空位就整枝不要，时间 O(min(n, m))；每个重叠的位置至少要看一眼，没法更快。网站上的答案就是这个写法，已经是最优。",
+   "steps": [
+    "如果有一棵树是空的，按题目规则直接决定交出什么",
+    "两棵树都有节点，就造一个新节点，写上规定的数",
+    "新节点的左孩子，交给自己去处理两棵树的左孩子",
+    "新节点的右孩子，交给自己去处理两棵树的右孩子",
+    "最后把这个新节点交出去"
+   ],
+   "code": "class Solution:\n    def overlapTrees(self, root1: Optional[TreeNode], root2: Optional[TreeNode]) -> Optional[TreeNode]:\n        if root1 is None or root2 is None:\n            return None\n        merged = TreeNode(root1.val + root2.val)\n        merged.left = self.overlapTrees(root1.left, root2.left)\n        merged.right = self.overlapTrees(root1.right, root2.right)\n        return merged",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 overlapTrees：root1、root2 是两棵树的树根，交出只留重叠部分的树根",
+    "3": "有一边在这个位置没有节点，这个位置不算重叠",
+    "4": "不要这个位置，连它下面的整枝一起不要",
+    "5": "两边都有，造新节点，数是两个数相加",
+    "6": "左孩子：把两棵树的左边一枝交给自己去处理",
+    "7": "右孩子：把两棵树的右边一枝交给自己去处理",
+    "8": "交出这个节点"
+   },
+   "t": "O(min(n, m))",
+   "s": "O(min(h1, h2))",
+   "def": "n 是 root1 的节点数，m 是 root2 的节点数，h1 是 root1 的高度，h2 是 root2 的高度",
+   "why": "只有两棵树都有的位置才会往下走，每个位置一次；递归栈的深度是重叠部分的深度",
+   "traps": [
+    "只要有一边是空，就交出 None，不能像原题那样用另一棵的枝",
+    "要两边都有才相加，所以判断条件是 or，不是 and",
+    "一个位置都不重叠时，树根处就会交出 None"
+   ],
+   "gen": "def to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef rand_tree(rng, n, top):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.35:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.7:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, 0, 1, n - 1, n - 2])\n    left = max(0, min(n - 1, left))\n    return [rng.randint(1, top), rand_tree(rng, left, top), rand_tree(rng, n - 1 - left, top)]\n\ndef gen(rng):\n    top = rng.choice([3, 6, 9])\n    return {'root1': to_level(rand_tree(rng, rng.randint(0, 9), top)), 'root2': to_level(rand_tree(rng, rng.randint(0, 9), top))}\n"
+  },
+  "v4": {
+   "name": "同步递归以第一棵为准",
+   "one": "两棵树一起往下走，第一棵没有就不要，第二棵没有就整枝用第一棵的",
+   "idea": "两棵树像两张透明纸叠在一起，但形状以第一张为准。第一张在这个位置是空的，这个位置不要，第二张多出来的也一起不要；第一张有、第二张没有，这一整枝直接用第一张的；两张都有，就造新节点，数相加，左右两边交给自己去叠。例子 [1,2,3] 和 [4,5,null,6]：根 1+4=5，左 2+5=7，右边第二棵是空的，直接用 3，得到 [5,7,3]。",
+   "same": true,
+   "why_best": "每个两棵树重叠的位置只看一次，一边没了整枝处理完，时间 O(min(n, m))；每个重叠的位置至少要看一眼，没法更快。网站上的答案已经是这个写法。",
+   "steps": [
+    "如果有一棵树是空的，按题目规则直接决定交出什么",
+    "两棵树都有节点，就造一个新节点，写上规定的数",
+    "新节点的左孩子，交给自己去处理两棵树的左孩子",
+    "新节点的右孩子，交给自己去处理两棵树的右孩子",
+    "最后把这个新节点交出去"
+   ],
+   "code": "class Solution:\n    def mergeOnFirst(self, root1: Optional[TreeNode], root2: Optional[TreeNode]) -> Optional[TreeNode]:\n        if root1 is None:\n            return None\n        if root2 is None:\n            return root1\n        merged = TreeNode(root1.val + root2.val)\n        merged.left = self.mergeOnFirst(root1.left, root2.left)\n        merged.right = self.mergeOnFirst(root1.right, root2.right)\n        return merged",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 mergeOnFirst：root1、root2 是两棵树的树根，形状以 root1 为准",
+    "3": "第一棵在这个位置没有节点，形状以第一棵为准",
+    "4": "这个位置不要，第二棵多出来的也一起不要",
+    "5": "第二棵在这个位置没有节点",
+    "6": "直接用第一棵的这一整枝",
+    "7": "两边都有，造新节点，数相加",
+    "8": "左孩子：两棵树的左边一枝交给自己去叠",
+    "9": "右孩子：两棵树的右边一枝交给自己去叠",
+    "10": "交出这个节点"
+   },
+   "t": "O(min(n, m))",
+   "s": "O(min(h1, h2))",
+   "def": "n 是 root1 的节点数，m 是 root2 的节点数，h1 是 root1 的高度，h2 是 root2 的高度",
+   "why": "只有两棵树重叠的位置才会往下走，每个位置一次；递归栈的深度是重叠部分的深度",
+   "traps": [
+    "第一棵为空时交出 None，不是交出 root2，这是和原题最大的不同",
+    "第二棵为空时交出 root1，不用再往下递归",
+    "两个 if 的顺序别反：先看 root1 是否为空"
+   ],
+   "gen": "def to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef rand_tree(rng, n, top):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.35:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.7:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, 0, 1, n - 1, n - 2])\n    left = max(0, min(n - 1, left))\n    return [rng.randint(1, top), rand_tree(rng, left, top), rand_tree(rng, n - 1 - left, top)]\n\ndef gen(rng):\n    top = rng.choice([3, 6, 9])\n    return {'root1': to_level(rand_tree(rng, rng.randint(0, 9), top)), 'root2': to_level(rand_tree(rng, rng.randint(0, 9), top))}\n"
+  },
+  "v6": {
+   "name": "给每种子树发编号",
+   "one": "给每种长相的子树发一个编号，左右孩子编号排好序，再比两棵树的编号",
+   "idea": "翻转后长得一样的子树，应该算同一种。所以从下往上给每个节点算一个编号：数一样、两个孩子的编号（不分左右，小的在前）一样，就是同一种，发同一个编号，用字典记着（哈希表：一查就知道有没有）。空位的编号是 0。最后两棵树的根编号一样，就能翻成一样。例子 [1,2,3] 和 [1,3,2]：2 和 3 各是一种，根的两个孩子编号排好序后都是（2 的编号，3 的编号），所以根编号相同，交出 True。",
+   "same": false,
+   "why_best": "网站上的答案每个节点都要试「不翻」和「翻」两种，数全一样时会反复比较，是 O(n * m)。这里每个节点只算一次、查字典一次，两棵树加起来是 O(n + m)；每个节点至少要看一眼，没法更快。",
+   "steps": [
+    "准备字典 ids，记「（数，小的孩子编号，大的孩子编号）→ 编号」，两棵树共用",
+    "定义 shape(node)：空位交出 0，否则先算出左右孩子的编号",
+    "用（数，小的编号，大的编号）当钥匙，字典里没有就发一个新编号",
+    "交出这把钥匙的编号，同一种长相永远是同一个编号",
+    "分别算两棵树的根编号，一样就是 True，不一样就是 False"
+   ],
+   "code": "class Solution:\n    def flipEquiv(self, root1: Optional[TreeNode], root2: Optional[TreeNode]) -> bool:\n        ids = {}\n        def shape(node):\n            if node is None:\n                return 0\n            left_id = shape(node.left)\n            right_id = shape(node.right)\n            key = (node.val, min(left_id, right_id), max(left_id, right_id))\n            if key not in ids:\n                ids[key] = len(ids) + 1\n            return ids[key]\n        return shape(root1) == shape(root2)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 flipEquiv：root1、root2 是两棵树的树根，交出 True 或 False",
+    "3": "字典 ids：键是（数，小编号，大编号），值是这种子树的编号，两棵树共用",
+    "4": "定义小函数 shape：算出以 node 为根的子树的编号",
+    "5": "这是个空位",
+    "6": "空位的编号规定是 0，真正的编号从 1 开始",
+    "7": "先算左孩子的编号，交给自己去算",
+    "8": "再算右孩子的编号",
+    "9": "左右孩子可以翻转，所以把小的编号放前面，这样翻不翻钥匙都一样",
+    "10": "这种长相以前没见过",
+    "11": "发一个新编号：现在字典里有几种，就发几加 1",
+    "12": "交出这种子树的编号",
+    "13": "两棵树的根编号一样，说明翻一翻就能变得一模一样"
+   },
+   "t": "O(n + m)",
+   "s": "O(n + m)",
+   "def": "n 是 root1 的节点数，m 是 root2 的节点数",
+   "why": "每个节点只算一次编号，查字典、写字典都是一下就好；字典最多记 n + m 种子树",
+   "traps": [
+    "两棵树要共用同一个字典，分开用的话同样的子树会发不同编号",
+    "左右编号要排序（min、max）后再当钥匙，不排序就分不出翻转",
+    "空位编号要用 0，别和第一个真编号 1 搞混"
+   ],
+   "gen": "def to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef rand_tree(rng, n, top):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.35:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.7:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, 0, 1, n - 1, n - 2])\n    left = max(0, min(n - 1, left))\n    return [rng.randint(1, top), rand_tree(rng, left, top), rand_tree(rng, n - 1 - left, top)]\n\ndef flip(rng, node, change):\n    if node is None:\n        return None\n    left = flip(rng, node[1], change)\n    right = flip(rng, node[2], change)\n    if rng.random() < 0.5:\n        left, right = right, left\n    value = node[0]\n    if change and rng.random() < 0.08:\n        value = rng.randint(1, 4)\n    return [value, left, right]\n\ndef gen(rng):\n    n = rng.randint(0, 9)\n    top = rng.choice([2, 3, 5, 9])\n    first = rand_tree(rng, n, top)\n    r = rng.random()\n    if r < 0.4:\n        second = flip(rng, first, False)\n    elif r < 0.75:\n        second = flip(rng, first, True)\n    else:\n        second = rand_tree(rng, rng.randint(max(0, n - 1), n + 1), top)\n    return {'root1': to_level(first), 'root2': to_level(second)}\n"
   }
  }
 }

@@ -142,6 +142,51 @@
     "差要用 abs，因为可能是 first 的数大，也可能是 second 的数大"
    ],
    "gen": "def gen(rng):\n    def shape(n):\n        left = [None] * n\n        right = [None] * n\n        free = [(0, 0), (0, 1)]\n        for i in range(1, n):\n            k = rng.randrange(len(free)) if rng.random() < 0.6 else len(free) - 1\n            parent, side = free.pop(k)\n            if side == 0:\n                left[parent] = i\n            else:\n                right[parent] = i\n            free += [(i, 0), (i, 1)]\n        return left, right\n\n    def level(vals, left, right):\n        out = []\n        queue = [0] if vals else []\n        head = 0\n        while head < len(queue):\n            i = queue[head]\n            head += 1\n            if i is None:\n                out.append(None)\n                continue\n            out.append(vals[i])\n            queue.append(left[i])\n            queue.append(right[i])\n        while out and out[-1] is None:\n            out.pop()\n        return out\n\n    def tree():\n        n = rng.randint(1, 8)\n        vals = [rng.randint(-30, 30) for _ in range(n)]\n        left, right = shape(n)\n        return level(vals, left, right)\n\n    return {'root': tree(), 'other': tree()}\n"
+  },
+  "v4": {
+   "name": "范围剪枝的中序遍历",
+   "one": "按「左、自己、右」走，只看范围内的数，只比相邻两个数的差",
+   "idea": "搜索树按「左、自己、右」走，数字就是从小到大，最小的差一定出现在相邻的两个数之间。所以只用记住上一个看到的数 prev，每看到一个新的范围内的数，就用它减 prev 更新最小差。再加两条剪枝：当前数比 low 大才往左，当前数比 high 小才往右，范围外的整枝不走。例子 root=[9,3,15,1,6,12,20]、low=5、high=15：范围内的数从小到大是 6、9、12、15，相邻的差是 3、3、3，答案 3。",
+   "same": false,
+   "why_best": "网站上的答案把整棵树都走一遍，是 O(n)。这里加上范围剪枝，只走范围内的数和一条路，是 O(h + k)，h 是树高，k 是范围内的个数；每个范围内的数至少要看一眼，没法更快。空间只有递归栈 O(h)。",
+   "steps": [
+    "prev 记上一个范围内的数，smallest 记最小的差，一开始是无穷大",
+    "写小函数 inorder(node) 按「左、自己、右」走，遇到空位就返回",
+    "当前数比 low 大才往左走",
+    "当前数在范围里：prev 有值就用差更新 smallest，再把 prev 改成当前数",
+    "当前数比 high 小才往右走；走完交出 smallest"
+   ],
+   "code": "class Solution:\n    def getRangeDifference(self, root: Optional[TreeNode], low: int, high: int) -> int:\n        prev = None\n        smallest = float('inf')\n        def inorder(node):\n            nonlocal prev, smallest\n            if node is None:\n                return\n            if low < node.val:\n                inorder(node.left)\n            if low <= node.val <= high:\n                if prev is not None:\n                    smallest = min(smallest, node.val - prev)\n                prev = node.val\n            if node.val < high:\n                inorder(node.right)\n        inorder(root)\n        return smallest",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 getRangeDifference：root 是树根，low、high 是范围，交出最小的差",
+    "3": "prev 记上一个范围内的数，还没有时是 None",
+    "4": "smallest 记最小的差，先放无穷大，任何差都比它小",
+    "5": "定义小函数 inorder：按「左、自己、右」走这一枝",
+    "6": "nonlocal 表示改的是外面方法里的 prev 和 smallest，不是新变量",
+    "7": "走到空位",
+    "8": "没有数可看，返回",
+    "9": "当前数比 low 大，左边才可能有范围内的数",
+    "10": "先走左边，这样数是从小到大来的",
+    "11": "当前数在 low 到 high 之间（包括两头）",
+    "12": "前面已经有一个范围内的数了",
+    "13": "这个数减上一个数，就是相邻的差，取最小的",
+    "14": "把当前数记成「上一个数」，给下一个用",
+    "15": "当前数比 high 小，右边才可能有范围内的数",
+    "16": "再走右边",
+    "17": "从树根开始走",
+    "18": "交出最小的差，题目保证范围内至少有两个数"
+   },
+   "t": "O(h + k)",
+   "s": "O(h)",
+   "def": "h 是树的高度，k 是范围内的节点个数",
+   "why": "只走范围内的节点和一条下行的路；递归栈最深 h 层，其它变量是常数个",
+   "traps": [
+    "只比相邻的两个数就够了，别把范围内的数两两比较",
+    "prev 在没有数时是 None，要先判断才能相减",
+    "nonlocal 别漏，不然里面改 prev 会报错或者改不到外面的"
+   ],
+   "gen": "def to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef insert(node, v):\n    if node is None:\n        return [v, None, None]\n    if v <= node[0]:\n        node[1] = insert(node[1], v)\n    else:\n        node[2] = insert(node[2], v)\n    return node\n\ndef bst(rng, vals):\n    vals = list(vals)\n    r = rng.random()\n    if r < 0.15:\n        vals.sort()\n    elif r < 0.3:\n        vals.sort(reverse=True)\n    else:\n        rng.shuffle(vals)\n    root = None\n    for v in vals:\n        root = insert(root, v)\n    return root\n\ndef gen(rng):\n    n = rng.randint(2, 10)\n    vals = rng.sample(range(1, 50), n)\n    a, b = sorted(rng.sample(vals, 2))\n    return {'root': to_level(bst(rng, vals)), 'low': max(1, a - rng.randint(0, 2)), 'high': b + rng.randint(0, 2)}\n"
   }
  }
 }

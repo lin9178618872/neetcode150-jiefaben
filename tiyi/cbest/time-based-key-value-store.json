@@ -94,6 +94,147 @@
     "每个名字各用一个列表，不能把所有名字的时间混在一起"
    ],
    "gen": "def gen(rng):\n    keys = ['a', 'b', 'c'][:rng.randint(1, 3)]\n    ops = ['TimeMap']\n    args = [[]]\n    now = 0\n    for _ in range(rng.randint(4, 18)):\n        now += rng.randint(1, 3)\n        key = rng.choice(keys)\n        if rng.random() < 0.55:\n            ops.append('set')\n            args.append([key, 'v' + str(now), now])\n        else:\n            ops.append('count')\n            args.append([key, rng.randint(0, now + 1)])\n    return {'ops': ops, 'args': args}"
+  },
+  "v2": {
+   "name": "按时间插入加二分查",
+   "one": "两本并排的本子，插入时二分找位置保持按时间排好，查询时二分找最新的一条",
+   "idea": "每个名字配两本并排的本子：一本记时间（一直从小到大排好），一本记内容，同一行是同一条。记新的一条时，用二分（每次砍掉一半）找到它该插在第几行，两本本子都插在这一行，时间就一直是排好的。查的时候，用二分找「时间比 timestamp 大的第一行」，它的前一行就是到这一刻为止最新的。例子：先记 3 点 happy，再记 1 点 sad，时间本是 [1, 3]；查 2 点，第一个比 2 大的是 3，前一行就是 sad。",
+   "same": true,
+   "why_best": "这张卡现在的答案一格一格往前挪着找位置，要比较 O(n) 次，再插入也是 O(n)。这里改用二分找位置，比较只要 O(log n) 次，但插入要挪后面的数，set 总的还是 O(n)，量级和现在的答案一样。想让 set 也变成 O(log n) 要用平衡树，面试一般不要求。",
+   "steps": [
+    "每个名字配两本并排的列表：时间本和内容本，行对行",
+    "set 时用 bisect_left 二分找出 timestamp 该插在哪一行",
+    "把时间和内容分别插进两本本子的这一行，时间保持从小到大",
+    "get 时用 bisect_right 找出第一个时间大于 timestamp 的行",
+    "这一行是第 0 行，交出空字符串，否则交出前一行的内容"
+   ],
+   "code": "from bisect import bisect_left, bisect_right\n\nclass TimeMap:\n    def __init__(self):\n        self.times = {}\n        self.values = {}\n\n    def set(self, key: str, value: str, timestamp: int) -> None:\n        if key not in self.times:\n            self.times[key] = []\n            self.values[key] = []\n        index = bisect_left(self.times[key], timestamp)\n        self.times[key].insert(index, timestamp)\n        self.values[key].insert(index, value)\n\n    def get(self, key: str, timestamp: int) -> str:\n        if key not in self.times:\n            return \"\"\n        index = bisect_right(self.times[key], timestamp)\n        if index == 0:\n            return \"\"\n        return self.values[key][index - 1]",
+   "lines": {
+    "1": "从 bisect 里拿来两个二分工具：bisect_left 和 bisect_right，不用自己写二分",
+    "3": "LeetCode 规定设计题写成一个类（装数据和方法的盒子）",
+    "4": "构造方法：造 TimeMap 时自动运行一次，用来准备本子",
+    "5": "times 字典：名字 → 这个名字的时间本，时间一直从小到大排好",
+    "6": "values 字典：名字 → 内容本，第几行和时间本的第几行是同一条",
+    "8": "定义 set：记下名字 key、内容 value 和时间 timestamp",
+    "9": "这个名字第一次出现，就要给它建本子",
+    "10": "建一个空的时间本",
+    "11": "建一个空的内容本",
+    "12": "bisect_left 用二分（每次砍掉一半）找出 timestamp 该插在哪一行才保持排好",
+    "13": "把时间插进时间本的第 index 行，insert 会把后面的行往后挪一格",
+    "14": "内容也插进内容本的同一行，两本才不会对不上",
+    "16": "定义 get：查名字 key 到 timestamp 这一刻为止最新的那条",
+    "17": "这个名字从来没有记过，一条都没有",
+    "18": "交出空字符串",
+    "19": "bisect_right 二分找出第一个时间大于 timestamp 的行，它前面的都不晚于这一刻",
+    "20": "如果是第 0 行，说明所有记录都晚于这一刻",
+    "21": "没有符合的记录，交出空字符串",
+    "22": "第 index - 1 行就是不晚于这一刻、最新的那条，交出它的内容"
+   },
+   "t": "set O(n)，get O(log n)",
+   "s": "O(N)",
+   "def": "n 是同一个名字下记过的条数，N 是所有名字加起来记过的条数",
+   "why": "set 二分找位置很快，但列表插入要挪后面的数，最多 n 个；get 只是一次二分；两本本子一共装 N 条",
+   "traps": [
+    "查「到这一刻为止（包括这一刻）」要用 bisect_right，bisect_left 会漏掉刚好等于它的那条",
+    "时间本和内容本必须插在同一行，只插一本两本就对不上了",
+    "bisect_right 交出的是「第一个更晚的行」，答案是它的前一行 index - 1，别忘了减 1",
+    "没有这个名字，或者所有记录都比这一刻晚，都要交出空字符串"
+   ],
+   "gen": "def gen(rng):\n    keys = [\"a\", \"b\", \"c\"][:rng.randint(1, 3)]\n    used = {key: set() for key in keys}\n    ops = [\"TimeMap\"]\n    args = [[]]\n    for _ in range(rng.randint(4, 20)):\n        key = rng.choice(keys)\n        if rng.random() < 0.55:\n            timestamp = rng.randint(1, 25)\n            if timestamp in used[key]:\n                continue\n            used[key].add(timestamp)\n            ops.append(\"set\")\n            args.append([key, \"v\" + str(timestamp), timestamp])\n        else:\n            ops.append(\"get\")\n            args.append([key, rng.randint(0, 27)])\n    return {\"ops\": ops, \"args\": args}"
+  },
+  "v0": {
+   "name": "二分找第一个不早于",
+   "one": "每个名字两本并排的本子，set 直接追加，get 用二分找第一个时间不早于 timestamp 的行",
+   "idea": "每个名字配两本并排的本子：一本记时间，一本记内容，同一行是同一条。因为 set 的时间越来越大，新的一条直接记在最后，时间本天然是排好的。查的时候不用从头翻，用二分（每次砍掉一半）找「第一个时间大于等于 timestamp」的那一行，那一行就是答案。例子：alice 在 2 点记了 happy，4 点记了 sad，时间本是 [2, 4]；查 3 点，第一个不早于 3 的是 4，交出 sad；查 5 点，找不到，交出空字符串。",
+   "same": true,
+   "why_best": "一条一条往后翻着找，每次 get 是 O(n)。这里时间本是排好的，用二分每次砍掉一半，get 是 O(log n)，set 只是在最后追加，是 O(1)。要在排好的数据里找位置，二分已经是最快的办法。这张卡现在的答案也是二分，已经最优；这里用 bisect_left，代码更短。",
+   "steps": [
+    "每个名字配两本并排的列表：时间本和内容本",
+    "set 时直接把时间和内容追加到两本本子的最后，O(1)",
+    "get 时先看有没有这个名字，没有就交出空字符串",
+    "用 bisect_left 二分找第一个时间大于等于 timestamp 的行",
+    "找到的行号等于本子长度就是没有，交出空字符串，否则交出这一行的内容"
+   ],
+   "code": "from bisect import bisect_left\n\nclass TimeMap:\n    def __init__(self):\n        self.times = {}\n        self.values = {}\n\n    def set(self, key: str, value: str, timestamp: int) -> None:\n        if key not in self.times:\n            self.times[key] = []\n            self.values[key] = []\n        self.times[key].append(timestamp)\n        self.values[key].append(value)\n\n    def get(self, key: str, timestamp: int) -> str:\n        if key not in self.times:\n            return \"\"\n        index = bisect_left(self.times[key], timestamp)\n        if index == len(self.times[key]):\n            return \"\"\n        return self.values[key][index]",
+   "lines": {
+    "1": "从 bisect 里拿来二分工具 bisect_left，不用自己写二分",
+    "3": "LeetCode 规定设计题写成一个类（装数据和方法的盒子）",
+    "4": "构造方法：造 TimeMap 时自动运行一次，用来准备本子",
+    "5": "times 字典：名字 → 这个名字的时间本，时间越来越大所以天然排好",
+    "6": "values 字典：名字 → 内容本，第几行和时间本的第几行是同一条",
+    "8": "定义 set：记下名字 key、内容 value 和时间 timestamp",
+    "9": "这个名字第一次出现，就要给它建本子",
+    "10": "建一个空的时间本",
+    "11": "建一个空的内容本",
+    "12": "时间越来越大，直接把时间加在时间本最后就还是排好的",
+    "13": "内容也加在内容本最后，两本行对行",
+    "15": "定义 get：查名字 key 在 timestamp 这一刻或之后最早的那条",
+    "16": "这个名字从来没有记过，一条都没有",
+    "17": "交出空字符串",
+    "18": "bisect_left 用二分（每次砍掉一半）找出第一个时间大于等于 timestamp 的行",
+    "19": "index 等于本子的长度，说明所有记录都比这一刻早",
+    "20": "之后一条都没有，交出空字符串",
+    "21": "第 index 行就是这一刻或之后最早的那条，交出它的内容"
+   },
+   "t": "set O(1)，get O(log n)",
+   "s": "O(N)",
+   "def": "n 是同一个名字下记过的条数，N 是所有名字加起来记过的条数",
+   "why": "set 只是追加；get 在排好的时间本上二分，每次砍掉一半；两本本子一共装 N 条",
+   "traps": [
+    "找「这一刻或之后」要用 bisect_left，bisect_right 会把刚好等于它的那条跳过去",
+    "行号等于本子长度时再取内容会越界，要先判断并交出空字符串",
+    "和原题相反：原题找的是更早的那一条，这里是更晚的那一条，不用再减 1"
+   ],
+   "gen": "def gen(rng):\n    keys = [\"a\", \"b\", \"c\"][:rng.randint(1, 3)]\n    ops = [\"TimeMap\"]\n    args = [[]]\n    now = 0\n    for _ in range(rng.randint(4, 18)):\n        key = rng.choice(keys)\n        if rng.random() < 0.55:\n            now += rng.randint(1, 3)\n            ops.append(\"set\")\n            args.append([key, \"v\" + str(now), now])\n        else:\n            ops.append(\"get\")\n            args.append([key, rng.randint(0, now + 2)])\n    return {\"ops\": ops, \"args\": args}"
+  },
+  "v4": {
+   "name": "二分找最新再判过期",
+   "one": "先用二分找到不晚于 timestamp 的最新一条，再看它是不是已经放太久",
+   "idea": "每个名字配两本并排的本子：时间本和内容本。set 的时间越来越大，直接追加。查的时候先用二分（每次砍掉一半）找到「不晚于 timestamp 的最新一条」，再算一下这一刻比它晚了多少：晚了超过 ttl 就当过期，交出空字符串；没过期才交出内容。例子 ttl = 3，a 在 1 点记了 x：4 点来查，4 - 1 = 3，不超过 3，交出 x；5 点来查，5 - 1 = 4，超过 3，交出空字符串。",
+   "same": true,
+   "why_best": "一条条往回翻着找最新的一条，get 是 O(n)。这里时间本是排好的，用二分找到最新的一条，只比较一次时间差就知道有没有过期，get 是 O(log n)，set 是 O(1)。这张卡现在的答案也是二分，已经最优；这里用 bisect_right，不用再单独记 res 和 res_time。",
+   "steps": [
+    "造的时候记下 ttl，每个名字配时间本和内容本，行对行",
+    "set 时直接把时间和内容追加到两本本子的最后",
+    "get 时用 bisect_right 二分找第一个时间大于 timestamp 的行",
+    "这一行是第 0 行，说明没有符合的，交出空字符串",
+    "取前一行的时间，timestamp 减它大于 ttl 就过期，交出空字符串，否则交出它的内容"
+   ],
+   "code": "from bisect import bisect_right\n\nclass TimeMap:\n    def __init__(self, ttl: int):\n        self.ttl = ttl\n        self.times = {}\n        self.values = {}\n\n    def set(self, key: str, value: str, timestamp: int) -> None:\n        if key not in self.times:\n            self.times[key] = []\n            self.values[key] = []\n        self.times[key].append(timestamp)\n        self.values[key].append(value)\n\n    def get(self, key: str, timestamp: int) -> str:\n        if key not in self.times:\n            return \"\"\n        index = bisect_right(self.times[key], timestamp)\n        if index == 0:\n            return \"\"\n        if timestamp - self.times[key][index - 1] > self.ttl:\n            return \"\"\n        return self.values[key][index - 1]",
+   "lines": {
+    "1": "从 bisect 里拿来二分工具 bisect_right，不用自己写二分",
+    "3": "LeetCode 规定设计题写成一个类（装数据和方法的盒子）",
+    "4": "构造方法：造 TimeMap 时给一个 ttl（内容能保鲜多久）",
+    "5": "把 ttl 记下来，get 判断过期时要用",
+    "6": "times 字典：名字 → 这个名字的时间本，时间越来越大所以天然排好",
+    "7": "values 字典：名字 → 内容本，第几行和时间本的第几行是同一条",
+    "9": "定义 set：记下名字 key、内容 value 和时间 timestamp",
+    "10": "这个名字第一次出现，就要给它建本子",
+    "11": "建一个空的时间本",
+    "12": "建一个空的内容本",
+    "13": "时间越来越大，直接追加到时间本最后就还是排好的",
+    "14": "内容也追加到内容本最后，两本行对行",
+    "16": "定义 get：查名字 key 到 timestamp 为止最新的一条，过期了就查不到",
+    "17": "这个名字从来没有记过，一条都没有",
+    "18": "交出空字符串",
+    "19": "bisect_right 用二分（每次砍掉一半）找出第一个时间大于 timestamp 的行",
+    "20": "第 0 行就已经晚于这一刻，说明没有不晚于它的记录",
+    "21": "没有符合的记录，交出空字符串",
+    "22": "前一行（index - 1）是最新的那条；这一刻减去它的时间，大于 ttl 就是过期了",
+    "23": "过期了，交出空字符串",
+    "24": "没过期，交出前一行的内容"
+   },
+   "t": "set O(1)，get O(log n)",
+   "s": "O(N)",
+   "def": "n 是同一个名字下记过的条数，N 是所有名字加起来记过的条数",
+   "why": "set 只是追加；get 一次二分再比较一下时间差；两本本子一共装 N 条",
+   "traps": [
+    "过期的条件是「差大于 ttl」，差刚好等于 ttl 还没过期，别写成大于等于",
+    "要先找到最新的那一条再判断过期，不能先判断再找",
+    "没有任何符合的记录时（index 是 0）要先交出空字符串，不然 index - 1 会变成 -1",
+    "ttl 可以是 0：这时只有时间刚好相等的那条才查得到"
+   ],
+   "gen": "def gen(rng):\n    keys = [\"a\", \"b\", \"c\"][:rng.randint(1, 3)]\n    ops = [\"TimeMap\"]\n    args = [[rng.randint(0, 5)]]\n    now = 0\n    for _ in range(rng.randint(4, 18)):\n        key = rng.choice(keys)\n        if rng.random() < 0.5:\n            now += rng.randint(1, 3)\n            ops.append(\"set\")\n            args.append([key, \"v\" + str(now), now])\n        else:\n            ops.append(\"get\")\n            args.append([key, rng.randint(0, now + 6)])\n    return {\"ops\": ops, \"args\": args}"
   }
  }
 }

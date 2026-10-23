@@ -120,6 +120,166 @@
     "美味值最大 2^20，试 14 个幂就够，少试会漏对"
    ],
    "gen": "def gen(rng):\n    ops = []\n    have = {}\n    for _ in range(rng.randint(1, 16)):\n        present = sorted(x for x in have if have[x] > 0)\n        if present and rng.random() < 0.35:\n            x = rng.choice(present)\n            have[x] -= 1\n            ops.append([-1, x])\n        else:\n            if present and rng.random() < 0.4:\n                x = max(0, 3 ** rng.randint(0, 4) - rng.choice(present))\n            else:\n                x = rng.randint(0, 12)\n            have[x] = have.get(x, 0) + 1\n            ops.append([1, x])\n    return {'ops': ops}"
+  },
+  "v2": {
+   "name": "固定一个再配两个",
+   "one": "固定最左的菜，用字典数「后面两道菜」凑成 2 的幂的情况，一共 O(n²)",
+   "idea": "三道菜 i < j < l 的和是 2 的幂。先固定最左的菜 i，再往右一个个看 j：j 当作「中间那道」，字典 seen 里记着 i 和 j 之间每种菜有几道，试每个 2 的幂 2^p，看「2^p - 菜 i - 菜 j」在不在 seen，在就多几顿，最后才把菜 j 记进 seen。例子 [0,0,1,1]：菜 0 固定，配出 (0,0,1) 两种、(0,1,1) 两种，共 4 顿。",
+   "same": false,
+   "why_best": "暴力做法三层循环试所有三道菜，是 O(n³)。现在的答案用字典记下所有两道菜的和，是 O(n²) 的空间；这里每次只用一个字典 seen，时间还是 O(n²)，空间只有 O(n)。还有用卷积（快速傅里叶变换）的更快做法，面试一般不要求。",
+   "steps": [
+    "准备 total 记一共有几顿，n 是菜的个数",
+    "固定最左的菜 i，每次换 i 都准备一个新的空字典 seen",
+    "j 从 i 后面往右看，对每个 2 的幂算还缺的一道菜 need",
+    "把 seen 里有几道 need 加进 total",
+    "这一轮 j 看完，才把菜 j 记进 seen",
+    "全部做完，把 total 除以 1000000007 取余交出"
+   ],
+   "code": "class Solution:\n    def countTriples(self, deliciousness: List[int]) -> int:\n        MOD = 10**9 + 7\n        total = 0\n        n = len(deliciousness)\n        for i in range(n):\n            seen = {}\n            for j in range(i + 1, n):\n                for power in range(22):\n                    need = 2 ** power - deliciousness[i] - deliciousness[j]\n                    total += seen.get(need, 0)\n                seen[deliciousness[j]] = seen.get(deliciousness[j], 0) + 1\n        return total % MOD",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countTriples：deliciousness 是每道菜的美味值",
+    "3": "MOD 是要取余的数，10**9 + 7 就是 1000000007",
+    "4": "total 记一共有几顿",
+    "5": "n 是菜的个数",
+    "6": "i 是三道菜里最左的那道的位置",
+    "7": "seen 是空字典：记 i 后面、已经看过的菜各有几道",
+    "8": "j 是中间那道菜的位置，从 i 的右边开始",
+    "9": "试 2 的 0 次方到 21 次方（三道菜的和最多约 310 万，不会到 2 的 22 次方）",
+    "10": "2 ** power 是 2 的幂；还缺的一道菜 need，等于幂减去另外两道",
+    "11": "seen 里有几道 need，就多几顿大餐（没有就加 0）",
+    "12": "菜 j 用完了，才把它记进 seen，这样最右那道菜永远排在 j 后面",
+    "13": "取余后交出答案"
+   },
+   "t": "O(n^2)",
+   "s": "O(n)",
+   "def": "n 是 deliciousness 的长度",
+   "why": "外面两层循环 n × n 次，里面试固定 22 个幂；每个 seen 最多装 n 个数",
+   "traps": [
+    "要先查 seen 再把菜 j 记进去，不然同一道菜会被用两次",
+    "2 的幂要试到 2 的 21 次方，因为三个数最大可以到 3 乘 2 的 20 次方",
+    "每换一个 i 就要新建一个空的 seen，不然会把前面一轮的菜带过来",
+    "不同位置的两道菜美味值相同也是两道不同的菜，字典要记个数"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(0, 12)\n    nums = []\n    for _ in range(n):\n        r = rng.random()\n        if r < 0.6:\n            nums.append(rng.randint(0, 20))\n        elif r < 0.8:\n            nums.append(2 ** rng.randint(0, 20))\n        else:\n            nums.append(2 ** 20 - rng.randint(0, 5))\n    return {'deliciousness': nums}"
+  },
+  "v1": {
+   "name": "哈希表一次遍历",
+   "one": "边走边记，每道菜先记自己，再试每个 2 的幂，看缺的那份之前有几道",
+   "idea": "像找搭档：每看到一道菜 value，先把自己记进字典 seen，再试 2 的 0 次方、2 的 1 次方……一直到 2 的 21 次方，看「幂减 value」这个搭档以前出现过几次，有几个就多几顿。先记再查，所以菜自己也能配自己。例子 [1,1,1]：第一个 1 先记，1 + 1 = 2，配自己 1 顿；第二个 1，有两个搭档，2 顿；第三个 3 顿，共 6 顿。",
+   "same": true,
+   "why_best": "暴力做法把每两道菜都配一次，是 O(n²)。这里每道菜只看一次，试固定 22 个幂，查字典一下就好，是 O(n)；每道菜至少要看一眼，不可能更快。这张卡现在的答案已经是最优。",
+   "steps": [
+    "准备空字典 seen 记每个美味值出现的次数，pairs 记大餐数",
+    "从左往右看每道菜 value，先把它记进 seen",
+    "试 22 个 2 的幂，算搭档 need = 幂 - value",
+    "把 seen 里 need 出现的次数加进 pairs",
+    "全部看完，把 pairs 除以 1000000007 取余交出"
+   ],
+   "code": "class Solution:\n    def countPairs(self, deliciousness: List[int]) -> int:\n        MOD = 10**9 + 7\n        seen = {}\n        pairs = 0\n        for value in deliciousness:\n            seen[value] = seen.get(value, 0) + 1\n            for power in range(22):\n                pairs += seen.get(2 ** power - value, 0)\n        return pairs % MOD",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countPairs：deliciousness 是每道菜的美味值",
+    "3": "MOD 是要取余的数，10**9 + 7 就是 1000000007",
+    "4": "seen 是空字典：键是美味值，值是出现了几次",
+    "5": "pairs 记大餐有几顿",
+    "6": "从左往右看每道菜",
+    "7": "先记自己：字典 get 查不到给 0，再加 1，所以自己也能配自己",
+    "8": "试 2 的 0 次方到 21 次方（两道菜最多到 2 的 21 次方）",
+    "9": "2 ** power 是 2 的幂，减去 value 就是搭档；seen 里有几个就多几顿",
+    "10": "取余后交出答案"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 deliciousness 的长度",
+   "why": "每道菜只看一次，里面试固定 22 个幂，每次查字典一下；字典最多记 n 种美味值",
+   "traps": [
+    "这次可以自己配自己，所以要先记自己再查，顺序和原题相反",
+    "两道不同的菜不分先后，只在后来的那道菜这里数一次，不会重复",
+    "2 的幂要试到 2 的 21 次方，两道菜最大可以到 2 的 21 次方",
+    "数很大，最后要取余 MOD"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(0, 12)\n    nums = []\n    for _ in range(n):\n        r = rng.random()\n        if r < 0.6:\n            nums.append(rng.randint(0, 40))\n        elif r < 0.8:\n            nums.append(2 ** rng.randint(0, 20))\n        else:\n            nums.append(2 ** 20 - rng.randint(0, 5))\n    return {'deliciousness': nums}"
+  },
+  "v4": {
+   "name": "哈希表一次遍历",
+   "one": "边走边记，每道菜试每个 2 的幂，搭档的美味值不能和自己一样，一样的跳过",
+   "idea": "像找搭档：每看到一道菜 value，试 2 的 0 次方到 2 的 21 次方，算搭档 need = 幂 - value，看字典 seen 里这个搭档以前出现过几次，有几个就多几顿。这次规定搭档和自己的美味值不能一样，所以 need 等于 value 的直接跳过。最后才把自己记进 seen。例子 [1,1,3]：第一个 1 没搭档；第二个 1 的搭档也是 1，跳过；3 的搭档是 1，有两个，共 2 顿。",
+   "same": true,
+   "why_best": "暴力做法把每两道菜都配一次，是 O(n²)。这里每道菜只看一次，试固定 22 个幂，查字典一下就好，是 O(n)；每道菜至少要看一眼，不可能更快。这张卡现在的答案已经是最优。",
+   "steps": [
+    "准备空字典 seen 记每个美味值出现的次数，pairs 记大餐数",
+    "从左往右看每道菜 value，试 22 个 2 的幂，算搭档 need",
+    "搭档和自己美味值一样就跳过，不一样就把 seen 里 need 的个数加进 pairs",
+    "这道菜试完，再把它记进 seen",
+    "全部看完，把 pairs 除以 1000000007 取余交出"
+   ],
+   "code": "class Solution:\n    def countDifferentPairs(self, deliciousness: List[int]) -> int:\n        MOD = 10**9 + 7\n        seen = {}\n        pairs = 0\n        for value in deliciousness:\n            for power in range(22):\n                need = 2 ** power - value\n                if need != value:\n                    pairs += seen.get(need, 0)\n            seen[value] = seen.get(value, 0) + 1\n        return pairs % MOD",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countDifferentPairs：deliciousness 是每道菜的美味值",
+    "3": "MOD 是要取余的数，10**9 + 7 就是 1000000007",
+    "4": "seen 是空字典：键是美味值，值是出现了几次",
+    "5": "pairs 记大餐有几顿",
+    "6": "从左往右看每道菜",
+    "7": "试 2 的 0 次方到 21 次方",
+    "8": "2 ** power 是 2 的幂，减去 value 就是搭档 need",
+    "9": "搭档的美味值和自己不一样才算",
+    "10": "seen 里有几个搭档，就多几顿（get 查不到给 0）",
+    "11": "先查完，再把自己记进 seen，所以自己不会配自己",
+    "12": "取余后交出答案"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 deliciousness 的长度",
+   "why": "每道菜只看一次，里面试固定 22 个幂，每次查字典一下；字典最多记 n 种美味值",
+   "traps": [
+    "need 等于 value 时要跳过：美味值一样的两道菜不能配",
+    "要先查 seen 再记自己，顺序反了会多算",
+    "两道美味值一样的菜互相不配，但它们各自和别的菜配要照常数",
+    "数很大，最后要取余 MOD"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(0, 12)\n    nums = []\n    for _ in range(n):\n        r = rng.random()\n        if r < 0.6:\n            nums.append(rng.randint(0, 40))\n        elif r < 0.8:\n            nums.append(2 ** rng.randint(0, 20))\n        else:\n            nums.append(2 ** 20 - rng.randint(0, 5))\n    return {'deliciousness': nums}"
+  },
+  "v7": {
+   "name": "前缀和加哈希表",
+   "one": "边走边算前缀和 total，试每个 2 的幂，看「total - 幂」这个前缀和以前出现过几次",
+   "idea": "连续一段的和 = 现在的前缀和（从头加到这里）- 这一段前面的前缀和。想让这一段的和是 2 的幂 2^p，就要找前面有几个前缀和等于「total - 2^p」。字典 seen 记每个前缀和出现的次数，一开始放 0（什么都没加的前缀）。例子 [1,1,2]：前缀和依次 1、2、4；每走一步查 22 个幂，凑出 5 段，答案 5。",
+   "same": true,
+   "why_best": "暴力做法试每一段再求和，是 O(n²) 甚至 O(n³)。这里每个位置试固定 22 个幂，查字典一下就好，是 O(n)；每个数至少要看一眼，不可能更快。这张卡现在的答案已经是最优。",
+   "steps": [
+    "seen 记每个前缀和出现的次数，一开始放 0 出现 1 次",
+    "从左往右看每道菜，total 加上它的美味值",
+    "试 22 个 2 的幂，算出前面要找的前缀和 total - 幂",
+    "把 seen 里这个前缀和的次数加进 segments",
+    "再把现在的 total 记进 seen",
+    "全部看完，把 segments 除以 1000000007 取余交出"
+   ],
+   "code": "class Solution:\n    def countSegments(self, deliciousness: List[int]) -> int:\n        MOD = 10**9 + 7\n        seen = {0: 1}\n        segments = 0\n        total = 0\n        for value in deliciousness:\n            total += value\n            for power in range(22):\n                segments += seen.get(total - 2 ** power, 0)\n            seen[total] = seen.get(total, 0) + 1\n        return segments % MOD",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countSegments：deliciousness 是一排菜的美味值",
+    "3": "MOD 是要取余的数，10**9 + 7 就是 1000000007",
+    "4": "seen 是字典：键是前缀和，值是出现次数；一开始有一个「0」",
+    "5": "segments 记有几段和是 2 的幂",
+    "6": "total 是从头加到现在的前缀和",
+    "7": "从左往右看每道菜",
+    "8": "把这道菜加进前缀和",
+    "9": "试 2 的 0 次方到 21 次方（全部加起来不超过 2097152，也就是 2 的 21 次方）",
+    "10": "前面有几个前缀和等于 total - 幂，就多几段",
+    "11": "把现在的前缀和记进 seen，给后面的位置用",
+    "12": "取余后交出答案"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 deliciousness 的长度",
+   "why": "每个位置试固定 22 个幂，查字典一下；seen 最多装 n + 1 个前缀和",
+   "traps": [
+    "seen 一开始要放 {0: 1}，否则从第一道菜开始的那些段会漏掉",
+    "要先查 seen 再记 total，不然会把空的一段（长度 0）也算进去",
+    "数很大，最后要取余 MOD"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    r = rng.random()\n    if r < 0.5:\n        nums = [rng.randint(1, 6) for _ in range(n)]\n    elif r < 0.8:\n        nums = [rng.choice([1, 2, 4, 8, 1, 3]) for _ in range(n)]\n    else:\n        nums = [rng.randint(1, 1000) for _ in range(n)]\n    return {'deliciousness': nums}"
   }
  }
 }

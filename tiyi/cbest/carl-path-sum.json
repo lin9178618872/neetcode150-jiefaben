@@ -120,6 +120,254 @@
     "表的长度是 k+1（0 到 k 张），下标 k 才是最多用 k 张券"
    ],
    "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef gen(rng):\n    n = rng.randint(0, 12)\n    pool = [rng.randint(1, 9) for _ in range(n)]\n    root = to_level(rand_tree(rng, n, pool))\n    target = rng.randint(0, 16)\n    k = rng.randint(0, 3)\n    return {'root': root, 'targetSum': target, 'k': k}"
+  },
+  "v2": {
+   "name": "深搜加路线列表回退",
+   "one": "边走边把数放进一张路线表，找到就交出，走不通就退回",
+   "idea": "像走迷宫时随身带一张纸条：走进一个家人就把他的数写在纸条末尾；如果他是叶子而且纸条上的数加起来正好是 targetSum，就大喊找到了，纸条就是答案。否则先试左边，再试右边；都走不通，就把刚写的数擦掉退回去。因为先走左边，找到的一定是最靠左的路线。例子 [1,2,3,4,5]、targetSum = 8：纸条 1,2,4 不对，擦掉 4，再写 5，1+2+5 = 8，交出 [1,2,5]。",
+   "same": false,
+   "why_best": "网站上的现在答案每一层都用 [root.val] + found 新拼一张列表，每次要复制，总共 O(n + h²)。这里整个过程只用一张纸条，加数、擦数都是一下，只在最后交出，时间 O(n)，空间 O(h)。每个节点至少看一次，没法更快。",
+   "steps": [
+    "准备一张空的路线表 path",
+    "帮手 dfs(node, remaining) 空节点交出 False",
+    "把当前数放进 path；是叶子而且数正好等于 remaining，交出 True",
+    "先试左孩子，再试右孩子，两边传下去的 remaining 要减掉当前数",
+    "走不通就把当前数擦掉，交出 False；最后找到了就交出 path，没有就交出空列表"
+   ],
+   "code": "class Solution:\n    def findPath(self, root: Optional[TreeNode], targetSum: int) -> List[int]:\n        path = []\n\n        def dfs(node, remaining):\n            if node is None:\n                return False\n            path.append(node.val)\n            if node.left is None and node.right is None and node.val == remaining:\n                return True\n            if dfs(node.left, remaining - node.val) or dfs(node.right, remaining - node.val):\n                return True\n            path.pop()\n            return False\n\n        if dfs(root, targetSum):\n            return path\n        return []",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 findPath：交出树根到叶子数加起来是 targetSum 的路线，没有就交出空列表",
+    "3": "path 是随身纸条，记着现在这条路线上的数",
+    "5": "帮手函数：node 是现在走到的家人，remaining 是路上还差多少",
+    "6": "走到空位了吗？",
+    "7": "空位上没有路线，交出 False",
+    "8": "走进这个家人，把他的数写在纸条末尾",
+    "9": "他是叶子（没有孩子），而且他的数正好等于还差的数吗？",
+    "10": "找到了，纸条先不擦，一路交出 True",
+    "11": "先试左边再试右边；or 的意思是左边成功就不看右边",
+    "12": "有一边找到了，一路往上交出 True",
+    "13": "两边都走不通，把刚写的数擦掉（pop 去掉列表最后一个）",
+    "14": "告诉爸爸：这里没有合格的路线",
+    "16": "从树根出发，还差 targetSum；空树会直接得到 False",
+    "17": "找到了，纸条上就是这条路线",
+    "18": "没有找到，交出空列表"
+   },
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的节点数，h 是树的高度",
+   "why": "每个节点最多访问一次，写纸条和擦纸条都是一下；纸条和递归栈最深都是树高",
+   "traps": [
+    "走不通退回去时要 path.pop()，漏掉就会把别的路线的数带进答案",
+    "找到时不能 pop，不然纸条被擦空，答案就丢了",
+    "一定要判断是叶子，只数对不够，走到半路数对了不算",
+    "先 dfs(node.left) 再 dfs(node.right)，顺序决定交出最靠左的"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef inorder_of(node):\n    if node is None:\n        return []\n    return inorder_of(node[1]) + [node[0]] + inorder_of(node[2])\n\ndef postorder_of(node):\n    if node is None:\n        return []\n    return postorder_of(node[1]) + postorder_of(node[2]) + [node[0]]\n\ndef level_of(node):\n    out = []\n    queue = [node] if node else []\n    for cur in queue:\n        out.append(cur[0])\n        if cur[1]:\n            queue.append(cur[1])\n        if cur[2]:\n            queue.append(cur[2])\n    return out\n\ndef leaf_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    if node[1] is None and node[2] is None:\n        return [acc]\n    return leaf_sums(node[1], acc) + leaf_sums(node[2], acc)\n\ndef prefix_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    return [acc] + prefix_sums(node[1], acc) + prefix_sums(node[2], acc)\n\ndef gen(rng):\n    n = rng.randint(0, 12)\n    pool = [rng.randint(-4, 7) for _ in range(n)]\n    tree = rand_tree(rng, n, pool)\n    sums = leaf_sums(tree)\n    if sums and rng.random() < 0.7:\n        target = rng.choice(sums)\n    else:\n        target = rng.randint(-8, 15)\n    return {'root': to_level(tree), 'targetSum': target}"
+  },
+  "v0": {
+   "name": "递归从树根往下减",
+   "one": "每走一个家人就把目标减去他的数，减到 0 就算成功，哪里都可以停",
+   "idea": "拿着一张「还差多少」的小纸条走：走进一个家人，如果他的数正好等于还差的数，就成功，这里就可以停。不然把还差的数减去他的数，再去问左边和右边能不能成功。因为不用走到叶子，所以不需要判断有没有孩子。例子 [5,4,8,11]、targetSum = 9：到 5，还差 9，不等于；还差变成 4，去 4，正好等于 4，交出 True。",
+   "same": true,
+   "why_best": "暴力做法从每个节点出发都往下试，会重复走，是 O(n * h)。这里只从树根出发，每个节点只看一次，是 O(n)；每个节点都可能是答案，至少要看一遍。这张卡现在的答案就是这个写法，已经是最优。",
+   "steps": [
+    "空树交出 False",
+    "当前节点的数正好等于 targetSum，就交出 True，这里可以停",
+    "算出剩下还差的数 rest = targetSum - 当前数",
+    "去左孩子或右孩子问，只要有一边成功就交出 True"
+   ],
+   "code": "class Solution:\n    def hasPathSum(self, root: Optional[TreeNode], targetSum: int) -> bool:\n        if root is None:\n            return False\n        if root.val == targetSum:\n            return True\n        rest = targetSum - root.val\n        return self.hasPathSum(root.left, rest) or self.hasPathSum(root.right, rest)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 hasPathSum：交出有没有一条从树根往下的路线，数加起来是 targetSum",
+    "3": "这个位置是空的吗？",
+    "4": "空位上没有路线，交出 False",
+    "5": "他的数正好等于还差的数，路线可以在这里停",
+    "6": "成功，交出 True",
+    "7": "还不够或者超了，算出传给孩子的还差多少",
+    "8": "左边或右边只要有一边成功就成功；or 左边成功就不看右边"
+   },
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的节点数，h 是树的高度",
+   "why": "每个节点最多访问一次，每次只做一次比较和一次减法；递归最深是树高",
+   "traps": [
+    "这张卡不要求走到叶子，别照搬原题去判断 left 和 right 是不是 None",
+    "树上有负数，数超过 targetSum 也不能提前放弃",
+    "传给孩子的是 rest，不是 targetSum，漏减会错"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef inorder_of(node):\n    if node is None:\n        return []\n    return inorder_of(node[1]) + [node[0]] + inorder_of(node[2])\n\ndef postorder_of(node):\n    if node is None:\n        return []\n    return postorder_of(node[1]) + postorder_of(node[2]) + [node[0]]\n\ndef level_of(node):\n    out = []\n    queue = [node] if node else []\n    for cur in queue:\n        out.append(cur[0])\n        if cur[1]:\n            queue.append(cur[1])\n        if cur[2]:\n            queue.append(cur[2])\n    return out\n\ndef leaf_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    if node[1] is None and node[2] is None:\n        return [acc]\n    return leaf_sums(node[1], acc) + leaf_sums(node[2], acc)\n\ndef prefix_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    return [acc] + prefix_sums(node[1], acc) + prefix_sums(node[2], acc)\n\ndef gen(rng):\n    n = rng.randint(0, 12)\n    pool = [rng.randint(-4, 7) for _ in range(n)]\n    tree = rand_tree(rng, n, pool)\n    sums = prefix_sums(tree)\n    if sums and rng.random() < 0.6:\n        target = rng.choice(sums)\n    else:\n        target = rng.randint(-8, 15)\n    return {'root': to_level(tree), 'targetSum': target}"
+  },
+  "v1": {
+   "name": "递归数路线条数",
+   "one": "到叶子时数对了就算 1 条，其余的把左右两边的条数加起来",
+   "idea": "还是拿着「还差多少」的纸条往下走，但这次不是找到就停，而是一共有几条。走到叶子（没有孩子的家人）时，他的数正好等于还差的数，这条路线就算 1 条，否则算 0 条。不是叶子的家人，就把左边一家的条数和右边一家的条数加起来。例子 [1,1,1,0,0,0,0]、targetSum = 2：四条路线 1,1,0 加起来都是 2，所以交出 4。",
+   "same": true,
+   "why_best": "暴力做法把每条路线写出来再相加，要 O(n * h)。这里每个节点只访问一次，是 O(n)，不用存路线；每个节点都要看，没法更快。这张卡现在的答案就是这个写法，已经是最优。",
+   "steps": [
+    "遇到空树（没有节点）就交出 0",
+    "走到叶子：他的数等于 targetSum 交出 1，否则交出 0",
+    "不是叶子，算出 rest = targetSum - 当前数",
+    "把左子树和右子树各自算出的条数加起来，交出去"
+   ],
+   "code": "class Solution:\n    def countPathSum(self, root: Optional[TreeNode], targetSum: int) -> int:\n        if root is None:\n            return 0\n        if root.left is None and root.right is None:\n            return 1 if root.val == targetSum else 0\n        rest = targetSum - root.val\n        return self.countPathSum(root.left, rest) + self.countPathSum(root.right, rest)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countPathSum：交出树根到叶子数加起来是 targetSum 的路线有几条",
+    "3": "这个位置是空的吗？",
+    "4": "空位上没有路线，交出 0",
+    "5": "他是叶子吗（左右都没有孩子）？",
+    "6": "叶子上还差的数正好等于他的数，这条路线算 1 条，否则 0 条",
+    "7": "不是叶子，算出传给孩子的还差多少",
+    "8": "左边的条数加上右边的条数，就是经过自己的合格路线数"
+   },
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的节点数，h 是树的高度",
+   "why": "每个节点只访问一次，每次只做一次比较和一次加法；递归最深是树高",
+   "traps": [
+    "一定要判断是叶子，只有一个孩子的家人不是叶子，不能算路线终点",
+    "要把左右两边相加，不是用 or，这里数的是条数",
+    "空树交出 0，别漏掉第一个判断"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef inorder_of(node):\n    if node is None:\n        return []\n    return inorder_of(node[1]) + [node[0]] + inorder_of(node[2])\n\ndef postorder_of(node):\n    if node is None:\n        return []\n    return postorder_of(node[1]) + postorder_of(node[2]) + [node[0]]\n\ndef level_of(node):\n    out = []\n    queue = [node] if node else []\n    for cur in queue:\n        out.append(cur[0])\n        if cur[1]:\n            queue.append(cur[1])\n        if cur[2]:\n            queue.append(cur[2])\n    return out\n\ndef leaf_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    if node[1] is None and node[2] is None:\n        return [acc]\n    return leaf_sums(node[1], acc) + leaf_sums(node[2], acc)\n\ndef prefix_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    return [acc] + prefix_sums(node[1], acc) + prefix_sums(node[2], acc)\n\ndef gen(rng):\n    n = rng.randint(0, 13)\n    pool = [rng.randint(0, 2) for _ in range(n)]\n    tree = rand_tree(rng, n, pool)\n    sums = leaf_sums(tree)\n    if sums and rng.random() < 0.7:\n        target = rng.choice(sums)\n    else:\n        target = rng.randint(0, 6)\n    return {'root': to_level(tree), 'targetSum': target}"
+  },
+  "v6": {
+   "name": "深搜加集合去重",
+   "one": "走到叶子数对了，就把路线变成元组去集合里查，没见过才记下",
+   "idea": "像整理满足条件的路线清单：随身带一张纸条记着当前路线上的数，走到叶子，数加起来正好是 targetSum，就把纸条上的数拍个照（变成元组，一种不能改的列表，可以放进集合）去「见过的集合」里查，没见过才抄进清单。这样数一模一样的路线只会出现一次，先遇到的在前面。例子 [1,2,2]、targetSum = 3：路线 1,2 出现两次，第二次集合里已经有了，所以清单里只有 [1,2]。",
+   "same": true,
+   "why_best": "暴力做法把所有路线抄出来再去重，同样要比较。这里只有数对了的叶子才去集合查，每次复制和比较是 O(h)，最多 n 个叶子，整体 O(n * h)，h 是树高；空间也是 O(n * h)。这张卡现在的答案是同一个写法（它把上限写成 O(n^2)），已经是常见最优。",
+   "steps": [
+    "准备三样东西：结果清单 paths、见过的集合 seen、随身纸条 path",
+    "帮手 dfs(node, remaining)：空节点返回，先把当前数放进 path",
+    "走到叶子，数正好等于 remaining，而且这条路线没见过，才记进 seen 和 paths",
+    "不是叶子，就带着 remaining 减掉当前数，先左后右往下走",
+    "离开这个节点前，把它的数从 path 擦掉；最后交出 paths"
+   ],
+   "code": "class Solution:\n    def pathSumUnique(self, root: Optional[TreeNode], targetSum: int) -> List[List[int]]:\n        paths = []\n        seen = set()\n        path = []\n\n        def dfs(node, remaining):\n            if node is None:\n                return\n            path.append(node.val)\n            if node.left is None and node.right is None:\n                key = tuple(path)\n                if node.val == remaining and key not in seen:\n                    seen.add(key)\n                    paths.append(path[:])\n            else:\n                dfs(node.left, remaining - node.val)\n                dfs(node.right, remaining - node.val)\n            path.pop()\n\n        dfs(root, targetSum)\n        return paths",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 pathSumUnique：交出所有数加起来是 targetSum 的树根到叶子路线，一样的只列一次",
+    "3": "paths 是要交出的清单",
+    "4": "seen 是集合，记着已经列进清单的路线，一查就知道有没有",
+    "5": "path 是随身纸条，记着现在这条路线上的数",
+    "7": "帮手函数：node 是现在走到的家人，remaining 是路上还差多少",
+    "8": "走到空位了吗？",
+    "9": "空位什么也不做，退回去",
+    "10": "走进这个家人，把他的数写在纸条末尾",
+    "11": "他是叶子吗（左右都没有孩子）？",
+    "12": "把纸条变成元组：元组能放进集合，列表不行",
+    "13": "数正好对上，而且这条路线以前没列过",
+    "14": "记进「见过的集合」",
+    "15": "抄一份纸条放进清单；path[:] 是复制，不然后面擦纸条会改到它",
+    "16": "不是叶子，继续往下走",
+    "17": "先走左边，还差的数减去当前数",
+    "18": "再走右边",
+    "19": "离开这个家人，把他的数从纸条擦掉（pop 去掉最后一个）",
+    "21": "从树根出发，还差 targetSum",
+    "22": "交出清单"
+   },
+   "t": "O(n * h)",
+   "s": "O(n * h)",
+   "def": "n 是树的节点数，h 是树的高度",
+   "why": "每个节点访问一次；叶子最多 n 个，每个合格叶子要复制和查集合，各花 O(h)；清单和集合最多装 n 条、每条长 h",
+   "traps": [
+    "放进清单要用 path[:] 复制一份，直接放 path 会被后面的 pop 改掉",
+    "列表不能放进集合，要先 tuple(path)",
+    "离开节点一定要 path.pop()，包括是叶子的时候",
+    "只有叶子才算路线终点，中间节点数对了不能交出"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef inorder_of(node):\n    if node is None:\n        return []\n    return inorder_of(node[1]) + [node[0]] + inorder_of(node[2])\n\ndef postorder_of(node):\n    if node is None:\n        return []\n    return postorder_of(node[1]) + postorder_of(node[2]) + [node[0]]\n\ndef level_of(node):\n    out = []\n    queue = [node] if node else []\n    for cur in queue:\n        out.append(cur[0])\n        if cur[1]:\n            queue.append(cur[1])\n        if cur[2]:\n            queue.append(cur[2])\n    return out\n\ndef leaf_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    if node[1] is None and node[2] is None:\n        return [acc]\n    return leaf_sums(node[1], acc) + leaf_sums(node[2], acc)\n\ndef prefix_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    return [acc] + prefix_sums(node[1], acc) + prefix_sums(node[2], acc)\n\ndef gen(rng):\n    n = rng.randint(0, 13)\n    pool = [rng.randint(1, 3) for _ in range(n)]\n    tree = rand_tree(rng, n, pool)\n    sums = leaf_sums(tree)\n    if sums and rng.random() < 0.8:\n        target = rng.choice(sums)\n    else:\n        target = rng.randint(1, 9)\n    return {'root': to_level(tree), 'targetSum': target}"
+  },
+  "v7": {
+   "name": "递归带着已读出的数",
+   "one": "往下走时把读出的数乘 10 加当前数，到叶子再看是不是 k 的倍数",
+   "idea": "像读数字：走一步读一位，已经读出的数乘 10，再加上这一位。例如走到 1，读出 1；走到 2，读出 1 * 10 + 2 = 12；走到 3，读出 123。走到叶子时，看读出的整数能不能被 k 整除，能就把这个数交出去，不能就交出 0；不是叶子，就把左右两边的和加起来。例子 [1,2,3]、k = 3：路线 12 是 3 的倍数，路线 13 不是，总和 12。",
+   "same": true,
+   "why_best": "暴力做法把每条路线先存成列表再拼成数字，要多花 O(h) 的时间和空间。这里边走边算，每个节点只访问一次，是 O(n)，栈深是树高 O(h)；每个节点都要看，没法更快。这张卡现在的答案就是这个写法，已经是最优。",
+   "steps": [
+    "帮手 walk(node, current)：current 是从树根到爸爸读出的数",
+    "空节点就交出 0",
+    "把 current 乘 10 再加上当前数字，得到新读出的数",
+    "走到叶子：读出的数是 k 的倍数就交出它，否则交出 0",
+    "不是叶子，就把左右两边交回来的和加起来"
+   ],
+   "code": "class Solution:\n    def sumDivisible(self, root: Optional[TreeNode], k: int) -> int:\n        def walk(node, current):\n            if node is None:\n                return 0\n            current = current * 10 + node.val\n            if node.left is None and node.right is None:\n                return current if current % k == 0 else 0\n            return walk(node.left, current) + walk(node.right, current)\n\n        return walk(root, 0)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 sumDivisible：交出读出来是 k 的倍数的路线数之和",
+    "3": "帮手函数：node 是现在走到的家人，current 是到他爸爸为止读出的数",
+    "4": "走到空位了吗？",
+    "5": "空位上没有路线，交出 0",
+    "6": "往后读一位：原来的数左移一位（乘 10），再加上当前数字",
+    "7": "他是叶子吗（左右都没有孩子）？路线到头了",
+    "8": "% 是取余数，余数是 0 就是 k 的倍数，交出这个数；否则交出 0",
+    "9": "不是叶子，把左边一家和右边一家的和加起来",
+    "11": "从树根出发，开始时什么也没读，是 0"
+   },
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的节点数，h 是树的高度",
+   "why": "每个节点只访问一次，只做一次乘法加法和一次取余；递归最深是树高",
+   "traps": [
+    "要先乘 10 再加当前数字，写反会得到错误的数",
+    "只有叶子才看是不是 k 的倍数，中间的数不算",
+    "不是倍数交出 0，不是 None，不然加起来会报错"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef inorder_of(node):\n    if node is None:\n        return []\n    return inorder_of(node[1]) + [node[0]] + inorder_of(node[2])\n\ndef postorder_of(node):\n    if node is None:\n        return []\n    return postorder_of(node[1]) + postorder_of(node[2]) + [node[0]]\n\ndef level_of(node):\n    out = []\n    queue = [node] if node else []\n    for cur in queue:\n        out.append(cur[0])\n        if cur[1]:\n            queue.append(cur[1])\n        if cur[2]:\n            queue.append(cur[2])\n    return out\n\ndef leaf_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    if node[1] is None and node[2] is None:\n        return [acc]\n    return leaf_sums(node[1], acc) + leaf_sums(node[2], acc)\n\ndef prefix_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    return [acc] + prefix_sums(node[1], acc) + prefix_sums(node[2], acc)\n\ndef gen(rng):\n    n = rng.randint(0, 11)\n    pool = [rng.randint(0, 9) for _ in range(n)]\n    tree = rand_tree(rng, n, pool)\n    return {'root': to_level(tree), 'k': rng.randint(1, 12)}"
+  },
+  "v8": {
+   "name": "后序合并向下和字典",
+   "one": "每个节点收回左右两边「往下走能凑出的和」，当作拐点配对数条数",
+   "idea": "任何一条会拐弯的路线，都有一个最高的节点。对每个节点，让左右孩子各交上来一个字典：键是「从这个孩子往下走能得到的和」，值是有几条。然后数以他为最高点的路线：只有自己；自己加左边一条；自己加右边一条；左边一条、自己、右边一条。左右配对时，用查字典代替两层循环。最后自己也交一个字典给爸爸。例子 [2,1,3]、targetSum = 6：2 在最高点，左边 1，右边 3，三个数加起来 6，共 1 条。",
+   "same": true,
+   "why_best": "暴力做法从每个节点出发，往各个方向都走一遍，是 O(n^2)。这里每个节点合并一次字典，字典大小不超过树高，是 O(n * h)。更快的 O(n log n) 要用点分治，面试一般不要求。这张卡现在的答案就是这个写法，已经是最优。",
+   "steps": [
+    "total 记条数；帮手 down_sums(node) 交出「从 node 往下走的和 → 条数」的字典",
+    "空节点交出空字典；先拿到左、右孩子交上来的字典 left 和 right",
+    "算出还差 need = targetSum - 当前数，数以当前节点为最高点的路线",
+    "只有自己、自己加一边、左右两边配对，三种情况的条数都加进 total",
+    "把自己的数加进左右字典里每个和，合成新字典交给爸爸"
+   ],
+   "code": "class Solution:\n    def countBendingPaths(self, root: Optional[TreeNode], targetSum: int) -> int:\n        total = 0\n\n        def down_sums(node):\n            nonlocal total\n            if node is None:\n                return {}\n            left = down_sums(node.left)\n            right = down_sums(node.right)\n            need = targetSum - node.val\n            if need == 0:\n                total += 1\n            total += left.get(need, 0) + right.get(need, 0)\n            for part, count in left.items():\n                total += count * right.get(need - part, 0)\n            mine = {node.val: 1}\n            for kids in (left, right):\n                for part, count in kids.items():\n                    key = node.val + part\n                    mine[key] = mine.get(key, 0) + count\n            return mine\n\n        down_sums(root)\n        return total",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countBendingPaths：交出和为 targetSum 的路线（可以拐弯）有几条",
+    "3": "total 记数到的条数",
+    "5": "帮手函数：交出一个字典，键是从 node 往下走能得到的和，值是有几条",
+    "6": "nonlocal 的意思是：改的是外面的 total",
+    "7": "走到空位了吗？",
+    "8": "空位往下没有路线，交出空字典",
+    "9": "先让左孩子交上来他往下的和字典",
+    "10": "再让右孩子交上来",
+    "11": "以 node 为最高点时，除了他自己，其余部分要凑出 need",
+    "12": "need 是 0，说明只有 node 一个节点就够了",
+    "13": "只有自己这一条路线，条数加 1",
+    "14": "自己加一边：字典 get 查不到就当 0，查到几条就加几条",
+    "15": "拐弯的路线：左边一条加自己加右边一条，逐个看左边的和 part",
+    "16": "右边要凑出 need - part；左边 count 条乘右边的条数",
+    "17": "自己交给爸爸的字典：只有自己这条，和是自己的数",
+    "18": "把左边、右边的字典各处理一遍",
+    "19": "孩子那边每个和 part，都能接在自己后面",
+    "20": "接上自己以后的新和",
+    "21": "新和已有就加上条数，没有就当 0 开始加",
+    "22": "把字典交给爸爸",
+    "24": "从树根出发，走完整棵树",
+    "25": "交出数到的条数"
+   },
+   "t": "O(n * h)",
+   "s": "O(n)",
+   "def": "n 是树的节点数，h 是树的高度",
+   "why": "每个节点合并左右字典，字典大小不超过树高，所以每个节点 O(h)；同时存在的字典一共最多 n 项",
+   "traps": [
+    "一条路线只能被它最高的那个节点数一次，从 a 到 b 和从 b 到 a 不能数两遍",
+    "单独一个节点也是一条路线，need 等于 0 时要加 1",
+    "左右配对要拿左边的和去查右边的 need - part，不是再写双层循环",
+    "树上有负数和 0，不能用「超过目标就停」来剪枝"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef inorder_of(node):\n    if node is None:\n        return []\n    return inorder_of(node[1]) + [node[0]] + inorder_of(node[2])\n\ndef postorder_of(node):\n    if node is None:\n        return []\n    return postorder_of(node[1]) + postorder_of(node[2]) + [node[0]]\n\ndef level_of(node):\n    out = []\n    queue = [node] if node else []\n    for cur in queue:\n        out.append(cur[0])\n        if cur[1]:\n            queue.append(cur[1])\n        if cur[2]:\n            queue.append(cur[2])\n    return out\n\ndef leaf_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    if node[1] is None and node[2] is None:\n        return [acc]\n    return leaf_sums(node[1], acc) + leaf_sums(node[2], acc)\n\ndef prefix_sums(node, acc=0):\n    if node is None:\n        return []\n    acc += node[0]\n    return [acc] + prefix_sums(node[1], acc) + prefix_sums(node[2], acc)\n\ndef gen(rng):\n    n = rng.randint(1, 12)\n    pool = [rng.randint(-3, 4) for _ in range(n)]\n    tree = rand_tree(rng, n, pool)\n    return {'root': to_level(tree), 'targetSum': rng.randint(-4, 8)}"
   }
  }
 }

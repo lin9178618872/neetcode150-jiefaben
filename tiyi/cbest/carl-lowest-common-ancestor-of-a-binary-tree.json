@@ -93,6 +93,221 @@
     "p 和 q 可能是同一个，或者一个是另一个的长辈，这时 up 可能是空的，答案仍然对"
    ],
    "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.35:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.7:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, 0, 1, n - 1, n - 2])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef all_values(node):\n    if node is None:\n        return []\n    return [node[0]] + all_values(node[1]) + all_values(node[2])\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef gen(rng):\n    n = rng.randint(1, 13)\n    pool = rng.sample(range(-20, 21), n)\n    tree = rand_tree(rng, n, pool)\n    vals = all_values(tree)\n    return {'root': to_level(tree), 'p': rng.choice(vals), 'q': rng.choice(vals)}"
+  },
+  "v2": {
+   "name": "后序遍历 + 数人头",
+   "one": "先问完左右两边再看自己，边走边数找到几个人，不是 2 个就交出 None",
+   "idea": "像在一大家子里找 p 和 q 的最近共同长辈：从树根往下，每个人先去问左边一家、右边一家，问完再看自己。自己是 p 或 q，就记一笔「找到 1 人」；左右两边各有人上报，自己就是共同长辈。走完看记了几笔，不是 2 笔说明有人不在树里，交出 None。例子 p=5、q=10：树里没有 10，只记 1 笔，交出 None。",
+   "same": true,
+   "why_best": "暴力做法先分别找一遍 p、q 在不在树里，再找共同长辈，要走好几遍树。这里一趟遍历同时做完「找长辈」和「数人头」，时间 O(n)、栈 O(h)；每个节点至少要看一眼，没法更快。这张卡现在的答案也是这个思路，已经最优。",
+   "steps": [
+    "准备计数 found，记一共找到 p、q 里的几个人，开始是 0",
+    "递归走树：走到空位就交出 None",
+    "先递归问完左边一家和右边一家，再看自己",
+    "自己是 p 或 q：found 加 1，把自己交上去",
+    "左右两边都有人上交：自己就是最近共同长辈，交出自己",
+    "走完后 found 等于 2 才交出答案，否则交出 None"
+   ],
+   "code": "class Solution:\n    def lcaMaybeMissing(self, root: 'TreeNode', p: int, q: int) -> 'TreeNode':\n        found = 0\n        def dfs(node):\n            nonlocal found\n            if node is None:\n                return None\n            left = dfs(node.left)\n            right = dfs(node.right)\n            if node.val == p or node.val == q:\n                found += 1\n                return node\n            if left is not None and right is not None:\n                return node\n            return left if left is not None else right\n        answer = dfs(root)\n        return answer if found == 2 else None",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：root 是树根，p、q 是两个数，交出共同长辈节点或 None",
+    "3": "found 记找到了 p、q 里的几个人，开始一个都没找到",
+    "4": "里面再写一个递归小函数：问一问以 node 为根的这一家，有没有要找的人",
+    "5": "nonlocal 表示这里要改的是外面的 found，不是新建一个",
+    "6": "走到空位了",
+    "7": "空位里没有人，交出 None",
+    "8": "先问左边一家，拿到他们的回答",
+    "9": "再问右边一家；一定要先问完，才能数到下面的人",
+    "10": "自己就是要找的人之一",
+    "11": "找到一个人，记一笔",
+    "12": "把自己交上去：他下面如果还有另一个人，自己就是共同长辈",
+    "13": "左右两边各找到一个人",
+    "14": "那自己正好是两人的最近共同长辈",
+    "15": "只有一边有人就把那边的回答往上传，两边都没有就是 None",
+    "16": "从树根开始问，得到可能的答案",
+    "17": "两个人都找到了才交出答案，少一个就交出 None"
+   },
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的节点数，h 是树的高度",
+   "why": "每个节点只走一次；递归最深走到树的最底下，栈最多 h 层",
+   "traps": [
+    "必须先问完左右再判断自己：自己是 p 时 q 可能在下面，提前返回就数不到 q",
+    "不能只看交上来的节点是不是空，一定要用 found 判断两个人是否都在树里",
+    "只找到一个人时，交上来的节点可能就是它自己，不是答案，要靠 found 排除"
+   ],
+   "gen": "def rand_tree(rng, n, next_value):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.35:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.7:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, 0, 1, n - 1, n - 2])\n    left = max(0, min(n - 1, left))\n    value = next_value()\n    return [value, rand_tree(rng, left, next_value), rand_tree(rng, n - 1 - left, next_value)]\n\ndef all_values(node):\n    if node is None:\n        return []\n    return [node[0]] + all_values(node[1]) + all_values(node[2])\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef gen(rng):\n    pool = rng.sample(range(-20, 21), 40)\n    n = rng.randint(0, 12)\n    values = iter(pool)\n    tree = rand_tree(rng, n, lambda: next(values))\n    inside = all_values(tree)\n    outside = [x for x in range(-22, 23) if x not in inside]\n    mode = rng.random()\n    if mode < 0.5 and len(inside) >= 2:\n        p, q = rng.sample(inside, 2)\n    elif mode < 0.8 and inside:\n        p, q = rng.choice(inside), rng.choice(outside)\n    else:\n        p, q = rng.sample(outside, 2)\n    return {'root': to_level(tree), 'p': p, 'q': q}\n"
+  },
+  "v0": {
+   "name": "找共同长辈再核对",
+   "one": "先照常找 p、q 的最近共同长辈，再看它是不是 p 或 q 本人",
+   "idea": "p 是 q 的长辈，说明 p 和 q 的最近共同长辈就是 p 自己（反过来也一样）。所以先照常找最近共同长辈：从树根往下问，左右两边各有一个人上报，当前这个人就是共同长辈。找到后看它是不是 p 或 q 本人：是就交出它，不是就交出 None。例子 p=6、q=2：共同长辈是 5，不是 6 也不是 2，交出 None。",
+   "same": true,
+   "why_best": "暴力做法先在树里找到 p，再到 p 的一家里找 q，再反过来找一次，要走好几遍。这里只走一遍树，时间 O(n)、栈 O(h)，已经没法更快。这张卡现在的答案也是 O(n) 一遍搞定，这里把标准的找共同长辈再多核对一步，更好懂。",
+   "steps": [
+    "写一个递归小函数 find：走到空位交出 None，遇到 p 或 q 就把自己交上去",
+    "先递归问左边一家和右边一家，拿到两个回答",
+    "两边回答都不是 None，当前节点就是最近共同长辈",
+    "否则把有人的那一边往上传",
+    "从树根问一遍得到共同长辈 boss",
+    "boss 是 p 或 q 本人才交出它，否则交出 None"
+   ],
+   "code": "class Solution:\n    def findElder(self, root: 'TreeNode', p: 'TreeNode', q: 'TreeNode') -> 'TreeNode':\n        def find(node):\n            if node is None:\n                return None\n            if node.val == p.val or node.val == q.val:\n                return node\n            left = find(node.left)\n            right = find(node.right)\n            if left is not None and right is not None:\n                return node\n            return left if left is not None else right\n        boss = find(root)\n        if boss.val == p.val or boss.val == q.val:\n            return boss\n        return None",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：root 是树根，p、q 是树里两个人，交出那个长辈节点或 None",
+    "3": "里面写一个递归小函数：找以 node 为根的这一家里的最近共同长辈",
+    "4": "走到空位了",
+    "5": "空位里没人，交出 None",
+    "6": "遇到 p 或 q 本人",
+    "7": "把他交上去；他下面若有另一个人，他就是共同长辈",
+    "8": "问左边一家有没有人上报",
+    "9": "问右边一家有没有人上报",
+    "10": "左右两边各有一个人",
+    "11": "当前这个人就是最近共同长辈",
+    "12": "只有一边有人就把那边往上传，都没有就是 None",
+    "13": "从树根开始找，得到最近共同长辈 boss",
+    "14": "看 boss 是不是 p 或 q 本人",
+    "15": "是：说明 p、q 里有一个是另一个的长辈，交出他",
+    "16": "不是：谁也不是谁的长辈，交出 None"
+   },
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的节点数，h 是树的高度",
+   "why": "整棵树只走一遍；递归栈最深是树的高度",
+   "traps": [
+    "谁是长辈要看共同长辈是不是 p 或 q 本人，不是看树里有没有 p、q",
+    "比较的是数 val，别直接拿节点和 p、q 比大小",
+    "找到 p 就能往上交，不用再往 p 下面走，q 在下面时共同长辈也还是 p"
+   ],
+   "gen": "def rand_tree(rng, n, next_value):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.35:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.7:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, 0, 1, n - 1, n - 2])\n    left = max(0, min(n - 1, left))\n    value = next_value()\n    return [value, rand_tree(rng, left, next_value), rand_tree(rng, n - 1 - left, next_value)]\n\ndef all_values(node):\n    if node is None:\n        return []\n    return [node[0]] + all_values(node[1]) + all_values(node[2])\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef gen(rng):\n    pool = rng.sample(range(-20, 21), 40)\n    n = rng.randint(2, 13)\n    values = iter(pool)\n    tree = rand_tree(rng, n, lambda: next(values))\n    p, q = rng.sample(all_values(tree), 2)\n    return {'root': to_level(tree), 'p': p, 'q': q}\n"
+  },
+  "v4": {
+   "name": "找长辈 + 数节点",
+   "one": "先找最近共同长辈，再数它手下一共有几个节点",
+   "idea": "分两小步，每一步都是学过的老办法。第一步找最近共同长辈：从树根往下问，左右两边各有一个人上报，当前这个人就是。第二步数人头：数一棵树有几个节点，就是「自己 1 个 + 左边一家 + 右边一家」。例子 p=6、q=2：共同长辈是 5，它手下有 5、6、2 三个节点，交出 3。",
+   "same": true,
+   "why_best": "暴力做法先找出 p、q 的两条路线，再比较路线、再数节点，写起来乱。这里两趟递归，时间 O(n)、栈 O(h)，找长辈和数节点各要看一遍树，没法比 O(n) 更快。这张卡现在的答案也是这两步，已经最优。",
+   "steps": [
+    "写 find_lca：遇到 p 或 q 就把自己交上去",
+    "先问左边一家和右边一家，两边都有人上报，自己就是共同长辈",
+    "只有一边有人，就把那边的回答往上传",
+    "写 count：空位是 0 个，否则是 1 加左边一家加右边一家",
+    "用 count 数出共同长辈手下的节点数交出"
+   ],
+   "code": "class Solution:\n    def lcaTeamSize(self, root: 'TreeNode', p: 'TreeNode', q: 'TreeNode') -> int:\n        def find_lca(node):\n            if node is None:\n                return None\n            if node.val == p.val or node.val == q.val:\n                return node\n            left = find_lca(node.left)\n            right = find_lca(node.right)\n            if left is not None and right is not None:\n                return node\n            return left if left is not None else right\n        def count(node):\n            if node is None:\n                return 0\n            return 1 + count(node.left) + count(node.right)\n        return count(find_lca(root))",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：交出最近共同长辈手下一共有几个节点",
+    "3": "第一个小函数：找最近共同长辈",
+    "4": "走到空位了",
+    "5": "空位里没人，交出 None",
+    "6": "遇到 p 或 q 本人",
+    "7": "把自己交上去",
+    "8": "问左边一家的回答",
+    "9": "问右边一家的回答",
+    "10": "左右两边各有一个人",
+    "11": "当前这个人就是最近共同长辈",
+    "12": "只有一边有人就把那边往上传",
+    "13": "第二个小函数：数一棵树一共有几个节点",
+    "14": "空位没有节点",
+    "15": "空位算 0 个",
+    "16": "自己 1 个，加上左边一家，再加上右边一家",
+    "17": "先找共同长辈，再数他手下一共有几个节点，交出这个数"
+   },
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的节点数，h 是树的高度",
+   "why": "找长辈最多走全树一遍，数节点也最多走一遍；两个递归都最深 h 层",
+   "traps": [
+    "数的是共同长辈手下的节点，要算上它自己，别漏掉那个 1",
+    "找到 p 就不用再往它下面走：q 在下面时共同长辈还是 p",
+    "比较的是节点上的数 val，不是节点本身"
+   ],
+   "gen": "def rand_tree(rng, n, next_value):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.35:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.7:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, 0, 1, n - 1, n - 2])\n    left = max(0, min(n - 1, left))\n    value = next_value()\n    return [value, rand_tree(rng, left, next_value), rand_tree(rng, n - 1 - left, next_value)]\n\ndef all_values(node):\n    if node is None:\n        return []\n    return [node[0]] + all_values(node[1]) + all_values(node[2])\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef gen(rng):\n    pool = rng.sample(range(-20, 21), 40)\n    n = rng.randint(2, 13)\n    values = iter(pool)\n    tree = rand_tree(rng, n, lambda: next(values))\n    p, q = rng.sample(all_values(tree), 2)\n    return {'root': to_level(tree), 'p': p, 'q': q}\n"
+  },
+  "v6": {
+   "name": "顺着搜索树往下走",
+   "one": "从树根往下走：两个数都比当前小就往左，都比当前大就往右，否则停下",
+   "idea": "搜索树左边都比自己小，右边都比自己大，不用把整棵树都看一遍。先分清小数 low 和大数 high，从树根出发：当前数比 high 还大，范围整个在左边，往左走；当前数比 low 还小，范围整个在右边，往右走；否则当前数正好落在 low 和 high 之间，路到这里分叉，就是答案。一路走到空位还没停，就交出 None。例子 p=1、q=3，树根 4 比 3 大，往左到 2，落在 1 到 3 之间，交出 2。",
+   "same": false,
+   "why_best": "暴力做法把树里每个数都看一遍，是 O(n)。搜索树每一步都能砍掉一整边，只走一条路，是 O(h)。这张卡现在的答案时间也是 O(h)，但用递归，栈要 O(h)；这里改成循环，空间只要 O(1)，更省。",
+   "steps": [
+    "先得出小数 low 和大数 high，p、q 谁大谁小都行",
+    "从树根开始，用 node 记当前走到哪里",
+    "node 的数比 high 还大，范围整个在左边，node 往左走",
+    "node 的数比 low 还小，范围整个在右边，node 往右走",
+    "否则 node 落在 low 和 high 之间，就是分叉点，交出 node",
+    "走到空位还没停，说明树里没有落在范围里的数，交出 None"
+   ],
+   "code": "class Solution:\n    def lowestCommonAncestor(self, root: 'TreeNode', p: int, q: int) -> 'TreeNode':\n        low, high = min(p, q), max(p, q)\n        node = root\n        while node is not None:\n            if node.val > high:\n                node = node.left\n            elif node.val < low:\n                node = node.right\n            else:\n                return node\n        return None",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：root 是搜索树的树根，p、q 是两个数，交出分叉点节点或 None",
+    "3": "min 取小的、max 取大的，一行同时给 low 和 high 赋值",
+    "4": "node 记现在走到哪个节点，从树根出发",
+    "5": "只要还没走到空位，就继续走",
+    "6": "当前数比大数还大：整个范围都在它的左边",
+    "7": "node 往左走，去左边找",
+    "8": "当前数比小数还小：整个范围都在它的右边",
+    "9": "node 往右走，去右边找",
+    "10": "否则当前数落在 low 和 high 之间",
+    "11": "路在这里分叉了，它就是最近共同长辈，交出它",
+    "12": "一直走到空位也没停，说明树里没有落在范围里的数，交出 None"
+   },
+   "t": "O(h)",
+   "s": "O(1)",
+   "def": "h 是树的高度",
+   "why": "每一步往下走一层，最多走 h 层；只记一个 node，不用栈",
+   "traps": [
+    "p、q 可能不是小的在前，先用 min、max 分出 low 和 high",
+    "两头的数也算范围里，比较要用严格的 > 和 <，等于就停下",
+    "p、q 不一定在树里，不能假设走到的节点就是 p 或 q"
+   ],
+   "gen": "def insert(node, value):\n    if node is None:\n        return [value, None, None]\n    if value < node[0]:\n        node[1] = insert(node[1], value)\n    else:\n        node[2] = insert(node[2], value)\n    return node\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef gen(rng):\n    n = rng.randint(0, 12)\n    tree = None\n    for value in rng.sample(range(-10, 30), n):\n        tree = insert(tree, value)\n    p = rng.randint(-12, 32)\n    q = p if rng.random() < 0.15 else rng.randint(-12, 32)\n    return {'root': to_level(tree), 'p': p, 'q': q}\n"
+  },
+  "v7": {
+   "name": "双指针走到汇合",
+   "one": "补好 parent 后，两个指针各自往上走，走到头就换到对方的起点，会在共同长辈相遇",
+   "idea": "像两个人从 p、q 各自沿着「爸爸」一路往上走。p 的路线长，q 的路线短，怎么让他们同时到达共同长辈？办法是：走到树根上面的空位后，就换到对方的出发点重新往上走。这样两人走的总步数一样多，一定会在最近共同长辈碰头。例子 p=6、q=2：两人都是 5 的孩子，一步就都到了 5，交出 5。",
+   "same": true,
+   "why_best": "暴力做法把 p 的所有长辈存进集合，再从 q 往上查，要多用 O(h) 的空间。这里双指针只多用两个变量；补 parent 要走一遍树 O(n)，递归栈 O(h)。这张卡现在的答案就是这个写法，已经最优。",
+   "steps": [
+    "先用递归给每个节点补上 parent：往下传「爸爸是谁」",
+    "a 从 p 出发，b 从 q 出发",
+    "只要 a 和 b 不是同一个节点，就继续走",
+    "a 往上走一步，走到树根上面的空位后就换到 q 重新出发",
+    "b 同理，走到空位后换到 p 重新出发",
+    "两个指针相遇的那个节点就是最近共同长辈"
+   ],
+   "code": "class Solution:\n    def lowestCommonAncestor(self, root: 'TreeNode', p: 'TreeNode', q: 'TreeNode') -> 'TreeNode':\n        self.addParents(root, None)\n        a, b = p, q\n        while a is not b:\n            a = a.parent if a is not None else q\n            b = b.parent if b is not None else p\n        return a\n    def addParents(self, root, up):\n        if root is None:\n            return\n        root.parent = up\n        self.addParents(root.left, root)\n        self.addParents(root.right, root)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "定义方法：交出 p、q 最近的共同长辈节点",
+    "3": "先给每个节点补上 parent（树根的爸爸是 None）",
+    "4": "a 从 p 出发，b 从 q 出发，一行同时赋值",
+    "5": "只要两个指针不是同一个节点，就继续走",
+    "6": "a 往上走一步；走到空位后换到 q 重新出发",
+    "7": "b 往上走一步；走到空位后换到 p 重新出发",
+    "8": "两个指针相遇的节点就是最近共同长辈",
+    "9": "辅助方法：root 是当前节点，up 是它的爸爸",
+    "10": "走到空位了",
+    "11": "空位不用补，直接结束",
+    "12": "把爸爸记到当前节点的 parent 上",
+    "13": "给左孩子补，他的爸爸是当前节点",
+    "14": "给右孩子补，他的爸爸也是当前节点"
+   },
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的节点数，h 是树的高度",
+   "why": "补 parent 要走全树一遍；之后双指针最多走 2h 步；递归栈 h 层",
+   "traps": [
+    "比较要用 is，看是不是同一个节点，不能用 val 比较",
+    "走到空位（None）也算一步，这样两人走的步数才一样多",
+    "补 parent 时，树根的爸爸是 None，别漏了"
+   ],
+   "gen": "def rand_tree(rng, n, next_value):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.35:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.7:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, 0, 1, n - 1, n - 2])\n    left = max(0, min(n - 1, left))\n    value = next_value()\n    return [value, rand_tree(rng, left, next_value), rand_tree(rng, n - 1 - left, next_value)]\n\ndef all_values(node):\n    if node is None:\n        return []\n    return [node[0]] + all_values(node[1]) + all_values(node[2])\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef gen(rng):\n    pool = rng.sample(range(-20, 21), 40)\n    n = rng.randint(1, 13)\n    values = iter(pool)\n    tree = rand_tree(rng, n, lambda: next(values))\n    inside = all_values(tree)\n    p = rng.choice(inside)\n    q = p if rng.random() < 0.15 else rng.choice(inside)\n    return {'root': to_level(tree), 'p': p, 'q': q}\n"
   }
  }
 }

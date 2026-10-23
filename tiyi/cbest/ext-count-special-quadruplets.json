@@ -167,6 +167,87 @@
     "条件是 c - a ≤ w，a 最左能到 c - w，所以窗口要包含 c - w 这个位置"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(3, 10)\n    return {'nums': [rng.randint(-2, 3) for _ in range(n)], 'w': rng.randint(1, n + 1) if rng.random() < 0.9 else 0}"
+  },
+  "v3": {
+   "name": "按差值分组配对",
+   "one": "把等式移项，右边的 (c, d) 按差分组记好，左边每个 (a, b) 去查",
+   "idea": "四层循环太慢。把 nums[a] + nums[b] + nums[c] == nums[d] 移项成 nums[a] + nums[b] == nums[d] - nums[c]：右边的 (c, d) 对先按「差」分组记在本子里，左边每个 (a, b) 直接去查同样的差。b 从右往左走，每走一步本子只新增 c = b + 1 的那些对。例子 nums = [1,1,1,3,5]：b = 2 时本子里有差为 2 的 (3, 4)，a = 0 时 1 + 1 = 2，对上，得到 [0, 2, 3, 4]。",
+   "same": false,
+   "why_best": "现在的答案是四层循环，O(n^4)。这里配对只有 O(n^2) 对，每个 (a, b) 查一次字典，找到 K 组再排序，是 O(n^2 + K log K)，快很多；代价是字典多占 O(n^2) 空间（现在的答案只占 O(1)）。",
+   "steps": [
+    "准备空列表 answer 和字典 pairs_by_gap，字典记「差 → 有这个差的 (c, d) 对」",
+    "b 从右往左走（从 n - 3 到 1），每走一步，先让 c = b + 1 配上它右边的每个 d",
+    "把每个 (c, d) 按 nums[d] - nums[c] 记进字典",
+    "再让 a 从 0 走到 b 的左边，算出 nums[a] + nums[b]",
+    "去字典里查这个和，查到的每一对 (c, d) 和 a、b 凑成一组 [a, b, c, d]",
+    "全部走完后把 answer 从小到大排好再交出"
+   ],
+   "code": "class Solution:\n    def listQuadruplets(self, nums: List[int]) -> List[List[int]]:\n        n = len(nums)\n        answer = []\n        pairs_by_gap = defaultdict(list)\n        for b in range(n - 3, 0, -1):\n            new_c = b + 1\n            for d in range(new_c + 1, n):\n                pairs_by_gap[nums[d] - nums[new_c]].append((new_c, d))\n            for a in range(b):\n                for c, d in pairs_by_gap.get(nums[a] + nums[b], []):\n                    answer.append([a, b, c, d])\n        answer.sort()\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 listQuadruplets：nums 是一排数，交出所有四元组的位置",
+    "3": "n 是 nums 里数的个数",
+    "4": "answer 装找到的每一组 [a, b, c, d]",
+    "5": "字典 pairs_by_gap：键是 nums[d] - nums[c] 的差，值是有这个差的 (c, d) 位置对的列表",
+    "6": "b 从 n - 3 倒着走到 1：再往右就凑不够 c、d 两个位置，b 是 0 的话左边没有 a",
+    "7": "每走到一个 b，右边新加入的 c 就是 b + 1（更右边的 c 前面的步骤已经加过了）",
+    "8": "让 d 从 new_c 的右边一直走到最后",
+    "9": "把位置对 (new_c, d) 记进字典，放在「差」这个键下面（括号里两个数叫元组，当作一对用）",
+    "10": "让 a 从 0 走到 b 的左边，a 比 b 小",
+    "11": "移项后拿 nums[a] + nums[b] 去字典里查；get 查不到交出空列表，查到的每一对 (c, d) 都能和 a、b 凑成一组",
+    "12": "凑成的四个位置记进 answer",
+    "13": "b 是从右往左走的，找到的顺序乱了，这里排成从小到大（列表比大小是先比第一个数，再比第二个……）",
+    "14": "交出 answer"
+   },
+   "t": "O(n^2 + K * log K)",
+   "s": "O(n^2)",
+   "def": "n 是 nums 的长度，K 是找到的四元组个数",
+   "why": "(c, d) 位置对一共 O(n^2) 对，(a, b) 也是 O(n^2) 对，各查一次字典；最后给 K 组答案排序；字典最多装 O(n^2) 对",
+   "traps": [
+    "字典里的差要写 nums[d] - nums[c]，和 a、b 的和对上，别写成加法",
+    "b 倒着走，答案顺序是乱的，最后一定要 answer.sort()",
+    "c 必须比 b 大：每走一步只加入 c = b + 1 的对，别把 b 左边的位置也加进去"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(0, 9)\n    return {'nums': [rng.randint(-2, 3) for _ in range(n)]}"
+  },
+  "v5": {
+   "name": "按个数和记账本",
+   "one": "本子记「挑了 t 个、和是多少」有几种，每看一个数先收答案再更新",
+   "idea": "像记账：从左往右看每个数，本子 ways[t] 记「已经挑了 t 个数、它们的和是某某」一共有几种挑法。看到新数 num，先看 ways[k] 里和正好是 num 的挑法有几种，这些就是以 num 结尾的答案；再把 num 当作新挑的一个，更新本子。例子 nums = [1,2,3,5]、k = 2：看到 3 时，1 和 2 的和是 3，答案加 1；看到 5 时，2 和 3 的和是 5，再加 1，一共 2 种。",
+   "same": true,
+   "why_best": "暴力要在 n 个位置里挑 k + 1 个，是 O(n^(k+1))。这里每个数只过一遍，本子按「个数 + 和」记挑法数，是 O(n * k * S)（S 是本子里不同的和的个数）；数值任意时没有更简单的通法，这张卡现在的答案已经是这个做法。",
+   "steps": [
+    "准备 count，和 k + 1 个字典 ways：ways[t] 记挑了 t 个数时各种和的挑法数",
+    "一个数都没挑时，和为 0 有 1 种挑法：ways[0][0] = 1",
+    "从左往右看每个数 num，先把 ways[k][num] 加进 count",
+    "再把 num 当作新挑的一个：chosen 从 k 倒着走到 1",
+    "ways[chosen - 1] 里每种和 total 加上 num，挑法数记进 ways[chosen]",
+    "看完所有数，交出 count"
+   ],
+   "code": "class Solution:\n    def countSpecial(self, nums: List[int], k: int) -> int:\n        count = 0\n        ways = [defaultdict(int) for _ in range(k + 1)]\n        ways[0][0] = 1\n        for num in nums:\n            count += ways[k][num]\n            for chosen in range(k, 0, -1):\n                for total, times in ways[chosen - 1].items():\n                    ways[chosen][total + num] += times\n        return count",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countSpecial：nums 是一排数，k 是前面要挑几个数，交出挑法的个数",
+    "3": "count 记答案：一共有几种挑法",
+    "4": "ways 是 k + 1 个字典：ways[t] 记「已经挑了 t 个数，它们的和是多少」各有几种挑法（defaultdict(int) 查不到的键当 0）",
+    "5": "还没挑任何数时，「挑 0 个数、和是 0」有 1 种挑法",
+    "6": "从左往右一个一个看数 num",
+    "7": "先收答案：前面挑了 k 个数、和正好等于 num 的挑法，都能以 num 结尾",
+    "8": "再更新本子：把 num 当作新挑的一个数，chosen 从 k 倒着走到 1",
+    "9": "把「挑了 chosen - 1 个」的每种和 total 和它的挑法数 times 取出来（items 同时给出键和值）",
+    "10": "挑上 num 后，和变成 total + num，多挑了一个，挑法数加上 times",
+    "11": "交出 count"
+   },
+   "t": "O(n * k * S)",
+   "s": "O(k * S)",
+   "def": "n 是 nums 的长度，k 是要挑的个数，S 是本子里不同的和的个数",
+   "why": "每个数要更新 k 个字典，每个字典最多 S 种和，所以是 n * k * S；k + 1 个字典各最多装 S 种和",
+   "traps": [
+    "要先把 ways[k][num] 加进答案，再更新本子，不然 num 会被算进自己前面的 k 个数里",
+    "chosen 要从 k 倒着往 1 走，正着走同一个数会被重复挑好几次",
+    "挑的位置要从左到右，所以只能拿 num 左边的数更新，不能提前把 num 放进本子"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(0, 9)\n    k = rng.randint(1, 4)\n    return {'nums': [rng.randint(-2, 4) for _ in range(n)], 'k': k}"
   }
  }
 }

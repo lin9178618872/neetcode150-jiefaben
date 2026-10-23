@@ -10,8 +10,11 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from common import page_data
 from make_plain_batches import LV, card, params
 
+MID = bool(os.environ.get('MID'))   # v148: MID=1 → the 🔹 中频 cards (m.midf) instead of the ⭐ ones → tiyi/in_cmid/cm_N
+
 def stars(p):
-    return [lv for lv, _ in LV if lv[0] in 'vu' and card(p, lv) and card(p, lv).get('star') and card(p, lv).get('code')]
+    key = 'midf' if MID else 'star'
+    return [lv for lv, _ in LV if lv[0] in 'vu' and card(p, lv) and card(p, lv).get(key) and card(p, lv).get('code')]
 
 def done(pid, lv):
     f = os.path.join(HERE, 'cbest', pid + '.json')
@@ -40,7 +43,7 @@ if __name__ == '__main__':
     for p in ps:
         lvs = [lv for lv in stars(p) if ('%s:%s' % (p['id'], lv) in want) if want] if want else [lv for lv in stars(p) if not done(p['id'], lv)]
         if lvs: todo.append((p, lvs))
-    out = os.path.join(HERE, 'in_cbest'); os.makedirs(out, exist_ok=True)
+    out = os.path.join(HERE, 'in_cmid' if MID else 'in_cbest'); os.makedirs(out, exist_ok=True)
     per = int(os.environ.get('PER', 16))
     groups, cur, n = [], [], 0
     for p, lvs in todo:
@@ -49,7 +52,7 @@ if __name__ == '__main__':
     if cur: groups.append(cur)
     tot = 0
     for k, part in enumerate(groups, 1):
-        name = 'pilot' if os.environ.get('PILOT') else 'cb_%d' % k
+        name = 'pilot' if os.environ.get('PILOT') else ('cm_%d' if MID else 'cb_%d') % k
         bs = [block(p, lv) for p, lvs in part for lv in lvs]; tot += len(bs)
         open(os.path.join(out, name + '.txt'), 'w', encoding='utf-8').write(''.join(b[0] for b in bs))
         json.dump([b[1] for b in bs], open(os.path.join(out, name + '.json'), 'w', encoding='utf-8'), ensure_ascii=False)

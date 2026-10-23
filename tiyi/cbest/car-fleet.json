@@ -79,6 +79,171 @@
     "位置和速度要用 zip 绑在一起排序；分开排会错位"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    target = rng.randint(n + 1, n + 12)\n    position = rng.sample(range(0, target), n)\n    speed = [rng.randint(1, 5) for _ in range(n)]\n    return {'target': target, 'position': position, 'speed': speed}"
+  },
+  "v2": {
+   "name": "排序 + 前面最慢的时间",
+   "one": "车按位置从前到后排，每辆车的到达时间取「它自己」和「前面最慢的」里更大的",
+   "idea": "像在单车道上开车：后车追上前车只能跟着，所以一辆车真正到终点的时间，就是它前面所有车（包括它自己）里「最慢」的那个时间。先把车按离终点近到远排好，从最前面的车往后看，本子上记着目前见过的最大时间。例子 target = 10，position = [0,4,6]，speed = [5,1,2]：6 号车要 2，记 2；4 号车要 6，比 2 大，记 6；0 号车要 2，比 6 小，只能跟着，也是 6。交出 [6.0, 6.0, 2.0]。",
+   "same": true,
+   "why_best": "暴力做法对每辆车都往前扫一遍找最大时间，是 O(n²)。这里排一次序再扫一遍，是 O(n log n)；要知道谁在谁前面就得排序，所以没法更快。这张卡现在的答案思路一样，只是多绑了一个下标，已经是最优。",
+   "steps": [
+    "order 装车的下标，按位置从大到小排，也就是离终点近的在前",
+    "准备 slowest 记目前见过的最大时间，一开始是 0.0",
+    "按 order 一辆一辆看，算这辆车自己到终点的时间",
+    "自己的时间比 slowest 大就更新 slowest，否则它被挡住，沿用 slowest",
+    "把 slowest 写进答案里这辆车原来的位置，最后交出答案"
+   ],
+   "code": "class Solution:\n    def arrivalTimes(self, target: int, position: List[int], speed: List[int]) -> List[float]:\n        n = len(position)\n        order = sorted(range(n), key=lambda i: -position[i])\n        answer = [0.0] * n\n        slowest = 0.0\n        for i in order:\n            own_time = (target - position[i]) / speed[i]\n            slowest = max(slowest, own_time)\n            answer[i] = slowest\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 arrivalTimes：target 是终点，position 和 speed 是每辆车的位置和速度",
+    "3": "n 是车的数量",
+    "4": "range(n) 是 0 到 n-1 的下标；key 是排序的依据，取负数就是位置大的排前面，也就是离终点近的在前",
+    "5": "answer 先放 n 个 0.0，等会儿按原来的顺序一个个填",
+    "6": "slowest 是前面最慢的车要的时间，最前面的车前面没有车，先设成 0.0",
+    "7": "按排好的顺序，从最前面的车开始，i 是这辆车在原来列表里的下标",
+    "8": "这辆车自己开到终点要的时间；/ 会得到带小数的结果",
+    "9": "被前面挡住就得跟着最慢的，所以取自己和 slowest 里更大的那个",
+    "10": "把时间写回这辆车原来的位置 i，答案的顺序就和 position 一样",
+    "11": "交出每辆车的到达时间"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是车的数量",
+   "why": "排序是 O(n log n)，再扫一遍是 O(n)；order 和 answer 各装 n 个数",
+   "traps": [
+    "要从离终点最近的车开始往后看，从最后面开始就看不出谁挡了谁",
+    "答案要按原来 position 的顺序交出，所以要写进 answer[i]，不能按排序后的顺序 append",
+    "时间要用 / 算，用 // 会丢掉小数，和要求不一样"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    target = rng.randint(n + 1, 40)\n    position = rng.sample(range(0, target), n)\n    speed = [rng.randint(1, 6) for _ in range(n)]\n    return {'target': target, 'position': position, 'speed': speed}"
+  },
+  "v5": {
+   "name": "按到达时间求最长上升",
+   "one": "车按位置从前到后排，算出到达时间，最多留几辆就是时间严格变大的最长一串",
+   "idea": "一辆车自己成一队，说明后面留下的车都追不上它。留下的车从前往后看，到达时间必须一个比一个严格大：后车更慢或一样（正好终点追上也算并队）都不行。所以问题变成：在时间这一排数里，找最长的严格递增子序列（挑出一些数，顺序不变，一个比一个大）。用 tails 列表（长度为 L 的递增串，结尾最小是多少）加二分。例子 target = 12，从前到后时间 [1,1,7,3,12]：最长是 1,3,12 或 1,7,12，交出 3。",
+   "same": true,
+   "why_best": "暴力做法试每一种拉走车的办法，或者用 O(n²) 的动态规划，都慢。这里排序再用 tails 加二分求最长严格递增子序列，是 O(n log n)；比这更快的做法面试里不要求。这张卡现在的答案思路一样，已经是最优。",
+   "steps": [
+    "把车按位置从大到小排，也就是离终点近的在前",
+    "算出每辆车自己开到终点要的时间，得到按顺序排好的 times",
+    "tails 记「各种长度的递增串里，结尾最小的时间」，一开始是空的",
+    "对每个时间用二分找它该放 tails 的哪个位置，要严格大于前面所以找第一个不小于它的位置",
+    "位置在最后就接在后面，否则替换那个位置的数",
+    "tails 有几个数，最多就能留几辆车"
+   ],
+   "code": "class Solution:\n    def maxAloneCars(self, target: int, position: List[int], speed: List[int]) -> int:\n        cars = sorted(zip(position, speed), reverse=True)\n        tails = []\n        for pos, spd in cars:\n            time = (target - pos) / spd\n            index = bisect.bisect_left(tails, time)\n            if index == len(tails):\n                tails.append(time)\n            else:\n                tails[index] = time\n        return len(tails)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 maxAloneCars：target 是终点，position 和 speed 是每辆车的位置和速度，交出最多留几辆",
+    "3": "zip 把位置和速度配成一对；sorted 加 reverse=True 是从大到小排，离终点近的在前",
+    "4": "tails 是空列表，tails[k] 表示长度为 k+1 的严格递增串里，结尾最小的时间",
+    "5": "从最前面的车开始，一对数拆给 pos（位置）和 spd（速度）",
+    "6": "这辆车自己开到终点要的时间",
+    "7": "bisect_left 是二分（每次砍掉一半）：在已经排好的 tails 里找第一个不小于 time 的位置",
+    "8": "这个位置在 tails 末尾，说明 time 比所有结尾都大，可以让最长的串再长一格",
+    "9": "把 time 接到 tails 后面，递增串变长了",
+    "10": "否则这个位置上已经有一个不小于 time 的数",
+    "11": "换成更小的 time，这样以后更容易接上更大的数，串的长度不变",
+    "12": "tails 的长度就是最长严格递增串的长度，也就是最多能留的车数"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是车的数量",
+   "why": "排序是 O(n log n)，每辆车做一次二分是 O(log n)，一共 n 次；tails 最多装 n 个数",
+   "traps": [
+    "要用 bisect_left 找严格递增；用 bisect_right 会把时间相等的也算成各自一队，答案偏大",
+    "要从离终点近的车往后看，时间要一个比一个严格大",
+    "tails 里的数不是真正留下的那串车，只是用来数长度，别拿它当答案的车"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    target = rng.randint(n + 1, 30)\n    position = rng.sample(range(0, target), n)\n    speed = [rng.randint(1, 5) for _ in range(n)]\n    return {'target': target, 'position': position, 'speed': speed}"
+  },
+  "v0": {
+   "name": "排序 + 数车队头",
+   "one": "车按位置从前到后排，时间不比前面车队更短的，就是新车队的头车",
+   "idea": "先算每辆车自己开到终点要多久，再把车按离终点近到远排。从最前面的车往后看，记着前面那个车队要的时间 fleet_time：如果这辆车的时间比它短，说明它在终点之前就追上了，并进去；如果不比它短（相等是正好终点线才追上，这张卡规定不算并队），它自己成一队。例子 target = 10，position = [1,4]，speed = [3,2]：4 号车要 3，成一队；1 号车要 3，相等，终点才追上，不算并队，又成一队，交出 2。",
+   "same": true,
+   "why_best": "暴力做法一分钟一分钟模拟，很慢。这里排一次序（O(n log n)）再扫一遍（O(n)），总共 O(n log n)；要知道谁在谁前面就得排序，所以没法更快。这张卡现在的答案已经是最优，只是我把写法收得更短。",
+   "steps": [
+    "把车按位置从大到小排，也就是离终点近的在前",
+    "fleets 数车队，fleet_time 记前面那个车队要的时间，一开始是 0",
+    "从最前面的车往后看，算这辆车自己到终点要的时间",
+    "时间大于或等于 fleet_time，说明终点之前追不上它，是新车队，fleets 加 1",
+    "新车队要把 fleet_time 换成这辆车的时间，后面的车和它比",
+    "时间更小就是终点前追上了，并进前面的车队，什么都不用做"
+   ],
+   "code": "class Solution:\n    def carFleet(self, target: int, position: List[int], speed: List[int]) -> int:\n        cars = sorted(zip(position, speed), reverse=True)\n        fleets = 0\n        fleet_time = 0\n        for pos, spd in cars:\n            time = (target - pos) / spd\n            if time >= fleet_time:\n                fleet_time = time\n                fleets += 1\n        return fleets",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 carFleet：target 是终点，position 和 speed 是每辆车的位置和速度，交出车队数",
+    "3": "zip 把位置和速度配成一对；sorted 加 reverse=True 是从大到小排，离终点近的在前",
+    "4": "fleets 是已经数到的车队数",
+    "5": "fleet_time 是前面那个车队到终点要的时间，最前面的车前面没有车，先设成 0",
+    "6": "从最前面的车开始，一对数拆给 pos（位置）和 spd（速度）",
+    "7": "这辆车自己开到终点要的时间；/ 会得到小数",
+    "8": "时间不比前面车队短：终点之前追不上，相等也算（终点才追上不算并队）",
+    "9": "它成了新车队的头车，后面的车要和它比",
+    "10": "车队数加 1",
+    "11": "交出车队数"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是车的数量",
+   "why": "排序是 O(n log n)，再扫一遍是 O(n)；排好序的 cars 列表装 n 辆车",
+   "traps": [
+    "这张卡要写 >=：时间相等是终点才追上，不算并队；原题才写 >",
+    "要从离终点最近的车开始往后看，从最后面开始就看不出谁挡了谁",
+    "时间要用 / 算，用 // 会丢掉小数，把本来不同的时间算成一样"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    target = rng.randint(n + 1, 30)\n    position = rng.sample(range(0, target), n)\n    speed = [rng.randint(1, 5) for _ in range(n)]\n    return {'target': target, 'position': position, 'speed': speed}"
+  },
+  "v7": {
+   "name": "排序 + 栈数相撞",
+   "one": "车按位置排好，从左往右放进栈：向左开的车和栈顶向右开的车比大小，撞一次算一次",
+   "idea": "把车按位置从左到右排好，用栈（后进先出的盒子）存还活着的车。向右开的车直接进栈；向左开的车来了，就和栈顶向右开的车迎面撞：撞一次记一次，谁小谁报废，一样大都报废。向左的车赢了就继续撞下一辆。例子 position = [1,2,3,4]，power = [5,-3,2,-4]：5 进栈；-3 撞 5，5 大，撞 1 次，-3 报废；2 进栈；-4 撞 2，2 小报废，再撞 5，5 大，-4 报废，一共 3 次。",
+   "same": true,
+   "why_best": "暴力做法一秒一秒模拟所有车，很慢。这里排序后用栈扫一遍，每辆车最多进栈出栈一次，排序 O(n log n)，扫描 O(n)；要知道谁在谁左边就得排序，所以没法更快。这张卡现在的答案思路一样，已经是最优。",
+   "steps": [
+    "把车按位置从左到右排好，只保留大小和方向 power",
+    "stack 装还活着的车，crashes 数撞了几次",
+    "从左往右看每辆车 p，先假设它活着",
+    "它向左开，而且栈顶是向右开的车，就撞：crashes 加 1",
+    "栈顶比它小就弹出栈顶继续撞；一样大两个都报废；栈顶更大它报废",
+    "看完还活着的车放进栈，最后交出 crashes"
+   ],
+   "code": "class Solution:\n    def countCrashes(self, position: List[int], power: List[int]) -> int:\n        cars = sorted(zip(position, power))\n        stack = []\n        crashes = 0\n        for pos, p in cars:\n            alive = True\n            while alive and p < 0 and stack and stack[-1] > 0:\n                crashes += 1\n                if stack[-1] < -p:\n                    stack.pop()\n                elif stack[-1] == -p:\n                    stack.pop()\n                    alive = False\n                else:\n                    alive = False\n            if alive:\n                stack.append(p)\n        return crashes",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countCrashes：position 是位置，power 是带方向的大小，交出撞的次数",
+    "3": "zip 把位置和大小配成一对，sorted 按位置从小到大排，也就是从左到右",
+    "4": "stack 是栈，装还活着的车的 power；列表的 append 是放进去，pop 是拿出最后放的",
+    "5": "crashes 记撞了几次",
+    "6": "从左往右一辆辆看，一对数拆给 pos（位置，这里用不上）和 p（带方向的大小）",
+    "7": "alive 表示这辆车现在还活着，先假设活着",
+    "8": "这辆车向左开（p 小于 0），栈顶是向右开的活车（stack[-1] 大于 0），它们会迎面撞",
+    "9": "撞一次，次数加 1",
+    "10": "栈顶比它小：栈顶的车报废，-p 是它的大小",
+    "11": "把栈顶弹出，它继续去撞下一辆",
+    "12": "一样大：两辆都报废",
+    "13": "栈顶弹出",
+    "14": "这辆车也报废",
+    "15": "栈顶更大：栈顶留下，这辆车报废",
+    "16": "这辆车报废",
+    "17": "还活着的车放进栈：向右的等着被撞，向左的前面没人能撞它了",
+    "18": "放进栈顶",
+    "19": "交出一共撞了几次"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是车的数量",
+   "why": "排序是 O(n log n)；每辆车最多进栈、出栈一次，扫描是 O(n)；栈最多装 n 辆",
+   "traps": [
+    "只有「向左的车」碰上「栈顶向右的车」才会撞，栈顶也是向左的就不会撞",
+    "一样大时两辆都报废，要弹出栈顶并且让当前车 alive = False，次数也只算一次",
+    "栈顶被弹出后当前车要继续撞下一辆，所以要用 while 不是 if",
+    "一定要先按位置排序，输入的位置是乱的"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    position = rng.sample(range(0, 30), n)\n    power = [rng.choice([-1, 1]) * rng.randint(1, 6) for _ in range(n)]\n    return {'position': position, 'power': power}"
   }
  }
 }

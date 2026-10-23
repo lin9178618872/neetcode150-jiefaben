@@ -134,6 +134,64 @@
     "清理队尾要用 <=，一样长的老记录也要扔，队里才一直变小"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 14)\n    s = ''.join(rng.choice('abcdez') for _ in range(n))\n    return {'s': s, 'g': rng.randint(1, 6)}"
+  },
+  "v7": {
+   "name": "稀疏表区间最大",
+   "one": "先算每个位置结尾的连续段长，再用稀疏表一下查出区间最大值",
+   "idea": "先把字符串看成一段一段的“连续段”（像 abcd、xyz）。对每个位置先算出“到这里为止的连续段有多长”（run_length）。每个询问 [l, r]：l 所在的那段被截掉了左边，它在询问里的长度是“下一段开始的位置 − l”；从下一段开始的位置到 r，每个位置的 run_length 都没被截断，直接取最大值。取区间最大值用稀疏表（提前把每个起点、每个 2 的幂长度的最大值都算好，查询只看两个格子）。例子 abcdxyzab、[2,5]：左边剩 cd 长 2，右边最大是 2，答案 2。",
+   "same": true,
+   "why_best": "暴力做法是每个询问都扫一遍，是 O(n * q)。稀疏表预处理 O(n log n)，每个询问 O(1)，总共 O(n log n + q)，和这张卡现在的答案一样。线段树也行，但更难写，面试里稀疏表已经够用。",
+   "steps": [
+    "run_length[i]：以第 i 个字母结尾的连续段有多长，比前一个字母大 1 就加 1，否则从 1 重数",
+    "next_start[i]：第 i 个字母往右，下一段从哪里开始，从右往左算",
+    "建稀疏表：table[j][i] 是从 i 起 2 的 j 次方个 run_length 里的最大值，一层由前一层两格合成",
+    "每个询问先看 l 所在那段：下一段起点 first 如果超过 r，整个询问在一段里，交出 r - l + 1",
+    "否则答案是三个数的最大值：first - l，以及 [first, r] 里 run_length 的最大值（取两个重叠的块）",
+    "把每个询问的答案按顺序放进列表交出"
+   ],
+   "code": "class Solution:\n    def longestInRanges(self, s: str, queries: List[List[int]]) -> List[int]:\n        n = len(s)\n        run_length = [1] * n\n        for i in range(1, n):\n            if ord(s[i]) == ord(s[i - 1]) + 1:\n                run_length[i] = run_length[i - 1] + 1\n        next_start = [n] * n\n        for i in range(n - 2, -1, -1):\n            if ord(s[i + 1]) == ord(s[i]) + 1:\n                next_start[i] = next_start[i + 1]\n            else:\n                next_start[i] = i + 1\n        table = [run_length]\n        step = 1\n        while 2 * step <= n:\n            previous = table[-1]\n            table.append([max(previous[i], previous[i + step]) for i in range(len(previous) - step)])\n            step *= 2\n        answer = []\n        for left, right in queries:\n            first = next_start[left]\n            if first > right:\n                answer.append(right - left + 1)\n                continue\n            level = (right - first + 1).bit_length() - 1\n            best = max(first - left, table[level][first], table[level][right - (1 << level) + 1])\n            answer.append(best)\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：s 是字母串，queries 是很多个 [l, r]，每个交出一个答案",
+    "3": "n 是字符串的长度",
+    "4": "run_length[i]：以第 i 个字母结尾的连续段长度，先都写 1",
+    "5": "从第二个字母开始往右看",
+    "6": "ord 把字母变成编号；比前一个字母大 1 就是紧挨着的连续",
+    "7": "连续段在前一个的基础上长 1",
+    "8": "next_start[i]：第 i 个字母往右，下一段从哪个位置开始；没有就是 n",
+    "9": "从倒数第二个往左走（range 的第三个数 -1 表示倒着数）",
+    "10": "第 i + 1 个字母接在第 i 个后面，两个在同一段里",
+    "11": "同一段，下一段的起点和右边那个一样",
+    "12": "否则第 i 个字母就是这一段的最后一个",
+    "13": "下一段从 i + 1 开始",
+    "14": "稀疏表第 0 层：每 1 格的最大值，就是 run_length 本身",
+    "15": "step：上一层每一格管多少个数，第 0 层是 1",
+    "16": "还能再造出管 2 * step 个数的一层，就继续造",
+    "17": "table[-1] 是最后造好的一层，作为材料",
+    "18": "新一层的每一格 = 上一层相隔 step 的两格取最大；方括号里是列表推导式",
+    "19": "下一层管的数翻倍",
+    "20": "answer：按询问顺序放每个答案",
+    "21": "每个询问是 [l, r]，一次拆成 left 和 right",
+    "22": "left 所在那段结束后，下一段开始的位置",
+    "23": "下一段在 right 的后面，说明整个询问都在同一段里",
+    "24": "那么答案就是询问的长度",
+    "25": "这个询问做完了，直接去看下一个",
+    "26": "[first, right] 有多少格，bit_length() - 1 就是不超过它的 2 的幂的次数",
+    "27": "三个数取最大：左边被截的那段，加上区间里头尾两个重叠块的最大值（1 << level 是 2 的 level 次方）",
+    "28": "记下这个询问的答案",
+    "29": "交出所有答案"
+   },
+   "t": "O(n log n + q)",
+   "s": "O(n log n)",
+   "def": "n 是 s 的长度，q 是 queries 的个数",
+   "why": "稀疏表有 log n 层、每层 n 个数，预处理 n log n；每个询问只看几个格子，一下就好",
+   "traps": [
+    "run_length 记的是“以这个位置结尾”的长度，查区间时才不会把区间左边多出来的部分算进去",
+    "l 所在的那段只能算 first - left，不能把整段长度都算上",
+    "稀疏表取最大值是取两个重叠的 2 的幂长度的块，重叠没关系，最大值不怕重复算",
+    "整个询问落在同一段里（first > right）要单独交出 right - left + 1"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 14)\n    letters = []\n    for _ in range(n):\n        if letters and rng.random() < 0.5 and letters[-1] != 'z':\n            letters.append(chr(ord(letters[-1]) + 1))\n        else:\n            letters.append(rng.choice('abcdefgxyz'))\n    queries = []\n    for _ in range(rng.randint(1, 6)):\n        left = rng.randint(0, n - 1)\n        queries.append([left, rng.randint(left, n - 1)])\n    return {'s': ''.join(letters), 'queries': queries}"
   }
  }
 }

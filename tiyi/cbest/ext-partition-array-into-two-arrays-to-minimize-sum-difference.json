@@ -100,6 +100,152 @@
     "sums_by_size 里 size 要从大往小走：从小往大走，同一个数会被用两次"
    ],
    "gen": "def gen(rng):\n    half = rng.randint(1, 5)\n    return {'nums': [rng.randint(-10, 15) for _ in range(2 * half)], 'target': rng.randint(-20, 40)}"
+  },
+  "v5": {
+   "name": "对半分加二分配对",
+   "one": "数组切两半，各列出「挑几个、和多少」，左边每个和去右边二分找搭档，再数个数",
+   "idea": "2n 个数一起挑太多（2 的 2n 次方），像找搭档：先把数组切成左右两半，每半各自列出所有挑法，按「挑了几个」分组，每组的和排好序。要凑够 n 个，左边挑 take 个，右边就挑 n - take 个。第一遍：左边每个和 a，去右边那组二分（每次砍掉一半）找最接近一半总和的搭档，得到最小差 best。第二遍：和为 (total - best) / 2 或 (total + best) / 2 的挑法都算，再用二分数一数右边有几个搭档。例子 [3,9,7,3]：最小差 2，挑法有 4 种。",
+   "same": true,
+   "why_best": "暴力做法把 2n 个数里挑 n 个的每种挑法都试一遍，是 O(2^(2n))。对半分后每半只有 2^n 种挑法，每个和二分一次，总共 O(n * 2^n)；这是这道题面试里标准的对半分加二分，没有更简单的更快写法。这张卡现在的答案也是这个做法，已经最优。",
+   "steps": [
+    "n 为一半的长度，把 nums 切成左右两半，各自列出「挑几个」对应的所有和",
+    "把右边每一组的和排好序，方便二分",
+    "左边挑 take 个，右边挑 n - take 个；对左边每个和 a，二分找右边最接近 total // 2 - a 的两个邻居",
+    "这样试遍所有 take，得到最小的差 best",
+    "最优的一组挑法和是 (total - best) / 2 或 (total + best) / 2 两种（best 为 0 时只有一种）",
+    "对每个目标和，用二分数右边有几个和刚好等于「目标 - a」，加起来就是答案"
+   ],
+   "t": "O(n * 2^n)",
+   "s": "O(2^n)",
+   "def": "n 是 nums 长度的一半（每组要挑的个数）",
+   "why": "每半边有 2^n 种挑法，每种挑法二分一次要 n 步左右，排序也是 n * 2^n；两半的和一共占 2^n 个位置",
+   "traps": [
+    "不同位置、数值一样也算不同挑法，所以要按位置列挑法，不能按数值去重",
+    "best 为 0 时 (total - best) // 2 和 (total + best) // 2 一样，用集合去重，不然会数两遍",
+    "左边挑 take 个，右边一定要挑 half - take 个，加起来才是 half 个",
+    "二分找搭档要看 i 和 i - 1 两个邻居，只看一个会漏掉更接近的"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 5)\n    return {'nums': [rng.randint(-6, 9) for _ in range(2 * n)]}",
+   "code": "from bisect import bisect_left, bisect_right\n\n\nclass Solution:\n    def countBestSplits(self, nums: List[int]) -> int:\n        half = len(nums) // 2\n        total = sum(nums)\n        left_groups = self.group_sums(nums[:half])\n        right_groups = self.group_sums(nums[half:])\n        for sums in right_groups:\n            sums.sort()\n        best = float('inf')\n        for take in range(half + 1):\n            right_sums = right_groups[half - take]\n            for left_sum in left_groups[take]:\n                i = bisect_left(right_sums, total // 2 - left_sum)\n                if i < len(right_sums):\n                    best = min(best, abs(total - 2 * (left_sum + right_sums[i])))\n                if i > 0:\n                    best = min(best, abs(total - 2 * (left_sum + right_sums[i - 1])))\n        ways = 0\n        for target in {(total - best) // 2, (total + best) // 2}:\n            for take in range(half + 1):\n                right_sums = right_groups[half - take]\n                for left_sum in left_groups[take]:\n                    ways += bisect_right(right_sums, target - left_sum) - bisect_left(right_sums, target - left_sum)\n        return ways\n\n    def group_sums(self, part):\n        groups = [[] for _ in range(len(part) + 1)]\n        groups[0].append(0)\n        for x in part:\n            for c in range(len(part), 0, -1):\n                groups[c] += [s + x for s in groups[c - 1]]\n        return groups",
+   "lines": {
+    "1": "引入二分工具：bisect_left 找第一个不小于的位置，bisect_right 找第一个大于的位置",
+    "4": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "5": "定义方法：nums 有 2n 个数，交出能做到最小差的分法个数",
+    "6": "half 就是每组要挑的个数 n；// 是整除（去掉小数）",
+    "7": "total 是所有数的总和",
+    "8": "切片 nums[:half] 是左半边；group_sums 列出「挑 c 个」时所有可能的和",
+    "9": "nums[half:] 是右半边，同样列出每种个数的所有和",
+    "10": "逐个看右边的每一组和",
+    "11": "排好序（小到大），后面才能二分",
+    "12": "best 记目前找到的最小差，一开始设成无穷大",
+    "13": "左边挑 take 个，可以是 0 个到 half 个",
+    "14": "右边就得挑 half - take 个，取出这一组排好序的和",
+    "15": "左边挑 take 个的每一个和 left_sum",
+    "16": "二分找右边第一个不小于「总和一半 - left_sum」的位置 i",
+    "17": "i 没超出末尾，说明右边有一个略大的搭档",
+    "18": "一组的和是 x，两组的差就是 abs(total - 2 * x)，取更小的",
+    "19": "i 不在开头，说明左边还有一个略小的搭档 right_sums[i - 1]",
+    "20": "同样算这个略小搭档的差，更小就更新 best",
+    "21": "ways 记能做到最小差的挑法个数",
+    "22": "一组的和要么是 (total - best) / 2，要么是 (total + best) / 2；用集合 {} 去掉重复（best 为 0 时两个一样）",
+    "23": "和上面一样，试遍左边挑几个",
+    "24": "右边挑 half - take 个的和，已经排好序",
+    "25": "左边每一个和",
+    "26": "右边等于 target - left_sum 的个数 = 右端位置减左端位置，加到 ways",
+    "27": "交出挑法个数",
+    "29": "辅助方法：part 是一小段数，交出 groups，groups[c] 是挑 c 个数的所有和",
+    "30": "造 len(part) + 1 个空列表，每个装一种个数对应的和",
+    "31": "一个数都不挑，个数是 0，和是 0",
+    "32": "逐个考虑每个数 x：挑它或者不挑它",
+    "33": "个数 c 从大往小走，这样每个数只会被用一次",
+    "34": "挑了 x：把「挑 c - 1 个」的每个和加上 x，放进「挑 c 个」；不挑就保持原样",
+    "35": "交出每种个数的所有和"
+   }
+  },
+  "v6": {
+   "name": "背包 + 位运算",
+   "one": "用一个二进制数记「挑 c 个能凑出哪些和」，一次左移就更新整行，再找最接近一半的和",
+   "idea": "数不多、每个都小，总和最多几千，就不用对半分，直接记账：reachable[c] 是一个二进制数，从右数第 s 位是 1，表示「挑 c 个数能凑出和 s」。来一个新数 num，「挑 c 个」的账 = 原来的账 加上「挑 c - 1 个的账左移 num 位」（左移 num 位就是所有和都加 num）。最后在「挑 n 个」里，从总和的一半往下找第一个能凑出的和 s，答案就是 total - 2 * s。例子 [3,9,7,3]：总和 22，一半 11，11 凑不出，10 能凑出（3 + 7），差 2。",
+   "same": true,
+   "why_best": "暴力做法试遍所有挑法，是 O(2^(2n))。这里按「个数」和「和」记账，是 O(n² * S)；对半分那招要 2^n 次，数大才划算。这张卡现在的答案是同样的背包，大 O 也一样；这里用一个整数装一整行，一次移位就更新，写得短也更快。",
+   "steps": [
+    "n 为每组个数，算总和 total，reachable[c] 是一个整数，第 s 位为 1 表示能挑 c 个凑出和 s",
+    "reachable[0] 设成 1：一个数都不挑，和为 0，第 0 位是 1",
+    "每来一个数 num，个数 c 从大往小走：reachable[c] 并上「reachable[c - 1] 左移 num 位」",
+    "从 total // 2 开始往下找，第一个让 reachable[n] 在这一位为 1 的和 best_sum",
+    "交出 total - 2 * best_sum，这就是两组和的最小差"
+   ],
+   "t": "O(n^2 * S)",
+   "s": "O(n * S)",
+   "def": "n 是 nums 长度的一半，S 是所有数的和",
+   "why": "每个数配每个个数各做一次整行移位，一次移位最多处理 S 位；一共 n + 1 行，每行最多 S 位",
+   "traps": [
+    "个数 c 要从大往小走，从小往大会让同一个数被挑两次",
+    "找最接近一半的和要从 total // 2 往下找，往上找会找到比另一组大的",
+    "一定要看 reachable[half]，也就是正好挑 half 个，不能看别的个数",
+    "最后答案是 total - 2 * best_sum，不是 best_sum 本身"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 6)\n    return {'nums': [rng.randint(1, 100) for _ in range(2 * n)]}",
+   "code": "class Solution:\n    def minimumDifference(self, nums: List[int]) -> int:\n        half = len(nums) // 2\n        total = sum(nums)\n        reachable = [0] * (half + 1)\n        reachable[0] = 1\n        for num in nums:\n            for count in range(half, 0, -1):\n                reachable[count] |= reachable[count - 1] << num\n        best_sum = total // 2\n        while not (reachable[half] >> best_sum) & 1:\n            best_sum -= 1\n        return total - 2 * best_sum",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是 2n 个小正整数，交出两组和的最小差",
+    "3": "half 是每组要挑的个数；// 是整除",
+    "4": "total 是所有数的总和",
+    "5": "reachable[c]：一个整数，从右数第 s 位是 1，表示挑 c 个数能凑出和 s；先全是 0",
+    "6": "挑 0 个数能凑出和 0：二进制 1 的第 0 位是 1",
+    "7": "逐个考虑每个数 num",
+    "8": "个数从大往小走，这样 num 不会在同一轮被用两次",
+    "9": "<< num 把所有位左移 num 格，就是每个和加上 num；|= 把「挑 num」和「不挑」两种合并",
+    "10": "一组的和不超过总和的一半，从这里往下找最大的",
+    "11": ">> 把第 best_sum 位挪到最右，& 1 取出它；是 0 说明凑不出这个和",
+    "12": "凑不出就换小一点的和，继续找",
+    "13": "一组是 best_sum，另一组是 total - best_sum，两组差就是 total - 2 * best_sum"
+   }
+  },
+  "v7": {
+   "name": "分组枚举",
+   "one": "先挑出第一组的位置，再从剩下的数里挑第二组，第三组就是剩下的，试遍取最小差",
+   "idea": "像分三队：先从所有人里选出第一队的 n 个人，再从剩下的人里选第二队的 n 个人，剩下的自然是第三队。三队的和一出来，就算最大的减最小的，试遍所有分法取最小。用 itertools 的 combinations（从一堆里挑出固定个数的所有组合）来挑位置。例子 [1,2,3,4,5,6]：n=2，第一队 {1,6}，第二队 {2,5}，第三队 {3,4}，三队和都是 7，差 0。",
+   "same": false,
+   "why_best": "三组每组 n 个，分法一共是 (3n)! / (n!)^3 种，没有更快的办法（这类题没有多项式做法）。这张卡现在的答案把所有第一组的挑法两两配对再检查有没有重叠，是 O(C(3n, n)^2)；这里第二组只在没用过的数里挑，不再浪费配对，是 O(C(3n, n) * C(2n, n) * n)，更快也更好懂。",
+   "steps": [
+    "n 是每组个数，算总和 total，best 一开始设成无穷大",
+    "用 combinations 枚举第一组的位置，求第一组的和",
+    "把没被第一组用到的位置放进 rest",
+    "再用 combinations 从 rest 里枚举第二组的位置，求第二组的和",
+    "第三组的和 = total - 第一组 - 第二组，算最大的减最小的，更小就更新 best",
+    "全部试完，交出 best"
+   ],
+   "t": "O(C(3n, n) * C(2n, n) * n)",
+   "s": "O(n)",
+   "def": "n 是每组的个数（nums 长度的三分之一），C(a, b) 是从 a 个里挑 b 个的组合数",
+   "why": "第一组有 C(3n, n) 种，第二组有 C(2n, n) 种，每种要加 n 个数；只存位置和几个变量，空间不大",
+   "traps": [
+    "第二组一定要从 rest 里挑，直接从全部位置挑会和第一组重叠",
+    "第三组不用再枚举，用总和减掉前两组就行",
+    "最大的和减最小的和，不是第一组减第二组"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 3)\n    return {'nums': [rng.randint(1, 12) for _ in range(3 * n)]}",
+   "code": "from itertools import combinations\n\n\nclass Solution:\n    def minimumDifference(self, nums: List[int]) -> int:\n        size = len(nums) // 3\n        total = sum(nums)\n        best = float('inf')\n        for first in combinations(range(len(nums)), size):\n            used = set(first)\n            rest = [i for i in range(len(nums)) if i not in used]\n            first_sum = sum(nums[i] for i in first)\n            for second in combinations(rest, size):\n                second_sum = sum(nums[i] for i in second)\n                third_sum = total - first_sum - second_sum\n                sums = (first_sum, second_sum, third_sum)\n                best = min(best, max(sums) - min(sums))\n        return best",
+   "lines": {
+    "1": "引入 combinations：从一堆里挑出固定个数的所有组合",
+    "4": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "5": "定义方法：nums 有 3n 个正整数，交出三组和的最大减最小的最小值",
+    "6": "size 是每组要挑的个数 n；// 是整除",
+    "7": "total 是所有数的总和，用来算第三组",
+    "8": "best 记目前最小的差，一开始设成无穷大",
+    "9": "从所有位置里挑 size 个当第一组，first 是这些位置",
+    "10": "把第一组位置放进集合，一查就知道某个位置有没有被用",
+    "11": "列表推导：把没被第一组用到的位置挑出来，放进 rest",
+    "12": "第一组的和：把 first 里每个位置的数加起来",
+    "13": "再从 rest 里挑 size 个当第二组，这样两组绝不会重叠",
+    "14": "第二组的和",
+    "15": "剩下的数就是第三组，用总和减掉前两组",
+    "16": "把三个和放在一起，方便取最大最小",
+    "17": "最大的和减最小的和，比 best 小就更新",
+    "18": "交出最小的差"
+   }
   }
  }
 }

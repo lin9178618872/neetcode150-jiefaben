@@ -116,6 +116,85 @@
     "赚头要严格大于才更新，这样并列时留下的是卖得最早的"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    return {'prices': [rng.randint(1, 6) for _ in range(n)]}"
+  },
+  "v5": {
+   "name": "单调队列找窗口最低价",
+   "one": "用单调队列记着最近 limit 天里的最低价，每天拿今天的价格减它",
+   "idea": "卖出那天，最好的买入日是前面最近 limit 天里价格最低的那天。用一个队列记「可能当最低价的日子」：价格从队头到队尾越来越高。新的一天来了：队头太老（超过 limit 天）就踢掉；队尾比今天贵的日子又早又贵，永远不会是最优，也踢掉；然后今天进队尾。队头就是窗口里的最低价。例子 prices = [7,1,5,3,6,4]、limit = 2：第 2 天队头是第 1 天价格 1，赚 4；第 4 天第 1 天过期，最低价变成 3，赚 3。最多赚 4。",
+   "same": true,
+   "why_best": "暴力做法每天往前看 limit 天找最低价，是 O(n * limit)。单调队列每天只进出一次，是 O(n)，空间 O(min(n, limit))；每天至少要看一眼，不可能更快。这张卡现在的答案也是单调队列，已经是最优。",
+   "steps": [
+    "candidates 是双端队列，存「可能当最低价的日子」，价格从头到尾越来越高",
+    "每天先把队头里超过 limit 天的老日子踢掉",
+    "再把队尾价格不低于今天的日子踢掉，因为它们又早又贵",
+    "今天进队尾，队头就是窗口里价格最低的那天",
+    "今天的价格减队头的价格，就是今天卖出最多能赚的，更新 best，最后交出 best"
+   ],
+   "code": "class Solution:\n    def maxProfit(self, prices: List[int], limit: int) -> int:\n        candidates = deque()\n        best = 0\n        for day, price in enumerate(prices):\n            while candidates and candidates[0] < day - limit:\n                candidates.popleft()\n            while candidates and prices[candidates[-1]] >= price:\n                candidates.pop()\n            candidates.append(day)\n            best = max(best, price - prices[candidates[0]])\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 maxProfit：prices 是每天的价格，limit 是最多拿几天，交出最多能赚的钱",
+    "3": "candidates 是双端队列（两头都能放、能拿），存的是「可能当最低价的日子」的编号",
+    "4": "best 记目前最多赚的钱，先是 0",
+    "5": "enumerate 同时给出日子编号 day 和价格 price，从前往后看每一天",
+    "6": "队头的日子比 day - limit 还早，说明已经拿得太久，不能再当买入日",
+    "7": "popleft() 把队头踢掉；deque 的 popleft 一下就好，列表的 pop(0) 要慢慢挪",
+    "8": "队尾的日子价格不低于今天：它又早又贵，以后买今天的更划算",
+    "9": "pop() 把队尾踢掉",
+    "10": "今天的编号放进队尾，现在队里价格从头到尾是越来越高的",
+    "11": "队头就是窗口里最低价的那天，今天卖出能赚 price 减去它；和 best 比留大的",
+    "12": "所有天都看完，交出最多赚的钱"
+   },
+   "t": "O(n)",
+   "s": "O(min(n, limit))",
+   "def": "n 是 prices 的长度，limit 是最多拿几天",
+   "why": "每一天最多进队一次、出队一次，总共 O(n)；队里最多装 limit + 1 天，也不会超过 n",
+   "traps": [
+    "过期的条件是 candidates[0] < day - limit，写成 <= 会少算一天",
+    "今天要先进队再算利润，这样 limit 为 0 时也能得到 0",
+    "队尾踢掉价格「不低于」今天的日子，一样的价格也踢，留新的",
+    "队里存日子编号不存价格，不然没法判断过期"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    return {'prices': [rng.randint(1, 9) for _ in range(n)], 'limit': rng.randint(0, 6)}"
+  },
+  "v8": {
+   "name": "动态规划（买入卖出两张表）",
+   "one": "buy[j] 记第 j 笔买入后手里最多剩多少钱，sell[j] 记第 j 笔卖出后最多有多少钱",
+   "idea": "动态规划（把小问题的答案记下来，大问题直接拿来用）。准备两张表：buy[j] 是「正在做第 j 笔、已经买入」时最多剩多少钱，sell[j] 是「第 j 笔已经卖出」时最多有多少钱。每天往后走：买入要用第 j-1 笔卖完的钱去买，卖出是在买入的基础上加今天的价格，都和已有的比、留大的。交易笔数最多 n // 2 笔有用，所以 k 先和它比。例子 prices = [3,1,6,2,8,4]、k = 2：第一笔 1 买 6 卖赚 5，第二笔 2 买 8 卖再赚 6，一共 11。",
+   "same": true,
+   "why_best": "暴力做法要试所有买卖日子的组合，指数级。动态规划每天只对每笔交易算两个数，是 O(n * k)，空间 O(k)；k 太大时先压到 n // 2，所以是 O(n * min(k, n))。这张卡现在的答案也是这个做法，已经是最优。还有 O(n log n) 的更复杂做法，面试一般不要求。",
+   "steps": [
+    "k 最多只要 n // 2：再多的交易也没有足够的日子",
+    "buy[j] 先设成「第一天就买」的 -prices[0]，sell[j] 先设成 0",
+    "每天对第 j 笔交易：买入 = 第 j-1 笔卖完的钱减今天价格，和旧的比取大",
+    "卖出 = 第 j 笔买入后的钱加今天价格，和旧的比取大",
+    "所有天走完，sell[k] 就是最多 k 笔能赚的最多的钱"
+   ],
+   "code": "class Solution:\n    def maxProfit(self, prices: List[int], k: int) -> int:\n        if not prices:\n            return 0\n        k = min(k, len(prices) // 2)\n        buy = [-prices[0]] * (k + 1)\n        sell = [0] * (k + 1)\n        for price in prices:\n            for trade in range(1, k + 1):\n                buy[trade] = max(buy[trade], sell[trade - 1] - price)\n                sell[trade] = max(sell[trade], buy[trade] + price)\n        return sell[k]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 maxProfit：prices 是每天的价格，k 是最多几笔交易，交出最多赚的钱",
+    "3": "一天的价格都没有",
+    "4": "没法交易，交出 0",
+    "5": "每笔交易至少占两天，所以 k 超过 len(prices) // 2 也没用；// 是整除，min 取较小的数",
+    "6": "buy 表：buy[trade] 是做第 trade 笔时、买入后手里最多剩的钱，先假设第一天就买",
+    "7": "sell 表：sell[trade] 是第 trade 笔卖出后最多有的钱，一笔没做时是 0",
+    "8": "一天一天往后看，price 是今天的价格",
+    "9": "trade 从 1 到 k，对每一笔交易算这一天的最好结果；range(1, k + 1) 就是 1 到 k",
+    "10": "买入：旧的最好，或者用第 trade-1 笔卖完的钱再买今天这份，两者取大",
+    "11": "卖出：旧的最好，或者在买入的基础上今天卖掉，两者取大",
+    "12": "做 k 笔时的最多的钱就是答案；做不满的情况也已经包含在里面"
+   },
+   "t": "O(n * min(k, n))",
+   "s": "O(min(k, n))",
+   "def": "n 是 prices 的长度，k 是最多交易的笔数",
+   "why": "每天对每笔交易算两个数，k 先压到不超过 n // 2；两张表都只有 k + 1 个数",
+   "traps": [
+    "买入用的是 sell[trade - 1]（上一笔卖完的钱），不是 sell[trade]",
+    "一定要先把 k 压到 len(prices) // 2，不然 k 很大时表会非常大",
+    "一笔卖掉才能开始下一笔，所以 buy 只能接 sell[trade - 1]"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    return {'prices': [rng.randint(0, 9) for _ in range(n)], 'k': rng.randint(0, 4)}"
   }
  }
 }

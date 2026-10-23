@@ -133,6 +133,100 @@
     "reach 要用深度加高度，只用高度会把不同层的点混在一起比"
    ],
    "gen": "def make_tree(rng, n):\n    vals = rng.sample(range(1, 60), n)\n    kids = [[None, None]]\n    depth = [0]\n    free = [(0, 0), (0, 1)]\n    for i in range(1, n):\n        spot = free.pop(rng.randrange(len(free)) if rng.random() < 0.6 else len(free) - 1)\n        kids[spot[0]][spot[1]] = i\n        kids.append([None, None])\n        depth.append(depth[spot[0]] + 1)\n        free += [(i, 0), (i, 1)]\n    out = [vals[0]]\n    queue = [0]\n    for idx in queue:\n        for side in (0, 1):\n            child = kids[idx][side]\n            if child is None:\n                out.append(None)\n            else:\n                out.append(vals[child])\n                queue.append(child)\n    while out[-1] is None:\n        out.pop()\n    return out, vals, depth\n\ndef gen(rng):\n    n = rng.randint(2, 13)\n    out, vals, depth = make_tree(rng, n)\n    queries = [vals[rng.randrange(1, n)] for _ in range(rng.randint(1, 5))]\n    return {'root': out, 'queries': queries}"
+  },
+  "v1": {
+   "name": "同层最深两个记录",
+   "one": "记下每层里往下走得最深的两个点，剪掉 q 的下面后拿同层第二名顶上",
+   "idea": "同一层的点像同一排的人。先算好每个点往下有多高，每一层只记走得最深和第二深的两个。剪掉 q 下面的点、留下 q 以后，树高就是：q 同层其他点能走到的最深层，和 q 自己所在的层，两个取大的。如果 q 不是同层最深的，别人顶着，答案就是最深的那个。例子 root = [1,2,null,3]、q = 2：2 在第 1 层，同层没有别人，答案是 1。",
+   "same": true,
+   "why_best": "暴力做法每次询问都复制整棵树再剪，是 O(n * m)。这里一次遍历把每层前两名记好，每个询问查一下就行，是 O(n + m)；树和询问都至少要看一遍，没法更快。这张卡现在的答案也是这个思路，这里改成一次递归，更短。",
+   "steps": [
+    "写递归 dfs(node, level)：算出每个点的层数 depth 和往下的高度 height",
+    "每个点算出 level + 高度，就是它的子树最深能走到第几层",
+    "每一层只记最深和第二深两个值，放进字典 top_two",
+    "每次询问先查 q 在哪一层，再看 q 是不是这层走得最深的",
+    "q 是唯一最深的：答案取 max(第二深, q 所在层)；不是：答案就是最深的"
+   ],
+   "code": "class Solution:\n    def treeQueries(self, root: Optional[TreeNode], queries: List[int]) -> List[int]:\n        depth = {}\n        height = {}\n        top_two = {}\n\n        def dfs(node, level):\n            if not node:\n                return -1\n            depth[node.val] = level\n            node_height = 1 + max(dfs(node.left, level + 1), dfs(node.right, level + 1))\n            height[node.val] = node_height\n            deepest = level + node_height\n            first, second = top_two.get(level, (-1, -1))\n            if deepest > first:\n                first, second = deepest, first\n            elif deepest > second:\n                second = deepest\n            top_two[level] = (first, second)\n            return node_height\n\n        dfs(root, 0)\n        answer = []\n        for q in queries:\n            level = depth[q]\n            first, second = top_two[level]\n            if level + height[q] == first:\n                answer.append(max(second, level))\n            else:\n                answer.append(first)\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 treeQueries：root 是树根，queries 是一串询问，交出一串答案",
+    "3": "depth 字典：点上的数 → 它在第几层（树根是第 0 层）",
+    "4": "height 字典：点上的数 → 从它往下最多走几步",
+    "5": "top_two 字典：层号 → 这一层里走得最深的两个值（最深、第二深）",
+    "7": "内部函数 dfs：处理 node 这个点，level 是它所在的层",
+    "8": "空位置：没有点，高度记 -1，这样叶子算出来正好是 0",
+    "9": "空位置直接交出 -1",
+    "10": "记下这个点所在的层",
+    "11": "递归算出左右两边的高度，自己的高度是 1 加较大的那个",
+    "12": "把这个点的高度记进 height",
+    "13": "deepest 是这个点的子树里最深能走到的层",
+    "14": "top_two.get(level, (-1, -1))：这一层还没记过就用 (-1, -1)；first, second 一次拿两个数",
+    "15": "比目前最深的还深：它当最深，原来最深的退成第二深",
+    "16": "first, second = deepest, first 是同时赋值，右边先算好再一起放进去",
+    "17": "没有最深的深，但比第二深的深：它当第二深",
+    "18": "只更新第二深",
+    "19": "把这一层新的两个值存回字典",
+    "20": "把高度交给上一层用",
+    "22": "从树根开始，树根在第 0 层",
+    "23": "answer 装每次询问的答案",
+    "24": "一个一个处理询问 q",
+    "25": "查出 q 所在的层",
+    "26": "取出这一层最深和第二深的两个值",
+    "27": "q 自己就是这层最深的（别的点没它深）",
+    "28": "剪掉 q 下面后，同层别人里最深的是 second，q 自己留着至少到 level，取大的",
+    "29": "否则：q 不是这一层唯一最深的",
+    "30": "别的点撑着最深的那个，答案不变，就是 first",
+    "31": "交出所有答案"
+   },
+   "t": "O(n + m)",
+   "s": "O(n)",
+   "def": "n 是树的点数，m 是 queries 的长度",
+   "why": "遍历一次树，每个点只做几步；每个询问查一下字典；三个字典最多存 n 个点",
+   "traps": [
+    "q 自己留在树上，所以答案至少是 q 所在的层数，别只拿 second",
+    "同层有两个一样深的点时，第二深也一样深，这种情况不能漏",
+    "字典的键用 node.val，题目保证每个点上的数都不一样"
+   ],
+   "gen": "def make_tree(rng, n):\n    vals = rng.sample(range(1, 60), n)\n    kids = [[None, None]]\n    depth = [0]\n    free = [(0, 0), (0, 1)]\n    for i in range(1, n):\n        spot = free.pop(rng.randrange(len(free)) if rng.random() < 0.6 else len(free) - 1)\n        kids[spot[0]][spot[1]] = i\n        kids.append([None, None])\n        depth.append(depth[spot[0]] + 1)\n        free += [(i, 0), (i, 1)]\n    out = [vals[0]]\n    queue = [0]\n    for idx in queue:\n        for side in (0, 1):\n            child = kids[idx][side]\n            if child is None:\n                out.append(None)\n            else:\n                out.append(vals[child])\n                queue.append(child)\n    while out[-1] is None:\n        out.pop()\n    return out, vals, depth\n\ndef gen(rng):\n    n = rng.randint(2, 13)\n    out, vals, depth = make_tree(rng, n)\n    queries = [vals[rng.randrange(1, n)] for _ in range(rng.randint(1, 5))]\n    return {'root': out, 'queries': queries}\n"
+  },
+  "v6": {
+   "name": "后序一次遍历记高度",
+   "one": "后序遍历一次，把每个点的子树高度记进字典，询问直接查字典",
+   "idea": "像量每家人传了几代：想知道某个人下面传了几代，要先问清他的孩子们各传了几代。用递归（函数自己叫自己）从下往上算：空位置算 -1，一个点的高度是 1 加上左右较大的那个，这样只有自己时正好是 0。算的时候把「点上的数 → 高度」记进字典，询问时直接查。例子 root = [1,2,3,4,5]：4、5、3 的高度是 0，2 是 1，1 是 2，查 [1,2,3] 得 [2,1,0]。",
+   "same": true,
+   "why_best": "暴力做法每次询问都先找到那个点再数一遍高度，最坏是 O(n * m)。这里整棵树只算一遍，每次询问查一下字典，是 O(n + m)；每个点至少要看一眼，没法更快。这张卡现在的答案先用队列排好顺序再倒着算，量级一样，这里直接递归更短。",
+   "steps": [
+    "准备空字典 height，记「点上的数 → 子树高度」",
+    "写递归 dfs(node)：空位置交出 -1，这样叶子算出来是 0",
+    "先递归求左右两边的高度，当前点的高度是 1 加较大的那个",
+    "把当前高度记进 height，再交给上一层",
+    "对 root 调用一次 dfs，然后逐个询问查 height 交出答案"
+   ],
+   "code": "class Solution:\n    def subtreeHeights(self, root: Optional[TreeNode], queries: List[int]) -> List[int]:\n        height = {}\n\n        def dfs(node):\n            if not node:\n                return -1\n            node_height = 1 + max(dfs(node.left), dfs(node.right))\n            height[node.val] = node_height\n            return node_height\n\n        dfs(root)\n        return [height[q] for q in queries]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 subtreeHeights：root 是树根，queries 是一串询问，交出每个询问的子树高度",
+    "3": "height 字典：点上的数 → 以它为根的子树高度",
+    "5": "内部函数 dfs：算出以 node 为根的子树高度，顺便记下来",
+    "6": "空位置交出 -1，叶子才会算成 1 + max(-1, -1) = 0",
+    "7": "这里就是递归的出口，不再往下走",
+    "8": "先递归算出左右两边的高度，自己的高度是 1 加较大的那个",
+    "9": "把这个点的高度记进字典，键是点上的数",
+    "10": "把高度交给上一层用",
+    "12": "从树根开始算一遍，整棵树每个点的高度都记好了",
+    "13": "列表推导式：对 queries 里每个 q 查一下 height[q]，收成一个列表交出"
+   },
+   "t": "O(n + m)",
+   "s": "O(n)",
+   "def": "n 是树的点数，m 是 queries 的长度",
+   "why": "每个点只算一次，每个询问查一下字典；字典存 n 个点，递归栈最深是树高，不超过 n",
+   "traps": [
+    "空位置要交 -1；写成 0 的话叶子会算成 1，题目说只有自己时是 0",
+    "字典的键是点上的数，不是节点本身，因为询问给的是数",
+    "要先递归算左右两边，再记自己的高度，高度是从孩子那边来的"
+   ],
+   "gen": "def make_tree(rng, n):\n    vals = rng.sample(range(1, 60), n)\n    kids = [[None, None]]\n    depth = [0]\n    free = [(0, 0), (0, 1)]\n    for i in range(1, n):\n        spot = free.pop(rng.randrange(len(free)) if rng.random() < 0.6 else len(free) - 1)\n        kids[spot[0]][spot[1]] = i\n        kids.append([None, None])\n        depth.append(depth[spot[0]] + 1)\n        free += [(i, 0), (i, 1)]\n    out = [vals[0]]\n    queue = [0]\n    for idx in queue:\n        for side in (0, 1):\n            child = kids[idx][side]\n            if child is None:\n                out.append(None)\n            else:\n                out.append(vals[child])\n                queue.append(child)\n    while out[-1] is None:\n        out.pop()\n    return out, vals, depth\n\ndef gen(rng):\n    n = rng.randint(1, 13)\n    out, vals, depth = make_tree(rng, n)\n    queries = [vals[rng.randrange(n)] for _ in range(rng.randint(1, 5))]\n    return {'root': out, 'queries': queries}\n"
   }
  }
 }

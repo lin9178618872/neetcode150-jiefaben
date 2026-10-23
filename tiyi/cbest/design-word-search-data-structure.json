@@ -122,6 +122,71 @@
     "往下走时别忘了 i + 1，不然会一直卡在同一个字符上"
    ],
    "gen": "def gen(rng):\n    ops = ['WordDictionary']\n    args = [[]]\n    added = []\n    for _ in range(rng.randint(3, 12)):\n        if rng.random() < 0.4:\n            word = ''.join(rng.choice('abc') for _ in range(rng.randint(1, 5)))\n            added.append(word)\n            ops.append('addWord')\n            args.append([word])\n        else:\n            if added and rng.random() < 0.6:\n                word = rng.choice(added)\n                chars = [('.' if rng.random() < 0.3 else ch) for ch in word]\n                if rng.random() < 0.5:\n                    chars = chars[:rng.randint(1, len(chars))]\n                if rng.random() < 0.2:\n                    chars.append(rng.choice('abc.'))\n                pattern = ''.join(chars)\n            else:\n                pattern = ''.join(rng.choice('aabbc.') for _ in range(rng.randint(1, 5)))\n            ops.append('searchPrefix')\n            args.append([pattern])\n    return {'ops': ops, 'args': args}"
+  },
+  "v7": {
+   "name": "前缀树加回溯",
+   "one": "单词本做成前缀树，在字母板上一次搜索，点能走任何一条路",
+   "idea": "把单词本做成一棵「路牌树」（前缀树：共同的开头共用一段路）。在字母板上从每一格出发，一边走一边顺着树往下：这一格的字母有路就走这条路，树上还有点这条路也要走一遍（点能代替任何字母）。走到某个单词的结尾，就把它记下来，最后排序交出。同一格在一次拼写里不能用两次。例子：单词本有 ca.、cast，板子 [[c,a],[t,s]]：c、a 再配点走到 t 是 ca.，c、a、s、t 得 cast，交出 [ca., cast]。",
+   "same": true,
+   "why_best": "每个单词单独在板子上搜，共同开头要重复搜好多遍。放进前缀树后，所有单词一起搜，共同开头只走一次。时间是 O(R*C*8^L)（每步最多 4 个方向、树上最多 2 条路）；没法再快。网站上的卡已经是这个做法，这里只是把变量名理顺。",
+   "steps": [
+    "addWord 把单词一个字母一个字母往下插，路不存在就新修一格，最后一格存下整个单词",
+    "findInGrid 里准备 found 存找到的单词，visited 存已经用过的格子",
+    "写递归 dfs(row, col, node)：先标记这一格用过",
+    "拿这一格的字母和点两个键去树上走：有路才走，路的尽头有单词就记进 found",
+    "每条路都往上、下、左、右四个方向继续搜，格子没越界且没用过才走",
+    "搜完取消标记；每个格子都当一次起点，最后把 found 排序交出"
+   ],
+   "code": "class TrieNode:\n    def __init__(self):\n        self.children = {}\n        self.word = \"\"\n\nclass WordDictionary:\n\n    def __init__(self):\n        self.root = TrieNode()\n\n    def addWord(self, word: str) -> None:\n        node = self.root\n        for letter in word:\n            if letter not in node.children:\n                node.children[letter] = TrieNode()\n            node = node.children[letter]\n        node.word = word\n\n    def findInGrid(self, board: List[List[str]]) -> List[str]:\n        rows, cols = len(board), len(board[0])\n        found = set()\n        visited = set()\n\n        def dfs(row, col, node):\n            visited.add((row, col))\n            for key in (board[row][col], \".\"):\n                if key not in node.children:\n                    continue\n                next_node = node.children[key]\n                if next_node.word != \"\":\n                    found.add(next_node.word)\n                for row_step, col_step in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                    next_row = row + row_step\n                    next_col = col + col_step\n                    if 0 <= next_row < rows and 0 <= next_col < cols and (next_row, next_col) not in visited:\n                        dfs(next_row, next_col, next_node)\n            visited.remove((row, col))\n\n        for row in range(rows):\n            for col in range(cols):\n                dfs(row, col, self.root)\n        return sorted(found)",
+   "lines": {
+    "1": "前缀树的一格（节点）；前缀树就是把单词按字母一格一格连起来的树",
+    "2": "造一格时自动运行，下面两行是这一格带的两样东西",
+    "3": "children 是字典：键是下一个字母，值是下一格",
+    "4": "word 存「在这一格结束的单词」，空字符串表示这里没有单词",
+    "6": "单词本的类，LeetCode 会用它造对象再调用方法",
+    "8": "创建单词本时运行一次",
+    "9": "root 是前缀树的起点，一开始是空的一格",
+    "11": "加单词：word 是要加的单词，不用交出东西（-> None）",
+    "12": "node 是现在站的那一格，从起点开始",
+    "13": "一个字母一个字母地往下走",
+    "14": "这个字母的路还没修过",
+    "15": "就新修一格，接在这一格下面",
+    "16": "走到这个字母对应的那一格",
+    "17": "字母都走完了，在这一格存下整个单词",
+    "19": "在字母板上找：交出所有能拼出来的单词，排好序",
+    "20": "rows 是板子的行数，cols 是列数",
+    "21": "found 集合：找到的单词，自动去重",
+    "22": "visited 集合：这次拼写里用过的格子",
+    "24": "递归函数 dfs：现在站在 (row, col)，树上的位置是 node",
+    "25": "标记这一格用过",
+    "26": "这一格要试两个键：它自己的字母，和点（点能当任何字母）",
+    "27": "树上没有这条路",
+    "28": "跳过，试下一个键",
+    "29": "走到树上的这条路，得到下一格",
+    "30": "这一格存着单词，说明拼出了一个单词",
+    "31": "记进 found",
+    "32": "上、下、左、右四个方向都试",
+    "33": "算出相邻格子的行",
+    "34": "算出相邻格子的列",
+    "35": "没越界，而且没用过，才能走",
+    "36": "往那一格搜，树上的位置跟着带过去",
+    "37": "两个键都试完了，取消标记，让别的走法还能用这一格",
+    "39": "每个格子都当一次起点：先一行一行地看",
+    "40": "再一列一列地看",
+    "41": "从这一格开始搜，起点在树的起点",
+    "42": "把 found 排好序交出来"
+   },
+   "t": "addWord O(w)，findInGrid O(R * C * 8^L)",
+   "s": "O(S + L)",
+   "def": "w 是加入单词的长度，R 是 board 的行数，C 是 board 的列数，L 是最长单词的长度，S 是单词本所有字母的总数",
+   "why": "加单词走 w 步；搜索每个起点最多走 L 步、每步最多 4 个方向 × 2 条树路；树装 S 个字母，栈最多 L 层",
+   "traps": [
+    "点是树上的一条路，每一格除了自己的字母，还要多走一遍点这条路",
+    "同一格在一次拼写里不能重复用，进去标记、出来一定要取消",
+    "找到的单词用集合装，同一个单词可能被不同走法找到多次",
+    "最后要 sorted 排序，题目要按字母顺序交出"
+   ],
+   "gen": "def gen(rng):\n    ops = ['WordDictionary']\n    args = [[]]\n    for _ in range(rng.randint(1, 7)):\n        word = ''.join('.' if rng.random() < 0.2 else rng.choice('abc') for _ in range(rng.randint(1, 4)))\n        ops.append('addWord')\n        args.append([word])\n    for _ in range(rng.randint(1, 2)):\n        rows = rng.randint(1, 3)\n        cols = rng.randint(1, 3)\n        board = [[rng.choice('abc') for _ in range(cols)] for _ in range(rows)]\n        ops.append('findInGrid')\n        args.append([board])\n    return {'ops': ops, 'args': args}"
   }
  }
 }

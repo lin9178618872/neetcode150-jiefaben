@@ -160,6 +160,118 @@
     "每次都要重新扫空档，因为合并后有些空档消失了"
    ],
    "gen": "def gen(rng):\n    bottom = rng.randint(1, 8)\n    top = bottom + rng.randint(0, 25)\n    special = []\n    for _ in range(rng.randint(1, 7)):\n        start = rng.randint(bottom, top)\n        end = rng.randint(start, min(top, start + rng.randint(0, 6)))\n        special.append([start, end])\n    return {'bottom': bottom, 'top': top, 'special': special}"
+  },
+  "v2": {
+   "name": "排序后看空隙",
+   "one": "把特殊楼层排好序，逐个量相邻两个之间的空隙，留下最长的一段",
+   "idea": "像量排好队的路灯之间的空地：先把特殊楼层从低到高排好，再看每两个相邻特殊楼层之间夹着多少个普通楼层，最长的那一段就是答案。大楼最低层的下面和最高层的上面也要算，办法是在两头各放一个“假的特殊楼层”（bottom - 1 和 top + 1）。例子 bottom=2、top=9、special=[4,6]：排好再加两头是 1、4、6、10，空隙是 2~3（2 层）、5（1 层）、7~9（3 层），最长的是 [7, 9]。",
+   "same": true,
+   "why_best": "暴力做法是把每个楼层都查一遍是不是特殊楼层，大楼很高时很慢。这里只看特殊楼层，排序后一趟扫完，是 O(s log s)，s 是特殊楼层的个数。和这张卡现在的答案一样，已经是最优：要知道谁和谁相邻，就得先排序。",
+   "steps": [
+    "先准备 previous = bottom - 1，把它当成前一个特殊楼层（假的）",
+    "把 special 排好序，末尾再放一个假的 top + 1，一个一个往后看",
+    "当前楼层和 previous 之间夹着 floor - previous - 1 个普通楼层",
+    "比目前最长的还长（要严格更长），就记下这一段：previous + 1 到 floor - 1",
+    "把 previous 换成当前楼层，接着看下一个",
+    "看完交出记下的那一段；一直没有更长的，就是 []"
+   ],
+   "code": "class Solution:\n    def longestFreeFloors(self, bottom: int, top: int, special: List[int]) -> List[int]:\n        best = 0\n        answer = []\n        previous = bottom - 1\n        for floor in sorted(special) + [top + 1]:\n            length = floor - previous - 1\n            if length > best:\n                best = length\n                answer = [previous + 1, floor - 1]\n            previous = floor\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：bottom 到 top 是大楼，special 是特殊楼层，交出最长那一段的两头",
+    "3": "best：目前最长的一段有几层，一开始是 0",
+    "4": "answer：目前最长那一段的 [最低层, 最高层]，一开始是空的",
+    "5": "previous：前一个特殊楼层；最低层下面没有，先当成 bottom - 1",
+    "6": "sorted 排好序（不改原列表）；再接上 [top + 1] 当最后一个假的特殊楼层",
+    "7": "两个特殊楼层之间夹着的普通楼层数：相减再减 1，两头本身不算",
+    "8": "要严格更长才换，一样长就保留前面（更低）的那一段",
+    "9": "记下新的最长长度",
+    "10": "这一段从 previous 的上一层，到 floor 的下一层",
+    "11": "往前走一步：当前楼层变成下一轮的 previous",
+    "12": "交出最长的那一段；一层普通楼层都没有时 answer 还是 []"
+   },
+   "t": "O(s log s)",
+   "s": "O(s)",
+   "def": "s 是 special 的长度",
+   "why": "排序是 s log s，之后只扫一遍；排好序的新列表最多装 s + 1 个数",
+   "traps": [
+    "两头也要算：最低层下面、最高层上面的空隙，靠假楼层 bottom - 1 和 top + 1 补上",
+    "一样长要交最低的那段，比较要写 >，不要写 >=",
+    "special 不一定是排好序的，一定要先排序再相邻比较",
+    "每层都是特殊楼层时，best 一直是 0，answer 保持 []，正好符合要求"
+   ],
+   "gen": "def gen(rng):\n    bottom = rng.randint(1, 10)\n    top = bottom + rng.randint(0, 14)\n    floors = list(range(bottom, top + 1))\n    special = rng.sample(floors, rng.randint(1, min(len(floors), 6)))\n    return {'bottom': bottom, 'top': top, 'special': special}"
+  },
+  "v5": {
+   "name": "排序后取连续窗口",
+   "one": "排好序后，取消连着的 k 个特殊楼层，量剩下两头之间有多长",
+   "idea": "取消 k 个特殊楼层，取消连着的 k 个最划算：隔开取消的话，中间没取消的特殊楼层还是挡路。先把特殊楼层排好序，两头加上假的 bottom - 1 和 top + 1。取消连着的 k 个以后，能用的楼层，就是它左边剩下的那个特殊楼层和右边剩下的那个特殊楼层之间的所有楼层。例子 bottom=2、top=9、special=[4,6]、k=1：加假的是 1、4、6、10；取消 4，剩下 1 和 6，夹出 4 层；取消 6，剩下 4 和 10，夹出 5 层。答案 5。",
+   "same": true,
+   "why_best": "暴力做法要试每一种取消哪 k 个，组合太多。只试连着的 k 个，一共 s - k + 1 种，每种用两个边界相减，一下就算出来，排序之后是 O(s)，整体 O(s log s)。和这张卡现在的答案（先把空隙放进列表再滑动窗口）量级一样，已经是最优。",
+   "steps": [
+    "k 不能比特殊楼层数还大，先取 k = min(k, len(special))",
+    "把 special 排好序，前后各加一个假的特殊楼层：bottom - 1 和 top + 1，得到 floors",
+    "枚举左边界 floors[i]：它右边的 k 个特殊楼层被取消，右边界是 floors[i + k + 1]",
+    "这一段能用的楼层数是 floors[i + k + 1] - floors[i] - 1",
+    "每个 i 都算一遍，留下最大的，交出来"
+   ],
+   "code": "class Solution:\n    def maxConsecutive(self, bottom: int, top: int, special: List[int], k: int) -> int:\n        k = min(k, len(special))\n        floors = [bottom - 1] + sorted(special) + [top + 1]\n        best = 0\n        for i in range(len(floors) - k - 1):\n            best = max(best, floors[i + k + 1] - floors[i] - 1)\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：最多取消 k 个特殊楼层，交出最多连着几层能用",
+    "3": "最多只有 len(special) 个可取消；取小的那个，k 太大也不会出错",
+    "4": "排好序，前后各接一个假的特殊楼层，两头的空隙就和中间的一样算了",
+    "5": "best：目前最长的一段有几层",
+    "6": "i 是左边界的位置；右边界是 i + k + 1，最大只能到最后一个，所以只循环到这里",
+    "7": "左右边界之间的楼层数；max 取较大的那个",
+    "8": "交出最长的一段"
+   },
+   "t": "O(s log s)",
+   "s": "O(s)",
+   "def": "s 是 special 的长度",
+   "why": "排序是 s log s，之后循环最多 s + 1 次，每次一下就算出来；floors 装 s + 2 个数",
+   "traps": [
+    "k 比特殊楼层数大时要先缩成 len(special)，否则循环一次都不跑，会错交 0",
+    "取消的必须是连着的 k 个，隔开取消没用：中间留着的特殊楼层还是挡路",
+    "别漏了两头的假楼层 bottom - 1 和 top + 1，否则最低层、最高层旁边的一段算不到",
+    "special 要先排序再用，题目给的不一定有序"
+   ],
+   "gen": "def gen(rng):\n    bottom = rng.randint(1, 10)\n    top = bottom + rng.randint(0, 14)\n    floors = list(range(bottom, top + 1))\n    special = rng.sample(floors, rng.randint(1, min(len(floors), 6)))\n    return {'bottom': bottom, 'top': top, 'special': special, 'k': rng.randint(0, 5)}"
+  },
+  "v0": {
+   "name": "排序后量空隙",
+   "one": "排好序，量相邻空隙，再把首尾两头接成一个空隙，取最长的",
+   "idea": "楼连成圈，就像圆形操场上的路灯：排好特殊楼层后，相邻两个之间的空隙照常量；最低的特殊楼层前面（从 bottom 起）和最高的特殊楼层后面（到 top 止）这两小段，在圈上其实是连在一起的，要加起来当一段。例子 bottom=2、top=9、special=[4,6]：中间的空隙是 5（1 层），首尾两段是 2~3（2 层）和 7~9（3 层），连成一圈是 5 层，所以答案是 5。",
+   "same": true,
+   "why_best": "暴力做法把每个楼层是不是特殊楼层都查一遍，还要转着圈数，楼很高时很慢。这里只看特殊楼层，排序后扫一遍，是 O(s log s)，s 是特殊楼层的个数。和这张卡现在的答案一样，已经是最优：要找相邻空隙，就得先排序。",
+   "steps": [
+    "把 special 排好序，记作 floors",
+    "先算首尾连起来的一段：floors[0] - bottom 加上 top - floors[-1]，当作目前最长",
+    "从第二个特殊楼层起，算它和前一个之间夹着 floors[i] - floors[i - 1] - 1 层",
+    "比目前最长的长，就更新",
+    "全部看完，交出最长的那一个长度"
+   ],
+   "code": "class Solution:\n    def maxConsecutive(self, bottom: int, top: int, special: List[int]) -> int:\n        floors = sorted(special)\n        best = floors[0] - bottom + top - floors[-1]\n        for i in range(1, len(floors)):\n            best = max(best, floors[i] - floors[i - 1] - 1)\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：楼层连成圈，交出最多连着几层能用",
+    "3": "排好序（sorted 不改原列表），才能一对一对看相邻的特殊楼层",
+    "4": "圈上首尾的两小段连成一段：最低特殊楼层下面的层数 + 最高特殊楼层上面的层数，floors[-1] 是最后一个",
+    "5": "从第二个特殊楼层开始，每个都和前一个比",
+    "6": "相邻两个之间夹着的层数是相减再减 1；max 取较大的那个",
+    "7": "交出最长的一段；每层都是特殊楼层时算出来就是 0"
+   },
+   "t": "O(s log s)",
+   "s": "O(s)",
+   "def": "s 是 special 的长度",
+   "why": "排序是 s log s，之后只扫一遍；排好序的新列表装 s 个数",
+   "traps": [
+    "圈上首尾两段是连着的，要加在一起当一段，不能分开各算各的",
+    "相邻空隙是 floors[i] - floors[i - 1] - 1，要减 1，因为特殊楼层本身不能用",
+    "special 不一定有序，一定要先排序",
+    "只有一个特殊楼层时，没有相邻对，答案就是圈上首尾那一段，别漏了"
+   ],
+   "gen": "def gen(rng):\n    bottom = rng.randint(1, 10)\n    top = bottom + rng.randint(0, 14)\n    floors = list(range(bottom, top + 1))\n    special = rng.sample(floors, rng.randint(1, min(len(floors), 7)))\n    return {'bottom': bottom, 'top': top, 'special': special}"
   }
  }
 }

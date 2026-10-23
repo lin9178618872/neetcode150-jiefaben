@@ -157,6 +157,99 @@
     "别用普通 BFS 队列：近路步数不同，先到的不一定最近"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    shortcuts = []\n    if n >= 2:\n        for _ in range(rng.randint(0, 4)):\n            a, b = rng.sample(range(1, n + 1), 2)\n            shortcuts.append([a, b, rng.randint(1, 6)])\n    return {'n': n, 'shortcuts': shortcuts, 's': rng.randint(1, n)}"
+  },
+  "v3": {
+   "name": "圈加尾巴直接算",
+   "one": "近路把 x 到 y 围成一个圈，左右各挂一条尾巴，直接用公式算最远距离",
+   "idea": "把街想成一条绳子，近路把 x 到 y 这一段拉成一个圈，圈左边挂着一条尾巴（x - 1 栋），右边挂着一条尾巴（n - y 栋）。最远的两栋只有三种可能：左尾巴尽头到圈上最远的点，右尾巴尽头到圈上最远的点，左尾巴尽头走近路到右尾巴尽头。圈上最远的点离入口 half_ring 步。三个取最大就是答案，不用一个一个房子去数。例子 n=6, x=1, y=5：左尾巴 0，右尾巴 1，圈有 5 栋、半圈 2，三个数是 2、3、2，答案 3。",
+   "same": false,
+   "why_best": "这张卡现在的答案用差分数组一栋一栋统计，是 O(n)。其实圈加尾巴的形状固定，最远的两栋只可能落在三种位置，一个公式就能算出来，是 O(1)，连数组都不用。暴力对每栋房子做 BFS 是 O(n²)，更慢。",
+   "steps": [
+    "让 x 小、y 大；如果 y - x 不到 2，近路没有缩短任何路，答案就是 n - 1",
+    "左尾巴长 left_tail = x - 1，右尾巴长 right_tail = n - y",
+    "圈上有 y - x + 1 栋，圈上最远的点离入口 half_ring = (y - x + 1) // 2 步",
+    "最远的三种候选：左尾巴加半圈、右尾巴加半圈、左尾巴加近路 1 步再加右尾巴",
+    "三个候选取最大的交出"
+   ],
+   "code": "class Solution:\n    def farthestPair(self, n: int, x: int, y: int) -> int:\n        if x > y:\n            x, y = y, x\n        if y - x <= 1:\n            return n - 1\n        left_tail = x - 1\n        right_tail = n - y\n        half_ring = (y - x + 1) // 2\n        return max(left_tail + half_ring, right_tail + half_ring, left_tail + right_tail + 1)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "n 栋房子排成一条街，x 和 y 之间有近路，交出最远两栋之间最少要走几条街",
+    "3": "x 和 y 的大小不一定，先统一成 x 小 y 大",
+    "4": "a, b = b, a 是同时交换两个变量的写法",
+    "5": "x 和 y 相邻（或相同）时，近路和原来的街一样，什么也没缩短",
+    "6": "房子排成一条直线，最远是第 1 栋到第 n 栋，要走 n - 1 条街",
+    "7": "左尾巴：x 左边有几栋房子，也是左尾巴尽头走到 x 的步数",
+    "8": "右尾巴：y 右边有几栋房子，也是右尾巴尽头走到 y 的步数",
+    "9": "圈上有 y - x + 1 栋，两个方向都能走，离入口最远的点是半圈；// 是整除",
+    "10": "三种候选取最大：左尾巴到圈上最远点、右尾巴到圈上最远点、左尾巴尽头走近路到右尾巴尽头"
+   },
+   "t": "O(1)",
+   "s": "O(1)",
+   "def": "没有要说明的字母",
+   "why": "只做几次加减和一次取最大，不用循环，也不开数组",
+   "traps": [
+    "y - x 不到 2 时圈不存在，不能套公式，要直接交出 n - 1",
+    "左尾巴到右尾巴要加上走近路的 1 步，别漏了 + 1",
+    "半圈用整除 //，圈上有奇数栋和偶数栋时都是向下取整",
+    "要先保证 x < y，再算左右尾巴"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 22)\n    return {'n': n, 'x': rng.randint(1, n), 'y': rng.randint(1, n)}"
+  },
+  "v8": {
+   "name": "差分数组按段累加",
+   "one": "对每栋出发的房子，把「直接走」和「走近路更近」的距离分段记进差分数组",
+   "idea": "分两种走法：直接沿街走，距离是 |出发 - 到达|；走近路，距离是 |出发 - x| + w + |y - 到达|。对每个出发的房子 house，到达的房子分成两段：走近路更近的一段，和不走近路的其余。每一段的距离都是连续的一串数，所以不用一栋一栋数：用差分数组（只在一段的两头记 +amount 和 -amount，最后累加一遍就得到每个距离的对数）一次加一整段。先算全部直接走，再把走近路更近的那一段减掉，换成走近路的距离。",
+   "same": true,
+   "why_best": "n 可能到 100000，每栋房子都去数到别的房子是 O(n²)，会超时。每栋出发的房子只用几段区间，每段在差分数组里 O(1) 就记好，总共是 O(n)，而且答案有 n 项，至少要写出 n 个数，不可能更快。这张卡现在的答案已经是这个思路，这里整理了变量名。",
+   "steps": [
+    "对每个出发的房子 house，先算走近路的固定花费 shortcut_cost = |house - x| + w",
+    "判断走近路更近的到达房子在哪一段 [first, last]：house 在 y 左边或右边，各有一个公式",
+    "先把「全部直接走」记进差分数组；再把 [first, last] 这一段的直接走减掉",
+    "再把这一段改成走近路的距离，加进差分数组",
+    "最后累加差分数组，第 d 项就是距离恰好是 d 的有序房子对数"
+   ],
+   "code": "class Solution:\n    def countOfPairs(self, n: int, x: int, y: int, w: int) -> List[int]:\n        diff = [0] * n\n\n        def add_range(low, high, amount):\n            low = max(low, 1)\n            if low <= high:\n                diff[low - 1] += amount\n                diff[high] -= amount\n\n        def spread(center, extra, first, last, amount):\n            add_range(extra + center - min(last, center), extra + center - first, amount)\n            add_range(extra + max(first, center + 1) - center, extra + last - center, amount)\n\n        for house in range(1, n + 1):\n            shortcut_cost = abs(house - x) + w\n            first, last = n + 1, 0\n            if house < y and y - house > shortcut_cost:\n                first, last = (shortcut_cost + house + y) // 2 + 1, n\n            if house > y and house - y > shortcut_cost:\n                first, last = 1, (house + y - shortcut_cost - 1) // 2\n            spread(house, 0, 1, n, 1)\n            spread(house, 0, first, last, -1)\n            spread(y, shortcut_cost, first, last, 1)\n        answer = []\n        walkers = 0\n        for d in range(n):\n            walkers += diff[d]\n            answer.append(walkers)\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "n 栋房子，只能从 x 走到 y 的近路要 w 步，交出长度为 n 的列表，第 d 项是距离恰好 d 的有序对数",
+    "3": "差分数组：diff[d - 1] 记距离 d 的对数变化，开始都是 0",
+    "5": "给距离从 low 到 high 的每个对数都加上 amount",
+    "6": "距离 0 是房子到自己，不算，所以最小从 1 开始",
+    "7": "这一段不是空的才记",
+    "8": "段的开头记 +amount；距离 d 存在位置 d - 1",
+    "9": "段的末尾后面一格记 -amount，累加到这里就恢复原样",
+    "11": "对到达房子 first 到 last 里的每一栋，给距离 extra + |center - 到达| 加上 amount",
+    "12": "到达在 center 左边或正上：距离是 extra + center - 到达，是连续的一段",
+    "13": "到达在 center 右边：距离是 extra + 到达 - center，是连续的一段",
+    "15": "让每栋房子都当一次出发的房子",
+    "16": "先走到 x，再走近路 w 步，到 y 的总花费",
+    "17": "先设成空段：走近路更近的到达房子一栋也没有",
+    "18": "出发在 y 左边，并且 y 比走近路到 y 还要远，说明走近路有可能更近",
+    "19": "走近路更近的到达房子是从这个位置一直到 n",
+    "20": "出发在 y 右边，并且 y 比走近路到 y 还要远",
+    "21": "走近路更近的到达房子是从 1 到这个位置",
+    "22": "先假设全部直接走：到达 1 到 n 的距离都记一次",
+    "23": "把走近路更近的那一段的直接走减掉",
+    "24": "换成走近路：先花 shortcut_cost 到 y，再从 y 走到各到达房子",
+    "25": "answer 放最后的结果",
+    "26": "walkers 记当前累加的对数",
+    "27": "从距离 1 到距离 n 依次累加（位置 d 对应距离 d + 1）",
+    "28": "加上这一位置的变化，得到距离 d + 1 的有序对数",
+    "29": "放进答案",
+    "30": "交出整个列表"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是房子的个数",
+   "why": "每栋出发的房子只做常数次区间记录，一共 n 栋；差分数组有 n 项",
+   "traps": [
+    "距离 0（房子到自己）不能算进答案，所以区间最小从 1 开始",
+    "近路只能从 x 走到 y，不能反过来，所以只用 |house - x| + w + |y - 到达| 这一条",
+    "有序对 (A, B) 和 (B, A) 是不同的对，每个出发的房子都要单独算",
+    "区间边界差一就会全错，// 向下取整的位置要仔细对"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 14)\n    return {'n': n, 'x': rng.randint(1, n), 'y': rng.randint(1, n), 'w': rng.randint(1, 6)}"
   }
  }
 }

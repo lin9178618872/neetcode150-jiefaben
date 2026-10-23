@@ -88,6 +88,102 @@
     "k 是 0 时左右必须一样高；空树永远交出 True"
    ],
    "gen": "def rand_tree(rng, n, lo, hi, mode=0):\n    if n == 0:\n        return None\n    if mode == 1:\n        left = (n - 1) // 2 + rng.choice([0, 0, 0, 1, -1])\n    elif mode == 2 and rng.random() < 0.7:\n        left = rng.choice([0, n - 1])\n    else:\n        left = rng.randint(0, n - 1)\n    left = max(0, min(n - 1, left))\n    return [rng.randint(lo, hi), rand_tree(rng, left, lo, hi, mode), rand_tree(rng, n - 1 - left, lo, hi, mode)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef copy_tree(t):\n    if t is None:\n        return None\n    return [t[0], copy_tree(t[1]), copy_tree(t[2])]\n\ndef nodes_of(t, acc=None):\n    if acc is None:\n        acc = []\n    if t is None:\n        return acc\n    acc.append(t)\n    nodes_of(t[1], acc)\n    nodes_of(t[2], acc)\n    return acc\n\ndef grow(t, rng, lo, hi):\n    spots = [x for x in nodes_of(t) if x[1] is None or x[2] is None]\n    if not spots:\n        return t\n    x = rng.choice(spots)\n    side = 1 if x[1] is None else 2\n    if x[1] is None and x[2] is None:\n        side = rng.choice([1, 2])\n    x[side] = [rng.randint(lo, hi), None, None]\n    return t\n\ndef shrink(t, rng):\n    spots = [x for x in nodes_of(t) if (x[1] is not None and x[1][1] is None and x[1][2] is None) or (x[2] is not None and x[2][1] is None and x[2][2] is None)]\n    if not spots:\n        return t\n    x = rng.choice(spots)\n    sides = [s for s in (1, 2) if x[s] is not None and x[s][1] is None and x[s][2] is None]\n    x[rng.choice(sides)] = None\n    return t\n\ndef gen(rng):\n    mode = 1 if rng.random() < 0.6 else rng.choice([0, 2])\n    return {'root': to_level(rand_tree(rng, rng.randint(0, 14), 1, 9, mode)), 'k': rng.randint(0, 3)}"
+  },
+  "v4": {
+   "name": "后序一遍同时找",
+   "one": "每个节点同时交出「层数」和「第一个歪的节点」，一遍走完",
+   "idea": "原来的做法每看一个节点，都要重新数一遍左右两支的层数，数了又数。改成问孩子：除了告诉我「你这一支有几层」，还告诉我「你这一支里按先自己、再左、再右的顺序，第一个歪的节点上的数」（没有就是 -1）。我拿到两个孩子的答案后：自己歪就是我（我排在孩子前面）；否则左边有答案用左边的，没有再用右边的。例子 [1,2,null,3,null,4]：节点 2 差 2，根 1 差 3，都歪，按顺序根在前，交出 1。",
+   "same": false,
+   "why_best": "这张卡现在的答案每看一个节点都要重新数左右两支的层数，歪成一条链的树要数 n 次、每次 O(n)，最坏是 O(n²)。这里后序走一遍，层数和答案一起往上交，每个节点只算一次，是 O(n)，空间还是递归深度 O(h)。每个节点至少得看一眼，不可能更快。",
+   "steps": [
+    "写一个 check(node)：交出一对数，（这一支的层数，这一支里第一个歪的节点上的数）",
+    "空节点交出 (0, -1)：没有层，也没有歪的节点",
+    "先问左边、右边，各拿到一对数；自己的层数是 1 + max(左, 右)",
+    "如果左右层数差超过 1，自己就是歪的，交出自己的数",
+    "否则左边有答案用左边的，没有就用右边的；最后交出树根那一对的第二个数"
+   ],
+   "code": "class Solution:\n    def firstUnbalanced(self, root: Optional[TreeNode]) -> int:\n        def check(node):\n            if not node:\n                return 0, -1\n            leftHeight, leftFound = check(node.left)\n            rightHeight, rightFound = check(node.right)\n            height = 1 + max(leftHeight, rightHeight)\n            if abs(leftHeight - rightHeight) > 1:\n                return height, node.val\n            if leftFound != -1:\n                return height, leftFound\n            return height, rightFound\n\n        return check(root)[1]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "root 是树根，交出第一个歪节点上的数，没有交出 -1",
+    "3": "内层函数 check：一次交出两个值，层数和第一个歪节点上的数",
+    "4": "走到空的地方",
+    "5": "空的地方 0 层、没有歪节点（数都大于 0，所以 -1 表示没有）",
+    "6": "问左边：层数和左边里第一个歪的数；一行拿两个值",
+    "7": "问右边：层数和右边里第一个歪的数",
+    "8": "自己这一支的层数：自己加上更深的那边",
+    "9": "左右层数差超过 1，自己就是歪的",
+    "10": "自己排在孩子前面，所以先交出自己的数",
+    "11": "自己不歪，看左边里有没有歪的",
+    "12": "左边的排在右边前面，交出左边的",
+    "13": "左边没有，交出右边的（右边也没有时就是 -1）",
+    "15": "check 交出一对数，下标 1 是第二个，也就是找到的数"
+   },
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是节点数，h 是树的高度",
+   "why": "每个节点只算一次，不再重复数层数；递归栈最深就是树的高度",
+   "traps": [
+    "顺序是先自己、再左、再右：自己歪了就不能再看孩子的答案",
+    "check 交出的是一对数（层数，找到的数），别把 -1 当成层数用",
+    "差要超过 1 才算歪，差正好是 1 还是平衡的"
+   ],
+   "gen": "def rand_tree(rng, n, lo, hi, chain=0.0):\n    if n == 0:\n        return None\n    if rng.random() < chain:\n        left = rng.choice([0, n - 1])\n    else:\n        left = rng.randint(0, n - 1)\n    return [rng.randint(lo, hi), rand_tree(rng, left, lo, hi, chain), rand_tree(rng, n - 1 - left, lo, hi, chain)]\n\ndef to_level(t):\n    out, queue, i = [], [t], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef copy_tree(t):\n    if t is None:\n        return None\n    return [t[0], copy_tree(t[1]), copy_tree(t[2])]\n\ndef nodes_of(t, acc=None):\n    if acc is None:\n        acc = []\n    if t is None:\n        return acc\n    acc.append(t)\n    nodes_of(t[1], acc)\n    nodes_of(t[2], acc)\n    return acc\n\ndef mirror(t):\n    if t is None:\n        return None\n    return [t[0], mirror(t[2]), mirror(t[1])]\n\ndef flip_some(t, rng):\n    if t is None:\n        return None\n    a, b = flip_some(t[1], rng), flip_some(t[2], rng)\n    if rng.random() < 0.5:\n        a, b = b, a\n    return [t[0], a, b]\n\ndef mutate(t, rng, lo, hi):\n    t = copy_tree(t)\n    if t is None:\n        return [rng.randint(lo, hi), None, None]\n    nodes = nodes_of(t)\n    r = rng.random()\n    if r < 0.4:\n        rng.choice(nodes)[0] = rng.randint(lo, hi)\n    elif r < 0.7:\n        spots = [x for x in nodes if x[1] is None or x[2] is None]\n        x = rng.choice(spots)\n        side = 1 if x[1] is None else 2\n        x[side] = [rng.randint(lo, hi), None, None]\n    else:\n        spots = [x for x in nodes if (x[1] is not None and x[1][1] is None and x[1][2] is None) or (x[2] is not None and x[2][1] is None and x[2][2] is None)]\n        if spots:\n            x = rng.choice(spots)\n            sides = [s for s in (1, 2) if x[s] is not None and x[s][1] is None and x[s][2] is None]\n            x[rng.choice(sides)] = None\n    return t\n\ndef pick_subtree(t, rng):\n    return copy_tree(rng.choice(nodes_of(t)))\n\ndef prune(t, rng, p):\n    if t is None:\n        return None\n    a = None if rng.random() < p else prune(t[1], rng, p)\n    b = None if rng.random() < p else prune(t[2], rng, p)\n    return [t[0], a, b]\n\ndef relabel(t, rng, lo, hi):\n    t = copy_tree(t)\n    for x in nodes_of(t):\n        x[0] = rng.randint(lo, hi)\n    return t\n\ndef distinct(t, rng):\n    t = copy_tree(t)\n    ns = nodes_of(t)\n    vals = rng.sample(range(1, 60), len(ns))\n    for x, v in zip(ns, vals):\n        x[0] = v\n    return t\n\ndef gen(rng):\n    return {'root': to_level(rand_tree(rng, rng.randint(0, 14), 1, 50, 0.4))}"
+  },
+  "v7": {
+   "name": "中序取出再居中造树",
+   "one": "先判断是否平衡，不平衡就按中序取出所有数，每次取中间那个当树根",
+   "idea": "二叉搜索树按「左、自己、右」的顺序走（中序），刚好得到从小到大的数。如果树已经平衡，原样交出；否则把数排好，每次取中间那个当树根，左半边造左子树，右半边造右子树，这样两边个数最多差 1，树就平衡了，偶数个时取靠右的那个。例子 [1,null,2,null,3] 是歪链，中序得 [1,2,3]，取中间的 2 当根，1 在左、3 在右，得 [2,1,3]。",
+   "same": false,
+   "why_best": "这张卡现在的答案判断平衡时每个节点都重新数两边层数，是 O(n²)，造树时还用切片复制列表。这里判断平衡用「歪了就交出 -1」一遍走完，造树用下标范围、不复制，整体是 O(n) 时间、O(n) 空间。还有不用数组的 O(1) 额外空间做法，面试一般不要求。",
+   "steps": [
+    "写 height(node)：交出层数，一旦发现某个节点歪了就交出 -1，一路传上去",
+    "树根的 height 不是 -1，说明已经平衡，原样交出 root",
+    "否则中序走一遍，把所有数按从小到大放进 values",
+    "写 build(low, high)：用 values 里 low 到 high 之间的数造树，取中间那个当根",
+    "左边那半造左子树，右边那半造右子树，最后交出新树根"
+   ],
+   "code": "class Solution:\n    def balanceBST(self, root: Optional[TreeNode]) -> Optional[TreeNode]:\n        def height(node):\n            if not node:\n                return 0\n            leftHeight = height(node.left)\n            if leftHeight == -1:\n                return -1\n            rightHeight = height(node.right)\n            if rightHeight == -1 or abs(leftHeight - rightHeight) > 1:\n                return -1\n            return 1 + max(leftHeight, rightHeight)\n\n        if height(root) != -1:\n            return root\n\n        values = []\n\n        def inorder(node):\n            if not node:\n                return\n            inorder(node.left)\n            values.append(node.val)\n            inorder(node.right)\n\n        def build(low, high):\n            if low >= high:\n                return None\n            mid = (low + high) // 2\n            return TreeNode(values[mid], build(low, mid), build(mid + 1, high))\n\n        inorder(root)\n        return build(0, len(values))",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "root 是二叉搜索树的树根，交出平衡的树",
+    "3": "内层函数 height：交出层数；歪了就交出 -1",
+    "4": "走到空的地方",
+    "5": "空的地方是 0 层",
+    "6": "先问左边的层数",
+    "7": "左边已经发现歪了",
+    "8": "不用再看，直接把「歪了」传上去",
+    "9": "再问右边的层数",
+    "10": "右边歪了，或者这个节点左右层数差超过 1",
+    "11": "歪了，把 -1 传上去",
+    "12": "平衡时交出层数：自己加上更深的那边",
+    "14": "没有交出 -1，说明整棵树已经平衡",
+    "15": "已经平衡，原样交出",
+    "17": "values 用来放中序走出来的数，是从小到大的",
+    "19": "内层函数 inorder：中序走，先左、再自己、最后右",
+    "20": "走到空的地方",
+    "21": "没有东西可放，回去",
+    "22": "先走左边，小的数先放",
+    "23": "再放自己的数",
+    "24": "最后走右边，大的数后放",
+    "26": "内层函数 build：用 values[low:high]（含 low、不含 high）造一棵树",
+    "27": "这个范围里没有数了",
+    "28": "没有数，造出来的是空树",
+    "29": "取中间的下标；// 是整除，偶数个时取靠右的那个",
+    "30": "中间的数当根，左半边造左子树，右半边造右子树",
+    "32": "先把所有数按从小到大取出来",
+    "33": "对整个范围造树，交出新的树根"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是节点数",
+   "why": "判断平衡、中序取数、造树各走一遍，每个节点只处理常数次；values 装了 n 个数，递归最深不超过 n",
+   "traps": [
+    "区间是左闭右开，mid = (low + high) // 2，偶数个时取靠右的那个，和题目要求一致",
+    "已经平衡的树要原样交出，直接重造出来的形状可能不一样",
+    "height 里的 -1 表示「已经歪了」，别和 0 层混在一起"
+   ],
+   "gen": "def build(vals, rng, chain):\n    if not vals:\n        return None\n    n = len(vals)\n    if rng.random() < chain:\n        i = rng.choice([0, n - 1])\n    elif rng.random() < 0.5:\n        i = n // 2\n    else:\n        i = rng.randint(0, n - 1)\n    return [vals[i], build(vals[:i], rng, chain), build(vals[i + 1:], rng, chain)]\n\ndef to_level(t):\n    out, queue, i = [], [t], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef gen(rng):\n    n = rng.randint(0, 12)\n    vals = sorted(rng.sample(range(1, 60), n))\n    return {'root': to_level(build(vals, rng, rng.choice([0.0, 0.5, 0.9])))}"
   }
  }
 }

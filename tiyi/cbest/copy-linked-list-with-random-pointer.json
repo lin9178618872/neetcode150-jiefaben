@@ -90,6 +90,100 @@
     "比较绳子要用 is not（是不是同一节车厢），不是比数字"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(0, 6)\n    head = [[rng.randint(-3, 3), rng.choice([None] + list(range(n)))] for _ in range(n)]\n    other = [list(row) for row in head]\n    mode = rng.randint(0, 4)\n    if mode == 1 and other:\n        other[rng.randrange(len(other))][0] += 1\n    elif mode == 2 and other:\n        i = rng.randrange(len(other))\n        other[i][1] = rng.choice([None] + list(range(len(other))))\n    elif mode == 3:\n        other.append([rng.randint(-3, 3), None])\n    elif mode == 4 and other:\n        other.pop()\n        other = [[v, r if r is None or r < len(other) else None] for v, r in other]\n    return {'head': head, 'other': other}"
+  },
+  "v6": {
+   "name": "哈希表加栈复制图",
+   "one": "用字典记下每节旧车厢对应的新车厢，沿着 next 和 random 走遍整张图，边走边连邻居",
+   "idea": "复制一张图，最怕同一个点复制两次。办法是准备一个字典 copies：旧车厢当键，新车厢当值。走到一个旧车厢，看它的邻居（next 和 random 指着的车厢，指同一节只算一个）：邻居还没复制过，就造一个新的记进字典，放进栈里等会儿再走；然后把邻居的新车厢接到当前新车厢的 neighbors 里。例子 [[1,1],[2,0],[3,null]]：1 的邻居是 2，2 的邻居是 3 和 1，3 没有邻居。",
+   "same": true,
+   "why_best": "暴力做法每次都重新找「这个邻居复制过没有」，要翻遍已经复制的车厢，是 O(V²)。这里用字典一查就知道，每个点和每条边只处理一次，复制是 O(V)；交出时要按数字排序，所以总共 O(V log V)，空间 O(V)。排序是题目要求，没法省。这张卡现在的答案也是这个做法。",
+   "steps": [
+    "空链表直接交出空表",
+    "准备字典 copies，先给 head 造一个新车厢，放进栈 stack",
+    "从栈里取出一个旧车厢，看它的邻居（next 和 random，指同一节只算一次）",
+    "邻居没复制过，就造新车厢记进字典并放进栈；然后把邻居的新车厢加进当前新车厢的 neighbors",
+    "走完以后，每个新车厢写成 [数字, 排好序的邻居数字]，整张表排序后交出"
+   ],
+   "code": "class Solution:\n    def copyGraph(self, head: 'Optional[Node]') -> List[List]:\n        if not head:\n            return []\n        copies = {head: Node(head.val)}\n        stack = [head]\n        while stack:\n            node = stack.pop()\n            for neighbor in {node.next, node.random}:\n                if neighbor is None:\n                    continue\n                if neighbor not in copies:\n                    copies[neighbor] = Node(neighbor.val)\n                    stack.append(neighbor)\n                copies[node].neighbors.append(copies[neighbor])\n        table = []\n        for new_node in copies.values():\n            table.append([new_node.val, sorted(friend.val for friend in new_node.neighbors)])\n        return sorted(table)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "head 是旧火车的车头；交出新图的邻接表",
+    "3": "没有车厢",
+    "4": "交出空表",
+    "5": "字典：旧车厢 → 新车厢，先复制车头",
+    "6": "stack 里放「复制了但邻居还没处理」的旧车厢",
+    "7": "栈里还有车厢，就继续处理",
+    "8": "pop() 取出栈顶的旧车厢",
+    "9": "{} 里放 next 和 random，写成集合，指向同一节时只算一个邻居",
+    "10": "这根绳没有指向车厢",
+    "11": "跳过，看下一个邻居",
+    "12": "这个邻居还没复制过",
+    "13": "给它造一个新车厢，记进字典",
+    "14": "放进栈里，等会儿处理它的邻居",
+    "15": "把邻居的新车厢接到当前新车厢的 neighbors 里",
+    "16": "table 存邻接表",
+    "17": ".values() 是字典里所有的新车厢",
+    "18": "每节写成 [数字, 邻居数字从小到大]，sorted 给邻居排序",
+    "19": "整张表按数字从小到大排好，交出"
+   },
+   "t": "O(V log V)",
+   "s": "O(V)",
+   "def": "V 是车厢（节点）的个数",
+   "why": "每个点和每条边只处理一次是 O(V)，交出时整张表排序是 O(V log V)；字典和栈最多装 V 个车厢",
+   "traps": [
+    "复制之前要先查字典，同一节车厢造了两份，邻居就会连到不同的新车厢上",
+    "next 和 random 可能指向同一节，要用集合去掉重复，不然邻居会写两遍",
+    "None 不是邻居，要跳过"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(0, 8)\n    vals = rng.sample(range(-20, 21), n)\n    return {'head': [[vals[i], rng.choice([None] + list(range(n)))] for i in range(n)]}"
+  },
+  "v7": {
+   "name": "栈做先序遍历",
+   "one": "用栈走一遍：每到一节就复制它，先把 next 压栈，再把 random 压栈，这样 random 先被走完",
+   "idea": "走遍所有车厢，要求「先走完岔路（random），再回来走 next」。用一个栈（后放进去的先拿出来）：每次拿出一节，没走过就记下，再把 next 放进栈，最后把 random 放进栈，这样下一个拿出来的就是 random 那节，岔路会先走完。走过的车厢用集合 seen 记下，不重复。例子 [[1,2],[2,null],[3,null]]：先 1，岔路是 3，再回来走 2，顺序 [1, 3, 2]。",
+   "same": true,
+   "why_best": "每节车厢只进集合一次，进栈最多两次，复制一份也是一次，时间 O(n)，空间 O(n)（集合、栈、新火车）。要记住走过哪些车厢，所以空间没法再省；每节至少看一次，时间也没法更快。这张卡现在的答案也是 O(n) 和 O(n)，这份只是少了一个字典、少走两遍。",
+   "steps": [
+    "准备假车头 dummy、新火车的尾巴 tail、已走过的集合 seen、栈 stack，栈里先放 head",
+    "从栈里取出一节，是空的或走过了就跳过",
+    "没走过：记进 seen，复制一份接在新火车后面",
+    "先把 next 放进栈，再把 random 放进栈，让 random 先被取出",
+    "走完以后，把新火车每节的数字依次记进列表，交出"
+   ],
+   "code": "class Solution:\n    def flattenCopy(self, head: 'Optional[Node]') -> List[int]:\n        dummy = Node(0)\n        tail = dummy\n        seen = set()\n        stack = [head]\n        while stack:\n            node = stack.pop()\n            if node is None or node in seen:\n                continue\n            seen.add(node)\n            tail.next = Node(node.val)\n            tail = tail.next\n            stack.append(node.next)\n            stack.append(node.random)\n        result = []\n        node = dummy.next\n        while node:\n            result.append(node.val)\n            node = node.next\n        return result",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "head 是旧火车的车头；交出新火车里的数字",
+    "3": "假车头：新火车接在它后面",
+    "4": "tail 是新火车现在的最后一节",
+    "5": "seen 是集合，记下走过的旧车厢，一查就知道有没有",
+    "6": "stack 是栈（后放进去的先拿出来），先放进车头",
+    "7": "栈里还有车厢，就继续",
+    "8": "pop() 取出栈顶那节",
+    "9": "是空的，或者已经走过了",
+    "10": "跳过，看下一个",
+    "11": "记下这节走过了",
+    "12": "复制这节车厢，接在新火车后面",
+    "13": "tail 挪到新的最后一节",
+    "14": "先把 next 放进栈，它会在 random 之后才被取出",
+    "15": "再把 random 放进栈，下一个取出的就是它，岔路先走完",
+    "16": "result 存新火车里的数字",
+    "17": "从新火车的第一节出发",
+    "18": "没走完就继续",
+    "19": "把这节的数字放进列表",
+    "20": "往后走一节",
+    "21": "交出按顺序排好的数字"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是车厢的个数",
+   "why": "每节车厢最多进栈两次、复制一次，所以 O(n)；seen、栈和新火车最多装 n 节",
+   "traps": [
+    "next 要先放进栈，random 后放进栈，栈后进先出，random 才会先走",
+    "走过的要用集合记下，不然 random 和 next 指着同一节时会复制两份",
+    "None 也会被放进栈，取出来要跳过，不能去取它的 .val"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    return {'head': [[rng.randint(0, 20), rng.choice([None] + list(range(n)))] for _ in range(n)]}"
   }
  }
 }

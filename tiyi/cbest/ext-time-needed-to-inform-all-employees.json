@@ -131,6 +131,271 @@
     "二分给出的是位置，位置数正好等于个数，不用再加减"
    ],
    "gen": "def company(rng):\n    n = rng.randint(1, 10)\n    order = list(range(n))\n    rng.shuffle(order)\n    manager = [-1] * n\n    for i in range(1, n):\n        manager[order[i]] = order[rng.randrange(i)] if rng.random() < 0.6 else order[i - 1]\n    bosses = set(m for m in manager if m != -1)\n    informTime = [rng.randint(0, 4) if i in bosses else 0 for i in range(n)]\n    return {'n': n, 'headID': order[0], 'manager': manager, 'informTime': informTime}\n\ndef gen(rng):\n    data = company(rng)\n    data['queries'] = [rng.randint(0, 14) for _ in range(rng.randint(1, 8))]\n    return data"
+  },
+  "v5": {
+   "name": "按所需时间从大到小打",
+   "one": "每个人先打给「下属那边还要最久」的人，用排序算出最少时间",
+   "idea": "像分配任务：经理一次只能打一个电话，每个电话花 informTime 分钟。要让总时间最短，就该先打给「他那边通知完还要最久」的下属，让最慢的那队尽早开始。所以先从最底下往上算：need[人] 是这个人听到消息后，他那一队全知道最少要几分钟；他把下属的 need 从大到小排好，第 turn 个（从 0 数）下属在 (turn+1) 个电话后听到，所需时间就是 (turn+1)×informTime + 那个下属的 need，取最大的。例子经理 0 有下属 1（need 5）、2（need 0），informTime 是 1：先打 1，1+5 = 6。",
+   "same": true,
+   "why_best": "暴力做法把每个经理所有打电话的顺序都试一遍，是 O(n!) 级。这里用排序（大的先打）一次定顺序，每个人的下属排序合起来是 O(n log n)；顺序对不对可以用交换两个人说明：把更久的换到前面不会更慢。这张卡现在的答案也是这样，已经是最优。",
+   "steps": [
+    "建下属表 team，team[人] 装他所有的直属下属",
+    "从总负责人往下一层一层走，把所有人按先后顺序放进 order",
+    "按 order 倒着走（先算下面的人），need[人] 是他这一队全知道要几分钟",
+    "把下属的 need 从大到小排好，第 turn 个下属在 (turn+1) 个电话后听到",
+    "need[人] 取所有「(turn+1) × informTime + 那个下属的 need」里最大的，交出 need[headID]"
+   ],
+   "code": "class Solution:\n    def numOfMinutes(self, n: int, headID: int, manager: List[int], informTime: List[int]) -> int:\n        team = [[] for _ in range(n)]\n        for person in range(n):\n            if manager[person] != -1:\n                team[manager[person]].append(person)\n        order = [headID]\n        for person in order:\n            for worker in team[person]:\n                order.append(worker)\n        need = [0] * n\n        for person in reversed(order):\n            waits = [need[worker] for worker in team[person]]\n            waits.sort(reverse=True)\n            for turn in range(len(waits)):\n                need[person] = max(need[person], (turn + 1) * informTime[person] + waits[turn])\n        return need[headID]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 numOfMinutes：交出全公司都知道最少要几分钟",
+    "3": "列表推导式：造 n 个空列表，team[人] 装他的直属下属",
+    "4": "每个人都看一遍",
+    "5": "有上司（不是总负责人）",
+    "6": "把自己记进上司的下属表",
+    "7": "order 装所有人，总负责人排第一",
+    "8": "一边走一边往 order 后面加人，for 会一直走到最后一个",
+    "9": "看这个人的每个下属",
+    "10": "下属排在他后面，所以上司一定在下属前面",
+    "11": "need[人] 是这个人听到消息后，他这一队全知道要几分钟",
+    "12": "reversed 倒着走：先算下面的人，再算他们的上司",
+    "13": "收集每个下属那一队还要的时间",
+    "14": "从大到小排：最久的先打电话",
+    "15": "turn 从 0 开始，表示第几个被打电话的下属",
+    "16": "他在 turn + 1 个电话后听到，再加上他那队还要的时间，取最大",
+    "17": "总负责人这一队就是全公司"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是员工人数",
+   "why": "建表、排队各走每个人一次；每个人把自己的下属排序，所有下属加起来 n 个，所以排序总共 O(n log n)；team、order、need 都是 n",
+   "traps": [
+    "必须从大到小排，从小到大排会让最慢的一队最后才开始",
+    "第 turn 个下属（从 0 数）是在 turn + 1 个电话之后听到的，别少乘一个",
+    "要先算下面的人再算上司，所以 order 要倒着走"
+   ],
+   "gen": "def company(rng, n):\n    order = list(range(n))\n    rng.shuffle(order)\n    manager = [-1] * n\n    for i in range(1, n):\n        manager[order[i]] = order[rng.randrange(i)] if rng.random() < 0.6 else order[i - 1]\n    return order[0], manager\n\ndef gen(rng):\n    n = rng.randint(1, 10)\n    head, manager = company(rng, n)\n    return {'n': n, 'headID': head, 'manager': manager, 'informTime': [rng.randint(0, 6) for _ in range(n)]}\n"
+  },
+  "v1": {
+   "name": "栈走一遍累加电话数",
+   "one": "栈里带着每个人听到的时间，第几个电话就加几份 informTime",
+   "idea": "像排队打电话：建好每个人的下属表（编号从小到大），然后用栈从总负责人往下走，栈里每项是（人，他听到的时间）。轮到一个人时，他按编号从小到大一个个打，第 calls 个下属听到的时间就是 time + calls × informTime[他]。最后看谁听到的时间最大。例子 manager = [-1,0,0,0]、informTime = [2,0,0,0]：0 号依次打给 1、2、3，听到的时间是 2、4、6，答案是 6。",
+   "same": true,
+   "why_best": "暴力做法对每个人都沿着上司一路往上数电话次数，重复算很多遍。这里每个人只进栈出栈一次，时间一路带着走，是 O(n)；每个人至少要看一眼，没法更快。这张卡现在的答案也是这样，已经是最优。",
+   "steps": [
+    "建下属表 team，按编号从小到大把每个人放进上司的表里",
+    "栈 todo 里放（人，他听到消息的时间），一开始是总负责人和 0",
+    "拿出一项，用它的时间更新 longest",
+    "按顺序给每个下属数第 calls 个电话，他听到的时间是 time + calls × informTime",
+    "栈空了，交出 longest"
+   ],
+   "code": "class Solution:\n    def numOfMinutes(self, n: int, headID: int, manager: List[int], informTime: List[int]) -> int:\n        team = [[] for _ in range(n)]\n        for person in range(n):\n            if manager[person] != -1:\n                team[manager[person]].append(person)\n        todo = [(headID, 0)]\n        longest = 0\n        while todo:\n            person, time = todo.pop()\n            longest = max(longest, time)\n            calls = 0\n            for worker in team[person]:\n                calls += 1\n                todo.append((worker, time + calls * informTime[person]))\n        return longest",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 numOfMinutes：交出全公司都知道要几分钟",
+    "3": "列表推导式：造 n 个空列表，team[人] 装他的直属下属",
+    "4": "编号从小到大看每个人",
+    "5": "他有上司（不是总负责人）",
+    "6": "记进上司的表，因为是从小到大加的，所以表里本来就是编号从小到大",
+    "7": "栈里每项是（人，他听到的时间），总负责人第 0 分钟就知道",
+    "8": "longest 记目前最晚听到的时间",
+    "9": "栈不空就继续",
+    "10": "pop 拿出栈顶，同时拆成 person 和 time",
+    "11": "更新最晚的时间",
+    "12": "calls 记这个人已经打了几个电话",
+    "13": "按编号从小到大一个个打",
+    "14": "这是第 calls 个电话",
+    "15": "下属在第 calls 个电话打完时听到，放进栈",
+    "16": "所有人都听到了，交出最晚的时间"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是员工人数",
+   "why": "建表走每个人一次，栈里每个人进出各一次，每个下属只算一次时间；team 和栈最多装 n 个人",
+   "traps": [
+    "第 calls 个下属听到的时间是 time + calls × informTime，不是只加一份 informTime",
+    "calls 要在每个人自己的循环前清零，不能所有人共用",
+    "下属表要按编号从小到大建，题目规定了打电话的顺序"
+   ],
+   "gen": "def company(rng, n):\n    order = list(range(n))\n    rng.shuffle(order)\n    manager = [-1] * n\n    for i in range(1, n):\n        manager[order[i]] = order[rng.randrange(i)] if rng.random() < 0.6 else order[i - 1]\n    return order[0], manager\n\ndef gen(rng):\n    n = rng.randint(1, 10)\n    head, manager = company(rng, n)\n    return {'n': n, 'headID': head, 'manager': manager, 'informTime': [rng.randint(0, 6) for _ in range(n)]}\n"
+  },
+  "v4": {
+   "name": "好几个起点一起走",
+   "one": "把所有大老板第 0 分钟一起放进栈，往下传，时间一路累加",
+   "idea": "像好几个起点同时出发：上司是 -1 的人都是大老板，第 0 分钟都知道。建好下属表，同时把所有大老板连同时间 0 放进栈，然后一路往下传，每个下属听到的时间是上司听到的时间加上上司的 informTime。最后看谁听到的最晚。例子 manager = [-1,0,-1,2]、informTime = [3,0,5,0]：0 和 2 是大老板，1 在第 3 分钟听到，3 在第 5 分钟听到，答案是 5。",
+   "same": true,
+   "why_best": "暴力做法对每个人都沿着上司往上数到大老板，路上重复算很多遍。这里每个人只进栈出栈一次，时间一路带着走，是 O(n)；每个人至少要看一眼，没法更快。这张卡现在的答案也是这样，已经是最优。",
+   "steps": [
+    "建下属表 team；遇到没有上司的人，就把他和时间 0 放进栈 todo",
+    "拿出一项（人，时间），用时间更新 longest",
+    "每个下属听到的时间是 time + informTime[人]，放进栈",
+    "栈空了，说明所有人都传到了，交出 longest"
+   ],
+   "code": "class Solution:\n    def minutesManyBosses(self, n: int, manager: List[int], informTime: List[int]) -> int:\n        team = [[] for _ in range(n)]\n        todo = []\n        for person in range(n):\n            if manager[person] != -1:\n                team[manager[person]].append(person)\n            else:\n                todo.append((person, 0))\n        longest = 0\n        while todo:\n            person, time = todo.pop()\n            longest = max(longest, time)\n            for worker in team[person]:\n                todo.append((worker, time + informTime[person]))\n        return longest",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minutesManyBosses：交出所有人都知道要几分钟",
+    "3": "列表推导式：造 n 个空列表，team[人] 装他的直属下属",
+    "4": "栈里每项是（人，他听到的时间），先空着",
+    "5": "每个人都看一遍",
+    "6": "他有上司（不是总负责人）",
+    "7": "记进上司的下属表",
+    "8": "没有上司，是大老板",
+    "9": "大老板第 0 分钟就知道，先放进栈",
+    "10": "longest 记目前最晚听到的时间",
+    "11": "栈不空就继续",
+    "12": "pop 拿出栈顶，同时拆成 person 和 time",
+    "13": "更新最晚的时间",
+    "14": "看这个人的每个下属",
+    "15": "下属在上司的通知时间后同时听到，放进栈",
+    "16": "所有人都传到，交出最晚的时间"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是员工人数",
+   "why": "每个人进栈出栈各一次；team 和栈最多装 n 个人",
+   "traps": [
+    "大老板不止一个，要把所有 manager 是 -1 的人都放进栈",
+    "大老板自己的 informTime 要用在他的下属身上，他自己是第 0 分钟听到",
+    "全是大老板时一个下属也没有，答案是 0"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    order = list(range(n))\n    rng.shuffle(order)\n    manager = [-1] * n\n    for i in range(1, n):\n        if rng.random() < 0.7:\n            manager[order[i]] = order[rng.randrange(i)]\n    return {'n': n, 'manager': manager, 'informTime': [rng.randint(0, 6) for _ in range(n)]}\n"
+  },
+  "v6": {
+   "name": "上下两个方向一起传",
+   "one": "把上司和下属都当邻居，从 start 出发，时间一路累加",
+   "idea": "像把公司画成一张网：每个人和他的直属上司、直属下属互相连着。从 start 出发，每个人听到消息后，同时告诉身边所有人，花他自己的 informTime 分钟，所以邻居听到的时间是他听到的时间加 informTime[他]。用栈走遍每个人，走的时候记住「从谁来的」，免得又走回去。例子 manager = [2,2,-1,2,2,2]、start = 2：2 号告诉其他 5 人，时间是 informTime[2] = 4，答案是 4。",
+   "same": true,
+   "why_best": "暴力做法对每个人都重新找一遍从 start 到他的路，会重复走。这里建邻居表后每个人只进栈出栈一次，是 O(n)；每个人至少要看一眼，没法更快。公司是一棵树，两人之间只有一条路，不会重复到。这张卡现在的答案也是这样，已经是最优。",
+   "steps": [
+    "建邻居表：上司和下属互相记进对方的表里",
+    "栈 todo 里放（人，从谁来，听到的时间），一开始是 start、-1 和 0",
+    "拿出一项，用时间更新 longest",
+    "把不是「来的那个人」的邻居放进栈，时间是 time + informTime[人]",
+    "栈空了，交出 longest"
+   ],
+   "code": "class Solution:\n    def minutesFrom(self, n: int, manager: List[int], informTime: List[int], start: int) -> int:\n        neighbors = [[] for _ in range(n)]\n        for person in range(n):\n            if manager[person] != -1:\n                neighbors[manager[person]].append(person)\n                neighbors[person].append(manager[person])\n        todo = [(start, -1, 0)]\n        longest = 0\n        while todo:\n            person, came, time = todo.pop()\n            longest = max(longest, time)\n            for other in neighbors[person]:\n                if other != came:\n                    todo.append((other, person, time + informTime[person]))\n        return longest",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minutesFrom：交出从 start 开始传遍全公司要几分钟",
+    "3": "列表推导式：造 n 个空列表，neighbors[人] 装他身边的人",
+    "4": "每个人都看一遍",
+    "5": "他有上司（不是总负责人）",
+    "6": "上司的身边多了这个下属",
+    "7": "下属的身边也多了这个上司，这样消息才能往上传",
+    "8": "栈里每项是（人，从谁来，听到的时间），-1 表示没有来的人",
+    "9": "longest 记目前最晚听到的时间",
+    "10": "栈不空就继续",
+    "11": "pop 拿出栈顶，同时拆成三个变量",
+    "12": "更新最晚的时间",
+    "13": "看身边的每个人",
+    "14": "不能往回走，那个人已经知道了",
+    "15": "他在 informTime[person] 分钟后听到，放进栈",
+    "16": "所有人都传到，交出最晚的时间"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是员工人数",
+   "why": "建邻居表和走遍每个人都是 O(n)；邻居表里一共 2(n - 1) 个位置，栈最多装 n 项",
+   "traps": [
+    "上司和下属都要互相记进邻居表，消息才能往上传",
+    "要记住从谁来，不然会走回头路，一直转圈",
+    "要用的是传出去那个人的 informTime[person]，不是听到消息的人的"
+   ],
+   "gen": "def company(rng, n):\n    order = list(range(n))\n    rng.shuffle(order)\n    manager = [-1] * n\n    for i in range(1, n):\n        manager[order[i]] = order[rng.randrange(i)] if rng.random() < 0.6 else order[i - 1]\n    return order[0], manager\n\ndef gen(rng):\n    n = rng.randint(1, 10)\n    head, manager = company(rng, n)\n    return {'n': n, 'manager': manager, 'informTime': [rng.randint(1, 6) for _ in range(n)], 'start': rng.randrange(n)}\n"
+  },
+  "v7": {
+   "name": "最短路径加堆",
+   "one": "用小顶堆每次取最早听到的人，算出每个人最早听到的时间",
+   "idea": "像找最快的路：每个人可能被好几条线路通知到，要取最早的。用堆（每次能快速拿出最小的数）装（时间，人），一开始是总负责人和 0。每次拿出时间最小的人，如果他已经定下时间就跳过，否则记下他的时间，再把他每条线路连到的人放进堆，时间是 time + informTime[他] + cost。例子 lines = [[0,1,2],[0,2,5],[1,2,1],[2,3,1]]、informTime = [1,0,2,0]：1 号在 0+1+2 = 3 听到；2 号直达是 0+1+5 = 6，经过 1 号是 3+0+1 = 4，取 4；3 号是 4+2+1 = 7，答案是 7。",
+   "same": true,
+   "why_best": "暴力做法把所有线路组合都试一遍，是指数级。这里每个人只定一次时间，每条线路最多放进堆一次，是 O(n + E log E)；这是 Dijkstra 的标准写法，面试里最常见。这张卡现在的答案也是这样，已经是最优。",
+   "steps": [
+    "建线路表 team：team[a] 装（b，cost）",
+    "小顶堆 todo 里放（时间，人），一开始是（0，headID）",
+    "每次拿出最小的，这个人已经定过时间就跳过，否则把时间记进 heard",
+    "他每条线路连到的人，如果还没定，就把（time + informTime + cost，人）放进堆",
+    "堆空了，有人没定过时间就交出 -1，否则交出最大的时间"
+   ],
+   "code": "import heapq\n\nclass Solution:\n    def numOfMinutes(self, n: int, headID: int, lines: List[List[int]], informTime: List[int]) -> int:\n        team = [[] for _ in range(n)]\n        for a, b, cost in lines:\n            team[a].append((b, cost))\n        heard = {}\n        todo = [(0, headID)]\n        while todo:\n            time, person = heapq.heappop(todo)\n            if person in heard:\n                continue\n            heard[person] = time\n            for worker, cost in team[person]:\n                if worker not in heard:\n                    heapq.heappush(todo, (time + informTime[person] + cost, worker))\n        if len(heard) < n:\n            return -1\n        return max(heard.values())",
+   "lines": {
+    "1": "导入 heapq：堆，每次能快速拿出最小的数",
+    "3": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "4": "定义方法 numOfMinutes：交出全公司都知道要几分钟，有人听不到就交出 -1",
+    "5": "列表推导式：造 n 个空列表，team[a] 装 a 能通知的人和线路耗时",
+    "6": "每条线路拆成 a、b、cost 三个数",
+    "7": "a 能通知 b，要花 cost 分钟",
+    "8": "字典：人 -> 他最早听到的时间，已经定下来的人",
+    "9": "堆里每项是（时间，人），总负责人第 0 分钟知道",
+    "10": "堆不空就继续",
+    "11": "heappop 拿出时间最小的那一项",
+    "12": "他已经有更早的时间了",
+    "13": "这一项没用，跳过",
+    "14": "第一次拿出他，这就是他最早听到的时间",
+    "15": "看他能通知的每个人",
+    "16": "还没定下时间的人才要放",
+    "17": "heappush 放进堆：准备时间加线路耗时",
+    "18": "有人永远听不到",
+    "19": "题目要求交出 -1",
+    "20": "所有人都听到了，最晚的时间就是答案"
+   },
+   "t": "O(n + E log E)",
+   "s": "O(n + E)",
+   "def": "n 是员工人数，E 是 lines 的条数",
+   "why": "每条线路最多放进堆一次，堆每次进出是 log E；team、heard 和堆最多装 n 个人和 E 条线路",
+   "traps": [
+    "堆里同一个人可能放进好几次，拿出来时要检查 heard，已经定过就跳过",
+    "每个人的准备时间只算一次，要加在他的每条线路上，不能累加到所有线路",
+    "有人没被通知到要交出 -1，别忘了比较 len(heard) 和 n"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 7)\n    lines = []\n    for b in range(1, n):\n        if rng.random() < 0.85:\n            lines.append([rng.randrange(b), b, rng.randint(1, 6)])\n    for _ in range(rng.randint(0, 5)):\n        if n > 1:\n            a, b = rng.sample(range(n), 2)\n            lines.append([a, b, rng.randint(1, 6)])\n    rng.shuffle(lines)\n    return {'n': n, 'headID': rng.choice([0, 0, 0, rng.randrange(n)]), 'lines': lines, 'informTime': [rng.randint(0, 5) for _ in range(n)]}\n"
+  },
+  "v8": {
+   "name": "拓扑排序取最大",
+   "one": "每个人等上司都通知到才算听到，用「还在等几个上司」按顺序传",
+   "idea": "像等所有人到齐才开会：waiting[人] 记他还在等几个上司，等于 0 就能开始通知他的下属。一开始没有上司的人第 0 分钟就知道，放进栈。拿出一个人，他的每个下属 hear（听到的时间）取「已有时间」和「他听到的时间加他的 informTime」中大的那个，并把 waiting 减 1；减到 0，说明上司都通知过了，这个下属放进栈。例子 bosses = [[],[0],[0,1],[1,2]]、informTime = [2,3,4,0]：1 在第 2 分钟听到，2 要等 0 和 1，是 max(2, 5) = 5，3 要等 1 和 2，是 max(5, 9) = 9。",
+   "same": true,
+   "why_best": "暴力做法对每个人都沿着所有上司递归往上找，会重复算很多次。这里每个人只进栈出栈一次，每个上下级关系只处理一次，是 O(n + m)；每个关系至少要看一眼，没法更快。这张卡现在的答案也是这样，已经是最优。",
+   "steps": [
+    "建下属表 team，同时数每个人有几个上司，记在 waiting 里",
+    "waiting 是 0 的人（没上司）放进栈，hear 记每个人听到的时间，一开始都是 0",
+    "拿出一个人，他的每个下属 hear 取较大的 hear[人] + informTime[人]",
+    "下属的 waiting 减 1，减到 0 就放进栈",
+    "栈空了，交出 longest"
+   ],
+   "code": "class Solution:\n    def numOfMinutes(self, n: int, bosses: List[List[int]], informTime: List[int]) -> int:\n        team = [[] for _ in range(n)]\n        waiting = [0] * n\n        for person in range(n):\n            for boss in bosses[person]:\n                team[boss].append(person)\n                waiting[person] += 1\n        hear = [0] * n\n        ready = [person for person in range(n) if waiting[person] == 0]\n        longest = 0\n        while ready:\n            person = ready.pop()\n            longest = max(longest, hear[person])\n            for worker in team[person]:\n                hear[worker] = max(hear[worker], hear[person] + informTime[person])\n                waiting[worker] -= 1\n                if waiting[worker] == 0:\n                    ready.append(worker)\n        return longest",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 numOfMinutes：交出全公司都听到要几分钟",
+    "3": "列表推导式：造 n 个空列表，team[人] 装他的所有直属下属",
+    "4": "waiting[人] 记他还在等几个上司通知",
+    "5": "每个人都看一遍",
+    "6": "他的每个上司",
+    "7": "把他记进这个上司的下属表",
+    "8": "他又多等一个上司",
+    "9": "hear[人] 记他听到的时间，一开始都是 0",
+    "10": "列表推导式：没有上司要等的人，先放进栈",
+    "11": "longest 记目前最晚听到的时间",
+    "12": "栈不空就继续",
+    "13": "pop 拿出栈顶的人，他的上司都已经通知过了",
+    "14": "他的时间已经定下，更新最晚的时间",
+    "15": "看他的每个下属",
+    "16": "要等所有上司，所以取最晚的那一个",
+    "17": "这个下属少等一个上司",
+    "18": "上司都通知过了",
+    "19": "他的时间定下了，放进栈去通知他的下属",
+    "20": "所有人都听到了，交出最晚的时间"
+   },
+   "t": "O(n + m)",
+   "s": "O(n + m)",
+   "def": "n 是员工人数，m 是所有上下级关系的总数",
+   "why": "每个人进栈出栈一次，每个上下级关系在建表和传消息时各只看一次；team 里一共存 m 项",
+   "traps": [
+    "要等所有上司，所以 hear 取最大值，不是第一个到的那个",
+    "要等 waiting 减到 0 才能放进栈，不然他的时间还没定",
+    "没有上司的人要先放进栈，别忘了他们就是起点"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    order = list(range(n))\n    rng.shuffle(order)\n    bosses = [[] for _ in range(n)]\n    for i in range(1, n):\n        if rng.random() < 0.85:\n            bosses[order[i]] = [order[j] for j in rng.sample(range(i), rng.randint(1, min(i, 3)))]\n    return {'n': n, 'bosses': bosses, 'informTime': [rng.randint(0, 6) for _ in range(n)]}\n"
   }
  }
 }

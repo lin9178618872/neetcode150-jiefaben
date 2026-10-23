@@ -144,6 +144,237 @@
     "18": "用现在窗口里已有的数的个数更新 best",
     "19": "补进来的 k 个数全部能用上，再加上 k 就是答案"
    }
+  },
+  "v2": {
+   "name": "栈走中序，数到就停",
+   "one": "用一摞盘子替代递归，从小到大数，数到第 k 个就马上交出",
+   "idea": "搜索树从小到大的顺序，就是「先左、再自己、再右」。不用递归时，自己放一摞盘子：一路往左走，路上每个节点都放上盘子；走到头，从盘子顶拿一个，它就是当前最小的；数一个，再转去它的右边。例子 [5,3,6,2,4,null,null,1]、k=3：盘子里放 5、3、2、1，先拿 1（第 1 个），再拿 2（第 2 个），转去 2 的右边没有，再拿 3，是第 3 个，交出 3。",
+   "same": false,
+   "why_best": "网站上的答案把数过的每个数都存进列表，多占 O(k) 空间。这里只用一个计数器 k 往下减，盘子里最多放一条从树根往下的路，空间是 O(h)；时间还是走到第 k 个就停，O(h + k)。",
+   "steps": [
+    "准备空盘子 stack，站在树根",
+    "一路往左走，沿途的节点都放上盘子",
+    "走到头后从盘子顶拿一个节点，数一个，k 减 1",
+    "k 变成 0，就交出这个节点的数",
+    "没数够，就转去这个节点的右孩子，回到第二步"
+   ],
+   "t": "O(h + k)",
+   "s": "O(h)",
+   "def": "h 是树的高度，k 是 k 的值",
+   "why": "先往左走到底放 h 个盘子，之后每个节点最多放一次拿一次，一共数 k 个就停；盘子最多 h 个",
+   "traps": [
+    "先往左走到头再拿盘子，不能一看到节点就先数它",
+    "数完一个要转去它的右孩子，不是回到树根",
+    "k 要先减 1 再判断是不是 0，别拿到 0 之前就多数一个"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    left = rng.randint(0, n - 1)\n    return [pool.pop(), rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef rand_bst(rng, values):\n    root = None\n    for value in values:\n        node = [value, None, None]\n        if root is None:\n            root = node\n            continue\n        cur = root\n        while True:\n            side = 1 if value < cur[0] else 2\n            if cur[side] is None:\n                cur[side] = node\n                break\n            cur = cur[side]\n    return root\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef all_nodes(node):\n    if node is None:\n        return []\n    return [node] + all_nodes(node[1]) + all_nodes(node[2])\n\ndef gen(rng):\n    n = rng.randint(1, 10)\n    return {'root': to_level(rand_bst(rng, rng.sample(range(-6, 14), n))), 'k': rng.randint(1, n)}\n",
+   "code": "class Solution:\n    def kthSmallest(self, root: Optional[TreeNode], k: int) -> int:\n        stack = []\n        node = root\n        while node or stack:\n            while node:\n                stack.append(node)\n                node = node.left\n            node = stack.pop()\n            k -= 1\n            if k == 0:\n                return node.val\n            node = node.right\n        return -1",
+   "lines": {
+    "1": "答案写在 Solution 这个类里",
+    "2": "定义方法：root 是树根，k 说第几小，交出那个数",
+    "3": "stack 是一摞盘子（栈：后放的先拿），存「还没轮到自己」的节点",
+    "4": "node 是现在站着的节点，先站在树根",
+    "5": "还有节点可走，或者盘子里还有节点，就继续",
+    "6": "只要还能往左，就把当前节点放上盘子，再往左走，一直走到最左边",
+    "7": "放盘子：当前节点要等它左边都数完才轮到",
+    "8": "往左走一步",
+    "9": "从盘子顶拿下一个节点，它就是现在最小的还没数过的数",
+    "10": "数到一个，还差的个数 k 减 1",
+    "11": "k 减到 0，说明这就是第 k 小的，马上交出，后面的树不用走了",
+    "12": "交出这个数，函数到此结束",
+    "13": "还没数够，就转去它的右孩子，继续同样的做法",
+    "14": "题目保证 k 不超过节点个数，走不到这里，写上让每条路都有交出的东西"
+   }
+  },
+  "v3": {
+   "name": "搜索树里剪枝数个数",
+   "one": "数一数树上有几个数比 x 小，加 1 就是排名，大的那一边直接跳过",
+   "idea": "排第几，就是「比 x 小的数有几个，再加 1」。不用先把整棵树的数排好：走到一个节点，如果它比 x 小，它自己算一个，左右两边都还要看；如果它不比 x 小，它右边一整家都更大，直接不用看，只去左边。例子 [5,2,8,1,3,7,9]、x=6：5 小，算 1，再看 2、1、3 都小，一共 4 个；8 不小，只看左边 7，7 也不小，没有了。比 6 小的是 4 个，排第 5。",
+   "same": false,
+   "why_best": "网站上的答案先把整棵树按顺序读进列表（O(n) 时间、O(n) 空间），再数一遍。这里一边走一边数，大的那一边直接不走，空间只要 O(h)；最坏时间还是 O(n)（x 比所有数都大）。如果每个节点都记着它这一家有几个数，能做到 O(h)，面试一般不要求。",
+   "steps": [
+    "写一个内部函数，数以某个节点为根的这一家有几个数比 x 小",
+    "走到空位就交出 0",
+    "节点的数比 x 小：自己算 1，再加上左右两家的个数",
+    "节点的数不比 x 小：右边一家都更大，只数左边一家",
+    "最后把总个数加 1，就是 x 的排名"
+   ],
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的节点个数，h 是树的高度",
+   "why": "最坏每个节点都要看一次；递归只记着一条从树根往下的路，一共 h 层",
+   "traps": [
+    "排名是比 x 小的个数加 1，别忘了最后的加 1",
+    "一样大的不算比 x 小，要写小于号，不能写小于等于",
+    "x 不在树上也行，照样数比它小的有几个"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    left = rng.randint(0, n - 1)\n    return [pool.pop(), rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef rand_bst(rng, values):\n    root = None\n    for value in values:\n        node = [value, None, None]\n        if root is None:\n            root = node\n            continue\n        cur = root\n        while True:\n            side = 1 if value < cur[0] else 2\n            if cur[side] is None:\n                cur[side] = node\n                break\n            cur = cur[side]\n    return root\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef all_nodes(node):\n    if node is None:\n        return []\n    return [node] + all_nodes(node[1]) + all_nodes(node[2])\n\ndef gen(rng):\n    n = rng.randint(1, 9)\n    return {'root': to_level(rand_bst(rng, rng.sample(range(0, 20), n))), 'x': rng.randint(-1, 20)}\n",
+   "code": "class Solution:\n    def rankOf(self, root: Optional[TreeNode], x: int) -> int:\n        def count_smaller(node):\n            if not node:\n                return 0\n            if node.val < x:\n                return 1 + count_smaller(node.left) + count_smaller(node.right)\n            return count_smaller(node.left)\n\n        return count_smaller(root) + 1",
+   "lines": {
+    "1": "答案写在 Solution 这个类里",
+    "2": "定义方法：root 是树根，x 是要问排名的数，交出它排第几小",
+    "3": "内部函数 count_smaller：数一数以 node 为根的这一家里，有几个数比 x 小",
+    "4": "走到空位（没有节点）",
+    "5": "这里一个数也没有，交出 0",
+    "6": "如果当前这个数比 x 小",
+    "7": "它自己算 1 个，它的左右两家还要接着数",
+    "8": "当前这个数不比 x 小，它和它右边一家（都比它大）一定也不比 x 小，只要去数左边一家",
+    "10": "排名 = 比 x 小的个数再加 1"
+   }
+  },
+  "v0": {
+   "name": "反着走中序加栈",
+   "one": "把「左中右」反过来走成「右中左」，从大到小数到第 k 个就停",
+   "idea": "搜索树「先左、再自己、再右」读出来是从小到大；反过来「先右、再自己、再左」读出来就是从大到小，数到第 k 个就是第 k 大。用一摞盘子（栈）来走：一路往右走并放盘子，走到头拿一个，数一个，再转去它的左边。例子 [5,3,6,2,4,null,null,1]、k=3：先走到最右的 6（第 1 大），然后 5（第 2 大），再转去 5 的左边，一路往右走到 4（第 3 大），交出 4。",
+   "same": false,
+   "why_best": "网站上的答案把整棵树都读进列表再取倒数第 k 个，要走完 n 个节点、占 O(n) 空间。这里从大的一头开始数，数到第 k 个就停，只要走 O(h + k) 步，盘子最多放 h 个，空间 O(h)；k 比 n 小时快很多。",
+   "steps": [
+    "准备空盘子 stack，站在树根",
+    "一路往右走，沿途的节点都放上盘子",
+    "从盘子顶拿一个节点，数一个，k 减 1",
+    "k 变成 0，就交出这个节点的数",
+    "没数够，就转去这个节点的左孩子，回到第二步"
+   ],
+   "t": "O(h + k)",
+   "s": "O(h)",
+   "def": "h 是树的高度，k 是 k 的值",
+   "why": "先往右走到底放 h 个盘子，之后每个节点最多放一次拿一次，数 k 个就停；盘子最多 h 个",
+   "traps": [
+    "第 k 大要从右边（大的一头）开始走，左右别写反",
+    "拿完一个节点要转去它的左孩子，不是右孩子",
+    "k 先减 1 再判断是不是 0"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    left = rng.randint(0, n - 1)\n    return [pool.pop(), rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef rand_bst(rng, values):\n    root = None\n    for value in values:\n        node = [value, None, None]\n        if root is None:\n            root = node\n            continue\n        cur = root\n        while True:\n            side = 1 if value < cur[0] else 2\n            if cur[side] is None:\n                cur[side] = node\n                break\n            cur = cur[side]\n    return root\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef all_nodes(node):\n    if node is None:\n        return []\n    return [node] + all_nodes(node[1]) + all_nodes(node[2])\n\ndef gen(rng):\n    n = rng.randint(1, 10)\n    return {'root': to_level(rand_bst(rng, rng.sample(range(-6, 14), n))), 'k': rng.randint(1, n)}\n",
+   "code": "class Solution:\n    def kthLargest(self, root: Optional[TreeNode], k: int) -> int:\n        stack = []\n        node = root\n        while node or stack:\n            while node:\n                stack.append(node)\n                node = node.right\n            node = stack.pop()\n            k -= 1\n            if k == 0:\n                return node.val\n            node = node.left\n        return -1",
+   "lines": {
+    "1": "答案写在 Solution 这个类里",
+    "2": "定义方法：root 是树根，k 说第几大，交出那个数",
+    "3": "stack 是一摞盘子（栈：后放的先拿），存「还没轮到自己」的节点",
+    "4": "node 是现在站着的节点，先站在树根",
+    "5": "还有节点可走，或者盘子里还有节点，就继续",
+    "6": "只要还能往右，就一直往右走，走到最右边",
+    "7": "放盘子：当前节点要等它右边（更大的）都数完才轮到",
+    "8": "往右走一步",
+    "9": "从盘子顶拿下一个节点，它就是现在最大的还没数过的数",
+    "10": "数到一个，还差的个数 k 减 1",
+    "11": "k 减到 0，说明这就是第 k 大的，马上交出",
+    "12": "交出这个数",
+    "13": "还没数够，就转去它的左孩子，继续同样的做法",
+    "14": "保证树上至少有 k 个数，走不到这里，写上让每条路都有交出的东西"
+   }
+  },
+  "v4": {
+   "name": "搜索树剪枝计数",
+   "one": "利用「左小右大」，太小就只往右、太大就只往左，不走多余的路",
+   "idea": "搜索树左边一家都比自己小，右边一家都比自己大。走到一个节点：如果它比 lo 还小，它左边一整家更小，全不用看，只去右边；如果它比 hi 还大，右边一整家更大，只去左边；如果正好落在范围里，自己算 1 个，两边都要看。例子 [5,3,8,1,4,7,9]、lo=4、hi=8：5 在范围里算 1；左边 3 太小，只去它右边的 4，算 1；右边 8 在范围里算 1，再看 7 算 1，9 太大不看。一共 4 个。",
+   "same": false,
+   "why_best": "网站上的答案把整棵树每个数都走一遍，是 O(n)，空间还存了一个列表。这里太小的一家、太大的一家都直接跳过，只走在范围里的 m 个节点和两条边界路，时间是 O(h + m)；递归只记一条路，空间是 O(h)。",
+   "steps": [
+    "走到空位就交出 0",
+    "当前数比 lo 小，说明左边一家都更小，只去数右边",
+    "当前数比 hi 大，说明右边一家都更大，只去数左边",
+    "当前数在范围里，自己算 1，再加上左右两家的个数",
+    "最后一层层加起来就是答案"
+   ],
+   "t": "O(h + m)",
+   "s": "O(h)",
+   "def": "h 是树的高度，m 是落在范围里的数的个数",
+   "why": "只走落在范围里的 m 个节点，加上两条边界上的路（每条最多 h 层）；递归最深 h 层",
+   "traps": [
+    "含两头：等于 lo 或 hi 也要算，判断太小太大时别写成小于等于",
+    "数太小时只去右边，数太大时只去左边，别写反",
+    "范围里的节点要左右两边都数，不能只数一边"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    left = rng.randint(0, n - 1)\n    return [pool.pop(), rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef rand_bst(rng, values):\n    root = None\n    for value in values:\n        node = [value, None, None]\n        if root is None:\n            root = node\n            continue\n        cur = root\n        while True:\n            side = 1 if value < cur[0] else 2\n            if cur[side] is None:\n                cur[side] = node\n                break\n            cur = cur[side]\n    return root\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef all_nodes(node):\n    if node is None:\n        return []\n    return [node] + all_nodes(node[1]) + all_nodes(node[2])\n\ndef gen(rng):\n    n = rng.randint(1, 9)\n    lo = rng.randint(-1, 12)\n    return {'root': to_level(rand_bst(rng, rng.sample(range(0, 16), n))), 'lo': lo, 'hi': lo + rng.randint(0, 10)}\n",
+   "code": "class Solution:\n    def countInRange(self, root: Optional[TreeNode], lo: int, hi: int) -> int:\n        if not root:\n            return 0\n        if root.val < lo:\n            return self.countInRange(root.right, lo, hi)\n        if root.val > hi:\n            return self.countInRange(root.left, lo, hi)\n        return 1 + self.countInRange(root.left, lo, hi) + self.countInRange(root.right, lo, hi)",
+   "lines": {
+    "1": "答案写在 Solution 这个类里",
+    "2": "定义方法：root 是树根，lo 和 hi 是范围的两头，交出落在范围里的个数",
+    "3": "走到空位（没有节点）",
+    "4": "这里一个数也没有，交出 0",
+    "5": "当前这个数比 lo 还小，它和它左边一家都太小了",
+    "6": "所以只去右边一家数（右边的数更大），不用管左边",
+    "7": "当前这个数比 hi 还大，它和它右边一家都太大了",
+    "8": "所以只去左边一家数，不用管右边",
+    "9": "当前这个数落在范围里：自己算 1，左右两家都要接着数"
+   }
+  },
+  "v7": {
+   "name": "大小为 k 的大顶堆",
+   "one": "走遍整棵树，堆里只留最小的 k 个数，堆顶就是第 k 小",
+   "idea": "普通二叉树的数没有顺序，只能每个节点都看一遍。准备一个「候选堆」，只留目前见过的最小的 k 个数，堆顶放这 k 个里最大的（Python 的堆只能拿最小的，所以数取负号存）。新数进来先放进去，超过 k 个就把最大的那个踢出去。例子 [7,3,5,1,9,2,4]、k=3：看完所有数，堆里留下 1、2、3，其中最大的是 3，交出 3。",
+   "same": true,
+   "why_best": "把所有的数排一遍是 O(n log n)；这里堆最多只有 k+1 个数，每个数进出堆是 O(log k)，总共 O(n log k)，空间只多 O(k)。网站上这张卡的答案也是这个做法。还有快速选择（平均 O(n)），但要把所有数存下来，面试里堆更常写。",
+   "steps": [
+    "准备一个空堆 heap，用来放最小的 k 个数的相反数",
+    "走遍整棵树，每走到一个节点就把它的相反数放进堆",
+    "堆里超过 k 个，就拿走堆顶（最大的那个）",
+    "树走完后，堆里是最小的 k 个数",
+    "堆顶取负号，就是第 k 小的数"
+   ],
+   "t": "O(n log k)",
+   "s": "O(k + h)",
+   "def": "n 是节点个数，k 是 k 的值，h 是树的高度",
+   "why": "n 个数各进出一次堆，堆最多 k+1 个所以每次 O(log k)；堆装 k 个数，递归栈最深 h 层",
+   "traps": [
+    "堆里存相反数，最后别忘了取负号还原",
+    "最大的 k 个和最小的 k 个别弄混：求第 k 小要留最小的 k 个，踢最大的",
+    "树里有重复的数，每个都要算一个，不能去重"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    left = rng.randint(0, n - 1)\n    return [pool.pop(), rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef rand_bst(rng, values):\n    root = None\n    for value in values:\n        node = [value, None, None]\n        if root is None:\n            root = node\n            continue\n        cur = root\n        while True:\n            side = 1 if value < cur[0] else 2\n            if cur[side] is None:\n                cur[side] = node\n                break\n            cur = cur[side]\n    return root\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef all_nodes(node):\n    if node is None:\n        return []\n    return [node] + all_nodes(node[1]) + all_nodes(node[2])\n\ndef gen(rng):\n    n = rng.randint(1, 10)\n    return {'root': to_level(rand_tree(rng, n, [rng.randint(-5, 9) for _ in range(n)])), 'k': rng.randint(1, n)}\n",
+   "code": "import heapq\n\n\nclass Solution:\n    def kthSmallest(self, root: Optional[TreeNode], k: int) -> int:\n        heap = []\n\n        def visit(node):\n            if not node:\n                return\n            heapq.heappush(heap, -node.val)\n            if len(heap) > k:\n                heapq.heappop(heap)\n            visit(node.left)\n            visit(node.right)\n\n        visit(root)\n        return -heap[0]",
+   "lines": {
+    "1": "引入 heapq，它是 Python 自带的堆（堆：总能很快拿到最小的数）",
+    "4": "答案写在 Solution 这个类里",
+    "5": "定义方法：root 是树根，k 说第几小，交出那个数",
+    "6": "heap 里存「目前最小的 k 个数」，数都取负号存，这样堆顶就是这 k 个里最大的",
+    "8": "内部函数 visit：把以 node 为根的这一家的数都过一遍",
+    "9": "走到空位（没有节点）",
+    "10": "直接返回，没有数可看",
+    "11": "heappush 把当前数的相反数放进堆里",
+    "12": "堆里超过 k 个了，就扔掉一个",
+    "13": "heappop 拿走堆顶，也就是现在最大的那个，剩下的永远是最小的 k 个",
+    "14": "接着去看左边一家",
+    "15": "再去看右边一家，树不是搜索树，所以每个节点都要看",
+    "17": "从树根开始过一遍",
+    "18": "走完后堆里是最小的 k 个，堆顶是第 k 小的（取负号还原）"
+   }
+  },
+  "v8": {
+   "name": "有序列表加二分",
+   "one": "袋子里的数一直排好序，插入和删除用二分找位置，第 k 小直接按位置取",
+   "idea": "把袋子做成一张「永远从小到大排好」的名单。放一个数：用二分（每次砍掉一半）找到它该站的位置，插进去；拿走一个数：二分找到它，划掉一项；问第 k 小：名单排好了，直接看第 k 个，不用走任何树。例子：放 5、3、8，名单变成 [3,5,8]；问第 2 小，直接看名单的第 2 项，是 5。",
+   "same": false,
+   "why_best": "网站上的答案是一棵不平衡的二叉搜索树，每项操作 O(h)，而且 h 在数顺序放进来时会变成 n，代码也很长。这里用有序列表：查第 k 小是 O(1)，插入、删除要挪动后面的项，是 O(n)，但挪动是 Python 自带的整块搬，很快。更快的有平衡树（每项 O(log n)），面试一般不要求。",
+   "steps": [
+    "用一个列表 numbers 当袋子，永远保持从小到大排好",
+    "放进一份：用 insort 插到该站的位置",
+    "拿走一份：用 bisect_left 找到位置，再 pop 拿走",
+    "问第 k 小：直接取列表下标 k - 1 的那一项"
+   ],
+   "t": "insert O(n)，delete O(n)，kthSmallest O(1)",
+   "s": "O(n)",
+   "def": "n 是现在袋子里的份数",
+   "why": "找位置用二分很快，但插入和删除要把后面的项整体挪一格，最多 n 项；查第 k 小直接按下标取，一步；列表装 n 个数",
+   "traps": [
+    "下标从 0 开始，第 k 小要取 numbers[k - 1]，不是 numbers[k]",
+    "delete 只拿走一份：用位置 pop，不能把同样的数全删掉",
+    "同一个数放几份就在列表里放几项，不能去重"
+   ],
+   "gen": "def gen(rng):\n    ops = ['Solution']\n    args = [[]]\n    bag = []\n    for _ in range(rng.randint(3, 14)):\n        r = rng.random()\n        if bag and r < 0.25:\n            v = rng.choice(bag)\n            bag.remove(v)\n            ops.append('delete')\n            args.append([v])\n        elif bag and r < 0.6:\n            ops.append('kthSmallest')\n            args.append([rng.randint(1, len(bag))])\n        else:\n            v = rng.randint(-5, 8)\n            bag.append(v)\n            ops.append('insert')\n            args.append([v])\n    if bag:\n        ops.append('kthSmallest')\n        args.append([rng.randint(1, len(bag))])\n    return {'ops': ops, 'args': args}\n",
+   "code": "from bisect import bisect_left, insort\n\n\nclass Solution:\n    def __init__(self):\n        self.numbers = []\n\n    def insert(self, val: int) -> None:\n        insort(self.numbers, val)\n\n    def delete(self, val: int) -> None:\n        self.numbers.pop(bisect_left(self.numbers, val))\n\n    def kthSmallest(self, k: int) -> int:\n        return self.numbers[k - 1]",
+   "lines": {
+    "1": "引入二分查找的两个工具：bisect_left 找位置，insort 插进去并保持有序",
+    "4": "答案写在 Solution 这个类里",
+    "5": "创建袋子时运行 __init__（构造函数，类一出生就跑一次）",
+    "6": "numbers 是一个一直保持从小到大排好的列表，同一个数放几份就有几项",
+    "8": "insert：放进一份 val",
+    "9": "insort 用二分找到该放的位置，把 val 插进去，列表仍然有序",
+    "11": "delete：拿走一份 val（保证袋子里有）",
+    "12": "bisect_left 用二分找到 val 第一次出现的位置，pop 把这一项拿走",
+    "14": "kthSmallest：交出第 k 小的数",
+    "15": "列表本来就排好了，第 k 小就是下标 k - 1 的那一项，一步就拿到"
+   }
   }
  }
 }

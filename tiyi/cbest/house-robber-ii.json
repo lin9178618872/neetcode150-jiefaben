@@ -131,6 +131,118 @@
     "最后还是负无穷，说明有挨着的必偷房子，要交出 -1，不能把负无穷加起来交出"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    nums = [rng.randint(0, 20) for _ in range(n)]\n    count = rng.randint(1, max(1, n // 2))\n    chosen = rng.sample(range(n), count)\n    if rng.random() < 0.75:\n        for _ in range(40):\n            if not any((a - b) % n == 1 for a in chosen for b in chosen):\n                break\n            chosen = rng.sample(range(n), count)\n    must = chosen + [rng.choice(chosen) for _ in range(rng.randint(0, 3))]\n    rng.shuffle(must)\n    return {'nums': nums, 'must': must}"
+  },
+  "v1": {
+   "name": "转一圈变成直线",
+   "one": "不偷第 k 家，剩下的房子从 k+1 家绕一圈到 k-1 家，变成一条直线再做 DP",
+   "idea": "房子围成圈，是因为第一家和最后一家挨着。现在第 k 家不能偷，等于把圈在这里剪开：从第 k+1 家开始，一直绕到第 k-1 家，排成一条直线，两头不挨着。直线上用两个变量记账：take 是「偷这一家」的最多钱，skip 是「不偷这一家」的最多钱，一家一家往下算。例子 nums = [6,1,9,2,4]、k = 2：直线是 2,4,6,1，偷 2 和 6 得 8。下标用 (k + 步数) % n 绕圈取，不用复制列表。",
+   "same": false,
+   "why_best": "网站答案先用切片 nums[k+1:] + nums[:k] 复制一份新列表，再建整张 dp 表，空间是 O(n)。这里用 (k + 步数) % n 直接绕着取，两个变量滚动，时间还是 O(n)，额外空间只要 O(1)；每家至少要看一眼，O(n) 没法更快。",
+   "steps": [
+    "第 k 家不能偷，从第 k+1 家开始往后数，一共数 n-1 家，围成一圈所以用 % n 绕回开头",
+    "take 记「偷了当前这家」的最多钱，skip 记「没偷当前这家」的最多钱，都从 0 开始",
+    "每看一家：偷它 = 上一家没偷的钱 + 它的钱；不偷它 = 上一家两种里更多的",
+    "两个变量同时更新，最后交出两个里更大的"
+   ],
+   "code": "class Solution:\n    def rob(self, nums: List[int], k: int) -> int:\n        n = len(nums)\n        take = 0\n        skip = 0\n        for step in range(1, n):\n            money = nums[(k + step) % n]\n            take, skip = skip + money, max(take, skip)\n        return max(take, skip)",
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "只绕一圈看 n - 1 家，每家做几次比较；只用 take、skip 两个变量",
+   "traps": [
+    "第 k 家自己不能偷，循环从 step = 1 开始，到 n - 1 结束",
+    "同时更新 take 和 skip 要写在同一行，分开写 skip 会用到新的 take",
+    "只有一家时交出 0（它住着警察），循环不走时 take、skip 都是 0，刚好对",
+    "剪开后两头 k-1 和 k+1 不挨着，所以按直线算，不用再拆成两种"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    return {'nums': [rng.randint(0, 9) for _ in range(n)], 'k': rng.randrange(n)}",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "方法 rob：nums 是每家的钱，第 k 家住着警察不能偷",
+    "3": "一共几家",
+    "4": "偷了当前这家时，最多能偷到的钱",
+    "5": "没偷当前这家时，最多能偷到的钱",
+    "6": "从第 k 家的下一家开始，往后数 n - 1 家，第 k 家自己不看",
+    "7": "% n 让下标走到末尾后绕回开头，这就是圈",
+    "8": "偷它就要接「上一家没偷」的钱；不偷它取上一家两种里更多的",
+    "9": "最后一家偷或不偷，取更多的；只有一家时循环不走，交出 0"
+   }
+  },
+  "v6": {
+   "name": "动态规划（隔 gap 家）",
+   "one": "dp[i] 是前 i 家最多偷多少：不偷第 i 家，或偷它再接 gap+1 家以前的",
+   "idea": "像记账：dp[i] 是「只看前 i 家，最多能偷多少钱」。到第 i 家有两种选择：不偷它，钱数就是 dp[i-1]；偷它，那么它前面连着的 gap 家都不能偷了，只能接「再往前 gap + 1 家」的 dp，再加上它自己的钱。取更多的那个。例子 nums = [3,4,5,6]、gap = 2：偷第 0 家（3）和第 3 家（6），第 3 家前面隔了第 1、2 两家，一共 9。",
+   "same": true,
+   "why_best": "暴力枚举每一家偷不偷是 O(2^n)。到第 i 家的答案只和前面的 dp 有关，每家算一次是 O(n)，每家至少要看一眼，没法更快。网站上的答案已经是这个做法，已经最优。",
+   "steps": [
+    "dp[i] 记只看前 i 家时最多偷多少，dp[0] 是 0（一家都没有）",
+    "从第 1 家一直算到第 n 家",
+    "不偷第 i 家：钱数是 dp[i - 1]",
+    "偷第 i 家：接 dp[i - gap - 1]（再往前隔开 gap 家），加上这家的钱；前面不够 gap + 1 家就接 0",
+    "两种取更多的；最后交出 dp[n]"
+   ],
+   "code": "class Solution:\n    def rob(self, nums: List[int], gap: int) -> int:\n        n = len(nums)\n        dp = [0] * (n + 1)\n        for i in range(1, n + 1):\n            earlier = i - gap - 1\n            before = dp[earlier] if earlier >= 0 else 0\n            dp[i] = max(dp[i - 1], before + nums[i - 1])\n        return dp[n]",
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "每家只算一次，每次比较两种做法；dp 表有 n + 1 个数",
+   "traps": [
+    "偷了第 i 家，要接 dp[i - gap - 1]，不是 dp[i - gap]，隔开的是 gap 家",
+    "i - gap - 1 可能是负数，要先判断，负数下标会取到列表末尾的数",
+    "dp 的下标是「前几家」，nums 的下标是 i - 1，别混",
+    "只有一家时 dp[1] = max(0, nums[0])，钱不小于 0，就是 nums[0]"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    return {'nums': [rng.randint(0, 9) for _ in range(n)], 'gap': rng.randint(1, 4)}",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "方法 rob：nums 是每家的钱，偷了一家后面连着 gap 家不能偷",
+    "3": "一共几家",
+    "4": "dp[i]：只看前 i 家，最多能偷多少钱；一家都没有是 0",
+    "5": "依次算前 1 家、前 2 家……前 n 家",
+    "6": "偷第 i 家的话，第 i 家前面 gap 家不能偷，只能接这么多家以前的 dp",
+    "7": "前面不够 gap + 1 家，就接 0，不能用负数当下标",
+    "8": "不偷第 i 家，或偷它再接 before，取更多的（第 i 家的钱在 nums[i - 1]）",
+    "9": "最多能偷到的钱"
+   }
+  },
+  "v7": {
+   "name": "拆成两条直线（可以不偷）",
+   "one": "圈拆成「去掉最后一家」和「去掉第一家」两条直线，各做一遍，取更大的",
+   "idea": "圈里第一家和最后一家挨着，所以不能两头都偷。拆成两种：不看最后一家（只有第 0 到第 n-2 家），或不看第一家（只有第 1 到第 n-1 家）。每条直线用两个变量记账：take 是偷当前这家的最多钱，skip 是不偷的。有欠条也没关系：不偷这一家就是 skip，永远可以选 0 元。例子 [-2,5,-1,4]：不看第一家，偷 5 和 4，得 9。",
+   "same": false,
+   "why_best": "网站答案对两条直线都用切片复制成新列表，再建 dp 表，空间 O(n)。这里直接用起止下标在原列表上走，两个变量滚动，时间还是 O(n)，额外空间只要 O(1)；每家至少要看一眼，O(n) 没法更快。",
+   "steps": [
+    "只有一家时，偷它如果亏就不偷，交出 max(0, nums[0])",
+    "写一个小函数，在 start 到 end 这一段直线上，用 take、skip 两个变量算最多赚多少",
+    "每一家：偷它 = 上一家没偷的钱 + 它的钱（可能是负数）；不偷它 = 上一家两种里更多的",
+    "圈拆成「去掉最后一家」和「去掉第一家」两段，各算一遍，取更大的"
+   ],
+   "code": "class Solution:\n    def rob(self, nums: List[int]) -> int:\n        n = len(nums)\n\n        def rob_line(start, end):\n            take = 0\n            skip = 0\n            for i in range(start, end):\n                take, skip = skip + nums[i], max(take, skip)\n            return max(take, skip)\n\n        if n == 1:\n            return max(0, nums[0])\n        return max(rob_line(0, n - 1), rob_line(1, n))",
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "两条直线各走 n - 1 家，每家做几次比较；只用 take、skip 几个变量",
+   "traps": [
+    "有欠条时不能强行偷：不偷就是 skip，一直可以选，所以答案不会小于 0",
+    "同时更新 take 和 skip 要写在同一行，分开写 skip 会用到新的 take",
+    "只有一家时，不能拆成两条空的直线，要单独交出 max(0, nums[0])",
+    "range(start, end) 不含 end，去掉最后一家是 (0, n - 1)，去掉第一家是 (1, n)"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    return {'nums': [rng.randint(-5, 9) for _ in range(n)]}",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "方法 rob：nums 是每家的钱（可能是负数），房子围成一圈，一家都不偷是 0",
+    "3": "一共几家",
+    "5": "小函数：只在 start 到 end - 1 这一段直线上，最多能赚多少",
+    "6": "偷了当前这家时，最多能赚的钱",
+    "7": "没偷当前这家时，最多能赚的钱",
+    "8": "一家一家往后看",
+    "9": "偷它接「上一家没偷」的钱；不偷它取上一家两种里更多的",
+    "10": "最后一家偷或不偷，取更多的；一家都不偷是 0",
+    "12": "只有一家：它既是第一家也是最后一家",
+    "13": "钱是负数就不偷，交出 0",
+    "14": "去掉最后一家 或 去掉第一家，取更大的"
+   }
   }
  }
 }

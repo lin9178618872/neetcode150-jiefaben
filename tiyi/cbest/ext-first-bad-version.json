@@ -130,6 +130,167 @@
     "最后交出 left - 1，不是 left"
    ],
    "gen": "def gen(rng):\n    while True:\n        n = rng.randint(2, 12)\n        g = rng.randint(1, 5)\n        m = rng.randint(1, g)\n        starts = [rng.randint(1, n + 1) for _ in range(g)]\n        if sum(s <= 1 for s in starts) < m <= sum(s <= n for s in starts):\n            tables = [[v >= s for v in range(1, n + 1)] for s in starts]\n            return {'n': n, 'tables': tables, 'm': m}"
+  },
+  "v3": {
+   "name": "二分查找",
+   "one": "两张表合起来看：任何一个小组说坏就是坏，再二分找第一个坏的版本",
+   "idea": "像在一排灯里找第一盏坏灯，两个检查员各给一张表，只要有一个说坏就算坏。因为每张表都是「前面好、后面全坏」，两张表合起来也是这样，所以可以二分：看中间那个版本，坏就说明第一个坏的在它或它左边，好就在它右边，每次砍掉一半。例子 n = 5，bad1 在版本 4 起坏，bad2 在版本 3 起坏：看版本 3，bad2 说坏，往左；看版本 2，都说好，往右；找到 3。",
+   "why_best": "暴力做法从版本 1 一个个看，是 O(n)。两张表合起来仍然是「先好后坏」，可以二分，每次看一个版本、砍掉一半，是 O(log n)，空间 O(1)。这张卡现在的答案就是这个做法，已经是最优。",
+   "same": true,
+   "steps": [
+    "left 设成 1，right 设成 n，答案一定在这个范围里",
+    "当 left < right 时，取中间版本 middle",
+    "查两张表：只要有一张说 middle 坏，就算坏",
+    "坏的话把 right 收到 middle；好的话把 left 移到 middle + 1",
+    "left 等于 right 时停下，它就是第一个坏版本"
+   ],
+   "t": "O(log n)",
+   "s": "O(1)",
+   "def": "n 是版本的个数",
+   "why": "每一轮都把范围砍掉一半，最多 log n 轮；只用了 left、right、middle 三个变量",
+   "traps": [
+    "表是从第 1 个数起的，版本 v 要查 bad1[v - 1]，别忘了减 1",
+    "坏的时候写 right = middle，不要 middle - 1，否则可能把答案跳过",
+    "判断坏要用 or：有一个小组说坏就算坏"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 15)\n    first1 = rng.randint(1, n + 1)\n    first2 = rng.randint(1, n + 1)\n    if first1 == n + 1 and first2 == n + 1:\n        first1 = rng.randint(1, n)\n    return {'n': n, 'bad1': [v >= first1 for v in range(1, n + 1)], 'bad2': [v >= first2 for v in range(1, n + 1)]}",
+   "code": "class Solution:\n    def firstBadVersion(self, n: int, bad1: List[bool], bad2: List[bool]) -> int:\n        left = 1\n        right = n\n        while left < right:\n            middle = (left + right) // 2\n            if bad1[middle - 1] or bad2[middle - 1]:\n                right = middle\n            else:\n                left = middle + 1\n        return left",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 firstBadVersion：n 个版本，bad1、bad2 是两个小组的检查表，交出第一个坏版本",
+    "3": "left 是还可能是答案的最左版本，从版本 1 开始",
+    "4": "right 是还可能是答案的最右版本，从版本 n 开始；保证有坏版本，所以 n 一定够",
+    "5": "二分（每次砍掉一半）：范围里还有不止一个版本时就继续",
+    "6": "取中间的版本；// 是整除，结果是整数",
+    "7": "任何一个小组说这个版本坏，它就是坏的；表从第 1 个数起，所以版本 v 在下标 v - 1",
+    "8": "middle 是坏的：第一个坏版本在 middle 或它左边，把右边界收到 middle（middle 本身还留着）",
+    "9": "否则 middle 是好的",
+    "10": "第一个坏版本一定在 middle 右边，左边界移到 middle + 1",
+    "11": "left 和 right 碰到一起，剩下的就是第一个坏版本"
+   }
+  },
+  "v5": {
+   "name": "逐线剪枝二分",
+   "one": "每条线先用一次检查看能不能更早，能才二分，不能就直接跳过",
+   "idea": "像几个考官轮流评分，要选出最早出问题的那个：先记下目前最早的坏版本 best，再看下一条线时，只问一句「这条线在 best 之前的那个版本坏了吗？」没坏，说明它不可能更早，直接跳过，只花一步；坏了，才在 best 之前二分找这条线的第一个坏版本。例子 n = 4：线 0 坏在 3，best = 3；线 1 的版本 2 是坏的，二分得 2，换成线 1，答案 [1, 2]。",
+   "same": true,
+   "why_best": "暴力做法每条线都二分一遍，是 O(p log n)；最坏情况下（后面的线一条比一条早）这里也是 O(p log n)，量级一样，但没有更早的线只花一步，平常快很多，所以已经是最优。还要找每条线的位置，至少要看每条线一眼，是 O(p)。",
+   "steps": [
+    "best 记目前最早的坏版本（先设成 n + 1），who 记它在哪条线",
+    "一条线一条线地看，先查这条线的版本 best - 1 是不是坏的",
+    "不是坏的：这条线不可能更早，跳过，接着看下一条",
+    "是坏的：在版本 1 到 best - 1 里二分，找这条线的第一个坏版本",
+    "把 best 换成这个新版本，who 换成这条线的编号",
+    "所有线看完，交出 [who, best]"
+   ],
+   "t": "O(p * log n)",
+   "s": "O(1)",
+   "def": "p 是产品线的条数，n 是版本的个数",
+   "why": "每条线最多做一次二分，二分是 log n，一共 p 条线；只用了几个变量，没有开新列表",
+   "traps": [
+    "检查的是版本 best - 1，下标是 best - 2；写成 best - 1 会把同样早的线也换进来",
+    "版本一样早时要留编号小的，所以只有严格更早才替换，不能用「版本 best 是坏的」去判断",
+    "二分的范围最晚只到 best - 1，不是 n",
+    "best 等于 1 时不可能更早，要先判断，否则下标 best - 2 会变成 -1"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    p = rng.randint(1, 5)\n    bad = []\n    for _ in range(p):\n        first = rng.randint(1, n)\n        bad.append([v >= first for v in range(1, n + 1)])\n    return {'n': n, 'bad': bad}",
+   "code": "class Solution:\n    def firstBadVersion(self, n: int, bad: List[List[bool]]) -> List[int]:\n        best = n + 1\n        who = -1\n        for p in range(len(bad)):\n            if best > 1 and bad[p][best - 2]:\n                left = 1\n                right = best - 1\n                while left < right:\n                    middle = (left + right) // 2\n                    if bad[p][middle - 1]:\n                        right = middle\n                    else:\n                        left = middle + 1\n                best = left\n                who = p\n        return [who, best]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 firstBadVersion：bad 是每条线的检查表，交出 [线的编号, 版本号]",
+    "3": "best：目前找到的最早坏版本，先设成 n + 1（比所有版本都晚）",
+    "4": "who：最早坏版本所在的线的编号，先设成 -1（还没有）",
+    "5": "一条线一条线地看，p 是线的编号，从 0 数起",
+    "6": "先花一步检查：这条线的版本 best - 1 是坏的吗？（下标 best - 2）是，才可能比现在更早；best 已经是 1 就没法更早了",
+    "7": "这条线有更早的坏版本，在版本 1 到 best - 1 里二分，left 是左边界",
+    "8": "right 是右边界，最晚也只用看到 best - 1",
+    "9": "二分（每次砍掉一半）：范围里还有不止一个版本时就继续",
+    "10": "取中间的版本；// 是整除",
+    "11": "这条线的 middle 版本是坏的（表从第 1 个数起，下标是 middle - 1）",
+    "12": "坏：第一个坏的在 middle 或它左边，right 收到 middle",
+    "13": "否则 middle 是好的",
+    "14": "好：第一个坏的在 middle 右边，left 移到 middle + 1",
+    "15": "二分结束，left 就是这条线第一个坏的版本，记成新的 best",
+    "16": "同时记下是哪条线；只有严格更早才会走到这里，所以版本一样早时留下编号小的",
+    "17": "交出线的编号和版本号"
+   }
+  },
+  "v1": {
+   "name": "二分查找",
+   "one": "bug 数只增不减，所以「坏不坏」先好后坏，二分找第一个 bug 数达到 k 的版本",
+   "idea": "像一排越来越热的房间，找第一个温度达到 k 的。bug 数只会变多，所以「是不是坏版本」是前面全好、后面全坏，可以二分：看中间那个版本，bug 数够 k 就说明第一个坏的在它或它左边，不够就在它右边，每次砍掉一半。例子 bugs = [0,1,1,3,4,6]、k = 3：看版本 3，bug 是 1，往右；看版本 5，bug 是 4，往左；看版本 4，bug 是 3，是第一个。",
+   "same": true,
+   "why_best": "暴力做法从版本 1 一个个看，是 O(n)。bug 数不会变少，坏版本是连在一起的后半段，可以二分，每次砍掉一半，是 O(log n)，空间 O(1)。这张卡现在的答案就是这个做法，已经是最优。",
+   "steps": [
+    "left 设成 1，right 设成 n，答案一定在这个范围里",
+    "当 left < right 时，取中间版本 middle",
+    "看它的 bug 数是不是大于或等于 k",
+    "是就把 right 收到 middle；不是就把 left 移到 middle + 1",
+    "left 等于 right 时停下，它就是第一个坏版本"
+   ],
+   "t": "O(log n)",
+   "s": "O(1)",
+   "def": "n 是版本的个数",
+   "why": "每一轮都把范围砍掉一半，最多 log n 轮；只用了 left、right、middle 三个变量",
+   "traps": [
+    "bugs 从第 1 个数起，版本 v 的 bug 数是 bugs[v - 1]，别忘了减 1",
+    "「达到 k」是大于或等于，写成 > k 就会错过刚好等于 k 的版本",
+    "坏的时候写 right = middle，不要 middle - 1，否则可能把答案跳过"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 15)\n    bugs = []\n    total = 0\n    for _ in range(n):\n        total += rng.randint(0, 3)\n        bugs.append(total)\n    if bugs[-1] == 0:\n        bugs[-1] = 1\n    return {'n': n, 'bugs': bugs, 'k': rng.randint(1, bugs[-1])}",
+   "code": "class Solution:\n    def firstBadVersion(self, n: int, bugs: List[int], k: int) -> int:\n        left = 1\n        right = n\n        while left < right:\n            middle = (left + right) // 2\n            if bugs[middle - 1] >= k:\n                right = middle\n            else:\n                left = middle + 1\n        return left",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 firstBadVersion：bugs 是每个版本的 bug 数，k 是坏版本的门槛",
+    "3": "left 是还可能是答案的最左版本，从版本 1 开始",
+    "4": "right 是还可能是答案的最右版本，从版本 n 开始；保证有坏版本，所以 n 一定够",
+    "5": "二分（每次砍掉一半）：范围里还有不止一个版本时就继续",
+    "6": "取中间的版本；// 是整除，结果是整数",
+    "7": "bug 数达到 k 就是坏版本；bugs 从第 1 个数起，版本 v 在下标 v - 1",
+    "8": "middle 是坏的：第一个坏版本在 middle 或它左边，把右边界收到 middle",
+    "9": "否则 middle 是好的",
+    "10": "第一个坏版本一定在 middle 右边，左边界移到 middle + 1",
+    "11": "left 和 right 碰到一起，剩下的就是第一个坏版本"
+   }
+  },
+  "v4": {
+   "name": "二分查找",
+   "one": "二分找第一个坏版本的位置（找不到就是 n + 1），再用 n 减一减得到个数",
+   "idea": "像一排灯前面亮后面灭，数一共灭了几盏：只要找到第一盏灭的灯的位置就行，它后面全灭。二分找这个位置，多留一个「假位置 n + 1」代表一盏都没灭。看中间那个版本，坏就往左，好就往右，每次砍掉一半。例子 n = 5，从版本 4 起坏：找到 4，坏的有 5 - 4 + 1 = 2 个；一个都没坏，找到 6，5 - 6 + 1 = 0 个。",
+   "same": true,
+   "why_best": "暴力做法把表从头到尾数一遍 True，是 O(n)。因为是前面全好、后面全坏，只要二分找到分界的位置就行，是 O(log n)，空间 O(1)；这张卡现在的答案就是这个做法，已经是最优。",
+   "steps": [
+    "left 设成 1，right 设成 n + 1，其中 n + 1 表示「一个坏的都没有」",
+    "当 left < right 时，取中间位置 middle",
+    "看版本 middle 坏不坏：坏就把 right 收到 middle",
+    "好就把 left 移到 middle + 1",
+    "left 等于 right 时停下，它是第一个坏版本的位置",
+    "后面全是坏版本，个数是 n - left + 1"
+   ],
+   "t": "O(log n)",
+   "s": "O(1)",
+   "def": "n 是版本的个数",
+   "why": "每一轮都把范围砍掉一半，最多 log n 轮；只用了 left、right、middle 三个变量",
+   "traps": [
+    "可能一个坏的都没有，所以 right 要从 n + 1 开始，不是 n",
+    "坏版本个数是 n - left + 1，不是 n - left",
+    "bad 从第 1 个数起，版本 v 在下标 v - 1，别忘了减 1"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 15)\n    first = rng.randint(1, n + 1)\n    return {'n': n, 'bad': [v >= first for v in range(1, n + 1)]}",
+   "code": "class Solution:\n    def countBadVersions(self, n: int, bad: List[bool]) -> int:\n        left = 1\n        right = n + 1\n        while left < right:\n            middle = (left + right) // 2\n            if bad[middle - 1]:\n                right = middle\n            else:\n                left = middle + 1\n        return n - left + 1",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countBadVersions：n 个版本，bad 是检查表，交出坏版本的个数",
+    "3": "left 是还可能是第一个坏版本的最左位置，从版本 1 开始",
+    "4": "right 从 n + 1 开始：n + 1 是一个「假版本」，表示一个坏的都没有",
+    "5": "二分（每次砍掉一半）：范围里还有不止一个位置时就继续",
+    "6": "取中间的位置；这时 middle 最大是 n，不会越过表的末尾",
+    "7": "bad 从第 1 个数起，版本 middle 在下标 middle - 1；它是坏的吗？",
+    "8": "坏：第一个坏版本在 middle 或它左边，把右边界收到 middle",
+    "9": "否则 middle 是好的",
+    "10": "好：第一个坏版本在 middle 右边，左边界移到 middle + 1",
+    "11": "left 就是第一个坏版本（等于 n + 1 说明一个坏的都没有）；坏版本是 left 到 n，一共 n - left + 1 个"
+   }
   }
  }
 }

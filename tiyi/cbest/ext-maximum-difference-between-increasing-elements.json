@@ -83,6 +83,236 @@
     "一对都没找到（数一直在变小）时，交出的是 [-1, -1]"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    top = rng.choice([4, 9, 30])\n    return {'nums': [rng.randint(1, top) for _ in range(n)]}"
+  },
+  "v5": {
+   "name": "单调队列求窗口最小",
+   "one": "每个位置只和它前面 w 格里最小的数比，窗口最小值用单调队列取",
+   "idea": "像一个只能回头看 w 格的人：走到每个位置，只看身后最近 w 格里最矮的那个数，算出差。要快速知道窗口里最小的是谁，就用一个队列（双端队列 deque，两头都能进出）：队里存位置，数值从队头到队尾越来越大。新数进来，先把队尾比它大的踢掉（它们又大又旧，没用了），再把它放到队尾；队头如果已经超出 w 格就弹掉。例子 nums = [1,4,3,2,9]、w = 2：走到 9，窗口是位置 2、3 的数 3 和 2，最小是 2，差 7。",
+   "same": true,
+   "why_best": "暴力做法对每个位置都回头看 w 格，是 O(n * w)。这里用单调队列，每个位置最多进出队一次，是 O(n)；队里最多 w 个位置，空间 O(min(n, w))。每个数至少要看一眼，所以没法更快。这张卡现在的答案就是这个思路，已经是最优。",
+   "steps": [
+    "准备答案 best 从 -1 开始，队列 window 先放位置 0",
+    "从位置 1 往右走，j 是现在的位置",
+    "队头的位置比 j - w 还小，说明太远了，从队头弹掉",
+    "队头位置上的数就是窗口最小值，比 nums[j] 小就算差并更新 best",
+    "队尾的数不比 nums[j] 小，就从队尾弹掉，然后把 j 放到队尾"
+   ],
+   "code": "class Solution:\n    def maximumDifferenceWithin(self, nums: List[int], w: int) -> int:\n        best = -1\n        window = deque([0])\n        for j in range(1, len(nums)):\n            while window[0] < j - w:\n                window.popleft()\n            smallest = nums[window[0]]\n            if nums[j] > smallest:\n                best = max(best, nums[j] - smallest)\n            while window and nums[window[-1]] >= nums[j]:\n                window.pop()\n            window.append(j)\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一排数，w 是两个位置最多隔几格，交出最大的差",
+    "3": "best 是目前最大的差，挑不出来就交出 -1，所以先写 -1",
+    "4": "deque 是双端队列，两头进出都很快；先放进位置 0，队里存的是位置",
+    "5": "j 是现在看的位置，从 1 开始，因为位置 0 前面没有数",
+    "6": "队头位置比 j - w 还小，说明离 j 太远了",
+    "7": "popleft 把队头弹掉，一下就好",
+    "8": "队里的数从头到尾越来越大，队头就是窗口里最小的数",
+    "9": "现在的数比窗口最小的大，才能凑出一个正的差",
+    "10": "算出差，比 best 大就更新",
+    "11": "队尾的数不比新数小：又大又旧，以后用不上了；window 非空才能看队尾",
+    "12": "pop 把队尾弹掉，window[-1] 是队尾",
+    "13": "把现在的位置放到队尾，供后面的位置用",
+    "14": "交出最大的差"
+   },
+   "t": "O(n)",
+   "s": "O(min(n, w))",
+   "def": "n 是 nums 的长度，w 是 w 的值",
+   "why": "每个位置最多进队一次、出队一次；队里最多留 w 个位置，也不会超过 n 个",
+   "traps": [
+    "先弹掉太远的队头，再用队头，顺序反了会用到太远的数",
+    "弹队尾要用 >=，数一样大时旧的也没用了",
+    "要先看 nums[j] 和 smallest 的大小再更新，相等不能算差 0",
+    "队里存位置不是数，不然没法判断是不是太远了"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(2, 12)\n    return {'nums': [rng.randint(1, 9) for _ in range(n)], 'w': rng.randint(1, 5)}"
+  },
+  "v0": {
+   "name": "记住最大值一次遍历",
+   "one": "从左往右走，一直记着前面见过的最大数，当前的数比它小就算跌了多少",
+   "idea": "像看股价走势图：边走边记住「到现在为止的最高点」。走到一个新数，如果它比最高点低，就是从最高点跌下来了，跌了「最高点 - 新数」；如果它不比最高点低，它自己就成了新的最高点。每一步都不用回头。例子 nums = [7,1,5,4]：最高点 7；看到 1，跌 6；看到 5，跌 2；看到 4，跌 3；最大的跌幅是 6。",
+   "same": true,
+   "why_best": "暴力做法把每两个数配一次，是 O(n²)。这里只走一遍，每一步只和「前面的最大值」比一次，是 O(n)，只用几个变量，空间 O(1)。每个数至少要看一眼，没法更快。这张卡现在的答案就是这个思路，已经是最优。",
+   "steps": [
+    "best 从 -1 开始，biggest 先记第一个数",
+    "从位置 1 往右走，看每个数 nums[j]",
+    "nums[j] 比 biggest 小，就算 biggest - nums[j]，比 best 大就更新",
+    "否则 nums[j] 就是新的最大值，更新 biggest",
+    "走完交出 best"
+   ],
+   "code": "class Solution:\n    def maximumDrop(self, nums: List[int]) -> int:\n        best = -1\n        biggest = nums[0]\n        for j in range(1, len(nums)):\n            if nums[j] < biggest:\n                best = max(best, biggest - nums[j])\n            else:\n                biggest = nums[j]\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一排数，交出前面减后面的最大值",
+    "3": "best 是目前最大的跌幅，挑不出来交出 -1，所以先写 -1",
+    "4": "biggest 是到目前为止见过的最大数，先用第一个数",
+    "5": "j 从 1 走到最后；位置 0 已经记在 biggest 里了",
+    "6": "新数比最大值小，说明从最大值跌下来了",
+    "7": "跌了 biggest - nums[j]，比 best 大就更新；max 取两个数里大的",
+    "8": "新数不比最大值小（一样大也算）",
+    "9": "新数成了新的最大值，后面的数都和它比",
+    "10": "交出最大的跌幅"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "只走一遍，每个数比一次；只多用 best 和 biggest 两个变量",
+   "traps": [
+    "一样大的数不算跌，只能更新 biggest，不能算差 0",
+    "不要一开始把 best 设成 0，挑不出来要交出 -1",
+    "要先和旧的 biggest 比，再更新 biggest，顺序不能反"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(2, 10)\n    return {'nums': [rng.randint(1, 9) for _ in range(n)]}"
+  },
+  "v1": {
+   "name": "隔 k 格滑动最小值",
+   "one": "走到位置 j 时，把已经隔够 k 格的数放进最小值里，再和 nums[j] 比",
+   "idea": "像一个有安全距离的人：走到位置 j，只能和 j - k 以及更早的数配对。所以 j 每往右走一格，位置 j - k 那个数就「刚好够远」，把它放进「够远的数里最小的」smallest 里就行。然后用 nums[j] 减 smallest，比 smallest 大就更新答案。例子 nums = [7,1,5,4]、k = 2：j = 2 时放进 7，5 比 7 小，没有差；j = 3 时放进 1，4 - 1 = 3，答案是 3。",
+   "same": true,
+   "why_best": "暴力做法对每个位置都把前面所有够远的数扫一遍，是 O(n²)。这里最小值边走边更新，每一步只放进一个数，是 O(n)，空间 O(1)。每个数至少要看一眼，没法更快。这张卡现在的答案就是这个思路，已经是最优。",
+   "steps": [
+    "best 从 -1 开始，smallest 先记 nums[0]",
+    "j 从 k 走到最后，因为位置小于 k 的数前面没有够远的数",
+    "每一步把 nums[j - k] 放进 smallest，取更小的",
+    "nums[j] 比 smallest 大，就算差并更新 best",
+    "走完交出 best"
+   ],
+   "code": "class Solution:\n    def maximumDifference(self, nums: List[int], k: int) -> int:\n        best = -1\n        smallest = nums[0]\n        for j in range(k, len(nums)):\n            smallest = min(smallest, nums[j - k])\n            if nums[j] > smallest:\n                best = max(best, nums[j] - smallest)\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一排数，k 是两个位置至少隔几格",
+    "3": "best 是目前最大的差，挑不出来交出 -1，所以先写 -1",
+    "4": "smallest 是够远的那些数里最小的，先用位置 0 的数",
+    "5": "j 从 k 开始，因为位置 j 最远能配到位置 j - k，不能是负的",
+    "6": "位置 j - k 刚好够远了，把它放进来；min 取两个数里小的",
+    "7": "现在的数比够远的最小数大，才能凑出正的差",
+    "8": "算出差，比 best 大就更新",
+    "9": "交出最大的差；j 一次都没走到时就是 -1"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "j 只往右走一遍，每一步比较两次；只多用 best 和 smallest 两个变量",
+   "traps": [
+    "j 要从 k 开始，从 0 开始会出现 nums[-k] 取到后面去",
+    "smallest 是位置 j - k 以及更早的数的最小值，不能放进 nums[j] 本身",
+    "差必须是正的：相等或更小都不能算",
+    "k 比数组还长时 range 是空的，交出 -1"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(2, 10)\n    return {'nums': [rng.randint(1, 20) for _ in range(n)], 'k': rng.randint(1, 4)}"
+  },
+  "v4": {
+   "name": "记住最小值一次遍历",
+   "one": "边走边记前面的最小数，当前数比它大就算几倍，倍数取整除后的最大值",
+   "idea": "还是「买低卖高」的思路：前面的最小数配后面的数，倍数最大。因为都是正整数，除数越小商越大，所以对每个数 nums[j]，只要和它前面最小的数 smallest 比。比 smallest 大，就算 nums[j] // smallest（整除，去掉小数）；不比它大，这个数自己就成了新的最小值。例子 nums = [6,3,7,2,9]：最小 6，看到 3 它成新最小；7 // 3 = 2；2 成新最小；9 // 2 = 4，最大是 4。",
+   "same": true,
+   "why_best": "暴力做法把每两个数配一次，是 O(n²)。这里正整数里除数越小商越大，只要和前面最小的数配，走一遍就行，是 O(n)，空间 O(1)。每个数至少要看一眼，没法更快。这张卡现在的答案就是这个思路，已经是最优。",
+   "steps": [
+    "best 从 -1 开始，smallest 先记第一个数",
+    "从位置 1 往右走，看每个数 nums[j]",
+    "nums[j] 比 smallest 大，就算 nums[j] // smallest，比 best 大就更新",
+    "否则 nums[j] 就是新的最小值，更新 smallest",
+    "走完交出 best"
+   ],
+   "code": "class Solution:\n    def maximumMultiple(self, nums: List[int]) -> int:\n        best = -1\n        smallest = nums[0]\n        for j in range(1, len(nums)):\n            if nums[j] > smallest:\n                best = max(best, nums[j] // smallest)\n            else:\n                smallest = nums[j]\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一排正整数，交出最大的倍数",
+    "3": "best 是目前最大的倍数，挑不出来交出 -1，所以先写 -1",
+    "4": "smallest 是到目前为止见过的最小数，先用第一个数",
+    "5": "j 从 1 走到最后；位置 0 已经记在 smallest 里了",
+    "6": "新数比最小数大，才有「后面的数比前面的大」",
+    "7": "// 是整除（去掉小数）；倍数比 best 大就更新",
+    "8": "新数不比最小数大（一样大也算）",
+    "9": "新数成了新的最小值，后面的数都和它配",
+    "10": "交出最大的倍数"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "只走一遍，每个数做一次比较和一次整除；只多用 best 和 smallest 两个变量",
+   "traps": [
+    "一样大的数不能算（要严格更大），不然会得到倍数 1",
+    "用 // 整除，写成 / 会得到小数",
+    "不比 smallest 大的数一定要更新 smallest，不然后面配不到更小的数"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(2, 9)\n    return {'nums': [rng.randint(1, 12) for _ in range(n)]}"
+  },
+  "v6": {
+   "name": "卡登算法（至少两个数）",
+   "one": "记着「以前一个数结尾的最大和」，每步把它加上当前数，更新答案，再决定要不要从头开始",
+   "idea": "像一个人边走边攒钱：ending 是「以前一个数结尾的最大一段和」。走到新数 nums[j]，如果前面攒的是正的，带上它还有帮助，就接着攒；如果是负的，就扔掉，从 nums[j] 重新开始。因为段至少两个数，答案是「ending + nums[j]」（前面那段加上当前数，一定至少两个数）。例子 nums = [2,-3,4]：ending = 2；走到 -3，2 + (-3) = -1，答案先记 -1，因为 2 是正的就接着攒，ending = -1；走到 4，-1 + 4 = 3，答案更新成 3。",
+   "same": true,
+   "why_best": "暴力做法试遍每一段再求和，是 O(n²) 甚至 O(n³)。这里是经典的卡登算法（最大子段和），走一遍，是 O(n)，空间 O(1)。每个数至少要看一眼，没法更快。这张卡现在的答案就是这个思路，已经是最优。",
+   "steps": [
+    "best 先记前两个数的和，ending 先记 nums[0]",
+    "从位置 1 往右走，看每个数 nums[j]",
+    "ending 加上 nums[j] 就是一段至少两个数的和，用它更新 best",
+    "如果 ending 是正的，就带着它加上 nums[j]",
+    "否则扔掉前面，从 nums[j] 重新开始，走完交出 best"
+   ],
+   "code": "class Solution:\n    def maxRunSum(self, nums: List[int]) -> int:\n        best = nums[0] + nums[1]\n        ending = nums[0]\n        for j in range(1, len(nums)):\n            best = max(best, ending + nums[j])\n            if ending > 0:\n                ending += nums[j]\n            else:\n                ending = nums[j]\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一排整数（至少两个），交出至少两个数的最大连续和",
+    "3": "best 是目前最大的和，先用前两个数的和，因为至少要两个数",
+    "4": "ending 是以前一个位置结尾的最大一段和（至少一个数）",
+    "5": "j 从 1 走到最后，每次把位置 j 接到前面的段后面",
+    "6": "ending + nums[j] 至少有两个数，比 best 大就更新",
+    "7": "前面攒的和是正的，带着它还有好处",
+    "8": "+= 是「加上再存回去」，接着攒",
+    "9": "前面攒的和不是正的，带着只会拖后腿",
+    "10": "扔掉前面的，从 nums[j] 重新开始",
+    "11": "交出最大的和"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "只走一遍，每个数做常数次加和比较；只多用 best 和 ending 两个变量",
+   "traps": [
+    "best 要用前两个数的和开始，不能用 nums[0] 或 0，不然会选到只有一个数的段",
+    "要先用旧的 ending 算 best，再更新 ending，顺序反了就变成可以只有一个数",
+    "全是负数时答案是负的，别把 best 设成 0"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(2, 9)\n    return {'nums': [rng.randint(-6, 6) for _ in range(n)]}"
+  },
+  "v7": {
+   "name": "状态机动态规划",
+   "one": "每天记三个状态：空手最多赚多少、持有多头、持有空头，一天一天更新",
+   "idea": "把每天想成三种状态：空手（best，手里没有未结束的一笔）、做多中（long，已经买入还没卖）、做空中（short，已经卖出还没买回）。long 和 short 记的是「钱的账面」，开一笔时不扣手续费，结束时才扣。每天用前一天的 best 开新的一笔，所以结束和开始不会在同一天。例子 nums = [1,5,2,6]、fee = 1：第 0 天 long = -1；第 1 天卖出 5 结束做多，-1 + 5 - 1 = 3，best = 3；第 2 天用 best = 3 买入 2，long = 1；第 3 天卖出 6，1 + 6 - 1 = 6，答案 6。",
+   "same": true,
+   "why_best": "暴力做法试遍每一种买卖安排，是指数级。这里每天只算三个状态，是 O(n)，只用几个变量，空间 O(1)。每天的价格至少要看一眼，没法更快。这张卡现在的答案就是这个思路，已经是最优。",
+   "steps": [
+    "best 记空手最多赚多少，long、short 记做多中、做空中的最好账面",
+    "第 0 天：long 是买入的 -nums[0]，short 是卖出的 nums[0]",
+    "从第 1 天起，先记下前一天的 best 叫 prev",
+    "今天结束一笔：用 long 或 short 加减今天的价格，再扣 fee，更新 best",
+    "今天开一笔：用 prev 开新的 long 或 short，走完交出 best"
+   ],
+   "code": "class Solution:\n    def maxProfitBothWays(self, nums: List[int], fee: int) -> int:\n        best = 0\n        long = -nums[0]\n        short = nums[0]\n        for j in range(1, len(nums)):\n            prev = best\n            best = max(best, long + nums[j] - fee, short - nums[j] - fee)\n            long = max(long, prev - nums[j])\n            short = max(short, prev + nums[j])\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是每天的价格，fee 是每笔的手续费",
+    "3": "best 是空手时最多赚多少，一开始没做任何事，是 0",
+    "4": "long 是做多中（已经买入）的账面：第 0 天买入花掉 nums[0]",
+    "5": "short 是做空中（已经卖出）的账面：第 0 天卖出收到 nums[0]",
+    "6": "j 从 1 走到最后，一天一天往后看",
+    "7": "先把前一天的 best 存起来，今天开新的一笔要用它（今天结束的不能今天再开）",
+    "8": "三选一：不做事；今天卖出结束做多；今天买回结束做空；都扣 fee",
+    "9": "做多中：保持原样，或者用前一天的 best 今天买入",
+    "10": "做空中：保持原样，或者用前一天的 best 今天卖出",
+    "11": "交出空手时最多赚的钱，手里不会留着没结束的"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "每天只做几次加减和取最大，一共走 n 天；只用 best、long、short、prev 几个变量",
+   "traps": [
+    "开新的一笔要用前一天的 best（prev），用今天刚更新的 best 就变成同一天又结束又开始",
+    "手续费只扣一次，在结束那一笔扣，开的时候不扣",
+    "做空的账面是收钱，所以 short 用加，结束时用减今天的价格",
+    "最后交出 best，不是 long 或 short，因为不能留着没结束的"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(2, 9)\n    return {'nums': [rng.randint(1, 12) for _ in range(n)], 'fee': rng.randint(0, 4)}"
   }
  }
 }

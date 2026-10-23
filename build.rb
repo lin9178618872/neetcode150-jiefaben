@@ -761,6 +761,41 @@ zt_groups = zt_all.group_by { |p| zt_batch[p["slug"]] || 9 }.sort
 zt_groups = [[0, ext_all[0...(ext_all.size / 2)]], ["0b", ext_all[(ext_all.size / 2)..]]] + zt_groups unless ext_all.empty?
 zt_tags = zt_write(".", zt_groups, LAZY)
 zt_tags_rel = RELEASE ? zt_write(RELEASE, zt_groups.select { |b, _| b == 0 || b == "0b" || (rel_batches && rel_batches.include?(b)) }, LAZY) : nil
+# v148: the 🏆 answers of the problems that live in the page (NeetCode 150 / 代码随想录) move to their own data file zt/best.js,
+# packed one problem at a time like the details (raw deflate + ZDICT): the page was near its 16 MB limit. The page merges a
+# problem's answers into its details when it opens it (ncBestMerge, patch_bestfile.py); p["best"] stays as null so the getter is there
+best_pack = {}
+if LAZY
+  data.each do |p|
+    b = {}
+    if p["best"]
+      b["best"] = p["best"]; p["best"] = nil
+    end
+    cards = {}
+    (p["vary"] || []).each_with_index { |m, k| cards["v#{k}"] = m.delete("best") if m.is_a?(Hash) && m["best"] }
+    (p["up"] || []).each_with_index { |m, k| cards["u#{k}"] = m.delete("best") if m.is_a?(Hash) && m["best"] }
+    b["cards"] = cards unless cards.empty?
+    best_pack[p["id"]] = b unless b.empty?
+  end
+end
+File.delete("zt/best.js") if File.exist?("zt/best.js")
+unless best_pack.empty?
+  bbin = "".b
+  bidx = {}
+  best_pack.each do |id, b|
+    raw = JSON.generate(b)
+    z = Zlib::Deflate.new(9, -15, 9, Zlib::DEFAULT_STRATEGY)
+    z.set_dictionary(ZDICT)
+    c = z.deflate(raw, Zlib::FINISH)
+    z.close
+    bidx[id] = [bbin.bytesize, c.bytesize, raw.bytesize]
+    bbin << c
+  end
+  File.write("zt/best.js.tmp", "window.NC_BEST = {i: " + JSON.generate(bidx) + ", h: \"" + [bbin].pack("m0") + "\"};\n")
+  File.rename("zt/best.js.tmp", "zt/best.js")
+  zt_tags << '<script src="zt/best.js"></script>'
+  puts "best answers data file ./zt/best.js: #{best_pack.size} problems, #{(File.size("zt/best.js") / 1e6).round(2)} MB"
+end
 json = JSON.generate(data).gsub("</", "<\\/")
 # patch_zip.py: the page keeps the problems gzip-compressed in base64 and unpacks them itself
 if File.read("template.html", encoding: "utf-8").include?('id="nc-data" data-z="gzip"')

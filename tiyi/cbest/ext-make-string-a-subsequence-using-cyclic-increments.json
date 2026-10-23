@@ -144,6 +144,228 @@
     "起点按从小到大走，答案自然就是从小到大，不用再排序"
    ],
    "gen": "def gen(rng):\n    nxt = lambda c: 'a' if c == 'z' else chr(ord(c) + 1)\n    str1 = ''.join(rng.choice('zabc') for _ in range(rng.randint(1, 10)))\n    if rng.random() < 0.6:\n        size = rng.randint(1, min(4, len(str1)))\n        start = rng.randint(0, len(str1) - size)\n        str2 = ''.join(nxt(c) if rng.random() < 0.5 else c for c in str1[start:start + size])\n    else:\n        str2 = ''.join(rng.choice('abcd') for _ in range(rng.randint(1, 3)))\n    return {'str1': str1, 'str2': str2, 'k': rng.randint(0, 3)}"
+  },
+  "v2": {
+   "name": "贪心 + 双指针",
+   "one": "从左扫 str1，眼前字母能当名单上的字母就马上挑，并记下位置",
+   "idea": "把 str2 想成一张点名单，str1 是排成一排的人，从左往右一个个看。名单上现在要找的字母叫目标：当前字母和目标一样，或者往后变一个字母就和目标一样，就马上挑它，名单往下走一位。越早挑越好，不会让后面更难。例子 str1 = \"zc\"、str2 = \"ad\"：z 往后变一个是 a，挑位置 0；c 往后变一个是 d，挑位置 1，交出 [0, 1]。",
+   "same": true,
+   "why_best": "暴力要试每个位置变不变，有 2^n 种。这里用贪心（每一步都挑眼前最早能用的）：str1 每个字母只看一次，是 O(n)；除了要交出的位置列表，只多一个数 j，空间 O(1)。每个字母至少要看一眼，没法更快。这张卡现在的答案思路一样，这里把「往后变一个」写成 % 26，更短。",
+   "steps": [
+    "j 记名单（str2）已经点到第几个字母，picked 记挑中的位置",
+    "从左往右看 str1 里的每个字母 ch 和它的位置 i",
+    "算 ch 往后走几步能到目标 str2[j]，步数是 0 或 1 就能用",
+    "能用就马上挑它：j 加 1，把位置 i 记进 picked",
+    "扫完后 j 走到 str2 末尾就交出 picked，否则交出 []"
+   ],
+   "code": "class Solution:\n    def pickPositions(self, str1: str, str2: str) -> list[int]:\n        picked = []\n        j = 0\n        for i, ch in enumerate(str1):\n            if j < len(str2) and (ord(str2[j]) - ord(ch)) % 26 <= 1:\n                j += 1\n                picked.append(i)\n        if j == len(str2):\n            return picked\n        return []",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 pickPositions：交出挑中的位置列表，做不到交出 []",
+    "3": "picked 是空列表，用来记挑中的位置",
+    "4": "j 是名单 str2 里现在要找的位置，从 0 开始",
+    "5": "enumerate 同时给出位置 i 和字母 ch，从左往右看 str1",
+    "6": "名单还没点完，并且 ch 往后走 0 或 1 步能到目标；ord 把字母变成数字，% 26 让 z 后面接 a",
+    "7": "目标找到了，名单往下走一位",
+    "8": "把这个位置 i 记进 picked，因为总是先遇到先挑，所以是最早的",
+    "9": "j 走到了末尾，说明 str2 每个字母都找到了",
+    "10": "交出挑中的位置",
+    "11": "没点完就是做不到，交出空列表"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 str1 的长度",
+   "why": "str1 每个字母只看一次；除了交出去的 picked，只用 j 一个数",
+   "traps": [
+    "z 后面接 a：直接 ord 相减会得到负数，要加 % 26 才对",
+    "要最早的位置，所以能用就马上挑，不要跳过",
+    "j 走到末尾后不能再取 str2[j]，要先判断 j < len(str2)",
+    "做不到要交出 []，不是交出挑到一半的 picked"
+   ],
+   "gen": "def gen(rng):\n    letters = 'abcyz'\n    str1 = ''.join(rng.choice(letters) for _ in range(rng.randint(1, 10)))\n    if rng.random() < 0.7:\n        picks = [c for c in str1 if rng.random() < 0.5] or [str1[0]]\n        str2 = ''.join(chr((ord(c) - 97 + rng.choice([0, 0, 1, 2])) % 26 + 97) for c in picks)\n    else:\n        str2 = ''.join(rng.choice(letters) for _ in range(rng.randint(1, 4)))\n    return {'str1': str1, 'str2': str2}"
+  },
+  "v3": {
+   "name": "两个状态的单次扫描",
+   "one": "边扫边记：一次都没改时对上几个、用掉那一次改字母时最多对上几个",
+   "idea": "同时记两个数：plain 是一次都不改时 str2 已经对上几个；changed 是已经用掉那一次改字母的机会时，最多对上几个。每看到一个字母 ch，先看它如果当作「改过的那个字母」，能不能让 plain 再多对上一个，能就更新 changed；再看 ch 自己能不能直接往前对上。例子 str1 = \"ab\"、str2 = \"bb\"：a 改成 b，changed 变 1；b 直接对上，changed 变 2，等于 str2 的长度，交出 True。",
+   "same": true,
+   "why_best": "暴力要试改哪个位置，每个位置再扫一遍，是 O(n^2)。这里只扫一遍，每个字母更新两个数，是 O(n)，空间 O(1)。每个字母至少要看一眼，没法更快。这张卡现在的答案已经是这个思路，这里换了更清楚的名字，并用 % 26 判断「往后变一个」。",
+   "steps": [
+    "plain 记没改过时 str2 对上几个，changed 记用掉改字母机会后最多对上几个",
+    "看每个字母 ch：它改成下一个字母后，若正好是 str2[plain]，就记下能用",
+    "changed 先尝试直接对上 str2[changed]，再和「改了 ch」的结果比大小",
+    "最后 plain 尝试直接对上 str2[plain]",
+    "扫完后 plain 或 changed 有一个等于 str2 的长度，就交出 True"
+   ],
+   "code": "class Solution:\n    def canMakeOneChange(self, str1: str, str2: str) -> bool:\n        need = len(str2)\n        plain = 0\n        changed = 0\n        for ch in str1:\n            can_change = plain < need and (ord(str2[plain]) - ord(ch)) % 26 == 1\n            if changed < need and ch == str2[changed]:\n                changed += 1\n            if can_change:\n                changed = max(changed, plain + 1)\n            if plain < need and ch == str2[plain]:\n                plain += 1\n        return plain == need or changed == need",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 canMakeOneChange：能挑出 str2 交出 True，否则 False",
+    "3": "need 是 str2 的长度，两个数都数到它就算成功",
+    "4": "plain：一个字母都不改时，str2 已经对上几个",
+    "5": "changed：已经用掉那一次改字母的机会时，最多对上几个",
+    "6": "从左往右一个个看 str1 的字母",
+    "7": "ch 往后变一个正好是 str2[plain] 吗？% 26 让 z 后面接 a",
+    "8": "已经用过机会的那条线，ch 不用改就能对上下一个字母吗",
+    "9": "对上了，changed 加 1",
+    "10": "如果这个字母可以当作那一次改字母",
+    "11": "把 plain 加 1 和 changed 比，留大的；max 是取较大的那个数",
+    "12": "没改过的那条线，ch 能直接对上下一个字母吗",
+    "13": "对上了，plain 加 1",
+    "14": "任何一条线把 str2 对完就是 True；最多改一次，所以不改也算"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 str1 的长度",
+   "why": "str1 每个字母只看一次，每次只更新两个数；只用 plain 和 changed 两个数字",
+   "traps": [
+    "先算 can_change 再让 plain 加 1，顺序反了会把同一个字母用两次",
+    "changed 要先尝试直接对上，再和 plain + 1 比大小，不能直接覆盖",
+    "最后别漏掉 plain == need：一次都不改也算最多改一次",
+    "plain 或 changed 走到末尾后不能再取 str2[...]，要先判断小于 need"
+   ],
+   "gen": "def gen(rng):\n    letters = 'abcyz'\n    str1 = ''.join(rng.choice(letters) for _ in range(rng.randint(1, 10)))\n    if rng.random() < 0.7:\n        picks = [c for c in str1 if rng.random() < 0.5] or [str1[0]]\n        str2 = ''.join(chr((ord(c) - 97 + rng.choice([0, 0, 1, 2])) % 26 + 97) for c in picks)\n    else:\n        str2 = ''.join(rng.choice(letters) for _ in range(rng.randint(1, 4)))\n    return {'str1': str1, 'str2': str2}"
+  },
+  "v0": {
+   "name": "贪心 + 双指针",
+   "one": "从左扫 str1，眼前字母（原样或往前变一个）能对上名单的字母就挑",
+   "idea": "把 str2 想成一张点名单，str1 是排成一排的人，从左往右一个个看。当前字母原样等于目标，或者往前变一个字母（a 往前转回 z）后等于目标，就挑它，名单往下走一位。越早挑越好，不会让后面更难。例子 str1 = \"bce\"、str2 = \"ad\"：b 往前变是 a，对上；c 往前变是 b，不是 d，也不是 c；e 往前变是 d，对上，名单走完，交出 True。",
+   "same": true,
+   "why_best": "暴力要试每个字母变不变，有 2^n 种。这里贪心（每一步都挑眼前最早能用的）：str1 每个字母只看一次，是 O(n)，只多一个数 j，空间 O(1)。每个字母至少要看一眼，没法更快。这张卡现在的答案已经是这个思路，这里把「往前变一个」写成 % 26，更短。",
+   "steps": [
+    "j 记名单 str2 已经点到第几个字母",
+    "从左往右看 str1 里的每个字母 ch",
+    "算 ch 往前走几步能到目标 str2[j]，步数是 0 或 1 就能用",
+    "能用就挑它，j 加 1，名单往下走一位",
+    "扫完后 j 走到 str2 的末尾就交出 True，否则 False"
+   ],
+   "code": "class Solution:\n    def canMakeSubsequence(self, str1: str, str2: str) -> bool:\n        j = 0\n        for ch in str1:\n            if j < len(str2) and (ord(ch) - ord(str2[j])) % 26 <= 1:\n                j += 1\n        return j == len(str2)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 canMakeSubsequence：能挑出 str2 交出 True，否则 False",
+    "3": "j 是名单 str2 里现在要找的位置，从 0 开始",
+    "4": "从左往右一个个看 str1 的字母",
+    "5": "名单没点完，并且 ch 往前走 0 或 1 步能到目标；% 26 让 a 往前转回 z",
+    "6": "目标找到了，名单往下走一位",
+    "7": "j 走到了末尾，说明 str2 每个字母都找到了"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 str1 的长度",
+   "why": "str1 每个字母只看一次；只用 j 一个数字，不额外开空间",
+   "traps": [
+    "往前变是 ch 减目标，不是目标减 ch，方向反了结果会错",
+    "a 往前转回 z：直接相减会得到负数，要加 % 26",
+    "j 走到末尾后不能再取 str2[j]，要先判断 j < len(str2)"
+   ],
+   "gen": "def gen(rng):\n    letters = 'abcyz'\n    str1 = ''.join(rng.choice(letters) for _ in range(rng.randint(1, 10)))\n    if rng.random() < 0.7:\n        picks = [c for c in str1 if rng.random() < 0.5] or [str1[0]]\n        str2 = ''.join(chr((ord(c) - 97 + rng.choice([0, 0, 1, 2])) % 26 + 97) for c in picks)\n    else:\n        str2 = ''.join(rng.choice(letters) for _ in range(rng.randint(1, 4)))\n    return {'str1': str1, 'str2': str2}"
+  },
+  "v1": {
+   "name": "贪心 + 双指针",
+   "one": "从左扫 str1，当前字母往后走不超过 k 步能到目标，就挑它",
+   "idea": "把 str2 想成一张点名单，str1 是排成一排的人，从左往右一个个看。字母排成一圈，算出当前字母往后走几步能到目标字母，步数不超过 k 就挑它，名单往下走一位。越早挑越好。例子 str1 = \"zz\"、str2 = \"bb\"、k = 2：z 往后走 2 步是 b，对上；第二个 z 也走 2 步对上，交出 True；k = 1 时走不到，交出 False。",
+   "same": true,
+   "why_best": "暴力要试每个字母变几步，组合爆炸。这里贪心（每一步都挑眼前最早能用的）：str1 每个字母只看一次，是 O(n)，只多一个数 j，空间 O(1)。每个字母至少要看一眼，没法更快。这张卡现在的答案已经是这个思路。",
+   "steps": [
+    "j 记名单 str2 已经点到第几个字母",
+    "从左往右看 str1 里的每个字母 ch",
+    "算 ch 往后走几步能到目标 str2[j]，字母排成一圈所以要 % 26",
+    "步数不超过 k 就挑它，j 加 1",
+    "扫完后 j 走到 str2 的末尾就交出 True，否则 False"
+   ],
+   "code": "class Solution:\n    def canMakeSubsequence(self, str1: str, str2: str, k: int) -> bool:\n        j = 0\n        for ch in str1:\n            if j < len(str2) and (ord(str2[j]) - ord(ch)) % 26 <= k:\n                j += 1\n        return j == len(str2)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 canMakeSubsequence：每个字母最多往后变 k 步",
+    "3": "j 是名单 str2 里现在要找的位置，从 0 开始",
+    "4": "从左往右一个个看 str1 的字母",
+    "5": "名单没点完，并且 ch 往后走到目标的步数（% 26 让 z 后面接 a）不超过 k",
+    "6": "目标找到了，名单往下走一位",
+    "7": "j 走到了末尾，说明 str2 每个字母都找到了"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 str1 的长度",
+   "why": "str1 每个字母只看一次；只用 j 一个数字，不额外开空间",
+   "traps": [
+    "字母排成一圈，步数要 % 26，否则 z 到 a 会得到负数",
+    "是目标减 ch（往后走），不是 ch 减目标，方向别写反",
+    "k 是 0 时只能原样对上，步数要写 <= k，不是 < k"
+   ],
+   "gen": "def gen(rng):\n    letters = 'abcyz'\n    str1 = ''.join(rng.choice(letters) for _ in range(rng.randint(1, 10)))\n    if rng.random() < 0.7:\n        picks = [c for c in str1 if rng.random() < 0.5] or [str1[0]]\n        str2 = ''.join(chr((ord(c) - 97 + rng.choice([0, 0, 1, 2])) % 26 + 97) for c in picks)\n    else:\n        str2 = ''.join(rng.choice(letters) for _ in range(rng.randint(1, 4)))\n    return {'str1': str1, 'str2': str2, 'k': rng.choice([0, 1, 1, 2, 3, 5, 25])}"
+  },
+  "v4": {
+   "name": "贪心 + 双指针",
+   "one": "从左扫 str1，单数位置的字母只能原样用，双数位置的还可以往后变一个",
+   "idea": "把 str2 想成一张点名单，str1 是排成一排的人，从左往右一个个看。当前字母原样等于目标，就挑它；如果它在双数位置（0、2、4……），往后变一个字母等于目标也能挑。挑了名单就往下走一位，越早挑越好。例子 str1 = \"abc\"、str2 = \"bd\"：位置 0 的 a 往后变 b，对上；位置 1 的 b 不是 d；位置 2 的 c 变 d，对上，交出 True。",
+   "same": true,
+   "why_best": "暴力要试每个位置变不变，有 2^n 种。这里贪心（每一步都挑眼前最早能用的）：str1 每个字母只看一次，是 O(n)，只多一个数 j，空间 O(1)。每个字母至少要看一眼，没法更快。这张卡现在的答案已经是这个思路。",
+   "steps": [
+    "j 记名单 str2 已经点到第几个字母",
+    "从左往右看 str1 里的每个字母 ch 和它的位置 i",
+    "算 ch 往后走几步能到目标 str2[j]（% 26 让 z 后面接 a）",
+    "步数是 0 就能用；步数是 1 且 i 是双数位置也能用",
+    "能用就挑它，j 加 1；扫完后 j 走到末尾就交出 True"
+   ],
+   "code": "class Solution:\n    def canMakeEven(self, str1: str, str2: str) -> bool:\n        j = 0\n        for i, ch in enumerate(str1):\n            if j == len(str2):\n                break\n            steps = (ord(str2[j]) - ord(ch)) % 26\n            if steps == 0 or (steps == 1 and i % 2 == 0):\n                j += 1\n        return j == len(str2)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 canMakeEven：只有双数位置的字母能变",
+    "3": "j 是名单 str2 里现在要找的位置，从 0 开始",
+    "4": "enumerate 同时给出位置 i 和字母 ch",
+    "5": "名单已经点完了",
+    "6": "不用再看了，跳出循环",
+    "7": "ch 往后走几步到目标；ord 把字母变成数字，% 26 让 z 后面接 a",
+    "8": "原样对上，或者只差一步且位置 i 是双数（i % 2 == 0 是除以 2 余 0）",
+    "9": "目标找到了，名单往下走一位",
+    "10": "j 走到了末尾，说明 str2 每个字母都找到了"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 str1 的长度",
+   "why": "str1 每个字母只看一次；只用 j 一个数字，不额外开空间",
+   "traps": [
+    "位置从 0 数起，0、2、4 才能变，别把单数位置当成能变的",
+    "位置是看 str1 里的位置 i，不是 str2 里的位置 j",
+    "z 往后变是 a：直接相减得到负数，要加 % 26"
+   ],
+   "gen": "def gen(rng):\n    letters = 'abcyz'\n    str1 = ''.join(rng.choice(letters) for _ in range(rng.randint(1, 10)))\n    if rng.random() < 0.7:\n        picks = [c for c in str1 if rng.random() < 0.5] or [str1[0]]\n        str2 = ''.join(chr((ord(c) - 97 + rng.choice([0, 0, 1, 2])) % 26 + 97) for c in picks)\n    else:\n        str2 = ''.join(rng.choice(letters) for _ in range(rng.randint(1, 4)))\n    return {'str1': str1, 'str2': str2}"
+  },
+  "v6": {
+   "name": "双指针判断子序列",
+   "one": "先看 str2 是不是 str1 的子序列，是就交出长度差，不是交出 -1",
+   "idea": "只许删字母、不许改，所以 str1 删掉一些字母后要正好等于 str2，就说明 str2 是 str1 的子序列（按顺序跳着挑）。用点名单的办法：从左扫 str1，当前字母等于名单上的目标就名单走一位。名单走完了，要删的个数就是两串长度的差，否则做不到。例子 str1 = \"abcde\"、str2 = \"ace\"：a、c、e 依次对上，删 5 - 3 = 2 个。",
+   "same": true,
+   "why_best": "暴力要试每种删法，有 2^n 种。这里只要判断 str2 是不是 str1 的子序列：str1 每个字母只看一次，是 O(n)，只多一个数 j，空间 O(1)。每个字母至少要看一眼，没法更快。这张卡现在的答案已经是这个思路。",
+   "steps": [
+    "j 记名单 str2 已经点到第几个字母",
+    "从左往右看 str1 里的每个字母 ch",
+    "ch 等于目标 str2[j] 就挑它，j 加 1",
+    "扫完后 j 没走到 str2 末尾，说明挑不出，交出 -1",
+    "否则要删的就是 str1 的长度减 str2 的长度"
+   ],
+   "code": "class Solution:\n    def minDeletions(self, str1: str, str2: str) -> int:\n        j = 0\n        for ch in str1:\n            if j < len(str2) and ch == str2[j]:\n                j += 1\n        if j < len(str2):\n            return -1\n        return len(str1) - len(str2)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minDeletions：交出最少删几个字母，做不到交出 -1",
+    "3": "j 是名单 str2 里现在要找的位置，从 0 开始",
+    "4": "从左往右一个个看 str1 的字母",
+    "5": "名单没点完，并且 ch 正好是目标",
+    "6": "目标找到了，名单往下走一位",
+    "7": "名单没点完，说明 str2 不是 str1 的子序列",
+    "8": "做不到，交出 -1",
+    "9": "留下 str2 那么多个字母，其余都要删，个数就是长度差"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 str1 的长度",
+   "why": "str1 每个字母只看一次；只用 j 一个数字，不额外开空间",
+   "traps": [
+    "str2 比 str1 长时一定做不到，j 走不到末尾会自动交出 -1",
+    "字母相同的不能随便删：要先确认 str2 是子序列，再算长度差",
+    "j 走到末尾后不能再取 str2[j]，要先判断 j < len(str2)"
+   ],
+   "gen": "def gen(rng):\n    letters = 'abcyz'\n    str1 = ''.join(rng.choice(letters) for _ in range(rng.randint(1, 10)))\n    if rng.random() < 0.7:\n        picks = [c for c in str1 if rng.random() < 0.5] or [str1[0]]\n        str2 = ''.join(chr((ord(c) - 97 + rng.choice([0, 0, 0, 1])) % 26 + 97) for c in picks)\n    else:\n        str2 = ''.join(rng.choice(letters) for _ in range(rng.randint(1, 4)))\n    return {'str1': str1, 'str2': str2}"
   }
  }
 }

@@ -142,6 +142,162 @@
     "补的个数是 size - longest_even，不是 size - 1"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 14)\n    mode = rng.random()\n    if mode < 0.5:\n        s = ''.join(rng.choice('ab') for _ in range(n))\n    elif mode < 0.8:\n        half = ''.join(rng.choice('abc') for _ in range(n // 2 + 1))\n        s = half + half[::-1][rng.randint(0, 1):]\n    else:\n        s = ''.join(rng.choice('abc') for _ in range(n))\n    return {'s': s}"
+  },
+  "v5": {
+   "name": "写两遍加中心扩展",
+   "one": "转一圈等于把 word 写两遍，在里面找长度不超过 n 的最长回文",
+   "idea": "转一转再补，最少补 n 减「转完后开头最长的回文有几个字母」个。把 word 写两遍，转任意一格得到的字符串，就是这个两遍字符串里连着的 n 个字母。所以只要在两遍字符串里，找「长度不超过 n 的最长回文」。找法是中心扩展：每个位置当中心，往左右各走一步，一样就继续走，不一样就停。例子 \"abcab\"：两遍里有 \"aba\"（3 个），补 5 - 3 = 2 个。",
+   "same": true,
+   "why_best": "网站上的答案每转一格，都要拼出新字符串再用 KMP 扫一遍，是 O(n²)。这里写两遍后用中心扩展，也是 O(n²)，量级一样但更好懂。还有更快的 Manacher 算法（O(n)），面试一般不要求。",
+   "steps": [
+    "把 word 写两遍得到 `doubled`，转任意一格都是它里面连着的 n 个字母",
+    "用 `longest` 记最长回文的长度，一开始是 1（单个字母一定是回文）",
+    "每个位置当一次「单个字母的中心」和一次「两个字母的中心」",
+    "从中心往左右各走一步，两边一样、长度又不超过 n，就继续走并更新 `longest`",
+    "最后交出 `n - longest`"
+   ],
+   "code": "class Solution:\n    def shortestPalindromeAfterRotate(self, word: str) -> int:\n        n = len(word)\n        doubled = word + word\n        longest = 1\n        for center in range(len(doubled)):\n            for left, right in ((center, center), (center, center + 1)):\n                while left >= 0 and right < len(doubled) and doubled[left] == doubled[right] and right - left + 1 <= n:\n                    longest = max(longest, right - left + 1)\n                    left -= 1\n                    right += 1\n        return n - longest",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：word 是小写字母串，交出转完以后最少要在前面补几个字母",
+    "3": "n 是 word 的长度",
+    "4": "写两遍：转任意一格，得到的就是 doubled 里连着的 n 个字母",
+    "5": "目前找到的最长回文长度；单个字母一定是回文",
+    "6": "每个位置都当一次中心",
+    "7": "两种中心：一个字母（奇数长度）和两个字母（偶数长度）；左右指针各从这里出发",
+    "8": "没走出边界、两边字母一样、长度不超过 n，就还是回文，可以继续扩",
+    "9": "这一段是回文，长度是 right - left + 1，更长就记下来",
+    "10": "左边再往左走一步",
+    "11": "右边再往右走一步",
+    "12": "回文开头有 longest 个，其余 n - longest 个就是要补的"
+   },
+   "t": "O(n^2)",
+   "s": "O(n)",
+   "def": "n 是 word 的长度",
+   "why": "两遍字符串有 2n 个中心，每个中心最多往外扩 n 格，一共 n 的平方量级；`doubled` 有 2n 个字母",
+   "traps": [
+    "长度要限制在 n 以内，不然会把绕了一圈以上的回文也算进去",
+    "中心要分单个字母和两个字母两种，不然 \"abba\" 这种偶数长度的会漏掉",
+    "不能漏掉 `longest = 1` 的起点，单个字母也是回文，答案最多是 n - 1"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    letters = rng.choice(['ab', 'abc', 'abcd', 'a'])\n    return {'word': ''.join(rng.choice(letters) for _ in range(n))}"
+  },
+  "v4": {
+   "name": "KMP 找最长回文开头",
+   "one": "s、'#'、倒过来的 s 接起来算 KMP，最后一格就是最长回文开头",
+   "idea": "删掉尾巴后剩下的，就是 s 开头的一段回文，要最长的。s 开头那一段是回文，等于它倒过来还是它自己，也就是「s 开头」和「倒过来的 s 的结尾」一样。所以把 s、分隔符 '#'、倒过来的 s 接成一串，用 KMP（一种字符串匹配算法）算每个位置「开头和结尾一样的最长一段」，最后一格就是答案长度。例子 \"aacecaaa\"：最后一格是 7，留下 \"aacecaa\"。",
+   "same": true,
+   "why_best": "暴力做法从长到短一个一个检查是不是回文，是 O(n²)。KMP 只扫一遍长 2n + 1 的字符串，是 O(n)，每个字母至少要看一次，没法更快。这张卡现在的答案已经是这个做法。",
+   "steps": [
+    "把 s、'#'、倒过来的 s 接成 `combined`，'#' 防止配对时超过 s 的长度",
+    "`fail[i]` 记前 i + 1 个字符里，开头和结尾一样的最长一段长度",
+    "从左往右算：先拿上一格的长度，新字符对不上就沿着 `fail` 往回退",
+    "对上了长度加 1，写进 `fail[i]`",
+    "`fail` 最后一格就是最长回文开头的长度，交出 s 的前这么多个字母"
+   ],
+   "code": "class Solution:\n    def trimToPalindrome(self, s: str) -> str:\n        combined = s + '#' + s[::-1]\n        fail = [0] * len(combined)\n        for i in range(1, len(combined)):\n            length = fail[i - 1]\n            while length > 0 and combined[i] != combined[length]:\n                length = fail[length - 1]\n            if combined[i] == combined[length]:\n                length += 1\n            fail[i] = length\n        return s[:fail[-1]]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：s 只能从最后面删字母，交出剩下最长的回文",
+    "3": "接成一串：s、分隔符 '#'、倒过来的 s（s[::-1] 是倒过来）；'#' 防止配对越过 s",
+    "4": "fail[i]：前 i + 1 个字符里，开头和结尾一样的最长一段（不算整串）有多长，先全是 0",
+    "5": "从第 1 个字符起一个一个算（第 0 个的答案一定是 0）",
+    "6": "length：先假设能接着上一格已经配上的那一段",
+    "7": "新字符和下一个要配的字符对不上，就退到更短的、仍然配得上的那一段",
+    "8": "退一步：换成 fail[length - 1]，不是 length 减 1",
+    "9": "退完以后新字符对上了",
+    "10": "配上的那一段长度多 1",
+    "11": "把这一格的结果记下来",
+    "12": "fail[-1] 是 s 开头最长回文的长度；s[:这个数] 是 s 的前这么多个字母（切片）"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 s 的长度",
+   "why": "combined 长 2n + 1，指针往回退的总次数不会超过往前走的次数；`combined` 和 `fail` 都是 2n + 1 格",
+   "traps": [
+    "要加分隔符 '#'，不然配对会越过 s 的结尾，长度算大",
+    "往回退是 `fail[length - 1]`，不是 `length - 1`",
+    "交出的是 s 的前 `fail[-1]` 个字母，不是 `fail[-1]` 这个数字"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    letters = rng.choice(['ab', 'abc', 'abcd', 'a', 'xyz'])\n    return {'s': ''.join(rng.choice(letters) for _ in range(n))}"
+  },
+  "v6": {
+   "name": "双指针数不一样的",
+   "one": "头尾各放一个指针往中间走，每遇到一对不一样的，就要改一个",
+   "idea": "回文就是第一个和最后一个一样、第二个和倒数第二个一样……所以头尾各放一个指针往中间走，每走到一对字母不一样，就要改掉其中一个，次数加 1；一样就什么都不用做。两个指针碰到一起就停。例子 \"abcd\"：a 和 d 不一样，b 和 c 不一样，共 2 次，改成 \"abba\" 就是回文。",
+   "same": false,
+   "why_best": "网站上这张卡的答案要拼出倒过来的字符串，还开了一个 n 格的列表，时间 O(n)、空间 O(n)。这里只用两个指针和一个计数，时间还是 O(n)，空间降到 O(1)，不能再快了（每个字母至少要看一次）。",
+   "steps": [
+    "`left` 指向开头，`right` 指向最后一个字母，`changes` 记改了几次",
+    "只要 `left` 还在 `right` 左边，就比较这两个字母",
+    "不一样就把 `changes` 加 1（改其中一个就能一样）",
+    "两个指针各往中间走一步，继续比较",
+    "碰到一起就停，交出 `changes`"
+   ],
+   "code": "class Solution:\n    def minChanges(self, s: str) -> int:\n        changes = 0\n        left, right = 0, len(s) - 1\n        while left < right:\n            if s[left] != s[right]:\n                changes += 1\n            left += 1\n            right -= 1\n        return changes",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minChanges：s 是字符串，交出最少改几个字母才能变成回文",
+    "3": "已经要改的次数",
+    "4": "left 指开头，right 指最后一个字母（一次给两个变量赋值）",
+    "5": "两个指针还没碰到，就还有一对没比较",
+    "6": "这一对字母不一样",
+    "7": "把其中一个改成另一个就一样了，次数加 1",
+    "8": "左指针往右走一步",
+    "9": "右指针往左走一步",
+    "10": "所有对都比完，次数就是答案"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 s 的长度",
+   "why": "两个指针合起来最多走 n 步，每步只比较一下；只用了几个变量",
+   "traps": [
+    "一对不一样只改一个就行，计数加 1，不是加 2",
+    "循环条件是 `left < right`，中间那个字母（奇数长度时）自己和自己一样，不用比",
+    "不要把整个字符串比较的次数除以 2 再忘了两边各数一次"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    letters = rng.choice(['ab', 'abc', 'abcd', 'a'])\n    return {'s': ''.join(rng.choice(letters) for _ in range(n))}"
+  },
+  "v7": {
+   "name": "最长回文子序列",
+   "one": "最少插 n 减「最长回文子序列」个，用 s 和它倒过来的公共子序列算",
+   "idea": "插字母能变成回文的最少个数，等于 n 减「s 里最长的回文子序列」。回文子序列就是从 s 里挑出一些字母（不用连着、顺序不变），正着倒着读一样。这些字母原样留下，其余的每个字母各插一个对应的就行。最长回文子序列等于 s 和倒过来的 s 的最长公共子序列（动态规划：把小问题的答案记下来）。例子 \"abca\"：最长回文子序列是 \"aba\"，要插 4 - 3 = 1 个。",
+   "same": true,
+   "why_best": "暴力做法试每一种插法，是指数级的。动态规划的状态有 n × n 个，每个 O(1)，是 O(n²)；只留上一行就是 O(n) 空间。k 很小时还有 O(n * k) 的做法，面试一般不要求。这张卡现在的答案也是 O(n²)、O(n)，已经是最优。",
+   "steps": [
+    "把 s 倒过来得到 `reversed_s`，最长回文子序列就是它们的最长公共子序列",
+    "`previous[j]` 记上一行的结果，一行有 n + 1 格，开头全是 0",
+    "对 s 的每个字母，新开一行 `current`，再对 `reversed_s` 的每个字母往右填",
+    "两个字母一样，就是左上角的值加 1；不一样，就取上面和左边里大的",
+    "最后一格是最长回文子序列长度，判断 n 减它是不是不超过 k"
+   ],
+   "code": "class Solution:\n    def canMakePalindrome(self, s: str, k: int) -> bool:\n        n = len(s)\n        reversed_s = s[::-1]\n        previous = [0] * (n + 1)\n        for i in range(1, n + 1):\n            current = [0] * (n + 1)\n            for j in range(1, n + 1):\n                if s[i - 1] == reversed_s[j - 1]:\n                    current[j] = previous[j - 1] + 1\n                else:\n                    current[j] = max(previous[j], current[j - 1])\n            previous = current\n        return n - previous[n] <= k",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：s 是字符串，k 是最多能插几个字母，交出 True 或 False",
+    "3": "n 是 s 的长度",
+    "4": "把 s 倒过来（s[::-1] 是倒过来的切片）",
+    "5": "上一行的结果：previous[j] 是 s 的前若干个字母和 reversed_s 前 j 个字母的最长公共子序列；先全是 0",
+    "6": "s 的第 i 个字母，一个一个往后看",
+    "7": "新开一行，第 0 格是 0（reversed_s 一个字母都不用）",
+    "8": "对 reversed_s 的第 j 个字母，从左往右填",
+    "9": "两个字母一样（下标要减 1，因为第 i 个字母在 s[i - 1]）",
+    "10": "一样就接在左上角后面，长度加 1",
+    "11": "两个字母不一样",
+    "12": "不一样就取「上面」和「左边」里更大的",
+    "13": "这一行填完，下一轮把它当成上一行",
+    "14": "previous[n] 是最长回文子序列长度，要插 n 减它个；不超过 k 就是 True"
+   },
+   "t": "O(n^2)",
+   "s": "O(n)",
+   "def": "n 是 s 的长度",
+   "why": "两层循环各 n 次，每格 O(1)；只留上一行和当前行，各 n + 1 格",
+   "traps": [
+    "下标要减 1：第 i 个字母是 `s[i - 1]`，`previous` 和 `current` 比字符串多一格",
+    "一样时要用左上角 `previous[j - 1]` 加 1，不是上面或左边",
+    "要插的个数是 `n - 最长回文子序列`，不是 `n - 最长回文子串`（子序列可以不连着）"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    letters = rng.choice(['ab', 'abc', 'abcd', 'a'])\n    s = ''.join(rng.choice(letters) for _ in range(n))\n    return {'s': s, 'k': rng.randint(0, n)}"
   }
  }
 }

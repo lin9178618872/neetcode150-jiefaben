@@ -95,6 +95,270 @@
     "题目要的是挂的位置在最上面 d 层以内，比较时往下比多深都可以"
    ],
    "gen": "def rand_tree(rng, n, lo, hi, mode=0):\n    if n == 0:\n        return None\n    if mode == 1:\n        left = (n - 1) // 2 + rng.choice([0, 0, 0, 1, -1])\n    elif mode == 2 and rng.random() < 0.7:\n        left = rng.choice([0, n - 1])\n    else:\n        left = rng.randint(0, n - 1)\n    left = max(0, min(n - 1, left))\n    return [rng.randint(lo, hi), rand_tree(rng, left, lo, hi, mode), rand_tree(rng, n - 1 - left, lo, hi, mode)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef copy_tree(t):\n    if t is None:\n        return None\n    return [t[0], copy_tree(t[1]), copy_tree(t[2])]\n\ndef nodes_of(t, acc=None):\n    if acc is None:\n        acc = []\n    if t is None:\n        return acc\n    acc.append(t)\n    nodes_of(t[1], acc)\n    nodes_of(t[2], acc)\n    return acc\n\ndef grow(t, rng, lo, hi):\n    spots = [x for x in nodes_of(t) if x[1] is None or x[2] is None]\n    if not spots:\n        return t\n    x = rng.choice(spots)\n    side = 1 if x[1] is None else 2\n    if x[1] is None and x[2] is None:\n        side = rng.choice([1, 2])\n    x[side] = [rng.randint(lo, hi), None, None]\n    return t\n\ndef shrink(t, rng):\n    spots = [x for x in nodes_of(t) if (x[1] is not None and x[1][1] is None and x[1][2] is None) or (x[2] is not None and x[2][1] is None and x[2][2] is None)]\n    if not spots:\n        return t\n    x = rng.choice(spots)\n    sides = [s for s in (1, 2) if x[s] is not None and x[s][1] is None and x[s][2] is None]\n    x[rng.choice(sides)] = None\n    return t\n\ndef gen(rng):\n    root = rand_tree(rng, rng.randint(1, 12), 1, 2, rng.choice([0, 1, 2]))\n    if rng.random() < 0.6:\n        sub = copy_tree(rng.choice(nodes_of(root)))\n        if rng.random() < 0.25:\n            rng.choice(nodes_of(sub))[0] = rng.randint(1, 2)\n    else:\n        sub = rand_tree(rng, rng.randint(1, 4), 1, 2, rng.choice([0, 1, 2]))\n    return {'root': to_level(root), 'subRoot': to_level(sub), 'd': rng.randint(1, 4)}"
+  },
+  "v2": {
+   "name": "每个节点试着盖一遍",
+   "one": "大树里每个节点都当一次起点，看小树能不能整个盖上去",
+   "idea": "像拿一块镂空模板往大树上盖：小树是模板，大树的每个节点都试一次当起点。从一个起点开始同时往下走：模板走到空的地方，不管大树有没有，都算盖上了；模板有节点而大树没有，或者数不一样，就没盖上。例子 root = [3,4,5,1,2]、subRoot = [4,1]：3 当起点，3 不等于 4，不行；4 当起点，数一样；模板的左 1 对大树的左 1 一样，模板右边是空，大树有什么都不管，盖上了，所以是 True。",
+   "same": true,
+   "why_best": "每个节点都要当一次起点，每次最多比小树那么多节点，是 O(n * m)，n、m 是大树和小树的节点数，面试里这就是标准写法。更快的做法要用很复杂的树匹配技巧，面试一般不要求。这张卡现在的答案已经是这个做法。",
+   "steps": [
+    "小树是空的，一定盖得上，交出 True；大树是空的，盖不上，交出 False",
+    "先试大树的根当起点：用 covers 看小树能不能盖上",
+    "盖不上，就去大树的左边、右边继续找起点",
+    "covers 里：小树走到空，盖上了；大树走到空或数不一样，盖不上",
+    "盖上这个节点后，左边和右边都要盖得上"
+   ],
+   "code": "class Solution:\n    def isSubStructure(self, root: Optional[TreeNode], subRoot: Optional[TreeNode]) -> bool:\n        if not subRoot:\n            return True\n        if not root:\n            return False\n        return self.covers(root, subRoot) or self.isSubStructure(root.left, subRoot) or self.isSubStructure(root.right, subRoot)\n\n    def covers(self, big, small):\n        if not small:\n            return True\n        if not big or big.val != small.val:\n            return False\n        return self.covers(big.left, small.left) and self.covers(big.right, small.right)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "root 是大树，subRoot 是小树，问小树能不能盖在大树的某一块上",
+    "3": "小树走到空了，什么都不用盖",
+    "4": "空的小树当然盖得上",
+    "5": "上一行说明小树还有节点，但大树已经没有了",
+    "6": "大树里没有地方可找了，盖不上",
+    "7": "当前节点当起点盖得上就行；不行再去左边、右边找起点，任何一处成功都算",
+    "9": "从 big 和 small 这一对节点开始往下比：small 能盖在 big 上吗",
+    "10": "小树这里是空，不管大树有什么",
+    "11": "小树这一块盖上了",
+    "12": "小树有节点，大树没有，或者数不一样",
+    "13": "这一块盖不上",
+    "14": "左边、右边都要盖得上才行"
+   },
+   "t": "O(n * m)",
+   "s": "O(h)",
+   "def": "n 是 root 的节点数，m 是 subRoot 的节点数，h 是 root 的高度",
+   "why": "大树每个节点都当一次起点，每次最多比小树的 m 个节点；递归最深是大树的高度",
+   "traps": [
+    "小树走到空要交出 True（不管大树有什么），大树走到空而小树还有才是 False，别写反",
+    "先判小树是不是空，再判大树，顺序反了会把「小树空」误判成 False",
+    "大树每个节点都要当一次起点，只比树根会漏掉在中间的情况"
+   ],
+   "gen": "def rand_tree(rng, n, lo, hi, chain=0.0):\n    if n == 0:\n        return None\n    if rng.random() < chain:\n        left = rng.choice([0, n - 1])\n    else:\n        left = rng.randint(0, n - 1)\n    return [rng.randint(lo, hi), rand_tree(rng, left, lo, hi, chain), rand_tree(rng, n - 1 - left, lo, hi, chain)]\n\ndef to_level(t):\n    out, queue, i = [], [t], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef copy_tree(t):\n    if t is None:\n        return None\n    return [t[0], copy_tree(t[1]), copy_tree(t[2])]\n\ndef nodes_of(t, acc=None):\n    if acc is None:\n        acc = []\n    if t is None:\n        return acc\n    acc.append(t)\n    nodes_of(t[1], acc)\n    nodes_of(t[2], acc)\n    return acc\n\ndef mirror(t):\n    if t is None:\n        return None\n    return [t[0], mirror(t[2]), mirror(t[1])]\n\ndef flip_some(t, rng):\n    if t is None:\n        return None\n    a, b = flip_some(t[1], rng), flip_some(t[2], rng)\n    if rng.random() < 0.5:\n        a, b = b, a\n    return [t[0], a, b]\n\ndef mutate(t, rng, lo, hi):\n    t = copy_tree(t)\n    if t is None:\n        return [rng.randint(lo, hi), None, None]\n    nodes = nodes_of(t)\n    r = rng.random()\n    if r < 0.4:\n        rng.choice(nodes)[0] = rng.randint(lo, hi)\n    elif r < 0.7:\n        spots = [x for x in nodes if x[1] is None or x[2] is None]\n        x = rng.choice(spots)\n        side = 1 if x[1] is None else 2\n        x[side] = [rng.randint(lo, hi), None, None]\n    else:\n        spots = [x for x in nodes if (x[1] is not None and x[1][1] is None and x[1][2] is None) or (x[2] is not None and x[2][1] is None and x[2][2] is None)]\n        if spots:\n            x = rng.choice(spots)\n            sides = [s for s in (1, 2) if x[s] is not None and x[s][1] is None and x[s][2] is None]\n            x[rng.choice(sides)] = None\n    return t\n\ndef pick_subtree(t, rng):\n    return copy_tree(rng.choice(nodes_of(t)))\n\ndef prune(t, rng, p):\n    if t is None:\n        return None\n    a = None if rng.random() < p else prune(t[1], rng, p)\n    b = None if rng.random() < p else prune(t[2], rng, p)\n    return [t[0], a, b]\n\ndef relabel(t, rng, lo, hi):\n    t = copy_tree(t)\n    for x in nodes_of(t):\n        x[0] = rng.randint(lo, hi)\n    return t\n\ndef distinct(t, rng):\n    t = copy_tree(t)\n    ns = nodes_of(t)\n    vals = rng.sample(range(1, 60), len(ns))\n    for x, v in zip(ns, vals):\n        x[0] = v\n    return t\n\ndef gen(rng):\n    root = rand_tree(rng, rng.randint(1, 12), 1, 3, 0.3)\n    r = rng.random()\n    if r < 0.2:\n        sub = rand_tree(rng, rng.randint(1, 4), 1, 3)\n    else:\n        sub = prune(pick_subtree(root, rng), rng, 0.3)\n        if rng.random() < 0.25:\n            sub = mutate(sub, rng, 1, 3)\n    return {'root': to_level(root), 'subRoot': to_level(sub)}"
+  },
+  "v5": {
+   "name": "给每种子树编号",
+   "one": "给每个子树按「数 + 两个孩子编号（小的在前）」编号，看小树的编号在不在大树里",
+   "idea": "两个子树只要对调孩子能变成一样，就当成同一种。给每种子树发一个编号：先拿到左右孩子的编号，再用「自己的数 + 两个孩子编号（小的写前面，所以对调也一样）」去本子里查，没见过就发新编号，空的算 0。这样「能对调成一样」就等于「编号一样」。先给大树每个节点编号，记下所有编号；再给小树编号，看小树根的编号在不在里面。例子：[3,4,5,1,2] 里的 4 和 [4,2,1] 的根编号一样，因为 1、2 对调也算一样，所以 True。",
+   "same": true,
+   "why_best": "暴力做法是大树每个节点都和小树比一遍「能不能对调成一样」，是 O(n * m)。这里每个节点只编号一次，一遍走完，是 O(n + m)，每个节点至少得看一眼，不可能更快。这张卡现在的答案已经是这个做法。",
+   "steps": [
+    "小树是空的交出 True，大树是空的交出 False",
+    "准备本子 labels：「数 + 两个孩子编号」对应一个编号；还有一个集合记大树里出现过的编号",
+    "写 label(node, found)：先给左右孩子编号，再把（数，小编号，大编号）换成自己的编号",
+    "先给大树编号，记下所有出现的编号",
+    "再给小树编号，看小树根的编号在不在大树的编号里"
+   ],
+   "code": "class Solution:\n    def isSubtreeFlip(self, root: Optional[TreeNode], subRoot: Optional[TreeNode]) -> bool:\n        if not subRoot:\n            return True\n        if not root:\n            return False\n\n        labels = {}\n        rootLabels = set()\n\n        def label(node, found):\n            if not node:\n                return 0\n            leftLabel = label(node.left, found)\n            rightLabel = label(node.right, found)\n            key = (node.val, min(leftLabel, rightLabel), max(leftLabel, rightLabel))\n            if key not in labels:\n                labels[key] = len(labels) + 1\n            found.add(labels[key])\n            return labels[key]\n\n        label(root, rootLabels)\n        return label(subRoot, set()) in rootLabels",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "root 是大树，subRoot 是小树，问对调后能不能是大树的某一支",
+    "3": "小树是空的",
+    "4": "题目说空的小树算是",
+    "5": "小树有节点，大树却是空的",
+    "6": "大树里找不到小树",
+    "8": "本子：键是（数，小孩子编号，大孩子编号），值是编号",
+    "9": "集合：记大树里出现过的所有编号，集合查询很快",
+    "11": "内层函数 label：给 node 这一支编号并交出编号，同时把编号放进 found",
+    "12": "走到空的地方",
+    "13": "空的编号是 0，真正的编号从 1 开始",
+    "14": "先给左边那支编号",
+    "15": "再给右边那支编号",
+    "16": "两个孩子编号小的写前面，这样左右对调后得到同一个键",
+    "17": "这种子树没见过",
+    "18": "发一个新编号：现在本子里有几个，就发下一个数",
+    "19": "把这一支的编号放进 found",
+    "20": "交出这一支的编号，给上一层用",
+    "22": "给大树的每个节点编号，编号都记进 rootLabels",
+    "23": "给小树编号（用同一个本子），它的编号在大树里出现过就是 True"
+   },
+   "t": "O(n + m)",
+   "s": "O(n + m)",
+   "def": "n 是 root 的节点数，m 是 subRoot 的节点数",
+   "why": "大小两棵树每个节点各编号一次，查本子和集合都是一下；本子最多存 n + m 种子树，栈最深不超过 n + m",
+   "traps": [
+    "空节点编号是 0，新编号从 1 开始，不然会和空混在一起",
+    "两个孩子的编号要用 min、max 排好序，否则对调后认不出是同一种",
+    "两棵树要共用同一个 labels 本子，否则两边的编号对不上"
+   ],
+   "gen": "def rand_tree(rng, n, lo, hi, chain=0.0):\n    if n == 0:\n        return None\n    if rng.random() < chain:\n        left = rng.choice([0, n - 1])\n    else:\n        left = rng.randint(0, n - 1)\n    return [rng.randint(lo, hi), rand_tree(rng, left, lo, hi, chain), rand_tree(rng, n - 1 - left, lo, hi, chain)]\n\ndef to_level(t):\n    out, queue, i = [], [t], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef copy_tree(t):\n    if t is None:\n        return None\n    return [t[0], copy_tree(t[1]), copy_tree(t[2])]\n\ndef nodes_of(t, acc=None):\n    if acc is None:\n        acc = []\n    if t is None:\n        return acc\n    acc.append(t)\n    nodes_of(t[1], acc)\n    nodes_of(t[2], acc)\n    return acc\n\ndef mirror(t):\n    if t is None:\n        return None\n    return [t[0], mirror(t[2]), mirror(t[1])]\n\ndef flip_some(t, rng):\n    if t is None:\n        return None\n    a, b = flip_some(t[1], rng), flip_some(t[2], rng)\n    if rng.random() < 0.5:\n        a, b = b, a\n    return [t[0], a, b]\n\ndef mutate(t, rng, lo, hi):\n    t = copy_tree(t)\n    if t is None:\n        return [rng.randint(lo, hi), None, None]\n    nodes = nodes_of(t)\n    r = rng.random()\n    if r < 0.4:\n        rng.choice(nodes)[0] = rng.randint(lo, hi)\n    elif r < 0.7:\n        spots = [x for x in nodes if x[1] is None or x[2] is None]\n        x = rng.choice(spots)\n        side = 1 if x[1] is None else 2\n        x[side] = [rng.randint(lo, hi), None, None]\n    else:\n        spots = [x for x in nodes if (x[1] is not None and x[1][1] is None and x[1][2] is None) or (x[2] is not None and x[2][1] is None and x[2][2] is None)]\n        if spots:\n            x = rng.choice(spots)\n            sides = [s for s in (1, 2) if x[s] is not None and x[s][1] is None and x[s][2] is None]\n            x[rng.choice(sides)] = None\n    return t\n\ndef pick_subtree(t, rng):\n    return copy_tree(rng.choice(nodes_of(t)))\n\ndef prune(t, rng, p):\n    if t is None:\n        return None\n    a = None if rng.random() < p else prune(t[1], rng, p)\n    b = None if rng.random() < p else prune(t[2], rng, p)\n    return [t[0], a, b]\n\ndef relabel(t, rng, lo, hi):\n    t = copy_tree(t)\n    for x in nodes_of(t):\n        x[0] = rng.randint(lo, hi)\n    return t\n\ndef distinct(t, rng):\n    t = copy_tree(t)\n    ns = nodes_of(t)\n    vals = rng.sample(range(1, 60), len(ns))\n    for x, v in zip(ns, vals):\n        x[0] = v\n    return t\n\ndef gen(rng):\n    root = rand_tree(rng, rng.randint(1, 12), 1, 3, 0.3)\n    r = rng.random()\n    if r < 0.05:\n        sub = None\n    else:\n        sub = flip_some(pick_subtree(root, rng), rng)\n        if rng.random() < 0.3:\n            sub = mutate(sub, rng, 1, 3)\n    return {'root': to_level(root), 'subRoot': to_level(sub)}"
+  },
+  "v0": {
+   "name": "只比形状的逐个试",
+   "one": "大树每个节点都当一次起点，只比哪里有节点、哪里是空，不比数字",
+   "idea": "和「另一棵树的子树」一样，大树每个节点都试着当一次起点，只是比较时不看数字，只看形状：两边都空就一样；只有一边空就不一样；都有就继续比左边和右边。例子 root = [1,2,3,4]、subRoot = [9,9]（小树根下面只有一个左孩子）：大树的 1 有两个孩子，和小树不一样；2 下面只有一个左孩子 4，4 下面没有孩子，形状和小树一样，所以是 True。",
+   "same": true,
+   "why_best": "每个节点都要当一次起点，每次最多比小树那么多节点，是 O(n * m)，n、m 是大树和小树的节点数，这是面试里常写的版本。把形状写成字符串再用 KMP 可以做到 O(n + m)，但代码要多不少，面试一般先写这个。这张卡现在的答案已经是这个做法。",
+   "steps": [
+    "小树是空的交出 True，大树是空的交出 False",
+    "试大树的根当起点：用 isSameShape 比形状",
+    "不一样，就去大树的左边、右边继续找起点",
+    "isSameShape 里：两边都空是一样，只有一边空不一样",
+    "两边都有节点，就看左边、右边的形状是不是都一样（不看数）"
+   ],
+   "code": "class Solution:\n    def hasSameShape(self, root: Optional[TreeNode], subRoot: Optional[TreeNode]) -> bool:\n        if not subRoot:\n            return True\n        if not root:\n            return False\n        return self.isSameShape(root, subRoot) or self.hasSameShape(root.left, subRoot) or self.hasSameShape(root.right, subRoot)\n\n    def isSameShape(self, p, q):\n        if not p and not q:\n            return True\n        if not p or not q:\n            return False\n        return self.isSameShape(p.left, q.left) and self.isSameShape(p.right, q.right)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "root 是大树，subRoot 是小树，问大树里有没有一支形状和小树一样",
+    "3": "小树是空的",
+    "4": "空形状到处都有",
+    "5": "小树有节点，大树却走到头了",
+    "6": "没地方可找了",
+    "7": "当前节点当起点形状一样就行；不行再去左边、右边找起点",
+    "9": "比 p、q 两棵树的形状一不一样，不看数",
+    "10": "两边都走到头了",
+    "11": "都是空，形状一样",
+    "12": "上一行排除了两边都空，这里就是只有一边是空",
+    "13": "一边有节点一边没有，形状不一样",
+    "14": "左边、右边形状都一样才算一样"
+   },
+   "t": "O(n * m)",
+   "s": "O(h)",
+   "def": "n 是 root 的节点数，m 是 subRoot 的节点数，h 是 root 的高度",
+   "why": "大树每个节点都当一次起点，每次最多比小树的 m 个节点；递归最深是大树的高度",
+   "traps": [
+    "两边都空要交出 True，只有一边空要交出 False，顺序别反",
+    "这题只比形状，如果写了 p.val != q.val 的判断就退回成原题了",
+    "大树每个节点都要当一次起点，只比树根会漏掉在中间的情况"
+   ],
+   "gen": "def rand_tree(rng, n, lo, hi, chain=0.0):\n    if n == 0:\n        return None\n    if rng.random() < chain:\n        left = rng.choice([0, n - 1])\n    else:\n        left = rng.randint(0, n - 1)\n    return [rng.randint(lo, hi), rand_tree(rng, left, lo, hi, chain), rand_tree(rng, n - 1 - left, lo, hi, chain)]\n\ndef to_level(t):\n    out, queue, i = [], [t], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef copy_tree(t):\n    if t is None:\n        return None\n    return [t[0], copy_tree(t[1]), copy_tree(t[2])]\n\ndef nodes_of(t, acc=None):\n    if acc is None:\n        acc = []\n    if t is None:\n        return acc\n    acc.append(t)\n    nodes_of(t[1], acc)\n    nodes_of(t[2], acc)\n    return acc\n\ndef mirror(t):\n    if t is None:\n        return None\n    return [t[0], mirror(t[2]), mirror(t[1])]\n\ndef flip_some(t, rng):\n    if t is None:\n        return None\n    a, b = flip_some(t[1], rng), flip_some(t[2], rng)\n    if rng.random() < 0.5:\n        a, b = b, a\n    return [t[0], a, b]\n\ndef mutate(t, rng, lo, hi):\n    t = copy_tree(t)\n    if t is None:\n        return [rng.randint(lo, hi), None, None]\n    nodes = nodes_of(t)\n    r = rng.random()\n    if r < 0.4:\n        rng.choice(nodes)[0] = rng.randint(lo, hi)\n    elif r < 0.7:\n        spots = [x for x in nodes if x[1] is None or x[2] is None]\n        x = rng.choice(spots)\n        side = 1 if x[1] is None else 2\n        x[side] = [rng.randint(lo, hi), None, None]\n    else:\n        spots = [x for x in nodes if (x[1] is not None and x[1][1] is None and x[1][2] is None) or (x[2] is not None and x[2][1] is None and x[2][2] is None)]\n        if spots:\n            x = rng.choice(spots)\n            sides = [s for s in (1, 2) if x[s] is not None and x[s][1] is None and x[s][2] is None]\n            x[rng.choice(sides)] = None\n    return t\n\ndef pick_subtree(t, rng):\n    return copy_tree(rng.choice(nodes_of(t)))\n\ndef prune(t, rng, p):\n    if t is None:\n        return None\n    a = None if rng.random() < p else prune(t[1], rng, p)\n    b = None if rng.random() < p else prune(t[2], rng, p)\n    return [t[0], a, b]\n\ndef relabel(t, rng, lo, hi):\n    t = copy_tree(t)\n    for x in nodes_of(t):\n        x[0] = rng.randint(lo, hi)\n    return t\n\ndef distinct(t, rng):\n    t = copy_tree(t)\n    ns = nodes_of(t)\n    vals = rng.sample(range(1, 60), len(ns))\n    for x, v in zip(ns, vals):\n        x[0] = v\n    return t\n\ndef gen(rng):\n    root = rand_tree(rng, rng.randint(1, 12), 1, 9, 0.3)\n    if rng.random() < 0.7:\n        sub = relabel(pick_subtree(root, rng), rng, 1, 9)\n        if rng.random() < 0.3:\n            sub = mutate(sub, rng, 1, 9)\n    else:\n        sub = rand_tree(rng, rng.randint(1, 4), 1, 9)\n    return {'root': to_level(root), 'subRoot': to_level(sub)}"
+  },
+  "v1": {
+   "name": "每个节点比一遍并计数",
+   "one": "大树每个节点都和小树比一遍，一样就算 1 个，最后把个数加起来",
+   "idea": "还是每个节点都当一次起点，和小树从上到下比：形状和数都一样才算一样。如果一样，这个起点算 1 个，不一样算 0 个，再加上左边那一支里有几个、右边那一支里有几个。例子 root = [1,2,2,3,null,3]、subRoot = [2,3]：两个 2 下面都有一个左孩子 3，每个都和小树一样，所以左右各 1 个，一共 2 个。",
+   "same": true,
+   "why_best": "要数出每一个位置，每个节点都得当一次起点，所以暴力和标准做法是一回事：O(n * m)，n、m 是大树和小树的节点数。更快的做法是给子树编号再统计，是 O(n + m)，但代码更绕，面试一般先写这个。这张卡现在的答案已经是这个做法。",
+   "steps": [
+    "大树是空的，一个都没有，交出 0",
+    "试当前节点当起点：和小树一模一样就算 1 个，不一样算 0 个",
+    "再加上左边那一支里的个数",
+    "再加上右边那一支里的个数，得到总数",
+    "isSameTree 用来比两棵树是不是一模一样（形状和数都要一样）"
+   ],
+   "code": "class Solution:\n    def countSubtree(self, root: Optional[TreeNode], subRoot: Optional[TreeNode]) -> int:\n        if not root:\n            return 0\n        count = 1 if self.isSameTree(root, subRoot) else 0\n        return count + self.countSubtree(root.left, subRoot) + self.countSubtree(root.right, subRoot)\n\n    def isSameTree(self, p, q):\n        if not p and not q:\n            return True\n        if not p or not q or p.val != q.val:\n            return False\n        return self.isSameTree(p.left, q.left) and self.isSameTree(p.right, q.right)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "root 是大树，subRoot 是小树，交出有几个节点的这一支和小树一模一样",
+    "3": "大树走到头了",
+    "4": "这里一个都没有",
+    "5": "当前节点当起点一模一样就是 1 个，否则是 0 个",
+    "6": "加上左边那支里的个数和右边那支里的个数",
+    "8": "比 p、q 两棵树是不是一模一样",
+    "9": "两边都走到头了",
+    "10": "都是空，一样",
+    "11": "只有一边是空，或者两边的数不一样",
+    "12": "两棵树不一样",
+    "13": "左边、右边都一模一样才算一样"
+   },
+   "t": "O(n * m)",
+   "s": "O(h)",
+   "def": "n 是 root 的节点数，m 是 subRoot 的节点数，h 是 root 的高度",
+   "why": "大树每个节点都当一次起点，每次最多比小树的 m 个节点；递归最深是大树的高度",
+   "traps": [
+    "找到一个也不能停，要继续往左右两边找，因为题目要的是个数",
+    "两边都要加上：count 加左边的个数再加右边的个数，只加一边会少数",
+    "isSameTree 里数和形状都要比，只比形状会多数"
+   ],
+   "gen": "def rand_tree(rng, n, lo, hi, chain=0.0):\n    if n == 0:\n        return None\n    if rng.random() < chain:\n        left = rng.choice([0, n - 1])\n    else:\n        left = rng.randint(0, n - 1)\n    return [rng.randint(lo, hi), rand_tree(rng, left, lo, hi, chain), rand_tree(rng, n - 1 - left, lo, hi, chain)]\n\ndef to_level(t):\n    out, queue, i = [], [t], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef copy_tree(t):\n    if t is None:\n        return None\n    return [t[0], copy_tree(t[1]), copy_tree(t[2])]\n\ndef nodes_of(t, acc=None):\n    if acc is None:\n        acc = []\n    if t is None:\n        return acc\n    acc.append(t)\n    nodes_of(t[1], acc)\n    nodes_of(t[2], acc)\n    return acc\n\ndef mirror(t):\n    if t is None:\n        return None\n    return [t[0], mirror(t[2]), mirror(t[1])]\n\ndef flip_some(t, rng):\n    if t is None:\n        return None\n    a, b = flip_some(t[1], rng), flip_some(t[2], rng)\n    if rng.random() < 0.5:\n        a, b = b, a\n    return [t[0], a, b]\n\ndef mutate(t, rng, lo, hi):\n    t = copy_tree(t)\n    if t is None:\n        return [rng.randint(lo, hi), None, None]\n    nodes = nodes_of(t)\n    r = rng.random()\n    if r < 0.4:\n        rng.choice(nodes)[0] = rng.randint(lo, hi)\n    elif r < 0.7:\n        spots = [x for x in nodes if x[1] is None or x[2] is None]\n        x = rng.choice(spots)\n        side = 1 if x[1] is None else 2\n        x[side] = [rng.randint(lo, hi), None, None]\n    else:\n        spots = [x for x in nodes if (x[1] is not None and x[1][1] is None and x[1][2] is None) or (x[2] is not None and x[2][1] is None and x[2][2] is None)]\n        if spots:\n            x = rng.choice(spots)\n            sides = [s for s in (1, 2) if x[s] is not None and x[s][1] is None and x[s][2] is None]\n            x[rng.choice(sides)] = None\n    return t\n\ndef pick_subtree(t, rng):\n    return copy_tree(rng.choice(nodes_of(t)))\n\ndef prune(t, rng, p):\n    if t is None:\n        return None\n    a = None if rng.random() < p else prune(t[1], rng, p)\n    b = None if rng.random() < p else prune(t[2], rng, p)\n    return [t[0], a, b]\n\ndef relabel(t, rng, lo, hi):\n    t = copy_tree(t)\n    for x in nodes_of(t):\n        x[0] = rng.randint(lo, hi)\n    return t\n\ndef distinct(t, rng):\n    t = copy_tree(t)\n    ns = nodes_of(t)\n    vals = rng.sample(range(1, 60), len(ns))\n    for x, v in zip(ns, vals):\n        x[0] = v\n    return t\n\ndef gen(rng):\n    root = rand_tree(rng, rng.randint(1, 12), 1, 2, 0.3)\n    r = rng.random()\n    if r < 0.6:\n        sub = pick_subtree(root, rng)\n    elif r < 0.8:\n        sub = mutate(pick_subtree(root, rng), rng, 1, 2)\n    else:\n        sub = rand_tree(rng, rng.randint(1, 4), 1, 2)\n    return {'root': to_level(root), 'subRoot': to_level(sub)}"
+  },
+  "v6": {
+   "name": "每个节点当起点对链表",
+   "one": "每个节点都当一次起点，往下一步步和链表对，对到链表末尾就算 1 条",
+   "idea": "树里每个节点都可能是路径的起点。从一个起点出发，要求它的数等于链表当前这一节的数：不等，这条路不行；相等而且链表已经到最后一节，找到了 1 条；相等但链表还有，就让链表走下一节，分别往左孩子和右孩子继续找，把两边的条数加起来。最后把所有节点当起点的条数加起来。例子 head = [1,1]、root = [1,1,1]：根 1 往左走到 1 是一条，往右走到 1 又是一条；左右孩子当起点，下面没有节点，是 0；共 2 条。",
+   "same": true,
+   "why_best": "每个节点都要当一次起点往下比，一个起点最多比链表那么多节点，是 O(n * m)，n 是树的节点数，m 是链表的长度，这是面试里常写的版本。还有 O(n + m) 的做法（先算链表的 KMP 失配表，在树上边走边匹配），但对新手太难，面试一般不要求。",
+   "steps": [
+    "树是空的，交出 0",
+    "把当前节点当起点，用 countFrom 数从它出发有几条路",
+    "再加上左边那一支里的条数、右边那一支里的条数",
+    "countFrom 里：节点是空或数和链表这一节不一样，是 0 条",
+    "数一样且链表到最后一节是 1 条，否则让链表走下一节，往左右孩子继续数"
+   ],
+   "code": "class Solution:\n    def countPaths(self, head: Optional[ListNode], root: Optional[TreeNode]) -> int:\n        if not root:\n            return 0\n        return self.countFrom(head, root) + self.countPaths(head, root.left) + self.countPaths(head, root.right)\n\n    def countFrom(self, head, root):\n        if not root or root.val != head.val:\n            return 0\n        if not head.next:\n            return 1\n        return self.countFrom(head.next, root.left) + self.countFrom(head.next, root.right)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "head 是链表，root 是树，交出有几条从上往下的路和链表一样",
+    "3": "树走到头了",
+    "4": "没有节点，没有路",
+    "5": "当前节点当起点的条数，加上左边、右边所有节点当起点的条数",
+    "7": "必须从 root 出发，一步步对着 head 往下走，数有几条路",
+    "8": "没有节点了，或者数和链表这一节不一样",
+    "9": "这条路走不通",
+    "10": "数一样，而且链表已经是最后一节",
+    "11": "整条链表都对上了，找到 1 条，路在这里停下",
+    "12": "链表走下一节，分别往左、右孩子找，两边条数加起来"
+   },
+   "t": "O(n * m)",
+   "s": "O(h)",
+   "def": "n 是树的节点数，m 是链表的长度，h 是树的高度",
+   "why": "每个节点当一次起点，每次最多往下比 m 层；递归最深是树的高度",
+   "traps": [
+    "先比数，数对了再看链表是不是到头，顺序反了会在 root 为空时报错",
+    "起点和走法不同算不同的路，所以左右两边的条数都要加上",
+    "countPaths 要把每个节点都当起点，只从树根开始会漏掉很多路"
+   ],
+   "gen": "def rand_tree(rng, n, lo, hi, chain=0.0):\n    if n == 0:\n        return None\n    if rng.random() < chain:\n        left = rng.choice([0, n - 1])\n    else:\n        left = rng.randint(0, n - 1)\n    return [rng.randint(lo, hi), rand_tree(rng, left, lo, hi, chain), rand_tree(rng, n - 1 - left, lo, hi, chain)]\n\ndef to_level(t):\n    out, queue, i = [], [t], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef copy_tree(t):\n    if t is None:\n        return None\n    return [t[0], copy_tree(t[1]), copy_tree(t[2])]\n\ndef nodes_of(t, acc=None):\n    if acc is None:\n        acc = []\n    if t is None:\n        return acc\n    acc.append(t)\n    nodes_of(t[1], acc)\n    nodes_of(t[2], acc)\n    return acc\n\ndef mirror(t):\n    if t is None:\n        return None\n    return [t[0], mirror(t[2]), mirror(t[1])]\n\ndef flip_some(t, rng):\n    if t is None:\n        return None\n    a, b = flip_some(t[1], rng), flip_some(t[2], rng)\n    if rng.random() < 0.5:\n        a, b = b, a\n    return [t[0], a, b]\n\ndef mutate(t, rng, lo, hi):\n    t = copy_tree(t)\n    if t is None:\n        return [rng.randint(lo, hi), None, None]\n    nodes = nodes_of(t)\n    r = rng.random()\n    if r < 0.4:\n        rng.choice(nodes)[0] = rng.randint(lo, hi)\n    elif r < 0.7:\n        spots = [x for x in nodes if x[1] is None or x[2] is None]\n        x = rng.choice(spots)\n        side = 1 if x[1] is None else 2\n        x[side] = [rng.randint(lo, hi), None, None]\n    else:\n        spots = [x for x in nodes if (x[1] is not None and x[1][1] is None and x[1][2] is None) or (x[2] is not None and x[2][1] is None and x[2][2] is None)]\n        if spots:\n            x = rng.choice(spots)\n            sides = [s for s in (1, 2) if x[s] is not None and x[s][1] is None and x[s][2] is None]\n            x[rng.choice(sides)] = None\n    return t\n\ndef pick_subtree(t, rng):\n    return copy_tree(rng.choice(nodes_of(t)))\n\ndef prune(t, rng, p):\n    if t is None:\n        return None\n    a = None if rng.random() < p else prune(t[1], rng, p)\n    b = None if rng.random() < p else prune(t[2], rng, p)\n    return [t[0], a, b]\n\ndef relabel(t, rng, lo, hi):\n    t = copy_tree(t)\n    for x in nodes_of(t):\n        x[0] = rng.randint(lo, hi)\n    return t\n\ndef distinct(t, rng):\n    t = copy_tree(t)\n    ns = nodes_of(t)\n    vals = rng.sample(range(1, 60), len(ns))\n    for x, v in zip(ns, vals):\n        x[0] = v\n    return t\n\ndef gen(rng):\n    head = [rng.randint(1, 2) for _ in range(rng.randint(1, 4))]\n    root = rand_tree(rng, rng.randint(0, 12), 1, 2, 0.3)\n    return {'head': head, 'root': to_level(root)}"
+  },
+  "v7": {
+   "name": "KMP 找小串",
+   "one": "把两棵树写成先根后左右的记号串，用 KMP 在大串里找小串第一次出现的位置",
+   "idea": "先把树写成一串记号：走到节点写它的数，走到空的地方写「#」，顺序是先根、再左、再右。这样一个子树就对应大串里连着的一段。然后在大串里找小串第一次出现的位置，这是「字符串里找子串」，用 KMP（先算出小串每个位置失败后该退回到哪，大串的指针就永远不用往回走）。找到后，数一数它前面有几个真节点（不是 #），加 1 就是编号。例子 root = [3,4,5,1,2]、subRoot = [4,1,2]：大串从第 2 个记号起对上，前面只有 1 个节点，编号是 2。",
+   "same": false,
+   "why_best": "这张卡现在的答案虽然也用 KMP，但每一层递归都用 + 拼出新列表，复制很多遍，最坏是 O(n²)。这里一路往同一个列表里添加记号，整串只写一遍，再配 KMP，整体是 O(n + m)。每个节点至少得看一眼，不可能更快。",
+   "steps": [
+    "把大树、小树各写成记号串 big、small：节点写数，空的地方写 #",
+    "用 small 算失败表 fail：fail[i] 是 small 前 i + 1 个记号里「头尾相同」最长的长度",
+    "在 big 里往后扫，matched 记已经对上了 small 的几个记号，对不上就按 fail 退回",
+    "matched 等于 small 的长度，就找到了，算出这一段在 big 里的起点",
+    "起点前面的真节点个数加 1 就是编号；扫完没找到交出 0"
+   ],
+   "code": "class Solution:\n    def firstPosition(self, root: Optional[TreeNode], subRoot: Optional[TreeNode]) -> int:\n        big = self.serialize(root)\n        small = self.serialize(subRoot)\n\n        fail = [0] * len(small)\n        matched = 0\n        for i in range(1, len(small)):\n            while matched and small[i] != small[matched]:\n                matched = fail[matched - 1]\n            if small[i] == small[matched]:\n                matched += 1\n            fail[i] = matched\n\n        matched = 0\n        for i in range(len(big)):\n            while matched and big[i] != small[matched]:\n                matched = fail[matched - 1]\n            if big[i] == small[matched]:\n                matched += 1\n            if matched == len(small):\n                start = i - matched + 1\n                return start - big[:start].count(\"#\") + 1\n        return 0\n\n    def serialize(self, root):\n        tokens = []\n\n        def walk(node):\n            if not node:\n                tokens.append(\"#\")\n                return\n            tokens.append(node.val)\n            walk(node.left)\n            walk(node.right)\n\n        walk(root)\n        return tokens",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "root 是大树，subRoot 是小树，交出小树最先对上的节点编号",
+    "3": "把大树写成记号串（列表）",
+    "4": "把小树写成记号串",
+    "6": "失败表：fail[i] 是 small 前 i + 1 个记号里头尾相同的最长长度，先全放 0",
+    "7": "matched 记当前对上了几个记号",
+    "8": "从第 2 个记号起填失败表",
+    "9": "对不上，而且还能退：按失败表退回，直到对上或退到 0",
+    "10": "退到「前 matched 个记号头尾相同」的位置",
+    "11": "这个记号对上了",
+    "12": "对上的长度加 1",
+    "13": "记下这个位置的失败值",
+    "15": "再从 0 开始，这次用 small 去扫 big",
+    "16": "i 是 big 的指针，只往后走，永远不回头",
+    "17": "对不上，而且还能退，就按失败表退回",
+    "18": "退回到还能继续对的位置",
+    "19": "这一个记号对上了",
+    "20": "对上的长度加 1",
+    "21": "整个小串都对上了",
+    "22": "这一段在 big 里的起点下标",
+    "23": "起点前面有 start 个记号，去掉 # 就是真节点个数，加 1 是编号",
+    "24": "扫完都没对上，小树不在大树里",
+    "26": "把树写成记号串：先根、再左、再右，空的写 #",
+    "27": "tokens 装写出来的记号",
+    "29": "内层函数 walk：一路往 tokens 里添加，不拼新列表",
+    "30": "走到空的地方",
+    "31": "空的地方写一个 #，这样不同形状的树不会写成同一串",
+    "32": "空的地方没有孩子，回去",
+    "33": "先写自己的数",
+    "34": "再走左边",
+    "35": "最后走右边",
+    "37": "从树根开始写",
+    "38": "交出写好的记号串"
+   },
+   "t": "O(n + m)",
+   "s": "O(n + m)",
+   "def": "n 是 root 的节点数，m 是 subRoot 的节点数",
+   "why": "两棵树各写一遍记号串；KMP 里 big 的指针只往前走，matched 退回的总次数不超过前进的次数",
+   "traps": [
+    "空的地方也要写 #，不写的话形状不同的树可能写成同一串，会找错",
+    "KMP 里退回要用 fail[matched - 1]，不能直接退到 0",
+    "交出的是节点编号，不是记号串里的下标，要减去前面的 # 再加 1"
+   ],
+   "gen": "def rand_tree(rng, n, lo, hi, chain=0.0):\n    if n == 0:\n        return None\n    if rng.random() < chain:\n        left = rng.choice([0, n - 1])\n    else:\n        left = rng.randint(0, n - 1)\n    return [rng.randint(lo, hi), rand_tree(rng, left, lo, hi, chain), rand_tree(rng, n - 1 - left, lo, hi, chain)]\n\ndef to_level(t):\n    out, queue, i = [], [t], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef copy_tree(t):\n    if t is None:\n        return None\n    return [t[0], copy_tree(t[1]), copy_tree(t[2])]\n\ndef nodes_of(t, acc=None):\n    if acc is None:\n        acc = []\n    if t is None:\n        return acc\n    acc.append(t)\n    nodes_of(t[1], acc)\n    nodes_of(t[2], acc)\n    return acc\n\ndef mirror(t):\n    if t is None:\n        return None\n    return [t[0], mirror(t[2]), mirror(t[1])]\n\ndef flip_some(t, rng):\n    if t is None:\n        return None\n    a, b = flip_some(t[1], rng), flip_some(t[2], rng)\n    if rng.random() < 0.5:\n        a, b = b, a\n    return [t[0], a, b]\n\ndef mutate(t, rng, lo, hi):\n    t = copy_tree(t)\n    if t is None:\n        return [rng.randint(lo, hi), None, None]\n    nodes = nodes_of(t)\n    r = rng.random()\n    if r < 0.4:\n        rng.choice(nodes)[0] = rng.randint(lo, hi)\n    elif r < 0.7:\n        spots = [x for x in nodes if x[1] is None or x[2] is None]\n        x = rng.choice(spots)\n        side = 1 if x[1] is None else 2\n        x[side] = [rng.randint(lo, hi), None, None]\n    else:\n        spots = [x for x in nodes if (x[1] is not None and x[1][1] is None and x[1][2] is None) or (x[2] is not None and x[2][1] is None and x[2][2] is None)]\n        if spots:\n            x = rng.choice(spots)\n            sides = [s for s in (1, 2) if x[s] is not None and x[s][1] is None and x[s][2] is None]\n            x[rng.choice(sides)] = None\n    return t\n\ndef pick_subtree(t, rng):\n    return copy_tree(rng.choice(nodes_of(t)))\n\ndef prune(t, rng, p):\n    if t is None:\n        return None\n    a = None if rng.random() < p else prune(t[1], rng, p)\n    b = None if rng.random() < p else prune(t[2], rng, p)\n    return [t[0], a, b]\n\ndef relabel(t, rng, lo, hi):\n    t = copy_tree(t)\n    for x in nodes_of(t):\n        x[0] = rng.randint(lo, hi)\n    return t\n\ndef distinct(t, rng):\n    t = copy_tree(t)\n    ns = nodes_of(t)\n    vals = rng.sample(range(1, 60), len(ns))\n    for x, v in zip(ns, vals):\n        x[0] = v\n    return t\n\ndef gen(rng):\n    root = rand_tree(rng, rng.randint(1, 12), 1, 3, 0.3)\n    r = rng.random()\n    if r < 0.6:\n        sub = pick_subtree(root, rng)\n    elif r < 0.85:\n        sub = mutate(pick_subtree(root, rng), rng, 1, 3)\n    else:\n        sub = rand_tree(rng, rng.randint(1, 4), 1, 3)\n    return {'root': to_level(root), 'subRoot': to_level(sub)}"
   }
  }
 }

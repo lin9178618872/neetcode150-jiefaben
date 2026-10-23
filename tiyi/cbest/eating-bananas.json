@@ -141,6 +141,225 @@
     "一个速度都赶不上时 left 会走到 biggest + 1，结果正好是 0，不用单独判断"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 5)\n    piles = [rng.randint(1, 15) for _ in range(n)]\n    speed = rng.randint(1, max(piles))\n    total = 0\n    deadlines = []\n    for p in piles:\n        total += (p + speed - 1) // speed\n        deadlines.append(max(1, total + rng.randint(-1, 2)))\n    return {'piles': piles, 'deadlines': deadlines}"
+  },
+  "v2": {
+   "name": "二分速度 + 装箱",
+   "one": "二分速度，每小时像一个箱子，按顺序装堆，装不下就换新箱子",
+   "idea": "把每个小时看成一个箱子，容量是速度 speed 根。按顺序把香蕉堆往箱子里放，放不下这一堆，就换一个新箱子（新的一小时），一堆不能拆开。速度越快，用的箱子越少，所以二分（每次砍掉一半）速度。速度至少是最大的一堆，最多是全部的总和。例子 piles = [3,2,2,4,1]、h = 3：速度 5 时 [3,2]、[2]、[4,1] 要 3 小时；速度 4 时要 4 小时，所以答案是 5。",
+   "same": true,
+   "why_best": "速度一个一个试，最多试到 sum(piles)，每个速度还要扫一遍，太慢。速度越快用时越少，可以二分，只试 log S 个速度，每个速度扫一遍 n 堆，是 O(n log S)。这张卡现在的答案已经是这个做法，是最优。",
+   "steps": [
+    "速度最小是最大的一堆 max(piles)（太小装不下它），最大是总和 sum(piles)",
+    "二分试一个速度 speed，从第 1 小时开始，按顺序装每一堆",
+    "这一小时已吃的 eaten 加上这一堆装不下，就换新的一小时，eaten 清零",
+    "装得下或者换完新的一小时，就把这一堆加进 eaten",
+    "用的小时数 hours 比 h 大，说明太慢，left 变成 speed + 1；否则 right 变成 speed - 1",
+    "二分结束时 left 就是最小够用的速度"
+   ],
+   "code": "class Solution:\n    def minEatingSpeed(self, piles: List[int], h: int) -> int:\n        left = max(piles)\n        right = sum(piles)\n        while left <= right:\n            speed = (left + right) // 2\n            hours = 1\n            eaten = 0\n            for pile in piles:\n                if eaten + pile > speed:\n                    hours += 1\n                    eaten = 0\n                eaten += pile\n            if hours > h:\n                left = speed + 1\n            else:\n                right = speed - 1\n        return left",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：piles 是每堆的根数，h 是限定的小时数，交出最小速度",
+    "3": "速度至少要能一小时吃完最大的一堆；max 取最大值",
+    "4": "速度最大是全部总和，一小时就吃完；sum 求和",
+    "5": "速度范围里还有没试过的，继续二分",
+    "6": "试正中间的速度；// 是整除",
+    "7": "已经用的小时数，从第 1 小时开始",
+    "8": "这一小时里已经吃了几根",
+    "9": "按顺序一堆一堆地处理",
+    "10": "这一小时剩下的装不下这一整堆",
+    "11": "换新的一小时",
+    "12": "新的一小时，还一根没吃",
+    "13": "把这一堆吃在当前这一小时里",
+    "14": "用的小时比 h 多，这个速度太慢",
+    "15": "扔掉它和更慢的，试更快的",
+    "16": "小时够用，这个速度可以",
+    "17": "看看有没有更慢又够用的",
+    "18": "left 就是第一个够用的速度，也就是最小速度"
+   },
+   "t": "O(n * log S)",
+   "s": "O(1)",
+   "def": "n 是 piles 的堆数，S 是所有香蕉的总根数 sum(piles)",
+   "why": "二分最多试 log S 个速度，每个速度把 n 堆扫一遍；只用了几个变量",
+   "traps": [
+    "left 要从 max(piles) 开始，速度比最大的堆还小，这一堆一小时吃不完，题目不允许拆",
+    "换新的一小时后，eaten 要清零，再把这一堆加进去",
+    "hours 要从 1 开始数，第一小时本来就在用",
+    "最后交出 left，不是 right"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 6)\n    piles = [rng.randint(1, 10) for _ in range(n)]\n    return {'piles': piles, 'h': rng.randint(1, n)}"
+  },
+  "v3": {
+   "name": "二分 + 比较上限",
+   "one": "照常二分出最小速度，再看它有没有超过 cap，超过就交出 -1",
+   "idea": "不管上限，先二分（每次砍掉一半）找出「h 小时内吃得完」的最小速度：速度越快用时越少，所以可以二分。找到以后和 cap 比：比 cap 大，说明珂珂吃不了这么快，交出 -1；不大，就交出这个速度。例子 piles = [3,6,7,11]、h = 8：最小速度是 4。cap = 3 时 4 > 3，交出 -1；cap = 4 时刚好够，交出 4。",
+   "same": true,
+   "why_best": "速度一个一个试，每个都要扫一遍 n 堆，是 O(n * m)。速度越快用时越少，可以二分，只试 log m 个速度，是 O(n log m)。加上限只多一次比较，不改变量级。这张卡现在的答案已经是最优。",
+   "steps": [
+    "速度最小是 1，最大是最大那堆 max(piles)，在这个范围里二分",
+    "试一个速度 speed，每堆需要的小时数向上取整，加起来得到 hours",
+    "hours 比 h 大，太慢，left 变成 speed + 1；否则 right 变成 speed - 1",
+    "二分结束，left 是最小够用的速度",
+    "left 比 cap 大，珂珂吃不了这么快，交出 -1；否则交出 left"
+   ],
+   "code": "class Solution:\n    def minEatingSpeedCap(self, piles: List[int], h: int, cap: int) -> int:\n        left = 1\n        right = max(piles)\n        while left <= right:\n            speed = (left + right) // 2\n            hours = 0\n            for pile in piles:\n                hours += (pile + speed - 1) // speed\n            if hours > h:\n                left = speed + 1\n            else:\n                right = speed - 1\n        if left > cap:\n            return -1\n        return left",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：多了 cap，是珂珂一小时最多能吃的根数",
+    "3": "速度至少是 1 根",
+    "4": "速度最大是最大那堆的根数，再快也不会更省时间；max 取最大值",
+    "5": "速度范围里还有没试过的，继续二分",
+    "6": "试正中间的速度；// 是整除",
+    "7": "记这个速度要几小时吃完所有堆",
+    "8": "一堆一堆地算",
+    "9": "向上取整：吃不满一小时也算一小时（先加 speed - 1 再 //）",
+    "10": "用时超过 h，这个速度太慢",
+    "11": "扔掉它和更慢的，试更快的",
+    "12": "用时够了，这个速度可以",
+    "13": "看看有没有更慢又够用的",
+    "14": "最小够用的速度比上限还大",
+    "15": "珂珂吃不了这么快，来不及，交出 -1",
+    "16": "在上限以内，交出最小够用的速度"
+   },
+   "t": "O(n * log m)",
+   "s": "O(1)",
+   "def": "n 是 piles 的堆数，m 是最大那堆的根数 max(piles)",
+   "why": "二分最多试 log m 个速度，每个速度把 n 堆扫一遍；只用了几个变量",
+   "traps": [
+    "向上取整用 (pile + speed - 1) // speed，直接 // 是向下取整，会少算小时",
+    "必须先找到最小够用速度，再和 cap 比，不是把 right 随便设成 cap",
+    "二分结束要交出 left，不是 right"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 5)\n    piles = [rng.randint(1, 15) for _ in range(n)]\n    return {'piles': piles, 'h': rng.randint(n, n + 8), 'cap': rng.randint(1, max(piles) + 3)}"
+  },
+  "v0": {
+   "name": "二分速度加路程",
+   "one": "每小时吃一堆，换堆还要走 (堆数 - 1) 个小时，二分速度算总用时",
+   "idea": "原来的做法是二分（每次砍掉一半）速度，总用时 = 每堆小时数之和。现在吃完一堆还要走 1 小时到下一堆，n 堆要走 n - 1 次，所以总用时 = 每堆小时数之和 + (n - 1)。速度越快用时越少，还是可以二分。例子 piles = [1,4,3,2]、h = 7：速度 4 时吃的小时是 1+1+1+1 = 4，再走 3 小时，共 7，刚好；速度 3 时是 1+2+1+1 = 5，再走 3，共 8，超了。答案是 4。",
+   "same": true,
+   "why_best": "速度一个一个试，每个速度要扫 n 堆，是 O(n * m)。用时随速度变快只会变少，可以二分，只试 log m 个速度，是 O(n log m)。走路的 n - 1 小时是个固定数，不改变量级。这张卡现在的答案已经是最优。",
+   "steps": [
+    "速度最小是 1，最大是最大那堆 max(piles)，在这个范围里二分",
+    "试一个速度 speed，先把走路的时间 len(piles) - 1 放进 hours",
+    "每堆需要的小时数向上取整，加进 hours",
+    "hours 比 h 大，太慢，left 变成 speed + 1；否则 right 变成 speed - 1",
+    "二分结束，left 就是最小的速度"
+   ],
+   "code": "class Solution:\n    def minEatingSpeed(self, piles: List[int], h: int) -> int:\n        left = 1\n        right = max(piles)\n        while left <= right:\n            speed = (left + right) // 2\n            hours = len(piles) - 1\n            for pile in piles:\n                hours += (pile + speed - 1) // speed\n            if hours > h:\n                left = speed + 1\n            else:\n                right = speed - 1\n        return left",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：piles 是每堆的根数，h 是限定的小时数",
+    "3": "速度至少是 1 根",
+    "4": "速度最大是最大那堆的根数；max 取最大值",
+    "5": "速度范围里还有没试过的，继续二分",
+    "6": "试正中间的速度；// 是整除",
+    "7": "先算走路的时间：n 堆之间要走 n - 1 次，每次 1 小时",
+    "8": "一堆一堆地算吃的时间",
+    "9": "向上取整：吃不满一小时也算一小时",
+    "10": "总用时超过 h，这个速度太慢",
+    "11": "扔掉它和更慢的，试更快的",
+    "12": "总用时够了，这个速度可以",
+    "13": "看看有没有更慢又够用的",
+    "14": "left 是第一个够用的速度，也就是最小速度"
+   },
+   "t": "O(n * log m)",
+   "s": "O(1)",
+   "def": "n 是 piles 的堆数，m 是最大那堆的根数 max(piles)",
+   "why": "二分最多试 log m 个速度，每个速度把 n 堆扫一遍；只用了几个变量",
+   "traps": [
+    "走路是 n - 1 次，不是 n 次：吃完最后一堆不用再走",
+    "向上取整用 (pile + speed - 1) // speed，直接 // 会少算小时",
+    "二分结束要交出 left，不是 right"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 5)\n    piles = [rng.randint(1, 15) for _ in range(n)]\n    return {'piles': piles, 'h': rng.randint(2 * n - 1, 2 * n + 9)}"
+  },
+  "v1": {
+   "name": "先排序选最小 k 堆",
+   "one": "挑最小的 k 堆最划算，只排一次序，再二分速度",
+   "idea": "只要吃完 k 堆，当然挑最小的 k 堆最省时间：堆越小，吃得越快。所以先把 piles 从小到大排好，只留前 k 堆，之后就是原来的做法：二分（每次砍掉一半）速度，把这 k 堆需要的小时数加起来和 h 比。例子 piles = [30,11,23,4,20]、h = 3、k = 2：挑出最小的两堆 [4,11]。速度 6 时 1 + 2 = 3 小时，够；速度 5 时 1 + 3 = 4，不够。答案是 6。",
+   "same": false,
+   "why_best": "网站上的答案每次二分都重新排序一遍，是 O(n log n * log m)。挑哪 k 堆跟速度没关系，只要排一次序，是 O(n log n + k log m)，更快。还有用快速选择挑出最小 k 个的 O(n) 做法，面试一般不要求。",
+   "steps": [
+    "先把 piles 从小到大排好，只留前 k 堆，存进 chosen",
+    "速度最小是 1，最大是 chosen 里最大的那堆",
+    "试一个速度 speed，把 chosen 里每堆向上取整的小时数加起来",
+    "hours 比 h 大，太慢，left 变成 speed + 1；否则 right 变成 speed - 1",
+    "二分结束，left 就是最小够用的速度"
+   ],
+   "code": "class Solution:\n    def minEatingSpeed(self, piles: List[int], h: int, k: int) -> int:\n        chosen = sorted(piles)[:k]\n        left = 1\n        right = chosen[-1]\n        while left <= right:\n            speed = (left + right) // 2\n            hours = 0\n            for pile in chosen:\n                hours += (pile + speed - 1) // speed\n            if hours > h:\n                left = speed + 1\n            else:\n                right = speed - 1\n        return left",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：多了 k，只要吃完 k 堆",
+    "3": "sorted 排好序，[:k] 取前 k 个：挑出最小的 k 堆",
+    "4": "速度至少是 1 根",
+    "5": "chosen[-1] 是挑出的堆里最大的，速度最大不用超过它",
+    "6": "速度范围里还有没试过的，继续二分",
+    "7": "试正中间的速度；// 是整除",
+    "8": "记这个速度吃完这 k 堆要几小时",
+    "9": "只算挑出来的这 k 堆",
+    "10": "向上取整：吃不满一小时也算一小时",
+    "11": "用时超过 h，这个速度太慢",
+    "12": "扔掉它和更慢的，试更快的",
+    "13": "用时够了，这个速度可以",
+    "14": "看看有没有更慢又够用的",
+    "15": "left 就是最小够用的速度"
+   },
+   "t": "O(n log n + k log m)",
+   "s": "O(n)",
+   "def": "n 是 piles 的堆数，k 是要吃的堆数，m 是挑出的最大那堆的根数",
+   "why": "排序是 n log n；二分试 log m 个速度，每个速度只算 k 堆；排好序的副本占 n 个位置",
+   "traps": [
+    "要挑最小的 k 堆，不是前 k 堆，所以必须先排序",
+    "排序要放在二分外面，放进循环里每次都排就变慢了",
+    "向上取整用 (pile + speed - 1) // speed，直接 // 会少算小时"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 6)\n    piles = [rng.randint(1, 30) for _ in range(n)]\n    k = rng.randint(1, n)\n    return {'piles': piles, 'h': rng.randint(k, k + 6), 'k': k}"
+  },
+  "v6": {
+   "name": "二分胶带长度",
+   "one": "二分胶带长度，从左到右看，没盖住的坑就贴一条新胶带",
+   "idea": "和二分速度是同一个套路：胶带越长，用的条数越少，所以二分（每次砍掉一半）胶带长度。检查一个长度够不够：先把坑从左到右排好，遇到第一个没盖住的坑就在它那里贴一条，能盖到它的位置加长度，再往右找下一个没盖住的坑，数一数用了几条，不超过 k 就够。例子 pos = [1,3,4,8,10]、k = 2：长度 3 时 1 贴一条盖到 4，8 贴一条盖到 11，共 2 条，够；长度 2 要 3 条，不够。答案是 3。",
+   "same": true,
+   "why_best": "长度一个一个试，每个都要扫一遍，是 O(n * d)。长度越长条数越少，可以二分，只试 log d 个长度，每个长度从左到右扫一遍，是 O(n log d)，加上排序 O(n log n)。这张卡现在的答案已经是最优。",
+   "steps": [
+    "先把坑的位置 pos 从小到大排好",
+    "胶带长度最小是 0，最大是最右的坑减最左的坑，在这个范围里二分",
+    "试一个长度 length，从左到右扫：遇到没盖住的坑，就贴一条，盖到 p + length",
+    "tapes 比 k 大，说明胶带太短，left 变成 length + 1；否则 right 变成 length - 1",
+    "二分结束，left 就是最短够用的长度"
+   ],
+   "code": "class Solution:\n    def minTapeLength(self, pos: List[int], k: int) -> int:\n        pos = sorted(pos)\n        left = 0\n        right = pos[-1] - pos[0]\n        while left <= right:\n            length = (left + right) // 2\n            tapes = 0\n            covered_until = pos[0] - 1\n            for p in pos:\n                if p > covered_until:\n                    tapes += 1\n                    covered_until = p + length\n            if tapes > k:\n                left = length + 1\n            else:\n                right = length - 1\n        return left",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：pos 是坑的位置，k 是胶带条数",
+    "3": "位置是乱的，先从小到大排好；sorted 交出新的排好的列表",
+    "4": "胶带最短是 0（只盖一个位置）",
+    "5": "最长是最右的坑减最左的坑，一条就能全盖住",
+    "6": "长度范围里还有没试过的，继续二分",
+    "7": "试正中间的长度；// 是整除",
+    "8": "记这个长度要用几条胶带",
+    "9": "已经盖到的最右位置，开始时比最左的坑还小，什么都没盖",
+    "10": "从左到右看每一个坑",
+    "11": "这个坑没被盖住",
+    "12": "就在这个坑的位置贴一条新胶带",
+    "13": "这条胶带能盖到 p + length",
+    "14": "用的条数比 k 多，胶带太短",
+    "15": "扔掉它和更短的，试更长的",
+    "16": "条数够了，这个长度可以",
+    "17": "看看有没有更短又够用的",
+    "18": "left 是第一个够用的长度，也就是最短长度"
+   },
+   "t": "O(n log n + n log d)",
+   "s": "O(n)",
+   "def": "n 是坑的个数，d 是最左坑到最右坑的距离 pos[-1] - pos[0]",
+   "why": "排序是 n log n；二分试 log d 个长度，每个长度把 n 个坑扫一遍；排好序的副本占 n 个位置",
+   "traps": [
+    "一定要先排序，位置是乱的，从左到右贴胶带才对",
+    "胶带从没盖住的坑开始贴，盖到的最右位置是 p + length",
+    "判断「没盖住」用 p > covered_until，p 正好等于它时已经盖住了",
+    "二分结束要交出 left，不是 right"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    pos = [rng.randint(0, 30) for _ in range(n)]\n    return {'pos': pos, 'k': rng.randint(1, n)}"
   }
  }
 }

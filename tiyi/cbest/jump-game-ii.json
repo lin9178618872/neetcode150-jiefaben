@@ -133,6 +133,56 @@
     "只有看到这一层最右边的格子才算用掉一跳，不是每个格子都加 1"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    holes = [i for i in range(1, n) if rng.random() < 0.3]\n    return {'nums': [rng.randint(0, 4) for _ in range(n)], 'holes': holes}"
+  },
+  "v6": {
+   "name": "分层扫描取最小值",
+   "one": "按跳的次数把格子分层，每层从上一层里挑最便宜的来源，每层只扫两遍",
+   "idea": "像一批一批地过河：第 1 跳能到的格子是第一批，第 2 跳新到的是第二批……同一批跳的次数一样少，所以走最少次数的路，每一步都只能从上一批跳来。新格子 j 的花费 = cost[j] + 上一批里「够得到 j」的格子已付钱的最小值。怎么快速找？先按「最远跳到哪」把上一批的已付钱记进小本子，再从最远处往回走，边走边留最小值。例子 nums=[3,2,2,1,1]：第一批 {0}，第二批 {1,2,3}，到第 4 格时 2 号和 3 号够得到，已付 6 和 2，取 2，再加 cost[4]=3，得 5。",
+   "same": false,
+   "why_best": "网站上这张卡的答案，对每个新格子都要把上一批的格子重新扫一遍，一批里格子多时是 O(n²)。这里每一批只扫两遍（先记小本子，再往回走），所有批加起来每个格子只处理常数次，是 O(n)；每个格子至少要看一眼，所以没法更快。",
+   "steps": [
+    "paid[j] 记「落到第 j 格最少已付的钱」，起点第 0 格是 0",
+    "用 levelStart 和 levelEnd 圈出当前这一批格子（跳同样次数能到的）",
+    "扫这一批，算出最远能到的格子 farthest，它是下一批的右端",
+    "把这一批的格子按「最远跳到哪」记下已付钱的最小值",
+    "从 farthest 往回走到 levelEnd 后面一格，边走边留最小值，paid[j] = cost[j] + 最小值",
+    "圈出新的一批，重复，直到圈到最后一格，交出 paid[-1]"
+   ],
+   "code": "class Solution:\n    def jump(self, nums: List[int], cost: List[int]) -> int:\n        n = len(nums)\n        paid = [0] * n\n        levelStart = levelEnd = 0\n        while levelEnd < n - 1:\n            farthest = min(max(i + nums[i] for i in range(levelStart, levelEnd + 1)), n - 1)\n            cheapestReach = [float(\"inf\")] * (farthest - levelEnd)\n            for i in range(levelStart, levelEnd + 1):\n                reach = min(i + nums[i], farthest)\n                if reach > levelEnd:\n                    slot = reach - levelEnd - 1\n                    cheapestReach[slot] = min(cheapestReach[slot], paid[i])\n            running = float(\"inf\")\n            for j in range(farthest, levelEnd, -1):\n                running = min(running, cheapestReach[j - levelEnd - 1])\n                paid[j] = cost[j] + running\n            levelStart = levelEnd + 1\n            levelEnd = farthest\n        return paid[-1]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "方法 jump：nums 是每格最多跳几步，cost 是落到每格的花费，交出最少花费",
+    "3": "n 是格子总数",
+    "4": "paid[j]：落到第 j 格（次数最少的跳法里）最少已付多少，先全放 0",
+    "5": "当前这一批格子的左右端，一开始只有第 0 格",
+    "6": "这一批还没盖住最后一格，就继续往下一批走",
+    "7": "这一批里每格能跳到的最远处取最大，再和最后一格 n - 1 取小，防止越界",
+    "8": "小本子：下一批每个位置各一格，存「最远正好跳到这里的格子」里最小的已付钱，inf 表示无穷大",
+    "9": "把这一批的格子一个个过一遍",
+    "10": "第 i 格最远跳到哪，同样不超过 farthest",
+    "11": "跳得到下一批的才有用，跳不出这一批的跳过",
+    "12": "把位置换成小本子里的下标（下一批第一格对应 0）",
+    "13": "这个位置留下较小的已付钱",
+    "14": "running：往回走时，所有「够得到当前格」的格子里最小的已付钱",
+    "15": "从 farthest 往回走到下一批第一格，range 的第三个数 -1 表示倒着数",
+    "16": "把「最远正好到 j」的格子也算进来，够得到 j 的格子越走越多",
+    "17": "落到 j 格要付 cost[j]，再加上最便宜的来路",
+    "18": "下一批从当前批右端的后一格开始",
+    "19": "下一批到 farthest 为止",
+    "20": "最后一格的 paid 就是最少总花费；只有一格时它是 0"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "每一批格子只扫两遍，所有批加起来每个格子处理常数次；paid 和小本子最多各装 n 个数",
+   "traps": [
+    "farthest 要和 n - 1 取小，不然最后一批会越界",
+    "要往回走边走边取最小值：够得到 j 的格子是「最远处 ≥ j」的那些，不是整批的最小值",
+    "起点第 0 格不用付钱，paid[0] 是 0；只有一格时直接交出 0",
+    "一批算完才能换批，别一边算一边改 levelEnd"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    nums = [rng.randint(0, 3) for _ in range(n)]\n    far = 0\n    for i in range(n - 1):\n        if far == i and nums[i] == 0:\n            nums[i] = rng.randint(1, 3)\n        far = max(far, i + nums[i])\n    cost = [0] + [rng.randint(1, 9) for _ in range(n - 1)]\n    return {'nums': nums, 'cost': cost}",
+   "id": "jump-game-ii"
   }
  }
 }

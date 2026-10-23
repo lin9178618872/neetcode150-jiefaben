@@ -92,6 +92,94 @@
     "超过上限要用 while 一直吐，只吐一个数可能还超"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    if rng.random() < 0.25:\n        nums = [rng.choice([0, 1, 2, 1 << 30, 1 << 29]) for _ in range(n)]\n        limit = rng.choice([0, 1, 3, 1 << 29, (1 << 30) + 2, (1 << 31) - 1])\n        return {'nums': nums, 'limit': limit}\n    bits = rng.choice([3, 4, 5])\n    nums = [rng.randint(0, (1 << bits) - 1) for _ in range(n)]\n    return {'nums': nums, 'limit': rng.randint(0, 1 << bits)}"
+  },
+  "v0": {
+   "name": "滑动窗口 + 位记录",
+   "one": "右端一格格往右走，撞灯就从左边吐数，每一步把以右端结尾的段数加起来",
+   "idea": "把窗口想成一排灯，每个数点亮自己的几盏灯（二进制里的 1）。窗口里的数不能撞灯，所以用一个整数 used 记着窗口里哪些灯已经亮了。新来的数如果和 used 撞灯，就从左边一个个吐数，直到不撞，再把新数加进来。这时以右端结尾的段有 right - left + 1 个，缩短的段也优雅，全部加进总数。例子 [1,2,3]：1、2 不撞；3 和它们撞，吐掉 1、2，窗口只剩 3，一共 4 段。",
+   "same": true,
+   "why_best": "暴力要枚举每一段再检查，至少是 O(n²)。这里左右指针都只往右走，每个数最多进出窗口一次，是 O(n)；灯用一个整数记着，空间 O(1)。每个数至少要看一眼，没法更快，卡里的答案已经是最优。",
+   "steps": [
+    "用整数 used 记窗口里亮着的灯，left 是窗口左端，count 记段数",
+    "右端 right 从左往右走，看新来的数 nums[right]",
+    "新数和 used 撞灯，就吐出 nums[left]、left 右移，直到不撞",
+    "把新数的灯加进 used",
+    "以 right 结尾的优雅段有 right - left + 1 个，加到 count",
+    "走完交出 count"
+   ],
+   "code": "class Solution:\n    def countNiceSubarrays(self, nums: List[int]) -> int:\n        used = 0\n        left = 0\n        count = 0\n        for right in range(len(nums)):\n            while used & nums[right]:\n                used ^= nums[left]\n                left += 1\n            used |= nums[right]\n            count += right - left + 1\n        return count",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countNiceSubarrays：nums 是一排正整数，交出优雅段的个数",
+    "3": "used 用一个整数记窗口里亮着的灯，每个二进制位是一盏灯，开始全灭",
+    "4": "left 是窗口左端的位置",
+    "5": "count 记优雅的段一共有几段",
+    "6": "right 是窗口右端，range(len(nums)) 让它从 0 走到最后一个位置",
+    "7": "& 是按位与：结果不是 0 说明有灯撞了，就要缩小窗口",
+    "8": "^= 是按位异或：把 nums[left] 的灯从 used 里熄掉（窗口里灯不重叠，刚好抵消）",
+    "9": "左端右移一格，这个数被吐出窗口",
+    "10": "|= 是按位或：把新数的灯点亮，加进 used",
+    "11": "窗口里以 right 结尾的段有 right - left + 1 个，都优雅，加起来",
+    "12": "走完所有位置，交出总段数"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "左右指针各只往右走一遍，每个数最多进出窗口一次；只用了几个整数变量",
+   "traps": [
+    "要用 while 一直吐到不撞为止，写成 if 只吐一个会漏",
+    "加的段数是 right - left + 1，不是只加 1",
+    "先吐数、再把新数加进 used，顺序反了会自己撞自己"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    return {'nums': [rng.randint(1, 15) for _ in range(n)]}"
+  },
+  "v7": {
+   "name": "滑动窗口 + 每位计数",
+   "one": "每盏灯记被几个数点亮，撞灯次数加减都能准确还原",
+   "idea": "还是一个窗口往右走，但这次允许最多 k 次撞灯。光记「哪些灯亮着」不够，要给每盏灯（31 位）记一个计数 lit，表示窗口里有几个数点亮了它。新数点亮某盏灯时，如果这盏灯原来就亮着，就多撞一次。窗口撞太多就从左边吐数：某盏灯的计数减一后还大于 0，说明少了一次撞灯。例子 [7,7,7]、k=3：三个数全在窗口里撞 6 次，太多；两个数撞 3 次，刚好，答案 2。",
+   "same": true,
+   "why_best": "暴力枚举每一段再数撞灯，至少是 O(n²)。这里窗口两端只往右走，每个数进出一次，每次处理固定 31 位，是 O(n)；计数数组大小固定，空间 O(1)。卡里的答案已经是最优。",
+   "steps": [
+    "用长度 31 的数组 lit 记每盏灯被几个数点亮，clash 记撞灯总数",
+    "右端新数点亮的每盏灯：原来已亮就 clash 加一，再把 lit 加一",
+    "clash 超过 k 时，吐出左端的数：每盏灯 lit 减一，减完还亮就 clash 减一",
+    "窗口合格后，用窗口长度更新最长答案",
+    "走完交出 longest"
+   ],
+   "code": "class Solution:\n    def longestTolerantSubarray(self, nums: List[int], k: int) -> int:\n        lit = [0] * 31\n        clash = 0\n        left = 0\n        longest = 0\n        for right in range(len(nums)):\n            for bit in range(31):\n                if (nums[right] >> bit) & 1:\n                    if lit[bit] > 0:\n                        clash += 1\n                    lit[bit] += 1\n            while clash > k:\n                for bit in range(31):\n                    if (nums[left] >> bit) & 1:\n                        lit[bit] -= 1\n                        if lit[bit] > 0:\n                            clash -= 1\n                left += 1\n            longest = max(longest, right - left + 1)\n        return longest",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 longestTolerantSubarray：nums 是一排数，k 是最多容忍的撞灯次数",
+    "3": "lit[b] 记窗口里有几个数点亮了第 b 盏灯；[0] * 31 造出 31 个 0 的列表",
+    "4": "clash 记窗口里撞灯的总次数",
+    "5": "left 是窗口左端",
+    "6": "longest 记目前最长的合格窗口",
+    "7": "right 是窗口右端，从左往右走",
+    "8": "bit 从 0 到 30，逐盏灯检查新数",
+    "9": "(x >> bit) & 1：右移 bit 位再取最低位，就是第 bit 位是不是 1",
+    "10": "这盏灯原来就亮着，新数再点亮就多撞一次",
+    "11": "撞灯次数加一",
+    "12": "这盏灯被点亮的次数加一",
+    "13": "撞灯超过 k，窗口不合格，就要从左边吐数",
+    "14": "同样逐盏灯检查要吐出的数",
+    "15": "要吐出的数点亮了第 bit 盏灯",
+    "16": "这盏灯的点亮次数减一",
+    "17": "减完这盏灯还亮着，说明刚才算过的撞灯少了一次",
+    "18": "撞灯次数减一",
+    "19": "左端右移一格，吐数完成",
+    "20": "窗口合格了，用 right - left + 1 更新最长长度",
+    "21": "走完交出最长长度"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度（每个数固定处理 31 位）",
+   "why": "每个数最多进窗口、出窗口各一次，每次处理固定 31 位；lit 数组固定 31 个格子",
+   "traps": [
+    "吐数时要先把 lit 减一，再判断是否还亮着，顺序反了会少减",
+    "新数点亮时要先判断「原来是否亮着」，再加一",
+    "k 是撞灯次数的总和，不是单盏灯的次数"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    return {'nums': [rng.randint(0, 15) for _ in range(n)], 'k': rng.randint(0, 6)}"
   }
  }
 }

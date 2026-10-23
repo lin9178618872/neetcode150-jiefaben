@@ -82,6 +82,183 @@
     "tails 里的数不是真的套娃链，只是每种长度的最小结尾，别当成答案链"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    envelopes = [[rng.randint(1, 5), rng.randint(1, 5)] for _ in range(n)]\n    envelopes.sort(key=lambda e: (e[0], -e[1]))\n    return {'envelopes': envelopes}"
+  },
+  "v5": {
+   "name": "排序加二分记层数",
+   "one": "先按宽排序、同宽的高在前，每个信封二分一次，找到的位置加 1 就是它的层数",
+   "idea": "像叠积木：先按宽从小到大排好，同样宽的把高的排前面，这样同宽的两个就不会互相套住。然后只看高度。小本子 tails 的第 k 格，记「长度 k+1 的套法里，最外层最矮的高度」。每个信封二分一下，就知道它接在第几格，层数就是格号加 1。例子 [[5,4],[6,4],[6,7],[2,3]]：排好是 [2,3]、[5,4]、[6,7]、[6,4]，层数 1、2、3、2，按原顺序交出 [2,2,3,1]。",
+   "same": true,
+   "why_best": "暴力做法对每个信封都去数它里面能套多少层，是 O(n²)。这里排序一次 O(n log n)，每个信封再二分一次 O(log n)，一遍扫描就算出所有层数。这张卡现在的答案已经是这个思路，已经是最优。",
+   "steps": [
+    "把信封的编号按（宽从小到大，同宽的高在前）排好，原来的顺序不动",
+    "准备空列表 tails，存每种长度的最小结尾高度；再准备 layers 记每个信封的层数",
+    "按排好的顺序一个一个取出编号 i，看它的高度 height",
+    "用 bisect_left 在 tails 里找 height 该放的位置 spot",
+    "spot 在最后就接在后面，否则把那一格换成 height",
+    "把 spot + 1 记进 layers[i]，全部处理完后交出 layers"
+   ],
+   "code": "import bisect\n\nclass Solution:\n    def layersOfEach(self, envelopes: list[list[int]]) -> list[int]:\n        order = sorted(range(len(envelopes)), key=lambda i: (envelopes[i][0], -envelopes[i][1]))\n        tails = []\n        layers = [0] * len(envelopes)\n        for i in order:\n            height = envelopes[i][1]\n            spot = bisect.bisect_left(tails, height)\n            if spot == len(tails):\n                tails.append(height)\n            else:\n                tails[spot] = height\n            layers[i] = spot + 1\n        return layers",
+   "lines": {
+    "1": "引入 bisect（二分查找工具），用它在有序列表里快速找位置",
+    "3": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "4": "定义方法：envelopes 是 [宽, 高] 的列表，按原顺序交出每个信封的层数",
+    "5": "给编号排序：先看宽从小到大，宽一样的看 -高（高的在前）；lambda 是一句话的小函数",
+    "6": "tails 是有序列表：第 k 格是长度 k+1 的套法里，最外层最矮的高度",
+    "7": "layers 先全写 0，位置和原来的信封一一对应",
+    "8": "按排好的顺序一个一个取编号 i（这个信封当最外层）",
+    "9": "取出它的高度",
+    "10": "二分找第一个大于等于 height 的位置；高度一样不算套住，所以要找到它自己那一格",
+    "11": "位置在最后：比 tails 里所有高度都高",
+    "12": "接在最后，套法变长一格",
+    "13": "否则前面已经有一样高或更高的",
+    "14": "把那一格换成 height，同样长度的套法结尾变矮，后面更容易接",
+    "15": "spot 是它前面能套的层数，加上它自己就是它的层数，按原位置 i 存起来",
+    "16": "交出每个信封的层数"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 envelopes 的个数",
+   "why": "排序 O(n log n)，每个信封二分一次 O(log n)；order、tails、layers 最多各装 n 个数",
+   "traps": [
+    "同宽的信封要把高的排前面，不然同宽的两个会被当成能套住",
+    "要用 bisect_left：高度一样不能套，要换掉那一格，不能接在后面",
+    "层数要存在 layers[i]（原来的位置），不是按排序后的顺序存"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    envelopes = [[rng.randint(1, 5), rng.randint(1, 5)] for _ in range(n)]\n    return {'envelopes': envelopes}"
+  },
+  "v0": {
+   "name": "先转正再排序二分",
+   "one": "每个信封先把小边当宽、大边当高，再按宽排序、同宽高在前，求高度的最长上升串",
+   "idea": "信封可以转，就先让每个信封「躺好」：短的那条边当宽，长的当高。这样转不转的问题就没了：两个信封能套，当且仅当躺好后宽和高都更大。然后和原题一样：按宽从小到大排，同宽的高在前，再用 tails 加二分找最长的高度上升串。例子 [[3,8],[9,4],[5,2]]：躺好是 [3,8]、[4,9]、[2,5]，排好高度是 5、8、9，一路上升，一共能套 3 个。",
+   "same": true,
+   "why_best": "暴力要试每个信封转或不转，再找最长链，至少 O(n²)。这里转正后只排序一次 O(n log n)，再每个信封二分一次，总共 O(n log n)。这张卡现在的答案也是这个思路，已经是最优。",
+   "steps": [
+    "把每个信封的两条边从小到大排好，小的当宽、大的当高",
+    "把信封按宽从小到大排，宽一样的高的排前面",
+    "准备空列表 tails，第 k 格存长度 k+1 的链里最小的结尾高度",
+    "一个一个看信封的高度，用 bisect_left 找它该放的位置 spot",
+    "spot 在最后就接在后面，否则把那一格换成这个高度",
+    "最后 tails 有几格，最多就能套几个"
+   ],
+   "code": "import bisect\n\nclass Solution:\n    def maxEnvelopes(self, envelopes: list[list[int]]) -> int:\n        turned = [sorted(envelope) for envelope in envelopes]\n        turned.sort(key=lambda envelope: (envelope[0], -envelope[1]))\n        tails = []\n        for _, height in turned:\n            spot = bisect.bisect_left(tails, height)\n            if spot == len(tails):\n                tails.append(height)\n            else:\n                tails[spot] = height\n        return len(tails)",
+   "lines": {
+    "1": "引入 bisect（二分查找工具），用它在有序列表里快速找位置",
+    "3": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "4": "定义方法：envelopes 是 [宽, 高] 的列表，交出最多能套几个",
+    "5": "sorted(envelope) 把两条边从小到大排好，小的当宽；每个信封都这样转正，得到新列表",
+    "6": "按宽从小到大排，宽一样的高的在前；lambda 是一句话的小函数，算出排序用的 (宽, -高)",
+    "7": "tails 是有序列表：第 k 格是长度 k+1 的链里最小的结尾高度",
+    "8": "一个一个看信封，拆成宽和高；_ 表示宽这里用不上",
+    "9": "二分找第一个大于等于 height 的位置",
+    "10": "位置在最后：比 tails 里所有高度都高",
+    "11": "接在最后，链多了一个",
+    "12": "否则前面有一样高或更高的",
+    "13": "换掉那一格，同样长度的链结尾变矮，后面更容易接",
+    "14": "tails 的长度就是最多能套几个"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 envelopes 的个数",
+   "why": "转正是 O(n)，排序 O(n log n)，每个信封二分一次 O(log n)；turned 和 tails 最多装 n 个",
+   "traps": [
+    "转正要用两条边的小的当宽、大的当高，不能随便对调",
+    "同宽的信封要把高的排前面，不然同宽的两个会被当成能套住",
+    "要用 bisect_left：高度一样不能套，要换掉那一格"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    envelopes = [[rng.randint(1, 5), rng.randint(1, 5)] for _ in range(n)]\n    return {'envelopes': envelopes}"
+  },
+  "v4": {
+   "name": "筛选后排序二分",
+   "one": "先扔掉装不下卡片的信封，剩下的按宽排序、同宽高在前，求高度最长上升串",
+   "idea": "卡片放在最里面，所以宽或高没超过卡片的信封一个都用不上，先扔掉。剩下的信封就是原题：按宽从小到大排，同宽的高在前，再用小本子 tails 加二分求最长的高度上升串（第 k 格记长度 k+1 的链里最小的结尾高度）。例子 [[5,4],[6,4],[6,7],[2,3]]，卡片 3×3：[2,3] 太小，扔掉；剩 [5,4]、[6,7]、[6,4]，排好高度是 4、7、4，最长上升串 4、7，所以交出 2。",
+   "same": true,
+   "why_best": "暴力要试每种能包住卡片的套法，是指数级。这里筛选 O(n)，排序 O(n log n)，二分 O(n log n)，总共 O(n log n)。这张卡现在的答案思路一样，已经是最优。",
+   "steps": [
+    "留下宽和高都严格大于卡片的信封，其余的扔掉",
+    "把留下的信封按宽从小到大排，宽一样的高的排前面",
+    "准备空列表 tails，第 k 格存长度 k+1 的链里最小的结尾高度",
+    "一个一个看高度，用 bisect_left 找它该放的位置 spot",
+    "spot 在最后就接在后面，否则把那一格换成这个高度",
+    "最后 tails 有几格，最多就能用几个信封，一个都没有就是 0"
+   ],
+   "code": "import bisect\n\nclass Solution:\n    def maxEnvelopesAroundCard(self, envelopes: list[list[int]], card_w: int, card_h: int) -> int:\n        usable = [envelope for envelope in envelopes if envelope[0] > card_w and envelope[1] > card_h]\n        usable.sort(key=lambda envelope: (envelope[0], -envelope[1]))\n        tails = []\n        for _, height in usable:\n            spot = bisect.bisect_left(tails, height)\n            if spot == len(tails):\n                tails.append(height)\n            else:\n                tails[spot] = height\n        return len(tails)",
+   "lines": {
+    "1": "引入 bisect（二分查找工具），用它在有序列表里快速找位置",
+    "3": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "4": "定义方法：envelopes 是信封，card_w、card_h 是卡片的宽和高，交出最多用几个信封",
+    "5": "只留宽和高都严格大于卡片的信封，装不下卡片的最里层都放不进去，直接扔掉",
+    "6": "按宽从小到大排，宽一样的高的在前；lambda 是一句话的小函数，算出排序用的 (宽, -高)",
+    "7": "tails 是有序列表：第 k 格是长度 k+1 的链里最小的结尾高度",
+    "8": "一个一个看留下的信封，拆成宽和高；_ 表示宽这里用不上",
+    "9": "二分找第一个大于等于 height 的位置",
+    "10": "位置在最后：比 tails 里所有高度都高",
+    "11": "接在最后，链多了一个",
+    "12": "否则前面有一样高或更高的",
+    "13": "换掉那一格，同样长度的链结尾变矮，后面更容易接",
+    "14": "tails 的长度就是最多用几个信封；一个都没留下就是 0"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 envelopes 的个数",
+   "why": "筛选 O(n)，排序 O(n log n)，每个信封二分一次 O(log n)；usable 和 tails 最多装 n 个",
+   "traps": [
+    "宽和高都要严格大于卡片，等于也不行，所以用 > 不是 >=",
+    "同宽的信封要把高的排前面，不然同宽的两个会被当成能套住",
+    "一个信封也没留下时 tails 是空的，交出 0，不要去取 tails 的最后一个"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    envelopes = [[rng.randint(1, 6), rng.randint(1, 6)] for _ in range(n)]\n    return {'envelopes': envelopes, 'card_w': rng.randint(0, 4), 'card_h': rng.randint(0, 4)}"
+  },
+  "v6": {
+   "name": "二分加前驱回溯",
+   "one": "二分求最长上升串时，给每个信封记下「它前面接的是谁」，最后顺着往回找",
+   "idea": "先和原题一样：按宽从小到大排，同宽的高在前，用 tails 加二分求高度的最长上升串。要交出具体的一串，就多带一个本子 tail_ids，记每一格现在放的是哪个信封，再给每个信封记一个 before：它前面接的是谁。最后从最后一格的信封出发，顺着 before 一路往回走，倒过来就是答案。例子 [[5,4],[6,4],[6,7],[2,3]]：排好 [2,3]、[5,4]、[6,7]、[6,4]，回溯得到 [6,7]、[5,4]、[2,3]，倒过来交出 [[2,3],[5,4],[6,7]]。",
+   "same": true,
+   "why_best": "暴力要试所有信封组合，是指数级。这里排序 O(n log n)，每个信封二分一次，回溯最多走 n 步，总共 O(n log n)。比 O(n²) 的动态规划快。这张卡现在的答案已经是这个思路，已经是最优。",
+   "steps": [
+    "按宽从小到大排，宽一样的高的排前面",
+    "准备 tail_heights（每种长度的最小结尾高度）、tail_ids（对应的信封编号）和 before",
+    "每个信封二分找位置 spot，spot 大于 0 就把前一格的编号记进 before[i]",
+    "spot 在最后就接在后面，否则把那一格的高度和编号都换掉",
+    "从最后一格的编号出发，顺着 before 往回走，一路收集信封",
+    "把收集到的倒过来，就是从小到大的一串，交出去"
+   ],
+   "code": "import bisect\n\nclass Solution:\n    def envelopeChain(self, envelopes: list[list[int]]) -> list[list[int]]:\n        ordered = sorted(envelopes, key=lambda envelope: (envelope[0], -envelope[1]))\n        tail_heights = []\n        tail_ids = []\n        before = [-1] * len(ordered)\n        for i, (_, height) in enumerate(ordered):\n            spot = bisect.bisect_left(tail_heights, height)\n            if spot > 0:\n                before[i] = tail_ids[spot - 1]\n            if spot == len(tail_heights):\n                tail_heights.append(height)\n                tail_ids.append(i)\n            else:\n                tail_heights[spot] = height\n                tail_ids[spot] = i\n        chain = []\n        i = tail_ids[-1]\n        while i != -1:\n            chain.append(ordered[i])\n            i = before[i]\n        chain.reverse()\n        return chain",
+   "lines": {
+    "1": "引入 bisect（二分查找工具），用它在有序列表里快速找位置",
+    "3": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "4": "定义方法：envelopes 是 [宽, 高] 的列表，交出最长的一串信封",
+    "5": "按宽从小到大排，宽一样的高的在前；lambda 是一句话的小函数，算出排序用的 (宽, -高)",
+    "6": "tail_heights：第 k 格是长度 k+1 的链里最小的结尾高度",
+    "7": "tail_ids：第 k 格现在放的是排好后的第几个信封",
+    "8": "before[i] 记第 i 个信封前面接的是谁，-1 表示前面没有",
+    "9": "enumerate 同时给出位置 i 和信封；(_, height) 把信封拆成宽和高，宽用不上",
+    "10": "二分找第一个大于等于 height 的位置",
+    "11": "spot 大于 0，说明前面有一格可以接",
+    "12": "前一格现在放的信封，就是它前面接的那个，记进 before[i]",
+    "13": "位置在最后：比所有结尾都高",
+    "14": "高度接在最后",
+    "15": "编号也接在最后",
+    "16": "否则前面已经有一样高或更高的",
+    "17": "换掉那一格的高度",
+    "18": "编号也一起换掉",
+    "19": "chain 用来装答案，先空着",
+    "20": "最长链的最后一个信封，就是最后一格的编号",
+    "21": "只要还没走到「前面没有」（-1）就继续",
+    "22": "把这个信封收进 chain",
+    "23": "跳到它前面的那个信封",
+    "24": "收集时是从大到小，倒过来就变成从小到大",
+    "25": "交出这一串信封"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 envelopes 的个数",
+   "why": "排序 O(n log n)，每个信封二分一次 O(log n)，回溯最多走 n 步；几个列表最多各装 n 个",
+   "traps": [
+    "tail_ids 要和 tail_heights 同时更新，两个本子的格子要一一对应",
+    "before 记的是 spot 前一格的编号，要在换掉那一格之前先记，不是记换之后的",
+    "回溯收集出来是从大到小，别忘了最后 reverse"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    envelopes = [[rng.randint(1, 6), rng.randint(1, 6)] for _ in range(n)]\n    return {'envelopes': envelopes}"
   }
  }
 }
