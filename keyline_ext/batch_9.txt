@@ -1,0 +1,533 @@
+=== ID: ext-build-a-matrix-with-conditions
+LeetCode #2392 · Build a Matrix With Conditions（给定条件下构造矩阵）· Hard · 分类：图
+题意：把 1 到 k 放进 k×k 的方格（其余填 0），满足所有「谁在谁上面」「谁在谁左边」的要求；做不到就交出空方格。
+整体思路：这就像排两次队：上下的要求决定谁排在前面（放在上面的行），左右的要求决定谁排在前面（放在左边的列），两件事互不影响，分开排。排队的办法：谁都不用等的数先出列；每出列一个，就告诉必须排在它后面的数「你少等一个了」，谁不用再等，谁就出列。要是有数一直在等（要求绕成了圈），就排不出来，交出空方格。排好后，数字 x 放在它在行队伍里的位置那一行、列队伍里的位置那一列。
+代码：
+  1| from collections import deque
+  2| 
+  3| class Solution:
+  4|     def buildMatrix(self, k: int, rowConditions: List[List[int]], colConditions: List[List[int]]) -> List[List[int]]:
+  5|         row_order = self.line_up(k, rowConditions)
+  6|         col_order = self.line_up(k, colConditions)
+  7|         if len(row_order) < k or len(col_order) < k:
+  8|             return []
+  9|         row_of = [0] * (k + 1)
+ 10|         for i in range(k):
+ 11|             row_of[row_order[i]] = i
+ 12|         col_of = [0] * (k + 1)
+ 13|         for i in range(k):
+ 14|             col_of[col_order[i]] = i
+ 15|         matrix = []
+ 16|         for i in range(k):
+ 17|             matrix.append([0] * k)
+ 18|         for number in range(1, k + 1):
+ 19|             matrix[row_of[number]][col_of[number]] = number
+ 20|         return matrix
+ 21| 
+ 22|     def line_up(self, k: int, conditions: List[List[int]]) -> List[int]:
+ 23|         after = []
+ 24|         for i in range(k + 1):
+ 25|             after.append([])
+ 26|         waiting = [0] * (k + 1)
+ 27|         for first, second in conditions:
+ 28|             after[first].append(second)
+ 29|             waiting[second] += 1
+ 30|         queue = deque()
+ 31|         for number in range(1, k + 1):
+ 32|             if waiting[number] == 0:
+ 33|                 queue.append(number)
+ 34|         order = []
+ 35|         while queue:
+ 36|             number = queue.popleft()
+ 37|             order.append(number)
+ 38|             for later in after[number]:
+ 39|                 waiting[later] -= 1
+ 40|                 if waiting[later] == 0:
+ 41|                     queue.append(later)
+ 42|         return order
+
+=== ID: ext-minimum-steps-to-convert-string-with-operations
+LeetCode #3579 · Minimum Steps to Convert String with Operations（字符串转换需要的最小操作数）· Hard · 分类：动态规划（二维）
+题意：把 word1 切成几段，每段可以倒过来、交换两个字母、换掉字母（每个位置每种最多用一次），最少几步能变成 word2？
+整体思路：分两层想。第一层：一小段要几步？可以先倒过来（算 1 步），也可以不倒；再看哪些位置不对：如果一个位置「有 a 要 b」，另一个位置正好「有 b 要 a」，交换一次就修好两个；剩下不对的，每个换掉一次。第二层：怎么切？用表格 `best[i]` 记修好前 i 个字母最少几步，最后一段从哪里开始都试一遍，挑最少的。
+代码：
+  1| class Solution:
+  2|     def minOperations(self, word1: str, word2: str) -> int:
+  3|         n = len(word1)
+  4|         # best[i] = fewest operations to fix the first i letters
+  5|         best = [float('inf')] * (n + 1)
+  6|         best[0] = 0
+  7|         for end in range(1, n + 1):
+  8|             for start in range(end):
+  9|                 piece1 = word1[start:end]
+ 10|                 piece2 = word2[start:end]
+ 11|                 keep = self.fix_cost(piece1, piece2)
+ 12|                 flip = 1 + self.fix_cost(piece1[::-1], piece2)
+ 13|                 cost = min(keep, flip)
+ 14|                 if best[start] + cost < best[end]:
+ 15|                     best[end] = best[start] + cost
+ 16|         return best[n]
+ 17| 
+ 18|     def fix_cost(self, a: str, b: str) -> int:
+ 19|         # every wrong spot is a pair: letter we have + letter we need
+ 20|         waiting = {}
+ 21|         wrong = 0
+ 22|         swaps = 0
+ 23|         for i in range(len(a)):
+ 24|             if a[i] == b[i]:
+ 25|                 continue
+ 26|             wrong += 1
+ 27|             partner = b[i] + a[i]
+ 28|             if waiting.get(partner, 0) > 0:
+ 29|                 # one swap fixes this spot and the waiting one
+ 30|                 waiting[partner] -= 1
+ 31|                 swaps += 1
+ 32|             else:
+ 33|                 pair = a[i] + b[i]
+ 34|                 waiting[pair] = waiting.get(pair, 0) + 1
+ 35|         return wrong - swaps
+
+=== ID: ext-serialize-and-deserialize-bst
+LeetCode #449 · Serialize and Deserialize BST（序列化和反序列化二叉搜索树）· Medium · 分类：二叉树
+题意：设计两个本领：把一棵二叉搜索树（左边都比自己小、右边都比自己大）写成一串字，再把这串字变回一模一样的树。
+整体思路：二叉搜索树有个规矩：左边一家都比自己小，右边一家都比自己大。抄写时按「先写自己、再写左边一家、再写右边一家」的顺序，只写数字，用逗号隔开，例子写成 2,1,3。有这个规矩，空位不用写也能还原：读的时候用一摞盘子放还在等右孩子的节点。新数字比摞顶的小，就当摞顶的左孩子；否则把比它小的盘子一个一个拿走，最后拿走的那个就是它的爸爸，它当右孩子。
+代码：
+  1| class Codec:
+  2| 
+  3|     def serialize(self, root: Optional[TreeNode]) -> str:
+  4|         values = []
+  5|         stack = [root]
+  6|         while stack:
+  7|             node = stack.pop()
+  8|             if node is None:
+  9|                 continue
+ 10|             values.append(str(node.val))
+ 11|             stack.append(node.right)
+ 12|             stack.append(node.left)
+ 13|         return ','.join(values)
+ 14| 
+ 15|     def deserialize(self, data: str) -> Optional[TreeNode]:
+ 16|         if data == '':
+ 17|             return None
+ 18|         values = data.split(',')
+ 19|         root = TreeNode(int(values[0]))
+ 20|         stack = [root]
+ 21|         for text in values[1:]:
+ 22|             node = TreeNode(int(text))
+ 23|             if node.val < stack[-1].val:
+ 24|                 stack[-1].left = node
+ 25|             else:
+ 26|                 parent = None
+ 27|                 while stack and stack[-1].val < node.val:
+ 28|                     parent = stack.pop()
+ 29|                 parent.right = node
+ 30|             stack.append(node)
+ 31|         return root
+
+=== ID: ext-binary-tree-level-order-traversal-ii
+LeetCode #107 · Binary Tree Level Order Traversal II（二叉树的层序遍历 II）· Medium · 分类：二叉树
+题意：给一棵二叉树，一层一层读出数字，每层从左往右读；但要从最底下一层开始交，树根那层放最后。
+整体思路：树像一张家谱：最上面是老祖宗（树根），往下一代一代。让家里人按辈分排队：先让树根排进去；每一轮，把这一代的人全部请出队，记下他们的数字，同时让他们的孩子（左边先、右边后）排到队尾。这样一轮正好是一层，从上往下收集。题目要从下往上，所以最后把收集到的各层整个倒过来。
+代码：
+  1| # Definition for a binary tree node.
+  2| # class TreeNode:
+  3| #     def __init__(self, val=0, left=None, right=None):
+  4| #         self.val = val
+  5| #         self.left = left
+  6| #         self.right = right
+  7| from collections import deque
+  8| 
+  9| class Solution:
+ 10|     def levelOrderBottom(self, root: TreeNode | None) -> list[list[int]]:
+ 11|         if root is None:
+ 12|             return []
+ 13|         levels = []
+ 14|         queue = deque([root])
+ 15|         while queue:
+ 16|             level = []
+ 17|             size = len(queue)
+ 18|             for _ in range(size):
+ 19|                 node = queue.popleft()
+ 20|                 level.append(node.val)
+ 21|                 if node.left:
+ 22|                     queue.append(node.left)
+ 23|                 if node.right:
+ 24|                     queue.append(node.right)
+ 25|             levels.append(level)
+ 26|         # we collected the levels from top to bottom, so flip them
+ 27|         levels.reverse()
+ 28|         return levels
+
+=== ID: ext-maximum-number-of-robots-within-budget
+LeetCode #2398 · Maximum Number of Robots Within Budget（预算内的最多机器人数目）· Hard · 分类：滑动窗口
+题意：一排机器人，挑连着的一段一起跑，花费 = 最大充电时间 + 个数 × 运行时间之和。不超过预算，最多能挑几个？
+整体思路：把连着的一段机器人想成一个能伸缩的框（滑动窗口）。右手每次把一个新机器人放进框；框越大花费只会越多，所以一旦超过 `budget`，就用左手从左边一个一个请出去，直到不超。花费要两样东西：运行时间的总和，用 `run_sum` 随时加减；最大的充电时间，用队伍 `tall` 记着，队里充电时间从前到后越来越小，最前面就是最大的。每一步都记下框最多有多宽。
+代码：
+  1| from collections import deque
+  2| 
+  3| class Solution:
+  4|     def maximumRobots(self, chargeTimes: List[int], runningCosts: List[int], budget: int) -> int:
+  5|         tall = deque()
+  6|         run_sum = 0
+  7|         left = 0
+  8|         best = 0
+  9|         for right in range(len(chargeTimes)):
+ 10|             # the robot at right joins the frame
+ 11|             while tall and chargeTimes[tall[-1]] <= chargeTimes[right]:
+ 12|                 tall.pop()
+ 13|             tall.append(right)
+ 14|             run_sum += runningCosts[right]
+ 15|             # over budget: robots leave from the left
+ 16|             while left <= right:
+ 17|                 size = right - left + 1
+ 18|                 cost = chargeTimes[tall[0]] + size * run_sum
+ 19|                 if cost <= budget:
+ 20|                     break
+ 21|                 if tall[0] == left:
+ 22|                     tall.popleft()
+ 23|                 run_sum -= runningCosts[left]
+ 24|                 left += 1
+ 25|             best = max(best, right - left + 1)
+ 26|         return best
+
+=== ID: ext-car-fleet-ii
+LeetCode #1776 · Car Fleet II（车队 II）· Hard · 分类：栈
+题意：一条路上的车都往前开，快车追上前车就并成车队、按慢的速度走。求每辆车几秒后追上它前面的车，追不上就写 -1。
+整体思路：从最前面的车开始，一辆一辆往后看。用一摞盘子 `stack` 放着「前面还可能被追上的车」。轮到一辆车时，看最上面那辆前车：如果我不比它快，永远追不上；或者等我追到时，它早已并进更前面的车队——这两种情况都把它拿走，再看下一辆。否则，追上它用的秒数就是答案。最后把自己放上盘子，给后面的车看。
+代码：
+  1| class Solution:
+  2|     def getCollisionTimes(self, cars: List[List[int]]) -> List[float]:
+  3|         n = len(cars)
+  4|         answer = [-1.0] * n
+  5|         # stack: cars ahead that we might still catch
+  6|         stack = []
+  7|         for i in range(n - 1, -1, -1):
+  8|             position = cars[i][0]
+  9|             speed = cars[i][1]
+ 10|             while stack:
+ 11|                 j = stack[-1]
+ 12|                 ahead_position = cars[j][0]
+ 13|                 ahead_speed = cars[j][1]
+ 14|                 if speed > ahead_speed:
+ 15|                     meet_time = (ahead_position - position) / (speed - ahead_speed)
+ 16|                     # can we catch it before it joins the fleet in front of it?
+ 17|                     if answer[j] == -1 or meet_time <= answer[j]:
+ 18|                         answer[i] = meet_time
+ 19|                         break
+ 20|                 # cannot catch car j in time: nobody behind can, remove it
+ 21|                 stack.pop()
+ 22|             stack.append(i)
+ 23|         return answer
+
+=== ID: ext-best-time-to-buy-and-sell-stock-v
+LeetCode #3573 · Best Time to Buy and Sell Stock V（买卖股票的最佳时机 V）· Medium · 分类：滑动窗口
+题意：给你每天的股价，最多做 k 笔交易，每笔可以先买后卖，也可以先卖后买回（做空），同一天只能做一个动作：最多赚多少？
+整体思路：像记账本：每天结束时，你一定处在三种状态之一——手里空空、普通买入还没卖、做空卖出还没买回。对每种状态、每个「第几笔交易」，只记下最多能有多少钱（买入要花钱，卖出能拿钱）。每过一天，每种状态可以「不动」，也可以做一个动作换状态：空手可以开始新的一笔，没做完的可以结束这一笔。只用昨天的账来算今天，同一天就不会做两个动作。最后看手里空空时最多的钱。
+代码：
+  1| class Solution:
+  2|     def maximumProfit(self, prices: List[int], k: int) -> int:
+  3|         very_small = float('-inf')
+  4|         # free[j]: most money after finishing j trades, holding nothing
+  5|         free = [0] + [very_small] * k
+  6|         # holding[j]: most money while trade j is a normal buy not sold yet
+  7|         holding = [very_small] * (k + 1)
+  8|         # shorting[j]: most money while trade j is a short sell not bought back yet
+  9|         shorting = [very_small] * (k + 1)
+ 10|         for price in prices:
+ 11|             new_free = free[:]
+ 12|             new_holding = holding[:]
+ 13|             new_shorting = shorting[:]
+ 14|             for j in range(1, k + 1):
+ 15|                 new_holding[j] = max(holding[j], free[j - 1] - price)
+ 16|                 new_shorting[j] = max(shorting[j], free[j - 1] + price)
+ 17|                 new_free[j] = max(free[j], holding[j] + price, shorting[j] - price)
+ 18|             free = new_free
+ 19|             holding = new_holding
+ 20|             shorting = new_shorting
+ 21|         return max(free)
+
+=== ID: ext-add-strings
+LeetCode #415 · Add Strings（字符串相加）· Easy · 分类：链表
+题意：两个非负整数被写成一串文字（比如「456」和「77」），不能把整串直接变成数，要自己一位一位相加，答案也写成一串文字交出来。
+整体思路：就像列竖式做加法：两个数右边对齐，从个位开始一位一位往左加。两根手指 `i`、`j` 分别指着两个数的最后一位。每一列把两个数字和进位加起来：写下和的个位数，满十就往前进 1；一个数加完了，就当它是 0。算出来的数字是从右往左得到的，最后倒过来、连成一串，就是答案。
+代码：
+  1| class Solution:
+  2|     def addStrings(self, num1: str, num2: str) -> str:
+  3|         i = len(num1) - 1
+  4|         j = len(num2) - 1
+  5|         carry = 0
+  6|         digits = []
+  7|         # add column by column from the right end, just like on paper
+  8|         while i >= 0 or j >= 0 or carry:
+  9|             total = carry
+ 10|             if i >= 0:
+ 11|                 total += int(num1[i])
+ 12|                 i -= 1
+ 13|             if j >= 0:
+ 14|                 total += int(num2[j])
+ 15|                 j -= 1
+ 16|             digits.append(str(total % 10))
+ 17|             carry = total // 10
+ 18|         # the digits were collected from right to left, so flip them
+ 19|         digits.reverse()
+ 20|         return ''.join(digits)
+
+=== ID: ext-sender-with-largest-word-count
+LeetCode #2284 · Sender With Largest Word Count（最多单词数的发件人）· Medium · 分类：数组与哈希
+题意：每条信息都写着是谁发的：谁一共发出的单词最多？如果一样多，就选名字按字典顺序排在最后的那个。
+整体思路：像统计谁在群里说话最多。准备一本记事本（字典）：名字后面记这个人一共发了几个单词。每条信息里的单词用空格隔开，按空格切开数一数，再加到发这条信息的人名下。最后翻一遍记事本找单词最多的人；如果一样多，就选名字按字典顺序排在更后面的那个（注意：大写字母排在小写字母前面）。
+代码：
+  1| class Solution:
+  2|     def largestWordCount(self, messages: List[str], senders: List[str]) -> str:
+  3|         word_count = {}
+  4|         for i in range(len(messages)):
+  5|             name = senders[i]
+  6|             words = len(messages[i].split(' '))
+  7|             if name not in word_count:
+  8|                 word_count[name] = 0
+  9|             word_count[name] += words
+ 10|         best_name = ''
+ 11|         best_count = 0
+ 12|         for name in word_count:
+ 13|             count = word_count[name]
+ 14|             if count > best_count:
+ 15|                 best_name = name
+ 16|                 best_count = count
+ 17|             elif count == best_count and name > best_name:
+ 18|                 best_name = name
+ 19|         return best_name
+
+=== ID: ext-number-of-flowers-in-full-bloom
+LeetCode #2251 · Number of Flowers in Full Bloom（花期内花的数目）· Hard · 分类：区间
+题意：每朵花从开花日一直开到最后一天（两头都算），每个人在某一天来看花；每个人来的时候，有几朵花正开着？
+整体思路：不用一朵一朵去数。换个想法：到第 t 天为止「已经开过的花」，减去「在第 t 天之前就谢了的花」（谢了的花一定开过），剩下的就是正开着的。把所有开花日排好队，所有最后一天也排好队，就能用猜数字的办法（每次猜正中间）很快数出这两个数。每个人都这样算一次。
+代码：
+  1| import bisect
+  2| 
+  3| 
+  4| class Solution:
+  5|     def fullBloomFlowers(self, flowers: List[List[int]], people: List[int]) -> List[int]:
+  6|         starts = []
+  7|         ends = []
+  8|         for flower in flowers:
+  9|             starts.append(flower[0])
+ 10|             ends.append(flower[1])
+ 11|         starts.sort()
+ 12|         ends.sort()
+ 13|         answer = []
+ 14|         for t in people:
+ 15|             # flowers opened by day t, minus flowers already gone before day t
+ 16|             opened = bisect.bisect_right(starts, t)
+ 17|             finished = bisect.bisect_left(ends, t)
+ 18|             answer.append(opened - finished)
+ 19|         return answer
+
+=== ID: ext-maximize-the-confusion-of-an-exam
+LeetCode #2024 · Maximize the Confusion of an Exam（考试的最大困扰度）· Medium · 分类：滑动窗口
+题意：一串 T/F 答案，最多能改 k 个，最长能得到多长的一段连续相同的答案（全是 T 或全是 F）？
+整体思路：用一个能伸缩的框（滑动窗口）在答案串上从左往右滑。先定一个目标，比如全变成 T：框里不是 T 的答案都要改，只要要改的不超过 k 个，这一框就能变成一整串 T。右边每次往右多框一格；要改的超过 k 个了，就把左边往右缩，直到又不超过 k。一路记下框最长有多长。T 试一遍、F 再试一遍，取最长的。
+代码：
+  1| class Solution:
+  2|     def maxConsecutiveAnswers(self, answerKey: str, k: int) -> int:
+  3|         best = 0
+  4|         # first try to build a run of 'T', then a run of 'F'
+  5|         for target in ['T', 'F']:
+  6|             left = 0
+  7|             changes = 0  # answers inside the window that must be changed
+  8|             for right in range(len(answerKey)):
+  9|                 if answerKey[right] != target:
+ 10|                     changes += 1
+ 11|                 # more than k changes needed: shrink the window from the left
+ 12|                 while changes > k:
+ 13|                     if answerKey[left] != target:
+ 14|                         changes -= 1
+ 15|                     left += 1
+ 16|                 best = max(best, right - left + 1)
+ 17|         return best
+
+=== ID: ext-longest-subsequence-with-limited-sum
+LeetCode #2389 · Longest Subsequence With Limited Sum（和有限的最长子序列）· Easy · 分类：数组与哈希
+题意：对每个查询数 q，从一排数字里最多能挑出几个数，让它们的和不超过 q？
+整体思路：花钱不超过 q，想买最多件东西，当然先买最便宜的。所以先把数字从小到大排好，算出「前 1 个的和、前 2 个的和……」放进 `prefix`，它是越来越大的。对每个 q，只要数出 `prefix` 里有几个 ≤ q，就是最多能挑几个。数的时候用二分查找：像猜数字游戏，每次看正中间，一下排除一半。
+代码：
+  1| import bisect
+  2| 
+  3| class Solution:
+  4|     def answerQueries(self, nums: List[int], queries: List[int]) -> List[int]:
+  5|         nums.sort()
+  6|         prefix = []
+  7|         total = 0
+  8|         for x in nums:
+  9|             total += x
+ 10|             prefix.append(total)
+ 11|         answer = []
+ 12|         for q in queries:
+ 13|             # how many prefix sums are <= q
+ 14|             count = bisect.bisect_right(prefix, q)
+ 15|             answer.append(count)
+ 16|         return answer
+
+=== ID: ext-count-primes
+LeetCode #204 · Count Primes（计数质数）· Medium · 分类：动态规划
+题意：给你一个数 n，数一数比 n 小的质数（大于 1、只能被 1 和它自己整除的数）一共有几个。
+整体思路：像在一张写着 0 到 n-1 的纸上划数字（这个办法叫「埃氏筛」）。先当它们全是质数，把 0 和 1 划掉。从 2 开始往上看：一个数如果还没被划掉，它就是质数，把它的倍数全部划掉，因为它们能被它整除，不是质数。只要看到 i×i 不小于 n 就可以停。最后数一数没被划掉的有几个。
+代码：
+  1| class Solution:
+  2|     def countPrimes(self, n: int) -> int:
+  3|         if n < 3:
+  4|             return 0
+  5|         # is_prime[x] says whether x may still be a prime
+  6|         is_prime = [True] * n
+  7|         is_prime[0] = False
+  8|         is_prime[1] = False
+  9|         i = 2
+ 10|         while i * i < n:
+ 11|             if is_prime[i]:
+ 12|                 # cross out i*i, i*i+i, i*i+2i, ... all at once
+ 13|                 how_many = len(range(i * i, n, i))
+ 14|                 is_prime[i * i:n:i] = [False] * how_many
+ 15|             i += 1
+ 16|         return is_prime.count(True)
+
+=== ID: ext-minimum-cost-for-tickets
+LeetCode #983 · Minimum Cost For Tickets（最低票价）· Medium · 分类：动态规划
+题意：一年里有些日子要坐火车，票有 1 天、7 天、30 天三种，怎么买才能让每个出行日都有票，又花钱最少？
+整体思路：把小问题的答案记在表格里（动态规划）。一天一天往后算：`cost[d]` 是「到第 d 天为止每次出行都有票」最少花多少钱。不出门的日子不用买票，和前一天一样。出门的日子试三种办法：今天买 1 天票；或者用一张正好今天到期的 7 天票（前面只要管到第 d-7 天）；或者一张今天到期的 30 天票（前面管到第 d-30 天）。三种里挑最便宜的写进表格，最后一天那格就是答案。
+代码：
+  1| class Solution:
+  2|     def mincostTickets(self, days: List[int], costs: List[int]) -> int:
+  3|         last_day = days[-1]
+  4|         travel_days = set(days)
+  5|         # cost[d] = the least money to cover every trip from day 1 to day d
+  6|         cost = [0] * (last_day + 1)
+  7|         for d in range(1, last_day + 1):
+  8|             if d not in travel_days:
+  9|                 cost[d] = cost[d - 1]
+ 10|             else:
+ 11|                 one_day = cost[d - 1] + costs[0]
+ 12|                 seven_days = cost[max(0, d - 7)] + costs[1]
+ 13|                 thirty_days = cost[max(0, d - 30)] + costs[2]
+ 14|                 cost[d] = min(one_day, seven_days, thirty_days)
+ 15|         return cost[last_day]
+
+=== ID: ext-set-mismatch
+LeetCode #645 · Set Mismatch（错误的集合）· Easy · 分类：链表
+题意：本来 1 到 n 每个数各有一个，但有一个数被抄成了另一个数，于是有个数重复、有个数不见了：交出 [重复的数, 丢失的数]。
+整体思路：像上课点名：准备一张点名表，1 到 n 每个数一格。把 `nums` 里的数一个一个拿出来，在它的格子上画一笔。最后从 1 看到 n：画了两笔的就是重复的数，一笔都没有的就是丢失的数。
+代码：
+  1| class Solution:
+  2|     def findErrorNums(self, nums: list[int]) -> list[int]:
+  3|         n = len(nums)
+  4|         count = [0] * (n + 1)
+  5|         for num in nums:
+  6|             count[num] += 1
+  7|         duplicate = 0
+  8|         missing = 0
+  9|         for number in range(1, n + 1):
+ 10|             if count[number] == 2:
+ 11|                 duplicate = number
+ 12|             elif count[number] == 0:
+ 13|                 missing = number
+ 14|         return [duplicate, missing]
+
+=== ID: ext-most-frequent-even-element
+LeetCode #2404 · Most Frequent Even Element（出现最频繁的偶数元素）· Easy · 分类：数组与哈希
+题意：在一串数里找出出现次数最多的偶数；一样多就要最小的那个，一个偶数都没有就交出 -1。
+整体思路：准备一本记事本，只记偶数各出现了几次：把数一个一个看，除以 2 余数是 0 的就是偶数，在它那一页加 1。然后把记事本翻一遍，找出次数最多的；次数一样多时，留下更小的那个数。一个偶数都没有的话，记事本是空的，答案就还是一开始设好的 -1。
+代码：
+  1| class Solution:
+  2|     def mostFrequentEven(self, nums: List[int]) -> int:
+  3|         count = {}
+  4|         for num in nums:
+  5|             if num % 2 == 0:
+  6|                 count[num] = count.get(num, 0) + 1
+  7|         answer = -1
+  8|         best = 0
+  9|         for num in count:
+ 10|             if count[num] > best or (count[num] == best and num < answer):
+ 11|                 answer = num
+ 12|                 best = count[num]
+ 13|         return answer
+
+=== ID: ext-check-if-grid-satisfies-conditions
+LeetCode #3142 · Check if Grid Satisfies Conditions（判断矩阵是否满足条件）· Easy · 分类：贪心
+题意：检查一个方格表：每格要和它下面那格一样，还要和它右边那格不一样。全都做到交出 True，否则交出 False。
+整体思路：像老师检查作业，一格一格地看。每到一格，先看下面有没有格子：有的话，两个数必须一样。再看右边有没有格子：有的话，两个数必须不一样。只要有一格不合格，马上交出 False；全部检查完都合格，交出 True。
+代码：
+  1| class Solution:
+  2|     def satisfiesConditions(self, grid: List[List[int]]) -> bool:
+  3|         rows = len(grid)
+  4|         cols = len(grid[0])
+  5|         for i in range(rows):
+  6|             for j in range(cols):
+  7|                 # must be equal to the cell below it (if there is one)
+  8|                 if i + 1 < rows and grid[i][j] != grid[i + 1][j]:
+  9|                     return False
+ 10|                 # must be different from the cell on its right (if there is one)
+ 11|                 if j + 1 < cols and grid[i][j] == grid[i][j + 1]:
+ 12|                     return False
+ 13|         return True
+
+=== ID: ext-sum-of-subarray-ranges
+LeetCode #2104 · Sum of Subarray Ranges（子数组范围和）· Medium · 分类：栈
+题意：把数组里每一段连续的数字都拿出来，算出这一段「最大减最小」，再把这些结果全部加起来。
+整体思路：把每一段连续的数字都看一遍。先定好开头 `start`，再让结尾 `end` 一格一格往右伸。每伸一格，只要把新数字和手里记着的「最小」「最大」比一比就能更新，不用把整段重新看一遍。每一段的范围是 最大 - 最小，全都加进 `total`。例子 [1,2,3]：从 1 开头的三段范围是 0、1、2，从 2 开头的是 0、1，从 3 开头的是 0，加起来是 4。
+代码：
+  1| class Solution:
+  2|     def subArrayRanges(self, nums: List[int]) -> int:
+  3|         n = len(nums)
+  4|         total = 0
+  5|         for start in range(n):
+  6|             smallest = nums[start]
+  7|             biggest = nums[start]
+  8|             for end in range(start, n):
+  9|                 smallest = min(smallest, nums[end])
+ 10|                 biggest = max(biggest, nums[end])
+ 11|                 total += biggest - smallest
+ 12|         return total
+
+=== ID: ext-consecutive-characters
+LeetCode #1446 · Consecutive Characters（连续字符）· Easy · 分类：动态规划
+题意：找出字符串里由同一个字母连续组成的最长一段，交出它的长度。
+整体思路：像数一串珠子里「连在一起的同色珠子」最长有几颗：从左到右看字母，用 `current` 数现在这一串连着几个一样的。和前一个一样，就加 1；不一样，就从 1 重新数。每一步都拿 `current` 和最长的记录 `best` 比一比，更长就记下来。最后 `best` 就是答案。
+代码：
+  1| class Solution:
+  2|     def maxPower(self, s: str) -> int:
+  3|         best = 1
+  4|         current = 1
+  5|         for i in range(1, len(s)):
+  6|             if s[i] == s[i - 1]:
+  7|                 current += 1
+  8|             else:
+  9|                 current = 1
+ 10|             best = max(best, current)
+ 11|         return best
+
+=== ID: ext-apply-discount-to-prices
+LeetCode #2288 · Apply Discount to Prices（价格减免）· Medium · 分类：数学与几何
+题意：句子里「$ 后面全是数字」的词是价格。把每个价格减掉 discount%，写成保留两位小数的样子，其他词不变，交出新句子。
+整体思路：先按空格把句子拆成一个个词。每个词检查三件事：至少两个字、第一个是 `$`、后面全是数字，都满足才是价格。价格减掉 discount%，就是只剩 (100 - discount)%：先乘 (100 - discount)，再除以 100。然后写成两位小数，比如 1 写成 1.00。最后用空格把所有词重新连成一句话。
+代码：
+  1| class Solution:
+  2|     def discountPrices(self, sentence: str, discount: int) -> str:
+  3|         words = sentence.split(' ')
+  4|         for i in range(len(words)):
+  5|             word = words[i]
+  6|             if len(word) >= 2 and word[0] == '$' and word[1:].isdigit():
+  7|                 price = int(word[1:])
+  8|                 new_price = price * (100 - discount) / 100
+  9|                 words[i] = f'${new_price:.2f}'
+ 10|         return ' '.join(words)
+
+=== ID: ext-find-the-kth-largest-integer-in-the-array
+LeetCode #1985 · Find the Kth Largest Integer in the Array（找出数组中的第 K 大整数）· Medium · 分类：堆
+题意：一堆写成文字的整数（有的很长），找出第 k 大的那个，还是用文字交出来；一样的数各算一个。
+整体思路：这些数是用文字写的，直接按文字比会出错：文字是一个字一个字比的，「9」会比「10」大，因为 9 比 1 大。Python 的整数可以非常长（100 位也没问题），所以先把每段文字变成真正的整数，再从大到小排好，第 k 个就是答案，最后变回文字交出去。一样的数各占一个位置，排好后自然挨在一起，正好符合「各算一个」。
+代码：
+  1| class Solution:
+  2|     def kthLargestNumber(self, nums: List[str], k: int) -> str:
+  3|         numbers = []
+  4|         for text in nums:
+  5|             numbers.append(int(text))
+  6|         numbers.sort(reverse=True)
+  7|         return str(numbers[k - 1])

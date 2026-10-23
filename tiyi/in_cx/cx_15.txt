@@ -1,0 +1,1759 @@
+=== ID: carl-implement-queue-using-stacks
+原题：232. Implement Queue using Stacks（用栈实现队列）
+--- 卡 baby：🍼 宝宝题「拿走最上面的盘子」
+题目：一摞盘子 `plates`（列表，最后一个是最上面那个）。拿走最上面那个盘子，交出 [拿走的那个, 剩下的一摞]。
+参数：plates
+答案代码：
+```python
+def take_top(plates: list[int]) -> list:
+    top = plates.pop()
+    return [top, plates]
+```
+--- 卡 mini：🧩 热身小题「盘子搬到另一摞」
+题目：一摞盘子用列表 `in_stack` 表示，最后一个是最上面那个。每次只能从最上面拿一个，放到另一摞 `out_stack` 的最上面，直到 `in_stack` 搬空。交出 `out_stack`。
+参数：in_stack
+答案代码：
+```python
+def pour(in_stack: list[int | str]) -> list[int | str]:
+    out_stack = []
+    while in_stack:
+        out_stack.append(in_stack.pop())
+    return out_stack
+```
+--- 卡 v2：🏢 大厂面试追问「随时知道最小的」
+原题 队伍只有 `push`、`pop`、`peek`、`empty`，不用管里面谁最小 → 改成 再加一个 `getMin`：随时交出队伍里现在最小的数，而且要很快（不能每次把整队看一遍）
+面试官问：如果还要随时问队伍里最小的数是几，而且要马上答出来，你怎么改？
+题目：还是用两摞盘子（只能动最上面）做一个先来先走的队伍 `MyQueue`，有 `push`、`pop`、`peek`、`empty`。再加一个 `getMin`：交出队伍里现在最小的数，每次都要很快答出来。保证 `pop`、`peek`、`getMin` 时队伍不是空的。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(n)，另一个没写）
+答案代码：
+```python
+class MyQueue:
+    def __init__(self):
+        self.in_stack = []
+        self.out_stack = []
+
+    def push(self, x: int) -> None:
+        low = min(x, self.in_stack[-1][1]) if self.in_stack else x
+        self.in_stack.append((x, low))
+
+    def pop(self) -> int:
+        self.peek()
+        return self.out_stack.pop()[0]
+
+    def peek(self) -> int:
+        if not self.out_stack:
+            while self.in_stack:
+                x = self.in_stack.pop()[0]
+                low = min(x, self.out_stack[-1][1]) if self.out_stack else x
+                self.out_stack.append((x, low))
+        return self.out_stack[-1][0]
+
+    def getMin(self) -> int:
+        if not self.in_stack:
+            return self.out_stack[-1][1]
+        if not self.out_stack:
+            return self.in_stack[-1][1]
+        return min(self.in_stack[-1][1], self.out_stack[-1][1])
+
+    def empty(self) -> bool:
+        return not self.in_stack and not self.out_stack
+
+
+class Solution:
+    def runOps(self, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyQueue()
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+--- 卡 v5：🏢 大厂面试追问 3「两头进出的队伍」
+原题 队伍只在后面进、前面出；`in_stack` 满了才一次全搬到 `out_stack` → 改成 做成两头都能进能出的双端队伍：新加 `pushFront`（插队站最前面）和 `popBack`（拿走最后面的），而且每个操作都要均摊 O(1)，两头来回做也不能每次搬一整摞
+面试官问：如果队伍两头都能进能出（插队站最前面、拿走最后面的），怎么保证每个操作均摊 O(1)？
+题目：只用两个栈（像两摞盘子，只能在最上面放和拿），做出双端队伍 `MyDeque`：`push` 让 x 排到队伍最后面，`pushFront` 让 x 插队站到最前面，`pop` 拿走并交出最前面的人，`popBack` 拿走并交出最后面的人，`peek` 只看最前面的人，`empty` 问是不是空的。每个操作要均摊 O(1)：连着做很多次，平均每次只用常数步。保证不会对空队伍做 `pop`、`popBack`、`peek`。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(n)，另一个没写）
+答案代码：
+```python
+class MyDeque:
+    def __init__(self):
+        self.in_stack = []
+        self.out_stack = []
+
+    def push(self, x: int) -> None:
+        self.in_stack.append(x)
+
+    def pushFront(self, x: int) -> None:
+        self.out_stack.append(x)
+
+    def pop(self) -> int:
+        self.peek()
+        return self.out_stack.pop()
+
+    def popBack(self) -> int:
+        if not self.in_stack:
+            half = (len(self.out_stack) + 1) // 2
+            self.in_stack = self.out_stack[:half][::-1]
+            self.out_stack = self.out_stack[half:]
+        return self.in_stack.pop()
+
+    def peek(self) -> int:
+        if not self.out_stack:
+            half = (len(self.in_stack) + 1) // 2
+            self.out_stack = self.in_stack[:half][::-1]
+            self.in_stack = self.in_stack[half:]
+        return self.out_stack[-1]
+
+    def empty(self) -> bool:
+        return not self.in_stack and not self.out_stack
+
+
+class Solution:
+    def runOps(self, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyDeque()
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+--- 卡 v0：🔀 变式 1「队伍里有几个」
+原题 `empty` 只问队伍是不是空的 → 改成 把 `empty` 换成 `size`：交出队伍里现在有几个
+题目：还是用两摞盘子（只能动最上面）做一个先来先走的队伍 `MyQueue`，有 `push`、`pop`、`peek`。这次不问空不空，改成 `size`：交出队伍里现在一共有几个。保证 `pop`、`peek` 时队伍不是空的。
+参数：（设计题：一串操作）
+答案代码：
+```python
+class MyQueue:
+    def __init__(self):
+        self.in_stack = []
+        self.out_stack = []
+
+    def push(self, x: int) -> None:
+        self.in_stack.append(x)
+
+    def pop(self) -> int:
+        self.peek()
+        return self.out_stack.pop()
+
+    def peek(self) -> int:
+        if not self.out_stack:
+            while self.in_stack:
+                self.out_stack.append(self.in_stack.pop())
+        return self.out_stack[-1]
+
+    def size(self) -> int:
+        return len(self.in_stack) + len(self.out_stack)
+
+
+class Solution:
+    def runOps(self, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyQueue()
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+--- 卡 v1：🔀 变式 2「最后一个人走了」
+原题 队伍只能从最前面拿走人（`pop`） → 改成 排在最后面的人也可以离开：新加 `popBack`，拿走并交出队伍最后面的那个
+题目：还是用两摞盘子（只能动最上面）做队伍 `MyQueue`，有 `push`、`pop`、`peek`、`empty`。再加一个 `popBack`：排在队伍最后面的人等不及了，让他离开，并交出他。保证 `pop`、`peek`、`popBack` 时队伍不是空的。
+参数：（设计题：一串操作）
+答案代码：
+```python
+class MyQueue:
+    def __init__(self):
+        self.in_stack = []
+        self.out_stack = []
+
+    def push(self, x: int) -> None:
+        self.in_stack.append(x)
+
+    def pop(self) -> int:
+        self.peek()
+        return self.out_stack.pop()
+
+    def peek(self) -> int:
+        if not self.out_stack:
+            while self.in_stack:
+                self.out_stack.append(self.in_stack.pop())
+        return self.out_stack[-1]
+
+    def popBack(self) -> int:
+        if not self.in_stack:
+            while self.out_stack:
+                self.in_stack.append(self.out_stack.pop())
+        return self.in_stack.pop()
+
+    def empty(self) -> bool:
+        return not self.in_stack and not self.out_stack
+
+
+class Solution:
+    def runOps(self, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyQueue()
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+--- 卡 v4：🔀 变式 3「插队站最前面」
+原题 新来的人只能排到队伍最后面 → 改成 新加 pushFront(x)：让 `x` 插队，直接站到队伍最前面
+题目：用两摞盘子做一个先来先走的队伍。除了 `push`（排到最后）、`pop`、`peek`、`empty`，再加一个 pushFront(x)：让 `x` 插队，直接站到队伍最前面，下一个出队的就是它。
+参数：（设计题：一串操作）
+答案代码：
+```python
+class MyQueue:
+    def __init__(self):
+        self.in_stack = []
+        self.out_stack = []
+
+    def push(self, x: int) -> None:
+        self.in_stack.append(x)
+
+    def pop(self) -> int:
+        self.peek()
+        return self.out_stack.pop()
+
+    def peek(self) -> int:
+        if not self.out_stack:
+            while self.in_stack:
+                self.out_stack.append(self.in_stack.pop())
+        return self.out_stack[-1]
+
+    def pushFront(self, x: int) -> None:
+        self.out_stack.append(x)
+
+    def empty(self) -> bool:
+        return not self.in_stack and not self.out_stack
+
+
+class Solution:
+    def runOps(self, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyQueue()
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+--- 卡 v6：🧭 方向练习 1「只记最近几个的栈」
+原题 用两摞盘子（栈）做出先来先走的队列，队伍想排多长都行 → 改成 反过来，只用队列做出后进先出的栈，而且栈最多只记最近的 `k` 个：放满再放，最早放的那个被挤掉
+面试官问：如果只能用队列，要做出一个栈，而且栈只记最近的 `k` 个，怎么做？
+题目：只用队列（排队：只能从队尾放进去、从队头拿出来）做出一个栈 `MyStack(k)`：`push` 放一个数，`pop` 拿走并交出最近放的数，`top` 只看最近放的数，`empty` 问是不是空的。栈最多只记最近的 `k` 个数：放满以后再 `push`，最早放进去的那个就被挤掉。保证不会对空栈 `pop`、`top`。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(k)，另一个没写）
+答案代码：
+```python
+class MyStack:
+    def __init__(self, k: int):
+        self.queue = deque()
+        self.k = k
+
+    def push(self, x: int) -> None:
+        self.queue.append(x)
+        if len(self.queue) > self.k:
+            self.queue.popleft()
+
+    def pop(self) -> int:
+        for _ in range(len(self.queue) - 1):
+            self.queue.append(self.queue.popleft())
+        return self.queue.popleft()
+
+    def top(self) -> int:
+        x = self.pop()
+        self.queue.append(x)
+        return x
+
+    def empty(self) -> bool:
+        return not self.queue
+
+
+class Solution:
+    def runOps(self, k: int, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyStack(k)
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+--- 卡 v7：🧭 方向练习 2「会扩容的循环队列」
+原题 队伍用两摞盘子（栈）做，想放多少放多少 → 改成 队伍用一个循环着用的数组做，数组满了就扩成两倍，还要能问数组现在有多大
+面试官问：如果队伍只能用一个循环着用的数组做，数组满了还要继续放，怎么保证每个操作均摊 O(1)？
+题目：用一个数组（不用现成的队伍）做队伍 `MyQueue(k)`，数组一开始有 `k` 个位置，队头和队尾在数组里循环着用。`push` 放到队伍最后面，数组满了就先扩成原来的 2 倍再放；`pop` 拿走并交出最前面的人；`peek` 看最前面的人；`empty` 问是不是空的；`capacity` 交出数组现在有多少个位置。保证不会对空队伍 `pop`、`peek`。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(n)，另一个没写）
+答案代码：
+```python
+class MyQueue:
+    def __init__(self, k: int):
+        self.data = [0] * k
+        self.head = 0
+        self.size = 0
+
+    def push(self, x: int) -> None:
+        if self.size == len(self.data):
+            bigger = [0] * (2 * len(self.data))
+            for i in range(self.size):
+                bigger[i] = self.data[(self.head + i) % len(self.data)]
+            self.data = bigger
+            self.head = 0
+        self.data[(self.head + self.size) % len(self.data)] = x
+        self.size += 1
+
+    def pop(self) -> int:
+        x = self.data[self.head]
+        self.head = (self.head + 1) % len(self.data)
+        self.size -= 1
+        return x
+
+    def peek(self) -> int:
+        return self.data[self.head]
+
+    def empty(self) -> bool:
+        return self.size == 0
+
+    def capacity(self) -> int:
+        return len(self.data)
+
+
+class Solution:
+    def runOps(self, k: int, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyQueue(k)
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+--- 卡 u0：⬆️ 升级追问 1「能一键反转的队伍」
+原题 队伍只能 `push`、`pop`、`peek`、`empty`，次序永远是先来先走 → 改成 再加一个 `reverse`：一下子把整支队伍前后反过来，而且每个操作都要均摊 O(1)
+面试官问：如果队伍还要支持 reverse，把整支队伍前后反过来，而且每个操作都要均摊 O(1)，你怎么做？
+题目：还是用两摞盘子（只能动最上面）做一个先来先走的队伍 `MyQueue`，有 `push`、`pop`、`peek`、`empty`。这次再加 `reverse`：把整支队伍前后反过来（队尾变队头）。保证 `pop`、`peek` 时队伍不是空的。每个操作都要均摊 O(1)，不能每次反转都把所有人搬一遍。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(n)，另一个没写）
+答案代码：
+```python
+class MyQueue:
+    def __init__(self):
+        self.in_stack = []
+        self.out_stack = []
+
+    def push(self, x: int) -> None:
+        self.in_stack.append(x)
+
+    def pop(self) -> int:
+        self.peek()
+        return self.out_stack.pop()
+
+    def peek(self) -> int:
+        if not self.out_stack:
+            half = (len(self.in_stack) + 1) // 2
+            self.out_stack = self.in_stack[:half][::-1]
+            self.in_stack = self.in_stack[half:]
+        return self.out_stack[-1]
+
+    def empty(self) -> bool:
+        return not self.in_stack and not self.out_stack
+
+    def reverse(self) -> None:
+        self.in_stack, self.out_stack = self.out_stack, self.in_stack
+
+
+class Solution:
+    def runOps(self, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyQueue()
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+
+=== ID: carl-implement-stack-using-queues
+原题：225. Implement Stack using Queues（用队列实现栈）
+--- 卡 baby：🍼 宝宝题「排头走到队尾」
+题目：一条队伍 `q`（列表，第一个是排头）。让排头的人出队，再排到队尾，这叫转一格。转一格以后，交出队伍现在的样子。
+参数：q
+答案代码：
+```python
+def turn_once(q: list[int]) -> list[int]:
+    q.append(q.pop(0))
+    return q
+```
+--- 卡 mini：🧩 热身小题「队伍转一转」
+题目：一条队伍 `q`（列表，第一个是排头）。让排头的人出队、再排到队尾，叫转一格。转 `k` 格以后，交出队伍现在的样子。试试 `deque` 的 `popleft()` 和 `append()`。
+参数：q、k
+答案代码：
+```python
+from collections import deque
+def turn(q: list[int], k: int) -> list[int]:
+    q = deque(q)
+    for _ in range(k):
+        q.append(q.popleft())
+    return list(q)
+```
+--- 卡 v2：🏢 大厂面试追问「让 push 变快」
+原题 `push` 时转圈，让新来的转到队伍最前面；`push` 慢，`pop` 和 `top` 快 → 改成 `push` 要快：新来的直接排到最后，转圈的活挪到 `pop` 里去做
+面试官问：如果 push 特别多、pop 很少，能不能让 push 变快，把转圈的活留给 pop？
+题目：还是只用一条队伍 `deque`（只从后面进、从前面出）做一摞盘子 `MyStack`，有 `push`、`pop`、`top`、`empty`。这次要求 `push` 一下就做完（只排到最后），`pop` 和 `top` 慢一点没关系。保证 `pop`、`top` 时不是空的。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(n)，另一个没写）
+答案代码：
+```python
+class MyStack:
+    def __init__(self):
+        self.q = deque()
+
+    def push(self, x: int) -> None:
+        self.q.append(x)
+
+    def pop(self) -> int:
+        for _ in range(len(self.q) - 1):
+            self.q.append(self.q.popleft())
+        return self.q.popleft()
+
+    def top(self) -> int:
+        x = self.pop()
+        self.q.append(x)
+        return x
+
+    def empty(self) -> bool:
+        return len(self.q) == 0
+
+
+class Solution:
+    def runOps(self, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyStack()
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+--- 卡 v5：🏢 大厂面试追问 3「拿走栈里最大的」
+原题 栈只能放、拿、看最上面的盘子，拿走的一定是最上面的 → 改成 新加 `peekMax` 和 `popMax`：随时看栈里最大的数，或者把最大的数（可能压在中间）拿走，有好几个一样大的拿最靠上面的
+面试官问：如果还要随时拿走栈里最大的数，它可能压在中间，只能用队伍转圈的话怎么拿？
+题目：只用一条队伍，做出栈 `MyStack`，除了 `push`、`pop`、`top`、`empty`，再加两个操作：`peekMax` 交出栈里最大的数，不拿走；`popMax` 把栈里最大的数拿走并交出，如果有好几个一样大的，拿最靠上面的那个，其他的盘子保持原来的先后顺序。保证栈不是空的时候才会问。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：时间 O(1)，另一个没写）
+答案代码：
+```python
+class MyStack:
+    def __init__(self):
+        self.q = deque()
+
+    def push(self, x: int) -> None:
+        self.q.append(x)
+        for _ in range(len(self.q) - 1):
+            self.q.append(self.q.popleft())
+
+    def pop(self) -> int:
+        return self.q.popleft()
+
+    def top(self) -> int:
+        return self.q[0]
+
+    def peekMax(self) -> int:
+        return max(self.q)
+
+    def popMax(self) -> int:
+        biggest = self.peekMax()
+        found = False
+        for _ in range(len(self.q)):
+            x = self.q.popleft()
+            if x == biggest and not found:
+                found = True
+            else:
+                self.q.append(x)
+        return biggest
+
+    def empty(self) -> bool:
+        return len(self.q) == 0
+
+
+class Solution:
+    def runOps(self, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyStack()
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+--- 卡 v0：🔀 变式 1「塞到最下面」
+原题 新来的盘子只能放到这摞的最上面（`push`） → 改成 新加 `pushBottom`：把新来的盘子塞到这摞的最下面
+题目：还是用一条队伍 `deque`（只从后面进、从前面出）做一摞盘子 `MyStack`，有 `push`、`pop`、`top`、`empty`。再加一个 `pushBottom`：把 `x` 塞到这摞盘子的最下面。保证 `pop`、`top` 时不是空的。
+参数：（设计题：一串操作）
+答案代码：
+```python
+class MyStack:
+    def __init__(self):
+        self.q = deque()
+
+    def push(self, x: int) -> None:
+        self.q.append(x)
+        for _ in range(len(self.q) - 1):
+            self.q.append(self.q.popleft())
+
+    def pushBottom(self, x: int) -> None:
+        self.q.append(x)
+
+    def pop(self) -> int:
+        return self.q.popleft()
+
+    def top(self) -> int:
+        return self.q[0]
+
+    def empty(self) -> bool:
+        return len(self.q) == 0
+
+
+class Solution:
+    def runOps(self, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyStack()
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+--- 卡 v1：🔀 变式 2「抽走最下面的」
+原题 只能拿走最上面的盘子（`pop`） → 改成 新加 `popBottom`：抽走这摞最下面的盘子，并交出它
+题目：还是用一条队伍 `deque`（只从后面进、从前面出）做一摞盘子 `MyStack`，有 `push`、`pop`、`top`、`empty`。再加一个 `popBottom`：把最下面的盘子（最早放的）抽出来交出，别的盘子顺序不变。保证 `pop`、`top`、`popBottom` 时不是空的。
+参数：（设计题：一串操作）
+答案代码：
+```python
+class MyStack:
+    def __init__(self):
+        self.q = deque()
+
+    def push(self, x: int) -> None:
+        self.q.append(x)
+        for _ in range(len(self.q) - 1):
+            self.q.append(self.q.popleft())
+
+    def pop(self) -> int:
+        return self.q.popleft()
+
+    def top(self) -> int:
+        return self.q[0]
+
+    def empty(self) -> bool:
+        return len(self.q) == 0
+
+    def popBottom(self) -> int:
+        for _ in range(len(self.q) - 1):
+            self.q.append(self.q.popleft())
+        return self.q.popleft()
+
+
+class Solution:
+    def runOps(self, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyStack()
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+--- 卡 v4：🔀 变式 3「给栈底的盘子加分」
+原题 盘子放进去以后，数就不会变了 → 改成 新加 inc：栈底往上的前 `k` 个盘子，数都加上 `val`
+题目：用一条队伍做一个后来先走的栈。除了 `push`、`pop`、`top`、`empty`，再加一个 inc(k, val)：栈底往上的前 `k` 个盘子，上面的数都加上 `val`；如果盘子不够 `k` 个，就全部都加。
+参数：（设计题：一串操作）
+答案代码：
+```python
+class MyStack:
+    def __init__(self):
+        self.q = deque()
+
+    def push(self, x: int) -> None:
+        self.q.append(x)
+        for _ in range(len(self.q) - 1):
+            self.q.append(self.q.popleft())
+
+    def pop(self) -> int:
+        return self.q.popleft()
+
+    def top(self) -> int:
+        return self.q[0]
+
+    def inc(self, k: int, val: int) -> None:
+        for i in range(max(0, len(self.q) - k), len(self.q)):
+            self.q[i] += val
+
+    def empty(self) -> bool:
+        return len(self.q) == 0
+
+
+class Solution:
+    def runOps(self, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyStack()
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+--- 卡 v6：🧭 方向练习 1「用栈做队列看队尾」
+原题 只能用队伍，做出后来先走的栈 → 改成 反过来只能用栈，做出先进先出的队列，还要能用 `peekBack` 看队尾
+面试官问：如果反过来，手上只有栈，要做出先进先出的队列，还要能随时看到队尾，你怎么做？
+题目：只用栈（只许从末尾放进去、从末尾拿出来），做出先进先出的队列 `MyQueue`：`push` 把 `x` 排到队尾，`pop` 拿走并交出队头，`peek` 交出队头但不拿走，`peekBack` 交出队尾（最后排进来的那个）但不拿走，`empty` 问队伍是不是空的。保证队伍不空时才会问 `pop`、`peek`、`peekBack`。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(n)，另一个没写）
+答案代码：
+```python
+class MyQueue:
+    def __init__(self):
+        self.inbox = []
+        self.outbox = []
+
+    def push(self, x: int) -> None:
+        self.inbox.append(x)
+
+    def move(self) -> None:
+        if not self.outbox:
+            while self.inbox:
+                self.outbox.append(self.inbox.pop())
+
+    def pop(self) -> int:
+        self.move()
+        return self.outbox.pop()
+
+    def peek(self) -> int:
+        self.move()
+        return self.outbox[-1]
+
+    def peekBack(self) -> int:
+        if self.inbox:
+            return self.inbox[-1]
+        return self.outbox[0]
+
+    def empty(self) -> bool:
+        return len(self.inbox) == 0 and len(self.outbox) == 0
+
+
+class Solution:
+    def runOps(self, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyQueue()
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+--- 卡 v7：🧭 方向练习 2「最多能弹出几个」
+原题 只是做出一个栈，别人说放就放、说拿就拿 → 改成 给一个压入顺序和一个想要的弹出顺序，交出照着它最多能连着弹出几个
+面试官问：给一个入栈顺序和一个想要的出栈顺序，用你做好的栈真的压一压、弹一弹，最多能照着弹出几个？
+题目：有一个栈 `MyStack`，要按 `pushed` 的顺序把数一个个压进去，压的过程中可以随时弹出最上面的数。再给一个想要的弹出顺序 `popped`（和 `pushed` 是同一批数，各不相同）。照着 `popped` 从头往后一个个弹，交出最多能连着弹出几个；全都弹得出来，就交出总个数。
+参数：pushed、popped
+（这张卡的「面试时这样说」里只写了：时间 O(n)，另一个没写）
+答案代码：
+```python
+class MyStack:
+    def __init__(self):
+        self.q = deque()
+
+    def push(self, x: int) -> None:
+        self.q.append(x)
+        for _ in range(len(self.q) - 1):
+            self.q.append(self.q.popleft())
+
+    def pop(self) -> int:
+        return self.q.popleft()
+
+    def top(self) -> int:
+        return self.q[0]
+
+    def empty(self) -> bool:
+        return len(self.q) == 0
+
+
+class Solution:
+    def maxPops(self, pushed: List[int], popped: List[int]) -> int:
+        stack = MyStack()
+        j = 0
+        for x in pushed:
+            stack.push(x)
+            while not stack.empty() and stack.top() == popped[j]:
+                stack.pop()
+                j += 1
+        return j
+```
+--- 卡 v8：🧭 方向练习 3「最常见的先出」
+原题 `pop` 拿走的永远是最上面的盘子 → 改成 `pop` 和 `top` 改成只认出现次数最多的数，并列时取最靠上面的那一个
+面试官问：如果 `pop` 不拿最上面的盘子，而是拿出现次数最多的数，并列时拿最靠上面的，怎么让每个操作都很快？
+题目：做出栈 `MyStack`：`push` 放一个数到最上面；`pop` 不拿最上面的，而是拿走栈里出现次数最多的数（好几个并列，就取其中最靠上面的数），拿走的是这个数最靠上面的一个盘子，并交出它；`top` 交出 `pop` 会拿的那个数，但不拿走；`empty` 问栈是不是空的。保证栈不空时才会问 `pop`、`top`。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：时间 O(n)，另一个没写）
+答案代码：
+```python
+class MyStack:
+    def __init__(self):
+        self.cnt = defaultdict(int)
+        self.groups = defaultdict(list)
+        self.maxf = 0
+
+    def push(self, x: int) -> None:
+        self.cnt[x] += 1
+        f = self.cnt[x]
+        self.maxf = max(self.maxf, f)
+        self.groups[f].append(x)
+
+    def pop(self) -> int:
+        x = self.groups[self.maxf].pop()
+        self.cnt[x] -= 1
+        if not self.groups[self.maxf]:
+            self.maxf -= 1
+        return x
+
+    def top(self) -> int:
+        return self.groups[self.maxf][-1]
+
+    def empty(self) -> bool:
+        return self.maxf == 0
+
+
+class Solution:
+    def runOps(self, operations: List[str], values: List[List[int]]) -> List[Any]:
+        obj = MyStack()
+        out = []
+        for op, arg in zip(operations, values):
+            out.append(getattr(obj, op)(*arg))
+        return out
+```
+
+=== ID: carl-remove-all-adjacent-duplicates-in-string
+原题：1047. Remove All Adjacent Duplicates In String（删除字符串中的所有相邻重复项）
+--- 卡 baby：🍼 宝宝题「和最上面一样吗」
+题目：一摞积木 `stack`（列表，最后一个是最上面那块，至少有一块），又来了一块新积木 `ch`。新积木和最上面那块一样，就交出 True；不一样交出 False。
+参数：stack、ch
+答案代码：
+```python
+def same_top(stack: list[str], ch: str) -> bool:
+    return stack[-1] == ch
+```
+--- 卡 mini：🧩 热身小题「一样的就不叠」
+题目：把 `s` 的字母一个个叠成一摞（栈，用列表 `stack`）。新来的字母要是和最上面那个一样，就不叠上去。最后把这一摞按顺序连成一串交出。
+参数：s
+答案代码：
+```python
+def squash(s: str) -> str:
+    stack = []
+    for ch in s:
+        if not stack or stack[-1] != ch:
+            stack.append(ch)
+    return ''.join(stack)
+```
+--- 卡 v0：🔀 变式 1「大小写消消乐」
+原题 挨着的两个字母一模一样，就一起消掉 → 改成 挨着的两个是同一个字母、一个大写一个小写（像 a 和 A），才一起消掉
+题目：`s` 是一串英文字母，有大写也有小写。挨着的两个字母要是同一个字母、一个大写一个小写（像 a 和 A、B 和 b），就一起消掉；消完以后新挨着的还能接着消，一直消到不能再消。交出剩下的字符串（可能是空的）。
+参数：s
+答案代码：
+```python
+class Solution:
+    def removeCasePairs(self, s: str) -> str:
+        stack = []
+        for ch in s:
+            if stack and stack[-1].swapcase() == ch:
+                stack.pop()
+            else:
+                stack.append(ch)
+        return "".join(stack)
+```
+--- 卡 v1：🔀 变式 2「字母合成」
+原题 挨着的两个一样的字母，一起消掉 → 改成 挨着的两个一样的字母不消掉，而是合成下一个字母（两个 a 合成 b）
+题目：把 `s` 的字母从左往右一个一个放进来。新来的字母要是和前面紧挨着的那个一样，两个就合成下一个字母（两个 a 合成 b，两个 b 合成 c……）；合出来的新字母还要接着和前面的比，一样就接着合。`s` 里只有 a 到 e，交出最后剩下的字符串。
+参数：s
+答案代码：
+```python
+class Solution:
+    def mergeLetters(self, s: str) -> str:
+        stack = []
+        for ch in s:
+            while stack and stack[-1] == ch:
+                stack.pop()
+                ch = chr(ord(ch) + 1)
+            stack.append(ch)
+        return "".join(stack)
+```
+--- 卡 v4：🔀 变式 3「一共消掉几对」
+原题 交出消完以后剩下的字母 → 改成 不管剩下什么，交出一共消掉了几对
+题目：给你一串字母 `s`。每次把紧挨着的两个相同字母一起消掉（算一对），一直消到不能再消。交出一共消掉了几对。
+参数：s
+答案代码：
+```python
+class Solution:
+    def countPairs(self, s: str) -> int:
+        stack = []
+        pairs = 0
+        for ch in s:
+            if stack and stack[-1] == ch:
+                stack.pop()
+                pairs += 1
+            else:
+                stack.append(ch)
+        return pairs
+```
+
+=== ID: carl-backspace-string-compare
+原题：844. Backspace String Compare（比较含退格的字符串）
+--- 卡 baby：🍼 宝宝题「按一下退格键」
+题目：输入框里的字排成列表 `box`。按一下退格键：框里有字，就删掉最后打的那个；框里是空的，就什么也不做。交出按完以后的 `box`。
+参数：box
+答案代码：
+```python
+def backspace(box: list[str]) -> list[str]:
+    if box:
+        box.pop()
+    return box
+```
+--- 卡 mini：🧩 热身小题「退格键打字」
+题目：把 `text` 一个字一个字打进空白的输入框，'#' 是退格键，会删掉最后打的那个字（框里空的就什么也不做）。交出最后框里剩下的字。
+参数：text
+答案代码：
+```python
+def typed(text: str) -> str:
+    stack = []
+    for ch in text:
+        if ch == '#':
+            if stack:
+                stack.pop()
+        else:
+            stack.append(ch)
+    return ''.join(stack)
+```
+--- 卡 v0：🔀 变式 1「多了一个清空键」
+原题 输入框里只有退格键 `#`：按一下删掉最后打的那个字 → 改成 又多了一个清空键 `@`：按一下把框里的字全部删光
+题目：把 `s` 和 `t` 分别打进空白的输入框：'#' 是退格键，删掉最后打的那个字（框里空的就什么也不做）；'@' 是清空键，把框里的字全部删光。看最后两个框里的字是不是一模一样，一样交出 True，不一样交出 False。
+参数：s、t
+答案代码：
+```python
+class Solution:
+    def backspaceCompare(self, s: str, t: str) -> bool:
+        def build(text: str) -> List[str]:
+            stack = []
+            for ch in text:
+                if ch == "#":
+                    if stack:
+                        stack.pop()
+                elif ch == "@":
+                    stack.clear()
+                else:
+                    stack.append(ch)
+            return stack
+
+        return build(s) == build(t)
+```
+--- 卡 v1：🔀 变式 2「最少按几下键」
+原题 只问两个框里最后打出来的字是不是一样 → 改成 不一样也没关系：交出最少还要按几下键，才能把 `s` 的框改成和 `t` 的框一模一样
+题目：把 `s`、`t` 分别打进两个空白的输入框（'#' 是退格键）。现在要把第一个框里的字改成和第二个框一模一样：每按一下，只能删掉最后一个字（退格），或者在最后面打一个字。交出最少要按几下。
+参数：s、t
+答案代码：
+```python
+class Solution:
+    def minPresses(self, s: str, t: str) -> int:
+        def build(text: str) -> List[str]:
+            stack = []
+            for ch in text:
+                if ch == "#":
+                    if stack:
+                        stack.pop()
+                else:
+                    stack.append(ch)
+            return stack
+
+        a, b = build(s), build(t)
+        same = 0
+        while same < len(a) and same < len(b) and a[same] == b[same]:
+            same += 1
+        return (len(a) - same) + (len(b) - same)
+```
+--- 卡 v4：🔀 变式 3「双倍退格键」
+原题 按一下退格键 `#` 只删掉最后打的一个字 → 改成 按一下退格键 `#` 一次删掉最后打的两个字（只剩一个字就删这一个，没字就什么也不删）
+题目：给你两串打字记录 `s` 和 `t`，里面的 `#` 是一个特别的退格键：按一下会删掉框里最后打的两个字（只剩一个字就删这一个，框里没字就什么也不会发生）。把它们分别打进空白的输入框，问最后打出来的字是不是一样：一样交出 True，不一样交出 False。
+参数：s、t
+答案代码：
+```python
+class Solution:
+    def doubleBackspaceCompare(self, s: str, t: str) -> bool:
+        def build(text: str) -> List[str]:
+            stack = []
+            for ch in text:
+                if ch == "#":
+                    for _ in range(2):
+                        if stack:
+                            stack.pop()
+                else:
+                    stack.append(ch)
+            return stack
+
+        return build(s) == build(t)
+```
+
+=== ID: carl-symmetric-tree
+原题：101. Symmetric Tree（对称二叉树）
+--- 卡 baby：🍼 宝宝题「正好空一个座位吗」
+题目：电影院的两个座位 `a`、`b`，坐着人就写他的号码，空座位写 None。正好只有一个座位空着，就交出 True；两个都空、或者两个都坐着人，就交出 False。
+参数：a、b
+答案代码：
+```python
+def one_empty(a: int | None, b: int | None) -> bool:
+    if a is None and b is None:
+        return False
+    return a is None or b is None
+```
+--- 卡 mini：🧩 热身小题「两棵树一样吗」
+题目：一棵树写成列表 [数, 左孩子, 右孩子]，没有孩子就写 None。判断两棵树 `a`、`b` 是不是一模一样：形状一样，同一个位置上的数也一样。试试递归：请更小的自己去比孩子。
+参数：a、b
+答案代码：
+```python
+def same(a: list | None, b: list | None) -> bool:
+    if a is None and b is None:
+        return True
+    if a is None or b is None:
+        return False
+    return a[0] == b[0] and same(a[1], b[1]) and same(a[2], b[2])
+```
+--- 卡 v0：🔀 变式 1「形状对称吗」
+原题 左右形状要像照镜子，镜子两边对应位置上的数也要一样 → 改成 只看形状像不像照镜子，数一样不一样都没关系
+题目：给你一棵二叉树的树根 `root`（每个家人最多两个孩子）。这次只看形状：把树从中间竖着对折，左边有家人的位置，右边对应的位置也要有家人，反过来也一样；家人身上的数不用一样。形状左右对称就交出 True，不然交出 False。
+参数：root
+答案代码：
+```python
+class Solution:
+    def isSymmetricShape(self, root: Optional[TreeNode]) -> bool:
+        def same(left, right):
+            if left is None and right is None:
+                return True
+            if left is None or right is None:
+                return False
+            return same(left.left, right.right) and same(left.right, right.left)
+
+        if root is None:
+            return True
+        return same(root.left, root.right)
+```
+--- 卡 v1：🔀 变式 2「两棵树照镜子」
+原题 一棵树自己的左半边和右半边照镜子 → 改成 给你两棵树，看第二棵是不是第一棵在镜子里的样子
+题目：给你两棵二叉树的树根 `root1` 和 `root2`。把第一棵树放到镜子前面，镜子里的样子（每个家人的左右两边都换过来）和第二棵树一模一样吗？形状和每个位置上的数都要一样。是就交出 True，不是就交出 False。两棵都是空树也算是。
+参数：root1、root2
+答案代码：
+```python
+class Solution:
+    def isMirror(self, root1: Optional[TreeNode], root2: Optional[TreeNode]) -> bool:
+        def same(left, right):
+            if left is None and right is None:
+                return True
+            if left is None or right is None:
+                return False
+            if left.val != right.val:
+                return False
+            return same(left.left, right.right) and same(left.right, right.left)
+
+        return same(root1, root2)
+```
+--- 卡 v4：🔀 变式 3「对面加起来是定数」
+原题 镜子对面的两个数要一模一样 → 改成 镜子对面的两个数不用一样，要加起来正好等于 `total`
+题目：给你一棵二叉树的树根 `root` 和一个数 `total`。像照镜子一样，左边那半棵树和右边那半棵树的形状要对称，而且镜子对面的两个数加起来都要正好等于 `total`。是就交出 True，不是就交出 False；空树交出 True。
+参数：root、total
+答案代码：
+```python
+class Solution:
+    def isMirrorSum(self, root: Optional[TreeNode], total: int) -> bool:
+        def same(left, right):
+            if left is None and right is None:
+                return True
+            if left is None or right is None:
+                return False
+            if left.val + right.val != total:
+                return False
+            return same(left.left, right.right) and same(left.right, right.left)
+
+        if root is None:
+            return True
+        return same(root.left, root.right)
+```
+
+=== ID: carl-minimum-depth-of-binary-tree
+原题：111. Minimum Depth of Binary Tree（二叉树的最小深度）
+--- 卡 baby：🍼 宝宝题「挑近的门出去」
+题目：教室有两个门：走到左门要 `l` 步，走到右门要 `r` 步，到了门口还要再迈 1 步才出门。挑近的那个门，交出最少一共要走几步。
+参数：l、r
+答案代码：
+```python
+def steps_out(l: int, r: int) -> int:
+    return 1 + min(l, r)
+```
+--- 卡 mini：🧩 热身小题「空的那边不算路」
+题目：一个家人要往下走到最近的叶子（没有孩子的家人）：左边那支最少要 `l` 层，右边那支最少要 `r` 层（0 表示那边没有孩子，不是路）。交出从这个家人算起最少要几层（自己也算 1 层）。
+参数：l、r
+答案代码：
+```python
+def combine(l: int, r: int) -> int:
+    if l == 0:
+        return 1 + r
+    if r == 0:
+        return 1 + l
+    return 1 + min(l, r)
+```
+--- 卡 v0：🔀 变式 1「最省力的路线」
+原题 每走过一个家人算 1 层，找走到最近的叶子要几层 → 改成 每个家人身上的数是走过他要花的力气，找走到叶子最少花多少力气
+题目：给你一棵二叉树的树根 `root`，每个家人身上的数（都是正数）是走过他要花的力气。从树根出发往下走，一直走到某个叶子（没有孩子的家人）才算到终点，路上每个家人的力气都要算上。交出最少要花多少力气。空树交出 0。
+参数：root
+答案代码：
+```python
+class Solution:
+    def minPathSum(self, root: Optional[TreeNode]) -> int:
+        if root is None:
+            return 0
+        if root.left is None:
+            return root.val + self.minPathSum(root.right)
+        if root.right is None:
+            return root.val + self.minPathSum(root.left)
+        return root.val + min(self.minPathSum(root.left), self.minPathSum(root.right))
+```
+--- 卡 v1：🔀 变式 2「最近的空位」
+原题 要走到叶子（一个孩子也没有的家人）才算终点 → 改成 孩子不满两个的家人就算终点：只有一个孩子也可以停
+题目：给你一棵二叉树的树根 `root`（像家谱，每个家人最多两个孩子）。新来了一个宝宝，要挂在一个孩子还不满两个的家人下面（没有孩子、或者只有一个孩子都行），越靠上越好。交出这个家人在第几层（树根是第 1 层）。树是空的就交出 0。
+参数：root
+答案代码：
+```python
+class Solution:
+    def minDepth(self, root: Optional[TreeNode]) -> int:
+        if root is None:
+            return 0
+        if root.left is None or root.right is None:
+            return 1
+        return 1 + min(self.minDepth(root.left), self.minDepth(root.right))
+```
+--- 卡 v4：🔀 变式 3「最少往左几次」
+原题 每走过一个家人都算 1 层，找走到最近叶子要几层 → 改成 只有往左走一步才算 1，往右走一步不算
+题目：给你一棵二叉树的树根 `root`。从树根往下走到任意一片叶子（没有孩子的家人）。往左孩子走一步要付 1 元，往右孩子走一步不要钱。交出走到叶子最少要付多少钱。空树交出 0。
+参数：root
+答案代码：
+```python
+class Solution:
+    def minLeftTurns(self, root: Optional[TreeNode]) -> int:
+        if root is None:
+            return 0
+        if root.left is None:
+            return self.minLeftTurns(root.right)
+        if root.right is None:
+            return 1 + self.minLeftTurns(root.left)
+        return min(1 + self.minLeftTurns(root.left), self.minLeftTurns(root.right))
+```
+
+=== ID: carl-count-complete-tree-nodes
+原题：222. Count Complete Tree Nodes（完全二叉树的节点个数）
+--- 卡 baby：🍼 宝宝题「排头走了剩谁」
+题目：一排小朋友 `nums`（至少有一个人）。排头的第一个人走了，交出剩下的人（顺序不变）。试试切片（剪出一段）。
+参数：nums
+答案代码：
+```python
+def rest(nums: list[int]) -> list[int]:
+    return nums[1:]
+```
+--- 卡 mini：🧩 热身小题「不用 len 数个数」
+题目：给你一排数 `nums`，不用 `len`，用递归（请更小的自己帮忙）数出有几个数：空的就交出 0；不空就是 1 加上「去掉第一个以后，剩下的有几个」。
+参数：nums
+答案代码：
+```python
+def count(nums: list[int]) -> int:
+    if not nums:
+        return 0
+    return 1 + count(nums[1:])
+```
+--- 卡 v0：🔀 变式 1「全家的数加起来」
+原题 数一数树上一共有几个家人 → 改成 把树上所有家人身上的数加起来
+题目：给你一棵完全二叉树的树根 `root`（上面每层都排满，最下层从左往右挨着排），每个家人身上有一个数。把所有家人身上的数加起来，交出总和。空树交出 0。
+参数：root
+答案代码：
+```python
+class Solution:
+    def sumNodes(self, root: Optional[TreeNode]) -> int:
+        if root is None:
+            return 0
+        return root.val + self.sumNodes(root.left) + self.sumNodes(root.right)
+```
+--- 卡 v1：🔀 变式 2「数一数有几片叶子」
+原题 每个家人都要数进去 → 改成 只数叶子：一个孩子也没有的家人
+题目：给你一棵完全二叉树的树根 `root`（上面每层都排满，最下层从左往右挨着排）。这次只数叶子：一个孩子也没有的家人。交出一共有几片叶子。空树交出 0。
+参数：root
+答案代码：
+```python
+class Solution:
+    def countLeaves(self, root: Optional[TreeNode]) -> int:
+        if root is None:
+            return 0
+        if root.left is None and root.right is None:
+            return 1
+        return self.countLeaves(root.left) + self.countLeaves(root.right)
+```
+--- 卡 v4：🔀 变式 3「有两个孩子的家人」
+原题 每个家人都数进去，不管他有几个孩子 → 改成 只数左孩子和右孩子都有的家人
+题目：给你一棵二叉树的树根 `root`。数一数有几个家人（节点）左孩子和右孩子都有；只有一个孩子，或者一个孩子也没有的家人，都不数。空树交出 0。
+参数：root
+答案代码：
+```python
+class Solution:
+    def countTwoKids(self, root: Optional[TreeNode]) -> int:
+        if root is None:
+            return 0
+        two = 1 if root.left is not None and root.right is not None else 0
+        return two + self.countTwoKids(root.left) + self.countTwoKids(root.right)
+```
+
+=== ID: carl-binary-tree-paths
+原题：257. Binary Tree Paths（二叉树的所有路径）
+--- 卡 baby：🍼 宝宝题「用箭头连站名」
+题目：公交车一路经过的站名排成列表 `path`（都是字）。用 '->' 把它们按顺序连成一条路线，交出这一串字。
+参数：path
+答案代码：
+```python
+def link(path: list[str]) -> str:
+    return '->'.join(path)
+```
+--- 卡 mini：🧩 热身小题「小松鼠记路线」
+题目：小松鼠爬树，口袋 `path` 记着一路经过的数。`ops` 是它的动作：数字是爬到这个数上，'back' 是退回上一个，'leaf' 是到了叶子，把口袋里的数用 -> 连成路线记下。交出所有路线。
+参数：ops
+答案代码：
+```python
+def routes(ops: list[int | str]) -> list[str]:
+    path, res = [], []
+    for op in ops:
+        if op == 'back':
+            path.pop()
+        elif op == 'leaf':
+            res.append('->'.join(path))
+        else:
+            path.append(str(op))
+    return res
+```
+--- 卡 v0：🔀 变式 1「从叶子往回走」
+原题 每条路线从树根写到叶子，像 1->2->5 → 改成 每条路线倒过来，从叶子写回树根，像 5->2->1
+题目：给你一棵二叉树的树根 `root`。从每个叶子（没有孩子的家人）出发，往上一直走回树根，把一路经过的数用 -> 连起来，写成一条路线。按叶子从左到右的顺序，交出所有路线。空树交出空列表。
+参数：root
+答案代码：
+```python
+class Solution:
+    def leafToRootPaths(self, root: Optional[TreeNode]) -> List[str]:
+        res = []
+        path = []
+
+        def backtrack(node):
+            path.append(str(node.val))
+            if node.left is None and node.right is None:
+                res.append("->".join(path[::-1]))
+            if node.left:
+                backtrack(node.left)
+            if node.right:
+                backtrack(node.right)
+            path.pop()
+
+        if root is None:
+            return res
+        backtrack(root)
+        return res
+```
+--- 卡 v1：🔀 变式 2「左拐右拐的路条」
+原题 路线上写的是一路经过的数 → 改成 路线上写的是怎么拐：往左走写 L，往右走写 R
+题目：给你一棵二叉树的树根 `root`。从树根走到每个叶子（没有孩子的家人），每往左孩子走一步写一个 L，往右孩子走一步写一个 R，连成一张路条（树根自己就是叶子，就写空的一串）。按叶子从左到右的顺序，交出所有路条。空树交出空列表。
+参数：root
+答案代码：
+```python
+class Solution:
+    def turnPaths(self, root: Optional[TreeNode]) -> List[str]:
+        res = []
+        path = []
+
+        def backtrack(node, step):
+            path.append(step)
+            if node.left is None and node.right is None:
+                res.append("".join(path))
+            if node.left:
+                backtrack(node.left, "L")
+            if node.right:
+                backtrack(node.right, "R")
+            path.pop()
+
+        if root is None:
+            return res
+        backtrack(root, "")
+        return res
+```
+--- 卡 v4：🔀 变式 3「全是奇数的路线」
+原题 把所有从树根到叶子的路线都写出来 → 改成 路线上经过的数必须全是奇数，路上有偶数的路线不写
+题目：给你一棵二叉树的树根 `root`，上面的数都是正整数。把从树根走到每个叶子（没有孩子的家人）的路线写成像 1->3->5 这样的文字，但只要路上经过的数全是奇数的路线；路上碰到偶数，这条路线就不算。按从左到右的顺序交出，一条也没有就交出空列表。
+参数：root
+答案代码：
+```python
+class Solution:
+    def oddPaths(self, root: Optional[TreeNode]) -> List[str]:
+        res = []
+        path = []
+
+        def backtrack(node):
+            if node.val % 2 == 0:
+                return
+            path.append(str(node.val))
+            if node.left is None and node.right is None:
+                res.append("->".join(path))
+            if node.left:
+                backtrack(node.left)
+            if node.right:
+                backtrack(node.right)
+            path.pop()
+
+        if root is None:
+            return res
+        backtrack(root)
+        return res
+```
+
+=== ID: carl-sum-of-left-leaves
+原题：404. Sum of Left Leaves（左叶子之和）
+--- 卡 baby：🍼 宝宝题「是不是叶子」
+题目：一个家人 `t` 写成 [数, 左孩子, 右孩子]，没有孩子的地方写 None。他左右两边都没有孩子，就是叶子，交出 True；有一个孩子也不算，交出 False。
+参数：t
+答案代码：
+```python
+def is_leaf(t: list) -> bool:
+    return t[1] is None and t[2] is None
+```
+--- 卡 mini：🧩 热身小题「爸爸看左孩子」
+题目：一个家人写成列表 [数, 左孩子, 右孩子]，没有孩子就写 None。站在这个爸爸这里往下看：左孩子存在、而且它自己没有孩子，就交出左孩子的数；不然交出 0。
+参数：t
+答案代码：
+```python
+def left_leaf(t: list) -> int:
+    left = t[1]
+    if left is not None and left[1] is None and left[2] is None:
+        return left[0]
+    return 0
+```
+--- 卡 v0：🔀 变式 1「右叶子之和」
+原题 把所有左叶子（爸爸的左孩子，自己没有孩子）的数加起来 → 改成 改成把所有右叶子（爸爸的右孩子，自己没有孩子）的数加起来
+题目：给你一棵二叉树的树根 `root`。右叶子是：自己没有孩子、而且是爸爸的右孩子的家人。把所有右叶子身上的数加起来，交出总和。一个右叶子也没有就交出 0。
+参数：root
+答案代码：
+```python
+class Solution:
+    def sumOfRightLeaves(self, root: Optional[TreeNode]) -> int:
+        if root is None:
+            return 0
+        total = 0
+        if root.right is not None and root.right.left is None and root.right.right is None:
+            total += root.right.val
+        else:
+            total += self.sumOfRightLeaves(root.right)
+        total += self.sumOfRightLeaves(root.left)
+        return total
+```
+--- 卡 v1：🔀 变式 2「左孩子之和」
+原题 左孩子还要是叶子（自己没有孩子）才算 → 改成 只要是爸爸的左孩子就算，有没有孩子都没关系
+题目：给你一棵二叉树的树根 `root`。只要是爸爸的左孩子，不管他自己有没有孩子，都算数。把所有左孩子身上的数加起来，交出总和。一个左孩子也没有就交出 0。
+参数：root
+答案代码：
+```python
+class Solution:
+    def sumOfLeftChildren(self, root: Optional[TreeNode]) -> int:
+        if root is None:
+            return 0
+        total = 0
+        if root.left is not None:
+            total += root.left.val
+        total += self.sumOfLeftChildren(root.left)
+        total += self.sumOfLeftChildren(root.right)
+        return total
+```
+--- 卡 v4：🔀 变式 3「最大的左叶子」
+原题 把所有左叶子身上的数加起来 → 改成 不加起来，改成找左叶子里最大的数（一片左叶子也没有就交出 0）
+题目：给你一棵二叉树的树根 `root`，上面的数都是正整数。左叶子是没有孩子、而且是爸爸的左孩子的家人。交出所有左叶子身上最大的那个数；一片左叶子也没有，就交出 0。
+参数：root
+答案代码：
+```python
+class Solution:
+    def maxLeftLeaf(self, root: Optional[TreeNode]) -> int:
+        if root is None:
+            return 0
+        total = 0
+        if root.left is not None and root.left.left is None and root.left.right is None:
+            total = root.left.val
+        else:
+            total = self.maxLeftLeaf(root.left)
+        total = max(total, self.maxLeftLeaf(root.right))
+        return total
+```
+--- 卡 v7：🧭 方向练习 2「范围里的节点有几个」
+原题 把左叶子的数加起来，要看每个节点是不是爸爸的左孩子、有没有孩子 → 改成 树是搜索树，只数一数有几个节点上的数落在范围 `low` 到 `high` 里，不看左右，也不看是不是叶子
+面试官问：如果树是搜索树，只想数数值落在某个范围里的节点，能不能少走一些分支？
+题目：给你一棵二叉搜索树（每个节点左边的数都比它小，右边的数都比它大，数都不一样）的树根 `root`，和两个数 `low`、`high`。数一数有多少个节点，上面的数 x 满足 `low` ≤ x ≤ `high`。空树交出 0。
+参数：root、low、high
+（这张卡的「面试时这样说」里只写了：空间 O(h)，另一个没写）
+答案代码：
+```python
+class Solution:
+    def countInRange(self, root: Optional[TreeNode], low: int, high: int) -> int:
+        if root is None:
+            return 0
+        total = 0
+        if low <= root.val <= high:
+            total += 1
+        if root.val > low:
+            total += self.countInRange(root.left, low, high)
+        if root.val < high:
+            total += self.countInRange(root.right, low, high)
+        return total
+```
+
+=== ID: carl-find-bottom-left-tree-value
+原题：513. Find Bottom Left Tree Value（找树左下角的值）
+--- 卡 baby：🍼 宝宝题「孩子排到队尾」
+题目：一个家人 `node` 写成 [名字, 左孩子, 右孩子]，没有孩子的地方写 None。把他有的孩子按先左后右排到队伍 `queue`（列表）的最后面，交出队伍。
+参数：node、queue
+答案代码：
+```python
+def add_kids(node: list[str | None], queue: list[str]) -> list[str]:
+    if node[1]:
+        queue.append(node[1])
+    if node[2]:
+        queue.append(node[2])
+    return queue
+```
+--- 卡 mini：🧩 热身小题「每层有几个人」
+题目：一棵树写成列表 [数, 左孩子, 右孩子]，没有孩子就写 None。用队伍一层一层看，交出每一层各有几个家人。试试每层开始前，先数一数队伍里现在有几个人。
+参数：t
+答案代码：
+```python
+from collections import deque
+def level_sizes(t: list) -> list[int]:
+    queue, res = deque([t]), []
+    while queue:
+        size = len(queue)
+        res.append(size)
+        for _ in range(size):
+            node = queue.popleft()
+            if node[1]:
+                queue.append(node[1])
+            if node[2]:
+                queue.append(node[2])
+    return res
+```
+--- 卡 v0：🔀 变式 1「找树右下角的值」
+原题 找最下面一层最左边那个家人的数 → 改成 找最下面一层最右边那个家人的数
+题目：给你一棵二叉树的树根 `root`（保证不是空树）。一层一层往下看，最下面那一层的家人从左往右排好，交出排在最右边的那个家人身上的数。
+参数：root
+答案代码：
+```python
+class Solution:
+    def findBottomRightValue(self, root: Optional[TreeNode]) -> int:
+        queue = deque([root])
+        res = root.val
+        while queue:
+            size = len(queue)
+            for i in range(size):
+                node = queue.popleft()
+                if i == size - 1:
+                    res = node.val
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+        return res
+```
+--- 卡 v1：🔀 变式 2「最下面一层的和」
+原题 只要最下面一层最左边那一个家人的数 → 改成 把最下面一层所有家人的数都加起来
+题目：给你一棵二叉树的树根 `root`（保证不是空树）。一层一层往下看，把最下面那一层所有家人身上的数加起来，交出总和。
+参数：root
+答案代码：
+```python
+class Solution:
+    def deepestLevelSum(self, root: Optional[TreeNode]) -> int:
+        queue = deque([root])
+        res = root.val
+        while queue:
+            size = len(queue)
+            for i in range(size):
+                node = queue.popleft()
+                if i == 0:
+                    res = node.val
+                else:
+                    res += node.val
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+        return res
+```
+--- 卡 v4：🔀 变式 3「最近叶子的数」
+原题 找最下面一层最左边的家人，交出他的数 → 改成 改找离树根最近的叶子（没有孩子的家人），一样近取最左边的，交出它的数
+题目：给你一棵不是空的二叉树的树根 `root`。找出离树根最近的叶子（没有孩子的家人），交出它身上的数。有好几片叶子一样近时，交出最左边的那一片。
+参数：root
+答案代码：
+```python
+class Solution:
+    def nearestLeaf(self, root: Optional[TreeNode]) -> int:
+        queue = deque([root])
+        while queue:
+            size = len(queue)
+            for i in range(size):
+                node = queue.popleft()
+                if node.left is None and node.right is None:
+                    return node.val
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+```
+
+=== ID: carl-path-sum
+原题：112. Path Sum（路径总和）
+--- 卡 baby：🍼 宝宝题「花掉第一格的钱」
+题目：手里有 `target` 块零花钱，一路上的东西价格按顺序排在 `path` 里。只买第一样东西，交出买完还剩几块钱。
+参数：path、target
+答案代码：
+```python
+def pay(path: list[int], target: int) -> int:
+    return target - path[0]
+```
+--- 卡 mini：🧩 热身小题「一路做减法」
+题目：一条路上的数按顺序放在 `path` 里（至少 1 个），走到最后一个才算到头。用递归一路做减法：每走一格就从 `target` 里减掉这格的数；到最后一格时，看剩下的是不是正好等于它。
+参数：path、target
+答案代码：
+```python
+def path_ok(path: list[int], target: int) -> bool:
+    if len(path) == 1:
+        return path[0] == target
+    return path_ok(path[1:], target - path[0])
+```
+--- 卡 v0：🔀 变式 1「半路停下也算」
+原题 路线要从树根一直走到叶子（没有孩子的家人）才算 → 改成 路线从树根出发，走到任何一个家人都可以停下
+题目：给你一棵二叉树的树根 `root` 和一个数 `targetSum`。从树根出发往下走，走到哪个家人都可以停下（不用走到叶子）。有没有一条这样的路线，路上的数加起来正好是 `targetSum`？有就交出 True，没有就交出 False。空树交出 False。
+参数：root、targetSum
+答案代码：
+```python
+class Solution:
+    def hasPathSum(self, root: Optional[TreeNode], targetSum: int) -> bool:
+        if root is None:
+            return False
+        if root.val == targetSum:
+            return True
+        rest = targetSum - root.val
+        return self.hasPathSum(root.left, rest) or self.hasPathSum(root.right, rest)
+```
+--- 卡 v1：🔀 变式 2「这样的路线有几条」
+原题 问有没有一条路线（从树根到叶子）加起来正好是 `targetSum` → 改成 问一共有几条这样的路线
+题目：给你一棵二叉树的树根 `root` 和一个数 `targetSum`。从树根一直走到叶子（没有孩子的家人）算一条路线。数一数有几条路线，路上的数加起来正好是 `targetSum`，交出条数。空树交出 0。
+参数：root、targetSum
+答案代码：
+```python
+class Solution:
+    def countPathSum(self, root: Optional[TreeNode], targetSum: int) -> int:
+        if root is None:
+            return 0
+        if root.left is None and root.right is None:
+            return 1 if root.val == targetSum else 0
+        rest = targetSum - root.val
+        return self.countPathSum(root.left, rest) + self.countPathSum(root.right, rest)
+```
+--- 卡 v4：🔀 变式 3「钱够不够走完」
+原题 路线上的数加起来要正好等于 `targetSum` → 改成 路线上的数加起来不超过 `targetSum` 就行（路费不超过手里的钱）
+题目：给你一棵二叉树的树根 `root`，每个家人身上的数是走过他要付的路费（都是正整数）。你手里有 `targetSum` 元。问有没有一条从树根走到叶子（没有孩子的家人）的路线，路费加起来不超过你手里的钱。有就交出 True，没有就交出 False；空树没有路线，交出 False。
+参数：root、targetSum
+答案代码：
+```python
+class Solution:
+    def hasCheapPath(self, root: Optional[TreeNode], targetSum: int) -> bool:
+        if root is None:
+            return False
+        if root.left is None and root.right is None:
+            return root.val <= targetSum
+        rest = targetSum - root.val
+        return self.hasCheapPath(root.left, rest) or self.hasCheapPath(root.right, rest)
+```
+
+=== ID: carl-construct-binary-tree-from-inorder-and-postorder-traversal
+原题：106. Construct Binary Tree from Inorder and Postorder Traversal（从中序与后序遍历序列构造二叉树）
+--- 卡 baby：🍼 宝宝题「从队长那里切开」
+题目：一排人 `line`，队长站在位置 `mid`（从 0 开始数）。把队伍从队长那里切开，队长自己不要，交出 [队长左边那段, 队长右边那段]。
+参数：line、mid
+答案代码：
+```python
+def cut_at(line: list[int], mid: int) -> list[list[int]]:
+    return [line[:mid], line[mid + 1:]]
+```
+--- 卡 mini：🧩 热身小题「切第一刀」
+题目：给你同一棵树的中序表 `inorder` 和后序表 `postorder`（数都不一样）。找出根，再把两张表都切成左家族、右家族两段，交出 [根, 左家族中序, 右家族中序, 左家族后序, 右家族后序]。
+参数：inorder、postorder
+答案代码：
+```python
+def split(inorder: list[int], postorder: list[int]) -> list:
+    root = postorder[-1]
+    mid = inorder.index(root)
+    return [root, inorder[:mid], inorder[mid + 1:], postorder[:mid], postorder[mid:-1]]
+```
+--- 卡 v2：🏢 大厂面试追问「只给后序表的搜索树」
+原题 要给中序表 `inorder` 和后序表 `postorder` 两张，才能把树搭回来 → 改成 这是一棵二叉搜索树（左边都比自己小，右边都比自己大），只给后序表 `postorder` 一张
+面试官问：如果这是一棵二叉搜索树，只给你后序表，你还能把它搭回来吗？
+题目：给你一棵二叉搜索树的后序表 `postorder`（按左、右、自己的顺序点名）。二叉搜索树是：每个家人左边那一支的数都比他小，右边那一支的数都比他大；数都不一样。只靠这一张表把树搭回来，交出树根（表是空的就交出空树）。
+参数：postorder
+（这张卡的「面试时这样说」里只写了：空间 O(n)，另一个没写）
+答案代码：
+```python
+class Solution:
+    def bstFromPostorder(self, postorder: List[int]) -> Optional[TreeNode]:
+        inorder = sorted(postorder)
+        idx = {v: i for i, v in enumerate(inorder)}
+
+        def build(in_left, in_right, post_left, post_right):
+            if in_left > in_right:
+                return None
+            root_val = postorder[post_right]
+            root = TreeNode(root_val)
+            mid = idx[root_val]
+            left_size = mid - in_left
+            root.left = build(in_left, mid - 1, post_left, post_left + left_size - 1)
+            root.right = build(mid + 1, in_right, post_left + left_size, post_right - 1)
+            return root
+
+        return build(0, len(inorder) - 1, 0, len(postorder) - 1)
+```
+--- 卡 v0：🔀 变式 1「搭出镜子里的树」
+原题 照着中序表和后序表，把这棵树原样搭回来 → 改成 照着这两张表，搭出这棵树在镜子里的样子（左右整个翻过来）
+题目：给你同一棵二叉树的中序表 `inorder`（左、自己、右）和后序表 `postorder`（左、右、自己），数都不一样。这次不要原样的树，要搭出它在镜子里的样子：每个家人的左右两边整个换过来。交出镜子树的树根（两张表是空的就交出空树）。
+参数：inorder、postorder
+答案代码：
+```python
+class Solution:
+    def buildMirrorTree(self, inorder: List[int], postorder: List[int]) -> Optional[TreeNode]:
+        idx = {v: i for i, v in enumerate(inorder)}
+
+        def build(in_left, in_right, post_left, post_right):
+            if in_left > in_right:
+                return None
+            root_val = postorder[post_right]
+            root = TreeNode(root_val)
+            mid = idx[root_val]
+            left_size = mid - in_left
+            root.right = build(in_left, mid - 1, post_left, post_left + left_size - 1)
+            root.left = build(mid + 1, in_right, post_left + left_size, post_right - 1)
+            return root
+
+        return build(0, len(inorder) - 1, 0, len(postorder) - 1)
+```
+--- 卡 v1：🔀 变式 2「直接写出前序表」
+原题 照着中序表和后序表，把树搭出来，交出树根 → 改成 不用真的搭树，直接交出这棵树的前序表（自己、左、右）
+题目：给你同一棵二叉树的中序表 `inorder`（左、自己、右）和后序表 `postorder`（左、右、自己），数都不一样。不用把树搭出来，直接交出这棵树的前序表：按「自己、左、右」的顺序点名，交出点名的列表（表是空的就交出空列表）。
+参数：inorder、postorder
+答案代码：
+```python
+class Solution:
+    def buildPreorder(self, inorder: List[int], postorder: List[int]) -> List[int]:
+        idx = {v: i for i, v in enumerate(inorder)}
+        res = []
+
+        def build(in_left, in_right, post_left, post_right):
+            if in_left > in_right:
+                return None
+            root_val = postorder[post_right]
+            res.append(root_val)
+            mid = idx[root_val]
+            left_size = mid - in_left
+            build(in_left, mid - 1, post_left, post_left + left_size - 1)
+            build(mid + 1, in_right, post_left + left_size, post_right - 1)
+
+        build(0, len(inorder) - 1, 0, len(postorder) - 1)
+        return res
+```
+--- 卡 v4：🔀 变式 3「两张表里树的层数」
+原题 照着中序表和后序表，把树搭出来，交出树根 → 改成 不搭树，只交出这棵树一共有几层
+题目：给你同一棵二叉树的中序表 `inorder`（左、自己、右）和后序表 `postorder`（左、右、自己），树里的数都不重复。不用把树搭出来，只交出这棵树一共有几层（树根在第 1 层，空树是 0 层）。
+参数：inorder、postorder
+答案代码：
+```python
+class Solution:
+    def treeHeight(self, inorder: List[int], postorder: List[int]) -> int:
+        idx = {v: i for i, v in enumerate(inorder)}
+
+        def build(in_left, in_right, post_left, post_right):
+            if in_left > in_right:
+                return 0
+            root_val = postorder[post_right]
+            mid = idx[root_val]
+            left_size = mid - in_left
+            left = build(in_left, mid - 1, post_left, post_left + left_size - 1)
+            right = build(mid + 1, in_right, post_left + left_size, post_right - 1)
+            return 1 + max(left, right)
+
+        return build(0, len(inorder) - 1, 0, len(postorder) - 1)
+```
+
+=== ID: carl-maximum-binary-tree
+原题：654. Maximum Binary Tree（最大二叉树）
+--- 卡 baby：🍼 宝宝题「擂台换擂主」
+题目：一排数 `nums` 在打擂台。擂主站在位置 `best`，挑战者站在位置 `i`。挑战者的数更大，就换他当擂主，交出 `i`；不然擂主不变，交出 `best`。
+参数：nums、best、i
+答案代码：
+```python
+def challenge(nums: list[int], best: int, i: int) -> int:
+    if nums[i] > nums[best]:
+        return i
+    return best
+```
+--- 卡 mini：🧩 热身小题「选队长，切两半」
+题目：给你一排各不相同的数 `nums`（至少 1 个）。最大的数当队长，交出 [队长, 队长左边那段, 队长右边那段]。试试用 `best` 记住最大数的位置，再用切片剪开。
+参数：nums
+答案代码：
+```python
+def split_max(nums: list[int]) -> list:
+    best = 0
+    for i in range(1, len(nums)):
+        if nums[i] > nums[best]:
+            best = i
+    return [nums[best], nums[:best], nums[best + 1:]]
+```
+--- 卡 v5：🏢 大厂面试追问 3「按编号搭的最大树」
+原题 树上的数既管大小又管位置：数在数列里排第几，就决定它在左边还是右边 → 改成 每个人有两个数：编号 `keys` 管左右（小的在左），权重 `pris` 管上下（大的在上），人是乱序给的
+面试官问：如果每个人有编号和权重，人是乱序给的，编号管左右、权重管上下，这棵树怎么搭？
+题目：给你两排一样长的整数 `keys` 和 `pris`（至少 1 个人）：第 i 个人的编号和权重分别在两排的第 i 个位置，编号互不相同，权重也互不相同。搭一棵树：权重最大的人当根；编号比根小的人搭成左子树，比根大的搭成右子树，每棵子树也这样搭。树上写编号，交出树根。
+参数：keys、pris
+（这张卡的「面试时这样说」里只写了：空间 O(n)，另一个没写）
+答案代码：
+```python
+class Solution:
+    def buildTreap(self, keys: List[int], pris: List[int]) -> Optional[TreeNode]:
+        return self.build(sorted(zip(keys, pris)))
+
+    def build(self, people):
+        if not people:
+            return None
+        best = 0
+        for i in range(1, len(people)):
+            if people[i][1] > people[best][1]:
+                best = i
+        root = TreeNode(people[best][0])
+        root.left = self.build(people[:best])
+        root.right = self.build(people[best + 1:])
+        return root
+```
+--- 卡 v0：🔀 变式 1「最小二叉树」
+原题 每次挑最大的数当根 → 改成 每次挑最小的数当根
+题目：给你一排各不相同的数 `nums`。照这个规则搭一棵树：最小的数当根，它左边那段数照同样的规则搭成左边一支，右边那段搭成右边一支。没有数就是空树。交出树根。
+参数：nums
+答案代码：
+```python
+class Solution:
+    def constructMinimumBinaryTree(self, nums: List[int]) -> Optional[TreeNode]:
+        if not nums:
+            return None
+        best = 0
+        for i in range(1, len(nums)):
+            if nums[i] < nums[best]:
+                best = i
+        root = TreeNode(nums[best])
+        root.left = self.constructMinimumBinaryTree(nums[:best])
+        root.right = self.constructMinimumBinaryTree(nums[best + 1:])
+        return root
+```
+--- 卡 v1：🔀 变式 2「最大二叉树有几层」
+原题 把最大二叉树搭出来，交出树根 → 改成 不用交出树，只交出这棵最大二叉树有几层
+题目：给你一排各不相同的数 `nums`，照原题的规则想一棵最大二叉树：最大的数当根，左边那段搭成左边一支，右边那段搭成右边一支。这次不用交出树，只交出这棵树有几层（树根是第 1 层，空树是 0 层）。
+参数：nums
+答案代码：
+```python
+class Solution:
+    def maxTreeDepth(self, nums: List[int]) -> int:
+        if not nums:
+            return 0
+        best = 0
+        for i in range(1, len(nums)):
+            if nums[i] > nums[best]:
+                best = i
+        left = self.maxTreeDepth(nums[:best])
+        right = self.maxTreeDepth(nums[best + 1:])
+        return 1 + max(left, right)
+```
+--- 卡 v4：🔀 变式 3「并列最大选右边」
+原题 最大的数有好几个时，挑最左边的那个当树根 → 改成 最大的数有好几个时，挑最右边的那个当树根
+题目：用一排整数 `nums`（里面的数可能重复，至少有一个数）搭一棵最大二叉树：每次挑最大的数当树根，最大的数有好几个时，挑最右边的那一个；它左边的数搭成左子树，右边的数搭成右子树，各自照样做。交出树根。
+参数：nums
+答案代码：
+```python
+class Solution:
+    def constructMaximumBinaryTree(self, nums: List[int]) -> Optional[TreeNode]:
+        if not nums:
+            return None
+        best = 0
+        for i in range(1, len(nums)):
+            if nums[i] >= nums[best]:
+                best = i
+        root = TreeNode(nums[best])
+        root.left = self.constructMaximumBinaryTree(nums[:best])
+        root.right = self.constructMaximumBinaryTree(nums[best + 1:])
+        return root
+```
+
+=== ID: carl-merge-two-binary-trees
+原题：617. Merge Two Binary Trees（合并二叉树）
+--- 卡 baby：🍼 宝宝题「插队到最前面」
+题目：一排人 `line` 在排队，新来的 `x` 要站到最前面。交出新的队伍。试试把 `x` 装进方括号变成小列表，再和 `line` 用加号接起来。
+参数：line、x
+答案代码：
+```python
+def cut_in(line: list[int], x: int) -> list[int]:
+    return [x] + line
+```
+--- 卡 mini：🧩 热身小题「两排数叠一叠」
+题目：把两排数 `a`、`b` 从头对齐叠在一起：同一个位置两边都有数就加起来，只有一边有就直接用那一边。试试递归：先叠第一个，剩下的请更小的自己去叠。
+参数：a、b
+答案代码：
+```python
+def merge(a: list[int], b: list[int]) -> list[int]:
+    if not a:
+        return b
+    if not b:
+        return a
+    return [a[0] + b[0]] + merge(a[1:], b[1:])
+```
+--- 卡 v0：🔀 变式 1「叠一叠留大的」
+原题 重叠的位置，两个数加起来 → 改成 重叠的位置，留下大的那个数
+题目：给你两棵二叉树的树根 `root1` 和 `root2`，把它们从树根对齐叠在一起合成一棵：同一个位置两棵树都有家人，就留下数大的那个；只有一棵有，就直接用那一棵的。交出合好的树的树根。
+参数：root1、root2
+答案代码：
+```python
+class Solution:
+    def mergeTrees(self, root1: Optional[TreeNode], root2: Optional[TreeNode]) -> Optional[TreeNode]:
+        if root1 is None:
+            return root2
+        if root2 is None:
+            return root1
+        merged = TreeNode(max(root1.val, root2.val))
+        merged.left = self.mergeTrees(root1.left, root2.left)
+        merged.right = self.mergeTrees(root1.right, root2.right)
+        return merged
+```
+--- 卡 v1：🔀 变式 2「只留重叠的部分」
+原题 只有一棵树有家人的位置，直接用那一棵的 → 改成 只有一棵树有家人的位置不要了，两棵树都有的位置才留下（数相加）
+题目：给你两棵二叉树的树根 `root1` 和 `root2`，从树根对齐叠在一起：同一个位置两棵树都有家人，才留下这个位置，数是两个数加起来；只有一棵有的位置，连同它下面的都不要。交出合好的树的树根（一个位置都不重叠就交出空树）。
+参数：root1、root2
+答案代码：
+```python
+class Solution:
+    def overlapTrees(self, root1: Optional[TreeNode], root2: Optional[TreeNode]) -> Optional[TreeNode]:
+        if root1 is None:
+            return None
+        if root2 is None:
+            return None
+        merged = TreeNode(root1.val + root2.val)
+        merged.left = self.overlapTrees(root1.left, root2.left)
+        merged.right = self.overlapTrees(root1.right, root2.right)
+        return merged
+```
+--- 卡 v4：🔀 变式 3「以第一棵为准」
+原题 只有第二棵树有节点的位置，直接用第二棵这一枝 → 改成 只有第二棵树有节点的位置不要了，只留第一棵树有节点的位置（形状以第一棵为准）
+题目：给你两棵二叉树 `root1` 和 `root2`，把 `root2` 叠到 `root1` 上，形状以 `root1` 为准：两棵树都有节点的位置，数相加；只有 `root1` 有节点的位置，直接用 `root1` 的；只有 `root2` 有节点的位置不要。交出合好的树。
+参数：root1、root2
+答案代码：
+```python
+class Solution:
+    def mergeOnFirst(self, root1: Optional[TreeNode], root2: Optional[TreeNode]) -> Optional[TreeNode]:
+        if root1 is None:
+            return None
+        if root2 is None:
+            return root1
+        merged = TreeNode(root1.val + root2.val)
+        merged.left = self.mergeOnFirst(root1.left, root2.left)
+        merged.right = self.mergeOnFirst(root1.right, root2.right)
+        return merged
+```
+

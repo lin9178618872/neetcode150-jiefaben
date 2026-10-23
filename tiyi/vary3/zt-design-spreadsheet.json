@@ -1,0 +1,209 @@
+{
+ "id": "zt-design-spreadsheet",
+ "var": {
+  "q": "如果还要支持撤销，能把上一次 `setCell` 或 `resetCell` 改回去呢？",
+  "was": "只能填格子、清空格子，做过的事改不回去",
+  "now": "新加一个 `undo` 操作：撤销上一次 `setCell` 或 `resetCell`，让表格回到那一步之前的样子",
+  "title": "能撤销的表格",
+  "ask": "在原题的表格上再加一个操作 `undo`：把最近一次还没撤销的 `setCell` 或 `resetCell` 撤销掉，表格变回做那一步之前的样子；可以连着撤销好几次，没东西可撤销时什么也不做。其他操作和原题一样。",
+  "fn": "Spreadsheet",
+  "tests": [
+   {
+    "ops": [
+     "Spreadsheet",
+     "setCell",
+     "setCell",
+     "undo",
+     "getValue"
+    ],
+    "args": [
+     [
+      3
+     ],
+     [
+      "A1",
+      5
+     ],
+     [
+      "A1",
+      8
+     ],
+     [],
+     [
+      "=A1+1"
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     6
+    ]
+   },
+   {
+    "ops": [
+     "Spreadsheet",
+     "setCell",
+     "resetCell",
+     "getValue",
+     "undo",
+     "getValue",
+     "undo",
+     "getValue"
+    ],
+    "args": [
+     [
+      3
+     ],
+     [
+      "A1",
+      10
+     ],
+     [
+      "A1"
+     ],
+     [
+      "=A1+B2"
+     ],
+     [],
+     [
+      "=A1+B2"
+     ],
+     [],
+     [
+      "=A1+B2"
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     0,
+     null,
+     10,
+     null,
+     0
+    ]
+   },
+   {
+    "ops": [
+     "Spreadsheet",
+     "undo",
+     "setCell",
+     "undo",
+     "undo",
+     "getValue"
+    ],
+    "args": [
+     [
+      2
+     ],
+     [],
+     [
+      "B1",
+      4
+     ],
+     [],
+     [],
+     [
+      "=B1+3"
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     3
+    ]
+   },
+   {
+    "ops": [
+     "Spreadsheet",
+     "setCell",
+     "setCell",
+     "setCell",
+     "undo",
+     "getValue",
+     "undo",
+     "getValue"
+    ],
+    "args": [
+     [
+      5
+     ],
+     [
+      "A1",
+      1
+     ],
+     [
+      "B1",
+      2
+     ],
+     [
+      "A1",
+      7
+     ],
+     [],
+     [
+      "=A1+B1"
+     ],
+     [],
+     [
+      "=A1+B1"
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     3,
+     null,
+     1
+    ]
+   }
+  ],
+  "hint": "每次改格子前，先把这个格子原来的值记进一个栈（一摞盘子，最后放的最先拿），撤销时拿出最上面那条改回去。",
+  "code": "class Spreadsheet:\n\n    def __init__(self, rows: int):\n        self.cells = {}\n        self.history = []\n\n    def setCell(self, cell: str, value: int) -> None:\n        self.history.append((cell, self.cells.get(cell)))\n        self.cells[cell] = value\n\n    def resetCell(self, cell: str) -> None:\n        self.history.append((cell, self.cells.get(cell)))\n        if cell in self.cells:\n            del self.cells[cell]\n\n    def undo(self) -> None:\n        if self.history:\n            cell, old = self.history.pop()\n            if old is None:\n                self.cells.pop(cell, None)\n            else:\n                self.cells[cell] = old\n\n    def getValue(self, formula: str) -> int:\n        left, right = formula[1:].split(\"+\")\n        return self.read(left) + self.read(right)\n\n    def read(self, part: str) -> int:\n        if part[0].isalpha():\n            return self.cells.get(part, 0)\n        return int(part)",
+  "bridge": "原题的 `setCell`、`resetCell` 直接改记事本 `self.cells`，改了就忘。现在新加一摞记录 `self.history`，两个操作动手前都先记下格子原来的值；新加的 `undo` 用 `self.history.pop()` 拿出最近的一条改回去。`getValue`、`read` 一行没动。",
+  "idea": "还是原题的字典记事本 `self.cells`，只是多准备一摞记录 `self.history`：每次改格子前记下「哪个格子、原来是多少」（没写过就记 `None`）。撤销时拿最上面一条：原来没写过就删掉，原来有值就写回去。例子里 A1 先是 5 又改成 8，撤销后变回 5，所以 =A1+1 得 6，交出 [None, None, None, None, 6]。",
+  "talk": "可以这样说：用一个栈记下每次修改前的旧值，撤销就弹出最上面一条恢复，这是做撤销最常用的办法。每个操作还是 O(1)，栈多用 O(q) 的空间（q 是操作次数）。面试官可能接着问「重做」，那就再准备一个栈，放被撤销掉的记录。",
+  "ex": [
+   "和原题一样：题目要我们设计的类，名字照 LeetCode 写。",
+   "",
+   "和原题一样：新建表格时自动运行，`rows` 用不到。",
+   "和原题一样：空记事本 `self.cells`：格子名 → 格子的值，没写过的当 0。",
+   "新加的：`self.history` 是一个栈（一摞盘子，最后放上去的最先拿走），记下每次改格子前的旧样子，撤销时要用。",
+   "",
+   "和原题一样：把格子 `cell` 设成 `value`。",
+   "新加的：动手改之前，先把（格子名，原来的值）放到这摞的最上面。`get(cell)` 是有就读出来，没写过就得到 `None`（空）。例子里第二次设 A1 时记下 (\"A1\", 5)。",
+   "和原题一样：在记事本上写下新值。例子里 A1 先记成 5，再改成 8。",
+   "",
+   "和原题一样：把格子 `cell` 清回 0。",
+   "新加的：清空也算一次修改，同样先记下这个格子原来的值，撤销时才能改回来。",
+   "和原题一样：`in` 问记事本里有没有记过这个格子。",
+   "和原题一样：`del` 把它从记事本删掉。",
+   "",
+   "新加的：撤销操作 `undo`，把最近一次还没撤销的修改改回去。",
+   "新加的：`if self.history` 问这摞记录里还有没有东西，空的就什么都不做。",
+   "新加的：`pop()` 拿走最上面那条，拆成格子名 `cell` 和旧值 `old`。例子里拿到 (\"A1\", 5)。",
+   "新加的：旧值是 `None`，说明那一步之前这个格子没写过……",
+   "新加的：……就把它从记事本删掉。`pop(cell, None)` 是有就删、没有也不报错。",
+   "新加的：否则（`else`）旧值是一个数……",
+   "新加的：……把它写回去。例子里 A1 变回 5。",
+   "",
+   "和原题一样：算一个像 \"=A1+B2\" 这样的公式。",
+   "和原题一样：切掉「=」，按加号切成两半。例子 \"=A1+1\" 变成 \"A1\" 和 \"1\"。",
+   "和原题一样：两半各自算出值再加起来。例子里 5 + 1 = 6。",
+   "",
+   "和原题一样：小帮手：把公式里的一半变成一个数。",
+   "和原题一样：第一个字符是字母，就说明这是格子名。",
+   "和原题一样：去记事本查它的值，查不到就给 0。",
+   "和原题一样：不是格子名就是普通数字，`int` 把文字变成整数。"
+  ]
+ }
+}

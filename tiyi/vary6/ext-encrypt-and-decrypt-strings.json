@@ -1,0 +1,463 @@
+{
+ "id": "ext-encrypt-and-decrypt-strings",
+ "vars": [
+  {
+   "dir": 6,
+   "was": "密码本一开始就定好，以后不会变",
+   "now": "新增 `setCode`：随时改某个字母对应的密文，之后的 `decrypt` 要按新密码本算",
+   "title": "密码本能随时改",
+   "ask": "做一个加密器：`keys` 是一些字母，`values` 是它们各自换成的两个字母，`dictionary` 是允许的原词。`encrypt` 把词里每个字母换成对应的两个字母接起来（有字母查不到交出 ''）；`decrypt` 交出有几个字典里的词加密后正好是 `word2`；`setCode` 把字母 `key` 的密文改成 `value`（也是两个字母，`key` 可以是新字母），之后的 `decrypt` 按新密码本算。",
+   "fn": "Encrypter",
+   "tests": [
+    {
+     "ops": [
+      "Encrypter",
+      "decrypt",
+      "setCode",
+      "decrypt",
+      "decrypt"
+     ],
+     "args": [
+      [
+       [
+        "a",
+        "b"
+       ],
+       [
+        "xy",
+        "zw"
+       ],
+       [
+        "ab",
+        "ba",
+        "bb"
+       ]
+      ],
+      [
+       "xyzw"
+      ],
+      [
+       "a",
+       "zw"
+      ],
+      [
+       "zwzw"
+      ],
+      [
+       "xyzw"
+      ]
+     ],
+     "out": [
+      null,
+      1,
+      null,
+      3,
+      0
+     ]
+    },
+    {
+     "ops": [
+      "Encrypter",
+      "decrypt",
+      "setCode",
+      "decrypt",
+      "setCode",
+      "decrypt",
+      "decrypt"
+     ],
+     "args": [
+      [
+       [
+        "a"
+       ],
+       [
+        "xy"
+       ],
+       [
+        "ab",
+        "aa"
+       ]
+      ],
+      [
+       "xyxy"
+      ],
+      [
+       "b",
+       "xy"
+      ],
+      [
+       "xyxy"
+      ],
+      [
+       "a",
+       "pq"
+      ],
+      [
+       "xyxy"
+      ],
+      [
+       "pqxy"
+      ]
+     ],
+     "out": [
+      null,
+      1,
+      null,
+      2,
+      null,
+      0,
+      1
+     ]
+    },
+    {
+     "ops": [
+      "Encrypter",
+      "decrypt",
+      "setCode",
+      "decrypt",
+      "setCode",
+      "decrypt",
+      "decrypt"
+     ],
+     "args": [
+      [
+       [
+        "a",
+        "b",
+        "c"
+       ],
+       [
+        "01",
+        "01",
+        "23"
+       ],
+       [
+        "ab",
+        "ba",
+        "c",
+        "ca"
+       ]
+      ],
+      [
+       "0101"
+      ],
+      [
+       "b",
+       "99"
+      ],
+      [
+       "0101"
+      ],
+      [
+       "b",
+       "01"
+      ],
+      [
+       "0101"
+      ],
+      [
+       "2301"
+      ]
+     ],
+     "out": [
+      null,
+      2,
+      null,
+      0,
+      null,
+      2,
+      1
+     ]
+    }
+   ],
+   "hint": "改密码本时，`count` 里存的旧密文都过期了：记下每个字母出现在哪些词里，只重新加密含这个字母的词，旧密文减 1、新密文加 1。",
+   "code": "class Encrypter:\n\n    def __init__(self, keys: list[str], values: list[str], dictionary: list[str]):\n        self.code_of = {}\n        for i in range(len(keys)):\n            self.code_of[keys[i]] = values[i]\n        self.words = dictionary\n        self.secrets = []\n        self.where = {}\n        self.count = {}\n        for word in dictionary:\n            secret = self.encrypt(word)\n            self.secrets.append(secret)\n            self.add(secret, 1)\n            for ch in set(word):\n                self.where.setdefault(ch, []).append(len(self.secrets) - 1)\n\n    def add(self, secret: str, delta: int) -> None:\n        if secret != '':\n            self.count[secret] = self.count.get(secret, 0) + delta\n\n    def setCode(self, key: str, value: str) -> None:\n        self.code_of[key] = value\n        for index in self.where.get(key, []):\n            self.add(self.secrets[index], -1)\n            self.secrets[index] = self.encrypt(self.words[index])\n            self.add(self.secrets[index], 1)\n\n    def encrypt(self, word1: str) -> str:\n        pieces = []\n        for ch in word1:\n            if ch not in self.code_of:\n                return ''\n            pieces.append(self.code_of[ch])\n        return ''.join(pieces)\n\n    def decrypt(self, word2: str) -> int:\n        return self.count.get(word2, 0)",
+   "bridge": "`code_of`、`count`、`encrypt` 和 `decrypt` 都是原题的。变的是：初始化时多记下每个词的密文 `secrets` 和每个字母出现在哪些词 `where`；记次数的那句搬进 `add`，能加也能减；新加 `setCode`，只重新算含这个字母的词。",
+   "idea": "原题在造盒子时把所有词加密好，数好每串密文的次数。密码本一改，这些密文就过期了。重新全算太慢，所以多记两样：每个词现在的密文，和每个字母出现在哪些词里。改一个字母时，只重新加密含它的词：旧密文次数减 1，新密文次数加 1。例子里把 a 改成 zw，ab、ba 受影响，三个词都变成 zwzw，所以交出 [None, 1, None, 3, 0]。",
+   "ex": [
+    "和原题一样：`Encrypter` 是装加密器的盒子（名字是规定的）。",
+    "",
+    "和原题一样：造盒子时自动做的准备。`keys` 是字母，`values` 是它们换成的两个字母，`dictionary` 是允许的原词。",
+    "和原题一样：`self.code_of` 是密码本（字典），一开始空着。",
+    "和原题一样：`i` 依次是 0,1,2……每个字母的位置。",
+    "和原题一样：在密码本里写下：字母 `keys[i]` 换成 `values[i]`。例子里 a→xy、b→zw。",
+    "新加的：`self.words` 记下字典里的词，密码本改了以后要拿它们重新加密。",
+    "新加的：`self.secrets` 是一排格子，第 `k` 格记着字典第 `k` 个词现在的密文。",
+    "新加的：`self.where` 是一本记事本，写着每个字母出现在字典的第几个词里。",
+    "和原题一样：`self.count` 是第二本记事本，记着每串密文是由几个字典里的词变来的。",
+    "和原题一样：把字典里的词一个一个拿出来，叫它 `word`。",
+    "和原题一样：用 `encrypt` 把这个词加密。例子里 ab 变成 xyzw。",
+    "新加的：把这个密文记进 `self.secrets`，以后要换掉它时才知道旧密文是什么。",
+    "新加的：这串密文的次数加 1，怎么加写在下面的 `add` 里。",
+    "新加的：把这个词里出现过的字母一个一个拿出来，`set` 让重复的字母只算一次。ab 的字母是 a、b。",
+    "新加的：在这个字母的名单后面加上这个词的位置（刚放进 `self.secrets` 的那一格）。`setdefault(ch, [])` 是「没有名单就先造一个空的」。",
+    "",
+    "新加的：`add` 给一串密文的次数加 `delta`（加 1 或者减 1）。",
+    "和原题一样：加密成功（不是空的）才记，有字母查不到的词永远解不出来。现在放进 `add` 里，初始化和 `setCode` 都用它。",
+    "改了：原题固定加 1；现在加 `delta`，加 1 减 1 都行。次数减到 0 也留着，`decrypt` 用 `get` 读出来就是 0。",
+    "",
+    "新加的：`setCode` 把字母 `key` 的密文改成 `value`（也是两个字母）。",
+    "新加的：先在密码本里改掉。`key` 原来不在密码本里也行，相当于新加一条。",
+    "新加的：只有含这个字母的词，密文才会变：从 `self.where` 取出它们的位置，一个一个看，叫 `index`。没有名单就用空名单 `[]`。",
+    "新加的：旧密文的次数先减 1（旧密文是空的就什么也不做）。",
+    "新加的：用新密码本把这个词重新加密，换掉格子里的旧密文。",
+    "新加的：新密文的次数加 1。例子里改了 a 以后，ab 的旧密文 xyzw 减 1，新密文 zwzw 加 1。",
+    "",
+    "和原题一样：加密方法 `encrypt`：把 `word1` 变成密文。",
+    "和原题一样：`pieces` 是空列表，一块一块收集换好的两个字母。",
+    "和原题一样：把 `word1` 里的字母一个一个拿出来，叫它 `ch`。",
+    "和原题一样：密码本里查不到这个字母……",
+    "和原题一样：……就没法加密，交出空的 `''`。",
+    "和原题一样：把这个字母换成的两个字母放进 `pieces`。",
+    "和原题一样：把所有小块首尾接成一整串交出去。",
+    "",
+    "和原题一样：解密方法 `decrypt`：问 `word2` 能解出几个字典里的词。",
+    "和原题一样：直接翻第二本记事本，记过就交出次数，没记过就交出 0。改密码本以后记事本已经改好了。"
+   ],
+   "q": "如果密码本可以随时改某个字母的密文，改完以后解密要按新密码本算，还要保持很快，怎么做？",
+   "talk": "原做法在造盒子时把所有词加密好，密码本一改，存的密文就全过期了。每次改完重新算整个字典是 O(字典总长)，改得多就太慢。关键一招：记下每个字母出现在哪些词里，改密码本时只重新加密含这个字母的词，旧密文次数减 1、新密文次数加 1。decrypt 还是 O(1) 查表；setCode 是 O(受影响的词数 × 词长)，空间 O(字典总长)。",
+   "why": [
+    "字典是 ab、ba、bb，密码本 a→xy、b→zw。\n1. 一开始：ab 变成 xyzw，ba 变成 zwxy，bb 变成 zwzw，每种密文各 1 次。问 xyzw：只有 ab，是 1。\n2. 把 a 的密文改成 zw：只有含字母 a 的词受影响，就是 ab 和 ba。ab 的旧密文 xyzw 减 1，新密文 zwzw 加 1；ba 的旧密文 zwxy 减 1，新密文 zwzw 加 1。bb 里没有 a，不用动，zwzw 现在是 1 + 2 = 3 次。\n3. 问 zwzw：3。\n4. 问 xyzw：第 2 步已经减到 0，是 0。\n所以答案是 [None, 1, None, 3, 0]",
+    "字典是 ab、aa，密码本只有 a→xy。\n1. 一开始：ab 里的 b 查不到，加密不成功，不记；aa 变成 xyxy，记 1 次。问 xyxy：1。\n2. 新加 b→xy：含 b 的词只有 ab。它的旧密文是空的，什么也不减；新密文 xyxy 加 1，xyxy 现在是 2 次。\n3. 问 xyxy：2。\n4. 把 a 改成 pq：含 a 的词是 ab 和 aa。ab 的旧密文 xyxy 减 1，新密文 pqxy 加 1；aa 的旧密文 xyxy 减 1，新密文 pqpq 加 1。xyxy 变成 0 次。\n5. 问 xyxy：0。问 pqxy：1。\n所以答案是 [None, 1, None, 2, None, 0, 1]"
+   ],
+   "s2": "原题在 `__init__` 里把字典的词全部加密、数好每串密文的次数，密码本以后不会变。现在 `setCode` 可以随时改密码本，存好的密文会过期。所以多记两样：每个词现在的密文 `secrets`，和每个字母出现在哪些词里 `where`；改一个字母时，只重新加密含它的词，旧密文次数减 1、新密文次数加 1。记次数那一句搬进 `add`，让它能加也能减。",
+   "en": {
+    "title": "Code Book You Can Edit",
+    "ask": "Build an encrypter: `keys` are letters, `values` are the two letters each one turns into, `dictionary` holds the allowed words. `encrypt` replaces every letter of a word by its two letters (return '' if a letter is missing); `decrypt` returns how many dictionary words encrypt to exactly `word2`; `setCode(key, value)` changes the code of letter `key` to `value` (also two letters, `key` may be new), and every later `decrypt` must use the new code book.",
+    "hint": "When the code book changes, the stored secrets in `count` are out of date: remember which words contain each letter, re-encrypt only those words, subtract 1 from the old secret and add 1 to the new one.",
+    "was": "The code book is fixed from the start and never changes",
+    "now": "A new `setCode(key, value)` can change the code of a letter at any time and later `decrypt` calls must use the new code book",
+    "q": "If the code book of a letter can be changed at any time, and decrypt must follow the new code book and stay fast, how do you do it?",
+    "talk": "The original encrypts every word once when the box is made, so after a change all stored secrets are out of date. Recomputing the whole dictionary after each change costs O(total dictionary length), too slow if there are many changes. The key idea: remember which words contain each letter, and on a change re-encrypt only those words, subtracting 1 from the old secret and adding 1 to the new one. decrypt stays an O(1) lookup, setCode is O(affected words * word length), space O(total dictionary length)."
+   },
+   "nick": {
+    "keys": "字母们",
+    "values": "密文们",
+    "dictionary": "字典",
+    "i": "位置",
+    "word": "单词",
+    "secret": "密文",
+    "ch": "字母",
+    "delta": "变化量",
+    "key": "要改的字母",
+    "value": "新密文",
+    "index": "词的位置",
+    "word1": "要加密的词",
+    "pieces": "小块们",
+    "word2": "要解的密文"
+   }
+  },
+  {
+   "dir": 7,
+   "was": "一个字母的密文固定是两个字母，解密靠预先数好的次数",
+   "now": "每个字母的密码长短不一（比如 a 是 0，b 是 10），`decrypt` 要把一串密文翻译回原来的词",
+   "title": "密码长短不一怎么解",
+   "ask": "做一个加密器：`keys` 是几个字母，`values` 是它们各自的密码，长短不一，保证没有一个密码是另一个密码的开头（比如 a→0、b→10、c→11）。`encrypt` 把一个词的每个字母换成密码接起来，有字母查不到交出 ''；`decrypt` 把一串密文翻译回原来的词，读不通（碰到没有的路，或者最后一个密码没读完）交出 ''。",
+   "fn": "Encrypter",
+   "tests": [
+    {
+     "ops": [
+      "Encrypter",
+      "encrypt",
+      "decrypt"
+     ],
+     "args": [
+      [
+       [
+        "a",
+        "b",
+        "c"
+       ],
+       [
+        "0",
+        "10",
+        "11"
+       ]
+      ],
+      [
+       "cab"
+      ],
+      [
+       "11010"
+      ]
+     ],
+     "out": [
+      null,
+      "11010",
+      "cab"
+     ]
+    },
+    {
+     "ops": [
+      "Encrypter",
+      "decrypt",
+      "decrypt",
+      "decrypt",
+      "encrypt"
+     ],
+     "args": [
+      [
+       [
+        "a",
+        "b",
+        "c"
+       ],
+       [
+        "0",
+        "10",
+        "11"
+       ]
+      ],
+      [
+       "1"
+      ],
+      [
+       "0112"
+      ],
+      [
+       "0110"
+      ],
+      [
+       "abd"
+      ]
+     ],
+     "out": [
+      null,
+      "",
+      "",
+      "aca",
+      ""
+     ]
+    },
+    {
+     "ops": [
+      "Encrypter",
+      "decrypt",
+      "encrypt"
+     ],
+     "args": [
+      [
+       [
+        "x",
+        "y",
+        "z",
+        "w"
+       ],
+       [
+        "1",
+        "01",
+        "001",
+        "000"
+       ]
+      ],
+      [
+       "0010001101"
+      ],
+      [
+       "yw"
+      ]
+     ],
+     "out": [
+      null,
+      "zwxxy",
+      "01000"
+     ]
+    },
+    {
+     "ops": [
+      "Encrypter",
+      "decrypt",
+      "decrypt"
+     ],
+     "args": [
+      [
+       [
+        "a"
+       ],
+       [
+        "ab"
+       ]
+      ],
+      [
+       "abab"
+      ],
+      [
+       "aba"
+      ]
+     ],
+     "out": [
+      null,
+      "aa",
+      ""
+     ]
+    }
+   ],
+   "hint": "不能再每 2 个字符切一刀：把所有密码搭成字母树，解密时一位一位沿树走，走到记着字母的路口就写下字母、回到树根。",
+   "code": "class Encrypter:\n\n    def __init__(self, keys: list[str], values: list[str]):\n        self.code_of = {}\n        self.trie = {}\n        for i in range(len(keys)):\n            self.code_of[keys[i]] = values[i]\n            node = self.trie\n            for bit in values[i]:\n                node = node.setdefault(bit, {})\n            node['letter'] = keys[i]\n\n    def encrypt(self, word1: str) -> str:\n        pieces = []\n        for ch in word1:\n            if ch not in self.code_of:\n                return ''\n            pieces.append(self.code_of[ch])\n        return ''.join(pieces)\n\n    def decrypt(self, word2: str) -> str:\n        pieces = []\n        node = self.trie\n        for bit in word2:\n            if bit not in node:\n                return ''\n            node = node[bit]\n            if 'letter' in node:\n                pieces.append(node['letter'])\n                node = self.trie\n        if node is not self.trie:\n            return ''\n        return ''.join(pieces)",
+   "bridge": "`code_of`、`encrypt` 都是原题的，加密时直接接起来，长短不一也没关系。变的是：没有字典也不用预先数密文了；多搭一棵字母树 `self.trie`，`decrypt` 一位一位沿树走，走到记着字母的路口就写下它，再回到树根。",
+   "idea": "原题的密文每个字母固定两个字符，解密靠预先数好的次数。现在密码长短不一，不能每 2 个字符切一刀，所以把所有密码搭成字母树：密文一位一位读，沿树往下走，走到记着字母的路口就写下字母，回到树根。因为没有密码是别的密码的开头，走到那个路口就一定读完了一个密码。例子里 11010 读成 c、a、b，所以交出 [None, \"11010\", \"cab\"]。",
+   "ex": [
+    "和原题一样：`Encrypter` 是装加密器的盒子（名字是规定的）。",
+    "",
+    "改了：造盒子时自动做的准备。`keys` 是字母，`values` 是它们的密码，现在长短不一；不再有字典，不用预先数密文了。",
+    "和原题一样：`self.code_of` 是密码本（字典），一开始空着，加密时查字母用它。",
+    "新加的：`self.trie` 是一棵路口树（字母树）：解密时从树根出发，读一位走一步，用它来认出密码。先只有树根 `{}`。",
+    "和原题一样：`i` 依次是 0,1,2……每个字母的位置。",
+    "和原题一样：在密码本里写下：字母 `keys[i]` 的密码是 `values[i]`。例子里 a→0、b→10、c→11。",
+    "新加的：`node` 像一根手指，指在树根，准备把这个密码修进树里。",
+    "新加的：把这个密码的每一位一个一个拿出来，叫 `bit`。b 的密码 10 依次是 1、0。",
+    "新加的：`setdefault(bit, {})` 是「这条路有就走过去，没有就先修一条空路再走过去」。",
+    "新加的：密码的每一位都走完了，在这个路口记下它是哪个字母。因为没有密码是别的密码的开头，终点路口下面不会再有路。",
+    "",
+    "和原题一样：加密方法 `encrypt`：把 `word1` 变成密文。",
+    "和原题一样：`pieces` 是空列表，一块一块收集换好的密码。",
+    "和原题一样：把 `word1` 里的字母一个一个拿出来，叫它 `ch`。",
+    "和原题一样：密码本里查不到这个字母……",
+    "和原题一样：……就没法加密，交出空的 `''`。",
+    "和原题一样：把这个字母的密码放进 `pieces`。现在每块长短不一，也没关系，直接接起来。",
+    "和原题一样：把所有小块首尾接成一整串交出去。例子里 11、0、10 接成 11010。",
+    "",
+    "改了：解密 `decrypt` 现在把一串密文翻译回原来的词（一个字符串），译不通就交出 ''。",
+    "新加的：`pieces` 是空列表，一个一个收集翻译出来的字母。",
+    "新加的：手指先指在树根。",
+    "新加的：把密文的每一位一个一个读出来，叫 `bit`。例子 11010 依次读 1、1、0、1、0。",
+    "新加的：这一位在当前路口下没有路，说明密文读不通，……",
+    "新加的：……交出空的 `''`。",
+    "新加的：沿着这一位的路走一步。",
+    "新加的：走到了一个记着字母的路口，说明刚好读完了一个密码。",
+    "新加的：把这个字母放进 `pieces`。例子里读了 1、1 以后走到 c 的路口，写下 c。",
+    "新加的：手指回到树根，开始读下一个密码。",
+    "新加的：密文读完了，手指却不在树根，说明最后一个密码只读了一半……",
+    "新加的：……读不通，交出空的 `''`。",
+    "改了：把收集到的字母首尾接起来交出去。例子里 c、a、b 接成 cab。"
+   ],
+   "q": "如果每个字母的密码长短不一样（比如 a 是 0，b 是 10），解密就不能每两个字符切一刀了，怎么把密文翻译回去？",
+   "talk": "密码长短不一，就不能按固定长度切。前提是前缀码：没有一个密码是另一个密码的开头，这样从头一位一位读，读到哪个密码的终点就一定是那个字母，没有歧义。我把所有密码搭成字母树，解密时沿树一位一位走，到终点就写下字母、回到树根。每个字符走一步，decrypt 是 O(密文长度)；建树 O(密码总长)，空间 O(密码总长)。",
+   "why": [
+    "密码本是 a→0、b→10、c→11。\n1. 加密 cab：c 换成 11，a 换成 0，b 换成 10，接起来是 11010。\n2. 解密 11010：手指在树根。读 1，走 1 路，还没到终点；再读 1，走到 c 的路口，写下 c，回到树根。\n3. 读 0：走到 a 的路口，写下 a，回到树根。\n4. 读 1，再读 0：走到 b 的路口，写下 b，回到树根。\n5. 密文读完了，手指正好在树根，翻译成功，字母接起来是 cab。\n所以答案是 [None, \"11010\", \"cab\"]",
+    "密码本还是 a→0、b→10、c→11。\n1. 解密 1：读 1，走 1 路，没到终点，密文已经读完了，手指停在半路上，读不通，交出 ''。\n2. 解密 0112：读 0 写下 a；读 1、1 写下 c；再读 2，树根下没有 2 这条路，交出 ''。\n3. 解密 0110：0 是 a，11 是 c，0 又是 a，手指回到树根，交出 aca。\n4. 加密 abd：d 不在密码本里，交出 ''。\n所以答案是 [None, \"\", \"\", \"aca\", \"\"]"
+   ],
+   "s2": "原题的密文每个字母固定两个字符，解密靠 `__init__` 里预先数好每串密文的次数。现在密码长短不一，不能每 2 个字符切一刀，也没有字典了。`encrypt` 照旧把密码接起来；多搭一棵字母树 `self.trie`，`decrypt` 一位一位沿树走，走到记着字母的路口就写下它、回到树根，读完时手指必须在树根，否则读不通。",
+   "en": {
+    "title": "Codes Of Different Lengths",
+    "ask": "Build an encrypter: `keys` are letters and `values` are their codes, which may have different lengths, and no code is the beginning of another code (for example a->0, b->10, c->11). `encrypt` replaces each letter of a word by its code and joins them (return '' if a letter is missing); `decrypt` translates a ciphertext back into the original word, and returns '' if it cannot be read (it hits a missing road or the last code is unfinished).",
+    "hint": "You cannot cut every 2 characters any more: build a trie of all codes, read the ciphertext one character at a time along the trie, write the letter when you reach a node that holds one, and go back to the root.",
+    "was": "Every letter turns into exactly two characters and decrypt relies on counts prepared in advance",
+    "now": "Codes of different lengths (a is 0, b is 10), and `decrypt` must translate a ciphertext back into the original word",
+    "q": "If the codes of the letters have different lengths (a is 0, b is 10), decrypt can no longer cut every two characters: how do you translate the ciphertext back?",
+    "talk": "With codes of different lengths I cannot cut at a fixed length. The condition is a prefix code: no code is the beginning of another, so reading from the left, the first code end I reach is certainly that letter, without ambiguity. I build a trie of all codes and decrypt walks the trie one character at a time, writes the letter at a code end and returns to the root. Each character is one step, so decrypt is O(ciphertext length); building is O(total code length), space O(total code length)."
+   },
+   "nick": {
+    "keys": "字母们",
+    "values": "密码们",
+    "i": "位置",
+    "node": "手指",
+    "bit": "一位",
+    "word1": "要加密的词",
+    "pieces": "小块们",
+    "ch": "字母",
+    "word2": "要解的密文"
+   }
+  }
+ ]
+}

@@ -1,0 +1,204 @@
+{
+ "id": "ext-online-stock-span",
+ "var": {
+  "was": "报了价就不能反悔，只会一天一天往后记",
+  "now": "新加一个操作 `undo`：撤销最近一次还没被撤销的 `next`，就像那一天从来没报过价",
+  "title": "可以撤销的股票跨度",
+  "ask": "设计 `StockSpanner`。`next` 报一天的价格 `price`，交出「从今天往前数，连着有几天价格都不超过今天（含今天）」。再加一个 `undo`：撤销最近一次还没被撤销的 `next`，就像那一天从来没报过价，以后的跨度都按撤销以后的算。没有可撤销的 `next` 时，`undo` 什么也不做。",
+  "fn": "StockSpanner",
+  "tests": [
+   {
+    "ops": [
+     "StockSpanner",
+     "next",
+     "next",
+     "next",
+     "undo",
+     "next"
+    ],
+    "args": [
+     [],
+     [
+      100
+     ],
+     [
+      80
+     ],
+     [
+      90
+     ],
+     [],
+     [
+      85
+     ]
+    ],
+    "out": [
+     null,
+     1,
+     1,
+     2,
+     null,
+     2
+    ]
+   },
+   {
+    "ops": [
+     "StockSpanner",
+     "next",
+     "next",
+     "next",
+     "next",
+     "undo",
+     "next"
+    ],
+    "args": [
+     [],
+     [
+      7
+     ],
+     [
+      2
+     ],
+     [
+      1
+     ],
+     [
+      2
+     ],
+     [],
+     [
+      1
+     ]
+    ],
+    "out": [
+     null,
+     1,
+     1,
+     1,
+     3,
+     null,
+     2
+    ]
+   },
+   {
+    "ops": [
+     "StockSpanner",
+     "undo",
+     "next",
+     "undo",
+     "next"
+    ],
+    "args": [
+     [],
+     [],
+     [
+      5
+     ],
+     [],
+     [
+      3
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     1,
+     null,
+     1
+    ]
+   },
+   {
+    "ops": [
+     "StockSpanner",
+     "next",
+     "next",
+     "next",
+     "undo",
+     "undo",
+     "next"
+    ],
+    "args": [
+     [],
+     [
+      3
+     ],
+     [
+      2
+     ],
+     [
+      5
+     ],
+     [],
+     [],
+     [
+      4
+     ]
+    ],
+    "out": [
+     null,
+     1,
+     1,
+     3,
+     null,
+     null,
+     2
+    ]
+   }
+  ],
+  "hint": "每次 `next` 把请走的记录记进日志 `log`；`undo` 时先请走新放的，再把日志里的放回去。",
+  "code": "class StockSpanner:\n\n    def __init__(self):\n        self.stack = []\n        self.log = []\n\n    def next(self, price: int) -> int:\n        span = 1\n        popped = []\n        while self.stack and self.stack[-1][0] <= price:\n            old_price, old_span = self.stack.pop()\n            popped.append((old_price, old_span))\n            span += old_span\n        self.stack.append((price, span))\n        self.log.append(popped)\n        return span\n\n    def undo(self) -> None:\n        if not self.log:\n            return\n        popped = self.log.pop()\n        self.stack.pop()\n        while popped:\n            self.stack.append(popped.pop())",
+  "bridge": "`stack`、`span`、请走价格不超过今天的 `while`、`span += old_span` 和 `append((price, span))` 都是原题的。变的是：多记一本日志 `log`，每次 `next` 都把请走的记下来；新加的 `undo` 用日志把栈恢复原样。",
+  "idea": "还是原题「栈里只留价格比较大的，新价格进来把不超过它的请走，跨度加起来」的招数。不一样的是要能撤销：每次 `next` 请走了哪些记录，都记进日志 `log`；`undo` 时先请走刚放进去的，再把日志里的记录原样放回去。例子里报 90 请走了 (80, 1)，撤销后它回来了，再报 85 时又能把它请走，跨度是 2，所以交出 [None, 1, 1, 2, None, 2]。",
+  "ex": [
+   "和原题一样：`StockSpanner` 是装解法的盒子，先报价、再问跨度的整套东西都写在里面。",
+   "",
+   "和原题一样：`__init__` 是一开始只做一次的准备工作。",
+   "和原题一样：`stack` 是空栈，放 (价格, 跨度) 一对一对的记录，价格从栈底到栈顶越来越小。",
+   "新加的：`log` 是日志本，每次 `next` 请走了哪些记录，就记一页，撤销时要用。",
+   "",
+   "和原题一样：每天报一个价格 `price`，交出今天的跨度。",
+   "和原题一样：`span` 是今天的跨度，今天自己算 1 天。",
+   "新加的：`popped` 是空列表，装这一次被请走的记录。例子里报 90 时，会装进 (80, 1)。",
+   "和原题一样：栈顶的价格不超过今天的价格，就一直请走。",
+   "和原题一样：请走栈顶（`pop`），拿到它的价格和跨度。",
+   "新加的：把请走的这一对记进 `popped`，以后撤销时要放回去。例子里记下 (80, 1)。",
+   "和原题一样：请走的那几天也连在今天的跨度里，把它们的跨度加上。例子里 90 的跨度是 1 + 1 = 2。",
+   "和原题一样：把今天的记录放到栈顶。例子里放进 (90, 2)。",
+   "新加的：把这一页（这次请走的记录）记进日志本。就算什么也没请走，也要记一页空的，这样撤销时页数才对得上。",
+   "和原题一样：交出今天的跨度。",
+   "",
+   "新加的：`undo` 撤销最近一次还没被撤销的 `next`，不交出东西。",
+   "新加的：日志本是空的，说明没有可撤销的 `next` ……",
+   "新加的：……什么也不做，直接结束。",
+   "新加的：翻出最近一页，就是最后一次 `next` 请走的记录。例子里是 [(80, 1)]。",
+   "新加的：先把最近放进去的今天的记录请走。例子里请走 (90, 2)。",
+   "新加的：这一页里的记录一个一个放回栈里。",
+   "新加的：`popped.pop()` 拿出最后请走的，那是最深的，先放回去；这样放回去的顺序正好和原来一样。例子里 (80, 1) 回到了栈里。"
+  ],
+  "q": "如果要加一个 undo 操作，撤销最近一次报价，而且撤销以后的跨度还要是对的，怎么设计？",
+  "talk": "撤销要把被请走的价格放回去，所以每次 next 请走了什么都要记在日志里，undo 时先请走新放进去的，再按原来的顺序放回。没有 undo 时每次 next 摊下来是 O(1)；有了 undo，反复报一个很大的价格再撤销，每次都要请走、放回同样多个，最坏一次操作是 O(n)。空间是 O(n)。",
+  "why": [
+   "依次：报 100、报 80、报 90、撤销、报 85。\n1. 报 100：栈是空的，跨度 1，栈里是 (100, 1)。\n2. 报 80：栈顶 100 比 80 大，不请走，跨度 1，栈里是 (100, 1)、(80, 1)。\n3. 报 90：栈顶 80 不超过 90，请走并记进日志，跨度 1 + 1 = 2；下一个 100 比 90 大，停。栈里是 (100, 1)、(90, 2)。\n4. 撤销：先请走 (90, 2)，再把日志里记的 (80, 1) 放回去，栈又是 (100, 1)、(80, 1)。\n5. 报 85：栈顶 80 不超过 85，请走，跨度 1 + 1 = 2。\n所以答案是 [None, 1, 1, 2, None, 2]。",
+   "依次：报 7、2、1、2、撤销、报 1。\n1. 报 7、2、1：每次栈顶都比新价格大，跨度都是 1，栈里是 (7, 1)、(2, 1)、(1, 1)。\n2. 报 2：栈顶 1 和下面的 2 都不超过 2，一起请走并记进日志，跨度 1 + 1 + 1 = 3；7 比 2 大，停。栈里是 (7, 1)、(2, 3)。\n3. 撤销：先请走 (2, 3)，再把日志里的 (2, 1)、(1, 1) 按原来的顺序放回去，栈里又是 (7, 1)、(2, 1)、(1, 1)。\n4. 报 1：栈顶 1 不超过 1，请走，跨度 1 + 1 = 2；下一个 2 比 1 大，停。\n所以答案是 [None, 1, 1, 1, 3, None, 2]。"
+  ],
+  "s2": "原题用栈记录 (价格, 跨度)，新价格进来把不超过它的记录请走，跨度加起来。现在要能撤销：多加一本日志 `log`，每次 `next` 都把请走的记录记一页；新加的 `undo` 先请走刚放进去的记录，再把这一页的记录按原来的顺序放回栈里。原题的几行都没变。",
+  "en": {
+   "title": "Stock Span With Undo",
+   "ask": "Design `StockSpanner`. `next` reports one day's price `price` and returns how many days, counting back from today, in a row have a price not above today's (today included). Add an `undo`: it cancels the latest `next` that is not yet cancelled, as if that day had never been reported, and later spans are computed after the cancel. If there is no `next` to cancel, `undo` does nothing.",
+   "hint": "Write down in a log `log` what each `next` removed; `undo` removes the newest record and puts the logged ones back.",
+   "was": "Once a price is reported you cannot take it back; days only go forward",
+   "now": "Add an operation `undo` that cancels the latest `next` that is not yet cancelled, as if that day had never been reported",
+   "q": "If you add an undo operation that cancels the latest price and the spans after it must still be correct, how do you design it?",
+   "talk": "Undoing must put the removed prices back, so every `next` records in a log what it removed; `undo` first removes the newly pushed record and then puts the logged ones back in the original order. Without undo each next is O(1) amortized; with undo, repeating a huge price and undoing it removes and restores the same many items each time, so the worst case for one operation is O(n). The space is O(n)."
+  },
+  "nick": {
+   "stack": "价格栈",
+   "log": "请走日志",
+   "price": "今天价格",
+   "span": "跨度",
+   "popped": "这次请走的",
+   "old_price": "旧价格",
+   "old_span": "旧跨度"
+  }
+ }
+}

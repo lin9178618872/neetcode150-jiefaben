@@ -1,0 +1,2746 @@
+=== ID: ext-design-skiplist
+原题：接着刷 · Design Skiplist（设计跳表）
+
+--- 🍼 宝宝题「一层楼停在哪」  （写进 JSON 的 baby）
+题目：一层楼的房间号 `floor` 从小到大排好。你从门口（-1）出发往右走，下一个房间号还比 `num` 小就走过去。交出你停下的房间号；一步都走不了就交出 -1。
+例子 1：stop_on([1, 3, 5, 7, 9], 6)  →  5
+例子 2：stop_on([3, 7], 6)  →  3
+参考答案代码（只给你核对答案用）：
+def stop_on(floor: list[int], num: int) -> int:
+    node = -1
+    for v in floor:
+        if node < v < num:
+            node = v
+    return node
+
+--- 🧩 热身小题「跳表每层停在哪」  （写进 JSON 的 mini）
+题目：跳表像一栋楼：floors 从顶楼写到一楼，每层都是从小到大的数。从顶楼门卫（-1）出发找 num：下一个数还比 num 小就往右走，走不动就下楼接着走。交出每层停下的数。
+例子 1：stops([[3, 7], [1, 3, 5, 7, 9]], 6)  →  [3, 5]
+例子 2：stops([[5], [2, 5, 8], [1, 2, 3, 5, 7, 8]], 4)  →  [-1, 2, 3]
+参考答案代码（只给你核对答案用）：
+def stops(floors: list[list[int]], num: int) -> list[int]:
+    before = []
+    node = -1
+    for floor in floors:
+        for v in floor:
+            if node < v < num:
+                node = v
+        before.append(node)
+    return before
+
+--- 🔀 变形题 1「比它小的最大数」  （写进 JSON 的 vary[0]）
+原题是：`search` 问一个数在不在跳表里 ；这道改成：换成 `smaller`：交出跳表里比 `target` 小的数中最大的那个，没有就交出 -1
+题目：跳表还是能 add(num) 加入数字、erase(num) 删掉一个数字（删掉了交出 `True`，没有这个数交出 `False`）；同一个数可以放好几个，数字都不小于 0。把查找换成 `smaller`：smaller(target) 交出跳表里比 `target` 小的数中最大的那一个；一个都没有，就交出 -1。
+例子 1：Skiplist(), add(1), add(5), add(9), smaller(6), smaller(1), smaller(10)  →  [None, None, None, None, 5, -1, 9]
+例子 2：Skiplist(), add(3), add(3), erase(3), smaller(4), erase(3), smaller(4)  →  [None, None, None, True, 3, True, -1]
+参考答案代码（只给你核对答案用）：
+import random
+
+class SkipNode:
+    def __init__(self, val, height):
+        self.val = val
+        self.next = [None] * height
+
+class Skiplist:
+
+    def __init__(self):
+        self.max_height = 16
+        self.head = SkipNode(-1, self.max_height)
+        self.height = 1
+
+    def find_before(self, num):
+        # on every floor, the last node whose value is smaller than num
+        before = [self.head] * self.max_height
+        node = self.head
+        for floor in range(self.height - 1, -1, -1):
+            while node.next[floor] is not None and node.next[floor].val < num:
+                node = node.next[floor]
+            before[floor] = node
+        return before
+
+    def smaller(self, target: int) -> int:
+        before = self.find_before(target)
+        return before[0].val
+
+    def add(self, num: int) -> None:
+        before = self.find_before(num)
+        # flip a coin to decide how many floors the new node gets
+        height = 1
+        while height < self.max_height and random.random() < 0.5:
+            height += 1
+        self.height = max(self.height, height)
+        new_node = SkipNode(num, height)
+        for floor in range(height):
+            new_node.next[floor] = before[floor].next[floor]
+            before[floor].next[floor] = new_node
+
+    def erase(self, num: int) -> bool:
+        before = self.find_before(num)
+        target = before[0].next[0]
+        if target is None or target.val != num:
+            return False
+        for floor in range(len(target.next)):
+            before[floor].next[floor] = target.next[floor]
+        return True
+
+--- 🔀 变形题 2「数字不能重复」  （写进 JSON 的 vary[1]）
+原题是：同一个数字可以放好几个 ；这道改成：每个数字最多放一个：`add` 时已经有了就不放，交出 `False`；放进去了交出 `True`
+题目：自己做一个跳表：search(target) 查数字在不在，erase(num) 删掉数字（删掉了交出 `True`，没有这个数交出 `False`）。这次每个数字最多放一个：add(num) 时跳表里已经有这个数了就不放，交出 `False`；放进去了交出 `True`。
+例子 1：Skiplist(), add(1), add(2), add(1), search(1), erase(1), search(1)  →  [None, True, True, False, True, True, False]
+例子 2：Skiplist(), add(5), erase(5), add(5), add(5), search(5)  →  [None, True, True, True, False, True]
+参考答案代码（只给你核对答案用）：
+import random
+
+class SkipNode:
+    def __init__(self, val, height):
+        self.val = val
+        self.next = [None] * height
+
+class Skiplist:
+
+    def __init__(self):
+        self.max_height = 16
+        self.head = SkipNode(-1, self.max_height)
+        self.height = 1
+
+    def find_before(self, num):
+        # on every floor, the last node whose value is smaller than num
+        before = [self.head] * self.max_height
+        node = self.head
+        for floor in range(self.height - 1, -1, -1):
+            while node.next[floor] is not None and node.next[floor].val < num:
+                node = node.next[floor]
+            before[floor] = node
+        return before
+
+    def search(self, target: int) -> bool:
+        before = self.find_before(target)
+        candidate = before[0].next[0]
+        return candidate is not None and candidate.val == target
+
+    def add(self, num: int) -> bool:
+        before = self.find_before(num)
+        candidate = before[0].next[0]
+        if candidate is not None and candidate.val == num:
+            return False
+        # flip a coin to decide how many floors the new node gets
+        height = 1
+        while height < self.max_height and random.random() < 0.5:
+            height += 1
+        self.height = max(self.height, height)
+        new_node = SkipNode(num, height)
+        for floor in range(height):
+            new_node.next[floor] = before[floor].next[floor]
+            before[floor].next[floor] = new_node
+        return True
+
+    def erase(self, num: int) -> bool:
+        before = self.find_before(num)
+        target = before[0].next[0]
+        if target is None or target.val != num:
+            return False
+        for floor in range(len(target.next)):
+            before[floor].next[floor] = target.next[floor]
+        return True
+
+--- 🏢 大厂面试追问「范围查找」  （写进 JSON 的 vary[2]）
+面试官追问：跳表里的数是排好的，如果要一次交出 `low` 到 `high` 之间的所有数，你怎么做？
+原题是：只能一个一个问 `search`：某个数在不在跳表里 ；这道改成：多一个操作 `between`：从小到大交出跳表里所有在 `low` 和 `high` 之间（包括两头）的数
+题目：还是原题的跳表 `Skiplist`（有 `search`、`add`、`erase`，同一个数可以放好几个）。再加一个操作 `between`：给你 `low` 和 `high`（`low` 不大于 `high`），从小到大交出跳表里所有不小于 `low`、不大于 `high` 的数，放了几个就交出几个，一个也没有就交出 []。
+例子 1：Skiplist(), add(1), add(3), add(3), add(7), between(2, 5)  →  [None, None, None, None, None, [3, 3]]
+例子 2：Skiplist(), add(5), add(2), add(8), between(0, 10), erase(5), between(2, 8), between(9, 20)  →  [None, None, None, None, [2, 5, 8], True, [2, 8], []]
+参考答案代码（只给你核对答案用）：
+import random
+
+class SkipNode:
+    def __init__(self, val, height):
+        self.val = val
+        self.next = [None] * height
+
+class Skiplist:
+
+    def __init__(self):
+        self.max_height = 16
+        self.head = SkipNode(-1, self.max_height)
+        self.height = 1
+
+    def find_before(self, num):
+        # on every floor, the last node whose value is smaller than num
+        before = [self.head] * self.max_height
+        node = self.head
+        for floor in range(self.height - 1, -1, -1):
+            while node.next[floor] is not None and node.next[floor].val < num:
+                node = node.next[floor]
+            before[floor] = node
+        return before
+
+    def search(self, target: int) -> bool:
+        before = self.find_before(target)
+        candidate = before[0].next[0]
+        return candidate is not None and candidate.val == target
+
+    def add(self, num: int) -> None:
+        before = self.find_before(num)
+        # flip a coin to decide how many floors the new node gets
+        height = 1
+        while height < self.max_height and random.random() < 0.5:
+            height += 1
+        self.height = max(self.height, height)
+        new_node = SkipNode(num, height)
+        for floor in range(height):
+            new_node.next[floor] = before[floor].next[floor]
+            before[floor].next[floor] = new_node
+
+    def erase(self, num: int) -> bool:
+        before = self.find_before(num)
+        target = before[0].next[0]
+        if target is None or target.val != num:
+            return False
+        for floor in range(len(target.next)):
+            before[floor].next[floor] = target.next[floor]
+        return True
+
+    def between(self, low: int, high: int) -> List[int]:
+        before = self.find_before(low)
+        node = before[0].next[0]
+        answer = []
+        while node is not None and node.val <= high:
+            answer.append(node.val)
+            node = node.next[0]
+        return answer
+
+=== ID: ext-minimum-index-sum-of-two-lists
+原题：接着刷 · Minimum Index Sum of Two Lists（两个列表的最小索引总和）
+
+--- 🍼 宝宝题「抄一张座位表」  （写进 JSON 的 baby）
+题目：一排菜名 `words`，位置从 0 开始数。做一本记事本（字典：菜名 → 排第几个），把每道菜排第几都记上，交出这本记事本。
+例子 1：positions(["面条", "米饭", "饺子"])  →  {"面条": 0, "米饭": 1, "饺子": 2}
+例子 2：positions(["汤"])  →  {"汤": 0}
+参考答案代码（只给你核对答案用）：
+def positions(words: list[str]) -> dict[str, int]:
+    where = {}
+    for i in range(len(words)):
+        where[words[i]] = i
+    return where
+
+--- 🧩 热身小题「最小的位置和」  （写进 JSON 的 mini）
+题目：两张单子 list1、list2。两边都有的词，把它在两边的位置（从 0 数）加起来，交出最小的和（保证至少有一个词两边都有）。先把 list1 每个词的位置记进字典 where，再去查。
+例子 1：min_index_sum(["面条", "米饭", "饺子"], ["饺子", "面条"])  →  1
+例子 2：min_index_sum(["a", "b", "c"], ["c", "b", "a"])  →  2
+参考答案代码（只给你核对答案用）：
+def min_index_sum(list1: list[str], list2: list[str]) -> int:
+    where = {}
+    for i in range(len(list1)):
+        where[list1[i]] = i
+    best = float('inf')
+    for j in range(len(list2)):
+        word = list2[j]
+        if word in where:
+            best = min(best, where[word] + j)
+    return best
+
+--- 🔀 变形题 1「位置和最大的餐厅」  （写进 JSON 的 vary[0]）
+原题是：找两张单子上都有的餐厅，留下位置和最小的那些 ；这道改成：改成留下位置和最大的那些（一样大的都交出）
+题目：给你两张餐厅单子 `list1` 和 `list2`，位置从 0 开始数，每张单子里没有重复的名字。两张单子上都有的餐厅，把它在两张单子上的位置加起来，叫位置和。这次要找位置和最大的餐厅，一样大的都交出，顺序不要紧。保证至少有一家两边都有。
+例子 1：findRestaurant(list1=["面条", "米饭", "饺子"], list2=["米饭", "饺子", "面条"])  →  ["饺子"]
+例子 2：findRestaurant(list1=["包子", "油条", "豆浆", "粥"], list2=["粥", "包子", "豆浆"])  →  ["豆浆"]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def findRestaurant(self, list1: list[str], list2: list[str]) -> list[str]:
+        where = {}
+        for i in range(len(list1)):
+            where[list1[i]] = i
+        best = -1
+        answer = []
+        for j in range(len(list2)):
+            word = list2[j]
+            if word in where:
+                total = where[word] + j
+                if total > best:
+                    best = total
+                    answer = [word]
+                elif total == best:
+                    answer.append(word)
+        return answer
+
+--- 🔀 变形题 2「三张单子的位置和」  （写进 JSON 的 vary[1]）
+原题是：两张单子，找两边都有、位置和最小的餐厅 ；这道改成：改成三张单子，找三张都有、三个位置加起来最小的餐厅
+题目：给你三张餐厅单子 `list1`、`list2`、`list3`，位置从 0 开始数，每张单子里没有重复的名字。三张单子上都有的餐厅，把它在三张单子上的位置加起来。找出加起来最小的餐厅，一样小的都交出，顺序不要紧。保证至少有一家三张单子上都有。
+例子 1：findRestaurant(list1=["面条", "米饭", "饺子"], list2=["饺子", "面条"], list3=["面条", "饺子"])  →  ["面条"]
+例子 2：findRestaurant(list1=["汤", "饼", "粥"], list2=["粥", "汤"], list3=["饼", "汤"])  →  ["汤"]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def findRestaurant(self, list1: list[str], list2: list[str], list3: list[str]) -> list[str]:
+        where = {}
+        for i in range(len(list1)):
+            where[list1[i]] = i
+        where2 = {}
+        for i in range(len(list2)):
+            where2[list2[i]] = i
+        best = float('inf')
+        answer = []
+        for j in range(len(list3)):
+            word = list3[j]
+            if word in where and word in where2:
+                total = where[word] + where2[word] + j
+                if total < best:
+                    best = total
+                    answer = [word]
+                elif total == best:
+                    answer.append(word)
+        return answer
+
+--- 🏢 大厂面试追问「记事本只记短的」  （写进 JSON 的 vary[2]）
+面试官追问：如果一张单子特别长（比如一百万家），另一张很短，内存又很小，你的记事本记哪一张？
+原题是：记事本 `where` 总是记第一张单子 `list1`，不管它有多长 ；这道改成：两张单子一长一短、内存很小：记事本只记短的那张，拿长的那张一家家去查
+题目：两张餐厅单子 `list1`、`list2`，各自没有重复的名字，保证至少有一家两张都有。找出两张都有、而且两边位置（从 0 数）加起来最小的餐厅，一样小的全部交出（顺序不重要）。这次一张单子可能特别长、另一张很短，内存很小：记事本只能记短的那一张。
+例子 1：findRestaurant(list1=["面条", "米饭", "饺子", "包子", "馄饨"], list2=["包子", "面条"])  →  ["面条"]
+例子 2：findRestaurant(list1=["a", "b"], list2=["c", "b", "a", "d"])  →  ["b", "a"]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def findRestaurant(self, list1: list[str], list2: list[str]) -> list[str]:
+        if len(list1) > len(list2):
+            list1, list2 = list2, list1
+        where = {}
+        for i in range(len(list1)):
+            where[list1[i]] = i
+        best = float('inf')
+        answer = []
+        for j in range(len(list2)):
+            word = list2[j]
+            if word in where:
+                total = where[word] + j
+                if total < best:
+                    best = total
+                    answer = [word]
+                elif total == best:
+                    answer.append(word)
+        return answer
+
+=== ID: ext-palindrome-number
+原题：接着刷 · Palindrome Number（回文数）
+
+--- 🍼 宝宝题「在数后面接一位」  （写进 JSON 的 baby）
+题目：数 `rev` 像一排数字积木，`d` 是一块 0 到 9 的积木。把 `d` 接在 `rev` 最后面，当新的个位，交出新的数。不许变成字符串。
+例子 1：append_digit(32, 1)  →  321
+例子 2：append_digit(0, 7)  →  7
+参考答案代码（只给你核对答案用）：
+def append_digit(rev: int, d: int) -> int:
+    rev = rev * 10 + d
+    return rev
+
+--- 🧩 热身小题「把数倒过来」  （写进 JSON 的 mini）
+题目：给你一个不是负数的整数 x，交出把它倒着读的数，比如 123 交出 321，120 交出 21。不许变成字符串：用 x % 10 拿下个位，x // 10 去掉个位，新数先乘 10 再接上。
+例子 1：reverse_number(123)  →  321
+例子 2：reverse_number(120)  →  21
+参考答案代码（只给你核对答案用）：
+def reverse_number(x: int) -> int:
+    rev = 0
+    while x > 0:
+        rev = rev * 10 + x % 10
+        x = x // 10
+    return rev
+
+--- 🔀 变形题 1「二进制回文数」  （写进 JSON 的 vary[0]）
+原题是：看一个数平常的写法（十进制），正着读、倒着读一样不一样 ；这道改成：把数写成二进制（只用 0 和 1）以后，再看正着读、倒着读一样不一样
+题目：给你一个整数 `x`。把它写成二进制：只用 0 和 1，满 2 就进一位（比如 9 写成 1001，6 写成 110）。二进制正着读和倒着读一样，就交出 True，不一样就交出 False。负数交出 False。
+例子 1：isBinaryPalindrome(x=9)  →  True
+例子 2：isBinaryPalindrome(x=6)  →  False
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def isBinaryPalindrome(self, x: int) -> bool:
+        if x < 0:
+            return False
+        original = x
+        reversed_number = 0
+        while x > 0:
+            last_digit = x % 2
+            reversed_number = reversed_number * 2 + last_digit
+            x = x // 2
+        return reversed_number == original
+
+--- 🔀 变形题 2「数一数回文数」  （写进 JSON 的 vary[1]）
+原题是：判断一个数是不是回文数 ；这道改成：给你一排数，数一数里面有几个回文数
+题目：给你一排整数 `nums`。正着读和倒着读都一样的数叫回文数（比如 121、7）；负数倒过来负号会跑到后面，不算。数一数 `nums` 里有几个回文数，交出个数。
+例子 1：countPalindromes(nums=[121, -121, 10, 7])  →  2
+例子 2：countPalindromes(nums=[0])  →  1
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countPalindromes(self, nums: list[int]) -> int:
+        count = 0
+        for x in nums:
+            if x < 0:
+                continue
+            original = x
+            reversed_number = 0
+            while x > 0:
+                last_digit = x % 10
+                reversed_number = reversed_number * 10 + last_digit
+                x = x // 10
+            if reversed_number == original:
+                count += 1
+        return count
+
+--- 🏢 大厂面试追问「只倒过来一半」  （写进 JSON 的 vary[2]）
+面试官追问：在别的语言里整数有上限，整个数倒过来可能装不下（溢出），你能只倒过来一半吗？
+原题是：把整个数都倒过来，再和原来的数比 ；这道改成：只倒过来后一半：倒过来的数追上剩下的前一半就停，再比这两半
+题目：判断整数 `x` 是不是回文数（正着读、倒着读都一样），是就交出 True，否则交出 False。这次不许把整个数都倒过来（在别的语言里可能太大、装不下），只能把后一半倒过来，和剩下的前一半比。
+例子 1：isPalindrome(x=1221)  →  True
+例子 2：isPalindrome(x=12321)  →  True
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def isPalindrome(self, x: int) -> bool:
+        if x < 0 or (x % 10 == 0 and x != 0):
+            return False
+        reversed_number = 0
+        while x > reversed_number:
+            last_digit = x % 10
+            reversed_number = reversed_number * 10 + last_digit
+            x = x // 10
+        return x == reversed_number or x == reversed_number // 10
+
+=== ID: ext-reverse-odd-levels-of-binary-tree
+原题：接着刷 · Reverse Odd Levels of Binary Tree（反转二叉树的奇数层）
+
+--- 🍼 宝宝题「最左最右换位置」  （写进 JSON 的 baby）
+题目：一排小朋友 `row` 站成一队。叫最左边和最右边的两个人互换位置，其他人不动，交出换完的队伍。
+例子 1：swap_ends([8, 13, 21, 34])  →  [34, 13, 21, 8]
+例子 2：swap_ends([3, 5])  →  [5, 3]
+参考答案代码（只给你核对答案用）：
+def swap_ends(row: list[int]) -> list[int]:
+    i = 0
+    j = len(row) - 1
+    row[i], row[j] = row[j], row[i]
+    return row
+
+--- 🧩 热身小题「奇数层倒过来」  （写进 JSON 的 mini）
+题目：levels 是一棵树一层一层的数（第 0 层、第 1 层……）。把第 1、3、5……层左右倒过来，交出新的 levels。不许用 reverse：用两根手指 i、j 从两头往中间，一对一对交换。
+例子 1：flip_odd([[2], [3, 5], [8, 13, 21, 34]])  →  [[2], [5, 3], [8, 13, 21, 34]]
+例子 2：flip_odd([[7], [13, 11]])  →  [[7], [11, 13]]
+参考答案代码（只给你核对答案用）：
+def flip_odd(levels: list[list[int]]) -> list[list[int]]:
+    for depth in range(len(levels)):
+        if depth % 2 == 1:
+            level = levels[depth]
+            i = 0
+            j = len(level) - 1
+            while i < j:
+                level[i], level[j] = level[j], level[i]
+                i += 1
+                j -= 1
+    return levels
+
+--- 🔀 变形题 1「反转偶数层」  （写进 JSON 的 vary[0]）
+原题是：把第 1、3、5……层（奇数层）上的数左右倒过来 ；这道改成：改成把第 0、2、4……层（偶数层）上的数左右倒过来
+题目：给你一棵每层都长满的二叉树（每个爸爸都有两个孩子，最下面的点都在同一层）的树根 `root`，树根是第 0 层。把第 0、2、4……层上的数左右倒过来（只换数，不动点），交出树根。
+例子 1：reverseEvenLevels(root=[2, 3, 5, 8, 13, 21, 34])  →  [2, 3, 5, 34, 21, 13, 8]
+例子 2：reverseEvenLevels(root=[7, 13, 11])  →  [7, 13, 11]
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def reverseEvenLevels(self, root: TreeNode | None) -> TreeNode | None:
+        level = [root]
+        depth = 0
+        while len(level) > 0:
+            if depth % 2 == 0:
+                # swap values from both ends toward the middle
+                i = 0
+                j = len(level) - 1
+                while i < j:
+                    level[i].val, level[j].val = level[j].val, level[i].val
+                    i += 1
+                    j -= 1
+            next_level = []
+            for node in level:
+                if node.left is not None:
+                    next_level.append(node.left)
+                    next_level.append(node.right)
+            level = next_level
+            depth += 1
+        return root
+
+--- 🔀 变形题 2「奇数层对称吗」  （写进 JSON 的 vary[1]）
+原题是：把奇数层上的数左右倒过来，交出改好的树 ；这道改成：不改树，只检查每个奇数层是不是本来就左右对称
+题目：给你一棵每层都长满的二叉树（每个爸爸都有两个孩子，最下面的点都在同一层）的树根 `root`，树根是第 0 层。看第 1、3、5……层：每一层的数从左往右读和从右往左读都一样，就交出 True；有一层不一样，就交出 False。
+例子 1：isOddLevelsSymmetric(root=[2, 3, 3, 8, 13, 21, 34])  →  True
+例子 2：isOddLevelsSymmetric(root=[2, 3, 5, 8, 13, 21, 34])  →  False
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def isOddLevelsSymmetric(self, root: TreeNode | None) -> bool:
+        level = [root]
+        depth = 0
+        while len(level) > 0:
+            if depth % 2 == 1:
+                # compare values from both ends toward the middle
+                i = 0
+                j = len(level) - 1
+                while i < j:
+                    if level[i].val != level[j].val:
+                        return False
+                    i += 1
+                    j -= 1
+            next_level = []
+            for node in level:
+                if node.left is not None:
+                    next_level.append(node.left)
+                    next_level.append(node.right)
+            level = next_level
+            depth += 1
+        return True
+
+--- 🏢 大厂面试追问「没长满的树也能倒」  （写进 JSON 的 vary[2]）
+面试官追问：如果这棵树不保证每层都长满，有的点只有一个孩子，你的代码还对吗？
+原题是：树的每一层都长满了，有左孩子就一定有右孩子 ；这道改成：树不一定长满：有的点只有一个孩子，或者没有孩子；还是把第 1、3、5……层的数左右倒过来
+题目：给你一棵二叉树的树根 `root`（至少有一个点），它不一定每层都长满。把第 1、3、5……层（树根是第 0 层）上的数，按从左到右的顺序整个倒过来，树的样子不变，交出树根。
+例子 1：reverseOddLevels(root=[1, 2, 3, 4, None, None, 5])  →  [1, 3, 2, 4, None, None, 5]
+例子 2：reverseOddLevels(root=[1, 2, 3, None, 4, 5, 6, 7, 8, None, 9])  →  [1, 3, 2, None, 4, 5, 6, 9, 8, None, 7]
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def reverseOddLevels(self, root: TreeNode | None) -> TreeNode | None:
+        level = [root]
+        depth = 0
+        while len(level) > 0:
+            if depth % 2 == 1:
+                # swap values from both ends toward the middle
+                i = 0
+                j = len(level) - 1
+                while i < j:
+                    level[i].val, level[j].val = level[j].val, level[i].val
+                    i += 1
+                    j -= 1
+            next_level = []
+            for node in level:
+                if node.left is not None:
+                    next_level.append(node.left)
+                if node.right is not None:
+                    next_level.append(node.right)
+            level = next_level
+            depth += 1
+        return root
+
+=== ID: ext-maximum-depth-of-n-ary-tree
+原题：接着刷 · Maximum Depth of N-ary Tree（N 叉树的最大深度）
+
+--- 🍼 宝宝题「给孩子发纸条」  （写进 JSON 的 baby）
+题目：爸爸是第 `gen` 代，`kids` 是他孩子们的编号。给每个孩子发一张纸条，和编号捆成一对：（孩子编号, 第几代），孩子比爸爸多 1 代。按孩子的顺序交出所有纸条。
+例子 1：cards([4, 5], 2)  →  [[4, 3], [5, 3]]
+例子 2：cards([1, 2, 3], 1)  →  [[1, 2], [2, 2], [3, 2]]
+参考答案代码（只给你核对答案用）：
+def cards(kids: list[int], gen: int) -> list[tuple[int, int]]:
+    out = []
+    for child in kids:
+        out.append((child, gen + 1))
+    return out
+
+--- 🧩 热身小题「家谱有几代」  （写进 JSON 的 mini）
+题目：家谱里 0 号是老祖宗，children[i] 是 i 号的孩子们。数一数一共有几代。试试排队：每人带张纸条写着第几代，老祖宗写 1，孩子写爸爸的数加 1，出队时记住最大的。
+例子 1：generations([[1, 2, 3], [4, 5], [], [], [], []])  →  3
+例子 2：generations([[]])  →  1
+参考答案代码（只给你核对答案用）：
+from collections import deque
+def generations(children: list[list[int]]) -> int:
+    deepest = 0
+    queue = deque([(0, 1)])
+    while queue:
+        person, gen = queue.popleft()
+        deepest = max(deepest, gen)
+        for child in children[person]:
+            queue.append((child, gen + 1))
+    return deepest
+
+--- 🔀 变形题 1「第 k 层有几个点」  （写进 JSON 的 vary[0]）
+原题是：数一数这棵树最深有几层 ；这道改成：数一数第 `k` 层有几个点（树根是第 1 层）
+题目：给你一棵 N 叉树（每个点可以有很多个孩子）的树根 `root` 和一个数 `k`。树根在第 1 层，孩子比爸爸深一层。数一数第 `k` 层一共有几个点，交出个数；树是空的或者没有第 `k` 层，就交出 0。
+例子 1：countLevel(root=[1, None, 3, 2, 4, None, 5, 6], k=2)  →  3
+例子 2：countLevel(root=[1, None, 3, 2, 4, None, 5, 6], k=3)  →  2
+参考答案代码（只给你核对答案用）：
+"""
+# Definition for a Node.
+class Node:
+    def __init__(self, val: Optional[int] = None, children: Optional[List['Node']] = None):
+        self.val = val
+        self.children = children
+"""
+from collections import deque
+
+
+class Solution:
+    def countLevel(self, root: 'Node', k: int) -> int:
+        if root is None:
+            return 0
+        count = 0
+        # everyone in the queue carries a note saying which level it is on
+        queue = deque()
+        queue.append((root, 1))
+        while queue:
+            node, depth = queue.popleft()
+            if depth == k:
+                count += 1
+            for child in node.children:
+                queue.append((child, depth + 1))
+        return count
+
+--- 🔀 变形题 2「最浅的叶子在第几层」  （写进 JSON 的 vary[1]）
+原题是：数一数最深的地方在第几层 ；这道改成：改成找最浅的叶子（没有孩子的点）在第几层
+题目：给你一棵 N 叉树（每个点可以有很多个孩子）的树根 `root`，树根在第 1 层。没有孩子的点叫叶子。找出离树根最近的叶子，交出它在第几层；树是空的就交出 0。
+例子 1：minDepth(root=[1, None, 3, 2, 4, None, 5, 6])  →  2
+例子 2：minDepth(root=[1])  →  1
+参考答案代码（只给你核对答案用）：
+"""
+# Definition for a Node.
+class Node:
+    def __init__(self, val: Optional[int] = None, children: Optional[List['Node']] = None):
+        self.val = val
+        self.children = children
+"""
+from collections import deque
+
+
+class Solution:
+    def minDepth(self, root: 'Node') -> int:
+        if root is None:
+            return 0
+        # everyone in the queue carries a note saying which level it is on
+        queue = deque()
+        queue.append((root, 1))
+        while queue:
+            node, depth = queue.popleft()
+            if len(node.children) == 0:
+                return depth
+            for child in node.children:
+                queue.append((child, depth + 1))
+
+--- 🏢 大厂面试追问「最深那层有哪些数」  （写进 JSON 的 vary[2]）
+面试官追问：如果不光要知道最深有几层，还要交出最深那一层上都有哪些数呢？
+原题是：只交出这棵树最深有几层 ；这道改成：交出最深那一层上所有点的数，从左到右排好
+题目：给你一棵 N 叉树（每个点可以有很多个孩子）的树根 `root`。找出最深的那一层，把这一层上所有点的数从左到右排成一排交出来。树是空的就交出 []。
+例子 1：deepestValues(root=[1, None, 3, 2, 4, None, 5, 6])  →  [5, 6]
+例子 2：deepestValues(root=[1])  →  [1]
+参考答案代码（只给你核对答案用）：
+"""
+# Definition for a Node.
+class Node:
+    def __init__(self, val: Optional[int] = None, children: Optional[List['Node']] = None):
+        self.val = val
+        self.children = children
+"""
+from collections import deque
+
+
+class Solution:
+    def deepestValues(self, root: 'Node') -> List[int]:
+        if root is None:
+            return []
+        deepest = 0
+        values = []
+        # everyone in the queue carries a note saying which level it is on
+        queue = deque()
+        queue.append((root, 1))
+        while queue:
+            node, depth = queue.popleft()
+            if depth > deepest:
+                deepest = depth
+                values = []
+            values.append(node.val)
+            for child in node.children:
+                queue.append((child, depth + 1))
+        return values
+
+=== ID: ext-time-needed-to-inform-all-employees
+原题：接着刷 · Time Needed to Inform All Employees（通知所有员工所需的时间）
+
+--- 🍼 宝宝题「给下属做卡片」  （写进 JSON 的 baby）
+题目：`team[person]` 是 `person` 号的下属，`informTime[person]` 是他通知下属要几分钟，他在第 `time` 分钟听到消息。给每个下属做一张卡片（下属, 第几分钟听到），按顺序交出。
+例子 1：new_cards([[1, 2], [3], [], []], [2, 1, 0, 0], 0, 0)  →  [[1, 2], [2, 2]]
+例子 2：new_cards([[1, 2], [3], [], []], [2, 1, 0, 0], 1, 2)  →  [[3, 3]]
+参考答案代码（只给你核对答案用）：
+def new_cards(team: list[list[int]], informTime: list[int], person: int, time: int) -> list[tuple[int, int]]:
+    cards = []
+    for worker in team[person]:
+        cards.append((worker, time + informTime[person]))
+    return cards
+
+--- 🧩 热身小题「几分钟听到消息」  （写进 JSON 的 mini）
+题目：0 号是总负责人，第 0 分钟就知道消息。team[i] 是 i 号的下属，informTime[i] 是 i 号通知下属要几分钟。交出每个人第几分钟听到：下属的时间 = 上司的时间 + 上司通知的分钟。
+例子 1：hear_times([[1, 2], [3], [], []], [2, 1, 0, 0])  →  [0, 2, 2, 3]
+例子 2：hear_times([[]], [0])  →  [0]
+参考答案代码（只给你核对答案用）：
+def hear_times(team: list[list[int]], informTime: list[int]) -> list[int]:
+    hear = [0] * len(team)
+    todo = [(0, 0)]
+    while todo:
+        person, time = todo.pop()
+        hear[person] = time
+        for worker in team[person]:
+            todo.append((worker, time + informTime[person]))
+    return hear
+
+--- 🔀 变形题 1「第 t 分钟几人知道」  （写进 JSON 的 vary[0]）
+原题是：算全公司都知道消息一共要几分钟 ；这道改成：数一数到第 `t` 分钟为止，有几个人知道了消息
+题目：公司有 `n` 个人，总负责人是 `headID`，`manager[i]` 是 i 号的上司（总负责人的写 -1），`informTime` 里第 i 个数是 i 号通知下属要几分钟。总负责人第 0 分钟知道消息。数一数到第 `t` 分钟为止（包括第 `t` 分钟），一共有几个人知道了，交出人数。
+例子 1：countInformed(n=4, headID=0, manager=[-1, 0, 0, 1], informTime=[2, 3, 0, 0], t=2)  →  3
+例子 2：countInformed(n=1, headID=0, manager=[-1], informTime=[0], t=0)  →  1
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countInformed(self, n: int, headID: int, manager: List[int], informTime: List[int], t: int) -> int:
+        # team[i] = the people who report directly to person i
+        team = []
+        for i in range(n):
+            team.append([])
+        for i in range(n):
+            if manager[i] != -1:
+                team[manager[i]].append(i)
+        # each card: (person, the minute this person hears the news)
+        todo = [(headID, 0)]
+        count = 0
+        while todo:
+            person, time = todo.pop()
+            if time <= t:
+                count += 1
+            for worker in team[person]:
+                todo.append((worker, time + informTime[person]))
+        return count
+
+--- 🔀 变形题 2「一个一个打电话」  （写进 JSON 的 vary[1]）
+原题是：每个人同时通知所有下属，下属都在 `informTime[person]` 分钟后听到 ；这道改成：每个人一次只能打一个电话，按下属编号从小到大一个一个打，每个电话花 `informTime[person]` 分钟
+题目：公司有 `n` 个人，总负责人是 `headID`，`manager[i]` 是 i 号的上司（总负责人的写 -1），`informTime` 里第 i 个数是 i 号打一个电话要几分钟。每个人听到消息后，按下属编号从小到大一个一个打电话，打完一个才能打下一个。交出全公司都知道要几分钟。
+例子 1：numOfMinutes(n=4, headID=0, manager=[-1, 0, 0, 0], informTime=[2, 0, 0, 0])  →  6
+例子 2：numOfMinutes(n=1, headID=0, manager=[-1], informTime=[0])  →  0
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def numOfMinutes(self, n: int, headID: int, manager: List[int], informTime: List[int]) -> int:
+        # team[i] = the people who report directly to person i
+        team = []
+        for i in range(n):
+            team.append([])
+        for i in range(n):
+            if manager[i] != -1:
+                team[manager[i]].append(i)
+        # each card: (person, the minute this person hears the news)
+        todo = [(headID, 0)]
+        longest = 0
+        while todo:
+            person, time = todo.pop()
+            longest = max(longest, time)
+            calls = 0
+            for worker in team[person]:
+                calls += 1
+                todo.append((worker, time + calls * informTime[person]))
+        return longest
+
+--- 🏢 大厂面试追问「最慢的传话路线」  （写进 JSON 的 vary[2]）
+面试官追问：如果还要你说出最慢的那条传话路线，从总负责人一直传到最后听到的人，怎么改？
+原题是：只交出全公司都知道消息一共要几分钟 ；这道改成：交出最慢的那条传话路线：从 `headID` 一路传到最后听到消息的人（一样晚就选编号最小的）
+题目：公司有 `n` 个人，`manager` 里第 i 个数是 i 号的上司，总负责人 `headID` 的上司写 -1。每人通知全部下属要 `informTime` 里他那一格的分钟数。找出最后听到消息的人（一样晚就选编号最小的），交出消息传到他的路线：从总负责人开始，把路上每个人的编号排成一排。
+例子 1：slowestChain(n=4, headID=0, manager=[-1, 0, 0, 1], informTime=[2, 3, 0, 0])  →  [0, 1, 3]
+例子 2：slowestChain(n=1, headID=0, manager=[-1], informTime=[0])  →  [0]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def slowestChain(self, n: int, headID: int, manager: List[int], informTime: List[int]) -> List[int]:
+        # team[i] = the people who report directly to person i
+        team = []
+        for i in range(n):
+            team.append([])
+        for i in range(n):
+            if manager[i] != -1:
+                team[manager[i]].append(i)
+        # each card: (person, the minute this person hears the news)
+        todo = [(headID, 0)]
+        longest = 0
+        last = headID
+        while todo:
+            person, time = todo.pop()
+            if time > longest or (time == longest and person < last):
+                longest = time
+                last = person
+            for worker in team[person]:
+                todo.append((worker, time + informTime[person]))
+        chain = [last]
+        while chain[-1] != headID:
+            chain.append(manager[chain[-1]])
+        return chain[::-1]
+
+=== ID: ext-amount-of-time-for-binary-tree-to-be-infected
+原题：接着刷 · Amount of Time for Binary Tree to Be Infected（感染二叉树需要的总时间）
+
+--- 🍼 宝宝题「谁会被传上」  （写进 JSON 的 baby）
+题目：`neighbors[v]` 是挨着 `v` 号的点，`infected` 是已经生病的点。`v` 号生病了，会传给挨着它、还没生病的点。按 `neighbors[v]` 的顺序交出这些点。
+例子 1：catch([[1], [0, 2], [1]], 1, [0, 1])  →  [2]
+例子 2：catch([[1, 2], [0], [0]], 0, [0])  →  [1, 2]
+参考答案代码（只给你核对答案用）：
+def catch(neighbors: list[list[int]], v: int, infected: list[int]) -> list[int]:
+    new = []
+    for other in neighbors[v]:
+        if other not in infected:
+            new.append(other)
+    return new
+
+--- 🧩 热身小题「病毒传几分钟」  （写进 JSON 的 mini）
+题目：neighbors[i] 是挨着 i 号的点（两个方向都写好了）。病毒第 0 分钟在 start，每分钟传给所有还没感染的邻居。交出全部感染要几分钟。试试一分钟一批：这批新感染的一起去传下一批。
+例子 1：infect_time([[1], [0, 2], [1]], 0)  →  2
+例子 2：infect_time([[1], [0, 2], [1]], 1)  →  1
+参考答案代码（只给你核对答案用）：
+def infect_time(neighbors: list[list[int]], start: int) -> int:
+    infected = {start}
+    this_minute = [start]
+    minutes = 0
+    while True:
+        next_minute = []
+        for v in this_minute:
+            for other in neighbors[v]:
+                if other not in infected:
+                    infected.add(other)
+                    next_minute.append(other)
+        if len(next_minute) == 0:
+            return minutes
+        minutes += 1
+        this_minute = next_minute
+
+--- 🔀 变形题 1「病毒只往下传」  （写进 JSON 的 vary[0]）
+原题是：病毒往上（传给爸爸）、往下（传给孩子）都能传 ；这道改成：病毒只能往下传给孩子，不能往上传给爸爸
+题目：给你一棵二叉树的树根 `root`（每个点的数都不一样），病毒第 0 分钟在数是 `start` 的点上。这次病毒每分钟只能传给孩子，不能往上传给爸爸。交出病毒传完要几分钟（再也传不到新的点为止）。
+例子 1：amountOfTime(root=[1, 5, 3, None, 4, 10, 6, 9, 2], start=5)  →  2
+例子 2：amountOfTime(root=[1, 5, 3, None, 4, 10, 6, 9, 2], start=3)  →  1
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def amountOfTime(self, root: Optional[TreeNode], start: int) -> int:
+        # step 1: write down the children of every node
+        neighbors = {root.val: []}
+        stack = [root]
+        while len(stack) > 0:
+            node = stack.pop()
+            for child in [node.left, node.right]:
+                if child is not None:
+                    neighbors[child.val] = []
+                    neighbors[node.val].append(child.val)
+                    stack.append(child)
+        # step 2: spread the infection one minute at a time
+        infected = {start}
+        this_minute = [start]
+        minutes = 0
+        while True:
+            next_minute = []
+            for value in this_minute:
+                for other in neighbors[value]:
+                    if other not in infected:
+                        infected.add(other)
+                        next_minute.append(other)
+            if len(next_minute) == 0:
+                break
+            minutes += 1
+            this_minute = next_minute
+        return minutes
+
+--- 🔀 变形题 2「有人打了疫苗」  （写进 JSON 的 vary[1]）
+原题是：病毒能传给每一个挨着的点 ；这道改成：有些点打了疫苗（在 `immune` 里），病毒传不进去，也不能从它们身上过去
+题目：给你一棵二叉树的树根 `root`（每个点的数都不一样），病毒第 0 分钟在数是 `start` 的点上，每分钟传给挨着的点（爸爸和孩子）。`immune` 里的点打了疫苗，不会被感染，病毒也不能从它们身上过去。交出病毒传完要几分钟（再也传不到新的点为止）。保证 `start` 不在 `immune` 里。
+例子 1：amountOfTime(root=[1, 5, 3, None, 4, 10, 6, 9, 2], start=3, immune=[4])  →  2
+例子 2：amountOfTime(root=[1, 5, 3, None, 4, 10, 6, 9, 2], start=3, immune=[])  →  4
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def amountOfTime(self, root: Optional[TreeNode], start: int, immune: List[int]) -> int:
+        # step 1: write down who is next to whom (parent and children)
+        neighbors = {root.val: []}
+        stack = [root]
+        while len(stack) > 0:
+            node = stack.pop()
+            for child in [node.left, node.right]:
+                if child is not None:
+                    neighbors[child.val] = [node.val]
+                    neighbors[node.val].append(child.val)
+                    stack.append(child)
+        # step 2: spread the infection one minute at a time
+        infected = {start}
+        this_minute = [start]
+        minutes = 0
+        while True:
+            next_minute = []
+            for value in this_minute:
+                for other in neighbors[value]:
+                    if other not in infected and other not in immune:
+                        infected.add(other)
+                        next_minute.append(other)
+            if len(next_minute) == 0:
+                break
+            minutes += 1
+            this_minute = next_minute
+        return minutes
+
+--- 🏢 大厂面试追问「好几个点一起传」  （写进 JSON 的 vary[2]）
+面试官追问：如果一开始不止一个点生病，而是好几个点同时开始传染，要几分钟？
+原题是：一开始只有数字是 `start` 的那一个点生病 ；这道改成：一开始好几个点同时生病：数字在 `starts` 里的点，第 0 分钟就都生病了
+题目：给你二叉树的树根 `root`（每个点的数字都不一样）和一排数字 `starts`（都在树上，没有重复）。第 0 分钟，数字在 `starts` 里的点同时生病；以后每过一分钟，病毒传给挨着的点（爸爸和孩子）。交出整棵树都生病要几分钟。
+例子 1：amountOfTime(root=[1, 5, 3, None, 4, 10, 6, 9, 2], starts=[3, 4])  →  1
+例子 2：amountOfTime(root=[1, 5, 3, None, 4, 10, 6, 9, 2], starts=[3])  →  4
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def amountOfTime(self, root: Optional[TreeNode], starts: List[int]) -> int:
+        # step 1: write down who is next to whom (parent and children)
+        neighbors = {root.val: []}
+        stack = [root]
+        while len(stack) > 0:
+            node = stack.pop()
+            for child in [node.left, node.right]:
+                if child is not None:
+                    neighbors[child.val] = [node.val]
+                    neighbors[node.val].append(child.val)
+                    stack.append(child)
+        # step 2: spread the infection one minute at a time
+        infected = set(starts)
+        this_minute = list(starts)
+        minutes = 0
+        while True:
+            next_minute = []
+            for value in this_minute:
+                for other in neighbors[value]:
+                    if other not in infected:
+                        infected.add(other)
+                        next_minute.append(other)
+            if len(next_minute) == 0:
+                break
+            minutes += 1
+            this_minute = next_minute
+        return minutes
+
+=== ID: ext-height-of-binary-tree-after-subtree-removal-queries
+原题：接着刷 · Height of Binary Tree After Subtree Removal Queries（移除子树后的二叉树高度）
+
+--- 🍼 宝宝题「新选手来了」  （写进 JSON 的 baby）
+题目：比赛现在第一名是 `best` 分，第二名是 `second` 分。又来了一个选手，得了 `s` 分。交出新的 [第一名, 第二名]。
+例子 1：update(7, 5, 9)  →  [9, 7]
+例子 2：update(7, 5, 6)  →  [7, 6]
+参考答案代码（只给你核对答案用）：
+def update(best: int, second: int, s: int) -> list[int]:
+    if s > best:
+        second = best
+        best = s
+    elif s > second:
+        second = s
+    return [best, second]
+
+--- 🧩 热身小题「我不在时的第一名」  （写进 JSON 的 mini）
+题目：scores 是每个人的分数（都不是负数）。对每个人问：把他拿掉，剩下的人里最高分是多少？没人剩下就写 -1。先走一遍记住第一名 best 和第二名 second，再一个个回答。
+例子 1：max_without_me([3, 7, 5])  →  [7, 5, 7]
+例子 2：max_without_me([4, 4])  →  [4, 4]
+参考答案代码（只给你核对答案用）：
+def max_without_me(scores: list[int]) -> list[int]:
+    best, second = -1, -1
+    for s in scores:
+        if s > best:
+            second = best
+            best = s
+        elif s > second:
+            second = s
+    answer = []
+    for s in scores:
+        if s == best:
+            answer.append(second)
+        else:
+            answer.append(best)
+    return answer
+
+--- 🔀 变形题 1「剪掉以后矮了几层」  （写进 JSON 的 vary[0]）
+原题是：交出剪掉以后树有多高 ；这道改成：交出剪掉以后树比原来矮了几层（没变矮就是 0）
+题目：给你一棵二叉树的树根 `root`（每个点的数都不一样）和一串询问 `queries`。每次询问 `q`：把数是 `q` 的点连同它下面的整枝剪掉，树会比原来矮几层？高度是从树根往下走到最深的点要几步。每次都从原来的整棵树开始剪，交出每次的答案。保证 `q` 不是树根。
+例子 1：heightDrop(root=[1, 3, 4, 2, None, 6, 5, None, None, None, None, None, 7], queries=[4])  →  [1]
+例子 2：heightDrop(root=[5, 8, 9, 2, 1, 3, 7, 4, 6], queries=[3, 2, 4, 8])  →  [0, 1, 0, 1]
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+from collections import deque
+
+
+class Solution:
+    def heightDrop(self, root: Optional[TreeNode], queries: List[int]) -> List[int]:
+        depth = {root.val: 0}
+        order = []
+        queue = deque([root])
+        while queue:
+            node = queue.popleft()
+            order.append(node)
+            for child in (node.left, node.right):
+                if child:
+                    depth[child.val] = depth[node.val] + 1
+                    queue.append(child)
+        height = {}
+        for node in reversed(order):
+            h = 0
+            if node.left:
+                h = max(h, height[node.left.val] + 1)
+            if node.right:
+                h = max(h, height[node.right.val] + 1)
+            height[node.val] = h
+        best = {}
+        second = {}
+        for node in order:
+            d = depth[node.val]
+            longest = d + height[node.val]
+            if d not in best:
+                best[d] = d - 1
+                second[d] = d - 1
+            if longest > best[d]:
+                second[d] = best[d]
+                best[d] = longest
+            elif longest > second[d]:
+                second[d] = longest
+        answer = []
+        for q in queries:
+            d = depth[q]
+            if d + height[q] == best[d]:
+                answer.append(best[d] - second[d])
+            else:
+                answer.append(0)
+        return answer
+
+--- 🔀 变形题 2「剪枝但留下自己」  （写进 JSON 的 vary[1]）
+原题是：把数是 `q` 的点连同它下面的整枝剪掉 ；这道改成：只剪掉 `q` 下面的点，`q` 自己留在树上
+题目：给你一棵二叉树的树根 `root`（每个点的数都不一样）和一串询问 `queries`。每次询问 `q`：把数是 `q` 的点下面的整枝都剪掉，但 `q` 自己留着。交出剪完以后树有多高（从树根往下走到最深的点要几步）。每次都从原来的整棵树开始剪，保证 `q` 不是树根。
+例子 1：treeQueries(root=[1, 2, None, 3], queries=[2, 3])  →  [1, 2]
+例子 2：treeQueries(root=[1, 3, 4, 2, None, 6, 5, None, None, None, None, None, 7], queries=[4])  →  [2]
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+from collections import deque
+
+
+class Solution:
+    def treeQueries(self, root: Optional[TreeNode], queries: List[int]) -> List[int]:
+        depth = {root.val: 0}
+        order = []
+        queue = deque([root])
+        while queue:
+            node = queue.popleft()
+            order.append(node)
+            for child in (node.left, node.right):
+                if child:
+                    depth[child.val] = depth[node.val] + 1
+                    queue.append(child)
+        height = {}
+        for node in reversed(order):
+            h = 0
+            if node.left:
+                h = max(h, height[node.left.val] + 1)
+            if node.right:
+                h = max(h, height[node.right.val] + 1)
+            height[node.val] = h
+        best = {}
+        second = {}
+        for node in order:
+            d = depth[node.val]
+            longest = d + height[node.val]
+            if d not in best:
+                best[d] = d - 1
+                second[d] = d - 1
+            if longest > best[d]:
+                second[d] = best[d]
+                best[d] = longest
+            elif longest > second[d]:
+                second[d] = longest
+        answer = []
+        for q in queries:
+            d = depth[q]
+            if d + height[q] == best[d]:
+                answer.append(max(second[d], d))
+            else:
+                answer.append(best[d])
+        return answer
+
+--- 🏢 大厂面试追问「一次剪两枝」  （写进 JSON 的 vary[2]）
+面试官追问：如果每次要同时剪掉同一层的两枝，每层只记前两名还够用吗？
+原题是：每次只剪掉一枝：数是 `q` 的点连同它下面的整枝 ；这道改成：每次同时剪掉两枝：一对点 `q1`、`q2`（保证在同一层、不是同一个点），连同它们下面的整枝一起剪掉
+题目：给你二叉树的树根 `root`（每个点的数都不一样）和一串询问 `queries`，每个询问是一对数 `q1`、`q2`：这两个点保证在同一层（离树根一样远），而且不是同一个点。把它们连同下面的整枝一起剪掉，树还有多高（从树根到最深的点要走几步）？每个询问都在原来的树上剪，交出每个询问的答案。
+例子 1：treeQueries(root=[1, 3, 4, 2, None, 6, 5, None, None, None, None, None, 7], queries=[[2, 5], [3, 4]])  →  [2, 0]
+例子 2：treeQueries(root=[5, 8, 9, 2, 1, 3, 7, 4, 6], queries=[[3, 2], [8, 9], [1, 7]])  →  [2, 0, 3]
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+from collections import deque
+
+
+class Solution:
+    def treeQueries(self, root: Optional[TreeNode], queries: List[List[int]]) -> List[int]:
+        depth = {root.val: 0}
+        order = []
+        queue = deque([root])
+        while queue:
+            node = queue.popleft()
+            order.append(node)
+            for child in (node.left, node.right):
+                if child:
+                    depth[child.val] = depth[node.val] + 1
+                    queue.append(child)
+        height = {}
+        for node in reversed(order):
+            h = 0
+            if node.left:
+                h = max(h, height[node.left.val] + 1)
+            if node.right:
+                h = max(h, height[node.right.val] + 1)
+            height[node.val] = h
+        best = {}
+        second = {}
+        third = {}
+        for node in order:
+            d = depth[node.val]
+            longest = d + height[node.val]
+            if d not in best:
+                best[d] = d - 1
+                second[d] = d - 1
+                third[d] = d - 1
+            if longest > best[d]:
+                third[d] = second[d]
+                second[d] = best[d]
+                best[d] = longest
+            elif longest > second[d]:
+                third[d] = second[d]
+                second[d] = longest
+            elif longest > third[d]:
+                third[d] = longest
+        answer = []
+        for q1, q2 in queries:
+            d = depth[q1]
+            rest = [best[d], second[d], third[d]]
+            for q in (q1, q2):
+                if d + height[q] in rest:
+                    rest.remove(d + height[q])
+            answer.append(max(rest))
+        return answer
+
+=== ID: ext-longest-path-with-different-adjacent-characters
+原题：接着刷 · Longest Path With Different Adjacent Characters（相邻字符不同的最长路径）
+
+--- 🍼 宝宝题「跳过同字母的孩子」  （写进 JSON 的 baby）
+题目：树上一个点的字母是 `me`，它孩子们的字母连成一串 `kids`。和 `me` 同字母的孩子接不上，要跳过。数一数能接上的孩子有几个，交出来。
+例子 1：can_join("a", "bac")  →  2
+例子 2：can_join("b", "bbb")  →  0
+参考答案代码（只给你核对答案用）：
+def can_join(me: str, kids: str) -> int:
+    count = 0
+    for i in range(len(kids)):
+        if kids[i] == me:
+            continue
+        count += 1
+    return count
+
+--- 🧩 热身小题「两条最长的腿」  （写进 JSON 的 mini）
+题目：树上一个点的字母是 me，它孩子们的字母连成 kids，第 i 个孩子往下最长的好链有 lengths[i] 个点。和 me 同字母的孩子不能接。交出 [我往下最长的链有几个点, 以我为最高点的最长路有几个点]。
+例子 1：best_legs("a", "bac", [2, 5, 3])  →  [4, 6]
+例子 2：best_legs("a", "", [])  →  [1, 1]
+参考答案代码（只给你核对答案用）：
+def best_legs(me: str, kids: str, lengths: list[int]) -> list[int]:
+    first = 0
+    second = 0
+    for i in range(len(kids)):
+        if kids[i] == me:
+            continue
+        if lengths[i] > first:
+            second = first
+            first = lengths[i]
+        elif lengths[i] > second:
+            second = lengths[i]
+    return [first + 1, first + second + 1]
+
+--- 🔀 变形题 1「同字母的最长路」  （写进 JSON 的 vary[0]）
+原题是：路上相邻两个点的字母都不一样 ；这道改成：路上相邻两个点的字母都一样（整条路是同一个字母）
+题目：一棵树有 `n` 个点，0 号是根，`parent[i]` 是 i 号的爸爸（根的写 -1），`s` 里第 i 个字母是 i 号的字母。找一条路，路上相邻两个点的字母都一样，交出这条路最多有几个点。一个点自己也算一条路。
+例子 1：longestSamePath(parent=[-1, 0, 0, 1, 1, 2], s="abacbe")  →  2
+例子 2：longestSamePath(parent=[-1, 0, 0, 0], s="aaaa")  →  3
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def longestSamePath(self, parent: List[int], s: str) -> int:
+        n = len(parent)
+        children = []
+        for i in range(n):
+            children.append([])
+        for i in range(1, n):
+            children[parent[i]].append(i)
+
+        # line everyone up from the root downward, layer by layer
+        order = [0]
+        index = 0
+        while index < len(order):
+            node = order[index]
+            index += 1
+            for child in children[node]:
+                order.append(child)
+
+        # down[x] = most people on a good chain going down from x
+        down = [1] * n
+        best = 1
+        # bottom-up: every child is finished before its parent
+        for node in reversed(order):
+            first = 0
+            second = 0
+            for child in children[node]:
+                if s[child] != s[node]:
+                    continue
+                length = down[child]
+                if length > first:
+                    second = first
+                    first = length
+                elif length > second:
+                    second = length
+            down[node] = first + 1
+            best = max(best, first + second + 1)
+        return best
+
+--- 🔀 变形题 2「分数最高的路」  （写进 JSON 的 vary[1]）
+原题是：每个点算 1 个，交出最长的路有几个点 ；这道改成：每个点有自己的分数 `points`，交出路上分数加起来最高是多少
+题目：一棵树有 `n` 个点，0 号是根，`parent[i]` 是 i 号的爸爸（根的写 -1），`s` 里第 i 个字母是 i 号的字母，`points` 里第 i 个数是 i 号的分数（都是正数）。找一条路，路上相邻两个点的字母都不一样，让路上的分数加起来最大，交出这个最大的分数。一个点自己也算一条路。
+例子 1：bestPathScore(parent=[-1, 0, 0, 1], s="abac", points=[2, 1, 5, 4])  →  7
+例子 2：bestPathScore(parent=[-1], s="a", points=[7])  →  7
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def bestPathScore(self, parent: List[int], s: str, points: List[int]) -> int:
+        n = len(parent)
+        children = []
+        for i in range(n):
+            children.append([])
+        for i in range(1, n):
+            children[parent[i]].append(i)
+
+        # line everyone up from the root downward, layer by layer
+        order = [0]
+        index = 0
+        while index < len(order):
+            node = order[index]
+            index += 1
+            for child in children[node]:
+                order.append(child)
+
+        # down[x] = the most points on a good chain going down from x
+        down = [1] * n
+        best = 0
+        # bottom-up: every child is finished before its parent
+        for node in reversed(order):
+            first = 0
+            second = 0
+            for child in children[node]:
+                if s[child] == s[node]:
+                    continue
+                length = down[child]
+                if length > first:
+                    second = first
+                    first = length
+                elif length > second:
+                    second = length
+            down[node] = first + points[node]
+            best = max(best, first + second + points[node])
+        return best
+
+--- 🏢 大厂面试追问「只给边的树」  （写进 JSON 的 vary[2]）
+面试官追问：如果给你的不是每个点的爸爸，而是一条条边，不知道谁是爸爸，你怎么改？
+原题是：用 `parent` 告诉你每个点的爸爸是谁 ；这道改成：只给一条条边 `edges`（每条连着两个点，不分谁是爸爸），要自己从 0 号开始认出爸爸和孩子
+题目：一棵树有 `n` 个点（编号 0 到 n-1，n 就是 `s` 的长度），`edges` 里每条边是两个点的编号，表示它们连着，不告诉你谁是爸爸。`s` 里第 i 个字母贴在 i 号点上。找一条路，路上相邻两个点的字母都不一样，交出这条路最多有几个点。
+例子 1：longestPath(edges=[[0, 1], [0, 2], [3, 1], [1, 4], [2, 5]], s="abacbe")  →  3
+例子 2：longestPath(edges=[[1, 0], [2, 0], [3, 0]], s="aabc")  →  3
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def longestPath(self, edges: List[List[int]], s: str) -> int:
+        n = len(s)
+        children = []
+        for i in range(n):
+            children.append([])
+        for a, b in edges:
+            children[a].append(b)
+            children[b].append(a)
+
+        # line everyone up from the root downward, layer by layer
+        order = [0]
+        parent = [-1] * n
+        index = 0
+        while index < len(order):
+            node = order[index]
+            index += 1
+            for child in children[node]:
+                if child != parent[node]:
+                    parent[child] = node
+                    order.append(child)
+
+        # down[x] = most people on a good chain going down from x
+        down = [1] * n
+        best = 1
+        # bottom-up: every child is finished before its parent
+        for node in reversed(order):
+            first = 0
+            second = 0
+            for child in children[node]:
+                if child == parent[node] or s[child] == s[node]:
+                    continue
+                length = down[child]
+                if length > first:
+                    second = first
+                    first = length
+                elif length > second:
+                    second = length
+            down[node] = first + 1
+            best = max(best, first + second + 1)
+        return best
+
+=== ID: ext-k-th-largest-perfect-subtree-size-in-binary-tree
+原题：接着刷 · K-th Largest Perfect Subtree Size in Binary Tree（第 K 大的完美二叉子树的大小）
+
+--- 🍼 宝宝题「两边一样整齐吗」  （写进 JSON 的 baby）
+题目：一棵小树左边那枝是 `left` 个点的完美树（每层都长满），右边是 `right` 个点；-1 表示那边不完美，0 表示空的。两边都完美又一样大，交出整棵树有几个点（加上自己）；不然交出 -1。
+例子 1：combine(1, 1)  →  3
+例子 2：combine(3, 1)  →  -1
+参考答案代码（只给你核对答案用）：
+def combine(left: int, right: int) -> int:
+    if left == -1 or right == -1 or left != right:
+        return -1
+    return left + right + 1
+
+--- 🧩 热身小题「完美树有多大」  （写进 JSON 的 mini）
+题目：树用列表写：每个点是 [数, 左边, 右边]，没有就写 None。这棵树要是完美的（每层都长满），交出它有几个点，不是就交出 -1。试试递归：先问左右两边，再决定自己。
+例子 1：perfect_size([1, [2, None, None], [3, None, None]])  →  3
+例子 2：perfect_size([1, [2, None, None], None])  →  -1
+参考答案代码（只给你核对答案用）：
+def perfect_size(node: list) -> int:
+    if node is None:
+        return 0
+    left = perfect_size(node[1])
+    right = perfect_size(node[2])
+    if left == -1 or right == -1 or left != right:
+        return -1
+    return left + right + 1
+
+--- 🔀 变形题 1「不同大小的第 k 大」  （写进 JSON 的 vary[0]）
+原题是：一样大的完美子树，每一棵都算一个 ；这道改成：一样大的只算一次：在不同的大小里找第 `k` 大
+题目：给你一棵二叉树的树根 `root` 和一个数 `k`。每层都长满的子树叫完美子树（一个点自己也算，大小是 1）。把完美子树的大小（有几个点）都写下来，一样的大小只留一个，从大到小排，交出第 `k` 个；不到 `k` 种就交出 -1。
+例子 1：kthLargestPerfectSubtree(root=[1, 2, 3, 4, 5, 6, 7], k=3)  →  1
+例子 2：kthLargestPerfectSubtree(root=[1, 2, 3, 4, 5, 6, 7], k=4)  →  -1
+参考答案代码（只给你核对答案用）：
+import sys
+
+class Solution:
+    def kthLargestPerfectSubtree(self, root: Optional[TreeNode], k: int) -> int:
+        sys.setrecursionlimit(10000)
+        sizes = []
+
+        # size of the perfect tree at node, or -1 if it is not perfect
+        def perfect_size(node):
+            if node is None:
+                return 0
+            left = perfect_size(node.left)
+            right = perfect_size(node.right)
+            if left == -1 or right == -1 or left != right:
+                return -1
+            size = left + right + 1
+            sizes.append(size)
+            return size
+
+        perfect_size(root)
+        sizes = sorted(set(sizes), reverse=True)
+        if k > len(sizes):
+            return -1
+        return sizes[k - 1]
+
+--- 🔀 变形题 2「左右一样多的子树」  （写进 JSON 的 vary[1]）
+原题是：找完美子树：每层都要长满 ；这道改成：不用每层长满，只要左右两边的点一样多就算
+题目：给你一棵二叉树的树根 `root` 和一个数 `k`。一个点左边那一枝和右边那一枝的点一样多（都没有也算一样多），以它为根的子树就叫「左右一样多的子树」。把这些子树的大小（有几个点）从大到小排，交出第 `k` 个；不到 `k` 棵就交出 -1。
+例子 1：kthLargestBalancedSubtree(root=[1, 2, 3, 4, None, 5], k=1)  →  5
+例子 2：kthLargestBalancedSubtree(root=[1, 2, 3, 4, None, 5], k=2)  →  1
+参考答案代码（只给你核对答案用）：
+import sys
+
+class Solution:
+    def kthLargestBalancedSubtree(self, root: Optional[TreeNode], k: int) -> int:
+        sys.setrecursionlimit(10000)
+        sizes = []
+
+        # size of the tree at node (count every node)
+        def tree_size(node):
+            if node is None:
+                return 0
+            left = tree_size(node.left)
+            right = tree_size(node.right)
+            size = left + right + 1
+            if left == right:
+                sizes.append(size)
+            return size
+
+        tree_size(root)
+        sizes.sort(reverse=True)
+        if k > len(sizes):
+            return -1
+        return sizes[k - 1]
+
+--- 🏢 大厂面试追问「只留 k 个的小堆」  （写进 JSON 的 vary[2]）
+面试官追问：如果完美子树特别多，内存只放得下 k 个数，不能全部记下来再排序，你怎么办？
+原题是：把所有完美子树的大小都记进 `sizes`，最后排好序拿第 `k` 个 ；这道改成：内存只够放 `k` 个数：`sizes` 里最多留 `k` 个最大的，用小根堆（最小的总在最前面）
+题目：给你二叉树的树根 `root` 和 `k`。完美子树是每层都长满的子树。把所有完美子树按大小（点的个数）从大到小排，交出第 `k` 个的大小，不到 `k` 棵就交出 -1。这次内存很小：任何时候最多只能记 `k` 个大小。
+例子 1：kthLargestPerfectSubtree(root=[5, 3, 6, 5, 2, 5, 7, 1, 8, None, None, 6, 8], k=2)  →  3
+例子 2：kthLargestPerfectSubtree(root=[1, 2, 3, 4, 5, 6, 7], k=1)  →  7
+参考答案代码（只给你核对答案用）：
+import sys
+import heapq
+
+class Solution:
+    def kthLargestPerfectSubtree(self, root: Optional[TreeNode], k: int) -> int:
+        sys.setrecursionlimit(10000)
+        sizes = []
+
+        # size of the perfect tree at node, or -1 if it is not perfect
+        def perfect_size(node):
+            if node is None:
+                return 0
+            left = perfect_size(node.left)
+            right = perfect_size(node.right)
+            if left == -1 or right == -1 or left != right:
+                return -1
+            size = left + right + 1
+            heapq.heappush(sizes, size)
+            if len(sizes) > k:
+                heapq.heappop(sizes)
+            return size
+
+        perfect_size(root)
+        if k > len(sizes):
+            return -1
+        return sizes[0]
+
+=== ID: ext-check-balanced-string
+原题：接着刷 · Check Balanced String（检查平衡字符串）
+
+--- 🍼 宝宝题「单号还是双号」  （写进 JSON 的 baby）
+题目：体育课排队报数，位置从 0 开始数。给你一个位置 `i`：它是双数（0、2、4……）就交出 "双"，是单数（1、3、5……）就交出 "单"。
+例子 1：which_group(4)  →  "双"
+例子 2：which_group(3)  →  "单"
+参考答案代码（只给你核对答案用）：
+def which_group(i: int) -> str:
+    if i % 2 == 0:
+        return "双"
+    return "单"
+
+--- 🧩 热身小题「单双分家」  （写进 JSON 的 mini）
+题目：给你一串数 nums，位置从 0 开始数。把偶数位置（0、2、4……）上的数放一组，奇数位置上的放另一组，交出 [偶数组, 奇数组]。用 i % 2 看位置是单是双。
+例子 1：split([5, 1, 2, 8])  →  [[5, 2], [1, 8]]
+例子 2：split([7])  →  [[7], []]
+参考答案代码（只给你核对答案用）：
+def split(nums: list[int]) -> list[list[int]]:
+    even = []
+    odd = []
+    for i in range(len(nums)):
+        if i % 2 == 0:
+            even.append(nums[i])
+        else:
+            odd.append(nums[i])
+    return [even, odd]
+
+--- 🔀 变形题 1「单双数字和相等吗」  （写进 JSON 的 vary[0]）
+原题是：按位置分：偶数位置上的数字加一起，奇数位置上的加一起 ；这道改成：按数字自己分：偶数数字（0、2、4、6、8）加一起，奇数数字加一起
+题目：给你一串数字 `num`。把里面的偶数数字（0、2、4、6、8）加起来，奇数数字（1、3、5、7、9）也加起来，两个和相等就交出 True，不相等就交出 False。这次不看位置，只看数字自己是单是双。
+例子 1：isBalanced(num="314")  →  True
+例子 2：isBalanced(num="1234")  →  False
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def isBalanced(self, num: str) -> bool:
+        even_sum = 0
+        odd_sum = 0
+        for i in range(len(num)):
+            digit = int(num[i])
+            if digit % 2 == 0:
+                even_sum += digit
+            else:
+                odd_sum += digit
+        return even_sum == odd_sum
+
+--- 🔀 变形题 2「平衡的开头有几个」  （写进 JSON 的 vary[1]）
+原题是：判断整串数字是不是平衡的 ；这道改成：数一数有几个开头的一段（前缀）是平衡的
+题目：给你一串数字 `num`，位置从 0 开始数。从第一个数字开始、连着取一段（至少一个数字），叫一个前缀。一个前缀里，偶数位置上的数字之和等于奇数位置上的数字之和，就叫平衡。数一数 `num` 有几个平衡的前缀，交出个数。
+例子 1：countBalancedPrefixes(num="1102")  →  2
+例子 2：countBalancedPrefixes(num="0")  →  1
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countBalancedPrefixes(self, num: str) -> int:
+        even_sum = 0
+        odd_sum = 0
+        count = 0
+        for i in range(len(num)):
+            digit = int(num[i])
+            if i % 2 == 0:
+                even_sum += digit
+            else:
+                odd_sum += digit
+            if even_sum == odd_sum:
+                count += 1
+        return count
+
+--- 🏢 大厂面试追问「最长的平衡一段」  （写进 JSON 的 vary[2]）
+面试官追问：如果不看整串，而是要你找出最长的一段连续的平衡子串，有多长？
+原题是：判断整串数字是不是平衡的 ；这道改成：找出最长的连续一段（子串），在这一段里偶数位置和奇数位置上的数字和相等，交出它有多长
+题目：给你一串数字 `num`。从里面取连在一起的一段，在这一段里重新从 0 数位置：偶数位置上的数字之和等于奇数位置上的数字之和，这段就是平衡的。交出最长的平衡段有多长，一段也没有就交出 0。
+例子 1：longestBalanced(num="9121")  →  3
+例子 2：longestBalanced(num="1234")  →  0
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def longestBalanced(self, num: str) -> int:
+        even_sum = 0
+        odd_sum = 0
+        first = {0: -1}
+        best = 0
+        for i in range(len(num)):
+            digit = int(num[i])
+            if i % 2 == 0:
+                even_sum += digit
+            else:
+                odd_sum += digit
+            diff = even_sum - odd_sum
+            if diff in first:
+                best = max(best, i - first[diff])
+            else:
+                first[diff] = i
+        return best
+
+=== ID: ext-most-frequent-subtree-sum
+原题：接着刷 · Most Frequent Subtree Sum（出现次数最多的子树元素和）
+
+--- 🍼 宝宝题「空的地方算 0」  （写进 JSON 的 baby）
+题目：树用列表写：每个点是 [数, 左边, 右边]，没有就写 `None`。给你一枝 `node`：它是空的就交出 0，不然交出它自己的数。
+例子 1：value_of([2, None, None])  →  2
+例子 2：value_of(None)  →  0
+参考答案代码（只给你核对答案用）：
+def value_of(node: list | None) -> int:
+    if node is None:
+        return 0
+    return node[0]
+
+--- 🧩 热身小题「每个点的子树和」  （写进 JSON 的 mini）
+题目：树用列表写：每个点是 [数, 左边, 右边]，没有就写 None。一个点的子树和 = 自己的数 + 左边整枝的和 + 右边整枝的和。把每个点的子树和都写下来交出（顺序不要紧）。
+例子 1：all_sums([5, [2, None, None], [-3, None, None]])  →  [2, -3, 4]
+例子 2：all_sums([5, [2, None, None], [-5, None, None]])  →  [2, -5, 2]
+参考答案代码（只给你核对答案用）：
+def all_sums(root: list) -> list[int]:
+    sums = []
+    def subtree_sum(node):
+        if node is None:
+            return 0
+        total = node[0] + subtree_sum(node[1]) + subtree_sum(node[2])
+        sums.append(total)
+        return total
+    subtree_sum(root)
+    return sums
+
+--- 🔀 变形题 1「出现最少的子树和」  （写进 JSON 的 vary[0]）
+原题是：交出出现次数最多的子树和 ；这道改成：交出出现次数最少的子树和（一样少的都交出）
+题目：给你一棵二叉树的树根 `root`（至少有一个点）。一个点的子树和 = 它自己的数 + 它下面所有点的数。每个点都有一个子树和，有的和会出现好几次。交出出现次数最少的那些和，一样少的都交出，顺序不要紧。
+例子 1：findRareTreeSum(root=[5, 2, -5])  →  [-5]
+例子 2：findRareTreeSum(root=[5, 2, -3])  →  [2, -3, 4]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def findRareTreeSum(self, root: TreeNode | None) -> list[int]:
+        count = {}
+
+        def subtree_sum(node):
+            if node is None:
+                return 0
+            total = node.val + subtree_sum(node.left) + subtree_sum(node.right)
+            count[total] = count.get(total, 0) + 1
+            return total
+
+        subtree_sum(root)
+        fewest = min(count.values())
+        answer = []
+        for total, times in count.items():
+            if times == fewest:
+                answer.append(total)
+        return answer
+
+--- 🔀 变形题 2「出现最多的子树积」  （写进 JSON 的 vary[1]）
+原题是：子树和：把一家人的数加起来 ；这道改成：子树积：把一家人的数乘起来，交出出现次数最多的积
+题目：给你一棵二叉树的树根 `root`（至少有一个点）。一个点的子树积 = 它自己的数 × 它下面所有点的数（全部乘起来）。每个点都有一个子树积，交出出现次数最多的那些积，一样多的都交出，顺序不要紧。
+例子 1：findFrequentTreeProduct(root=[1, 2, 2])  →  [2]
+例子 2：findFrequentTreeProduct(root=[2, 3, -1])  →  [3, -1, -6]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def findFrequentTreeProduct(self, root: TreeNode | None) -> list[int]:
+        count = {}
+
+        def subtree_product(node):
+            if node is None:
+                return 1
+            total = node.val * subtree_product(node.left) * subtree_product(node.right)
+            count[total] = count.get(total, 0) + 1
+            return total
+
+        subtree_product(root)
+        most = max(count.values())
+        answer = []
+        for total, times in count.items():
+            if times == most:
+                answer.append(total)
+        return answer
+
+--- 🏢 大厂面试追问「不用递归的子树和」  （写进 JSON 的 vary[2]）
+面试官追问：如果树特别深，递归会把栈撑爆，不许用递归，你怎么改？
+原题是：用递归：小帮手 `subtree_sum` 请更小的自己帮忙算 ；这道改成：不许用递归：用一摞卡片（栈）自己安排，先算孩子、再算自己
+题目：给你二叉树的树根 `root`（至少一个点）。每个点的子树和，是以它为头的一家人的数加起来。交出出现次数最多的子树和，一样多的都交出（顺序不重要）。这次树可能特别深，不许用递归（函数自己叫自己）。
+例子 1：findFrequentTreeSum(root=[5, 2, -3])  →  [2, -3, 4]
+例子 2：findFrequentTreeSum(root=[5, 2, -5])  →  [2]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def findFrequentTreeSum(self, root: TreeNode | None) -> list[int]:
+        count = {}
+
+        # no recursion: each card is (node, are its children done?)
+        sums = {None: 0}
+        stack = [(root, False)]
+        while stack:
+            node, done = stack.pop()
+            if node is None:
+                continue
+            if done:
+                total = node.val + sums[node.left] + sums[node.right]
+                count[total] = count.get(total, 0) + 1
+                sums[node] = total
+            else:
+                stack.append((node, True))
+                stack.append((node.right, False))
+                stack.append((node.left, False))
+
+        most = max(count.values())
+        answer = []
+        for total, times in count.items():
+            if times == most:
+                answer.append(total)
+        return answer
+
+=== ID: ext-binary-tree-zigzag-level-order-traversal
+原题：接着刷 · Binary Tree Zigzag Level Order Traversal（二叉树的锯齿形层序遍历）
+
+--- 🍼 宝宝题「每行往哪边读」  （写进 JSON 的 baby）
+题目：像蛇一样读 `n` 行字：第一行从左往右（记作 True），下一行从右往左（记作 False），来回交替。按顺序交出每一行是不是从左往右。
+例子 1：directions(2)  →  [True, False]
+例子 2：directions(1)  →  [True]
+参考答案代码（只给你核对答案用）：
+def directions(n: int) -> list[bool]:
+    out = []
+    left_to_right = True
+    for _ in range(n):
+        out.append(left_to_right)
+        left_to_right = not left_to_right
+    return out
+
+--- 🧩 热身小题「像蛇一样读」  （写进 JSON 的 mini）
+题目：rows 是一行一行的数（就像树的一层一层）。像蛇一样读：第一行从左往右，下一行从右往左，来回交替，读到的数连成一串交出。用开关 left_to_right，每读完一行翻一次。
+例子 1：snake([[1, 2, 3], [4, 5, 6], [7, 8, 9]])  →  [1, 2, 3, 6, 5, 4, 7, 8, 9]
+例子 2：snake([[3], [9, 20], [15, 7]])  →  [3, 20, 9, 15, 7]
+参考答案代码（只给你核对答案用）：
+def snake(rows: list[list[int]]) -> list[int]:
+    result = []
+    left_to_right = True
+    for row in rows:
+        if not left_to_right:
+            row.reverse()
+        result += row
+        left_to_right = not left_to_right
+    return result
+
+--- 🔀 变形题 1「先从右边读的之字形」  （写进 JSON 的 vary[0]）
+原题是：第一层从左往右读，下一层从右往左，来回交替 ；这道改成：第一层改成从右往左读，下一层从左往右，还是来回交替
+题目：给你一棵二叉树 `root`（每个点最多两个孩子）。一层一层读出树上的数，但这次第一层从右往左读，第二层从左往右，第三层又从右往左……来回交替。交出每一层读到的数，一层一排；空树交出 `[]`。
+例子 1：zigzagRightFirst(root=[1, 2, 3, 4, 5, 6, 7])  →  [[1], [2, 3], [7, 6, 5, 4]]
+例子 2：zigzagRightFirst(root=[3, 9, 20, None, None, 15, 7])  →  [[3], [9, 20], [7, 15]]
+参考答案代码（只给你核对答案用）：
+from collections import deque
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def zigzagRightFirst(self, root: TreeNode | None) -> list[list[int]]:
+        if root is None:
+            return []
+        result = []
+        queue = deque([root])
+        left_to_right = False
+        while queue:
+            level = []
+            count = len(queue)
+            for i in range(count):
+                node = queue.popleft()
+                level.append(node.val)
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+            if not left_to_right:
+                level.reverse()
+            result.append(level)
+            left_to_right = not left_to_right
+        return result
+
+--- 🔀 变形题 2「每 k 层换方向」  （写进 JSON 的 vary[1]）
+原题是：每读完一层就换一次方向 ；这道改成：每读完 `k` 层才换一次方向（`k` 是给你的数）
+题目：给你一棵二叉树 `root`（每个点最多两个孩子）和一个正整数 `k`。一层一层读出树上的数：第 1 到第 `k` 层从左往右读，接下来的 `k` 层从右往左读，再接下来的 `k` 层又从左往右……每读完 `k` 层换一次方向。交出每一层读到的数，一层一排；空树交出 `[]`。
+例子 1：zigzagEveryK(root=[1, 2, 3, 4, 5, 6, 7, 8, 9], k=2)  →  [[1], [2, 3], [7, 6, 5, 4], [9, 8]]
+例子 2：zigzagEveryK(root=[1, 2, 3, 4, 5, 6, 7], k=1)  →  [[1], [3, 2], [4, 5, 6, 7]]
+参考答案代码（只给你核对答案用）：
+from collections import deque
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def zigzagEveryK(self, root: TreeNode | None, k: int) -> list[list[int]]:
+        if root is None:
+            return []
+        result = []
+        queue = deque([root])
+        left_to_right = True
+        while queue:
+            level = []
+            count = len(queue)
+            for i in range(count):
+                node = queue.popleft()
+                level.append(node.val)
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+            if not left_to_right:
+                level.reverse()
+            result.append(level)
+            if len(result) % k == 0:
+                left_to_right = not left_to_right
+        return result
+
+--- 🏢 大厂面试追问「只读第 k 层」  （写进 JSON 的 vary[2]）
+面试官追问：如果不要每一层，只要第 k 层按锯齿方向读出来的那一排呢？
+原题是：要交出每一层按锯齿方向读出的数，每层一排 ；这道改成：只交出第 `k` 层按锯齿方向读出的那一排（树根是第 1 层），没有这一层就交出 []
+题目：给你二叉树的树根 `root` 和一个数 `k`。还是锯齿形地读：第 1 层（树根那层）从左往右，第 2 层从右往左，来回交替。这次只要第 `k` 层读出来的那一排数；树没有第 `k` 层（或者是空树）就交出 []。
+例子 1：zigzagKthLevel(root=[3, 9, 20, None, None, 15, 7], k=2)  →  [20, 9]
+例子 2：zigzagKthLevel(root=[1, 2, 3, 4, 5, 6, 7], k=3)  →  [4, 5, 6, 7]
+参考答案代码（只给你核对答案用）：
+from collections import deque
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def zigzagKthLevel(self, root: TreeNode | None, k: int) -> list[int]:
+        if root is None:
+            return []
+        depth = 0
+        queue = deque([root])
+        left_to_right = True
+        while queue:
+            level = []
+            count = len(queue)
+            for i in range(count):
+                node = queue.popleft()
+                level.append(node.val)
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+            if not left_to_right:
+                level.reverse()
+            depth += 1
+            if depth == k:
+                return level
+            left_to_right = not left_to_right
+        return []
+
+=== ID: ext-binary-tree-level-order-traversal-ii
+原题：接着刷 · Binary Tree Level Order Traversal II（二叉树的层序遍历 II）
+
+--- 🍼 宝宝题「排头一个个出队」  （写进 JSON 的 baby）
+题目：一队人 `line` 在排队买票，排在前面的先买。这一轮只卖 `k` 张票（`k` 不比人数多），请排头一个个出队，按出队的先后交出这些人。
+例子 1：call_out(["小明", "小红", "小刚"], 2)  →  ["小明", "小红"]
+例子 2：call_out([0, 1, 2, 3], 1)  →  [0]
+参考答案代码（只给你核对答案用）：
+from collections import deque
+def call_out(line: list[int | str], k: int) -> list[int | str]:
+    queue = deque(line)
+    level = []
+    for _ in range(k):
+        level.append(queue.popleft())
+    return level
+
+--- 🧩 热身小题「最后一代有谁」  （写进 JSON 的 mini）
+题目：家谱里 0 号是老祖宗，children[i] 是 i 号的孩子（从左到右）。交出最后一代（最底下那代）所有人的编号，从左到右。试试排队：每轮先数队里有几个人，这一轮只请走这么多。
+例子 1：last_generation([[1, 2], [3, 4], [], [], []])  →  [3, 4]
+例子 2：last_generation([[]])  →  [0]
+参考答案代码（只给你核对答案用）：
+from collections import deque
+def last_generation(children: list[list[int]]) -> list[int]:
+    queue = deque([0])
+    while queue:
+        level = []
+        for _ in range(len(queue)):
+            person = queue.popleft()
+            level.append(person)
+            for child in children[person]:
+                queue.append(child)
+    return level
+
+--- 🔀 变形题 1「从下往上、从右往左」  （写进 JSON 的 vary[0]）
+原题是：每一层从左往右读（最底下一层先交） ；这道改成：每一层改成从右往左读（还是最底下一层先交）
+题目：给你一棵二叉树 `root`（每个点最多两个孩子）。一层一层读出树上的数，但每一层都从右往左读。最底下一层先交，树根那层放最后，一层一排；空树交出 `[]`。
+例子 1：bottomUpRightToLeft(root=[1, 2, 3, 4, 5, None, 6])  →  [[6, 5, 4], [3, 2], [1]]
+例子 2：bottomUpRightToLeft(root=[3, 9, 20, None, None, 15, 7])  →  [[7, 15], [20, 9], [3]]
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+from collections import deque
+
+class Solution:
+    def bottomUpRightToLeft(self, root: TreeNode | None) -> list[list[int]]:
+        if root is None:
+            return []
+        levels = []
+        queue = deque([root])
+        while queue:
+            level = []
+            size = len(queue)
+            for _ in range(size):
+                node = queue.popleft()
+                level.append(node.val)
+                if node.right:
+                    queue.append(node.right)
+                if node.left:
+                    queue.append(node.left)
+            levels.append(level)
+        # we collected the levels from top to bottom, so flip them
+        levels.reverse()
+        return levels
+
+--- 🔀 变形题 2「从下往上的叶子」  （写进 JSON 的 vary[1]）
+原题是：每一层的数都要交出来 ；这道改成：每一层只交出叶子（没有孩子的点）；一个叶子都没有的层不写
+题目：给你一棵二叉树 `root`（每个点最多两个孩子）。没有孩子的点叫叶子。一层一层看，每一层只把叶子的数从左往右记下来；一个叶子都没有的层不写。最底下一层先交，再往上一层一层交出；空树交出 `[]`。
+例子 1：leavesBottomUp(root=[1, 2, 3, None, None, 4, 5])  →  [[4, 5], [2]]
+例子 2：leavesBottomUp(root=[3, 9, 20, None, None, 15, 7])  →  [[15, 7], [9]]
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+from collections import deque
+
+class Solution:
+    def leavesBottomUp(self, root: TreeNode | None) -> list[list[int]]:
+        if root is None:
+            return []
+        levels = []
+        queue = deque([root])
+        while queue:
+            level = []
+            size = len(queue)
+            for _ in range(size):
+                node = queue.popleft()
+                if node.left is None and node.right is None:
+                    level.append(node.val)
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+            if level:
+                levels.append(level)
+        # we collected the levels from top to bottom, so flip them
+        levels.reverse()
+        return levels
+
+--- 🏢 大厂面试追问「人最多的一层」  （写进 JSON 的 vary[2]）
+面试官追问：如果只要人最多的那一层，一样多就要最下面那层，怎么改？
+原题是：从下往上交出每一层的数，每层一排 ；这道改成：只交出人最多的那一层（好几层一样多，就交出最下面的那一层）
+题目：给你二叉树的树根 `root`。一层一层地看，每层从左往右读成一排。找出人（节点）最多的那一层，交出这一排数；如果好几层一样多，交出最下面的那一层。空树交出 []。
+例子 1：busiestLevelFromBottom(root=[3, 9, 20, None, None, 15, 7])  →  [15, 7]
+例子 2：busiestLevelFromBottom(root=[1, 2, 3, 4, 5, 6, 7, 8])  →  [4, 5, 6, 7]
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+from collections import deque
+
+class Solution:
+    def busiestLevelFromBottom(self, root: TreeNode | None) -> list[int]:
+        if root is None:
+            return []
+        levels = []
+        queue = deque([root])
+        while queue:
+            level = []
+            size = len(queue)
+            for _ in range(size):
+                node = queue.popleft()
+                level.append(node.val)
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+            levels.append(level)
+        # we collected the levels from top to bottom, so flip them
+        levels.reverse()
+        return max(levels, key=len)
+
+=== ID: ext-average-of-levels-in-binary-tree
+原题：接着刷 · Average of Levels in Binary Tree（二叉树的层平均值）
+
+--- 🍼 宝宝题「算平均数」  （写进 JSON 的 baby）
+题目：一代人每人身上有一个数，排成 `vals`（至少有一个人）。把这些数都加起来，再除以人数，交出平均数。
+例子 1：average([9, 20])  →  14.5
+例子 2：average([3])  →  3
+参考答案代码（只给你核对答案用）：
+def average(vals: list[int]) -> float:
+    size = len(vals)
+    total = 0
+    for v in vals:
+        total += v
+    return total / size
+
+--- 🧩 热身小题「每代的平均数」  （写进 JSON 的 mini）
+题目：家谱里 0 号是老祖宗，children[i] 是 i 号的孩子，vals[i] 是 i 号身上的数。一代一代算出每代的平均数交出来。试试排队：每轮先数这一代有几个人，加完总和再除以人数。
+例子 1：level_average([[1, 2], [], [3, 4], [], []], [3, 9, 20, 15, 7])  →  [3, 14.5, 11]
+例子 2：level_average([[]], [5])  →  [5]
+参考答案代码（只给你核对答案用）：
+from collections import deque
+def level_average(children: list[list[int]], vals: list[int]) -> list[float]:
+    averages = []
+    queue = deque([0])
+    while queue:
+        size = len(queue)
+        total = 0
+        for _ in range(size):
+            person = queue.popleft()
+            total += vals[person]
+            for child in children[person]:
+                queue.append(child)
+        averages.append(total / size)
+    return averages
+
+--- 🔀 变形题 1「每层最大的数」  （写进 JSON 的 vary[0]）
+原题是：交出每一层数字的平均数 ；这道改成：交出每一层最大的那个数
+题目：给你一棵二叉树 `root`（至少有一个点，每个点最多两个孩子）。从最上面一层往下，每一层挑出最大的那个数，一层一个，排成一排交出。
+例子 1：largestOfLevels(root=[3, 9, 20, None, None, 15, 7])  →  [3, 20, 15]
+例子 2：largestOfLevels(root=[1, 3, 2, 5, 3, None, 9])  →  [1, 3, 9]
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+from collections import deque
+
+class Solution:
+    def largestOfLevels(self, root: TreeNode | None) -> list[int]:
+        averages = []
+        queue = deque()
+        queue.append(root)
+        while queue:
+            level_size = len(queue)
+            level_max = queue[0].val
+            for i in range(level_size):
+                node = queue.popleft()
+                level_max = max(level_max, node.val)
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+            averages.append(level_max)
+        return averages
+
+--- 🔀 变形题 2「平均数最大的层」  （写进 JSON 的 vary[1]）
+原题是：交出每一层的平均数，一层一个 ；这道改成：只交出平均数最大的那一层是第几层（一样大就交出最上面那层）
+题目：给你一棵二叉树 `root`（至少有一个点，每个点最多两个孩子）。树根是第 1 层，往下是第 2 层、第 3 层……算出每一层的平均数，交出平均数最大的那一层是第几层；有好几层一样大，交出最上面的那一层。
+例子 1：bestAverageLevel(root=[3, 9, 20, None, None, 15, 7])  →  2
+例子 2：bestAverageLevel(root=[10, 1, 2])  →  1
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+from collections import deque
+
+class Solution:
+    def bestAverageLevel(self, root: TreeNode | None) -> int:
+        averages = []
+        queue = deque()
+        queue.append(root)
+        while queue:
+            level_size = len(queue)
+            level_sum = 0
+            for i in range(level_size):
+                node = queue.popleft()
+                level_sum += node.val
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+            averages.append(level_sum / level_size)
+        return averages.index(max(averages)) + 1
+
+--- 🏢 大厂面试追问「每层的中位数」  （写进 JSON 的 vary[2]）
+面试官追问：如果每层要的不是平均数，而是中位数呢？
+原题是：每一层交出这层数字的平均数 ；这道改成：每一层交出这层数字的中位数（排好以后正中间的数；双数个就取中间两个的平均）
+题目：给你二叉树的树根 `root`（至少有一个点）。从上往下，每一层交出一个中位数：把这层的数从小到大排好，单数个就取正中间那个，双数个就取中间两个的平均数。都写成小数（比如 7.0）。
+例子 1：medianOfLevels(root=[4, 1, 9, 7, 3, None, 20])  →  [4, 5, 7]
+例子 2：medianOfLevels(root=[5, 2, 8, 1, 9, 3, 20])  →  [5, 5, 6]
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+from collections import deque
+
+class Solution:
+    def medianOfLevels(self, root: TreeNode | None) -> list[float]:
+        medians = []
+        queue = deque()
+        queue.append(root)
+        while queue:
+            level_size = len(queue)
+            level_values = []
+            for i in range(level_size):
+                node = queue.popleft()
+                level_values.append(node.val)
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+            level_values.sort()
+            middle = (level_values[(level_size - 1) // 2] + level_values[level_size // 2]) / 2
+            medians.append(middle)
+        return medians
+
+=== ID: ext-n-ary-tree-level-order-traversal
+原题：接着刷 · N-ary Tree Level Order Traversal（N 叉树的层序遍历）
+
+--- 🍼 宝宝题「每组有几个人」  （写进 JSON 的 baby）
+题目：家谱已经一代一代分好组了：`groups` 里每一组是一代人的编号。从第一代往下，数一数每组有几个人，交出这些人数。
+例子 1：group_sizes([[0], [1, 2, 3], [4, 5]])  →  [1, 3, 2]
+例子 2：group_sizes([[0]])  →  [1]
+参考答案代码（只给你核对答案用）：
+def group_sizes(groups: list[list[int]]) -> list[int]:
+    sizes = []
+    for group in groups:
+        count = len(group)
+        sizes.append(count)
+    return sizes
+
+--- 🧩 热身小题「每代有几个人」  （写进 JSON 的 mini）
+题目：家谱里 0 号是老祖宗，children[i] 是 i 号的孩子们。从老祖宗那代往下，交出每一代有几个人。试试排队：每轮开始先数队里有几个人，这一轮只让这么多人出队，他们的孩子排到队尾。
+例子 1：generation_sizes([[1, 2, 3], [4, 5], [], [], [], []])  →  [1, 3, 2]
+例子 2：generation_sizes([[]])  →  [1]
+参考答案代码（只给你核对答案用）：
+from collections import deque
+def generation_sizes(children: list[list[int]]) -> list[int]:
+    sizes = []
+    queue = deque([0])
+    while queue:
+        count = len(queue)
+        sizes.append(count)
+        for _ in range(count):
+            person = queue.popleft()
+            for child in children[person]:
+                queue.append(child)
+    return sizes
+
+--- 🔀 变形题 1「N 叉树从右往左读」  （写进 JSON 的 vary[0]）
+原题是：每一层从左往右读 ；这道改成：每一层改成从右往左读
+题目：给你一棵 N 叉树 `root`（每个点可以有很多孩子；按层写，每一家的孩子写完用 None 隔开）。一层一层读出点上的数，但每一层都从右往左读，每层放成一组交出；空树交出 `[]`。
+例子 1：levelOrderRightToLeft(root=[1, None, 3, 2, 4, None, 5, 6])  →  [[1], [4, 2, 3], [6, 5]]
+例子 2：levelOrderRightToLeft(root=[1, None, 2, 3, 4, 5, None, None, 6, 7, None, 8, None, 9, 10, None, None, 11, None, 12, None, 13, None, None, 14])  →  [[1], [5, 4, 3, 2], [10, 9, 8, 7, 6], [13, 12, 11], [14]]
+参考答案代码（只给你核对答案用）：
+from collections import deque
+
+"""
+# Definition for a Node.
+class Node:
+    def __init__(self, val: Optional[int] = None, children: Optional[List['Node']] = None):
+        self.val = val
+        self.children = children
+"""
+
+class Solution:
+    def levelOrderRightToLeft(self, root: 'Node') -> List[List[int]]:
+        if root is None:
+            return []
+        answer = []
+        queue = deque([root])
+        while queue:
+            level = []
+            # everyone waiting in the queue right now is on the same level
+            for _ in range(len(queue)):
+                node = queue.popleft()
+                level.append(node.val)
+                for child in reversed(node.children):
+                    queue.append(child)
+            answer.append(level)
+        return answer
+
+--- 🔀 变形题 2「x 在第几层」  （写进 JSON 的 vary[1]）
+原题是：一层一层交出所有的数，每层一组 ；这道改成：只交出数字 `x` 在第几层（树根是第 1 层），找不到交出 -1
+题目：给你一棵 N 叉树 `root`（每个点可以有很多孩子，树上的数都不一样；按层写，每一家的孩子写完用 None 隔开）和一个数 `x`。树根是第 1 层，它的孩子是第 2 层，再往下是第 3 层……交出 `x` 在第几层；树上没有 `x`，就交出 -1。
+例子 1：levelOf(root=[1, None, 3, 2, 4, None, 5, 6], x=5)  →  3
+例子 2：levelOf(root=[1, None, 3, 2, 4, None, 5, 6], x=4)  →  2
+参考答案代码（只给你核对答案用）：
+from collections import deque
+
+"""
+# Definition for a Node.
+class Node:
+    def __init__(self, val: Optional[int] = None, children: Optional[List['Node']] = None):
+        self.val = val
+        self.children = children
+"""
+
+class Solution:
+    def levelOf(self, root: 'Node', x: int) -> int:
+        if root is None:
+            return -1
+        answer = []
+        queue = deque([root])
+        while queue:
+            level = []
+            # everyone waiting in the queue right now is on the same level
+            for _ in range(len(queue)):
+                node = queue.popleft()
+                if node.val == x:
+                    return len(answer) + 1
+                level.append(node.val)
+                for child in node.children:
+                    queue.append(child)
+            answer.append(level)
+        return -1
+
+--- 🏢 大厂面试追问「N 叉树来回读」  （写进 JSON 的 vary[2]）
+面试官追问：如果这棵 N 叉树也要像蛇一样来回读（锯齿形）呢？
+原题是：每一层都从左往右读 ；这道改成：像蛇一样来回读：第 1 层从左往右，第 2 层从右往左，一层一层交替
+题目：给你一棵 N 叉树（每个点可以有很多孩子）的树根 `root`。一层一层读出点上的数，每层放成一组；但第 1 层从左往右，第 2 层从右往左，第 3 层又从左往右……来回交替。空树交出 []。
+例子 1：zigzagLevelOrder(root=[1, None, 3, 2, 4, None, 5, 6])  →  [[1], [4, 2, 3], [5, 6]]
+例子 2：zigzagLevelOrder(root=[1, None, 2, 3, 4, 5, None, None, 6, 7, None, 8, None, 9, 10, None, None, 11, None, 12, None, 13, None, None, 14])  →  [[1], [5, 4, 3, 2], [6, 7, 8, 9, 10], [13, 12, 11], [14]]
+参考答案代码（只给你核对答案用）：
+from collections import deque
+
+"""
+# Definition for a Node.
+class Node:
+    def __init__(self, val: Optional[int] = None, children: Optional[List['Node']] = None):
+        self.val = val
+        self.children = children
+"""
+
+class Solution:
+    def zigzagLevelOrder(self, root: 'Node') -> List[List[int]]:
+        if root is None:
+            return []
+        answer = []
+        queue = deque([root])
+        left_to_right = True
+        while queue:
+            level = []
+            # everyone waiting in the queue right now is on the same level
+            for _ in range(len(queue)):
+                node = queue.popleft()
+                level.append(node.val)
+                for child in node.children:
+                    queue.append(child)
+            if not left_to_right:
+                level.reverse()
+            answer.append(level)
+            left_to_right = not left_to_right
+        return answer
+
+=== ID: ext-cousins-in-binary-tree
+原题：接着刷 · Cousins in Binary Tree（二叉树的堂兄弟节点）
+
+--- 🍼 宝宝题「查户口本」  （写进 JSON 的 baby）
+题目：户口本上记着每个人的爸爸 `parent`（字典：名字 → 爸爸）和第几代 `depth`（字典：名字 → 代数）。`x` 和 `y` 同一代、爸爸又不同，就是堂兄弟，交出 True；不然交出 False。
+例子 1：check_cousins({"小明": "大伯", "小红": "二叔"}, {"小明": 2, "小红": 2}, "小明", "小红")  →  True
+例子 2：check_cousins({"小明": "大伯", "小红": "大伯"}, {"小明": 2, "小红": 2}, "小明", "小红")  →  False
+参考答案代码（只给你核对答案用）：
+def check_cousins(parent: dict[str, str], depth: dict[str, int], x: str, y: str) -> bool:
+    same_gen = depth[x] == depth[y]
+    diff_dad = parent[x] != parent[y]
+    return same_gen and diff_dad
+
+--- 🧩 热身小题「是不是堂兄弟」  （写进 JSON 的 mini）
+题目：家谱里 0 号是老祖宗，children[i] 是 i 号的孩子。x 和 y 在同一代、爸爸又不同，就是堂兄弟，交出 True，不然交出 False。试试递归拜访每个人，用字典记下他的爸爸和第几代。
+例子 1：is_cousins([[1, 2], [3], [4], [], []], 3, 4)  →  True
+例子 2：is_cousins([[1, 2], [3], [4], [], []], 1, 2)  →  False
+参考答案代码（只给你核对答案用）：
+def is_cousins(children: list[list[int]], x: int, y: int) -> bool:
+    parent = {}
+    depth = {}
+    def visit(node, dad, level):
+        parent[node] = dad
+        depth[node] = level
+        for kid in children[node]:
+            visit(kid, node, level + 1)
+    visit(0, -1, 0)
+    return depth[x] == depth[y] and parent[x] != parent[y]
+
+--- 🔀 变形题 1「是不是亲兄弟」  （写进 JSON 的 vary[0]）
+原题是：`x`、`y` 在同一层、但爸爸不同，才是堂兄弟 ；这道改成：`x`、`y` 的爸爸是同一个人，就是亲兄弟
+题目：给你一棵二叉树 `root`（每个点最多两个孩子，树上的数都不一样），还有两个不同的数 `x`、`y`，它们都在树上。`x` 和 `y` 的爸爸是同一个人，就是亲兄弟，交出 True；不是就交出 False。
+例子 1：isSiblings(root=[1, 2, 3, 4, 5], x=4, y=5)  →  True
+例子 2：isSiblings(root=[1, 2, 3, 4, None, None, 5], x=4, y=5)  →  False
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def isSiblings(self, root: Optional[TreeNode], x: int, y: int) -> bool:
+        # for every value, remember who its parent is and how deep it is
+        parent = {}
+        depth = {}
+
+        def visit(node, dad, level):
+            if node is None:
+                return
+            parent[node.val] = dad
+            depth[node.val] = level
+            visit(node.left, node.val, level + 1)
+            visit(node.right, node.val, level + 1)
+
+        visit(root, None, 0)
+        # siblings: the same parent
+        return parent[x] == parent[y]
+
+--- 🔀 变形题 2「找出所有堂兄弟」  （写进 JSON 的 vary[1]）
+原题是：判断 `x` 和 `y` 是不是堂兄弟，交出 True 或 False ；这道改成：只给 `x`：交出 `x` 所有的堂兄弟（同一层、爸爸不同），从小到大排好
+题目：给你一棵二叉树 `root`（每个点最多两个孩子，树上的数都不一样）和树上的一个数 `x`。和 `x` 在同一层、但爸爸不同的点，都是 `x` 的堂兄弟。把它们的数从小到大排好交出；一个都没有就交出 `[]`。
+例子 1：allCousins(root=[1, 2, 3, 4, 5, 6, 7], x=4)  →  [6, 7]
+例子 2：allCousins(root=[1, 2, 3, 4, 5, 6, 7], x=2)  →  []
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def allCousins(self, root: Optional[TreeNode], x: int) -> List[int]:
+        # for every value, remember who its parent is and how deep it is
+        parent = {}
+        depth = {}
+
+        def visit(node, dad, level):
+            if node is None:
+                return
+            parent[node.val] = dad
+            depth[node.val] = level
+            visit(node.left, node.val, level + 1)
+            visit(node.right, node.val, level + 1)
+
+        visit(root, None, 0)
+        # cousins: same depth, but different parents
+        cousins = []
+        for y in depth:
+            if depth[x] == depth[y] and parent[x] != parent[y]:
+                cousins.append(y)
+        return sorted(cousins)
+
+--- 🏢 大厂面试追问「两个人隔几步」  （写进 JSON 的 vary[2]）
+面试官追问：如果不只问是不是堂兄弟，而是问 x 走到 y 最少要走几步呢？
+原题是：判断 `x`、`y` 是不是堂兄弟（同一层、爸爸不同），交出 True 或 False ；这道改成：交出从 `x` 走到 `y` 最少要走几步（每走过一条连线算一步）
+题目：给你二叉树的树根 `root` 和两个不一样的数 `x`、`y`（树上的数都不一样，`x`、`y` 都在树上）。沿着连线走，可以往上也可以往下，每走过一条线算一步。交出从 `x` 走到 `y` 最少要走几步。
+例子 1：distanceBetween(root=[1, 2, 3, 4], x=4, y=3)  →  3
+例子 2：distanceBetween(root=[1, 2, 3, None, 4, None, 5], x=4, y=5)  →  4
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def distanceBetween(self, root: Optional[TreeNode], x: int, y: int) -> int:
+        # for every value, remember who its parent is and how deep it is
+        parent = {}
+        depth = {}
+
+        def visit(node, dad, level):
+            if node is None:
+                return
+            parent[node.val] = dad
+            depth[node.val] = level
+            visit(node.left, node.val, level + 1)
+            visit(node.right, node.val, level + 1)
+
+        visit(root, None, 0)
+        # the deeper one climbs up one step at a time, until the two meet
+        steps = 0
+        while x != y:
+            if depth[x] < depth[y]:
+                x, y = y, x
+            x = parent[x]
+            steps += 1
+        return steps
+
+=== ID: ext-minimum-number-of-operations-to-sort-a-binary-tree-by-level
+原题：接着刷 · Minimum Number of Operations to Sort a Binary Tree by Level（逐层排序二叉树所需的最少操作数目）
+
+--- 🍼 宝宝题「几个人坐错了」  （写进 JSON 的 baby）
+题目：一排同学 `values` 的身高都不一样，本来应该从矮到高坐好。先排出正确的样子，再数一数有几个座位坐的人不对，交出这个数。
+例子 1：wrong_seats([7, 6, 8, 5])  →  3
+例子 2：wrong_seats([1, 2, 3])  →  0
+参考答案代码（只给你核对答案用）：
+def wrong_seats(values: list[int]) -> int:
+    goal = sorted(values)
+    count = 0
+    for i in range(len(values)):
+        if values[i] != goal[i]:
+            count += 1
+    return count
+
+--- 🧩 热身小题「最少换几次排好」  （写进 JSON 的 mini）
+题目：values 是一排不同的数，每次可以交换任意两个。最少换几次能从小到大排好？试试送回座位：先排出正确样子 goal，用字典记每个数该坐几号；谁坐错就把它直接换到自己的座位，数一数换了几次。
+例子 1：count_swaps([7, 6, 8, 5])  →  2
+例子 2：count_swaps([1, 2, 3])  →  0
+参考答案代码（只给你核对答案用）：
+def count_swaps(values: list[int]) -> int:
+    goal = sorted(values)
+    where = {}
+    for i in range(len(goal)):
+        where[goal[i]] = i
+    swaps = 0
+    for i in range(len(values)):
+        while values[i] != goal[i]:
+            seat = where[values[i]]
+            values[i], values[seat] = values[seat], values[i]
+            swaps += 1
+    return swaps
+
+--- 🔀 变形题 1「每层排成从大到小」  （写进 JSON 的 vary[0]）
+原题是：每一层从左到右要排成从小到大 ；这道改成：每一层从左到右要排成从大到小
+题目：给你一棵二叉树 `root`（每个点最多两个孩子），树上的数都不一样。每次可以把同一层的两个数交换位置。最少换几次，能让每一层从左到右都变成从大到小？
+例子 1：minimumOperationsDesc(root=[1, 2, 3, 4, 5, 6, 7])  →  3
+例子 2：minimumOperationsDesc(root=[1, 4, 3, 7, 6, 8, 5, None, None, None, None, 9, None, 10])  →  3
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def minimumOperationsDesc(self, root: Optional[TreeNode]) -> int:
+        answer = 0
+        level = [root]
+        while level:
+            values = []
+            for node in level:
+                values.append(node.val)
+            answer += self.count_swaps(values)
+            next_level = []
+            for node in level:
+                if node.left:
+                    next_level.append(node.left)
+                if node.right:
+                    next_level.append(node.right)
+            level = next_level
+        return answer
+
+    def count_swaps(self, values):
+        goal = sorted(values, reverse=True)
+        # where each value should stand after sorting
+        where = {}
+        for i in range(len(goal)):
+            where[goal[i]] = i
+        swaps = 0
+        for i in range(len(values)):
+            # keep sending the value at i to its own seat
+            while values[i] != goal[i]:
+                seat = where[values[i]]
+                values[i], values[seat] = values[seat], values[i]
+                swaps += 1
+        return swaps
+
+--- 🔀 变形题 2「整棵树排成一排」  （写进 JSON 的 vary[1]）
+原题是：每一层各自排好，每次只能交换同一层的两个数 ；这道改成：整棵树一层一层读成一整排，这一排要从小到大，可以交换任意两个点的数
+题目：给你一棵二叉树 `root`（每个点最多两个孩子），树上的数都不一样。把树一层一层、每层从左往右读成一整排数。每次可以交换任意两个点上的数（不用在同一层）。最少换几次，能让这一整排从小到大？
+例子 1：minimumOperationsWhole(root=[3, 1, 2])  →  2
+例子 2：minimumOperationsWhole(root=[1, 4, 3, 7, 6, 8, 5, None, None, None, None, 9, None, 10])  →  3
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def minimumOperationsWhole(self, root: Optional[TreeNode]) -> int:
+        values = []
+        level = [root]
+        while level:
+            for node in level:
+                values.append(node.val)
+            next_level = []
+            for node in level:
+                if node.left:
+                    next_level.append(node.left)
+                if node.right:
+                    next_level.append(node.right)
+            level = next_level
+        return self.count_swaps(values)
+
+    def count_swaps(self, values):
+        goal = sorted(values)
+        # where each value should stand after sorting
+        where = {}
+        for i in range(len(goal)):
+            where[goal[i]] = i
+        swaps = 0
+        for i in range(len(values)):
+            # keep sending the value at i to its own seat
+            while values[i] != goal[i]:
+                seat = where[values[i]]
+                values[i], values[seat] = values[seat], values[i]
+                swaps += 1
+        return swaps
+
+--- 🏢 大厂面试追问「只能换挨着的两个」  （写进 JSON 的 vary[2]）
+面试官追问：如果每次只能交换挨着的两个数，最少要换几次呢？
+原题是：每次可以交换同一层里任意两个数 ；这道改成：每次只能交换同一层里挨着（相邻）的两个数
+题目：给你二叉树的树根 `root`（树上的数都不一样）。要让每一层从左到右变成从小到大，但每次只能交换同一层里挨着的两个数。交出最少一共要换几次。
+例子 1：minimumAdjacentSwaps(root=[1, 4, 3, 7, 6, 8, 5, None, None, None, None, 9, None, 10])  →  5
+例子 2：minimumAdjacentSwaps(root=[1, 3, 2, 7, 6, 5, 4])  →  7
+参考答案代码（只给你核对答案用）：
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+class Solution:
+    def minimumAdjacentSwaps(self, root: Optional[TreeNode]) -> int:
+        answer = 0
+        level = [root]
+        while level:
+            values = []
+            for node in level:
+                values.append(node.val)
+            answer += self.count_swaps(values)
+            next_level = []
+            for node in level:
+                if node.left:
+                    next_level.append(node.left)
+                if node.right:
+                    next_level.append(node.right)
+            level = next_level
+        return answer
+
+    def count_swaps(self, values):
+        swaps = 0
+        for i in range(len(values)):
+            # keep moving the new value one seat left while the left neighbour is bigger
+            j = i
+            while j > 0 and values[j - 1] > values[j]:
+                values[j - 1], values[j] = values[j], values[j - 1]
+                swaps += 1
+                j -= 1
+        return swaps
+
+=== ID: ext-divide-nodes-into-the-maximum-number-of-groups
+原题：接着刷 · Divide Nodes Into the Maximum Number of Groups（将节点分成尽可能多的组）
+
+--- 🍼 宝宝题「邻居的圈号」  （写进 JSON 的 baby）
+题目：`graph[node]` 是和 `node` 相连的点，`level` 是每个点在第几圈（0 表示还没去过）。`node` 已经有圈号了，给它还没去过的邻居都写上「它的圈号 + 1」，交出新的 `level`。
+例子 1：mark([[1], [0, 2], [1]], [1, 2, 0], 1)  →  [1, 2, 3]
+例子 2：mark([[1, 2], [0], [0]], [1, 0, 0], 0)  →  [1, 2, 2]
+参考答案代码（只给你核对答案用）：
+def mark(graph: list[list[int]], level: list[int], node: int) -> list[int]:
+    for nb in graph[node]:
+        if level[nb] == 0:
+            level[nb] = level[node] + 1
+    return level
+
+--- 🧩 热身小题「一圈圈往外扩」  （写进 JSON 的 mini）
+题目：graph[i] 是和 i 号相连的点，所有点连成一块。从 start 像水波一样一圈圈往外扩：start 是第 1 圈，没去过的邻居是下一圈。交出一共几圈；要是相连的两点在同一圈，交出 -1。
+例子 1：rings([[1], [0, 2], [1]], 0)  →  3
+例子 2：rings([[1], [0, 2], [1]], 1)  →  2
+参考答案代码（只给你核对答案用）：
+from collections import deque
+def rings(graph: list[list[int]], start: int) -> int:
+    level = [0] * len(graph)
+    level[start] = 1
+    queue = deque([start])
+    while queue:
+        node = queue.popleft()
+        for nb in graph[node]:
+            if level[nb] == 0:
+                level[nb] = level[node] + 1
+                queue.append(nb)
+            elif level[nb] == level[node]:
+                return -1
+    return max(level)
+
+--- 🔀 变形题 1「每块都从第 1 组开始」  （写进 JSON 的 vary[0]）
+原题是：不同的块一块接一块往后排组号，所以各块的组数加起来 ；这道改成：每一块里都要有点在第 1 组（各块都从第 1 组开始分）
+题目：图上有 `n` 个点（编号 1 到 n），`edges` 是连着两个点的线。把点分进第 1、2、3……组，每条线两头的组号必须正好差 1。这次多一个规矩：每一块连在一起的点里，都要有点在第 1 组。最多能分几组？分不了就交出 -1。
+例子 1：groupsFromOne(n=6, edges=[[1, 2], [2, 3], [4, 5]])  →  3
+例子 2：groupsFromOne(n=6, edges=[[1, 2], [1, 4], [1, 5], [2, 6], [2, 3], [4, 6]])  →  4
+参考答案代码（只给你核对答案用）：
+from collections import deque
+
+class Solution:
+    def groupsFromOne(self, n: int, edges: List[List[int]]) -> int:
+        graph = []
+        for i in range(n + 1):
+            graph.append([])
+        for a, b in edges:
+            graph[a].append(b)
+            graph[b].append(a)
+        best = {}
+        for start in range(1, n + 1):
+            level = [0] * (n + 1)
+            level[start] = 1
+            queue = deque([start])
+            smallest = start
+            deepest = 1
+            while queue:
+                node = queue.popleft()
+                for neighbor in graph[node]:
+                    if level[neighbor] == 0:
+                        level[neighbor] = level[node] + 1
+                        deepest = max(deepest, level[neighbor])
+                        smallest = min(smallest, neighbor)
+                        queue.append(neighbor)
+                    elif level[neighbor] == level[node]:
+                        return -1
+            best[smallest] = max(best.get(smallest, 0), deepest)
+        return max(best.values())
+
+--- 🔀 变形题 2「同一组也可以」  （写进 JSON 的 vary[1]）
+原题是：每条线两头的组号必须正好差 1 ；这道改成：每条线两头的组号差不超过 1：可以差 1，也可以在同一组
+题目：图上有 `n` 个点（编号 1 到 n），`edges` 是连着两个点的线。把点分进第 1、2、3……组（每组都要有点），每条线两头的组号差不能超过 1：差 1 可以，在同一组也可以。最多能分几组？
+例子 1：groupsDiffAtMostOne(n=4, edges=[[1, 2], [2, 3], [3, 1], [3, 4]])  →  3
+例子 2：groupsDiffAtMostOne(n=3, edges=[[1, 2], [2, 3], [3, 1]])  →  2
+参考答案代码（只给你核对答案用）：
+from collections import deque
+
+class Solution:
+    def groupsDiffAtMostOne(self, n: int, edges: List[List[int]]) -> int:
+        graph = []
+        for i in range(n + 1):
+            graph.append([])
+        for a, b in edges:
+            graph[a].append(b)
+            graph[b].append(a)
+        best = {}
+        for start in range(1, n + 1):
+            level = [0] * (n + 1)
+            level[start] = 1
+            queue = deque([start])
+            smallest = start
+            deepest = 1
+            while queue:
+                node = queue.popleft()
+                for neighbor in graph[node]:
+                    if level[neighbor] == 0:
+                        level[neighbor] = level[node] + 1
+                        deepest = max(deepest, level[neighbor])
+                        smallest = min(smallest, neighbor)
+                        queue.append(neighbor)
+            best[smallest] = max(best.get(smallest, 0), deepest)
+        return sum(best.values())
+
+--- 🏢 大厂面试追问「跳过分不了的块」  （写进 JSON 的 vary[2]）
+面试官追问：如果有的块分不了，能不能别整个放弃，把分得了的块照样分好？
+原题是：只要有一块分不了，整个图就交出 -1 ；这道改成：分不了的块（有单数条边的圈）整块不分，其他块照样分；一块都分不了就交出 0
+题目：图上有 `n` 个点（编号 1 到 `n`），`edges` 是连线。把点分进第 1、2、3……组，每条线两头的组号要正好差 1，不同的块（连在一起的一群点）一块接一块往后排组号。有的块怎么分都不行，就把这一整块扔掉不分。交出最多能分几组；一块都分不了就交出 0。
+例子 1：magnificentSetsSkipBad(n=6, edges=[[1, 2], [2, 3], [3, 1], [4, 5], [5, 6]])  →  3
+例子 2：magnificentSetsSkipBad(n=6, edges=[[1, 2], [1, 4], [1, 5], [2, 6], [2, 3], [4, 6]])  →  4
+参考答案代码（只给你核对答案用）：
+from collections import deque
+
+class Solution:
+    def magnificentSetsSkipBad(self, n: int, edges: List[List[int]]) -> int:
+        graph = []
+        for i in range(n + 1):
+            graph.append([])
+        for a, b in edges:
+            graph[a].append(b)
+            graph[b].append(a)
+        best = {}
+        for start in range(1, n + 1):
+            level = [0] * (n + 1)
+            level[start] = 1
+            queue = deque([start])
+            smallest = start
+            deepest = 1
+            odd = False
+            while queue:
+                node = queue.popleft()
+                for neighbor in graph[node]:
+                    if level[neighbor] == 0:
+                        level[neighbor] = level[node] + 1
+                        deepest = max(deepest, level[neighbor])
+                        smallest = min(smallest, neighbor)
+                        queue.append(neighbor)
+                    elif level[neighbor] == level[node]:
+                        odd = True
+            if odd:
+                deepest = 0
+            best[smallest] = max(best.get(smallest, 0), deepest)
+        return sum(best.values())
+
+=== ID: ext-binary-tree-inorder-traversal
+原题：接着刷 · Binary Tree Inorder Traversal（二叉树的中序遍历）
+
+--- 🍼 宝宝题「一家三口左中右」  （写进 JSON 的 baby）
+题目：树用列表写：每个点是 [数, 左边, 右边]。这棵小树 `node` 只有三个点：自己、左边一个孩子、右边一个孩子。按「先左边、再自己、最后右边」把三个数写下来交出。
+例子 1：left_mid_right([2, [1, None, None], [3, None, None]])  →  [1, 2, 3]
+例子 2：left_mid_right([5, [8, None, None], [4, None, None]])  →  [8, 5, 4]
+参考答案代码（只给你核对答案用）：
+def left_mid_right(node: list) -> list[int]:
+    result = []
+    result.append(node[1][0])
+    result.append(node[0])
+    result.append(node[2][0])
+    return result
+
+--- 🧩 热身小题「左中右写下来」  （写进 JSON 的 mini）
+题目：树用列表写：每个点是 [数, 左边, 右边]，没有就写 None。按「先左边整枝、再自己、最后右边整枝」的顺序把数写下来交出。试试递归：每一枝都用同样的规矩。
+例子 1：inorder([2, [1, None, None], [3, None, None]])  →  [1, 2, 3]
+例子 2：inorder([1, None, [2, [3, None, None], None]])  →  [1, 3, 2]
+参考答案代码（只给你核对答案用）：
+def inorder(tree: list | None) -> list[int]:
+    result = []
+    def visit(node):
+        if node is None:
+            return
+        visit(node[1])
+        result.append(node[0])
+        visit(node[2])
+    visit(tree)
+    return result
+
+--- 🔀 变形题 1「先自己再左右」  （写进 JSON 的 vary[0]）
+原题是：先左边整枝、再自己、最后右边整枝 ；这道改成：先自己、再左边整枝、最后右边整枝
+题目：给你一棵二叉树 `root`（每个点最多两个孩子）。按「先自己、再左边整枝、最后右边整枝」的顺序，把树上的数依次写下来交出，每一枝里面也用同样的顺序；空树交出 `[]`。
+例子 1：preorderTraversal(root=[1, 2, 3, 4, 5])  →  [1, 2, 4, 5, 3]
+例子 2：preorderTraversal(root=[1, None, 2, 3])  →  [1, 2, 3]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def preorderTraversal(self, root: TreeNode | None) -> list[int]:
+        result = []
+
+        # preorder: the node itself first, then the left side, then the right side
+        def visit(node):
+            if node is None:
+                return
+            result.append(node.val)
+            visit(node.left)
+            visit(node.right)
+
+        visit(root)
+        return result
+
+--- 🔀 变形题 2「左中右带层数」  （写进 JSON 的 vary[1]）
+原题是：按左中右的顺序，只写下每个数 ；这道改成：按左中右的顺序，每个数都写成 [数, 第几层]（树根是第 1 层）
+题目：给你一棵二叉树 `root`（每个点最多两个孩子）。树根在第 1 层，它的孩子在第 2 层，再往下是第 3 层……按「先左边整枝、再自己、最后右边整枝」的顺序，把每个点写成 [数, 第几层]，依次交出；空树交出 `[]`。
+例子 1：inorderWithDepth(root=[5, 8, 6, None, 9])  →  [[8, 2], [9, 3], [5, 1], [6, 2]]
+例子 2：inorderWithDepth(root=[1, None, 2, 3])  →  [[1, 1], [3, 3], [2, 2]]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def inorderWithDepth(self, root: TreeNode | None) -> list[list[int]]:
+        result = []
+
+        # inorder: the left side first, then the node itself, then the right side
+        def visit(node, depth):
+            if node is None:
+                return
+            visit(node.left, depth + 1)
+            result.append([node.val, depth])
+            visit(node.right, depth + 1)
+
+        visit(root, 1)
+        return result
+
+--- 🏢 大厂面试追问「不用递归的中序」  （写进 JSON 的 vary[2]）
+面试官追问：如果不能用递归（不许函数自己叫自己），怎么按左中右读？
+原题是：可以用递归：小帮手 `visit` 请更小的自己先走左边 ；这道改成：不许用递归，要自己用一摞盘子（栈）记住还没处理的点
+题目：给你二叉树的树根 `root`，还是按「先左边整枝、再自己、最后右边整枝」的顺序，把树上的数依次写下来交出。但这次不许用递归（函数不能自己叫自己），要自己想办法记住走过的路。空树交出 []。
+例子 1：inorderTraversal(root=[1, None, 2, 3])  →  [1, 3, 2]
+例子 2：inorderTraversal(root=[4, 2, 6, 1, 3, 5, 7])  →  [1, 2, 3, 4, 5, 6, 7]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def inorderTraversal(self, root: TreeNode | None) -> list[int]:
+        result = []
+
+        # inorder: the left side first, then the node itself, then the right side
+        stack = []
+        node = root
+        while node is not None or stack:
+            if node is None:
+                node = stack.pop()
+                result.append(node.val)
+                node = node.right
+            else:
+                stack.append(node)
+                node = node.left
+
+        return result

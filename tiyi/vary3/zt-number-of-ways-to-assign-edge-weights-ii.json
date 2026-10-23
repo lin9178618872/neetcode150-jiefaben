@@ -1,0 +1,180 @@
+{
+ "id": "zt-number-of-ways-to-assign-edge-weights-ii",
+ "var": {
+  "q": "如果有些边的数已经定好了，只有剩下的边能填，填法又有几种？",
+  "was": "每条边都空着，都可以填 1 或 2",
+  "now": "有些边的数已经定好了（是 1 或 2），只有写 0 的边空着，可以填 1 或 2",
+  "title": "有些边已经填好",
+  "ask": "一棵树有 n 个点（编号 1 到 n），`edges` 里每条 [u, v, w] 是一条边：w 是 0 表示空着，可以填 1 或 2；w 是 1 或 2 表示已经定好了。对 `queries` 里每个问题 [u, v]，数出让 u 到 v 路上的数加起来是奇数的填法有几种（只填这条路上的空边），对 10 的 9 次方加 7 取余，装在列表里交出。",
+  "fn": "assignEdgeWeightsFixed",
+  "tests": [
+   {
+    "in": {
+     "edges": [
+      [
+       1,
+       2,
+       0
+      ],
+      [
+       2,
+       3,
+       0
+      ],
+      [
+       3,
+       4,
+       2
+      ]
+     ],
+     "queries": [
+      [
+       1,
+       3
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       1,
+       4
+      ]
+     ]
+    },
+    "out": [
+     2,
+     0,
+     2
+    ]
+   },
+   {
+    "in": {
+     "edges": [
+      [
+       1,
+       2,
+       1
+      ],
+      [
+       1,
+       3,
+       0
+      ],
+      [
+       3,
+       4,
+       0
+      ],
+      [
+       3,
+       5,
+       2
+      ]
+     ],
+     "queries": [
+      [
+       2,
+       4
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       4,
+       5
+      ],
+      [
+       5,
+       5
+      ]
+     ]
+    },
+    "out": [
+     2,
+     1,
+     1,
+     0
+    ]
+   },
+   {
+    "in": {
+     "edges": [
+      [
+       1,
+       2,
+       0
+      ]
+     ],
+     "queries": [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       2
+      ]
+     ]
+    },
+    "out": [
+     0,
+     1
+    ]
+   }
+  ],
+  "hint": "从根往下走时多记两样：到根的路上有几条空边 `free`、几条定好是 1 的边 `ones`；用路上的空边数代替原来的边数 `length`。",
+  "code": "class Solution:\n    def assignEdgeWeightsFixed(self, edges: List[List[int]], queries: List[List[int]]) -> List[int]:\n        MOD = 10**9 + 7\n        n = len(edges) + 1\n        neighbors = [[] for _ in range(n + 1)]\n        given = {}\n        for u, v, w in edges:\n            neighbors[u].append(v)\n            neighbors[v].append(u)\n            given[(u, v)] = given[(v, u)] = w\n        parent = [1] * (n + 1)\n        depth = [0] * (n + 1)\n        free = [0] * (n + 1)\n        ones = [0] * (n + 1)\n        queue = [1]\n        for node in queue:\n            for child in neighbors[node]:\n                if child != parent[node]:\n                    parent[child] = node\n                    depth[child] = depth[node] + 1\n                    free[child] = free[node] + (given[(node, child)] == 0)\n                    ones[child] = ones[node] + (given[(node, child)] == 1)\n                    queue.append(child)\n        jumps = [parent]\n        for _ in range(max(depth).bit_length()):\n            half_jump = jumps[-1]\n            jumps.append([half_jump[middle] for middle in half_jump])\n        answer = []\n        for u, v in queries:\n            if depth[u] < depth[v]:\n                u, v = v, u\n            length = free[u] + free[v]\n            ones_sum = ones[u] + ones[v]\n            for jump in reversed(jumps):\n                if depth[jump[u]] >= depth[v]:\n                    u = jump[u]\n            for jump in reversed(jumps):\n                if jump[u] != jump[v]:\n                    u = jump[u]\n                    v = jump[v]\n            if u != v:\n                u = parent[u]\n            length -= 2 * free[u]\n            answer.append(pow(2, length - 1, MOD) if length > 0 else ones_sum % 2)\n        return answer",
+  "bridge": "原题 `length` 用 `depth` 算路上有几条边；这题照样做减法，换成用 `free` 算路上有几条空边。定好的边里只有 1 会改变奇偶，所以再用 `ones` 数出路上有几条 1。有空边时答案还是 `pow(2, length - 1, MOD)`；没有空边时，和是奇数就 1 种，否则 0 种。跳表找会合点的部分一点没变。",
+  "idea": "还是原题的「跳表找会合点」和「最后一条被逼着选」：只要路上有空边，前面的随便填，最后一条空边按奇偶选，共 2 的（空边数 − 1）次方种。没有空边时和已经定了，奇数 1 种，偶数 0 种。例子里 1 到 3 有 2 条空边，2 种；3 到 4 只有定好的 2，0 种；1 到 4 有 2 条空边，2 种，所以交出 [2, 0, 2]。",
+  "talk": "可以这样说：还是倍增求最近公共祖先，同时预处理根到每个点的空边数和值为 1 的边数，路径上的数量用前缀相减得到。预处理 O(n log n)，每个询问 O(log n)，空间 O(n log n)。",
+  "ex": [
+   "和原题一样：`Solution` 是装解法的盒子，照着写就行。",
+   "改了：方法改名叫 `assignEdgeWeightsFixed`（有些边定好了），这次每条边多带一个数。",
+   "和原题一样：答案要对 `MOD` 取余数。",
+   "和原题一样：点数是边数加 1。例子里是 4。",
+   "和原题一样：给每个点一张邻居名单。",
+   "新加的：记事本 `given`，记每条边上写的数（0 是空着）。",
+   "改了：每条边拆成三样：两头 `u`、`v`，还有边上的数 `w`。",
+   "和原题一样：`u` 的名单写上 `v`。",
+   "和原题一样：`v` 的名单写上 `u`。",
+   "新加的：两个方向都记下这条边的数，等会儿从哪头查都行。例子里 (3, 4) 和 (4, 3) 都记 2。",
+   "和原题一样：`parent` 记每个点的爸爸。",
+   "和原题一样：`depth` 记离根几步。",
+   "新加的：`free` 记从根到每个点的路上有几条空边。",
+   "新加的：`ones` 记从根到每个点的路上有几条定好是 1 的边。",
+   "和原题一样：从根 1 出发排队。",
+   "和原题一样：一个一个看排队的点。",
+   "和原题一样：看它的每个邻居。",
+   "和原题一样：不是爸爸就是孩子。",
+   "和原题一样：记下孩子的爸爸。",
+   "和原题一样：孩子比爸爸深一步。",
+   "新加的：孩子的空边数 = 爸爸的，再看这条边是不是 0（是就多 1，比较对了算 1，不对算 0）。例子里点 2、3、4 的空边数是 1、2、2。",
+   "新加的：同样数出到根的路上有几条 1。例子里没有定好是 1 的边，全是 0。",
+   "和原题一样：孩子排到队伍后面。",
+   "和原题一样：第一张跳表就是爸爸。",
+   "和原题一样：做够用的跳表张数。",
+   "和原题一样：拿出最后一张表。",
+   "和原题一样：跳 2 倍远 = 跳两次，做成新表。",
+   "和原题一样：`answer` 装答案。",
+   "和原题一样：一个一个回答问题。",
+   "和原题一样：想让 `u` 是更深的那个……",
+   "和原题一样：……就对调。",
+   "改了：原题加的是两个深度（算边数），这题加的是两个点到根的空边数，等找到会合点再减。例子 [1, 4]：0 + 2 = 2。",
+   "新加的：两个点到根的路上的 1 加起来。会合点上面那段算了两遍，两遍不改变奇偶，所以不用减。",
+   "和原题一样：先让 `u` 跳到和 `v` 一样高，先试大步。",
+   "和原题一样：落脚处还不比 `v` 高……",
+   "和原题一样：……就跳上去。",
+   "和原题一样：再一起往上跳。",
+   "和原题一样：跳完还不是同一个点……",
+   "和原题一样：……`u` 跳上去……",
+   "和原题一样：……`v` 也跳上去。",
+   "和原题一样：最后还不一样……",
+   "和原题一样：……爸爸就是会合点。",
+   "改了：减掉 2 倍的会合点空边数，`length` 就是路上的空边数。例子 [1, 4]：会合点是 1，减 0，还是 2。",
+   "改了：有空边时还是 2 的 `length - 1` 次方种；没有空边时看路上 1 的个数：`ones_sum % 2` 是除以 2 的余数，奇数就 1 种，偶数就 0 种。例子 [3, 4] 交出 0。",
+   "和原题一样：交出所有答案。例子里交出 [2, 0, 2]。"
+  ]
+ }
+}

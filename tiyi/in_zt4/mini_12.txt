@@ -1,0 +1,405 @@
+=== ID: zt-maximum-value-at-a-given-index-in-a-bounded-array
+大厂真题 · Maximum Value at a Given Index in a Bounded Array（有界数组中指定下标处的最大值）
+题意：造一排 n 个正整数，挨着的两个最多差 1，总和不超过 maxSum，问指定位置上的数最大能是多少。
+解题总结：把数组想成一座小山，二分猜山顶 `middle`，用 `side_sum` 算两边最少要多少，加起来不超过 `maxSum` 就往高猜。
+步骤：小帮手 `side_sum(peak, count)`：从 `near = peak - 1` 往下每步少 1 / `near >= count` 时一边是连续变小的数，用等差求和；否则降到 1 后剩下的都放 1 / `low, high = 1, maxSum`，猜 `middle = (low + high + 1) // 2` / 左边 `index` 个、右边 `n - index - 1` 个，各算 `side_sum` / 山顶加两边不超过 `maxSum` 就 `low = middle`，否则 `high = middle - 1`，交出 `low`
+技巧：二分查找（猜中间，砍一半）：山顶越高总和越大，可以猜答案 / 等差数列求和：(第一个 + 最后一个) × 个数 ÷ 2 / 贪心（让别的数尽量小）：从山顶往两边每步少 1，最少到 1
+关键行：第 11 行 中点往上取整，不然 low = middle 会原地打转；第 14 行 山顶加两边的总和没超过 maxSum，这个高度就能做到；第 15 行 能做到就往高处猜，把 low 提上来
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxValue(self, n: int, index: int, maxSum: int) -> int:
+  3 |         def side_sum(peak, count):
+  4 |             near = peak - 1
+  5 |             if near >= count:
+  6 |                 return (near + near - count + 1) * count // 2
+  7 |             return near * (near + 1) // 2 + (count - near)
+  9 |         low, high = 1, maxSum
+ 10 |         while low < high:
+ 11 |             middle = (low + high + 1) // 2
+ 12 |             left_part = side_sum(middle, index)
+ 13 |             right_part = side_sum(middle, n - index - 1)
+ 14 |             if middle + left_part + right_part <= maxSum:
+ 15 |                 low = middle
+ 16 |             else:
+ 17 |                 high = middle - 1
+ 18 |         return low
+
+=== ID: zt-longest-duplicate-substring
+大厂真题 · Longest Duplicate Substring（最长重复子串）
+题意：在一个字符串里，找出出现了至少两次的最长的一段，交出这一段；没有就交出空字符串。
+解题总结：二分猜长度，用 `find_repeat` 给每段片段算指纹数字，指纹一样再比字母，能重复就猜更长，最后切出 `best_start` 起的那段。
+步骤：用 `prefix` 存前缀指纹，`power` 存 `base` 的几次方，都对 `mod` 取余 / `find_repeat(length)`：每个 `start` 用前缀相减算出 `code` / `code` 在 `seen` 里且字母真的一样，就交出 `start`；否则用 `setdefault` 记下第一次的起点 / 二分猜长度 `middle`，有重复就记下并往长猜，没有就往短猜 / 最后用切片交出 `s[best_start:best_start + best_length]`
+技巧：二分查找（猜中间，砍一半）：长的能重复，短的一定也能 / 字符串哈希（给每段字母算一个指纹数字）：比数字比比字母快 / 前缀指纹：一段的指纹用两个前缀一减就出来
+关键行：第 15 行 用前缀算出这一段的指纹数字，一步就能算好；第 16 行 指纹见过而且字母真的一样，就找到重复片段了；第 28 行 这个长度能重复，就去猜更长的
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def longestDupSubstring(self, s: str) -> str:
+  3 |         mod = (1 << 61) - 1
+  4 |         base = 131
+  5 |         n = len(s)
+  6 |         prefix = [0] * (n + 1)
+  7 |         power = [1] * (n + 1)
+  8 |         for i, ch in enumerate(s):
+  9 |             prefix[i + 1] = (prefix[i] * base + ord(ch)) % mod
+ 10 |             power[i + 1] = power[i] * base % mod
+ 12 |         def find_repeat(length):
+ 13 |             seen = {}
+ 14 |             for start in range(n - length + 1):
+ 15 |                 code = (prefix[start + length] - prefix[start] * power[length]) % mod
+ 16 |                 if code in seen and s[seen[code]:seen[code] + length] == s[start:start + length]:
+ 17 |                     return start
+ 18 |                 seen.setdefault(code, start)
+ 19 |             return -1
+ 21 |         low, high = 1, n - 1
+ 22 |         best_start, best_length = 0, 0
+ 23 |         while low <= high:
+ 24 |             middle = (low + high) // 2
+ 25 |             start = find_repeat(middle)
+ 26 |             if start != -1:
+ 27 |                 best_start, best_length = start, middle
+ 28 |                 low = middle + 1
+ 29 |             else:
+ 30 |                 high = middle - 1
+ 31 |         return s[best_start:best_start + best_length]
+
+=== ID: zt-maximize-the-distance-between-points-on-a-square
+大厂真题 · Maximize the Distance Between Points on a Square（正方形上的点之间的最大距离）
+题意：正方形的边上有一些点，从中挑 k 个，让挑出的点里离得最近的两个尽量远，求这个最近距离最大是多少。
+解题总结：把正方形四条边拉直成一根绳子，每个点变成 `positions` 里的位置；二分猜距离 `gap`，用 `can_pick` 每次跳到第一个够远的点，看能不能挑够 `k` 个。
+步骤：按点在哪条边，把 `x, y` 换成沿边走的路程，放进 `positions` 再 `sort` / `can_pick(gap)` 先用 `bisect_left` 算出每个点的下一跳 `jump` / 每个点 `start` 当起点，跳 `k - 1` 次；跳出队伍就交出 `False` / 挑够后看首尾绕回来那段：一圈 `perimeter` 减去首尾的路，也要不少于 `gap` / `low, high = 1, side`，往上取中点，做得到就 `low = middle`，否则 `high = middle - 1`
+技巧：拉直成绳子：把正方形一圈变成一条线，还要记得首尾连着 / 二分答案（猜距离，砍一半）：距离越大越难做到 / 贪心跳点：每次跳到最近的够远的点，给后面留最多地方
+关键行：第 20 行 从每个点出发，算出第一个离它至少 gap 远的点是谁；第 27 行 跳够 k 个点后，首尾绕回来那一段也要不少于 gap 才行；第 34 行 这个距离做得到就往大了猜，做不到就往小了猜
+主解法代码（Python）：
+  1 | import bisect
+  3 | class Solution:
+  4 |     def maxDistance(self, side: int, points: List[List[int]], k: int) -> int:
+  5 |         positions = []
+  6 |         for x, y in points:
+  7 |             if x == 0:
+  8 |                 positions.append(y)
+  9 |             elif y == side:
+ 10 |                 positions.append(side + x)
+ 11 |             elif x == side:
+ 12 |                 positions.append(3 * side - y)
+ 13 |             else:
+ 14 |                 positions.append(4 * side - x)
+ 15 |         positions.sort()
+ 16 |         perimeter = 4 * side
+ 17 |         count = len(positions)
+ 19 |         def can_pick(gap):
+ 20 |             jump = [bisect.bisect_left(positions, p + gap) for p in positions]
+ 21 |             for start in range(count):
+ 22 |                 current = start
+ 23 |                 for _ in range(k - 1):
+ 24 |                     current = jump[current]
+ 25 |                     if current == count:
+ 26 |                         return False
+ 27 |                 if positions[current] - positions[start] <= perimeter - gap:
+ 28 |                     return True
+ 29 |             return False
+ 31 |         low, high = 1, side
+ 32 |         while low < high:
+ 33 |             middle = (low + high + 1) // 2
+ 34 |             if can_pick(middle):
+ 35 |                 low = middle
+ 36 |             else:
+ 37 |                 high = middle - 1
+ 38 |         return low
+
+=== ID: zt-preimage-size-of-factorial-zeroes-function
+大厂真题 · Preimage Size of Factorial Zeroes Function（阶乘函数后 K 个零）
+题意：x! 末尾有几个 0 记作 f(x)，给一个数 k，数一数有多少个非负整数 x 能让 f(x) 正好等于 k。
+解题总结：用小帮手 `zeros` 数 x! 末尾几个 0，二分找让 0 至少有 `k` 个的最小 `low`，正好等于 `k` 就答 5，否则答 0。
+步骤：`zeros(x)`：不停 `x //= 5`，把每轮的个数加进 `count`，就是因子 5 的个数 / 二分范围 `low, high = 0, 5 * k`，猜中间的 `mid` / `zeros(mid) < k` 就 `low = mid + 1`，否则 `high = mid` / `zeros(low) == k` 就交出 5，否则 `k` 被跳过了，交出 0
+技巧：数因子 5：末尾的 0 来自 2×5，5 比 2 少，只数 5 / 二分查找（猜中间，砍一半）：末尾 0 的个数只增不减 / 答案只有 5 或 0：连着 5 个数的 0 个数一样
+关键行：第 7 行 一共有几个因子 5，就有几个末尾的 0；第 13 行 0 还不够 k 个，答案在右边，砍掉左半；第 17 行 正好等于 k 就有 5 个数，被跳过就是 0 个
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def preimageSizeFZF(self, k: int) -> int:
+  3 |         def zeros(x):
+  4 |             count = 0
+  5 |             while x > 0:
+  6 |                 x //= 5
+  7 |                 count += x
+  8 |             return count
+ 10 |         low, high = 0, 5 * k
+ 11 |         while low < high:
+ 12 |             mid = (low + high) // 2
+ 13 |             if zeros(mid) < k:
+ 14 |                 low = mid + 1
+ 15 |             else:
+ 16 |                 high = mid
+ 17 |         if zeros(low) == k:
+ 18 |             return 5
+ 19 |         return 0
+
+=== ID: zt-element-appearing-more-than-25-in-sorted-array
+大厂真题 · Element Appearing More Than 25% In Sorted Array（有序数组中出现次数超过25%的元素）
+题意：一串从小到大排好的数里，正好有一个数出现的次数超过总个数的四分之一，把它找出来。
+解题总结：要找的数一定盖住第 n/4、n/2、3n/4 格之一，只看这三格的数 `candidate`，用二分数它出现几次，超过四分之一就交出。
+步骤：`n` 是总个数，只看 `n // 4`、`n // 2`、`3 * n // 4` 这三格 / 拿出这一格的数 `candidate` / `bisect_left` 找它第一次出现的 `first`，`bisect_right` 找最后一次的下一格 `after_last` / `(after_last - first) * 4 > n` 就交出 `candidate`
+技巧：二分查找（在排好序的列表里很快找位置）：数一个数出现几次 / 抽查格子：超过四分之一长的一段一定盖住这三格之一
+关键行：第 6 行 只看这三格：超过四分之一长的那一段一定盖住其中一格；第 8 行 二分找到这个数第一次出现的位置；第 10 行 最后位置减第一位置就是出现次数，超过四分之一就是它
+主解法代码（Python）：
+  1 | import bisect
+  3 | class Solution:
+  4 |     def findSpecialInteger(self, arr: list[int]) -> int:
+  5 |         n = len(arr)
+  6 |         for spot in (n // 4, n // 2, 3 * n // 4):
+  7 |             candidate = arr[spot]
+  8 |             first = bisect.bisect_left(arr, candidate)
+  9 |             after_last = bisect.bisect_right(arr, candidate)
+ 10 |             if (after_last - first) * 4 > n:
+ 11 |                 return candidate
+ 12 |         return -1
+
+=== ID: zt-most-beautiful-item-for-each-query
+大厂真题 · Most Beautiful Item for Each Query（每一个查询的最大美丽值）
+题意：每件东西有价格和美丽值，对每次询问的钱数，求价格不超过它的东西里最大的美丽值，买不到就答 0。
+解题总结：把 `items` 按价格排好，记下到每件为止最好看的 `best_so_far`，每个钱数用 `bisect_right` 数出买得起几件，答最后一件那里记的值。
+步骤：`items.sort()` 按价格从小到大排 / 一件件看，用 `max` 更新 `best`，把 `price` 放进 `prices`，`best` 放进 `best_so_far` / 每个 `limit` 用 `bisect_right(prices, limit)` 数出买得起的 `count` / `count == 0` 答 0，否则答 `best_so_far[count - 1]`
+技巧：排序 + 前缀最大值（到这里为止最大的）：越往右只会变大 / 二分查找（在排好的价格里很快找位置）：数出价格不超过钱数的几件
+关键行：第 10 行 记到这件为止最好看是多少，越往右只会变大；第 15 行 二分找出价格不超过钱数的东西有几件；第 19 行 买得起的那一段里最好看的，就是最后一件的「到此为止最好看」
+主解法代码（Python）：
+  1 | import bisect
+  3 | class Solution:
+  4 |     def maximumBeauty(self, items: List[List[int]], queries: List[int]) -> List[int]:
+  5 |         items.sort()
+  6 |         prices = []
+  7 |         best_so_far = []
+  8 |         best = 0
+  9 |         for price, beauty in items:
+ 10 |             best = max(best, beauty)
+ 11 |             prices.append(price)
+ 12 |             best_so_far.append(best)
+ 13 |         answer = []
+ 14 |         for limit in queries:
+ 15 |             count = bisect.bisect_right(prices, limit)
+ 16 |             if count == 0:
+ 17 |                 answer.append(0)
+ 18 |             else:
+ 19 |                 answer.append(best_so_far[count - 1])
+ 20 |         return answer
+
+=== ID: zt-minimum-limit-of-balls-in-a-bag
+大厂真题 · Minimum Limit of Balls in a Bag（袋子里最少数目的球）
+题意：几个袋子装着球，最多拆 maxOperations 次袋子，想让球最多的那个袋子里的球尽量少，最少能是多少。
+解题总结：二分猜每袋最多 `limit` 个球，算要拆几次 `needed`，够用就往小猜，不够就往大猜，最后交出 `low`。
+步骤：答案在 `low, high = 1, max(nums)` 之间 / 猜中间的 `limit`，`needed` 从 0 开始数 / 每袋 `balls` 要拆 `(balls - 1) // limit` 次，加进 `needed` / 够用就 `high = limit`，不够就 `low = limit + 1`，碰到一起交出 `low`
+技巧：二分答案（猜一个数，看够不够，砍一半）：上限越大要拆的次数越少
+关键行：第 8 行 一袋球按上限拆，要拆 (balls - 1) // limit 次；第 10 行 拆的次数够用，答案可能更小，往左边砍一半；第 12 行 不够用，上限太小了，往右边找
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minimumSize(self, nums: List[int], maxOperations: int) -> int:
+  3 |         low, high = 1, max(nums)
+  4 |         while low < high:
+  5 |             limit = (low + high) // 2
+  6 |             needed = 0
+  7 |             for balls in nums:
+  8 |                 needed += (balls - 1) // limit
+  9 |             if needed <= maxOperations:
+ 10 |                 high = limit
+ 11 |             else:
+ 12 |                 low = limit + 1
+ 13 |         return low
+
+=== ID: zt-fruits-into-baskets-iii
+大厂真题 · Fruits Into Baskets III（水果成篮 III）
+题意：水果一种一种按顺序放，每种放进最左边装得下又没用过的篮子，数一数最后有几种放不进去。
+解题总结：搭一棵比大小的树 `tree`（线段树），每格记下面最大的容量；放水果时先看树顶，再从顶往下优先往左走，找到最左边装得下的篮子，用掉改成 0。
+步骤：把 `size` 翻倍到不小于 `n`，篮子容量放在 `tree[size + i]` / 从下往上，每格 `tree[node]` 记两个孩子里大的那个 / 每种水果 `amount`：树顶 `tree[1] < amount` 就 `unplaced += 1` / 否则从 `node = 1` 往下走：左孩子装得下就往左，否则往右 / 走到底把 `tree[node]` 改成 0，再一路往上重算较大值，最后交出 `unplaced`
+技巧：线段树（比大小的树）：每格记一段里最大的容量，查和改都很快 / 优先往左走：左半边装得下就走左边，找到的就是最左边的
+关键行：第 14 行 顶上是最大的空篮子，连它都装不下，这种水果就放不进；第 19 行 左半边有装得下的就往左走，这样找到的一定是最左边的；第 26 行 篮子用掉后容量改成 0，一路往上重新算较大值
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def numOfUnplacedFruits(self, fruits: List[int], baskets: List[int]) -> int:
+  3 |         n = len(baskets)
+  4 |         size = 1
+  5 |         while size < n:
+  6 |             size *= 2
+  7 |         tree = [0] * (2 * size)
+  8 |         for i, capacity in enumerate(baskets):
+  9 |             tree[size + i] = capacity
+ 10 |         for node in range(size - 1, 0, -1):
+ 11 |             tree[node] = max(tree[2 * node], tree[2 * node + 1])
+ 12 |         unplaced = 0
+ 13 |         for amount in fruits:
+ 14 |             if tree[1] < amount:
+ 15 |                 unplaced += 1
+ 16 |                 continue
+ 17 |             node = 1
+ 18 |             while node < size:
+ 19 |                 if tree[2 * node] >= amount:
+ 20 |                     node = 2 * node
+ 21 |                 else:
+ 22 |                     node = 2 * node + 1
+ 23 |             tree[node] = 0
+ 24 |             node //= 2
+ 25 |             while node >= 1:
+ 26 |                 tree[node] = max(tree[2 * node], tree[2 * node + 1])
+ 27 |                 node //= 2
+ 28 |         return unplaced
+
+=== ID: zt-find-right-interval
+大厂真题 · Find Right Interval（寻找右区间）
+题意：对每个区间，在起点不小于它终点的区间里找起点最小的那个，交出它的下标，没有就交 -1。
+解题总结：把起点连同下标排好成 `starts`，对每个区间的终点 `end` 用 `bisect_left` 找第一个不小于它的起点，交出那个区间的下标，没有就交 -1。
+步骤：用 `enumerate` 做出（起点, 下标）对，`sorted` 排好放进 `starts` / 把起点单独抄成 `start_values`，方便二分 / 每个区间用 `bisect_left(start_values, end)` 找到 `spot` / `spot == len(starts)` 就记 -1，否则记 `starts[spot][1]`，最后交出 `answer`
+技巧：排序 + 二分查找（排好队后猜一半）：找第一个不小于终点的起点 / 带下标排序：排序时把原来的下标一起带着，才知道是哪个区间
+关键行：第 6 行 把起点连同原来的下标一起从小到大排好；第 10 行 二分找到第一个不小于终点的起点，就是右区间；第 11 行 找到最后都没有，说明没有右区间，交 -1
+主解法代码（Python）：
+  1 | from bisect import bisect_left
+  4 | class Solution:
+  5 |     def findRightInterval(self, intervals: List[List[int]]) -> List[int]:
+  6 |         starts = sorted((start, index) for index, (start, end) in enumerate(intervals))
+  7 |         start_values = [start for start, index in starts]
+  8 |         answer = []
+  9 |         for start, end in intervals:
+ 10 |             spot = bisect_left(start_values, end)
+ 11 |             if spot == len(starts):
+ 12 |                 answer.append(-1)
+ 13 |             else:
+ 14 |                 answer.append(starts[spot][1])
+ 15 |         return answer
+
+=== ID: zt-merge-in-between-linked-lists
+大厂真题 · Merge In Between Linked Lists（合并两个链表）
+题意：把链表 list1 里位置 a 到 b 的节点都拆掉，在缺口处接上整条 list2，交出接好后的链表。
+解题总结：先走到缺口前面那节 `before`，再接着走到缺口后面那节 `after`，让 `before` 挂上 `list2`，再让 `list2` 的尾巴 `tail` 挂上 `after`。
+步骤：`before` 从 `list1` 出发，走 `a - 1` 步到缺口前面 / `after` 从 `before` 接着走 `b - a + 2` 步到缺口后面 / `before.next = list2`，把中间那段脱开 / `tail` 顺着 `list2` 走到最后一节，`tail.next = after`，交出 `list1`
+技巧：链表（一节节挂着的火车车厢）：改 `next` 就能换挂法 / 先找好两头再接：缺口前后两节都找到了才动手改
+关键行：第 9 行 缺口前面那节车厢挂上 list2 的车头；第 12 行 顺着 list2 一直走，找到它的最后一节；第 13 行 list2 的最后一节挂上缺口后面那节车厢
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def mergeInBetween(self, list1: ListNode, a: int, b: int, list2: ListNode) -> ListNode:
+  3 |         before = list1
+  4 |         for _ in range(a - 1):
+  5 |             before = before.next
+  6 |         after = before
+  7 |         for _ in range(b - a + 2):
+  8 |             after = after.next
+  9 |         before.next = list2
+ 10 |         tail = list2
+ 11 |         while tail.next:
+ 12 |             tail = tail.next
+ 13 |         tail.next = after
+ 14 |         return list1
+
+=== ID: zt-linked-list-components
+大厂真题 · Linked List Components（链表组件）
+题意：一条链表和一组数字 nums，链表上连在一起、而且都在 nums 里的一段算一个组件，数一共有几段。
+解题总结：把 `nums` 放进集合 `wanted`，沿链表走，只数每一段的结尾：自己在里面、后面没了或不在里面，`components` 就加 1。
+步骤：`wanted = set(nums)`，问在不在一下就知道 / `node` 从 `head` 开始，`while node` 一直走 / `node.val in wanted` 并且后面是 `None` 或不在 `wanted` 里，就 `components += 1` / 走到下一个 `node.next`，最后交出 `components`
+技巧：集合（set）：一个问「有没有」一下就知道的袋子 / 只数结尾：每段只有一个结尾，数结尾就不会多数
+关键行：第 3 行 把 nums 变成集合，问在不在里面一下就知道；第 7 行 自己在里面而后面没了或不在里面，说明一段到这里结束
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def numComponents(self, head: ListNode | None, nums: list[int]) -> int:
+  3 |         wanted = set(nums)
+  4 |         components = 0
+  5 |         node = head
+  6 |         while node:
+  7 |             if node.val in wanted and (node.next is None or node.next.val not in wanted):
+  8 |                 components += 1
+  9 |             node = node.next
+ 10 |         return components
+
+=== ID: zt-linked-list-random-node
+大厂真题 · Linked List Random Node（链表随机节点）
+题意：给一条链表，做一个抽奖盒子：每次随机交出链表里一个节点的值，每个节点被抽中的机会一样大。
+解题总结：造盒子时先顺着链表走一遍，把每个值抄进列表 `self.values`；每次要随机拿，就用 `random.choice` 从列表里随便挑一个。
+步骤：造盒子时准备空列表 `self.values`，手指 `node` 指着第一个节点 `head` / `while node` 一路往后走，把每个 `node.val` 用 `append` 抄进列表，再 `node = node.next` / 每次叫 `getRandom`，就用 `random.choice(self.values)` 从列表里随便挑一个交出去
+技巧：链表转列表：链表只能一个个往后走，抄进列表就能按位置直接拿 / 随机挑选：`random.choice` 让每个位置被挑中的机会一样大
+关键行：第 9 行 走链表时把每个值抄进列表，以后就能按位置拿；第 13 行 从列表里随便挑一个，每个值被挑中的机会一样大
+主解法代码（Python）：
+  1 | import random
+  3 | class Solution:
+  5 |     def __init__(self, head: ListNode | None):
+  6 |         self.values = []
+  7 |         node = head
+  8 |         while node:
+  9 |             self.values.append(node.val)
+ 10 |             node = node.next
+ 12 |     def getRandom(self) -> int:
+ 13 |         return random.choice(self.values)
+
+=== ID: zt-find-the-minimum-and-maximum-number-of-nodes-between-critical-points
+大厂真题 · Find the Minimum and Maximum Number of Nodes Between Critical Points（找出临界点之间的最小和最大距离）
+题意：链表里比左右邻居都大或都小的节点叫临界点，求任意两个临界点之间最近和最远隔多远。
+解题总结：用 `prev`、`current`、`after` 三根手指走链表，找出比两边都大或都小的关键点，记住第一个、上一个和相邻最近的距离。
+步骤：`first_index`、`last_index` 先记 -1，`min_gap` 先放很大的 `10**9` / `current` 从第二个节点开始，`while current.next` 保证它后面还有邻居 / 用 `is_peak` 或 `is_valley` 判断：比 `prev` 和 `after` 都大或都小，就是关键点 / 第一个记进 `first_index`，否则拿 `index - last_index` 更新 `min_gap` / 不管是不是第一个，都把 `last_index` 改成它；三根手指往后挪，`index` 加 1 / 不到两个关键点交 [-1, -1]，否则交 `min_gap` 和首尾之差
+技巧：三指针：`prev`、`current`、`after` 一起走，随时能和左右邻居比 / 只比相邻：最近的距离一定出现在挨着的两个关键点之间
+关键行：第 13 行 比左右邻居都大或都小，这个节点就是关键点；第 17 行 最近的距离一定出现在挨着的两个关键点之间，和上一个比一比；第 24 行 最远的距离就是最后一个关键点减第一个关键点
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def nodesBetweenCriticalPoints(self, head: Optional[ListNode]) -> List[int]:
+  3 |         first_index = -1
+  4 |         last_index = -1
+  5 |         min_gap = 10**9
+  6 |         prev = head
+  7 |         current = head.next
+  8 |         index = 1
+  9 |         while current.next:
+ 10 |             after = current.next
+ 11 |             is_peak = current.val > prev.val and current.val > after.val
+ 12 |             is_valley = current.val < prev.val and current.val < after.val
+ 13 |             if is_peak or is_valley:
+ 14 |                 if first_index == -1:
+ 15 |                     first_index = index
+ 16 |                 else:
+ 17 |                     min_gap = min(min_gap, index - last_index)
+ 18 |                 last_index = index
+ 19 |             prev = current
+ 20 |             current = after
+ 21 |             index += 1
+ 22 |         if first_index == last_index:
+ 23 |             return [-1, -1]
+ 24 |         return [min_gap, last_index - first_index]
+
+=== ID: zt-remove-zero-sum-consecutive-nodes-from-linked-list
+大厂真题 · Remove Zero Sum Consecutive Nodes from Linked List（从链表中删去总和值为零的连续节点）
+题意：一条链表里，把加起来等于 0 的连续几个节点删掉，一直删到没有为止，交出剩下的链表。
+解题总结：前面加假头 `dummy`，第一遍记下每个前面总和最后出现的节点，第二遍每个节点直接接到同总和最后出现的节点后面，把和为 0 的段跳过。
+步骤：做一个值为 0 的假头 `dummy` 接在 `head` 前面 / 第一遍从 `dummy` 走，`running` 一路累加，用 `last_node_with_sum` 记下这个总和最后在哪 / 第二遍 `running` 清零，再从 `dummy` 走一遍，同样累加 / 每到一个节点，`node.next = last_node_with_sum[running].next`，中间和为 0 的整段跳过 / 走完交出 `dummy.next`
+技巧：前缀和（从头加到这里的总和）：两处总和一样，中间那段加起来就是 0 / 假头：在最前面多放一个节点，开头的一段也能被剪掉 / 字典盖旧值：同一个总和后出现的会盖掉先出现的，正好记住「最后一次」
+关键行：第 3 行 放一个值为 0 的假头，开头那一段也能被剪掉；第 9 行 记事本记下每个总和最后一次出现在哪个节点；第 15 行 直接接到同样总和最后出现的节点后面，中间等于 0 的全跳过
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def removeZeroSumSublists(self, head: ListNode | None) -> ListNode | None:
+  3 |         dummy = ListNode(0, head)
+  4 |         last_node_with_sum = {}
+  5 |         running = 0
+  6 |         node = dummy
+  7 |         while node:
+  8 |             running += node.val
+  9 |             last_node_with_sum[running] = node
+ 10 |             node = node.next
+ 11 |         running = 0
+ 12 |         node = dummy
+ 13 |         while node:
+ 14 |             running += node.val
+ 15 |             node.next = last_node_with_sum[running].next
+ 16 |             node = node.next
+ 17 |         return dummy.next
+
+=== ID: zt-binary-search-tree-to-greater-sum-tree
+大厂真题 · Binary Search Tree to Greater Sum Tree（从二叉搜索树到更大和树）
+题意：把一棵二叉搜索树里每个节点的值，改成树里所有大于或等于它的值加起来的和。
+解题总结：按「右边、自己、左边」的顺序走树，值就从大到小出来，用 `running_sum` 一路加，加上自己后就把节点值改成它。
+步骤：`running_sum` 先是 0，写一个小帮手 `visit(node)`，用 `nonlocal` 改外面的总和 / 遇到空节点 `None` 直接回去 / 先 `visit(node.right)`，把比自己大的都加进来 / `running_sum += node.val` 把自己也加上，再 `node.val = running_sum` 改掉 / 最后 `visit(node.left)`；从 `root` 开始走，交出原来的 `root`
+技巧：二叉搜索树（左小右大的树）：反着走「右、自己、左」，值从大到小 / 递归（函数自己叫自己）：小帮手先走右边小树，再走左边小树 / 累加和：一路加过来的总和，正好是所有比自己大的加自己
+关键行：第 8 行 先走右边，比自己大的数都先被加进总和；第 9 行 把自己的值也加进总和；第 10 行 这时总和正好是所有大于或等于自己的数之和，改成它
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def bstToGst(self, root: TreeNode | None) -> TreeNode | None:
+  3 |         running_sum = 0
+  4 |         def visit(node):
+  5 |             nonlocal running_sum
+  6 |             if node is None:
+  7 |                 return
+  8 |             visit(node.right)
+  9 |             running_sum += node.val
+ 10 |             node.val = running_sum
+ 11 |             visit(node.left)
+ 12 |         visit(root)
+ 13 |         return root

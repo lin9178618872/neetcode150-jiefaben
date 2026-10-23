@@ -1,0 +1,1226 @@
+=== ID: ext-sequentially-ordinal-rank-tracker
+原题：接着刷 · Sequentially Ordinal Rank Tracker（序列顺序查询）
+[🍼 宝宝题 → "baby"]
+  title: 最小的先出来
+  ask: 把一排数 `nums` 一个个放进一个神奇盒子（堆：最小的永远在最上面），再从盒子里拿出一个。交出拿出来的那个数。试试 `heapq`。
+  hint: `heapq.heappush(heap, x)` 放进盒子，`heapq.heappop(heap)` 拿出最上面的，也就是最小的。
+  code（只给你看，不用翻译）:
+    import heapq
+    def pop_smallest(nums: list[int]) -> int:
+        heap = []
+        for x in nums:
+            heapq.heappush(heap, x)
+        return heapq.heappop(heap)
+[🧩 热身小题 → "mini"]
+  title: 前排后排两个堆
+  ask: ops 里的数一个个加进来，"?" 表示问一次：第 i 次问，交出目前排第 i 大的数。用两个堆：前排放问过的前几名（最差的在最上面），后排放其余的（最好的在最上面）。把每次的答案排成一排交出。
+  hint: 加数：先挤进前排，再把前排最差的请去后排。问：后排最好的就是答案，把它请进前排。后排存负数，最大的才在最上面。
+  code（只给你看，不用翻译）:
+    import heapq
+    def tracker(ops: list[int | str]) -> list[int]:
+        front = []
+        back = []
+        answer = []
+        for x in ops:
+            if x == '?':
+                best = -heapq.heappop(back)
+                heapq.heappush(front, best)
+                answer.append(best)
+            else:
+                heapq.heappush(front, x)
+                worst = heapq.heappop(front)
+                heapq.heappush(back, -worst)
+        return answer
+[🔀 变式 1 → "vary"[0]]
+  title: 分数低的更好
+  ask: 排行榜 `SORTracker` 不断加入景点：`add` 收下名字和分数（名字都不一样）。这次分数越低越好；分数一样时，名字按字母顺序靠前的更好。第 i 次调用 `get` 时，交出目前所有景点里排第 i 好的名字。保证调用 `get` 的次数不超过加入的景点数。
+  hint: 比大小的规矩反过来：`__lt__` 里分数高的才算更差（用 `>`）；后排直接存正的分数 `(worst.score, worst.name)`，分数低的就浮到最上面。
+  was: 分数高的景点更好（同分时名字按字母顺序靠前的更好）
+  now: 分数低的景点更好，像打高尔夫，杆数越少越好（同分还是名字靠前的更好）
+  code（只给你看，不用翻译）:
+    class Place:
+        # helper: inside a heap, the WORSE place counts as the smaller one
+        def __init__(self, score, name):
+            self.score = score
+            self.name = name
+    
+        def __lt__(self, other):
+            if self.score != other.score:
+                return self.score > other.score
+            return self.name > other.name
+    
+    
+    class SORTracker:
+    
+        def __init__(self):
+            self.front = []   # the best places so far; the worst of them is on top
+            self.back = []    # all other places; the best of them is on top
+    
+        def add(self, name: str, score: int) -> None:
+            heapq.heappush(self.front, Place(score, name))
+            worst = heapq.heappop(self.front)
+            heapq.heappush(self.back, (worst.score, worst.name))
+    
+        def get(self) -> str:
+            score, name = heapq.heappop(self.back)
+            heapq.heappush(self.front, Place(score, name))
+            return name
+[🔀 变式 2 → "vary"[1]]
+  title: 前 i 名的总分
+  ask: 排行榜 `SORTracker` 不断加入景点：`add` 收下名字和分数（名字都不一样；分数高的更好，同分时名字按字母顺序靠前的更好）。第 i 次调用 `getTotal` 时，交出目前排名前 i 的景点分数加起来是多少。保证调用 `getTotal` 的次数不超过加入的景点数。
+  hint: 前排正好坐着前 i 名，所以只要再记一个数 `self.front_total`：谁进前排就加上谁的分数，谁被挤到后排就减掉谁的分数。
+  was: 第 i 次查询，交出排第 i 好的景点名字
+  now: 第 i 次查询，交出排名前 i 的景点分数加起来是多少
+  code（只给你看，不用翻译）:
+    class Place:
+        # helper: inside a heap, the WORSE place counts as the smaller one
+        def __init__(self, score, name):
+            self.score = score
+            self.name = name
+    
+        def __lt__(self, other):
+            if self.score != other.score:
+                return self.score < other.score
+            return self.name > other.name
+    
+    
+    class SORTracker:
+    
+        def __init__(self):
+            self.front = []   # the best places so far; the worst of them is on top
+            self.back = []    # all other places; the best of them is on top
+            self.front_total = 0   # the scores in front, added up
+    
+        def add(self, name: str, score: int) -> None:
+            heapq.heappush(self.front, Place(score, name))
+            worst = heapq.heappop(self.front)
+            heapq.heappush(self.back, (-worst.score, worst.name))
+            self.front_total += score - worst.score
+    
+        def getTotal(self) -> int:
+            negative_score, name = heapq.heappop(self.back)
+            heapq.heappush(self.front, Place(-negative_score, name))
+            self.front_total += -negative_score
+            return self.front_total
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 还能往回翻一名
+  ask: 设计 `SORTracker`：`add` 加入一个景点，名字是 `name`、分数是 `score`（分高的更好；同分时名字按字母顺序靠前的更好；名字都不一样）。查询有一个名次 i，一开始是 0：`get` 让 i 加 1，交出现在排第 i 好的名字；新加的 `prev` 让 i 减 1，也交出现在排第 i 好的名字。保证 `get` 时景点够多，`prev` 时 i 至少是 2。
+  hint: 往回翻正好是 `get` 反过来做：把前排 `front` 里最差的那个请回后排 `back`，前排最上面的就是新的第 i 名。
+  was: 只能用 `get` 一名一名往后查：第 i 次查询交出第 i 好的景点
+  now: 多一个 `prev`：往回翻一名，名次 i 减 1，交出现在排第 i 好的景点
+  q: 如果用户看完排名还想往回翻，要多一个查上一名的操作呢？
+  talk: 可以这样说：还是前排、后排两个堆，往回翻就是把前排最差的请回后排，正好是 `get` 的反操作。`add`、`get`、`prev` 每次都是 O(log n)，空间 O(n)。如果要随便跳到第 j 名，就要换成能按名次查找的有序结构，比如平衡树。
+  code（只给你看，不用翻译）:
+    class Place:
+        # helper: inside a heap, the WORSE place counts as the smaller one
+        def __init__(self, score, name):
+            self.score = score
+            self.name = name
+    
+        def __lt__(self, other):
+            if self.score != other.score:
+                return self.score < other.score
+            return self.name > other.name
+    
+    
+    class SORTracker:
+    
+        def __init__(self):
+            self.front = []   # the best places so far; the worst of them is on top
+            self.back = []    # all other places; the best of them is on top
+    
+        def add(self, name: str, score: int) -> None:
+            heapq.heappush(self.front, Place(score, name))
+            worst = heapq.heappop(self.front)
+            heapq.heappush(self.back, (-worst.score, worst.name))
+    
+        def get(self) -> str:
+            negative_score, name = heapq.heappop(self.back)
+            heapq.heappush(self.front, Place(-negative_score, name))
+            return name
+    
+        def prev(self) -> str:
+            # step back one place: the worst one in front goes back
+            worst = heapq.heappop(self.front)
+            heapq.heappush(self.back, (-worst.score, worst.name))
+            return self.front[0].name
+
+=== ID: ext-find-nearest-point-that-has-the-same-x-or-y-coordinate
+原题：接着刷 · Find Nearest Point That Has the Same X or Y Coordinate（找到最近的有相同 X 或 Y 坐标的点）
+[🍼 宝宝题 → "baby"]
+  title: 打擂台找最矮
+  ask: 一排同学的身高 `heights`，用打擂台的办法找出最矮的身高：冠军先设成无限高，每人上台比一比，比冠军矮就换他当冠军。交出最后冠军的身高。
+  hint: `best` 先设成 `float('inf')`（无限大），每个 `h` 上台，`h < best` 就换人。
+  code（只给你看，不用翻译）:
+    def shortest(heights: list[int]) -> int:
+        best = float('inf')
+        for h in heights:
+            if h < best:
+                best = h
+        return best
+[🧩 热身小题 → "mini"]
+  title: 打擂台找最近的
+  ask: 给你一排数 nums 和一个数 target。找出离 target 最近（差的绝对值最小）的数，交出它的位置；一样近就要位置小的，nums 是空的就交出 -1。试试打擂台。
+  hint: best_distance 先设成 float('inf')。一个个上台：比冠军更近（<）才换人，一样近不换，冠军就是位置小的。
+  code（只给你看，不用翻译）:
+    def nearest(nums: list[int], target: int) -> int:
+        best_index = -1
+        best_distance = float('inf')
+        for i in range(len(nums)):
+            distance = abs(nums[i] - target)
+            if distance < best_distance:
+                best_distance = distance
+                best_index = i
+        return best_index
+[🔀 变式 1 → "vary"[0]]
+  title: 最远的有效点
+  ask: 你站在 (x, y)。`points` 里每个点写成 [横坐标, 纵坐标]，横坐标或纵坐标和你一样的点才算有效。在有效的点里找离你最远的（距离 = 横着差几格 + 竖着差几格），交出它的下标；一样远就交出下标小的；一个有效点都没有就交出 -1。
+  hint: 打擂台反过来：冠军的距离一开始写 -1（比谁都近），比冠军更远才换人，`<` 改成 `>`。
+  was: 在有效的点里，找离你最近的那个
+  now: 在有效的点里，找离你最远的那个（一样远还是交出下标小的）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def farthestValidPoint(self, x: int, y: int, points: List[List[int]]) -> int:
+            best_index = -1
+            best_distance = -1
+            for i in range(len(points)):
+                a = points[i][0]
+                b = points[i][1]
+                if a == x or b == y:
+                    distance = abs(a - x) + abs(b - y)
+                    if distance > best_distance:
+                        best_distance = distance
+                        best_index = i
+            return best_index
+[🔀 变式 2 → "vary"[1]]
+  title: 所有最近的有效点
+  ask: 你站在 (x, y)。`points` 里每个点写成 [横坐标, 纵坐标]，横坐标或纵坐标和你一样的点才算有效，距离 = 横着差几格 + 竖着差几格。找出离你最近的有效点：一样近的可能有好几个，把它们的下标从小到大全部交出来；一个有效点都没有就交出 []。
+  hint: 冠军不再只有一个，换成一个名单 `best_indexes`：更近的来了，名单换成只有它；一样近的来了，就排到名单后面。
+  was: 一样近的有好几个时，只交出下标最小的那个
+  now: 一样近的有好几个时，把它们的下标全部交出来（从小到大）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def nearestValidPoints(self, x: int, y: int, points: List[List[int]]) -> List[int]:
+            best_indexes = []
+            best_distance = float('inf')
+            for i in range(len(points)):
+                a = points[i][0]
+                b = points[i][1]
+                if a == x or b == y:
+                    distance = abs(a - x) + abs(b - y)
+                    if distance < best_distance:
+                        best_distance = distance
+                        best_indexes = [i]
+                    elif distance == best_distance:
+                        best_indexes.append(i)
+            return best_indexes
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 点一个一个来
+  ask: 你站在 (`x`, `y`)，点一个一个送来，`points` 按送来的顺序排好，每个写成 [横坐标, 纵坐标]。横坐标或纵坐标和你一样的点才有效。每送来一个点，都要说出到目前为止离你最近（横着差几格加竖着差几格）的有效点的下标；一样近时交出下标小的，还没有有效点就说 -1。按顺序交出这些答案。
+  hint: 打擂台本来就是一个一个看：每看完一个点，冠军 `best_index` 就是到现在为止的答案，把它记进 `answers` 就行。
+  was: 所有点都给齐了，只交出最后最近的有效点的下标
+  now: 点一个一个送来，每来一个点都要说出目前最近的有效点的下标，交出这一排答案
+  q: 如果点是一个一个送来的，每来一个点都要马上说出现在最近的有效点呢？
+  talk: 可以这样说：打擂台天生适合数据流，冠军一直留着，每来一个点只要 O(1) 判断要不要换人，总共 O(n)，额外空间 O(1)（不算交出的答案）。如果还要支持删掉点，就要按行、按列把点分组，用堆或有序表来找最近的。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def nearestValidPointStream(self, x: int, y: int, points: List[List[int]]) -> List[int]:
+            best_index = -1
+            best_distance = float('inf')
+            answers = []
+            for i in range(len(points)):
+                a = points[i][0]
+                b = points[i][1]
+                if a == x or b == y:
+                    distance = abs(a - x) + abs(b - y)
+                    if distance < best_distance:
+                        best_distance = distance
+                        best_index = i
+                answers.append(best_index)
+            return answers
+
+=== ID: ext-minimum-rectangles-to-cover-points
+原题：接着刷 · Minimum Rectangles to Cover Points（覆盖所有点的最少矩形数目）
+[🍼 宝宝题 → "baby"]
+  title: 尺子盖到哪儿
+  ask: 尺子已经把数轴盖到了 `covered_until`。新来一个点 `x`：它在 `covered_until` 右边（没盖住），就从 `x` 放一把长 `w` 的新尺子，盖到 `x + w`；盖住了就不动。交出现在盖到哪儿。
+  hint: 用 `if x > covered_until:` 看点有没有被盖住，没盖住就交出 `x + w`。
+  code（只给你看，不用翻译）:
+    def cover_to(covered_until: int, x: int, w: int) -> int:
+        if x > covered_until:
+            return x + w
+        return covered_until
+[🧩 热身小题 → "mini"]
+  title: 用尺子盖住点
+  ask: 数轴上有几个点 xs（没排好），一把尺子能盖住从它左端到左端 + w 的地方。最少要几把尺子才能盖住所有点？试试先排好，再从左往右放。
+  hint: 排好后从左往右看：点在 covered_until 右边就是没盖住，就从这个点放一把新尺子，盖到 x + w。
+  code（只给你看，不用翻译）:
+    def rulers(xs: list[int], w: int) -> int:
+        count = 0
+        covered_until = -1
+        for x in sorted(xs):
+            if x > covered_until:
+                count += 1
+                covered_until = x + w
+        return count
+[🔀 变式 1 → "vary"[0]]
+  title: 横坐标可以是负数
+  ask: 平面上有一些点 `points`，每个写成 [x, y]，y 都不小于 0，但 x 可以是负数。矩形的下边贴着 x 轴，可以一直往上拉高，宽度不能超过 `w`。最少要几个矩形，才能盖住所有的点？
+  hint: 原来 `covered_until = -1` 是因为点的 x 都不小于 0；现在 x 可能是 -1、-5，要改成比谁都小的 `float('-inf')`。
+  was: 点的横坐标都不小于 0
+  now: 点的横坐标可以是负数（比如 -5）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minRectanglesToCoverPoints(self, points: List[List[int]], w: int) -> int:
+            # 矩形可以一直往上拉高，所以只用看每个点的横坐标 x
+            xs = []
+            for point in points:
+                xs.append(point[0])
+            xs.sort()
+            count = 0
+            covered_until = float('-inf')
+            for x in xs:
+                if x > covered_until:
+                    count += 1
+                    covered_until = x + w
+            return count
+[🔀 变式 2 → "vary"[1]]
+  title: 每个矩形最多盖 c 个点
+  ask: 平面上有一些点 `points`，每个写成 [x, y]，x、y 都不小于 0，而且横坐标都不一样。矩形的下边贴着 x 轴，可以一直往上拉高，宽度不能超过 `w`；这次还规定一个矩形最多只能盖住 `c` 个点（c 至少是 1）。最少要几个矩形，才能盖住所有的点？
+  hint: 多记一个数 `inside`：当前这个矩形已经盖了几个点。点没被盖住，或者当前矩形已经盖满 `c` 个，就要放一个新矩形。
+  was: 一个矩形能盖住多少个点都行
+  now: 一个矩形最多只能盖住 `c` 个点
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minRectanglesToCoverPoints(self, points: List[List[int]], w: int, c: int) -> int:
+            # 矩形可以一直往上拉高，所以只用看每个点的横坐标 x
+            xs = []
+            for point in points:
+                xs.append(point[0])
+            xs.sort()
+            count = 0
+            covered_until = -1
+            inside = 0
+            for x in xs:
+                if x > covered_until or inside == c:
+                    count += 1
+                    covered_until = x + w
+                    inside = 0
+                inside += 1
+            return count
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最多 r 个矩形
+  ask: 平面上有一些点 `points`（横坐标都不小于 0），每个写成 [x, y]。你最多只能放 `r` 个长方形，它们一样宽，宽度都是 `w`：下边贴着 x 轴，可以一直往上拉高，能盖住横坐标从它的左边到左边加 `w` 的点（两头都算）。要盖住所有的点，`w` 最小是多少？保证至少有一个点，`r` 至少是 1。
+  hint: 宽度越大，要的矩形越少。所以像猜数字一样（二分查找：每次猜正中间）猜 `w`；每猜一个，就用原题的办法数一数要几个矩形。
+  was: 宽度 `w` 已经给定，问最少要几个矩形才能盖住所有的点
+  now: 反过来：最多只能用 `r` 个矩形，问宽度 `w` 最小要多少
+  q: 如果反过来，最多只能用 r 个矩形，宽度 w 最小要多少？
+  talk: 可以这样说：要的矩形数随宽度变大只会变少，所以二分答案（猜答案）：在 0 到最右减最左之间二分宽度，每次用原题的贪心数一遍。排序 O(n log n)，二分 O(log X) 轮、每轮 O(n)，总共 O(n log n + n log X)（X 是横坐标的跨度），空间 O(n)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minRectangleWidth(self, points: List[List[int]], r: int) -> int:
+            # 矩形可以一直往上拉高，所以只用看每个点的横坐标 x
+            xs = []
+            for point in points:
+                xs.append(point[0])
+            xs.sort()
+            lo, hi = 0, xs[-1] - xs[0]
+            while lo < hi:
+                w = (lo + hi) // 2
+                count = 0
+                covered_until = -1
+                for x in xs:
+                    if x > covered_until:
+                        count += 1
+                        covered_until = x + w
+                if count <= r:
+                    hi = w
+                else:
+                    lo = w + 1
+            return lo
+
+=== ID: ext-k-th-nearest-obstacle-queries
+原题：接着刷 · K-th Nearest Obstacle Queries（第 K 近障碍物查询）
+[🍼 宝宝题 → "baby"]
+  title: 放相反数找最大
+  ask: 盒子（堆）只会把最小的放在最上面。想让最大的数在最上面，就把每个数 `x` 变成相反数 `-x` 再放进去。用这个办法交出 `nums` 里最大的数。
+  hint: 放进去的是 `-x`；最上面的 `heap[0]` 是最小的相反数，再用 `-heap[0]` 变回来。
+  code（只给你看，不用翻译）:
+    import heapq
+    def biggest(nums: list[int]) -> int:
+        heap = []
+        for x in nums:
+            heapq.heappush(heap, -x)
+        return -heap[0]
+[🧩 热身小题 → "mini"]
+  title: 只留最小的 k 个
+  ask: 给你一排数 nums 和 k（nums 至少有 k 个数），交出第 k 小的数。试试用堆：把数的相反数放进去，盒子里超过 k 个，就扔掉最上面的那个。
+  hint: 放 -x 进堆，最大的数反而在最上面。一直只留最小的 k 个，最上面那个再变回正数，就是第 k 小。
+  code（只给你看，不用翻译）:
+    import heapq
+    def kth_smallest(nums: list[int], k: int) -> int:
+        heap = []
+        for x in nums:
+            heapq.heappush(heap, -x)
+            if len(heap) > k:
+                heapq.heappop(heap)
+        return -heap[0]
+[🔀 变式 1 → "vary"[0]]
+  title: 第 k 远的障碍物
+  ask: 在平面上一个个放障碍物，`queries` 里每个是一个位置 [x, y]，它离原点的距离是 |x| + |y|。每放一个，就说出目前离原点第 k 远的障碍物有多远（一样远的各算一个）；障碍物还不到 k 个就说 -1。把每次说的数排成一排交出。
+  hint: 不用再放负数了：直接放 `dist`，堆最上面就是最近的；超过 k 个就扔掉它，留下的正好是最远的 k 个。
+  was: 每放一个障碍物，说出离原点第 k 近的那个有多远
+  now: 每放一个障碍物，说出离原点第 k 远的那个有多远
+  code（只给你看，不用翻译）:
+    import heapq
+    
+    
+    class Solution:
+        def resultsArray(self, queries: List[List[int]], k: int) -> List[int]:
+            heap = []
+            results = []
+            for x, y in queries:
+                dist = abs(x) + abs(y)
+                heapq.heappush(heap, dist)
+                if len(heap) > k:
+                    heapq.heappop(heap)
+                if len(heap) == k:
+                    results.append(heap[0])
+                else:
+                    results.append(-1)
+            return results
+[🔀 变式 2 → "vary"[1]]
+  title: 最近 k 个的距离和
+  ask: 在平面上一个个放障碍物，`queries` 里每个是一个位置 [x, y]，它离原点的距离是 |x| + |y|。每放一个，就说出目前离原点最近的 k 个障碍物，距离加起来是多少；障碍物还不到 k 个就说 -1。把每次说的数排成一排交出。
+  hint: 多记一个总数 `total`：放进去时加上距离，扔掉最远的时把它减掉。堆里放的是负数，所以写成 `total += heapq.heappop(heap)` 就是减掉它。
+  was: 每次说出离原点第 k 近的障碍物有多远
+  now: 每次说出离原点最近的 k 个障碍物，距离加起来是多少
+  code（只给你看，不用翻译）:
+    import heapq
+    
+    
+    class Solution:
+        def resultsArray(self, queries: List[List[int]], k: int) -> List[int]:
+            heap = []
+            results = []
+            total = 0
+            for x, y in queries:
+                dist = abs(x) + abs(y)
+                heapq.heappush(heap, -dist)
+                total += dist
+                if len(heap) > k:
+                    total += heapq.heappop(heap)
+                if len(heap) == k:
+                    results.append(total)
+                else:
+                    results.append(-1)
+            return results
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 一样远只算一个
+  ask: 在平面上一个个放障碍物，`queries` 按顺序给出每个障碍物的位置 [x, y]，离原点的距离是 |x| + |y|。一样的距离只算一个。每放一个，就说出到目前为止所有不一样的距离里，第 `k` 小的是几；不一样的距离还不到 `k` 个就说 -1。按顺序交出这些答案。
+  hint: 再准备一个袋子 `seen`（集合：一样的只装一个）记下见过的距离；见过的距离不再放进堆，其他照旧。
+  was: 一样远的障碍物各算一个，比如两个距离 3 占两个名次
+  now: 一样远的障碍物只算一个：每次说出所有不一样的距离里，第 `k` 小的是几
+  q: 如果一样远的障碍物只算一个，第 k 近要怎么算？
+  talk: 可以这样说：还是大小为 k 的堆，再加一个哈希集合去重，见过的距离直接跳过。每个障碍物 O(log k)，总时间 O(n log k)；集合要记住见过的所有距离，空间 O(n)。想省内存，也可以只查堆里有没有这个距离，每次多花 O(k)。
+  code（只给你看，不用翻译）:
+    import heapq
+    
+    
+    class Solution:
+        def resultsArrayDistinct(self, queries: List[List[int]], k: int) -> List[int]:
+            heap = []
+            seen = set()
+            results = []
+            for x, y in queries:
+                dist = abs(x) + abs(y)
+                if dist not in seen:
+                    seen.add(dist)
+                    heapq.heappush(heap, -dist)
+                if len(heap) > k:
+                    heapq.heappop(heap)
+                if len(heap) == k:
+                    results.append(-heap[0])
+                else:
+                    results.append(-1)
+            return results
+
+=== ID: ext-wiggle-sort-ii
+原题：接着刷 · Wiggle Sort II（摆动排序 II）
+[🍼 宝宝题 → "baby"]
+  title: 单双号座位
+  ask: 排座位：双号座位（0、2、4……）轮流坐矮个子队 `small` 的人，单号座位（1、3、5……）轮流坐高个子队 `big` 的人。第 `i` 号座位坐的是谁？
+  hint: `i % 2 == 0` 是双号，坐 `small[i // 2]`；不然是单号，坐 `big[i // 2]`。
+  code（只给你看，不用翻译）:
+    def who_sits(small: list[int], big: list[int], i: int) -> int:
+        if i % 2 == 0:
+            return small[i // 2]
+        return big[i // 2]
+[🧩 热身小题 → "mini"]
+  title: 矮高矮高站一排
+  ask: 给你从小到大排好的 sorted_nums。前 (n + 1) // 2 个是矮的一半，其余是高的一半。两半都倒过来（从大到小），再交替站：矮、高、矮、高……交出新的一排。
+  hint: 矮的一半依次放进 0、2、4……号位，高的一半放进 1、3、5……号位，两半都从大的放起。
+  code（只给你看，不用翻译）:
+    def wiggle(sorted_nums: list[int]) -> list[int]:
+        half = (len(sorted_nums) + 1) // 2
+        small = sorted_nums[:half][::-1]
+        big = sorted_nums[half:][::-1]
+        result = []
+        for i in range(len(sorted_nums)):
+            if i % 2 == 0:
+                result.append(small[i // 2])
+            else:
+                result.append(big[i // 2])
+        return result
+[🔀 变式 1 → "vary"[0]]
+  title: 能排成小大小大吗
+  ask: 给你一排数 `nums`（至少 1 个）。能不能把它们重新排一排，排成 nums[0] < nums[1] > nums[2] < nums[3]……（小、大、小、大，挨着的两个数不能一样大）？这次不保证一定能排成：能就交出 True，不能就交出 False。
+  hint: 先照原题把数排好，再检查一遍：每个单数位置都要比左右两边大。原题的排法最不容易让一样大的数挨着，它都排不成，就怎么排都不成。
+  was: 保证一定能排成「小、大、小、大……」，直接把 `nums` 排好
+  now: 不一定能排成：只问能不能排成，能就交出 True，不能就交出 False
+  code（只给你看，不用翻译）:
+    class Solution:
+        def canWiggle(self, nums: list[int]) -> bool:
+            # place nums the same way, then check it
+            sorted_nums = sorted(nums)
+            n = len(nums)
+            # the smaller half is sorted_nums[0] .. sorted_nums[half - 1]
+            half = (n + 1) // 2
+            # even places (0, 2, 4, ...) get the smaller half, biggest first
+            index = half - 1
+            for i in range(0, n, 2):
+                nums[i] = sorted_nums[index]
+                index -= 1
+            # odd places (1, 3, 5, ...) get the bigger half, biggest first
+            index = n - 1
+            for i in range(1, n, 2):
+                nums[i] = sorted_nums[index]
+                index -= 1
+            # every odd place must be bigger than both neighbours
+            for i in range(1, n, 2):
+                if nums[i] <= nums[i - 1]:
+                    return False
+                if i + 1 < n and nums[i] <= nums[i + 1]:
+                    return False
+            return True
+[🔀 变式 2 → "vary"[1]]
+  title: 最小的落差最大是几
+  ask: 给你一排数 `nums`（至少 2 个），保证能排成 nums[0] < nums[1] > nums[2] < nums[3]……（小、大、小、大）。排法可能有好几种。每种排法里，挨着的两个数都有一个差（大的减小的），最小的那个差叫「最小落差」。所有排法里，最小落差最大能是几？交出这个数。
+  hint: 先照原题把数排好：矮的一半和高的一半错开最远，最小落差已经是最大的了。排好后一对一对算挨着的两个数差多少，用 `min` 留下最小的。
+  was: 直接把 `nums` 排成「小、大、小、大……」，随便哪种排法都行
+  now: 排法有好几种：交出挨着的两个数最小的那个差，最大能是几
+  code（只给你看，不用翻译）:
+    class Solution:
+        def bestGap(self, nums: list[int]) -> int:
+            # place nums the same way, then find the smallest gap
+            sorted_nums = sorted(nums)
+            n = len(nums)
+            # the smaller half is sorted_nums[0] .. sorted_nums[half - 1]
+            half = (n + 1) // 2
+            # even places (0, 2, 4, ...) get the smaller half, biggest first
+            index = half - 1
+            for i in range(0, n, 2):
+                nums[i] = sorted_nums[index]
+                index -= 1
+            # odd places (1, 3, 5, ...) get the bigger half, biggest first
+            index = n - 1
+            for i in range(1, n, 2):
+                nums[i] = sorted_nums[index]
+                index -= 1
+            # the smallest difference between two neighbours
+            smallest = nums[1] - nums[0]
+            for i in range(2, n):
+                smallest = min(smallest, abs(nums[i] - nums[i - 1]))
+            return smallest
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 不排序的摆动排序
+  ask: 和原题一样把 `nums` 排成「小、大、小、大……」（保证一定能排成）。排法也照原题：从小到大排好，矮的一半从大到小放进 0、2、4……号位置，高的一半从大到小放进 1、3、5……号位置。这次保证每个数都在 0 到 5000 之间，要求不用排序，时间 O(n)。最后把排好的 `nums` 交出来。
+  hint: 数都很小，可以准备 5001 个抽屉 `count`，数一数每个数出现几次，再从 0 到 5000 按顺序摆出来，就得到排好的 `sorted_nums`。
+  was: 先用 `sorted` 把数排好，要 O(n log n) 的时间
+  now: 数都在 0 到 5000 之间：不用 `sorted`，先数每个数出现几次，再按大小摆出来，时间 O(n)
+  q: 如果数都在 0 到 5000 之间，能不能不排序，做到 O(n)？
+  talk: 可以这样说：值域很小，用计数排序代替比较排序：数一遍每个数出现几次，再按数值从小到大摆出来，时间 O(n + V)（V 是 5001），空间 O(n + V)。后面分两半交替放不变。要是还要求 O(1) 额外空间，就要用快速选择找中位数，再用虚拟下标原地三路划分。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def wiggleSort(self, nums: list[int]) -> list[int]:
+            # change nums itself, and also hand it back
+            count = [0] * 5001
+            for v in nums:
+                count[v] += 1
+            sorted_nums = []
+            for v in range(5001):
+                sorted_nums += [v] * count[v]
+            n = len(nums)
+            # the smaller half is sorted_nums[0] .. sorted_nums[half - 1]
+            half = (n + 1) // 2
+            # even places (0, 2, 4, ...) get the smaller half, biggest first
+            index = half - 1
+            for i in range(0, n, 2):
+                nums[i] = sorted_nums[index]
+                index -= 1
+            # odd places (1, 3, 5, ...) get the bigger half, biggest first
+            index = n - 1
+            for i in range(1, n, 2):
+                nums[i] = sorted_nums[index]
+                index -= 1
+            return nums
+
+=== ID: ext-third-maximum-number
+原题：接着刷 · Third Maximum Number（第三大的数）
+[🍼 宝宝题 → "baby"]
+  title: 从高到矮排队
+  ask: 一排同学的身高 `nums`，按从高到矮排好队交出来（一样高的都留着）。试试 `sorted` 和 `reverse=True`。
+  hint: `sorted` 会从小到大排，加上 `reverse=True` 就倒过来，变成从大到小。
+  code（只给你看，不用翻译）:
+    def tall_first(nums: list[int]) -> list[int]:
+        return sorted(nums, reverse=True)
+[🧩 热身小题 → "mini"]
+  title: 去掉重复再排队
+  ask: 给你一排数 nums，去掉重复的数（一样的只留一个），再从大到小排好交出来。试试把数倒进集合（set）袋子，再用 sorted 排队。
+  hint: set(nums) 去掉重复，sorted 加上 reverse=True 就是从大到小。
+  code（只给你看，不用翻译）:
+    def distinct_desc(nums: list[int]) -> list[int]:
+        return sorted(set(nums), reverse=True)
+[🔀 变式 1 → "vary"[0]]
+  title: 第三小的数
+  ask: 给你一排整数 `nums`（至少 1 个）。一样的数只算一次，找出第三小的数。要是不一样的数不到 3 个，就交出最小的那个数。
+  hint: 去重的袋子 `set` 照样用；排队时去掉 `reverse=True`，改成从小到大排，第 2 格就是第三小，第 0 格就是最小的。
+  was: 找第三大的数；不一样的数不到三个，就交出最大的
+  now: 找第三小的数；不一样的数不到三个，就交出最小的
+  code（只给你看，不用翻译）:
+    class Solution:
+        def thirdMin(self, nums: List[int]) -> int:
+            # 先去掉重复的数，再从小到大排好
+            different = sorted(set(nums))
+            if len(different) >= 3:
+                return different[2]
+            return different[0]
+[🔀 变式 2 → "vary"[1]]
+  title: 第 k 大的数
+  ask: 给你一排整数 `nums`（至少 1 个）和一个正整数 `k`。一样的数只算一次，找出第 `k` 大的数。要是不一样的数不到 `k` 个，就交出最大的那个数。
+  hint: 原题写死的 3 换成 `k`：够 `k` 个不一样的数，就交出第 `k - 1` 格（位置从 0 开始数）；不够还是交出第 0 格。
+  was: 找第三大的数（一样的数只算一次）
+  now: 找第 `k` 大的数（一样的数只算一次），不够 `k` 个就交出最大的
+  code（只给你看，不用翻译）:
+    class Solution:
+        def kthMax(self, nums: List[int], k: int) -> int:
+            # 先去掉重复的数，再从大到小排好
+            different = sorted(set(nums), reverse=True)
+            if len(different) >= k:
+                return different[k - 1]
+            return different[0]
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 只记三个数
+  ask: 和原题一样：给你一排整数 `nums`，交出第三大的数（一样的数只算一次），不一样的数不到三个就交出最大的。但这次数特别多，内存很小：要求只走一遍，额外只能记住几个数（O(1) 的额外空间），不能把所有数去重、排序。
+  hint: 像只有三个位置的领奖台：`different` 最多只留三个数，来一个没见过的数就挤上去重新排，挤到第四的就下台。
+  was: 先用 `set` 去重，再把所有数排好：要 O(n log n) 时间、O(n) 空间
+  now: 只走一遍、只用 O(1) 的额外空间：一路上只记住最大的三个不一样的数
+  q: 如果数特别多、内存很小，能不能只走一遍，只用 O(1) 的额外空间？
+  talk: 可以这样说：只维护前三名，每来一个新数就和这三个比一比、重新排，台上最多 4 个数，所以每步 O(1)，总时间 O(n)，额外空间 O(1)。如果追问第 k 大，就换成大小为 k 的最小堆加去重，时间 O(n log k)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def thirdMax(self, nums: List[int]) -> int:
+            # 只记住最大的三个不一样的数，从大到小排好
+            different = []
+            for x in nums:
+                if x not in different:
+                    different = sorted(different + [x], reverse=True)[:3]
+            if len(different) >= 3:
+                return different[2]
+            return different[0]
+
+=== ID: ext-find-the-kth-largest-integer-in-the-array
+原题：接着刷 · Find the Kth Largest Integer in the Array（找出数组中的第 K 大整数）
+[🍼 宝宝题 → "baby"]
+  title: 纸条上的数比大小
+  ask: 两张纸条上写着数，但写的是文字 `a` 和 `b`（比如 "9"、"10"）。交出数更大的那张纸条（还是文字）。小心：直接比文字，"9" 会比 "10" 大！
+  hint: 先用 `int(a)`、`int(b)` 把文字变成真正的数再比，交出的还是原来的纸条。
+  code（只给你看，不用翻译）:
+    def bigger(a: str, b: str) -> str:
+        if int(a) > int(b):
+            return a
+        return b
+[🧩 热身小题 → "mini"]
+  title: 文字数字比大小
+  ask: 给你一排用文字写的整数 nums（比如 '9'、'10'），交出最大的那个，还是用文字交出。小心：直接比文字的话，'9' 会比 '10' 大！
+  hint: 先用 int 把每段文字变成真正的整数，找出最大的，再用 str 变回文字。
+  code（只给你看，不用翻译）:
+    def biggest(nums: list[str]) -> str:
+        numbers = []
+        for text in nums:
+            numbers.append(int(text))
+        return str(max(numbers))
+[🔀 变式 1 → "vary"[0]]
+  title: 第 k 小的数
+  ask: 给你一排用文字写的整数 `nums`（像 "10"、"9"，前面没有多余的 0），和一个数 `k`（不超过 `nums` 的个数）。找出第 `k` 小的整数，还是用文字交出。一样大的数各占一个位置。
+  hint: 还是先用 `int` 把文字变成真正的整数再排；把 `reverse=True` 去掉，从小到大排，第 `k` 小就在 `numbers[k - 1]`。
+  was: 找第 `k` 大的整数（一样大的数各占一个位置）
+  now: 找第 `k` 小的整数（一样大的数还是各占一个位置）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def kthSmallestNumber(self, nums: List[str], k: int) -> str:
+            numbers = []
+            for text in nums:
+                numbers.append(int(text))
+            numbers.sort()
+            return str(numbers[k - 1])
+[🔀 变式 2 → "vary"[1]]
+  title: 不重复的第 k 大
+  ask: 给你一排用文字写的整数 `nums`（前面没有多余的 0）和一个数 `k`。一样大的数只算一次，找出第 `k` 大的整数，还是用文字交出。保证不一样的数至少有 `k` 个。
+  hint: 放进 `numbers` 之前先看一看：这个整数已经在里面了，就不再放（`not in` 是「不在里面」）。别的都照原题。
+  was: 一样大的数各占一个位置（两个 "7" 算两个）
+  now: 一样大的数只算一个，找不一样的数里第 `k` 大的
+  code（只给你看，不用翻译）:
+    class Solution:
+        def kthLargestDistinct(self, nums: List[str], k: int) -> str:
+            numbers = []
+            for text in nums:
+                if int(text) not in numbers:
+                    numbers.append(int(text))
+            numbers.sort(reverse=True)
+            return str(numbers[k - 1])
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 不变整数比大小
+  ask: 和原题一样：`nums` 是一排用文字写的整数（都不小于 0，除了 0 本身都没有开头的 0），交出第 `k` 大的那个，还是用文字交出。但这次不许把文字变成整数（比如在别的语言里，100 位的数根本装不下），要直接比文字的大小。
+  hint: 没有开头的 0 时，位数多的数一定更大；位数一样，再一个字一个字比就对了。排队时按（长度, 文字）来比。
+  was: 先用 `int` 把每段文字变成真正的整数，再按大小排
+  now: 不许用 `int` 变成整数，直接比文字：先比有几位，位数一样再一个字一个字比
+  q: 如果不许把文字变成整数（别的语言里装不下 100 位的数），怎么比大小？
+  talk: 可以这样说：自定义比较规则：先比长度，长的大；一样长再按字典序比。排序要 O(n log n) 次比较，每次比较最多 O(L)（L 是位数），总时间 O(n log n × L)，空间 O(n)。如果 k 很小，可以用大小为 k 的堆，做到 O(n log k × L)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def kthLargestNumber(self, nums: List[str], k: int) -> str:
+            numbers = []
+            for text in nums:
+                numbers.append(text)
+            numbers.sort(key=lambda text: (len(text), text), reverse=True)
+            return numbers[k - 1]
+
+=== ID: ext-find-subsequence-of-length-k-with-the-largest-sum
+原题：接着刷 · Find Subsequence of Length K With the Largest Sum（找到和最大的长度为 K 的子序列）
+[🍼 宝宝题 → "baby"]
+  title: 给数挂号码牌
+  ask: 一排数 `nums`，给每个数挂上它的位置号码牌（位置从 0 开始数）。按原来的顺序，交出一排 [数, 位置]。
+  hint: 用 `for i in range(len(nums))` 一个个看，把 `[nums[i], i]` 放到最后面。
+  code（只给你看，不用翻译）:
+    def tag(nums: list[int]) -> list[list[int]]:
+        pairs = []
+        for i in range(len(nums)):
+            pairs.append([nums[i], i])
+        return pairs
+[🧩 热身小题 → "mini"]
+  title: 最大的几个在哪儿
+  ask: 给你一排数 nums 和 k，找出最大的 k 个数，交出它们原来的位置，从小到大排好。试试把每个数和位置绑成一对 (数, 位置) 再排队。
+  hint: 一对对按数从大到小排好，取前 k 对，只留位置；再把位置从小到大排一次。
+  code（只给你看，不用翻译）:
+    def top_positions(nums: list[int], k: int) -> list[int]:
+        pairs = []
+        for i in range(len(nums)):
+            pairs.append((nums[i], i))
+        pairs.sort(reverse=True)
+        positions = []
+        for value, i in pairs[:k]:
+            positions.append(i)
+        positions.sort()
+        return positions
+[🔀 变式 1 → "vary"[0]]
+  title: 和最小的 k 个数
+  ask: 给你一排各不相同的整数 `nums` 和一个数 `k`（1 到 `nums` 的个数）。从里面挑出 `k` 个数，保持它们原来的前后顺序，让它们加起来最小。交出挑出来的这串数。
+  hint: 还是把数和位置绑成一对去排队；`sort` 不要 `reverse=True`，从小到大排，前 `k` 对就是最小的 `k` 个数。
+  was: 挑出 `k` 个数，让它们加起来最大
+  now: 挑出 `k` 个数，让它们加起来最小
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minSubsequence(self, nums: List[int], k: int) -> List[int]:
+            pairs = []
+            for i in range(len(nums)):
+                pairs.append((nums[i], i))
+            pairs.sort()
+            positions = []
+            for value, i in pairs[:k]:
+                positions.append(i)
+            positions.sort()
+            result = []
+            for i in positions:
+                result.append(nums[i])
+            return result
+[🔀 变式 2 → "vary"[1]]
+  title: 离 x 最近的 k 个数
+  ask: 给你一排整数 `nums`、一个数 `k`（1 到 `nums` 的个数）和一个数 `x`。挑出离 `x` 最近的 `k` 个数（离得近就是差得少）；一样近的，先挑位置靠前的。挑出来的数保持原来的前后顺序，交出这串数。
+  hint: 绑成一对时，不绑数字本身，改绑「离 `x` 多远」`abs(nums[i] - x)`；再从小到大排，近的排前面，一样近时位置小的自然排前面。
+  was: 挑出最大的 `k` 个数（让和最大），保持原来的顺序
+  now: 挑出离 `x` 最近的 `k` 个数，保持原来的顺序
+  code（只给你看，不用翻译）:
+    class Solution:
+        def closestSubsequence(self, nums: List[int], k: int, x: int) -> List[int]:
+            pairs = []
+            for i in range(len(nums)):
+                pairs.append((abs(nums[i] - x), i))
+            pairs.sort()
+            positions = []
+            for value, i in pairs[:k]:
+                positions.append(i)
+            positions.sort()
+            result = []
+            for i in positions:
+                result.append(nums[i])
+            return result
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 只留 k 个座位
+  ask: 和原题一样：从 `nums` 里挑出 `k` 个数，保持原来的前后顺序，让它们的和最大，交出挑出的这串数；一样大的数，挑位置靠后的。但这次数是一个一个流过来的，内存只够放 `k` 个（数和位置），不能把所有数存下来排序。
+  hint: 把 `pairs` 当成一个堆（会自动把最小的放最上面的盒子），里面最多留 `k` 对；超过了就把最小的那对扔掉。
+  was: 先把所有数都放进 `pairs`，全部从大到小排好，再拿前 `k` 个
+  now: 数一个一个流过来，`pairs` 里最多只留 `k` 个：用堆一边看一边扔掉最小的
+  q: 如果数是一个一个流过来的，内存只够放 k 个数，怎么挑？
+  talk: 可以这样说：用大小为 k 的最小堆一边读一边淘汰最小的，每个数 O(log k)，总时间 O(n log k)，空间 O(k)，比全部排序的 O(n log n) 时间、O(n) 空间都省。最后把留下的 k 个按下标排序，O(k log k)。
+  code（只给你看，不用翻译）:
+    import heapq
+    
+    
+    class Solution:
+        def maxSubsequence(self, nums: List[int], k: int) -> List[int]:
+            pairs = []
+            for i in range(len(nums)):
+                heapq.heappush(pairs, (nums[i], i))
+                if len(pairs) > k:
+                    heapq.heappop(pairs)
+            positions = []
+            for value, i in pairs:
+                positions.append(i)
+            positions.sort()
+            result = []
+            for i in positions:
+                result.append(nums[i])
+            return result
+
+=== ID: ext-k-highest-ranked-items-within-a-price-range
+原题：接着刷 · K Highest Ranked Items Within a Price Range（价格范围内最高排名的 K 样物品）
+[🍼 宝宝题 → "baby"]
+  title: 画一张空白表
+  ask: 画一张 `rows` 行 `cols` 列的表格，每一格先写 -1（表示还没去过）。交出这张表（一个列表，里面装着每一行）。
+  hint: `[-1] * cols` 是一行有 `cols` 个 -1，做 `rows` 次，一行行放进 `steps`。
+  code（只给你看，不用翻译）:
+    def blank_map(rows: int, cols: int) -> list[list[int]]:
+        steps = []
+        for r in range(rows):
+            steps.append([-1] * cols)
+        return steps
+[🧩 热身小题 → "mini"]
+  title: 一圈圈量步数
+  ask: 格子地图 grid 里 0 是墙，别的数都能走，每步上下左右走一格。从 start 出发，交出每一格最少要走几步，走不到的写 -1。试试排队（deque）一圈圈往外走。
+  hint: 起点写 0 排进队伍。出队一格就看四个邻居：在地图里、不是墙、还没走到（-1），步数就是我的 + 1，排到队尾。
+  code（只给你看，不用翻译）:
+    from collections import deque
+    def steps_map(grid: list[list[int]], start: list[int]) -> list[list[int]]:
+        rows, cols = len(grid), len(grid[0])
+        steps = []
+        for r in range(rows):
+            steps.append([-1] * cols)
+        steps[start[0]][start[1]] = 0
+        queue = deque([start])
+        while queue:
+            r, c = queue.popleft()
+            for nr, nc in [(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)]:
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] != 0 and steps[nr][nc] == -1:
+                    steps[nr][nc] = steps[r][c] + 1
+                    queue.append((nr, nc))
+        return steps
+[🔀 变式 1 → "vary"[0]]
+  title: 贵的排前面
+  ask: 商店地图 `grid` 里，0 是墙，1 是空地，别的数是物品的价钱；每步上下左右走一格。从 `start` 出发，只看价钱在 `pricing` 范围里（两头都算）的物品。排名：步数少的排前面；步数一样，这次价钱贵的排前面；再一样就比行号小、再比列号小。按排名交出前 `k` 个物品的位置（不够就全交出）。
+  hint: 排名还是靠 `found.sort()` 一下排好；只要把记下的价钱写成负数 `-price`，贵的就变成更小的数，排到前面。
+  was: 步数一样时，价钱便宜的排名高
+  now: 步数一样时，价钱贵的排名高
+  code（只给你看，不用翻译）:
+    class Solution:
+        def highestRankedKItems(self, grid: List[List[int]], pricing: List[int], start: List[int], k: int) -> List[List[int]]:
+            rows = len(grid)
+            cols = len(grid[0])
+            low = pricing[0]
+            high = pricing[1]
+            # steps[r][c]: fewest steps from start to (r, c); -1 means not reached yet
+            steps = []
+            for r in range(rows):
+                steps.append([-1] * cols)
+            steps[start[0]][start[1]] = 0
+            queue = deque()
+            queue.append((start[0], start[1]))
+            found = []
+            while queue:
+                r, c = queue.popleft()
+                price = grid[r][c]
+                if low <= price <= high:
+                    found.append((steps[r][c], -price, r, c))
+                for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                    nr = r + dr
+                    nc = c + dc
+                    if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+                        continue
+                    if grid[nr][nc] == 0 or steps[nr][nc] != -1:
+                        continue
+                    steps[nr][nc] = steps[r][c] + 1
+                    queue.append((nr, nc))
+            # sort by steps, then higher price, then row, then column
+            found.sort()
+            answer = []
+            for distance, price, r, c in found[:k]:
+                answer.append([r, c])
+            return answer
+[🔀 变式 2 → "vary"[1]]
+  title: 好几个入口
+  ask: 商店地图 `grid` 里，0 是墙，1 是空地，别的数是物品的价钱；每步上下左右走一格。商店有好几个入口 `starts`（各不相同，都不是墙），物品的步数从离它最近的入口算。只看价钱在 `pricing` 范围里（两头都算）的物品，排名先比步数少，再比价钱低，再比行号小、列号小。按排名交出前 `k` 个物品的位置（不够就全交出）。
+  hint: 开始时把所有入口都标成 0 步、一起排进队伍，再照原题一圈圈往外走：一格第一次被走到时，就是离最近的入口的步数。
+  was: 只有一个起点 `start`，步数都从它算起
+  now: 有好几个入口 `starts`，每格的步数从离它最近的入口算起
+  code（只给你看，不用翻译）:
+    class Solution:
+        def highestRankedKItems(self, grid: List[List[int]], pricing: List[int], starts: List[List[int]], k: int) -> List[List[int]]:
+            rows = len(grid)
+            cols = len(grid[0])
+            low = pricing[0]
+            high = pricing[1]
+            # steps[r][c]: fewest steps from the nearest start to (r, c); -1 means not reached yet
+            steps = []
+            for r in range(rows):
+                steps.append([-1] * cols)
+            queue = deque()
+            for start in starts:
+                steps[start[0]][start[1]] = 0
+                queue.append((start[0], start[1]))
+            found = []
+            while queue:
+                r, c = queue.popleft()
+                price = grid[r][c]
+                if low <= price <= high:
+                    found.append((steps[r][c], price, r, c))
+                for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                    nr = r + dr
+                    nc = c + dc
+                    if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+                        continue
+                    if grid[nr][nc] == 0 or steps[nr][nc] != -1:
+                        continue
+                    steps[nr][nc] = steps[r][c] + 1
+                    queue.append((nr, nc))
+            # sort by steps, then price, then row, then column
+            found.sort()
+            answer = []
+            for distance, price, r, c in found[:k]:
+                answer.append([r, c])
+            return answer
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 找够了就停
+  ask: 和原题一样：地图 `grid` 里 0 是墙、1 是空地、别的数是物品的价钱，从起点 `start` 出发，价钱在 `pricing` 范围里的物品按排名（先比步数，再比价钱、行、列，小的排前面）交出前 `k` 个的位置。但这次地图特别大、`k` 很小，要求找够了就提前停下，不要把整张地图走完。
+  hint: 排队走的时候，近的格子总是先出队，`found` 也是按步数排好的。找够 `k` 件后，只要出队的格子比第 `k` 件还远，后面的都排不上了。
+  was: 排队一圈圈往外走，要把能走到的格子全部走完，才排序挑前 `k` 个
+  now: 地图特别大、`k` 很小：已经找到 `k` 件、而且出队的格子比第 `k` 件还远时，就提前停下
+  q: 如果地图特别大、k 很小，能不能不把整张地图走完，早点停下来？
+  talk: 可以这样说：BFS 按距离一层层出队，物品天然按步数有序；找够 k 件、并且当前格子比第 k 件更远时就能停。最坏还是要走完整张图，时间 O(m×n + F log F)（F 是找到的物品数），空间 O(m×n)；k 小、物品又近时快很多。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def highestRankedKItems(self, grid: List[List[int]], pricing: List[int], start: List[int], k: int) -> List[List[int]]:
+            rows = len(grid)
+            cols = len(grid[0])
+            low = pricing[0]
+            high = pricing[1]
+            # steps[r][c]: fewest steps from start to (r, c); -1 means not reached yet
+            steps = []
+            for r in range(rows):
+                steps.append([-1] * cols)
+            steps[start[0]][start[1]] = 0
+            queue = deque()
+            queue.append((start[0], start[1]))
+            found = []
+            while queue:
+                r, c = queue.popleft()
+                # k items found already, and this cell is farther than the k-th one: stop early
+                if len(found) >= k and steps[r][c] > found[k - 1][0]:
+                    break
+                price = grid[r][c]
+                if low <= price <= high:
+                    found.append((steps[r][c], price, r, c))
+                for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                    nr = r + dr
+                    nc = c + dc
+                    if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+                        continue
+                    if grid[nr][nc] == 0 or steps[nr][nc] != -1:
+                        continue
+                    steps[nr][nc] = steps[r][c] + 1
+                    queue.append((nr, nc))
+            # sort by steps, then price, then row, then column
+            found.sort()
+            answer = []
+            for distance, price, r, c in found[:k]:
+                answer.append([r, c])
+            return answer
+
+=== ID: ext-reorganize-string
+原题：接着刷 · Reorganize String（重构字符串）
+[🍼 宝宝题 → "baby"]
+  title: 隔一个座位坐
+  ask: 一排有 `n` 个座位（0 到 n-1 号），大家隔一个坐一个。刚坐好的是 `index` 号，下一个人坐再往后 2 号的座位；要是没有这个座位了，就改坐 1 号。交出下一个人坐几号。
+  hint: 先 `index += 2`；一旦 `index >= n`（没有这个座位了），就改成 1。
+  code（只给你看，不用翻译）:
+    def next_seat(index: int, n: int) -> int:
+        index += 2
+        if index >= n:
+            index = 1
+        return index
+[🧩 热身小题 → "mini"]
+  title: 隔一个坐一个
+  ask: s 里同样的字母已经排在一起，比如 'aaabc'。准备 len(s) 个座位，字母按顺序入座：先坐 0、2、4……双号座位，坐到头了，再从 1 号开始坐 3、5……单号座位。交出坐好后连起来的字符串。
+  hint: 座位号 index 从 0 开始，每坐一个就加 2；一旦 index >= n，就把它改成 1，开始坐单号。
+  code（只给你看，不用翻译）:
+    def seat(s: str) -> str:
+        n = len(s)
+        result = [''] * n
+        index = 0
+        for ch in s:
+            result[index] = ch
+            index += 2
+            if index >= n:
+                index = 1
+        return ''.join(result)
+[🔀 变式 1 → "vary"[0]]
+  title: 坐成一圈
+  ask: 把字符串 `s` 的字母重新排，坐成一个圈：挨着的两个字母不能一样，最后一个座位和 0 号座位也算挨着。排不成就交出空字符串。能排成时，按原题的办法排：次数多的字母先坐（一样多时，在 `s` 里先出现的先坐），先隔一个坐满 0、2、4……号，再坐 1、3、5……号。
+  hint: 隔一个坐的办法照样用，只是能不能排成的门槛变了：坐成一圈时，最多的字母最多只能有 `n // 2` 个。
+  was: 排成一排：只有左右挨着的两个字母不能一样
+  now: 坐成一圈：最后一个座位和 0 号座位也挨着，也不能一样
+  code（只给你看，不用翻译）:
+    from collections import Counter
+    
+    
+    class Solution:
+        def reorganizeCircle(self, s: str) -> str:
+            n = len(s)
+            order = Counter(s).most_common()
+            most = order[0][1]
+            if most > n // 2:
+                return ''
+            result = [''] * n
+            index = 0
+            for letter, count in order:
+                for _ in range(count):
+                    result[index] = letter
+                    index += 2
+                    if index >= n:
+                        index = 1
+            return ''.join(result)
+[🔀 变式 2 → "vary"[1]]
+  title: 扔掉几个也要排
+  ask: 把字符串 `s` 的字母重新排，让挨着的两个字母都不一样。这次排不成时不交出空字符串：扔掉尽量少的字母，用剩下的字母排好交出。排的办法和原题一样：次数多的字母先坐（一样多时，在 `s` 里先出现的先坐），先隔一个坐满 0、2、4……号，再坐 1、3、5……号。
+  hint: 最多的字母要靠别的字母隔开：别的字母有 `n - most` 个，最多隔出 `n - most + 1` 个位置给它。把它的个数改成这么多，座位数也跟着改，再照原题坐。
+  was: 排不成（最多的字母太多）就交出空字符串
+  now: 排不成时，扔掉尽量少的字母，交出用剩下的字母排好的字符串
+  code（只给你看，不用翻译）:
+    from collections import Counter
+    
+    
+    class Solution:
+        def reorganizeLongest(self, s: str) -> str:
+            n = len(s)
+            order = Counter(s).most_common()
+            most = order[0][1]
+            if most > (n + 1) // 2:
+                most = n - most + 1
+                order[0] = (order[0][0], most)
+                n = most * 2 - 1
+            result = [''] * n
+            index = 0
+            for letter, count in order:
+                for _ in range(count):
+                    result[index] = letter
+                    index += 2
+                    if index >= n:
+                        index = 1
+            return ''.join(result)
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 只让最多的先坐
+  ask: 把字符串 `s` 里的字符重新排一排，让挨着的两个字符都不一样，排不成就交出空字符串。这次字符种类可能很多，不许给所有字符按个数排队。坐法：个数最多的先坐（一样多时，在 `s` 里先出现的先坐），其他字符按在 `s` 里第一次出现的顺序坐；都是先隔一个坐满 0、2、4……号，再坐 1、3、5……号。
+  hint: 会挨在一起的只有个数最多的那个字符：让它先把双号座位占好，其他字符不管什么顺序都不会挨着。所以只要用 `max` 找出最多的那个。
+  was: 用 `most_common` 把所有字母按个数从多到少排好队，再一个一个坐
+  now: 字符种类可能很多，不给所有字符排队：只找出最多的那个先坐，其他的按在 `s` 里第一次出现的顺序坐
+  q: 如果字符种类非常多，给所有字符按个数排队太慢，能不能不排队？
+  talk: 可以这样说：只有频率最高的字符可能放不开，所以只要 O(σ) 找出它先放偶数位，其余字符按任意顺序接着填，不用按频率排序。时间 O(n + σ)（σ 是字符种类数），空间 O(n + σ)。面试官可能再问相同字符至少隔 k 个，那就要用堆加冷却队列。
+  code（只给你看，不用翻译）:
+    from collections import Counter
+    
+    
+    class Solution:
+        def reorganizeString(self, s: str) -> str:
+            n = len(s)
+            counts = Counter(s)
+            top = max(counts, key=counts.get)
+            most = counts[top]
+            if most > (n + 1) // 2:
+                return ''
+            order = [(top, most)]
+            for letter in counts:
+                if letter != top:
+                    order.append((letter, counts[letter]))
+            result = [''] * n
+            index = 0
+            for letter, count in order:
+                for _ in range(count):
+                    result[index] = letter
+                    index += 2
+                    if index >= n:
+                        index = 1
+            return ''.join(result)
+
+=== ID: ext-maximum-number-of-weeks-for-which-you-can-work
+原题：接着刷 · Maximum Number of Weeks for Which You Can Work（你可以工作的最大周数）
+[🍼 宝宝题 → "baby"]
+  title: 珠子能全串上吗
+  ask: 红珠子 `a` 颗、蓝珠子 `b` 颗，串成一串，挨着的两颗不能一样颜色。能把珠子全部串上就交出 True，不能就交出 False。
+  hint: 用 `max` 找多的那种 `big`，`min` 找少的那种 `small`，再看 `big <= small + 1`。
+  code（只给你看，不用翻译）:
+    def can_finish(a: int, b: int) -> bool:
+        big = max(a, b)
+        small = min(a, b)
+        return big <= small + 1
+[🧩 热身小题 → "mini"]
+  title: 两种糖轮流吃
+  ask: 你有 a 颗草莓糖、b 颗柠檬糖，每天吃一颗，但不能连着两天吃同一种。最多能吃几颗？比如 a=3、b=1：草、柠、草，吃 3 颗；剩下那颗草莓糖只能挨着吃，不行。
+  hint: 看多的那种 big 和少的那种 small：big 不超过 small + 1 就能全吃完；否则只能排成「多 少 多 少 … 多」。
+  code（只给你看，不用翻译）:
+    def eat(a: int, b: int) -> int:
+        big = max(a, b)
+        small = min(a, b)
+        if big <= small + 1:
+            return a + b
+        return small * 2 + 1
+[🔀 变式 1 → "vary"[0]]
+  title: 剩下几个做不完
+  ask: 有几个项目，`milestones` 里第 i 个数是第 i 个项目有几个任务（每个至少 1 个）。每周必须做一个任务，连着两周不能做同一个项目的任务；哪周没有能做的任务，就只好停下来。尽量多做，最后有几个任务做不完？都能做完就交出 0。
+  hint: 还是只看任务最多的项目 `biggest`：别的任务 `rest` 个当隔板，最多隔出 `rest + 1` 个位置给它，多出来的就做不完。
+  was: 交出最多能工作几周
+  now: 交出最后有几个任务做不完
+  code（只给你看，不用翻译）:
+    class Solution:
+        def leftoverTasks(self, milestones: list[int]) -> int:
+            total = sum(milestones)
+            biggest = max(milestones)
+            rest = total - biggest
+            if biggest <= rest + 1:
+                return 0
+            return biggest - (rest + 1)
+[🔀 变式 2 → "vary"[1]]
+  title: 最多连着两周
+  ask: 有几个项目，`milestones` 里第 i 个数是第 i 个项目有几个任务（每个至少 1 个）。每周必须做一个任务；这次同一个项目可以连着做两周，但不能连着做三周。哪周没有能做的任务，就只好停下来。最多能工作几周？
+  hint: 还是只看任务最多的项目：`rest` 个别的任务当隔板，隔出 `rest + 1` 个位置，这次每个位置能连着放 2 个大任务。
+  was: 连着两周不能做同一个项目的任务
+  now: 同一个项目最多可以连着做两周，不能连着做三周
+  code（只给你看，不用翻译）:
+    class Solution:
+        def numberOfWeeks(self, milestones: list[int]) -> int:
+            total = sum(milestones)
+            biggest = max(milestones)
+            rest = total - biggest
+            if biggest <= (rest + 1) * 2:
+                return total
+            return rest + (rest + 1) * 2
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 能休息，最少几周
+  ask: 几个项目各有一些任务，`milestones` 是每个项目有几个任务。每周最多做一个任务，也可以休息（这周什么都不做），但连着两周不能做同一个项目的任务（中间休息过就不算连着）。所有任务都要做完，最少要几周？
+  hint: 只看任务最多的项目：它的任务两两之间至少隔一周，`biggest` 个任务至少要占 `biggest * 2 - 1` 周；其他任务能把空填满就不用休息。
+  was: 每周都必须做任务，排不下去就停，问最多能工作几周
+  now: 可以休息（这周什么都不做），但要把所有任务都做完，问最少要几周
+  q: 如果允许有的周休息，但一定要把所有任务都做完，最少要几周？
+  talk: 可以这样说：瓶颈是任务最多的项目，它要 2×biggest−1 周；别的任务能填满空就是 total 周，填不满就用休息补，答案取两者里大的。时间 O(n)，空间 O(1)。冷却换成 n 周时就是任务调度那道题：(biggest−1)×(n+1) 再加上任务最多的项目个数。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minWeeksToFinish(self, milestones: list[int]) -> int:
+            total = sum(milestones)
+            biggest = max(milestones)
+            rest = total - biggest
+            if biggest <= rest + 1:
+                return total
+            return biggest * 2 - 1
+
+=== ID: ext-task-scheduler-ii
+原题：接着刷 · Task Scheduler II（任务调度器 II）
+[🍼 宝宝题 → "baby"]
+  title: 公园哪天能去
+  ask: 你今天是第 `today` 天，打算明天去公园玩。可是公园要到第 `open_day` 天才开门，开门前去了也进不去。交出你最早第几天能进公园。
+  hint: 明天就是 `today + 1`，再用 `max` 和开门那天 `open_day` 比，挑更大（更晚）的那天。
+  code（只给你看，不用翻译）:
+    def go_day(today: int, open_day: int) -> int:
+        tomorrow = today + 1
+        return max(tomorrow, open_day)
+[🧩 热身小题 → "mini"]
+  title: 最早哪天能开工
+  ask: 一排任务要按顺序做，每天最多做一个，也可以休息。earliest[i] 是第 i 个任务最早第几天才能做（从第 1 天算）。交出做完最后一个任务是第几天。
+  hint: 每个任务先打算明天做（day + 1），但不能早于 earliest[i]：两个日子用 max 取更晚的，直接跳过去。
+  code（只给你看，不用翻译）:
+    def finish(earliest: list[int]) -> int:
+        day = 0
+        for e in earliest:
+            day = max(day + 1, e)
+        return day
+[🔀 变式 1 → "vary"[0]]
+  title: 休息了几天
+  ask: 任务要按 `tasks` 的顺序做，每天做下一个任务或者休息。同一种任务两次之间至少要隔 `space` 天。照最快的做法做完所有任务，交出这段时间里一共休息了几天。
+  hint: 照原题算出做完最后一个任务是第几天 `day`；每个任务占一天，剩下的日子都在休息：`day - len(tasks)`。
+  was: 交出做完所有任务最少要几天
+  now: 交出这些天里，最少有几天在休息
+  code（只给你看，不用翻译）:
+    class Solution:
+        def restDays(self, tasks: List[int], space: int) -> int:
+            # last_day[t]: the day a task of type t was last done
+            last_day = {}
+            day = 0
+            for task in tasks:
+                day += 1
+                if task in last_day:
+                    day = max(day, last_day[task] + space + 1)
+                last_day[task] = day
+            return day - len(tasks)
+[🔀 变式 2 → "vary"[1]]
+  title: 做好几天的任务
+  ask: 任务要按 `tasks` 的顺序做，第 i 个任务要连着做 `time` 里第 i 个数那么多天，中间不能停；每天要么做任务，要么休息。同一种任务：上一次做完的那天之后，至少要隔 `space` 天才能开始下一次。交出做完所有任务最少要几天。
+  hint: 开始那天还是照原题算：明天，或者上次做完那天 + `space` + 1，取更晚的；再往后加 `time[i] - 1` 天才是做完那天，本子上记的也是做完那天。
+  was: 每个任务做 1 天就做完
+  now: 第 i 个任务要连着做 `time[i]` 天才做完，中间不能停
+  code（只给你看，不用翻译）:
+    class Solution:
+        def taskSchedulerLong(self, tasks: List[int], time: List[int], space: int) -> int:
+            # last_day[t]: the day a task of type t was last done
+            last_day = {}
+            day = 0
+            for i, task in enumerate(tasks):
+                day += 1
+                if task in last_day:
+                    day = max(day, last_day[task] + space + 1)
+                day += time[i] - 1
+                last_day[task] = day
+            return day
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 只记最近几天
+  ask: 和原题一样：`tasks` 要按顺序做，每天做下一个任务或者休息，同一种任务两次之间至少隔 `space` 天，交出最少几天能做完。但这次任务种类特别多、`space` 很小，内存只够记最近几天的事：要求记事本里不要留着太久以前的任务。
+  hint: 超过 `space` 天以前做的任务，已经不会让谁等了，可以从记事本上划掉。用一条队伍 `recent` 按日子记下做过的任务，从最老的开始划。
+  was: 记事本 `last_day` 记着每一种做过的任务，有多少种就要记多少
+  now: 内存很小：记事本只留最近 `space` 天里做过的任务，更早的划掉，答案不变
+  q: 如果任务种类特别多、内存很小，记事本记不下所有种类呢？
+  talk: 可以这样说：只保留最近 space 天内的记录：队列按日期出队，过期的从哈希表里删掉。每个任务进出队列各一次，时间 O(n)，空间从 O(种类数) 降到 O(min(n, space))。如果 space 很大就省不了什么，那时原来的做法就够了。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def taskSchedulerII(self, tasks: List[int], space: int) -> int:
+            # last_day[t]: the day a task of type t was last done
+            last_day = {}
+            recent = deque()
+            day = 0
+            for task in tasks:
+                day += 1
+                # records older than space days can't make anyone wait: rub them out
+                while recent and recent[0][0] < day - space:
+                    old_day, old_task = recent.popleft()
+                    if last_day[old_task] == old_day:
+                        del last_day[old_task]
+                if task in last_day:
+                    day = max(day, last_day[task] + space + 1)
+                last_day[task] = day
+                recent.append((day, task))
+            return day

@@ -1,0 +1,454 @@
+{
+ "id": "ext-design-skiplist",
+ "vars": [
+  {
+   "was": "`search` 问一个数在不在跳表里",
+   "now": "换成 `smaller`：交出跳表里比 `target` 小的数中最大的那个，没有就交出 -1",
+   "title": "比它小的最大数",
+   "ask": "跳表还是能 add(num) 加入数字、erase(num) 删掉一个数字（删掉了交出 `True`，没有这个数交出 `False`）；同一个数可以放好几个，数字都不小于 0。把查找换成 `smaller`：smaller(target) 交出跳表里比 `target` 小的数中最大的那一个；一个都没有，就交出 -1。",
+   "fn": "Skiplist",
+   "tests": [
+    {
+     "ops": [
+      "Skiplist",
+      "add",
+      "add",
+      "add",
+      "smaller",
+      "smaller",
+      "smaller"
+     ],
+     "args": [
+      [],
+      [
+       1
+      ],
+      [
+       5
+      ],
+      [
+       9
+      ],
+      [
+       6
+      ],
+      [
+       1
+      ],
+      [
+       10
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      5,
+      -1,
+      9
+     ]
+    },
+    {
+     "ops": [
+      "Skiplist",
+      "add",
+      "add",
+      "erase",
+      "smaller",
+      "erase",
+      "smaller"
+     ],
+     "args": [
+      [],
+      [
+       3
+      ],
+      [
+       3
+      ],
+      [
+       3
+      ],
+      [
+       4
+      ],
+      [
+       3
+      ],
+      [
+       4
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      true,
+      3,
+      true,
+      -1
+     ]
+    },
+    {
+     "ops": [
+      "Skiplist",
+      "smaller",
+      "add",
+      "smaller",
+      "smaller"
+     ],
+     "args": [
+      [],
+      [
+       0
+      ],
+      [
+       0
+      ],
+      [
+       0
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      -1,
+      null,
+      -1,
+      0
+     ]
+    },
+    {
+     "ops": [
+      "Skiplist",
+      "add",
+      "add",
+      "add",
+      "smaller",
+      "erase",
+      "smaller",
+      "erase"
+     ],
+     "args": [
+      [],
+      [
+       2
+      ],
+      [
+       2
+      ],
+      [
+       7
+      ],
+      [
+       7
+      ],
+      [
+       2
+      ],
+      [
+       7
+      ],
+      [
+       5
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      2,
+      true,
+      2,
+      false
+     ]
+    }
+   ],
+   "hint": "小帮手 `find_before` 本来就找出每一层最后一个比 `target` 小的格子；一楼停下的那个格子就是答案。一个都没有时它停在门卫上，门卫正好装着 -1。",
+   "code": "import random\n\nclass SkipNode:\n    def __init__(self, val, height):\n        self.val = val\n        self.next = [None] * height\n\nclass Skiplist:\n\n    def __init__(self):\n        self.max_height = 16\n        self.head = SkipNode(-1, self.max_height)\n        self.height = 1\n\n    def find_before(self, num):\n        # on every floor, the last node whose value is smaller than num\n        before = [self.head] * self.max_height\n        node = self.head\n        for floor in range(self.height - 1, -1, -1):\n            while node.next[floor] is not None and node.next[floor].val < num:\n                node = node.next[floor]\n            before[floor] = node\n        return before\n\n    def smaller(self, target: int) -> int:\n        before = self.find_before(target)\n        return before[0].val\n\n    def add(self, num: int) -> None:\n        before = self.find_before(num)\n        # flip a coin to decide how many floors the new node gets\n        height = 1\n        while height < self.max_height and random.random() < 0.5:\n            height += 1\n        self.height = max(self.height, height)\n        new_node = SkipNode(num, height)\n        for floor in range(height):\n            new_node.next[floor] = before[floor].next[floor]\n            before[floor].next[floor] = new_node\n\n    def erase(self, num: int) -> bool:\n        before = self.find_before(num)\n        target = before[0].next[0]\n        if target is None or target.val != num:\n            return False\n        for floor in range(len(target.next)):\n            before[floor].next[floor] = target.next[floor]\n        return True",
+   "bridge": "`find_before`、`add`、`erase` 一个字都没改。原题 `search` 还要看一楼的下一个格子 `candidate` 是不是 `target`；这题要的就是一楼停下的那个格子，所以直接 `return before[0].val`。门卫 `head` 装着 -1，一个比 `target` 小的数都没有时，交出的正好是 -1。",
+   "idea": "还是原题的小帮手 `find_before`：从最高层往右走，走不动就下楼，记下每一层停在哪；停下的格子就是这一层最后一个比 `target` 小的数。一楼有全部的数，所以一楼停下的格子，就是比 `target` 小的最大的数。例子里放进 1、5、9：smaller(6) 停在 5，smaller(1) 停在门卫 -1，smaller(10) 停在 9，所以交出 [None, None, None, None, 5, -1, 9]。",
+   "ex": [
+    "和原题一样：拿出 `random` 工具，用来抛硬币。",
+    "",
+    "和原题一样：`SkipNode` 是一个格子（节点）的设计图。",
+    "和原题一样：造格子时告诉它数字 `val` 和有几层高 `height`。",
+    "和原题一样：把数字装进格子。",
+    "和原题一样：`self.next` 记着每一层后面是谁，先都是 `None`。",
+    "",
+    "和原题一样：`Skiplist` 是跳表的设计图，照着写就行。",
+    "",
+    "和原题一样：造新跳表时做准备。",
+    "和原题一样：楼最多 16 层。",
+    "和原题一样：门卫 `head` 有 16 层高，装着 -1，比所有数字都小。这题它还有一个用处：没有更小的数时，交出的就是它的 -1。",
+    "和原题一样：现在只用到一楼。",
+    "",
+    "和原题一样：小帮手 `find_before`，`num` 是要找的数字。",
+    "和原题一样：说明：在每一层，找到最后一个比 `num` 小的格子。",
+    "和原题一样：`before` 先放满门卫。",
+    "和原题一样：手指 `node` 先指着门卫。",
+    "和原题一样：从最高层一层一层往下走。",
+    "和原题一样：这一层后面还有格子，而且它比 `num` 小……",
+    "和原题一样：……手指就往右跳一格。",
+    "和原题一样：走到头了，记下这一层停在哪，再下楼接着走。",
+    "和原题一样：交出每一层停下的格子。",
+    "",
+    "改了：查找换成 `smaller`：交出比 `target` 小的数里最大的那个。`-> int` 是说交出一个整数。",
+    "和原题一样：请小帮手找出每一层上，最后一个比 `target` 小的格子。",
+    "改了：一楼有全部的数，一楼停下的格子 `before[0]` 就是比 `target` 小的最大的数，直接交出它的数字。例子里 smaller(6) 停在 5，交出 5；smaller(1) 停在门卫，交出 -1。",
+    "",
+    "和原题一样：`add`：把 `num` 加进跳表。",
+    "和原题一样：先找到每一层上新数字该插在哪个格子后面。",
+    "和原题一样：说明：抛硬币决定新格子有几层高。",
+    "和原题一样：新格子至少 1 层高。",
+    "和原题一样：抛出正面（小于 0.5），而且还不到 16 层……",
+    "和原题一样：……就再高一层。",
+    "和原题一样：楼层用到更高了，就记下来。",
+    "和原题一样：造出新格子 `new_node`。",
+    "和原题一样：新格子有几层，就在几层上插进链子。",
+    "和原题一样：新格子先接上前面格子原来的后面……",
+    "和原题一样：……前面的格子再接上新格子。",
+    "",
+    "和原题一样：`erase`：删掉一个 `num`。",
+    "和原题一样：先找到每一层上最后一个比 `num` 小的格子。",
+    "和原题一样：一楼它后面那个格子，就是可能要删的 `target`。",
+    "和原题一样：后面没有格子，或者数字不是 `num`……",
+    "和原题一样：……说明没有这个数，交出 `False`。",
+    "和原题一样：`target` 有几层，就在几层上拆掉它。",
+    "和原题一样：前面的格子直接接上它后面的格子。",
+    "和原题一样：删好了，交出 `True`。"
+   ]
+  },
+  {
+   "was": "同一个数字可以放好几个",
+   "now": "每个数字最多放一个：`add` 时已经有了就不放，交出 `False`；放进去了交出 `True`",
+   "title": "数字不能重复",
+   "ask": "自己做一个跳表：search(target) 查数字在不在，erase(num) 删掉数字（删掉了交出 `True`，没有这个数交出 `False`）。这次每个数字最多放一个：add(num) 时跳表里已经有这个数了就不放，交出 `False`；放进去了交出 `True`。",
+   "fn": "Skiplist",
+   "tests": [
+    {
+     "ops": [
+      "Skiplist",
+      "add",
+      "add",
+      "add",
+      "search",
+      "erase",
+      "search"
+     ],
+     "args": [
+      [],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       1
+      ],
+      [
+       1
+      ],
+      [
+       1
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "ops": [
+      "Skiplist",
+      "add",
+      "erase",
+      "add",
+      "add",
+      "search"
+     ],
+     "args": [
+      [],
+      [
+       5
+      ],
+      [
+       5
+      ],
+      [
+       5
+      ],
+      [
+       5
+      ],
+      [
+       5
+      ]
+     ],
+     "out": [
+      null,
+      true,
+      true,
+      true,
+      false,
+      true
+     ]
+    },
+    {
+     "ops": [
+      "Skiplist",
+      "search",
+      "add",
+      "search",
+      "erase",
+      "erase"
+     ],
+     "args": [
+      [],
+      [
+       0
+      ],
+      [
+       0
+      ],
+      [
+       0
+      ],
+      [
+       0
+      ],
+      [
+       0
+      ]
+     ],
+     "out": [
+      null,
+      false,
+      true,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "ops": [
+      "Skiplist",
+      "add",
+      "add",
+      "add",
+      "add",
+      "erase",
+      "search",
+      "search"
+     ],
+     "args": [
+      [],
+      [
+       3
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       3
+      ],
+      [
+       2
+      ],
+      [
+       2
+      ],
+      [
+       3
+      ]
+     ],
+     "out": [
+      null,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      true
+     ]
+    }
+   ],
+   "hint": "`add` 里先像 `search` 那样看一眼：一楼停下的格子后面那个 `candidate` 就是 `num`，说明已经有了，马上交出 `False`。",
+   "code": "import random\n\nclass SkipNode:\n    def __init__(self, val, height):\n        self.val = val\n        self.next = [None] * height\n\nclass Skiplist:\n\n    def __init__(self):\n        self.max_height = 16\n        self.head = SkipNode(-1, self.max_height)\n        self.height = 1\n\n    def find_before(self, num):\n        # on every floor, the last node whose value is smaller than num\n        before = [self.head] * self.max_height\n        node = self.head\n        for floor in range(self.height - 1, -1, -1):\n            while node.next[floor] is not None and node.next[floor].val < num:\n                node = node.next[floor]\n            before[floor] = node\n        return before\n\n    def search(self, target: int) -> bool:\n        before = self.find_before(target)\n        candidate = before[0].next[0]\n        return candidate is not None and candidate.val == target\n\n    def add(self, num: int) -> bool:\n        before = self.find_before(num)\n        candidate = before[0].next[0]\n        if candidate is not None and candidate.val == num:\n            return False\n        # flip a coin to decide how many floors the new node gets\n        height = 1\n        while height < self.max_height and random.random() < 0.5:\n            height += 1\n        self.height = max(self.height, height)\n        new_node = SkipNode(num, height)\n        for floor in range(height):\n            new_node.next[floor] = before[floor].next[floor]\n            before[floor].next[floor] = new_node\n        return True\n\n    def erase(self, num: int) -> bool:\n        before = self.find_before(num)\n        target = before[0].next[0]\n        if target is None or target.val != num:\n            return False\n        for floor in range(len(target.next)):\n            before[floor].next[floor] = target.next[floor]\n        return True",
+   "bridge": "`find_before`、`search`、`erase`、抛硬币和插进链子的几句都没改。只在 `add` 里新加一次检查，和 `search` 一模一样：`candidate = before[0].next[0]`，它就是 `num` 的话 `return False`；插好以后 `return True`，所以 `-> None` 改成 `-> bool`。",
+   "idea": "还是原题的小帮手 `find_before`：在每一层找到最后一个比 `num` 小的格子，一楼它后面的那个格子就是第一个不比 `num` 小的数。加入以前先看一眼它：它正好是 `num`，说明已经放过了，不再放。例子里第二次 add(1) 时 1 已经在了，交出 `False`；erase(1) 删掉唯一的 1 以后，search(1) 就是 `False`，所以交出 [None, True, True, False, True, True, False]。",
+   "ex": [
+    "和原题一样：拿出 `random` 工具，用来抛硬币。",
+    "",
+    "和原题一样：`SkipNode` 是一个格子（节点）的设计图。",
+    "和原题一样：造格子时告诉它数字 `val` 和有几层高 `height`。",
+    "和原题一样：把数字装进格子。",
+    "和原题一样：`self.next` 记着每一层后面是谁，先都是 `None`。",
+    "",
+    "和原题一样：`Skiplist` 是跳表的设计图，照着写就行。",
+    "",
+    "和原题一样：造新跳表时做准备。",
+    "和原题一样：楼最多 16 层。",
+    "和原题一样：门卫 `head` 有 16 层高，装着 -1，比所有数字都小。",
+    "和原题一样：现在只用到一楼。",
+    "",
+    "和原题一样：小帮手 `find_before`，`num` 是要找的数字。",
+    "和原题一样：说明：在每一层，找到最后一个比 `num` 小的格子。",
+    "和原题一样：`before` 先放满门卫。",
+    "和原题一样：手指 `node` 先指着门卫。",
+    "和原题一样：从最高层一层一层往下走。",
+    "和原题一样：这一层后面还有格子，而且它比 `num` 小……",
+    "和原题一样：……手指就往右跳一格。",
+    "和原题一样：走到头了，记下这一层停在哪，再下楼接着走。",
+    "和原题一样：交出每一层停下的格子。",
+    "",
+    "和原题一样：`search`：查 `target` 在不在。",
+    "和原题一样：请小帮手找出每一层最后一个比 `target` 小的格子。",
+    "和原题一样：一楼它后面那个格子，就是候选人 `candidate`。",
+    "和原题一样：候选人存在，而且正好是 `target`，就交出 `True`。例子里 erase(1) 以前，search(1) 交出 `True`。",
+    "",
+    "改了：`add` 这次要交出放没放进去，说明书改成 `-> bool`（交出 `True` 或 `False`），原来什么都不交出。",
+    "和原题一样：先找到每一层上新数字该插在哪个格子后面。",
+    "新加的：和 `search` 一样，一楼停下的格子后面那个，就是候选人 `candidate`。",
+    "新加的：候选人存在，而且正好是 `num`……例子里第二次 add(1) 时，候选人就是 1。",
+    "新加的：……说明已经有了，不能再放，马上交出 `False`。",
+    "和原题一样：说明：抛硬币决定新格子有几层高。",
+    "和原题一样：新格子至少 1 层高。",
+    "和原题一样：抛出正面（小于 0.5），而且还不到 16 层……",
+    "和原题一样：……就再高一层。",
+    "和原题一样：楼层用到更高了，就记下来。",
+    "和原题一样：造出新格子 `new_node`。",
+    "和原题一样：新格子有几层，就在几层上插进链子。",
+    "和原题一样：新格子先接上前面格子原来的后面……",
+    "和原题一样：……前面的格子再接上新格子。",
+    "新加的：插好了，交出 `True`。例子里第一次 add(1)、add(2) 都交出 `True`。",
+    "",
+    "和原题一样：`erase`：删掉一个 `num`。",
+    "和原题一样：先找到每一层上最后一个比 `num` 小的格子。",
+    "和原题一样：一楼它后面那个格子，就是可能要删的 `target`。",
+    "和原题一样：后面没有格子，或者数字不是 `num`……",
+    "和原题一样：……说明没有这个数，交出 `False`。",
+    "和原题一样：`target` 有几层，就在几层上拆掉它。",
+    "和原题一样：前面的格子直接接上它后面的格子。",
+    "和原题一样：删好了，交出 `True`。例子里 erase(1) 交出 `True`，1 就一个都没有了。"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,236 @@
+{
+ "id": "ext-range-module",
+ "var": {
+  "q": "如果要问从某个数开始往右数，第一个没被记着的数是几呢？",
+  "was": "`queryRange` 问 [left, right) 是不是整段都被记着",
+  "now": "把 `queryRange` 换成 `firstMissing`：给一个数 `left`，交出从它开始往右数，第一个没被记着的整数",
+  "title": "第一个没记着的数",
+  "ask": "做一个和原题一样的记数字范围的盒子 `RangeModule`：`addRange` 记下 [left, right) 这一段，`removeRange` 删掉这一段。原题问「整段记着没有」的本领换成 `firstMissing`：给一个整数 `left`，交出从 `left` 开始往右数（包括它自己），第一个没被记着的整数。",
+  "fn": "RangeModule",
+  "tests": [
+   {
+    "ops": [
+     "RangeModule",
+     "addRange",
+     "removeRange",
+     "firstMissing",
+     "firstMissing",
+     "firstMissing"
+    ],
+    "args": [
+     [],
+     [
+      10,
+      20
+     ],
+     [
+      14,
+      16
+     ],
+     [
+      12
+     ],
+     [
+      16
+     ],
+     [
+      5
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     14,
+     20,
+     5
+    ]
+   },
+   {
+    "ops": [
+     "RangeModule",
+     "addRange",
+     "addRange",
+     "firstMissing",
+     "firstMissing"
+    ],
+    "args": [
+     [],
+     [
+      1,
+      3
+     ],
+     [
+      3,
+      5
+     ],
+     [
+      1
+     ],
+     [
+      5
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     5,
+     5
+    ]
+   },
+   {
+    "ops": [
+     "RangeModule",
+     "addRange",
+     "firstMissing",
+     "firstMissing",
+     "firstMissing"
+    ],
+    "args": [
+     [],
+     [
+      2,
+      4
+     ],
+     [
+      3
+     ],
+     [
+      4
+     ],
+     [
+      1
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     4,
+     4,
+     1
+    ]
+   },
+   {
+    "ops": [
+     "RangeModule",
+     "addRange",
+     "removeRange",
+     "firstMissing"
+    ],
+    "args": [
+     [],
+     [
+      1,
+      10
+     ],
+     [
+      1,
+      10
+     ],
+     [
+      3
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     3
+    ]
+   },
+   {
+    "ops": [
+     "RangeModule",
+     "addRange",
+     "addRange",
+     "firstMissing",
+     "addRange",
+     "firstMissing"
+    ],
+    "args": [
+     [],
+     [
+      5,
+      8
+     ],
+     [
+      10,
+      12
+     ],
+     [
+      7
+     ],
+     [
+      8,
+      10
+     ],
+     [
+      7
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     8,
+     null,
+     12
+    ]
+   }
+  ],
+  "hint": "还是找「起点不超过 `left` 的最后一段」：它盖住了 `left`，答案就是它的终点 `self.ends[i]`；没盖住，`left` 自己就没被记着。",
+  "code": "import bisect\n\n\nclass RangeModule:\n\n    def __init__(self):\n        # tracked pieces [starts[i], ends[i]), sorted, never overlapping or touching\n        self.starts = []\n        self.ends = []\n\n    def addRange(self, left: int, right: int) -> None:\n        # pieces i ... j-1 overlap or touch [left, right)\n        i = bisect.bisect_left(self.ends, left)\n        j = bisect.bisect_right(self.starts, right)\n        if i < j:\n            left = min(left, self.starts[i])\n            right = max(right, self.ends[j - 1])\n        # swap those pieces for one big piece\n        self.starts[i:j] = [left]\n        self.ends[i:j] = [right]\n\n    def firstMissing(self, left: int) -> int:\n        # the last piece that starts at or before left\n        i = bisect.bisect_right(self.starts, left) - 1\n        if i < 0 or self.ends[i] <= left:\n            return left\n        return self.ends[i]\n\n    def removeRange(self, left: int, right: int) -> None:\n        # pieces i ... j-1 overlap [left, right)\n        i = bisect.bisect_right(self.ends, left)\n        j = bisect.bisect_left(self.starts, right)\n        if i >= j:\n            return\n        new_starts = []\n        new_ends = []\n        # the first piece may stick out on the left: keep that part\n        if self.starts[i] < left:\n            new_starts.append(self.starts[i])\n            new_ends.append(left)\n        # the last piece may stick out on the right: keep that part\n        if self.ends[j - 1] > right:\n            new_starts.append(right)\n            new_ends.append(self.ends[j - 1])\n        self.starts[i:j] = new_starts\n        self.ends[i:j] = new_ends",
+  "bridge": "`addRange` 和 `removeRange` 一行没改。原题的 `queryRange` 换成 `firstMissing`：找段的 `i = bisect.bisect_right(self.starts, left) - 1` 照旧；`if i < 0` 后面加上 `or self.ends[i] <= left`（这段没盖住 left），就交出 `left`；否则交出这段的终点 `self.ends[i]`。",
+  "idea": "还是原题的「段排好，用猜中间找位置」。如果 `left` 在某一段里，从它往右一直被记着，直到这段的终点；段和段不挨着，所以终点那个数一定没被记着，它就是答案。如果 `left` 不在任何一段里，答案就是 `left` 自己。例子里留下 [10, 14) 和 [16, 20)：问 12 交出 14，问 16 交出 20，问 5 交出 5，所以交出 [None, None, None, 14, 20, 5]。",
+  "talk": "可以这样说：区间保持有序、不重叠也不相邻，查询时二分找到起点不超过 left 的最后一段；它盖住 left 就返回它的右端点（相邻的段早已合并，右端点一定空着），否则返回 left 本身。查询 O(log n)；加入和删除因为切片要挪动，最坏 O(n)；空间 O(n)。",
+  "ex": [
+   "和原题一样：拿出工具箱 `bisect`，能在排好的一排数里很快找到位置。",
+   "",
+   "",
+   "和原题一样：`RangeModule` 是题目要做的盒子。",
+   "",
+   "和原题一样：`__init__` 是盒子刚造好时的准备工作。",
+   "和原题一样：说明：记着的段排好，不重叠也不挨着。",
+   "和原题一样：`self.starts` 放每一段的起点。",
+   "和原题一样：`self.ends` 放每一段的终点。",
+   "",
+   "和原题一样：本领 `addRange`：记下 [left, right)。",
+   "和原题一样：说明：找出和新段重叠或挨着的段。",
+   "和原题一样：第一段可能碰到新段的是第 `i` 段。",
+   "和原题一样：从第 `j` 段起都碰不到。",
+   "和原题一样：如果真有碰到的段……",
+   "和原题一样：……起点往左扩……",
+   "和原题一样：……终点往右扩。",
+   "和原题一样：说明：换成一整段。",
+   "和原题一样：用切片换成一个起点。例子里加入后 starts=[10]。",
+   "和原题一样：终点也换好。例子里 ends=[20]。",
+   "",
+   "改了：原题这里问「整段都记着吗」；现在换成本领 `firstMissing`：给一个数 `left`，交出从它往右第一个没记着的整数（`-> int` 是交出一个数）。",
+   "和原题一样：说明：找起点不超过 left 的最后一段。",
+   "和原题一样：这一段的位置是 `i`。例子里问 12 时 i=0，那段是 [10, 14)；问 5 时 i=-1。",
+   "改了：没有这样的段（`i < 0`），或者这段的终点不超过 `left`（`<=` 是小于或等于），说明这段盖不到 left……例子里问 5 时 i=-1。",
+   "改了：……`left` 自己就没被记着，交出它。例子里问 5 交出 5。",
+   "改了：否则 `left` 在这段里，一直记着到终点前一个；段和段不挨着，终点 `self.ends[i]` 一定没记着，交出它。例子里问 12 交出 14，问 16 交出 20。",
+   "",
+   "和原题一样：本领 `removeRange`：删掉 [left, right)。",
+   "和原题一样：说明：找出和要删的部分重叠的段。",
+   "和原题一样：第 `i` 段是第一段可能重叠的。",
+   "和原题一样：从第 `j` 段起不受影响。",
+   "和原题一样：中间一段都没有……",
+   "和原题一样：……直接结束。",
+   "和原题一样：`new_starts` 放留下的边角段的起点。",
+   "和原题一样：`new_ends` 放它们的终点。",
+   "和原题一样：说明：左边伸出去的那截留下。",
+   "和原题一样：第一段从左边伸出去……",
+   "和原题一样：……留下它的起点……",
+   "和原题一样：……终点是 left。例子里删 [14, 16) 时留下 [10, 14)。",
+   "和原题一样：说明：右边伸出去的那截也留下。",
+   "和原题一样：最后一段从右边伸出去……",
+   "和原题一样：……起点是 right……",
+   "和原题一样：……终点是它原来的终点。例子里还留下 [16, 20)。",
+   "和原题一样：用留下的边角段换掉原来的段。",
+   "和原题一样：终点也换好。例子里 starts=[10, 16]，ends=[14, 20]。"
+  ]
+ }
+}

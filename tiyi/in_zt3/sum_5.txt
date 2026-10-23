@@ -1,0 +1,555 @@
+=== ID: zt-design-authentication-manager
+大厂真题 · Design Authentication Manager（设计一个验证系统）
+题意：做一个验证码管理器：每个验证码能活 timeToLive 秒，没过期时可以续期，还要能数出某个时刻有几个没过期。
+整体思路：用一本会记住先后顺序的字典（`OrderedDict`）记每个验证码在哪个时刻过期。时间只会越来越大，所以刚生成或刚续命的验证码过期得最晚，把它放到最后面，字典就一直按过期时刻从早到晚排好。续命或数数之前，先从最前面把已经过期的（过期时刻不晚于现在）一个个删掉，剩下的就都没过期。例子：时刻 15 时，aaa（7 过期）和 bbb（15 过期）都被删掉，交出 0。
+复杂度（页面上标的）：时间 每次操作平均 O(1)（每个验证码最多被删一次）· 空间 O(n)（n 是验证码个数）
+这题的关键：用记得先后顺序的字典记每个验证码几点过期，刚生成、刚续命的放最后，过期的总在最前面，从前面删
+  ★ 第 17 行：续命后它过期得最晚，挪到最后面，字典就一直按过期时刻从早到晚排好
+  ★ 第 26 行：最前面这个过期得最早，它都还没过期，后面的更不会过期，可以停了
+  ★ 第 28 行：从最前面删掉已经过期的验证码（过期时刻不晚于现在）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | from collections import OrderedDict    ← 从 `collections` 工具箱拿出 `OrderedDict`：会记住先后顺序的字典（里面用双向链表把名字串起来），能很快把一个挪到最后，或拿走最前面的。
+  4 | class AuthenticationManager:    ← `class` 是一张设计图，照着它能造出验证码管理器。LeetCode 规定要叫 `AuthenticationManager`，照着写就行。
+  6 |     def __init__(self, timeToLive: int):    ← `__init__` 是造一个新管理器时自动做的事：`timeToLive` 是每个验证码能活几秒。`self` 是这个管理器自己。
+  7 |         self.time_to_live = timeToLive    ← 把能活几秒记在 `self.time_to_live` 里，后面的方法都要用。例子里是 5 秒。
+  8 |         self.expire_at = OrderedDict()    ← `self.expire_at` 是一本按先后顺序排的空字典：验证码名字 → 它在哪个时刻过期。
+ 10 |     def generate(self, tokenId: str, currentTime: int) -> None:    ← `generate`：在时刻 `currentTime` 生成名叫 `tokenId` 的新验证码，什么都不用交出（`None` 是「没有」）。
+ 11 |         self.expire_at[tokenId] = currentTime + self.time_to_live    ← 过期时刻是现在加上能活的秒数。新名字放在字典最后面，它的过期时刻也正好最晚。例子：时刻 2 生成 aaa，7 过期。
+ 13 |     def renew(self, tokenId: str, currentTime: int) -> None:    ← `renew`：在时刻 `currentTime` 给 `tokenId` 续命，前提是它存在而且还没过期。
+ 14 |         self.remove_expired(currentTime)    ← 先请小帮手 `remove_expired` 把已经过期的都删掉，删掉的就不能续命了。
+ 15 |         if tokenId in self.expire_at:    ← 如果这个名字还在字典里（`in` 是问「在不在里面」），说明它存在而且没过期……
+ 16 |             self.expire_at[tokenId] = currentTime + self.time_to_live    ← ……把它的过期时刻改成现在再加 `time_to_live` 秒。例子：时刻 10 给 bbb 续命，改成 15 过期。
+ 17 |             self.expire_at.move_to_end(tokenId)    ← `move_to_end` 把它挪到字典最后面：它现在过期得最晚，这样字典还是按过期时刻从早到晚排着。
+ 19 |     def countUnexpiredTokens(self, currentTime: int) -> int:    ← `countUnexpiredTokens`：交出时刻 `currentTime` 还没过期的验证码有几个。
+ 20 |         self.remove_expired(currentTime)    ← 先请小帮手把过期的都删掉。
+ 21 |         return len(self.expire_at)    ← 剩下的都没过期，`len` 数一数有几个。例子：时刻 6 只有 aaa，交出 1；时刻 15 全删光了，交出 0。
+ 23 |     def remove_expired(self, currentTime: int) -> None:    ← 自己加的小帮手 `remove_expired`：把到 `currentTime` 为止已经过期的验证码都删掉。
+ 24 |         while self.expire_at:    ← 只要字典里还有验证码（空字典算「没有」），就一直检查。
+ 25 |             oldest = next(iter(self.expire_at))    ← `iter` 让字典能一个一个往外拿名字，`next` 拿出第一个：排在最前面、最早过期的那个，叫它 `oldest`。
+ 26 |             if self.expire_at[oldest] > currentTime:    ← 如果它的过期时刻比现在晚（`>` 是大于），它没过期，后面的过期得更晚，也都没过期……
+ 27 |                 break    ← ……`break` 跳出循环，不用再看了。
+ 28 |             self.expire_at.popitem(last=False)    ← 否则它过期了（过期时刻正好等于现在也算），`popitem(last=False)` 删掉最前面这个。例子：时刻 8 时 aaa 已在 7 过期，被删掉，续命不成。
+
+=== ID: zt-insertion-sort-list
+大厂真题 · Insertion Sort List（对链表进行插入排序）
+题意：给一条链表（一串用箭头连起来的小盒子），用插入排序把它从小到大排好，交出排好后的头。
+整体思路：像整理手里的扑克牌：左边是排好的牌，每次拿起下一张，插到左边合适的位置。链表这样做：在最前面放一节假车头 `dummy`，`last_sorted` 指着排好那段的最后一节。下一节如果不比它小，本来就站对了，排好那段直接变长；否则从假车头往后找，找到第一个比它大的车厢，把它摘下来插到那节前面。例子 [4,2,1,3]：依次变成 [2,4]、[1,2,4]、[1,2,3,4]，答案 [1,2,3,4]。
+复杂度（页面上标的）：时间 O(n²) · 空间 O(1)
+这题的关键：像理扑克牌：前面是排好的一段；下一节不比队尾小就直接接上，否则从假车头往后找位置，摘下来插进去
+  ★ 第 9 行：比排好那段的最后一节大（或一样），本来就站对了，排好的一段直接变长
+  ★ 第 13 行：从假车头往后找，停在第一个比它大的车厢前面，那里就是它该插的地方
+  ★ 第 16 行：摘下来后先让它接上后面的车厢，再让前面那节指向它（下一行），链子不会断
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def insertionSortList(self, head: Optional[ListNode]) -> Optional[ListNode]:    ← 定义方法：`head` 是火车头（链表的第一节车厢），交出排好以后的火车头。`Optional[ListNode]` 是说「一节车厢，或者什么都没有」，类型标注只是说明书。
+  3 |         if head is None:    ← 如果一节车厢都没有（`is None` 是问「是不是空的」）……
+  4 |             return None    ← ……就没什么可排的，交出 `None`（空）。
+  5 |         dummy = ListNode(0, head)    ← 造一节假车头 `dummy` 挂在火车头前面（`ListNode(0, head)`：值是 0，后面挂着 `head`）。有它在，新车厢要插到最前面时也不用特别处理。
+  6 |         last_sorted = head    ← `last_sorted` 指着「已经排好的那一段」的最后一节。一开始只有第一节，一节车厢当然是排好的。
+  7 |         current = head.next    ← `current` 是下一节要处理的车厢，从第二节开始。
+  8 |         while current:    ← `while` 是「只要…就一直做」：只要还有车厢没处理（`current` 不是 `None`），就继续。
+  9 |             if last_sorted.val <= current.val:    ← 如果排好那段的最后一节不比它大（`<=` 是「小于或等于」）……
+ 10 |                 last_sorted = current    ← ……它本来就站对了位置，排好的那一段直接延长到它。
+ 11 |             else:    ← `else` 是「否则」：它比前面的小，要往前插。
+ 12 |                 spot = dummy    ← `spot` 从假车头出发，去找插入的位置：新车厢要插在 `spot` 的后面。
+ 13 |                 while spot.next.val <= current.val:    ← 只要 `spot` 后面那节不比新车厢大……
+ 14 |                     spot = spot.next    ← ……`spot` 就往后走一节。停下时，`spot` 后面那节就是第一个比新车厢大的。例子 [2,4] 里插 1：`spot` 停在假车头。
+ 15 |                 last_sorted.next = current.next    ← 先把新车厢从原来的地方摘下来：排好那段的最后一节，直接挂到新车厢后面那节上。
+ 16 |                 current.next = spot.next    ← 新车厢的挂钩挂到 `spot` 后面那节上……
+ 17 |                 spot.next = current    ← ……再让 `spot` 挂上新车厢，插好了。例子：1 插到最前面，变成 [1,2,4]。
+ 18 |             current = last_sorted.next    ← 下一节要处理的车厢，就是排好那段最后一节后面的那节。
+ 19 |         return dummy.next    ← 交出假车头后面那节，它就是排好以后的火车头。例子 [4,2,1,3] 交出 [1,2,3,4]。
+
+=== ID: zt-recover-binary-search-tree
+大厂真题 · Recover Binary Search Tree（恢复二叉搜索树）
+题意：一棵二叉搜索树里，恰好有两个节点的数被互相换错了。不改树的样子，把这两个数换回来。
+整体思路：二叉搜索树有个好性质：按「左边、自己、右边」的顺序（叫中序）读数字，正好从小到大。两个数被换了，读出来就会有「前一个比后一个大」的地方：第一处出错的前一个数，和最后一处出错的后一个数，就是被换的那两个。所以一边按中序读，一边把它们找出来，最后把数字换回来。例子 1：读出来是 3、2、1，出错处是 3>2 和 2>1，换掉 3 和 1，就变回 1、2、3。
+复杂度（页面上标的）：时间 O(n) · 空间 O(h)（h 是树的高度，盘子上最多放 h 个节点）
+这题的关键：中序读二叉搜索树本该从小到大；第一处出错的前一个数、最后一处出错的后一个数，就是被换的两个
+  ★ 第 13 行：中序读出来本该越来越大，前一个比现在这个大，就是出错的地方
+  ★ 第 15 行：第一次出错时，前一个是被换到前面的大数，只在第一次记下
+  ★ 第 16 行：每次出错都更新，留下最后一处出错的后一个数；两个数挨着时只错一处，也对
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def recoverTree(self, root: TreeNode | None) -> None:    ← 定义方法：`root` 是树最上面的节点（树根），`TreeNode | None` 是说它可能是一个节点，也可能是空的。`-> None` 表示什么都不交出，直接把树改好。
+  3 |         first = None    ← `first` 记第一个放错的节点，`None` 是「还没找到」。
+  4 |         second = None    ← `second` 记第二个放错的节点，也先是「还没找到」。
+  5 |         previous = None    ← `previous` 记按顺序读到的上一个节点，用来和现在这个比大小。
+  6 |         stack = []    ← `stack` 是一摞盘子（栈），后放上去的先拿下来。用它记住走过、但还没读的节点。
+  7 |         node = root    ← `node` 是一根手指，先指着树根。
+  8 |         while stack or node is not None:    ← 只要盘子上还有节点，或者（`or`）手指还指着节点（`is not None` 是「不是空的」），就继续读。
+  9 |             while node is not None:    ← 中序要先读左边：只要手指还指着节点……
+ 10 |                 stack.append(node)    ← ……就把它放到盘子上，等左边读完再回来读它……
+ 11 |                 node = node.left    ← ……手指往左孩子走。一直走到最左边，那里是这一片里最小的数。
+ 12 |             node = stack.pop()    ← 左边走到头了，`pop()` 从盘子最上面拿下一个节点，现在轮到读它。
+ 13 |             if previous is not None and previous.val > node.val:    ← 如果有上一个节点，而且（`and`）上一个的数比现在这个大，顺序就错了。例子 2 读到 1、3、2：3 比 2 大，出错。
+ 14 |                 if first is None:    ← 如果这是第一次出错（`first` 还没找到）……
+ 15 |                     first = previous    ← ……被换到前面的大数就是上一个节点，记进 `first`。例子 1 读到 3、2 时出错，`first` 是 3。
+ 16 |                 second = node    ← 现在这个节点记进 `second`；后面再出错就用新的盖掉，因为被换到后面的小数在最后一次出错的地方。例子 1 最后是 1。
+ 17 |             previous = node    ← 读完了，现在这个节点变成「上一个」。
+ 18 |             node = node.right    ← 左边和自己都读完了，手指往右孩子走，接着读右边。
+ 19 |         first.val, second.val = second.val, first.val    ← 两个放错的节点都找到了，交换它们的数字。`a, b = b, a` 是 Python 一行交换两样东西的写法。例子 1 换 3 和 1，树变成 [3,1,null,null,2]。
+
+=== ID: zt-construct-quad-tree
+大厂真题 · Construct Quad Tree（建立四叉树）
+题意：把一张 n×n 的 0/1 方格做成四叉树：一块里的数全一样就不再切，不一样就切成四小块接着分。
+整体思路：从小块往大块拼：只有一格的方块，数字肯定一样，是一片叶子。大方块切成左上、右上、左下、右下四小块，先把四小块各自建好；如果四块都是叶子、数字也一样，说明整块全一样，就合成一片叶子；不然这一块就是分叉的节点，下面挂着这四块。这样每个格子只看一次。例子 1：[[0,1],[1,0]] 四格不一样，根节点分叉，下面挂着 0、1、1、0 四片叶子。
+复杂度（页面上标的）：时间 O(n²) · 空间 O(n²)
+这题的关键：从小块往大块拼：先把四小块各自建好，四块都是叶子且数字一样就合成一片叶子，不然做分叉节点挂上四块
+  ★ 第 12 行：四小块都是叶子，而且数字都一样，说明整块全一样，可以合成一片叶子
+  ★ 第 7 行：大方块切成四小块，先把每一小块各自建好（这行是左上那块），再来拼
+  ★ 第 14 行：四块不全一样，这一块就做成分叉的节点，把建好的四小块挂在下面
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def construct(self, grid: List[List[int]]) -> 'Node':    ← 定义方法：`grid` 是 n×n 的 0/1 方格，交出四叉树的根节点。四叉树的节点 `Node` 有数字 `val`、是不是叶子 `isLeaf` 和四个孩子。类型标注只是说明书。
+  3 |         def build(top, left, size):    ← 定义小帮手 `build`：把左上角在第 `top` 行、第 `left` 列，边长是 `size` 的那块方格建成四叉树，交出它的根。
+  4 |             if size == 1:    ← 如果这块只有 1 格……
+  5 |                 return Node(grid[top][left] == 1, True, None, None, None, None)    ← ……一格的数字肯定一样，做成一片叶子：`val` 是「这格是不是 1」（`==` 得到 `True`/`False`），`isLeaf` 是 `True`，四个孩子都是 `None`（没有）。
+  6 |             half = size // 2    ← `half` 是边长的一半，`//` 是除完只留整数：8 // 2 = 4。
+  7 |             top_left = build(top, left, half)    ← 先把左上那一小块建好。`build` 在自己里面叫自己，这叫递归：用同样的办法去做更小的一块。
+  8 |             top_right = build(top, left + half, half)    ← 右上那一小块：行不变，列往右挪 `half` 格。
+  9 |             bottom_left = build(top + half, left, half)    ← 左下那一小块：行往下挪 `half` 格，列不变。
+ 10 |             bottom_right = build(top + half, left + half, half)    ← 右下那一小块：行和列都挪 `half` 格。
+ 11 |             four = [top_left, top_right, bottom_left, bottom_right]    ← 把建好的四小块放进列表 `four`，等会儿一起检查。
+ 12 |             if all(part.isLeaf and part.val == top_left.val for part in four):    ← `all(...)` 问「是不是每一个都满足」：四块 `part` 都是叶子，而且数字都和左上那块一样，就说明整块方格全一样……
+ 13 |                 return Node(top_left.val, True, None, None, None, None)    ← ……那就不用分叉，合成一片叶子，数字就是左上那块的数字。例子 2 的左上 4×4 全是 1，就合成了一片叶子。
+ 14 |             return Node(True, False, top_left, top_right, bottom_left, bottom_right)    ← 不然这块不全一样，做成分叉节点：`isLeaf` 是 `False`，`val` 随便给（这里给 `True`），下面依次挂着四小块。例子 1 的根就是这样。
+ 16 |         return build(0, 0, len(grid))    ← 从整张方格开始建：左上角是第 0 行第 0 列，边长是 `len(grid)`，交出根节点。例子 1 交出 [[0,1],[1,0],[1,1],[1,1],[1,0]] 这棵树。
+
+=== ID: zt-construct-binary-search-tree-from-preorder-traversal
+大厂真题 · Construct Binary Search Tree from Preorder Traversal（前序遍历构造二叉搜索树）
+题意：给一串按「先自己、再左边、再右边」顺序抄下的数，把这棵二叉搜索树搭回来，交出树根。
+整体思路：先序是「先根、再整棵左子树、再整棵右子树」。所以第一个数是树根；紧跟在后面、比根小的那一串都属于左子树，再后面比根大的属于右子树。用一个小帮手按顺序取数搭树，并告诉它一个上限：搭左子树时上限是根，下一个数超过上限，就说明这边搭完了，回到上一层去搭右边。每个数只看一次。例子 1：8 是根，5、1、7 搭在左边，10、12 搭在右边，答 [8,5,10,1,7,null,12]。
+复杂度（页面上标的）：时间 O(n) · 空间 O(n)（树很歪的时候，小帮手最多叠 n 层）
+这题的关键：按顺序一个个取数搭树，带着上限：下一个数超过上限，就说明这边搭完了，回上一层搭右边
+  ★ 第 6 行：数用完了，或者下一个数比上限大，它不属于这一边，这边就是空的
+  ★ 第 10 行：左子树的数都比根小，所以搭左边时上限换成根的值
+  ★ 第 11 行：左边搭完，剩下比根大的数搭右边，上限还是原来那个
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def bstFromPreorder(self, preorder: List[int]) -> Optional[TreeNode]:    ← 定义方法：`preorder` 是一棵二叉搜索树按「先根、再左边、再右边」写下的数，交出搭好的树根。`Optional[TreeNode]` 是说「一个节点，或者空」，类型标注只是说明书。
+  3 |         position = 0    ← `position` 指着下一个要用的数，从第一个（位置 0）开始，每用掉一个就往后挪一格。
+  4 |         def build(upper):    ← 小帮手 `build(upper)`：用接下来的数搭一棵小树，里面的数都要比上限 `upper` 小，交出这棵小树的根。
+  5 |             nonlocal position    ← `nonlocal` 是说这里的 `position` 就是外面那个，在小帮手里改它，外面也跟着变。
+  6 |             if position == len(preorder) or preorder[position] > upper:    ← 如果数用完了，或者（`or`）下一个数比上限还大，说明它不属于这棵小树……
+  7 |                 return None    ← ……这里就是空的，交出 `None`（什么都没有），把这个数留给上面去用。
+  8 |             node = TreeNode(preorder[position])    ← 先序是先写根，所以下一个数就是这棵小树的根。`TreeNode(...)` 做出一个新节点。
+  9 |             position += 1    ← 这个数用掉了，往后挪一格（`+=` 是在原来的数上加）。
+ 10 |             node.left = build(node.val)    ← 接下来先搭左子树：左边的数都比根小，所以上限换成根的值 `node.val`。例子 1：8 的左边用掉 5、1、7，遇到 10 比 8 大就停下。
+ 11 |             node.right = build(upper)    ← 再搭右子树：右边的数比根大，但还是要比原来的上限 `upper` 小。例子 1：8 的右边用上 10 和 12。
+ 12 |             return node    ← 这棵小树搭好了，交出它的根。
+ 13 |         return build(float("inf"))    ← 整棵树没有上限，用 `float("inf")`（无穷大，比什么数都大）当上限，从第一个数开始搭。例子 1 交出 [8,5,10,1,7,null,12]。
+
+=== ID: zt-maximum-product-of-splitted-binary-tree
+大厂真题 · Maximum Product of Splitted Binary Tree（分裂二叉树的最大乘积）
+题意：剪断二叉树的一条边分成两棵树，让两边的数字和相乘最大，交出这个乘积除以 10^9+7 的余数。
+整体思路：剪断一条边，掉下来的正好是「以某个节点为顶的一小棵树」，剩下的和就是总和减去它。所以先算出每棵小树的和：把节点一层一层排好，再倒着算，孩子先算好，爸爸就是自己加上左右两边。最后试遍每个节点，乘积是「小树的和 ×（总和 - 小树的和）」，留下最大的，最后再取余。例子 1：总和 21，剪下节点 2 那棵（和是 11），11 × 10 = 110 最大。
+复杂度（页面上标的）：时间 O(n) · 空间 O(n)
+这题的关键：剪断一条边，掉下来的就是一棵小树；先算出每棵小树的和，再试每个节点：小树和 ×（总和 - 小树和），留最大
+  ★ 第 10 行：把一层层排好的顺序倒过来算，孩子一定比爸爸先算好
+  ★ 第 13 行：这棵小树的和 = 自己的数 + 左边小树的和 + 右边小树的和
+  ★ 第 18 行：剪下这棵小树，两部分的和是 part 和 total - part，乘起来留最大的
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def maxProduct(self, root: TreeNode | None) -> int:    ← 定义方法：`root` 是树根（`TreeNode | None` 是说可能是节点，也可能是空的），交出剪一刀以后两边的和相乘最大是多少。类型标注只是说明书。
+  3 |         visit_order = [root]    ← `visit_order` 是一条队伍，要把所有节点一层一层排好，先排进树根。
+  4 |         for node in visit_order:    ← 从头到尾看队伍里的每个节点。`for` 会一直走到队伍最后，路上新排进来的也会被看到。
+  5 |             if node.left:    ← 如果它有左孩子……
+  6 |                 visit_order.append(node.left)    ← ……把左孩子排到队伍最后（`append` 是加到最后面）。
+  7 |             if node.right:    ← 如果它有右孩子……
+  8 |                 visit_order.append(node.right)    ← ……也排到最后。这样排好以后，爸爸总在孩子前面。
+  9 |         subtree_sum = {None: 0}    ← 字典 `subtree_sum` 记「以每个节点为顶的那一小棵树」所有数的和。先记上 `None: 0`：没有孩子的地方和是 0，后面直接查就行。
+ 10 |         for node in reversed(visit_order):    ← `reversed` 把队伍倒过来，从最后往前看。这样孩子总比爸爸先算好。
+ 11 |             left_sum = subtree_sum[node.left]    ← 查出左边那棵小树的和，没有左孩子就查到 0。
+ 12 |             right_sum = subtree_sum[node.right]    ← 查出右边那棵小树的和。
+ 13 |             subtree_sum[node] = node.val + left_sum + right_sum    ← 自己的数加上左右两边的和，就是以它为顶的小树的和。例子 1：节点 2 那棵是 2 + 4 + 5 = 11。
+ 14 |         total = subtree_sum[root]    ← 树根那棵就是整棵树，`total` 是所有数的和。例子 1 是 21。
+ 15 |         best = 0    ← `best` 记目前最大的乘积，先是 0。
+ 16 |         for node in visit_order:    ← 一个一个试：剪断每个节点头上的那条边（树根头上没有边，乘出来是 0，不碍事）。
+ 17 |             part = subtree_sum[node]    ← 剪下来的那一块就是以它为顶的小树，和是 `part`。
+ 18 |             best = max(best, part * (total - part))    ← 剩下那一块的和是 `total - part`，两块乘起来，`max` 留下大的。例子 1 剪节点 2 头上的边：11 × 10 = 110。
+ 19 |         return best % (10**9 + 7)    ← 先找最大，最后再取余：`%` 是除完剩下的余数，`10**9` 是 10 的 9 次方。例子 1 交出 110，例子 2 交出 90。
+
+=== ID: zt-delete-nodes-and-return-forest
+大厂真题 · Delete Nodes And Return Forest（删点成林）
+题意：把二叉树里数在 to_delete 里的节点删掉，树会断成几棵小树，交出每棵小树的树根。
+整体思路：从树根往下走，每个节点都带着一句话：「你上面还有爸爸吗？」一个节点自己不删、上面又没有爸爸（它是原来的树根，或者爸爸被删了），它就是一棵新小树的根，放进答案。孩子要被删时，就把它从自己身上剪掉；被删的节点还是要接着往下看，因为它的孩子会变成新树根。例子 1：删掉 3 和 5，剩下 [1,2,null,4]、[6]、[7] 三棵树。
+复杂度（页面上标的）：时间 O(n + m) · 空间 O(n + m)（n 是节点个数，m 是要删的数的个数）
+这题的关键：每个节点带着「上面还有没有爸爸」往下走：自己不删又没爸爸，就是一棵新树的根；要删的孩子从身上剪掉
+  ★ 第 11 行：自己不删、上面又没有爸爸（原来的树根，或爸爸被删了），它就是一棵新小树的根
+  ★ 第 13 行：孩子带着「爸爸被删了没」进栈：爸爸被删了，孩子上面就没有爸爸了
+  ★ 第 16 行：左孩子要被删，就把它从自己身上剪掉，留下的小树里不会有被删的节点
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def delNodes(self, root: Optional[TreeNode], to_delete: List[int]) -> List[TreeNode]:    ← 定义方法：`root` 是树根（`Optional` 是说也可能是空树），`to_delete` 是要删掉的数。交出删完以后剩下的每棵小树的树根，顺序随便。
+  3 |         delete_set = set(to_delete)    ← `set` 把要删的数装进一个袋子（集合），问「在不在里面」很快。
+  4 |         forest = []    ← `forest` 是森林，装着每棵小树的树根，先是空的。
+  5 |         stack = [(root, True)]    ← `stack` 是一摞盘子，每个盘子放两样：一个节点，和「它上面是不是没有爸爸了」。树根上面本来就没有爸爸，所以写 `True`。
+  6 |         while stack:    ← `while` 是「只要……就一直做」：只要盘子里还有东西就继续。
+  7 |             node, no_parent = stack.pop()    ← `pop()` 从最上面拿走一个盘子，拆成节点 `node` 和 `no_parent`（它上面没有爸爸了吗）。
+  8 |             if node is None:    ← 如果拿到的是空位置（这里本来没有孩子）……
+  9 |                 continue    ← ……`continue` 跳过，拿下一个。
+ 10 |             deleted = node.val in delete_set    ← `deleted` 记这个节点要不要删：它的数在袋子里就要删（`in` 是问「在不在里面」）。
+ 11 |             if no_parent and not deleted:    ← 如果它上面没有爸爸，而且它自己不删（`not` 是「不」）……
+ 12 |                 forest.append(node)    ← ……它就是一棵小树的树根，放进森林。例子 1：1 是原来的树根；3 被删以后，6 和 7 也成了树根。
+ 13 |             stack.append((node.left, deleted))    ← 把左孩子放上盘子。自己要是被删了（`deleted` 是 `True`），左孩子上面就没有爸爸了。
+ 14 |             stack.append((node.right, deleted))    ← 右孩子也一样，放上盘子。
+ 15 |             if node.left is not None and node.left.val in delete_set:    ← 如果左孩子存在，而且它要被删……
+ 16 |                 node.left = None    ← ……就把左手放空（`None`），把它从自己身上剪掉。它已经在盘子上了，等一下照样会检查，它的孩子不会丢。
+ 17 |             if node.right is not None and node.right.val in delete_set:    ← 右孩子也一样：存在而且要被删……
+ 18 |                 node.right = None    ← ……就把右手放空。例子 1：1 的右孩子 3、2 的右孩子 5 都被剪掉，1 那棵剩下 [1,2,null,4]。
+ 19 |         return forest    ← 交出森林。例子 1 交出 [1,2,null,4]、[6]、[7] 三棵树。
+
+=== ID: zt-maximum-level-sum-of-a-binary-tree
+大厂真题 · Maximum Level Sum of a Binary Tree（最大层内元素和）
+题意：树根算第 1 层，往下是第 2、3……层。找出数字加起来最大的那一层，交出层号。
+整体思路：一层一层往下看：用一个列表装着这一层的所有节点，把它们的数字加起来，和目前最大的比，严格更大才换成这一层，所以一样大时留下的是层号更小的。再把这一层所有节点的孩子收集起来，就是下一层，直到没有下一层为止。例子 1：第 1 层的和是 1，第 2 层是 7 + 0 = 7，第 3 层是 7 + (-8) = -1，答第 2 层。
+复杂度（页面上标的）：时间 O(n) · 空间 O(n)
+这题的关键：一层一层往下看，把这一层的数字加起来和最大的比；严格更大才换，一样大时留下层号小的
+  ★ 第 9 行：current 里正好是这一层的所有节点，加起来就是这一层的和
+  ★ 第 10 行：严格大于才换成这一层，一样大时留下的是前面层号更小的那层
+  ★ 第 19 行：这一层所有节点的孩子都收集好了，就是下一层，接着往下看
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def maxLevelSum(self, root: TreeNode | None) -> int:    ← 定义方法：`root` 是树根，交出数字加起来最大的那一层是第几层。`TreeNode | None` 是说「一个节点，或者什么都没有」，类型标注只是说明书。
+  3 |         best_level = 0    ← `best_level` 记目前和最大的是第几层，还没开始看，先写 0。
+  4 |         best_sum = float('-inf')    ← `best_sum` 记目前最大的和。`float('-inf')` 是「负无穷」，比任何数都小，这样第 1 层一定能把它比下去。
+  5 |         level = 0    ← `level` 是现在看到第几层，还没开始，先是 0。
+  6 |         current = [root]    ← `current` 装着这一层的所有节点。第 1 层只有树根（题目保证树至少有一个节点）。
+  7 |         while current:    ← `while` 是「只要……就一直做」：只要这一层还有节点，就继续。
+  8 |             level += 1    ← 层号加 1（`+=` 是在原来的基础上加）。第一次进来就是第 1 层。
+  9 |             level_sum = sum(node.val for node in current)    ← `sum(…)` 把这一层每个节点的数字 `node.val` 加起来。例子 1 第 2 层：7 + 0 = 7。
+ 10 |             if level_sum > best_sum:    ← 如果这一层的和比目前最大的还大……只用 `>`，一样大不换，这样一样大时留下的是更上面、层号更小的那层。
+ 11 |                 best_sum = level_sum    ← ……记下新的最大和……
+ 12 |                 best_level = level    ← ……和它的层号。
+ 13 |             next_level = []    ← `next_level` 准备装下一层的节点，先是空列表 `[]`。
+ 14 |             for node in current:    ← 把这一层的节点一个一个拿出来。
+ 15 |                 if node.left:    ← 如果它有左孩子（不是空的）……
+ 16 |                     next_level.append(node.left)    ← ……左孩子在下一层，放进 `next_level`（`append` 是加到最后）。
+ 17 |                 if node.right:    ← 如果它有右孩子……
+ 18 |                     next_level.append(node.right)    ← ……右孩子也在下一层，也放进去。
+ 19 |             current = next_level    ← 下一层收集好了，让它变成「这一层」，回到 `while` 接着看。
+ 20 |         return best_level    ← 所有层都看完了，交出和最大的层号。例子 1：三层的和是 1、7、-1，交出 2。
+
+=== ID: zt-sum-of-nodes-with-even-valued-grandparent
+大厂真题 · Sum of Nodes with Even-Valued Grandparent（祖父节点值为偶数的节点和）
+题意：把二叉树里所有「爷爷（爸爸的爸爸）的数是偶数」的节点上的数加起来。
+整体思路：用一摞盘子（栈）把树里每个节点都拿出来看一遍。把孩子放进去时，顺便告诉它「爸爸的值」和「爷爷的值」：孩子的爸爸就是自己，孩子的爷爷就是自己的爸爸。拿出一个节点时，如果它爷爷的值是偶数，就把它的值加进总和。树根没有爸爸和爷爷，就假装它们是 1（奇数），不会被算进去。例子 1：爷爷是 6 的有 2、7、1、3，爷爷是 8 的有 5，加起来 18。
+复杂度（页面上标的）：时间 O(n) · 空间 O(h)（n 是节点个数，h 是树的高度，最坏时 h = n）
+这题的关键：用一摞盘子走遍每个节点，放孩子时顺便带上爸爸和爷爷的值；爷爷的值是偶数，就把自己的值加进总和
+  ★ 第 11 行：放孩子时带上两个值：孩子的爸爸就是我，孩子的爷爷就是我的爸爸
+  ★ 第 9 行：爷爷的值是偶数，这个节点就要算进总和，下一行把它的值加上
+  ★ 第 4 行：树根没有爸爸和爷爷，就假装都是 1（奇数），树根和它的孩子都不会被算进去
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def sumEvenGrandparent(self, root: TreeNode | None) -> int:    ← 定义方法：`root` 是树根（`TreeNode | None` 是说可能是节点，也可能是空的），交出符合条件的节点加起来是多少。
+  3 |         total = 0    ← `total` 记加起来的总和，先是 0。
+  4 |         stack = [(root, 1, 1)]    ← `stack` 是一摞等着检查的盘子（栈），每个盘子装三样：节点、爸爸的值、爷爷的值。树根没有爸爸和爷爷，假装都是 1（奇数，不会被算进去）。
+  5 |         while stack:    ← `while` 是「只要……就一直做」：只要还有盘子，就继续（空列表算「没有」）。
+  6 |             node, parent_val, grandparent_val = stack.pop()    ← `pop()` 从最上面拿走一个盘子，把三样东西分别放进 `node`、`parent_val`、`grandparent_val`。
+  7 |             if node is None:    ← 如果拿到的是空的（这里本来没有节点）……
+  8 |                 continue    ← ……`continue` 跳过，直接拿下一个。
+  9 |             if grandparent_val % 2 == 0:    ← `%` 是求余数：爷爷的值除以 2 余 0，就是偶数……
+ 10 |                 total += node.val    ← ……把这个节点的值加进总和（`+=` 是加上）。例子 1 里 2、7、1、3、5 都会加进来。
+ 11 |             stack.append((node.left, node.val, parent_val))    ← 把左孩子放进那一摞：左孩子的爸爸是自己（`node.val`），爷爷是自己的爸爸（`parent_val`）。
+ 12 |             stack.append((node.right, node.val, parent_val))    ← 右孩子也一样放进去。空的孩子也放进去，拿出来时会被跳过。
+ 13 |         return total    ← 全部检查完，交出总和。例子 1 交出 18；例子 2 只有一个节点，没有爷爷，交出 0。
+
+=== ID: zt-sum-of-root-to-leaf-binary-numbers
+大厂真题 · Sum of Root To Leaf Binary Numbers（从根到叶的二进制数之和）
+题意：二叉树每个节点是 0 或 1。从树根走到每片叶子，把路上的数连起来当二进制数读，再全加起来。
+整体思路：从树根往下走，边走边把路上的数字拼成二进制数：每往下走一步，原来的数乘 2（等于往左挪一位、后面空出一格），再加上新节点的 0 或 1。走到叶子（没有孩子的节点），这条路的数就拼好了，加进总和。用一摞盘子（栈）记住「还没走到的节点，和走到它之前拼出的数」，一个一个处理。例子 1：四条路是 100、101、110、111，也就是 4 + 5 + 6 + 7，答 22。
+复杂度（页面上标的）：时间 O(n) · 空间 O(n)
+这题的关键：从根往下走，每走一步把数乘 2 再加上新节点的 0 或 1；走到叶子，这条路的数就拼好了，加进总和
+  ★ 第 7 行：原来的数乘 2（往左挪一位）再加上这个节点的 0 或 1，二进制数就多了一位
+  ★ 第 8 行：左右都没有孩子才是叶子，这条路的二进制数拼完了，加进总和
+  ★ 第 11 行：把孩子和走到它之前拼出的数一起放进栈，数跟着往下传
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def sumRootToLeaf(self, root: Optional[TreeNode]) -> int:    ← 定义方法：`root` 是树根，交出所有「从根到叶」的二进制数加起来的和。`Optional[TreeNode]` 是说「一个节点，或者空」，类型标注只是说明书。
+  3 |         total = 0    ← `total` 记总和，一开始是 0。
+  4 |         stack = [(root, 0)]    ← `stack` 是一摞盘子（栈），每个盘子上写着一对东西：一个还没处理的节点，和走到它之前已经拼出的数。先放树根，之前还没拼，是 0。
+  5 |         while stack:    ← `while` 是「只要……就一直做」：只要还有盘子，就继续。
+  6 |             node, number = stack.pop()    ← `pop()` 从最上面拿走一个盘子，拆成节点 `node` 和之前拼出的数 `number`。
+  7 |             number = number * 2 + node.val    ← 把这个节点的 0 或 1 拼到最后面：乘 2 就是整体往左挪一位、在最后空出一格，再加上 `node.val` 填进去。例子 1：1 → 1×2+0 = 2（二进制 10）→ 2×2+1 = 5（101）。
+  8 |             if node.left is None and node.right is None:    ← 如果它左右都没有孩子（`is None` 是「什么都没有」），它就是一片叶子……
+  9 |                 total += number    ← ……这条路的数拼好了，加进 `total`（`+=` 是在原来的基础上加）。例子 1 的四片叶子分别加上 4、5、6、7。
+ 10 |             if node.left:    ← 如果有左孩子……
+ 11 |                 stack.append((node.left, number))    ← ……把「左孩子 + 现在拼出的数」放成一个新盘子，以后从这里接着往下拼。
+ 12 |             if node.right:    ← 如果有右孩子……
+ 13 |                 stack.append((node.right, number))    ← ……也放一个盘子。两个孩子拿到的是同一个 `number`，因为它们前面走过的路一样。
+ 14 |         return total    ← 盘子全部拿完，每片叶子都加过了，交出 `total`。例子 1：4 + 5 + 6 + 7，交出 22。
+
+=== ID: zt-maximum-sum-bst-in-binary-tree
+大厂真题 · Maximum Sum BST in Binary Tree（二叉搜索子树的最大键值和）
+题意：在二叉树里挑一棵本身是二叉搜索树的子树，让它的数加起来最大，交出这个和；空树算 0。
+整体思路：从下往上算：每个节点问左右孩子要四样信息——是不是二叉搜索树、最小的数、最大的数、总和。如果左右两边都是，而且左边最大的 < 自己 < 右边最小的，以自己为根的这棵也是，总和是左边 + 自己 + 右边，拿来和最好成绩比一比。为了让孩子先算，先把节点一层一层排成队，再倒着处理。空树也算，总和是 0。例子 1：以 3 为根的那棵（3、2、5、4、6）是二叉搜索树，总和 20，最大。
+复杂度（页面上标的）：时间 O(n) · 空间 O(n)
+这题的关键：从下往上，每个节点问孩子要四样：是不是搜索树、最小、最大、总和；左最大 < 自己 < 右最小，自己也是
+  ★ 第 13 行：倒着处理一层层排好的队，孩子总比爸爸先算好
+  ★ 第 16 行：左右都是搜索树，且左边最大 < 自己 < 右边最小，以自己为根的也是（空树怎么比都成立）
+  ★ 第 17 行：这棵是搜索树：总和 = 左边 + 自己 + 右边，下一行拿去和最好成绩比
+代码（行号 | 代码 | 这一行的解析）：
+  1 | import math    ← `import math` 拿出数学工具箱，下面要用里面的 `math.inf`：无穷大，比任何数都大。
+  4 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  5 |     def maxSumBST(self, root: Optional[TreeNode]) -> int:    ← 定义方法：`root` 是树根（`Optional[TreeNode]` 是说可能是节点，也可能是空的），交出「是二叉搜索树的子树」里最大的总和。
+  6 |         order = [root]    ← 要先算孩子、再算爸爸。先把所有节点一层一层排成一队 `order`，开头只有树根。
+  7 |         for node in order:    ← 一个一个看队里的节点 `node`。边看边往队尾加孩子，`for` 会一直看到最后新加的那个。
+  8 |             for child in (node.left, node.right):    ← `(node.left, node.right)` 是左孩子和右孩子，一个一个拿出来，叫 `child`。
+  9 |                 if child is not None:    ← 如果这个孩子存在（`is not None` 是「不是空的」）……
+ 10 |                     order.append(child)    ← ……就排到队尾。这样爸爸总排在孩子前面。
+ 11 |         info = {None: (True, math.inf, -math.inf, 0)}    ← 记事本 `info` 给每个节点记四样：是不是二叉搜索树、最小的数、最大的数、总和。空树 `None` 也算，总和 0；最小当成无穷大、最大当成无穷小，爸爸跟它比大小永远过关。
+ 12 |         best = 0    ← `best` 记目前找到的最大总和，先是 0：空树也算二叉搜索树，所以答案至少是 0。例子 3 全是负数，答 0。
+ 13 |         for node in reversed(order):    ← `reversed` 把队伍倒过来看：孩子排在爸爸后面，倒着看就是孩子先算、爸爸后算。
+ 14 |             left_ok, left_min, left_max, left_sum = info[node.left]    ← 从记事本里拿出左孩子的四样信息，一次拆成四个名字：是不是、最小、最大、总和。
+ 15 |             right_ok, right_min, right_max, right_sum = info[node.right]    ← 右孩子也一样，拿出它的四样信息。
+ 16 |             if left_ok and right_ok and left_max < node.val < right_min:    ← 以自己为根也是二叉搜索树，要满足：左右两边都是（`and` 是「而且」），并且左边最大的 < 自己 < 右边最小的（`a < b < c` 是连着比大小）。
+ 17 |                 total = left_sum + node.val + right_sum    ← 是的话，这棵树的总和 = 左边的总和 + 自己 + 右边的总和。
+ 18 |                 best = max(best, total)    ← `max` 拿两个里大的：看看这个总和是不是新纪录。例子 1：以 3 为根的那棵是 3+2+5+4+6 = 20。
+ 19 |                 smallest = min(left_min, node.val)    ← 这棵树最小的数：有左边就是左边最小的；没有左边就是自己（无穷大和自己比，自己小）。
+ 20 |                 largest = max(right_max, node.val)    ← 这棵树最大的数：有右边就是右边最大的；没有右边就是自己。
+ 21 |                 info[node] = (True, smallest, largest, total)    ← 把四样信息记进记事本，等一下爸爸来问。
+ 22 |             else:    ← 否则（`else`），以自己为根不是二叉搜索树……
+ 23 |                 info[node] = (False, 0, 0, 0)    ← ……就记成「不是」（`False`），后面三样随便填 0。它的爸爸、爷爷也都不可能是了。
+ 24 |         return best    ← 所有节点都算完，交出最大的总和。例子 1 交出 20，例子 2 交出 2。
+
+=== ID: zt-merge-bsts-to-create-single-bst
+大厂真题 · Merge BSTs to Create Single BST（合并多棵二叉搜索树）
+题意：好几棵最多 3 个节点的二叉搜索树，把一棵接到另一棵数字相同的叶子上，看能不能全拼成一棵合格的二叉搜索树。
+整体思路：能接到别人叶子上的小树，它的树根数字一定出现在某片叶子上；所以树根数字不在任何叶子上的那棵，只能待在最上面。先记下所有叶子的数字，找出这棵树。然后从它往下走，碰到叶子就看有没有树根是这个数字的小树，有就接上去。一边走一边检查：每个数都要在它该在的范围里（左边比上面小、右边比上面大）。最后每棵小树都要用上。例子 1 拼成 [3,2,5,1,null,4]。
+复杂度（页面上标的）：时间 O(n) · 空间 O(n)（n 是小树的棵数，每棵最多 3 个节点）
+这题的关键：树根不在任何叶子上的那棵只能当最上面；从它往下走，叶子碰到同数字的树根就接上，边走边查范围，最后每棵都要用上
+  ★ 第 12 行：这棵树的树根数字没在任何叶子上出现，没人能接它，它只能待在最上面
+  ★ 第 22 行：走到叶子，正好有棵小树的树根是这个数字，就把它接上来（拿走它，每棵只用一次）
+  ★ 第 20 行：每个数都要在一路传下来的范围里：往左走要比上面小，往右走要比上面大
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def canMerge(self, trees: List[TreeNode]) -> Optional[TreeNode]:    ← 定义方法：`trees` 是好几棵很小的二叉搜索树。能拼成一棵合格的大树就交出它的树根，不能就交出 `None`（空）。类型标注只是说明书。
+  3 |         root_of = {tree.val: tree for tree in trees}    ← 一本记事本（字典）：树根上的数字 → 这棵小树。`{tree.val: tree for tree in trees}` 是一口气把每棵树都记进去。
+  4 |         leaf_values = set()    ← `leaf_values` 是一张名单（集合 `set()`），记下所有叶子（树根下面的孩子）上的数字。
+  5 |         for tree in trees:    ← 一棵一棵看小树。
+  6 |             if tree.left is not None:    ← 如果它有左孩子（`is not None` 是「不是空的」）……
+  7 |                 leaf_values.add(tree.left.val)    ← ……把左孩子的数字写进名单（`add` 是放进去）。
+  8 |             if tree.right is not None:    ← 如果它有右孩子……
+  9 |                 leaf_values.add(tree.right.val)    ← ……右孩子的数字也写进名单。
+ 10 |         top = None    ← `top` 是拼好以后待在最上面的那棵树，还不知道是谁，先写 `None`。
+ 11 |         for tree in trees:    ← 再一棵一棵看小树。
+ 12 |             if tree.val not in leaf_values:    ← 如果它的树根数字不在叶子名单里（`not in` 是「不在里面」），就没有叶子能接住它，它只能待在最上面……
+ 13 |                 top = tree    ← ……让它当 `top`。例子 1 里 3 不是任何叶子，3 那棵就在最上面。要是有好几棵这样的树，没选上的会剩在记事本里，最后会被发现。
+ 14 |         if top is None:    ← 如果一棵也没找到（每棵都能被别人接住，绕成了一个圈）……
+ 15 |             return None    ← ……拼不成，交出 `None`。
+ 16 |         del root_of[top.val]    ← `del` 把最上面那棵从记事本里划掉，剩下的都是等着接到叶子上的小树。
+ 17 |         stack = [(top, 0, 10 ** 9)]    ← 准备一摞盘子 `stack`，放进最上面的树根，和它的数必须待的范围：大于 0、小于 10 亿（`10 ** 9`），一开始什么数都行。
+ 18 |         while stack:    ← 只要盘子里还有东西（`while` 是「只要……就一直做」）……
+ 19 |             node, low, high = stack.pop()    ← ……拿出最上面那个：节点 `node`，它的数要大于 `low`、小于 `high`。
+ 20 |             if not low < node.val < high:    ← `low < node.val < high` 是连着比。如果不在范围里（`not` 是「不是」）……
+ 21 |                 return None    ← ……这就不是合格的二叉搜索树，交出 `None`。例子 2 里 6 在 5 的左下方，却比 5 大。
+ 22 |             if node.left is None and node.right is None and node.val in root_of:    ← 如果它是叶子（左右都没有孩子），而且记事本里有一棵树根也是这个数字的小树……
+ 23 |                 sub = root_of.pop(node.val)    ← ……用 `pop` 把那棵小树从记事本里拿出来，拿出来就划掉了，每棵只能用一次……
+ 24 |                 node.left = sub.left    ← ……把它的左孩子接到这片叶子下面。叶子和那棵树的树根是同一个数字，接上孩子就等于换成了那棵树……
+ 25 |                 node.right = sub.right    ← ……右孩子也接上。例子 1：叶子 2 接上孩子 1，叶子 5 接上孩子 4。
+ 26 |             if node.left is not None:    ← 如果它有左孩子……
+ 27 |                 stack.append((node.left, low, node.val))    ← ……放进盘子。左边的数都要比它小，所以范围变成 `low` 到它的数。
+ 28 |             if node.right is not None:    ← 如果它有右孩子……
+ 29 |                 stack.append((node.right, node.val, high))    ← ……也放进盘子。右边的数都要比它大，所以范围变成它的数到 `high`。
+ 30 |         if root_of:    ← 全部检查完，如果记事本里还剩没用上的小树……
+ 31 |             return None    ← ……说明不能把所有树拼成一棵，交出 `None`。例子 3 里 3 和 5 谁也接不到谁。
+ 32 |         return top    ← 全都用上了、也都在范围里，交出最上面的树根。例子 1 交出 [3,2,5,1,null,4]。
+
+=== ID: zt-find-largest-value-in-each-tree-row
+大厂真题 · Find Largest Value in Each Tree Row（在每个树行中找最大值）
+题意：给一棵二叉树，找出每一层里最大的那个数，从上到下排成一个列表交出来。
+整体思路：一层一层往下看（广度优先搜索）。`level` 装着这一层的所有节点：用 `max` 挑出这一层最大的数记进答案；再把这一层每个节点的孩子从左到右收集起来，就是下一层。下一层没有节点了就停。例子 [1,3,2,5,3,null,9]：第一层 1；第二层 3 和 2，最大是 3；第三层 5、3、9，最大是 9。答 [1,3,9]。
+复杂度（页面上标的）：时间 O(n) · 空间 O(n)
+这题的关键：一层一层往下看：每层挑出最大的数记下，再把这层所有孩子收集起来，当作下一层
+  ★ 第 8 行：这一层的节点都在 level 里，用 max 挑出最大的数记进答案
+  ★ 第 12 行：把这层每个节点的孩子收进下一层的名单（左孩子先、右孩子后）
+  ★ 第 15 行：这一层看完就换成下一层；下一层一个节点都没有，循环就停
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def largestValues(self, root: TreeNode | None) -> list[int]:    ← 定义方法：`root` 是树根（最上面的节点），交出每一层的最大数。`TreeNode | None` 是说「一个节点，或者什么都没有」，类型标注只是说明书。
+  3 |         if root is None:    ← 如果是一棵空树（`None` 是「什么都没有」）……
+  4 |             return []    ← ……一层都没有，交出空列表 `[]`。
+  5 |         answer = []    ← `answer` 装每一层的最大数，先是空的。
+  6 |         level = [root]    ← `level` 是这一层的所有节点，第一层只有树根。
+  7 |         while level:    ← `while level` 是「只要这一层还有节点，就一直做」。
+  8 |             answer.append(max(node.val for node in level))    ← `max(node.val for node in level)` 把这一层每个节点的数看一遍，挑出最大的，放到答案最后（`append`）。例子 1 第三层从 5、3、9 里挑出 9。
+  9 |             next_level = []    ← `next_level` 用来装下一层的节点，先是空的。
+ 10 |             for node in level:    ← 从左往右看这一层的每个节点 `node`。
+ 11 |                 if node.left:    ← 如果它有左孩子……
+ 12 |                     next_level.append(node.left)    ← ……左孩子排进下一层。
+ 13 |                 if node.right:    ← 如果它有右孩子……
+ 14 |                     next_level.append(node.right)    ← ……右孩子也排进下一层。
+ 15 |             level = next_level    ← 这一层看完了，换成下一层接着看。
+ 16 |         return answer    ← 所有层都看完了，交出答案。例子 1 交出 [1, 3, 9]，例子 2 交出 [1, 3]。
+
+=== ID: zt-binary-tree-postorder-traversal
+大厂真题 · Binary Tree Postorder Traversal（二叉树的后序遍历）
+题意：按「先左边整枝、再右边整枝、最后自己」的顺序，把二叉树（每个点最多两个孩子）上的数依次写下来。
+整体思路：后序是「先左边、再右边、最后自己」。直接这样走有点绕，换个想法：先按「自己、右边、左边」的顺序记，这个好走——用一摞（栈）放待看的节点，拿出一个就记下它，再把左孩子、右孩子放上去；右孩子后放，所以先被拿出来。最后把记录倒过来，正好就是「左边、右边、自己」。例子 1 [1,null,2,3]：记下 [1,2,3]，倒过来答案 [3,2,1]。
+复杂度（页面上标的）：时间 O(n) · 空间 O(n)
+这题的关键：用一摞按「自己、右、左」的顺序记下节点，最后把记录倒过来，就是后序「左、右、自己」
+  ★ 第 12 行：记下的顺序是「自己、右、左」，倒过来正好是后序「左、右、自己」
+  ★ 第 11 行：右孩子比左孩子后放进去，所以先被拿出来，记录顺序就成了「自己、右、左」
+  ★ 第 7 行：从这摞里拿出一个节点就马上记下它，自己总比孩子先记
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def postorderTraversal(self, root: Optional[TreeNode]) -> List[int]:    ← 定义方法：`root` 是树根（空树就是 `None`），交出后序的顺序：先左边、再右边、最后自己。类型标注只是说明书。
+  3 |         visited = []    ← `visited` 按「自己、右边、左边」的顺序记下看过的值，最后倒过来就是「左边、右边、自己」。
+  4 |         stack = [root] if root else []    ← `stack` 是一摞待看的节点（栈）：有树根就先放树根，空树就什么都不放。`甲 if 条件 else 乙` 是「条件成立用甲，否则用乙」。
+  5 |         while stack:    ← 这摞里还有节点就继续。
+  6 |             node = stack.pop()    ← `pop` 拿走最上面那个（最后放进去的）。
+  7 |             visited.append(node.val)    ← 先记下它自己的值。
+  8 |             if node.left:    ← 如果有左孩子（不是空的）……
+  9 |                 stack.append(node.left)    ← ……先把它放上这摞。
+ 10 |             if node.right:    ← 如果有右孩子……
+ 11 |                 stack.append(node.right)    ← ……后放上去，它在最上面，下一圈先被拿走：所以记的顺序是自己、右边、左边。
+ 12 |         return visited[::-1]    ← `[::-1]` 把记录倒过来：「自己、右、左」倒过来正好是「左、右、自己」。例子 1：记下 [1,2,3]，交出 [3,2,1]。
+
+=== ID: zt-remove-sub-folders-from-the-filesystem
+大厂真题 · Remove Sub-Folders from the Filesystem（删除子文件夹）
+题意：给一串文件夹路径，删掉所有「在别的文件夹里面」的子文件夹，交出剩下的，顺序随便。
+整体思路：像电脑里的文件夹那样，把所有路径搭成一棵树（字典树）：每一格是一个文件夹，里面套着它的子文件夹。名单上的文件夹，就在它那一格贴一张写着路径的纸条。然后从最上面一层一层往下找，碰到贴了纸条的格子就收下，不再往它里面找，因为里面的全是它的子文件夹。例子 1：/a 里面的 /a/b、/c/d 里面的 /c/d/e 都不用看，答 /a、/c/d、/c/f。
+复杂度（页面上标的）：时间 O(n × L) · 空间 O(n × L)（L 是路径最长有多长）
+这题的关键：把路径搭成一棵字典树，名单上的文件夹贴纸条；从上往下找，碰到纸条就收下，不再往里找
+  ★ 第 9 行：沿着路径一层层往下走，这一层还没有就在上一行先新建
+  ★ 第 10 行：走到最后一层贴上纸条，写着完整路径，表示它是名单上的文件夹
+  ★ 第 15 行：碰到贴纸条的格子就收下，而且不再往它里面找，里面的全是它的子文件夹
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def removeSubfolders(self, folder: List[str]) -> List[str]:    ← 定义方法：`folder` 是一串文件夹路径（字符串），交出删掉子文件夹以后剩下的路径。类型标注只是说明书。
+  3 |         root = {}    ← `root` 是文件夹树的最顶上，用一本空字典 `{}` 表示：钥匙是文件夹的名字，里面装着这个文件夹自己的字典（放它的子文件夹）。
+  4 |         for path in folder:    ← 把名单上的路径一个一个拿出来，搭进树里。
+  5 |             node = root    ← `node` 是现在走到了树的哪一格，每条路径都从最顶上开始走。
+  6 |             for name in path.split("/")[1:]:    ← `split("/")` 按斜杠把路径切开：/a/b 切成 ['', 'a', 'b']，最前面是个空的，`[1:]` 把它去掉，剩下一层一层的名字。
+  7 |                 if name not in node:    ← 如果这一格里还没有这个名字的子文件夹（`not in` 是「不在里面」）……
+  8 |                     node[name] = {}    ← ……就给它新建一个空的子文件夹（一本新的空字典）。
+  9 |                 node = node[name]    ← 走进这个子文件夹，接着处理下一层的名字。
+ 10 |             node["#"] = path    ← 整条路径走完了，在这一格贴一张纸条：钥匙是 "#"，写上完整路径，表示「名单上有这个文件夹」。名字里只有小写字母，不会和 "#" 弄混。
+ 11 |         kept = []    ← `kept` 用来装要留下的文件夹。
+ 12 |         stack = [root]    ← `stack` 是一摞等着看的格子（后放上去的先拿），先放进树的最顶上。
+ 13 |         while stack:    ← 只要这一摞里还有格子，就一直做。
+ 14 |             node = stack.pop()    ← `pop` 从这一摞最上面拿下一个格子来看。
+ 15 |             if "#" in node:    ← 如果这一格贴着纸条，说明它在名单上；而且它外面的文件夹都不在名单上（不然早就停下，走不到这里了）……
+ 16 |                 kept.append(node["#"])    ← ……收下纸条上写的路径。
+ 17 |                 continue    ← `continue` 不再往它里面看：里面的都是它的子文件夹，全都要删掉。例子 2：收下 /a 后，/a/b/c 和 /a/b/d 都不用看了。
+ 18 |             for child in node.values():    ← 没有纸条，就把它的每个子文件夹拿出来（`values()` 是字典里装的所有东西）……
+ 19 |                 stack.append(child)    ← ……放到这一摞上，等会儿再看。
+ 20 |         return kept    ← 交出留下的文件夹。例子 1 交出 /a、/c/d、/c/f（顺序随便）。
+
+=== ID: zt-design-task-manager
+大厂真题 · Design Task Manager（设计任务管理器）
+题意：做一个任务管理器：能加任务、改优先级、删任务，还能执行优先级最高的任务，说出它属于哪个用户。
+整体思路：用两本字典记住每个任务是谁的（`owner`）、现在优先级是几（`level`），再用一个堆排队，最上面永远是优先级最高、任务号最大的纸条。改优先级时不去堆里找旧纸条，直接再放一张新的；删任务只在字典里划掉。执行时从堆顶拿纸条，和字典对不上的就是过期的，扔掉再拿。例子：102 改成 8 以后，103 的 15 最高，先执行，交出用户 3；删掉 101、加入 105 后再执行，交出 5。
+复杂度（页面上标的）：时间 每次操作平均 O(log m) · 空间 O(m)（m 是加入和修改的总次数）
+这题的关键：字典记每个任务的主人和现在的优先级，堆里放纸条；改优先级就再放张新纸条，执行时扔掉和字典对不上的旧纸条
+  ★ 第 15 行：加上负号放进堆，堆顶就是优先级最高、一样高时任务号最大的那张纸条
+  ★ 第 19 行：改优先级不去堆里找旧纸条，直接放一张新的；旧纸条以后对不上字典会被扔掉
+  ★ 第 29 行：纸条上的优先级和字典里现在的一样才有效；对不上（改过或删了）就是过期纸条，扔掉
+代码（行号 | 代码 | 这一行的解析）：
+  1 | import heapq    ← `import` 是把工具箱拿过来用：`heapq` 管「堆」。堆像一个会自己排队的盒子，最小的那个永远在最上面，放进去、拿最上面的都很快。
+  3 | class TaskManager:    ← `class` 是做盒子的图纸。`TaskManager` 是题目要的任务管理器，名字和 LeetCode 一样，照着写。
+  5 |     def __init__(self, tasks: List[List[int]]):    ← `__init__` 是做一个新管理器时自动做的准备。`tasks` 是一开始就有的任务，每个是 [用户, 任务号, 优先级]。`self` 就是这个管理器自己。
+  6 |         self.owner = {}    ← `self.owner` 是一本字典（`{}`）：任务号 → 这个任务是哪个用户的。
+  7 |         self.level = {}    ← `self.level` 是另一本字典：任务号 → 这个任务现在的优先级。它说了算，堆里的纸条要和它对得上才算数。
+  8 |         self.heap = []    ← `self.heap` 是堆，先是空列表 `[]`。里面放小纸条，每张写着一个任务的优先级和任务号。
+  9 |         for user_id, task_id, priority in tasks:    ← 把一开始的任务一个一个拿出来，三个数分别叫 `user_id`、`task_id`、`priority`。
+ 10 |             self.add(user_id, task_id, priority)    ← 直接用下面写好的 `add` 把它加进来，不用再写一遍。
+ 12 |     def add(self, userId: int, taskId: int, priority: int) -> None:    ← 定义 `add`：给用户 `userId` 加一个任务 `taskId`，优先级是 `priority`。`-> None` 是说它什么都不交出来。
+ 13 |         self.owner[taskId] = userId    ← 在 `owner` 字典里记下：这个任务是 `userId` 的。
+ 14 |         self.level[taskId] = priority    ← 在 `level` 字典里记下它的优先级。
+ 15 |         heapq.heappush(self.heap, (-priority, -taskId))    ← `heappush` 往堆里放一张纸条 `(-priority, -taskId)`。堆是小的在上，存成负数后，优先级越高越靠上；优先级一样就比第二个数，任务号越大越靠上。
+ 17 |     def edit(self, taskId: int, newPriority: int) -> None:    ← 定义 `edit`：把任务 `taskId` 的优先级改成 `newPriority`。
+ 18 |         self.level[taskId] = newPriority    ← 在 `level` 字典里改成新的优先级。堆里的旧纸条不去找（找起来很慢），就留着，以后拿到时会认出它过期了。
+ 19 |         heapq.heappush(self.heap, (-newPriority, -taskId))    ← 再放一张写着新优先级的纸条。例子：102 改成 8 以后，堆里有 (-20, -102) 和 (-8, -102) 两张，只有后一张和字典对得上。
+ 21 |     def rmv(self, taskId: int) -> None:    ← 定义 `rmv`：删掉任务 `taskId`。
+ 22 |         del self.owner[taskId]    ← `del` 是从字典里划掉：这个任务不再属于任何人。
+ 23 |         del self.level[taskId]    ← 它的优先级也划掉。堆里它的纸条还在，但以后拿到时字典里查不到它，就知道是过期的。
+ 25 |     def execTop(self) -> int:    ← 定义 `execTop`：执行优先级最高的任务，交出它是哪个用户的；一个任务都没有就交出 -1。
+ 26 |         while self.heap:    ← `while` 是「只要……就一直做」：只要堆里还有纸条，就继续拿。
+ 27 |             neg_priority, neg_task = heapq.heappop(self.heap)    ← `heappop` 拿走堆最上面的纸条，也就是优先级最高、任务号最大的那张，上面两个数叫 `neg_priority` 和 `neg_task`。
+ 28 |             task_id = -neg_task    ← 纸条上存的是负数，再加个负号变回真正的任务号。
+ 29 |             if self.level.get(task_id) == -neg_priority:    ← 对一对：`.get` 在字典里查这个任务现在的优先级（查不到给 `None`），`-neg_priority` 是纸条上的优先级。一样，纸条才有效；不一样就是过期纸条，扔掉接着拿。
+ 30 |                 user_id = self.owner[task_id]    ← 有效！先在 `owner` 里查出这个任务是谁的。
+ 31 |                 self.rmv(task_id)    ← 任务执行完就要删掉，直接用上面的 `rmv`。
+ 32 |                 return user_id    ← 交出这个用户。例子第一次执行：最上面是 103（优先级 15），交出用户 3。
+ 33 |         return -1    ← 纸条都拿完了也没有有效的，说明一个任务都没有了，交出 -1。
+
+=== ID: zt-the-skyline-problem
+大厂真题 · The Skyline Problem（天际线问题）
+题意：一排长方形的楼，从远处看连成一条外轮廓。从左到右交出轮廓高度发生变化的那些点。
+整体思路：想象一根竖线从左往右扫，只在楼的左边、右边这些位置停下（轮廓只会在这里变）。每停一次，先把从这里开始的楼放进一个堆，最高的在最上面；再把最上面那些已经结束的楼扔掉。这时最上面那栋的高度就是这里的屋顶，堆空了就是地面 0。屋顶和上一个拐点不一样高，就记下 [位置, 高度]。例子 2：x=0 高 3，x=2 还是 3 不记，x=5 变成 0，答案 [[0,3],[5,0]]。
+复杂度（页面上标的）：时间 O(n log n) · 空间 O(n)
+这题的关键：竖线从左往右只停在楼的边上：放进开始的楼，扔掉堆顶已结束的楼，堆顶就是屋顶，高度变了才记拐点
+  ★ 第 15 行：高度存成负数，堆最上面就是最高的楼；一起存右边，好知道它什么时候结束
+  ★ 第 17 行：最高那栋已经在 x 或之前结束就扔掉；下面的旧楼先不管，等它们到最上面再扔
+  ★ 第 20 行：这里的屋顶和上一个拐点不一样高，轮廓才真的变了，才记下 [位置, 高度]
+代码（行号 | 代码 | 这一行的解析）：
+  1 | import heapq    ← `import heapq` 把「堆」这个工具箱拿来用。堆是一个自动排队的盒子：最小的永远在最上面，放进去、拿走最上面那个都很快。
+  3 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  4 |     def getSkyline(self, buildings: List[List[int]]) -> List[List[int]]:    ← 定义方法：`buildings` 是一栋栋楼，每栋是 [左边, 右边, 高度]，已经按左边从小到大排好。交出轮廓的拐点 [位置, 高度]。类型标注只是说明书。
+  5 |         edges = set()    ← `edges` 是一个空集合（`set()`，同一个数只放一次），装所有楼的左边和右边。轮廓只可能在这些位置变高或变矮。
+  6 |         for left, right, _ in buildings:    ← `for` 一栋一栋拿楼，顺手拆成 `left`（左边）、`right`（右边）和高度。高度这里用不上，就叫它 `_`（意思是「不用管」）。
+  7 |             edges.add(left)    ← `add` 把左边放进集合。
+  8 |             edges.add(right)    ← 把右边也放进去。例子 1 收集到 2、3、5、7、9、12、15、19、20、24。
+  9 |         tallest = []    ← `tallest` 是一个堆（先是空列表），装「已经开始、可能还没结束」的楼，最高的那栋在最上面。
+ 10 |         skyline = []    ← `skyline` 是答案列表，装轮廓的拐点。
+ 11 |         next_building = 0    ← `next_building` 记下一栋还没放进堆的楼是第几栋，从 0 号开始。
+ 12 |         for x in sorted(edges):    ← `sorted` 把这些位置从小到大排好，`x` 从左往右一个一个走过去，就像竖线一路往右扫。
+ 13 |             while next_building < len(buildings) and buildings[next_building][0] <= x:    ← 只要还有楼没放进堆（`len` 是一共几栋），并且它的左边（`[0]` 是第一个数）已经到了 `x`，它就从这里开始算数了……
+ 14 |                 left, right, height = buildings[next_building]    ← ……把这栋楼拆成 `left`、`right`、`height` 三个数。
+ 15 |                 heapq.heappush(tallest, (-height, right))    ← `heappush` 放进堆，放的是一对数 (-高度, 右边)。堆总让最小的在上面，高度加个负号，最高的楼就跑到最上面了。
+ 16 |                 next_building += 1    ← `+= 1` 是加 1：下次看下一栋楼。
+ 17 |             while tallest and tallest[0][1] <= x:    ← `while` 是「只要…就一直做」：只要堆最上面那栋楼（`tallest[0]`）的右边（`[1]`）小于或等于 `x`，它在这里就已经结束，挡不住了……
+ 18 |                 heapq.heappop(tallest)    ← ……`heappop` 把它扔掉，再看新的最上面那栋。只扔最上面的就够：下面那些结束了的楼，等它们跑到最上面再扔，不影响答案。
+ 19 |             roof = -tallest[0][0] if tallest else 0    ← `roof` 是 `x` 右边这一段的屋顶高度。`A if 条件 else B` 是「条件成立用 A，否则用 B」：堆里有楼，就是最上面那栋的高度（去掉负号）；堆空了就是地面 0。
+ 20 |             if not skyline or skyline[-1][1] != roof:    ← 如果答案还空着（`not` 是「不」），或者最后一个拐点（`[-1]` 是最后一个）的高度和 `roof` 不一样，说明高度变了……
+ 21 |                 skyline.append([x, roof])    ← ……`append` 记下拐点 [x, roof]。高度没变就不记，免得出现连着一样高的线。例子 2 在 x=2 还是 3，不记。
+ 22 |         return skyline    ← `return` 交出天际线。例子 1 交出 [[2,10],[3,15],[7,12],[12,0],[15,10],[20,8],[24,0]]。
+
+=== ID: zt-remove-stones-to-minimize-the-total
+大厂真题 · Remove Stones to Minimize the Total（移除石子使总数最小）
+题意：有几堆石子，每次挑一堆拿走它的一半（往下取整），正好做 k 次，最后最少还剩几颗？
+整体思路：一堆越大，拿走的一半就越多，所以每次都挑现在最大的那一堆下手，一定最划算（贪心）。为了每次都能很快找到最大的那堆，用堆来装：Python 的堆总把最小的放最前面，我们把石子数变成负数放进去，最大的那堆就跑到最前面了。拿出来、拿走一半、再放回去，做 k 次，最后把剩下的加起来。例子 [5,4,9]、k=2：9 变 5，再把一个 5 变 3，剩 3+4+5=12。
+复杂度（页面上标的）：时间 O(n + k log n) · 空间 O(n)
+这题的关键：每次挑现在最大的一堆拿走一半最划算；石子数存成负数放进堆，最大的那堆就在最前面
+  ★ 第 6 行：Python 的堆总把最小的放最前，存成负数后，最大的那堆就跑到最前面
+  ★ 第 9 行：拿出现在最大的一堆（负号变回正数）：堆越大，拿走的一半就越多
+  ★ 第 10 行：拿走一半向下取整，剩下的要用减法算：5 拿走 2 还剩 3，不是 5 // 2
+代码（行号 | 代码 | 这一行的解析）：
+  1 | import heapq    ← `import heapq` 借来 Python 的堆工具：像一个神奇的袋子，不管放进去多少东西，每次都能很快拿出最小的那个。
+  4 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  5 |     def minStoneSum(self, piles: list[int], k: int) -> int:    ← 定义方法：`piles` 是每堆石子有几颗，`k` 是要拿几次，交出最后最少剩多少颗。类型标注只是说明书。
+  6 |         heap = [-pile for pile in piles]    ← 把每堆的石子数变成负数，放进列表 `heap`。堆总把最小的放最前面，变成负数后，石子最多的那堆就排到最前面了。例子 1 是 [-5, -4, -9]。
+  7 |         heapq.heapify(heap)    ← `heapify` 把这个列表整理成堆，最前面就是最小的数（也就是石子最多的那堆）。
+  8 |         for _ in range(k):    ← 一共做 `k` 次，`_` 表示用不到这是第几次。
+  9 |             biggest = -heapq.heappop(heap)    ← `heappop` 拿出最前面的数，前面加个负号变回正数：`biggest` 就是现在最大的那堆。例子 1 第一次拿出 9。
+ 10 |             biggest -= biggest // 2    ← 拿走一半：`//` 是除完只要整数部分（向下取整），`-=` 是减掉再存回去。9 拿走 9 // 2 = 4 颗，剩 5 颗。
+ 11 |             heapq.heappush(heap, -biggest)    ← `heappush` 把剩下的这堆变回负数放回堆里，它以后还可能再被挑中。
+ 12 |         return -sum(heap)    ← `sum` 把堆里的数全加起来，得到负的总数，前面加个负号变回正数交出。例子 1 交出 3 + 4 + 5 = 12。
+
+=== ID: zt-furthest-building-you-can-reach
+大厂真题 · Furthest Building You Can Reach（可以到达的最远建筑）
+题意：一排楼，从第 0 栋一栋栋往后走，往上爬要用砖块或梯子，最远能走到第几栋？
+整体思路：梯子不管多高都能爬，所以要留给最高的那几个坡，矮的坡用砖块。一边走一边用一个堆记下「用梯子爬的坡」，碰到要爬的坡先假装用梯子。梯子不够时，就从这些坡里拿出最矮的一个改用砖块，这样花的砖最少。如果砖块变成负数，说明到不了下一栋，现在这栋就是最远的。例子 1：2→7 先用梯子；6→9 时梯子不够，矮的 3 改用砖，剩 2 块；9→14 还要 5 块砖，不够了，答 4。
+复杂度（页面上标的）：时间 O(n log n) · 空间 O(n)
+这题的关键：梯子留给最高的坡：每个坡先假装用梯子放进堆，梯子不够就把最矮的坡改用砖块，砖块不够就停下
+  ★ 第 11 行：碰到要往上爬的坡，先假装用梯子，把坡的高度放进堆里
+  ★ 第 13 行：梯子不够了，从用梯子的坡里拿出最矮的一个改用砖块，这样花的砖最少
+  ★ 第 15 行：砖块变成负数，说明爬不上下一栋，现在站的第 i 栋就是最远的
+代码（行号 | 代码 | 这一行的解析）：
+  1 | import heapq    ← `import heapq` 借来 Python 的堆工具：像一个神奇的袋子，不管放进去多少东西，每次都能很快拿出最小的那个。
+  4 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  5 |     def furthestBuilding(self, heights: list[int], bricks: int, ladders: int) -> int:    ← 定义方法：`heights` 是每栋楼的高度，`bricks` 是砖块数，`ladders` 是梯子数，交出最远能到第几栋（从 0 开始数）。类型标注只是说明书。
+  6 |         ladder_climbs = []    ← `ladder_climbs` 是一个堆，记下现在打算用梯子爬的那些坡有多高。堆的最前面总是最矮的那个坡。
+  7 |         for i in range(len(heights) - 1):    ← `i` 是现在站的楼，看看能不能走到下一栋 `i + 1`。最后一栋后面没有楼了，所以只数到倒数第二栋。
+  8 |             climb = heights[i + 1] - heights[i]    ← `climb` 是要往上爬多高：下一栋的高度减这一栋的高度。
+  9 |             if climb <= 0:    ← 如果不用往上爬（下一栋一样高或更矮，`<=` 是「小于或等于」）……
+ 10 |                 continue    ← ……`continue` 直接走过去，接着看下一栋。
+ 11 |             heapq.heappush(ladder_climbs, climb)    ← 要爬坡了：先假装用梯子，`heappush` 把坡的高度放进堆。例子 1：2→7 的坡高 5，先用梯子。
+ 12 |             if len(ladder_climbs) > ladders:    ← 如果用梯子的坡比梯子还多（`len` 是数一数有几个），梯子不够了……
+ 13 |                 smallest = heapq.heappop(ladder_climbs)    ← ……`heappop` 拿出最矮的那个坡，改用砖块爬：矮坡花的砖最少，梯子留给高的坡。
+ 14 |                 bricks -= smallest    ← 砖块减掉这个坡的高度（`-=` 是减掉再存回去）。例子 1：6→9 的坡高 3，砖从 5 块剩 2 块。
+ 15 |                 if bricks < 0:    ← 如果砖块变成负数，说明砖不够了……
+ 16 |                     return i    ← ……走不到下一栋，现在站的第 `i` 栋就是最远的，交出 `i`。例子 1：到 9→14 时还要 5 块砖，只剩 2 块，交出 4。
+ 17 |         return len(heights) - 1    ← 一路都走过去了，最远就是最后一栋，交出它的位置 `len(heights) - 1`。例子 3 交出 3。

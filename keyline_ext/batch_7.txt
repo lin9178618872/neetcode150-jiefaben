@@ -1,0 +1,517 @@
+=== ID: ext-range-module
+LeetCode #715 · Range Module（Range 模块）· Hard · 分类：区间
+题意：做一个记录数字范围的小工具：能加入一段、删掉一段，还能问某一段是不是整段都记着（每段包括左端、不包括右端）。
+整体思路：把记着的范围想成一把长尺子上涂了颜色的一段段，从左到右排好，互不重叠也不挨着。两排格子 `starts`、`ends` 记每段的起点和终点。它们排好了序，找位置就能用猜数字的办法（每次猜正中间），`bisect` 替我们做。加入：找出和新段重叠或挨着的段，合成一大段换进去。删除：找出重叠的段，只留下伸出去的边角。查询：找起点不超过 left 的最后一段，看它能不能盖到 right。
+代码：
+  1| import bisect
+  2| 
+  3| 
+  4| class RangeModule:
+  5| 
+  6|     def __init__(self):
+  7|         # tracked pieces [starts[i], ends[i]), sorted, never overlapping or touching
+  8|         self.starts = []
+  9|         self.ends = []
+ 10| 
+ 11|     def addRange(self, left: int, right: int) -> None:
+ 12|         # pieces i ... j-1 overlap or touch [left, right)
+ 13|         i = bisect.bisect_left(self.ends, left)
+ 14|         j = bisect.bisect_right(self.starts, right)
+ 15|         if i < j:
+ 16|             left = min(left, self.starts[i])
+ 17|             right = max(right, self.ends[j - 1])
+ 18|         # swap those pieces for one big piece
+ 19|         self.starts[i:j] = [left]
+ 20|         self.ends[i:j] = [right]
+ 21| 
+ 22|     def queryRange(self, left: int, right: int) -> bool:
+ 23|         # the last piece that starts at or before left
+ 24|         i = bisect.bisect_right(self.starts, left) - 1
+ 25|         if i < 0:
+ 26|             return False
+ 27|         return self.ends[i] >= right
+ 28| 
+ 29|     def removeRange(self, left: int, right: int) -> None:
+ 30|         # pieces i ... j-1 overlap [left, right)
+ 31|         i = bisect.bisect_right(self.ends, left)
+ 32|         j = bisect.bisect_left(self.starts, right)
+ 33|         if i >= j:
+ 34|             return
+ 35|         new_starts = []
+ 36|         new_ends = []
+ 37|         # the first piece may stick out on the left: keep that part
+ 38|         if self.starts[i] < left:
+ 39|             new_starts.append(self.starts[i])
+ 40|             new_ends.append(left)
+ 41|         # the last piece may stick out on the right: keep that part
+ 42|         if self.ends[j - 1] > right:
+ 43|             new_starts.append(right)
+ 44|             new_ends.append(self.ends[j - 1])
+ 45|         self.starts[i:j] = new_starts
+ 46|         self.ends[i:j] = new_ends
+
+=== ID: ext-amount-of-time-for-binary-tree-to-be-infected
+LeetCode #2385 · Amount of Time for Binary Tree to Be Infected（感染二叉树需要的总时间）· Medium · 分类：二叉树
+题意：病毒从树上数字是 start 的那个位置开始，每分钟传给和它挨着的位置（爸爸和孩子）：整棵树全部被感染要几分钟？
+整体思路：树像一张家谱，病毒会传给挨着的人：爸爸和孩子。可是在树里只能从爸爸找到孩子，找不到爸爸，所以第一步先把树画成一张地图（像城市和路）：每个数字记下和它挨着的数字。第二步从 `start` 开始，一分钟一分钟地传：这一分钟新感染的人，把还没感染的邻居都感染上，他们就是下一分钟的新感染者。直到没有人再被感染，数一数一共过了几分钟。
+代码：
+  1| # Definition for a binary tree node.
+  2| # class TreeNode:
+  3| #     def __init__(self, val=0, left=None, right=None):
+  4| #         self.val = val
+  5| #         self.left = left
+  6| #         self.right = right
+  7| class Solution:
+  8|     def amountOfTime(self, root: Optional[TreeNode], start: int) -> int:
+  9|         # step 1: write down who is next to whom (parent and children)
+ 10|         neighbors = {root.val: []}
+ 11|         stack = [root]
+ 12|         while len(stack) > 0:
+ 13|             node = stack.pop()
+ 14|             for child in [node.left, node.right]:
+ 15|                 if child is not None:
+ 16|                     neighbors[child.val] = [node.val]
+ 17|                     neighbors[node.val].append(child.val)
+ 18|                     stack.append(child)
+ 19|         # step 2: spread the infection one minute at a time
+ 20|         infected = {start}
+ 21|         this_minute = [start]
+ 22|         minutes = 0
+ 23|         while True:
+ 24|             next_minute = []
+ 25|             for value in this_minute:
+ 26|                 for other in neighbors[value]:
+ 27|                     if other not in infected:
+ 28|                         infected.add(other)
+ 29|                         next_minute.append(other)
+ 30|             if len(next_minute) == 0:
+ 31|                 break
+ 32|             minutes += 1
+ 33|             this_minute = next_minute
+ 34|         return minutes
+
+=== ID: ext-second-minimum-time-to-reach-destination
+LeetCode #2045 · Second Minimum Time to Reach Destination（到达目的地的第二短时间）· Hard · 分类：图（进阶）
+题意：城市间每条路要走 time 分钟，路口的红绿灯每 change 分钟换一次，红灯要等；从 1 到 n，第二短（比最短严格长）的时间是多少？
+整体思路：先想明白一件事：走的路越多，花的时间一定越多（红绿灯只会让人多等）。所以「第二短的时间」就是按「第二少的路数」走出来的时间。第一步，像水波一圈一圈往外扩（用排队的办法），给每个城市记下最少要走几条路，和第二少要走几条路（必须比最少的多）。第二步，按终点的第二少路数走一遍：每到一个城市看看灯，红灯就等到变绿，再加上走路的时间。
+代码：
+  1| from collections import deque, defaultdict
+  2| 
+  3| 
+  4| class Solution:
+  5|     def secondMinimum(self, n: int, edges: List[List[int]], time: int, change: int) -> int:
+  6|         graph = defaultdict(list)
+  7|         for a, b in edges:
+  8|             graph[a].append(b)
+  9|             graph[b].append(a)
+ 10|         # first[x]: fewest roads to reach x; second[x]: the next bigger number of roads
+ 11|         first = [-1] * (n + 1)
+ 12|         second = [-1] * (n + 1)
+ 13|         first[1] = 0
+ 14|         queue = deque()
+ 15|         queue.append((1, 0))
+ 16|         while queue:
+ 17|             city, steps = queue.popleft()
+ 18|             for nxt in graph[city]:
+ 19|                 new_steps = steps + 1
+ 20|                 if first[nxt] == -1:
+ 21|                     first[nxt] = new_steps
+ 22|                     queue.append((nxt, new_steps))
+ 23|                 elif second[nxt] == -1 and new_steps > first[nxt]:
+ 24|                     second[nxt] = new_steps
+ 25|                     queue.append((nxt, new_steps))
+ 26|         # walk second[n] roads, waiting whenever the light is red
+ 27|         total = 0
+ 28|         for _ in range(second[n]):
+ 29|             if (total // change) % 2 == 1:
+ 30|                 total = (total // change + 1) * change
+ 31|             total = total + time
+ 32|         return total
+
+=== ID: ext-count-unreachable-pairs-of-nodes-in-an-undirected-graph
+LeetCode #2316 · Count Unreachable Pairs of Nodes in an Undirected Graph（统计无向图中无法互相到达点对数）· Medium · 分类：图
+题意：一张图有 n 个点，一些点之间有双向的路（边），数一数有多少对点怎么走都到不了对方。
+整体思路：把点想成城市、边想成路。能互相走到的城市连成一个「小岛」，不同小岛上的城市一定走不到对方。所以先把小岛一个个找出来：从一个还没去过的城市出发，顺着路把能到的城市都走一遍，数一数这个小岛有几个城市。新小岛有 `size` 个城市，每个都能和前面小岛的每个城市配成一对「走不通」，所以答案加上 `size × finished`，`finished` 是前面小岛的城市总数。
+代码：
+  1| class Solution:
+  2|     def countPairs(self, n: int, edges: list[list[int]]) -> int:
+  3|         # neighbors[x] = every node that has a road to x
+  4|         neighbors = [[] for _ in range(n)]
+  5|         for a, b in edges:
+  6|             neighbors[a].append(b)
+  7|             neighbors[b].append(a)
+  8|         visited = [False] * n
+  9|         answer = 0
+ 10|         finished = 0  # nodes in the groups we have already counted
+ 11|         for start in range(n):
+ 12|             if visited[start]:
+ 13|                 continue
+ 14|             # explore the whole group that start belongs to
+ 15|             visited[start] = True
+ 16|             to_visit = [start]
+ 17|             size = 0
+ 18|             while to_visit:
+ 19|                 node = to_visit.pop()
+ 20|                 size += 1
+ 21|                 for other in neighbors[node]:
+ 22|                     if not visited[other]:
+ 23|                         visited[other] = True
+ 24|                         to_visit.append(other)
+ 25|             # nodes here can't reach any node of the earlier groups
+ 26|             answer += size * finished
+ 27|             finished += size
+ 28|         return answer
+
+=== ID: ext-execution-of-all-suffix-instructions-staying-in-a-grid
+LeetCode #2120 · Execution of All Suffix Instructions Staying in a Grid（执行所有后缀指令）· Medium · 分类：字符串
+题意：机器人在 n×n 的格子里，按指令串 s 走（L 左 R 右 U 上 D 下）。分别从每一条指令开始走，出格子之前能执行几条？
+整体思路：指令最多 500 条，可以老老实实地模拟。对每个开头 i：先把机器人放回出发的格子，再从第 i 条指令开始一条一条照着走；一走出格子就停下，没走出就把成功的条数加 1。把每次数到的条数按顺序记下来，就是答案。
+代码：
+  1| class Solution:
+  2|     def executeInstructions(self, n: int, startPos: List[int], s: str) -> List[int]:
+  3|         m = len(s)
+  4|         answer = []
+  5|         for i in range(m):
+  6|             # put the robot back at the start, then begin with instruction i
+  7|             row = startPos[0]
+  8|             col = startPos[1]
+  9|             steps = 0
+ 10|             for j in range(i, m):
+ 11|                 move = s[j]
+ 12|                 if move == 'L':
+ 13|                     col -= 1
+ 14|                 elif move == 'R':
+ 15|                     col += 1
+ 16|                 elif move == 'U':
+ 17|                     row -= 1
+ 18|                 else:
+ 19|                     row += 1
+ 20|                 # stepped outside the grid: this instruction does not count, stop
+ 21|                 if row < 0 or row >= n or col < 0 or col >= n:
+ 22|                     break
+ 23|                 steps += 1
+ 24|             answer.append(steps)
+ 25|         return answer
+
+=== ID: ext-k-th-largest-perfect-subtree-size-in-binary-tree
+LeetCode #3319 · K-th Largest Perfect Subtree Size in Binary Tree（第 K 大的完美二叉子树的大小）· Medium · 分类：二叉树
+题意：给你一棵二叉树和 k：把所有「完美」子树（每层都长满）按点数从大到小排，第 k 个有几个点？不够 k 个就交出 -1。
+整体思路：树像家谱，从下往上检查每个点，就像先问孩子再问家长：一个点的左右两边如果都是完美树、而且一样大，那它自己也是完美树，大小是左边 + 右边 + 自己 1 个；只要有一边不完美，或者两边大小不同，它就不完美。空的地方当作大小 0 的完美树。走完整棵树，把所有完美子树的大小从大到小排好，拿第 k 个；不够 k 个就交出 -1。
+代码：
+  1| import sys
+  2| 
+  3| class Solution:
+  4|     def kthLargestPerfectSubtree(self, root: Optional[TreeNode], k: int) -> int:
+  5|         sys.setrecursionlimit(10000)
+  6|         sizes = []
+  7| 
+  8|         # size of the perfect tree at node, or -1 if it is not perfect
+  9|         def perfect_size(node):
+ 10|             if node is None:
+ 11|                 return 0
+ 12|             left = perfect_size(node.left)
+ 13|             right = perfect_size(node.right)
+ 14|             if left == -1 or right == -1 or left != right:
+ 15|                 return -1
+ 16|             size = left + right + 1
+ 17|             sizes.append(size)
+ 18|             return size
+ 19| 
+ 20|         perfect_size(root)
+ 21|         sizes.sort(reverse=True)
+ 22|         if k > len(sizes):
+ 23|             return -1
+ 24|         return sizes[k - 1]
+
+=== ID: ext-generate-schedule
+LeetCode #3680 · Generate Schedule（生成赛程）· Medium · 分类：堆
+题意：n 支队伍，每两队要打两场（主场、客场各一次），每天只打一场，任何队都不能连着两天比赛。排出一份赛程，排不出就交空列表。
+整体思路：队伍不到 5 支时，怎么排都会有队连着两天比赛，直接交空列表。队伍够多时，按「差几号」分组：第 `gap` 组里，每个队 i 在主场迎战 i+gap 号队，号码超过 n-1 就绕回 0，像钟表一样。gap 从 1 排到 n-1，每场主客场比赛正好出现一次。组里按主队 0、1、2… 的顺序排，相邻两场就不会撞队；只有 gap 是 1 或 n-1 时会撞，就改成先排偶数号、再排奇数号。每组开头再整体转一转，避开昨天比赛的两支队。
+代码：
+  1| class Solution:
+  2|     def generateSchedule(self, n: int) -> List[List[int]]:
+  3|         if n < 5:
+  4|             return []
+  5|         schedule = []
+  6|         for gap in range(1, n):
+  7|             # the order of home teams inside this group
+  8|             if gap == 1 or gap == n - 1:
+  9|                 order = list(range(0, n, 2)) + list(range(1, n, 2))
+ 10|             else:
+ 11|                 order = list(range(n))
+ 12|             # turn the group so its first game avoids yesterday's two teams
+ 13|             shift = 0
+ 14|             if len(schedule) > 0:
+ 15|                 yesterday = schedule[-1]
+ 16|                 while shift in yesterday or (shift + gap) % n in yesterday:
+ 17|                     shift += 1
+ 18|             for i in order:
+ 19|                 home = (i + shift) % n
+ 20|                 away = (home + gap) % n
+ 21|                 schedule.append([home, away])
+ 22|         return schedule
+
+=== ID: ext-find-all-groups-of-farmland
+LeetCode #1992 · Find All Groups of Farmland（找到所有的农场组）· Medium · 分类：图
+题意：一张格子地图里 1 是农田、0 是森林，农田都拼成互不挨着的长方形；找出每块长方形农田的左上角和右下角。
+整体思路：每块农田都是长方形，而且互不挨着，所以只要找到每块的左上角，就能量出整块。从上到下、从左到右一格一格看：是农田，而且上面和左边都不是农田，它就是一块新农田的左上角。从它出发一直往下走，走到农田的尽头就是最下面一行；一直往右走，走到尽头就是最右边一列。把 [上, 左, 下, 右] 记下来就行。
+代码：
+  1| class Solution:
+  2|     def findFarmland(self, land: list[list[int]]) -> list[list[int]]:
+  3|         rows = len(land)
+  4|         cols = len(land[0])
+  5|         groups = []
+  6|         for r in range(rows):
+  7|             for c in range(cols):
+  8|                 if land[r][c] == 0:
+  9|                     continue
+ 10|                 if r > 0 and land[r - 1][c] == 1:
+ 11|                     continue
+ 12|                 if c > 0 and land[r][c - 1] == 1:
+ 13|                     continue
+ 14|                 bottom = r
+ 15|                 while bottom + 1 < rows and land[bottom + 1][c] == 1:
+ 16|                     bottom += 1
+ 17|                 right = c
+ 18|                 while right + 1 < cols and land[r][right + 1] == 1:
+ 19|                     right += 1
+ 20|                 groups.append([r, c, bottom, right])
+ 21|         return groups
+
+=== ID: ext-dungeon-game
+LeetCode #174 · Dungeon Game（地下城游戏）· Hard · 分类：动态规划（二维）
+题意：骑士从左上角只能向右或向下走到右下角救公主，房间会扣血或加血，血一到 0 就死；一开始最少要几点血？
+整体思路：倒着想最简单：从公主的房间往回推。救完公主至少还要剩 1 点血，由此能算出进公主房间前最少要几点血。再往前一个房间：下一步是去右边还是下面？挑需要血更少的那个，再算进这个房间前最少要几点血。就这样把每个房间的答案记在表格里（这就是「把小问题的答案记在表格里」），一直填到左上角。注意血在任何时候都至少是 1。
+代码：
+  1| class Solution:
+  2|     def calculateMinimumHP(self, dungeon: list[list[int]]) -> int:
+  3|         rows = len(dungeon)
+  4|         cols = len(dungeon[0])
+  5|         # need[i][j]: the least health the knight must have when walking into room (i, j)
+  6|         need = []
+  7|         for i in range(rows):
+  8|             need.append([0] * cols)
+  9|         for i in range(rows - 1, -1, -1):
+ 10|             for j in range(cols - 1, -1, -1):
+ 11|                 if i == rows - 1 and j == cols - 1:
+ 12|                     next_need = 1
+ 13|                 elif i == rows - 1:
+ 14|                     next_need = need[i][j + 1]
+ 15|                 elif j == cols - 1:
+ 16|                     next_need = need[i + 1][j]
+ 17|                 else:
+ 18|                     next_need = min(need[i + 1][j], need[i][j + 1])
+ 19|                 need[i][j] = max(1, next_need - dungeon[i][j])
+ 20|         return need[0][0]
+
+=== ID: ext-delete-nodes-from-linked-list-present-in-array
+LeetCode #3217 · Delete Nodes From Linked List Present in Array（从链表中移除在数组中存在的节点）· Medium · 分类：链表
+题意：给你一串要删的数字和一条链表：把链表里数字出现在这串里的节点全部拆掉，交出剩下的链表。
+整体思路：链表像一列火车，一节一节车厢挂在一起。先把要删的数字装进一个不装重复东西的袋子（集合），问「在不在里面」一下就知道。再在火车头前面加一节假车厢 `dummy`，这样连第一节车厢也能用同一个办法拆。然后用手指 `current` 从假车厢出发：下一节车厢的数字在袋子里，就把挂钩直接挂到再下一节，把它拆掉；不在袋子里，手指才往后走一节。最后交出假车厢后面那节。
+代码：
+  1| # Definition for singly-linked list.
+  2| # class ListNode:
+  3| #     def __init__(self, val=0, next=None):
+  4| #         self.val = val
+  5| #         self.next = next
+  6| class Solution:
+  7|     def modifiedList(self, nums: List[int], head: Optional[ListNode]) -> Optional[ListNode]:
+  8|         # put the numbers to remove into a set, so checking is fast
+  9|         remove = set(nums)
+ 10|         # a pretend car in front of the head, so the first car can be removed the same way
+ 11|         dummy = ListNode(0, head)
+ 12|         current = dummy
+ 13|         while current.next is not None:
+ 14|             if current.next.val in remove:
+ 15|                 current.next = current.next.next
+ 16|             else:
+ 17|                 current = current.next
+ 18|         return dummy.next
+
+=== ID: ext-sum-of-beauty-in-the-array
+LeetCode #2012 · Sum of Beauty in the Array（数组美丽值求和）· Medium · 分类：滑动窗口
+题意：给数组中间的每个数打分：比左边所有数都大、又比右边所有数都小，得 2 分；否则只要比左邻居大、比右邻居小，得 1 分；都不是得 0 分。总分是多少？
+整体思路：想象一排小朋友按顺序站好，数字是身高。中间的人如果比左边所有人都高、又比右边所有人都矮，得 2 分；不然只要比左边邻居高、比右边邻居矮，得 1 分；否则 0 分。一个一个去比太慢，所以先从右往左走一遍，把「从这里到最后，最矮的是多少」记在 `right_min` 里；再从左往右走，边走边记「左边最高的是多少」。这样每个人只要比一两次，就知道得几分。
+代码：
+  1| class Solution:
+  2|     def sumOfBeauties(self, nums: List[int]) -> int:
+  3|         n = len(nums)
+  4|         # right_min[i] = the smallest number from position i to the end
+  5|         right_min = [0] * n
+  6|         right_min[n - 1] = nums[n - 1]
+  7|         for i in range(n - 2, -1, -1):
+  8|             right_min[i] = min(nums[i], right_min[i + 1])
+  9|         total = 0
+ 10|         left_max = nums[0]  # the biggest number to the left of i
+ 11|         for i in range(1, n - 1):
+ 12|             if left_max < nums[i] and nums[i] < right_min[i + 1]:
+ 13|                 total += 2
+ 14|             elif nums[i - 1] < nums[i] and nums[i] < nums[i + 1]:
+ 15|                 total += 1
+ 16|             left_max = max(left_max, nums[i])
+ 17|         return total
+
+=== ID: ext-find-words-that-can-be-formed-by-characters
+LeetCode #1160 · Find Words That Can Be Formed by Characters（拼写单词）· Easy · 分类：数组与哈希
+题意：用 chars 里的字母拼单词，每个字母只能用一次（每个单词都从整堆字母重新拼）。能拼出来的单词，长度加起来是多少？
+整体思路：像拿字母卡片拼单词：`chars` 是手里的一堆卡片，每张只能用一次。先数一数每种字母的卡片有几张（`have`）。对每个单词，也数一数它每种字母要几张（`need`）。只要有一种字母要的比手里的多，就拼不成；每种都够，就能拼成，把单词的长度加进答案。每个单词都用整堆卡片重新拼，互不影响。
+代码：
+  1| from collections import Counter
+  2| 
+  3| class Solution:
+  4|     def countCharacters(self, words: list[str], chars: str) -> int:
+  5|         have = Counter(chars)
+  6|         total = 0
+  7|         for word in words:
+  8|             need = Counter(word)
+  9|             ok = True
+ 10|             for ch in need:
+ 11|                 if need[ch] > have[ch]:
+ 12|                     ok = False
+ 13|                     break
+ 14|             if ok:
+ 15|                 total += len(word)
+ 16|         return total
+
+=== ID: ext-all-divisions-with-the-highest-score-of-a-binary-array
+LeetCode #2155 · All Divisions With the Highest Score of a Binary Array（分组得分最高的所有下标）· Medium · 分类：动态规划
+题意：在一串 0 和 1 的某个位置切一刀，得分 = 左边 0 的个数 + 右边 1 的个数。找出所有能拿到最高分的切法位置。
+整体思路：想象一条分界线从最左边一格一格往右挪。分界线在最左边时，左边是空的，得分就是全部 1 的个数。线每往右挪一格，就有一个数字从右边跑到左边：跑过去的是 0，左边多一个 0，得分 +1；是 1，右边少一个 1，得分 -1。一边挪一边记下最高分，以及哪些位置拿到了最高分。比如 [0,0,1,0] 的得分依次是 1,2,3,2,3，位置 2 和 4 最高。
+代码：
+  1| class Solution:
+  2|     def maxScoreIndices(self, nums: List[int]) -> List[int]:
+  3|         score = sum(nums)
+  4|         best = score
+  5|         answer = [0]
+  6|         for i in range(len(nums)):
+  7|             if nums[i] == 0:
+  8|                 score += 1
+  9|             else:
+ 10|                 score -= 1
+ 11|             if score > best:
+ 12|                 best = score
+ 13|                 answer = [i + 1]
+ 14|             elif score == best:
+ 15|                 answer.append(i + 1)
+ 16|         return answer
+
+=== ID: ext-find-number-of-ways-to-reach-the-k-th-stair
+LeetCode #3154 · Find Number of Ways to Reach the K-th Stair（到达第 K 级台阶的方案数）· Hard · 分类：动态规划
+题意：从第 1 级台阶出发，每次可以往下走 1 级（不能连着走，也不能从 0 级往下），或往上跳 1、2、4、8……级（一次比一次多一倍）：有几种走法最后停在第 k 级？
+整体思路：往上跳的步子是 1、2、4、8……一次比一次多一倍。从第 1 级出发往上跳 `jumps` 次，如果一步也不往下走，会站在第 2 的 `jumps` 次方级。要停在第 `k` 级，多出几级就要往下走几步。往下走不能连着两次，所以每一步都要单独放进一个「空隙」：第一跳之前、两跳之间、最后一跳之后，一共 `jumps`+1 个。从空隙里挑出这几个，有几种挑法就有几种走法。把每种跳的次数的走法加起来，就是答案。
+代码：
+  1| import math
+  2| 
+  3| 
+  4| class Solution:
+  5|     def waysToReachStair(self, k: int) -> int:
+  6|         total = 0
+  7|         # try every number of jumps up; 32 is more than enough
+  8|         for jumps in range(32):
+  9|             # with no steps down, jumping 1, 2, 4, ... ends on stair 2 ** jumps
+ 10|             top = 2 ** jumps
+ 11|             downs = top - k
+ 12|             # each step down needs its own gap: before, between or after the jumps
+ 13|             if downs >= 0 and downs <= jumps + 1:
+ 14|                 total += math.comb(jumps + 1, downs)
+ 15|         return total
+
+=== ID: ext-minimum-number-of-coins-to-be-added
+LeetCode #2952 · Minimum Number of Coins to be Added（需要添加的硬币的最小数量）· Medium · 分类：动态规划
+题意：手里有一些硬币，要让 1 到 target 的每个金额都能挑几枚凑出来，最少还要补几枚硬币（面值随便选）？
+整体思路：用 `reach` 表示：1 到 `reach` 的每个金额现在都能凑出来。先把硬币从小到大排好。下一枚硬币如果不超过 `reach` + 1，就用上它，能凑的范围一下子扩大到 `reach` + 这枚硬币；如果它比 `reach` + 1 还大，`reach` + 1 这个金额就怎么也凑不出来了，只好补一枚面值 `reach` + 1 的硬币，范围扩大到 2 × `reach` + 1。每次都补最大的有用硬币，补的枚数就最少。
+代码：
+  1| class Solution:
+  2|     def minimumAddedCoins(self, coins: List[int], target: int) -> int:
+  3|         coins.sort()
+  4|         reach = 0
+  5|         added = 0
+  6|         i = 0
+  7|         while reach < target:
+  8|             if i < len(coins) and coins[i] <= reach + 1:
+  9|                 reach += coins[i]
+ 10|                 i += 1
+ 11|             else:
+ 12|                 reach += reach + 1
+ 13|                 added += 1
+ 14|         return added
+
+=== ID: ext-first-missing-positive
+LeetCode #41 · First Missing Positive（缺失的第一个正数）· Hard · 分类：链表
+题意：给一串乱序的整数，找出没出现过的最小正整数（1、2、3……里第一个缺席的），只许在原来的格子里挪来挪去。
+整体思路：像电影院对号入座：数字 1 坐 0 号座位，数字 2 坐 1 号座位……数字 v 坐 v-1 号。先用互换座位的办法，让每个数字坐回自己的座位（负数、0 和太大的数没有座位，就先待着），不用另外的本子。坐好后从头看：第一个坐错人的座位是 i 号，说明数字 i+1 没来，它就是答案；如果全都坐对了，答案就是 n+1。
+代码：
+  1| class Solution:
+  2|     def firstMissingPositive(self, nums: list[int]) -> int:
+  3|         n = len(nums)
+  4|         # number v belongs in seat v - 1: send every number to its own seat
+  5|         for i in range(n):
+  6|             while 1 <= nums[i] <= n and nums[nums[i] - 1] != nums[i]:
+  7|                 seat = nums[i] - 1
+  8|                 nums[i], nums[seat] = nums[seat], nums[i]
+  9|         # the first seat holding the wrong number gives the answer
+ 10|         for i in range(n):
+ 11|             if nums[i] != i + 1:
+ 12|                 return i + 1
+ 13|         return n + 1
+
+=== ID: ext-count-subarrays-with-score-less-than-k
+LeetCode #2302 · Count Subarrays With Score Less Than K（统计得分小于 K 的子数组数目）· Hard · 分类：贪心
+题意：一段连着的数字的「分数」= 它们的和 × 个数。数一数有多少段连着的数字，分数严格小于 k。
+整体思路：用一个能伸缩的框。右边界 `right` 一格一格往右扩，把新数字装进框；如果框里的分数（和 × 个数）不小于 `k`，就从左边一个一个往外扔，直到分数小于 `k`。这时，以 `right` 结尾、起点在框里的每一段都合格（数字都是正的，段越短分数越小），一共有「框的长度」那么多段，全部加进答案。比如 [2,1,4,3,5]、k=10，一共 6 段。
+代码：
+  1| class Solution:
+  2|     def countSubarrays(self, nums: list[int], k: int) -> int:
+  3|         count = 0
+  4|         window_sum = 0
+  5|         left = 0
+  6|         for right in range(len(nums)):
+  7|             window_sum += nums[right]
+  8|             while window_sum * (right - left + 1) >= k:
+  9|                 window_sum -= nums[left]
+ 10|                 left += 1
+ 11|             count += right - left + 1
+ 12|         return count
+
+=== ID: ext-count-the-digits-that-divide-a-number
+LeetCode #2520 · Count the Digits That Divide a Number（统计能整除数字的位数）· Easy · 分类：数学与几何
+题意：看一个数的每一位数字，数一数有几位能整除这个数本身（同样的数字出现几次就算几次）。
+整体思路：把 `num` 一位一位拆开：用「除以 10 的余数」拿到个位，再用「除以 10 只留整数部分」把个位去掉，直到拆完。每拆出一位，就检查 `num` 能不能被它整除（除完余数是 0）。能的话就数一个。同一个数字出现几次就算几次，比如 121 里的两个 1 都算。
+代码：
+  1| class Solution:
+  2|     def countDigits(self, num: int) -> int:
+  3|         count = 0
+  4|         rest = num
+  5|         while rest > 0:
+  6|             digit = rest % 10
+  7|             if num % digit == 0:
+  8|                 count += 1
+  9|             rest = rest // 10
+ 10|         return count
+
+=== ID: ext-remove-duplicates-from-sorted-array
+LeetCode #26 · Remove Duplicates from Sorted Array（删除有序数组中的重复项）· Easy · 分类：数组与哈希
+题意：一排从小到大排好的数字，就在这排格子里把重复的去掉，让不同的数按原来的顺序挤到最前面，再交出不同的数有几个。
+整体思路：用两根手指：`i` 往后一个一个看数字，`k` 指着「下一个空位」，它前面放的都是留下来的不同数字。数字已经排好序，相同的一定挨在一起，所以只要和最后留下的那个数比一比：不一样就是新数字，写进空位，`k` 往后挪一格；一样就是重复的，跳过。最后 `k` 就是不同数字的个数。
+代码：
+  1| class Solution:
+  2|     def removeDuplicates(self, nums: list[int]) -> int:
+  3|         k = 1   # nums[0] .. nums[k - 1] are the different numbers kept so far
+  4|         for i in range(1, len(nums)):
+  5|             if nums[i] != nums[k - 1]:
+  6|                 nums[k] = nums[i]
+  7|                 k += 1
+  8|         return k
+
+=== ID: ext-power-of-two
+LeetCode #231 · Power of Two（2 的幂）· Easy · 分类：位运算
+题意：判断一个整数是不是 2 的幂，也就是能不能由 1 乘上若干个 2 得到（1、2、4、8、16……）。
+整体思路：2 的幂就是 1、2、4、8、16……这些数，都是 1 不停地乘 2 得到的。反过来想：把 `n` 不停地除以 2，只要能除尽就继续除。最后剩下 1，说明它就是 1 乘了好多个 2，是 2 的幂；剩下别的数（比如 3），就不是。0 和负数一定不是。例子 16 → 8 → 4 → 2 → 1，是 2 的幂。
+代码：
+  1| class Solution:
+  2|     def isPowerOfTwo(self, n: int) -> bool:
+  3|         if n <= 0:
+  4|             return False
+  5|         while n % 2 == 0:
+  6|             n = n // 2
+  7|         return n == 1

@@ -1,0 +1,419 @@
+=== ID: zt-minimum-cost-to-cut-a-stick
+原题：大厂真题 · Minimum Cost to Cut a Stick（切棍子的最小成本）
+原题题意：一根长 n 的棍子要在几个指定位置切开，每切一刀花「当时这段的长度」，顺序随你定，最少花多少？
+原题例子：minCost(n=7, cuts=[1, 3, 4, 5]) → 16 
+解题总结：头 0、尾 `n` 和排好的 `cuts` 拼成记号 `marks`；`best[left][right]` 记两个记号间切完最少花多少：按段从短到长，试每个中间记号当第一刀，挑最省的再加这段长度。
+技巧：区间动态规划（一段一段算，小段答案记在表里）：长段的答案用短段拼出来 / 加哨兵（头尾两个假记号）：0 和 `n` 也当记号，每段长度直接相减 / 枚举第一刀：先切哪刀都试一遍，挑最省的
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「在记号这里切开」；🧩 热身小题「先切哪一刀最省」
+原题的解法（变式的 code 就在它上面改；13 行，其中 13 行不是空行）：
+  1 | class Solution:
+  2 |     def minCost(self, n: int, cuts: list[int]) -> int:
+  3 |         marks = [0] + sorted(cuts) + [n]
+  4 |         count = len(marks)
+  5 |         best = [[0] * count for _ in range(count)]
+  6 |         for gap in range(2, count):
+  7 |             for left in range(count - gap):
+  8 |                 right = left + gap
+  9 |                 cheapest = float('inf')
+ 10 |                 for middle in range(left + 1, right):
+ 11 |                     cheapest = min(cheapest, best[left][middle] + best[middle][right])
+ 12 |                 best[left][right] = cheapest + marks[right] - marks[left]
+ 13 |         return best[0][count - 1]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`n` 是棍子的长度，`cuts` 是要切的那些位置，交出最少的总花费（整数）。类型标注只是说明书。
+  3 | `sorted` 把要切的位置从小到大排好，前面加上棍子的头 0，后面加上尾巴 `n`，这些都叫记号。例子 1 变成 [0,1,3,4,5,7]。
+  4 | `count` 是记号一共有几个，`len` 是数个数。例子 1 有 6 个。
+  5 | 做一张全是 0 的表格：`[0] * count` 是一行 `count` 个 0，一共做 `count` 行（`_` 是用不上的名字）。`best[left][right]` 记第 `left` 到第 `right` 个记号之间切完最少花多少。
+  6 | `gap` 是两个记号隔了几格，从 2 开始，先算短的段再算长的段。隔 1 格的段中间没有要切的地方，花费是 0，表格里已经填好了。
+  7 | `left` 是这一段左边的记号，从第 0 个开始往右挪。`range(count - gap)` 保证右边的记号不会跑出去。
+  8 | `right` 是这一段右边的记号，和左边隔着 `gap` 格。
+  9 | `cheapest` 记着这一段里面最省的切法花多少，先放一个无穷大 `float('inf')`，谁都比它小。
+ 10 | `middle` 是这一段的第一刀切在哪个记号：把夹在 `left` 和 `right` 中间的记号一个一个都试一遍。
+ 11 | 第一刀切在 `middle`，剩下左右两小段，它们更短，最少花费表格里早就算好了。加起来和 `cheapest` 比，`min` 留下小的。
+ 12 | 再加上第一刀自己的花费：这一段棍子的长度，就是右边记号减左边记号。例子 1 整根棍子是 7 - 0 = 7。
+ 13 | 从第 0 个记号（头）到最后一个记号（尾巴）就是整根棍子，交出它的最少花费。例子 1 交出 16，例子 2 交出 22。
+
+=== ID: zt-minimum-difficulty-of-a-job-schedule
+原题：大厂真题 · Minimum Difficulty of a Job Schedule（工作计划的最低难度）
+原题题意：一串工作要按顺序做，分成 d 天做完，每天至少一份，一天的难度是当天最难那份，总难度最小是多少？
+原题例子：minDifficulty(jobDifficulty=[6, 5, 4, 3, 2, 1], d=2) → 7 
+解题总结：表 `best[day][end]` 记 `day` 天做完前 `end` 份的最小难度：试最后一天从第 `start` 份做起，前面几天查表，加上今天最难那份 `hardest`，挑最小的。
+技巧：动态规划（大问题拆小，小答案记在表里）：前几天的最好分法直接查表 / 边挪边更新最大值：`start` 往前挪一格，只要和新加的那份比一次 / 无穷大占位：`float('inf')` 表示还做不到，`min` 一比就换掉
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「切一刀分两天」；🧩 热身小题「两天做完工作」
+原题的解法（变式的 code 就在它上面改；15 行，其中 15 行不是空行）：
+  1 | class Solution:
+  2 |     def minDifficulty(self, jobDifficulty: list[int], d: int) -> int:
+  3 |         n = len(jobDifficulty)
+  4 |         if n < d:
+  5 |             return -1
+  6 |         best = [[float('inf')] * (n + 1) for _ in range(d + 1)]
+  7 |         best[0][0] = 0
+  8 |         for day in range(1, d + 1):
+  9 |             for end in range(day, n + 1):
+ 10 |                 hardest = 0
+ 11 |                 for start in range(end - 1, day - 2, -1):
+ 12 |                     hardest = max(hardest, jobDifficulty[start])
+ 13 |                     total = best[day - 1][start] + hardest
+ 14 |                     best[day][end] = min(best[day][end], total)
+ 15 |         return best[d][n]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`jobDifficulty` 是每份工作的难度（必须按这个顺序做），`d` 是要分成几天，交出最小的总难度。类型标注只是说明书。
+  3 | `n` 是一共有几份工作，`len` 是数一数有几个。
+  4 | 如果工作比天数还少，每天至少做一份就不够分……
+  5 | ……做不到，交出 -1。例子 2：3 份工作要分 4 天，不行。
+  6 | 做一张表 `best`：`for _ in range(d + 1)` 做出 `d + 1` 行（用了几天），每行 `n + 1` 格（做完了前几份）。`float('inf')` 是「无穷大」，比任何数都大，表示「还没找到办法」。
+  7 | 0 天做完 0 份工作，难度是 0：这是表里第一格能确定的答案，后面都从它算出来。
+  8 | `day` 从第 1 天一直到第 `d` 天（`range` 的第二个数取不到，所以写 `d + 1`），一天一天往表里填。
+  9 | `end` 表示「做完前 `end` 份」：`day` 天每天至少一份，所以至少要 `day` 份，从 `day` 一直试到 `n`。
+ 10 | `hardest` 记最后一天那一段里最难的那份，一开始还没放工作，先是 0。
+ 11 | `start` 是最后一天做的第一份工作的位置。第三个数 `-1` 让 `range` 倒着数：从 `end - 1` 往前挪，一直挪到 `day - 1`（`day - 2` 取不到），给前面每天至少留一份。
+ 12 | 最后一天多做了第 `start` 份，`max` 留下更大的那个，这一天最难的那份就更新好了。
+ 13 | 这种分法的总难度 = 前面 `day - 1` 天做完前 `start` 份的最小难度（直接查表）+ 最后一天的难度。
+ 14 | `min` 留下更小的：如果这种分法更省力，就把它写进表里这一格。
+ 15 | 交出「用 `d` 天做完全部 `n` 份」那一格。例子 1：前 5 份放第一天（最难 6），最后一份放第二天（1），6 + 1 = 7。
+
+=== ID: zt-number-of-zigzag-arrays-i
+原题：大厂真题 · Number of ZigZag Arrays I（锯齿形数组的总数 I）
+原题题意：长度为 n、每个数在 l 到 r 之间，挨着的不相等、连着三个不能一直变大或变小，这样的数组有几个？
+原题例子：zigZagArrays(n=3, l=4, r=5) → 2 
+解题总结：两本账 `go_up`、`go_down` 记最后一个数是谁、下一步该往上或往下的数组各几个；每加一个数，用边走边加的 `below`、`above` 算出新账，最后两本全加起来。
+技巧：动态规划（记账，每步只用上一步的账）：只记最后一个数和下一步方向 / 前缀和（边走边加的总数）：`below`、`above` 一路累加，不用每次重算 / 只看有几个数：[4,5] 和 [1,2] 答案一样，用 0、1、2…… 代替真正的数
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「前面一共有几颗」；🧩 热身小题「两本账再接一个数」
+原题的解法（变式的 code 就在它上面改；20 行，其中 20 行不是空行）：
+  1 | class Solution:
+  2 |     def zigZagArrays(self, n: int, l: int, r: int) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         size = r - l + 1
+  5 |         go_up = [1] * size
+  6 |         go_down = [1] * size
+  7 |         for _ in range(n - 1):
+  8 |             new_go_up = [0] * size
+  9 |             new_go_down = [0] * size
+ 10 |             below = 0
+ 11 |             for value in range(size):
+ 12 |                 new_go_down[value] = below
+ 13 |                 below = (below + go_up[value]) % MOD
+ 14 |             above = 0
+ 15 |             for value in range(size - 1, -1, -1):
+ 16 |                 new_go_up[value] = above
+ 17 |                 above = (above + go_down[value]) % MOD
+ 18 |             go_up = new_go_up
+ 19 |             go_down = new_go_down
+ 20 |         return (sum(go_up) + sum(go_down)) % MOD
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`n` 是数组要多长，能用的数是 `l` 到 `r`，交出锯齿形数组有几个。`int` 这些类型标注只是说明书。
+  3 | 个数可能多得吓人，题目只要除以 `MOD` 的余数。`10**9` 是 10 的 9 次方，所以 `MOD` 是 1000000007。
+  4 | `size` 是能用的数有几个。答案只看有几个数能用：[4,5] 和 [1,2] 都是 2 个数，答案一样。下面用 0、1、2…… 代表从小到大第几个数。
+  5 | `go_up[v]` 记「最后一个数是第 v 个、下一步该往上走（接更大的数）」的数组有几个。只有一个数时往哪走都行，`[1] * size` 让每格先是 1。
+  6 | `go_down[v]` 记「最后一个数是第 v 个、下一步该往下走（接更小的数）」的数组有几个，一开始每格也是 1。
+  7 | 数组从 1 个数长到 `n` 个数，要再加 `n - 1` 次数字，`range(n - 1)` 就转这么多圈。`_` 表示圈数用不上。
+  8 | 新账 `new_go_up`：加上新数字以后「下一步该往上」的个数。`[0] * size` 先全是 0。
+  9 | 新账 `new_go_down`：加上新数字以后「下一步该往下」的个数，也先全是 0。
+ 10 | `below` 是边走边加的总数：比现在这个数小的那些数，在 `go_up` 里一共有几个数组。还没开始加，先是 0。
+ 11 | `value` 从最小的数（0）开始往大的看，它就是要接在后面的新数字。
+ 12 | 从比它小的数往上走到 `value`，这样的数组正好有 `below` 个。往上走完，下一步该往下，所以记进 `new_go_down`。
+ 13 | 再把 `value` 自己的 `go_up` 加进 `below`，留给后面更大的数；`%` 只留除以 `MOD` 的余数，免得数字太大。
+ 14 | `above` 也是边走边加的总数：比现在这个数大的那些数，在 `go_down` 里一共有几个数组，先是 0。
+ 15 | `range(size - 1, -1, -1)` 让 `value` 从最大的数倒着数到 0（每次减 1），这样比它大的数都已经加好了。
+ 16 | 从比它大的数往下走到 `value`，正好有 `above` 个。往下走完，下一步该往上，所以记进 `new_go_up`。
+ 17 | 把 `value` 自己的 `go_down` 加进 `above`，留给更小的数，同样只留余数。
+ 18 | 新账算好了，`go_up` 换成新的……
+ 19 | ……`go_down` 也换成新的，数组就长了一个数。例子 l=1、r=3：长度 2 时 `go_up` 是 [2,1,0]，`go_down` 是 [0,1,2]。
+ 20 | 每个数组下一步不是该往上就是该往下，两本账全加起来就是答案，再取一次余数。例子 n=3、l=1、r=3：5 + 5 = 10。
+
+=== ID: zt-stone-game-ii
+原题：大厂真题 · Stone Game II（石子游戏 II）
+原题题意：一排石子堆，两人轮流从最前面拿 1 到 2M 堆（M 从 1 开始，会变大），Alice 先拿，她最多能拿到几颗？
+原题例子：stoneGameII(piles=[2, 7, 9, 4, 4]) → 10 
+解题总结：`best[i][m]` 记从第 `i` 堆开始拿、M 是 `m` 时最多拿几颗。从后往前算：能拿完就全拿，否则试每个 `x`，剩下总数 `suffix[i]` 减对手的 `rival`，挑最大。
+技巧：后缀和（从某处到最后的总数）：`suffix[i]` 一下就知道还剩几颗 / 博弈动态规划（两人都用最好的拿法，答案记在表里）：我拿的 = 剩下总数 − 对手最多拿的
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「从后往前加一加」；🧩 热身小题「每次拿一堆或两堆」
+原题的解法（变式的 code 就在它上面改；16 行，其中 16 行不是空行）：
+  1 | class Solution:
+  2 |     def stoneGameII(self, piles: list[int]) -> int:
+  3 |         n = len(piles)
+  4 |         suffix = [0] * (n + 1)
+  5 |         for i in range(n - 1, -1, -1):
+  6 |             suffix[i] = suffix[i + 1] + piles[i]
+  7 |         best = [[0] * (n + 1) for _ in range(n + 1)]
+  8 |         for i in range(n - 1, -1, -1):
+  9 |             for m in range(1, n + 1):
+ 10 |                 if i + 2 * m >= n:
+ 11 |                     best[i][m] = suffix[i]
+ 12 |                 else:
+ 13 |                     for x in range(1, 2 * m + 1):
+ 14 |                         rival = best[i + x][max(m, x)]
+ 15 |                         best[i][m] = max(best[i][m], suffix[i] - rival)
+ 16 |         return best[0][1]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`piles` 是排成一行的石子堆，交出 Alice 最多能拿到几颗石子。类型标注只是说明书。
+  3 | `n` 是一共有几堆石子。
+  4 | `suffix` 是 n+1 个 0：`suffix[i]` 要记从第 i 堆到最后一共有几颗。多出来的最后一格表示「后面没有了」，就是 0。
+  5 | 从最后一堆往前走：`range(n - 1, -1, -1)` 是 n-1、n-2……一直数到 0。
+  6 | 第 i 堆往后的总数 = 第 i 堆 + 第 i+1 堆往后的总数。例子 [2,7,9,4,4]：`suffix[3]` = 4 + 4 = 8，`suffix[0]` = 26。
+  7 | `best` 是一张 (n+1)×(n+1) 的表格，先全是 0。`best[i][m]` 记：轮到某人从第 i 堆开始拿、M 等于 m 时，他最多能拿到几颗。
+  8 | 从最后一行往前填：算第 i 行时要用到后面那些行，后面的要先算好。
+  9 | M 的每一种可能（1 到 n）都算一遍。M 再大也没用，因为一共只有 n 堆。
+ 10 | 如果一次最多能拿的 2M 堆，已经够把剩下的全拿走（`>=` 是大于或等于）……
+ 11 | ……那就全拿走最划算，能拿到剩下的全部 `suffix[i]` 颗。
+ 12 | 否则（`else`），就要好好想想这次拿几堆。
+ 13 | 把拿 x 堆的每种拿法都试一遍：`range(1, 2 * m + 1)` 正好是 1 到 2M。
+ 14 | 拿走 x 堆后轮到对手，从第 i+x 堆开始，M 变成 `max(m, x)`（两个里大的那个）。对手也很聪明，查表就知道他能拿到 `rival` 颗。
+ 15 | 剩下一共 `suffix[i]` 颗，除了对手拿的 `rival` 颗，其余都是我的。`max` 留下所有拿法里最多的那个。
+ 16 | Alice 先拿，从第 0 堆开始、M 是 1，查表交出 `best[0][1]`。例子 [2,7,9,4,4] 交出 10。
+
+=== ID: zt-champagne-tower
+原题：大厂真题 · Champagne Tower（香槟塔）
+原题题意：香槟杯摆成金字塔，从塔顶倒进几杯香槟，问指定的那只杯子装了多满（0 到 1）。
+原题例子：champagneTower(poured=0, query_row=0, query_glass=0) → 0 
+解题总结：不一点点倒，直接算每只杯子一共流进多少：`row` 记这一层，每只杯子超过 1 杯的部分平分两半，流给下一层第 `j`、`j + 1` 只；最后超过 1 的算满。
+技巧：模拟（照着题目一步步算）：只算一共流进多少，不管倒的先后 / 滚动数组（只留一层）：算完下一层就把 `row` 换掉，空间只要一层
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「往每边流多少」；🧩 热身小题「多出来的往下流」
+原题的解法（变式的 code 就在它上面改；12 行，其中 12 行不是空行）：
+  1 | class Solution:
+  2 |     def champagneTower(self, poured: int, query_row: int, query_glass: int) -> float:
+  3 |         row = [poured]
+  4 |         for _ in range(query_row):
+  5 |             next_row = [0] * (len(row) + 1)
+  6 |             for j, amount in enumerate(row):
+  7 |                 extra = (amount - 1) / 2
+  8 |                 if extra > 0:
+  9 |                     next_row[j] += extra
+ 10 |                     next_row[j + 1] += extra
+ 11 |             row = next_row
+ 12 |         return min(1, row[query_glass])
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`poured` 是倒了几杯，`query_row`、`query_glass` 是要问的杯子在第几层、第几只（都从 0 开始数），交出它装了几成满（`float` 是小数）。
+  3 | `row` 记下这一层每只杯子一共流进了多少香槟，可以超过 1 杯，先不管装不装得下。最顶层只有 1 只杯子，倒的香槟全都流进它。
+  4 | 一层一层往下算，算 `query_row` 次就到了要问的那一层。`_` 表示这个次数用不上。
+  5 | 下一层比这一层多 1 只杯子，先都当成 0。`[0] * 3` 就是 [0, 0, 0]。
+  6 | `enumerate` 一边数位置一边拿：`j` 是这一层的第几只杯子，`amount` 是流进它的香槟。
+  7 | 杯子只装得下 1 杯，多出来 `amount - 1`，平分成两半往下流。`/` 除出来是小数。例子倒 2 杯：顶上多出 1 杯，每边流下 0.5 杯。
+  8 | `>` 是「大于」：多出来的比 0 多，才真的有香槟往下流；没装满的杯子不往下流。
+  9 | 一半流给左下方的杯子，也就是下一层的第 `j` 只。`+=` 是加上，因为一只杯子会接住左上、右上两只杯子流下来的。
+ 10 | 另一半流给右下方的杯子，也就是下一层的第 `j + 1` 只。
+ 11 | 下一层算好了，把它当成「这一层」，接着往下算。
+ 12 | 流进来的可能超过 1 杯，可杯子最多装 1 杯，`min` 取小的那个。例子倒 2 杯问第 1 层第 1 只：流进 0.5 杯，交出 0.5。
+
+=== ID: zt-find-all-possible-stable-binary-arrays-i
+原题：大厂真题 · Find All Possible Stable Binary Arrays I（找出所有稳定的二进制数组 I）
+原题题意：用正好 zero 个 0 和 one 个 1 排成一排，一样的数字最多只能连着 limit 个，一共有几种排法？
+原题例子：numberOfStableArrays(zero=1, one=1, limit=2) → 2 
+解题总结：两张表 `end_with_0`、`end_with_1` 记用了 `i` 个 0、`j` 个 1、最后放 0 或 1 的排法数；接一个数就把少一个的排法全加上，再减掉连得超过 `limit` 个的。
+技巧：动态规划（小答案记在表里接着用）：只记用了几个 0、几个 1、最后放的是谁 / 先多算再减掉：先随便接，再把正好连了 limit+1 个的那些减掉 / 取余数：Python 的 `%` 会把负数变回正的余数
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「后面都能接个 1」；🧩 热身小题「接上再减掉」
+原题的解法（变式的 code 就在它上面改；20 行，其中 20 行不是空行）：
+  1 | class Solution:
+  2 |     def numberOfStableArrays(self, zero: int, one: int, limit: int) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         end_with_0 = [[0] * (one + 1) for _ in range(zero + 1)]
+  5 |         end_with_1 = [[0] * (one + 1) for _ in range(zero + 1)]
+  6 |         for i in range(1, min(zero, limit) + 1):
+  7 |             end_with_0[i][0] = 1
+  8 |         for j in range(1, min(one, limit) + 1):
+  9 |             end_with_1[0][j] = 1
+ 10 |         for i in range(1, zero + 1):
+ 11 |             for j in range(1, one + 1):
+ 12 |                 end_with_0[i][j] = end_with_0[i - 1][j] + end_with_1[i - 1][j]
+ 13 |                 if i > limit:
+ 14 |                     end_with_0[i][j] -= end_with_1[i - limit - 1][j]
+ 15 |                 end_with_1[i][j] = end_with_0[i][j - 1] + end_with_1[i][j - 1]
+ 16 |                 if j > limit:
+ 17 |                     end_with_1[i][j] -= end_with_0[i][j - limit - 1]
+ 18 |                 end_with_0[i][j] %= MOD
+ 19 |                 end_with_1[i][j] %= MOD
+ 20 |         return (end_with_0[zero][one] + end_with_1[zero][one]) % MOD
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`zero` 是要放几个 0，`one` 是要放几个 1，`limit` 是一样的数字最多连着几个，交出排法有几种。类型标注只是说明书。
+  3 | 答案可能很大，题目要交出除以 `MOD`（10 亿零 7）的余数。`**` 是乘方，`10**9` 就是 10 亿。
+  4 | 造表 `end_with_0`：第 i 行第 j 格记「用 i 个 0、j 个 1、最后一个是 0」的排法有几种。`[0] * (one + 1)` 是一排 0，`for _ in range(zero + 1)` 做出 `zero + 1` 排。
+  5 | 再造一张一样大的表 `end_with_1`：记最后一个是 1 的排法有几种。
+  6 | 先填只有 0、没有 1 的情况：全是 0 最多只能连着 `limit` 个，所以 `i` 从 1 数到 `zero` 和 `limit` 里小的那个。
+  7 | 全是 0 只有 1 种排法，最后一个当然是 0。例子 1：只有一个 0 的 [0] 算 1 种。
+  8 | 只有 1、没有 0 的情况也一样：1 最多连着 `limit` 个。
+  9 | 全是 1 也只有 1 种排法，最后一个是 1。
+ 10 | 然后一格一格填表：`i` 是用了几个 0……
+ 11 | ……`j` 是用了几个 1，这里 0 和 1 都至少用一个。
+ 12 | 最后放 0：拿用了 i-1 个 0、j 个 1 的任何一种排法（最后是 0 或 1 都行），后面接一个 0。
+ 13 | 但如果 `i` 超过 `limit`，接上去可能变成 limit+1 个 0 连在一起，这些不合格……
+ 14 | ……不合格的就是「前面以 1 结尾，后面正好接 limit+1 个 0」，有 `end_with_1[i - limit - 1][j]` 种，`-=` 把它们减掉。
+ 15 | 最后放 1 也一样：拿用了 i 个 0、j-1 个 1 的任何排法，后面接一个 1。
+ 16 | 如果 `j` 超过 `limit`，可能出现 limit+1 个 1 连在一起……
+ 17 | ……那些是「前面以 0 结尾，后面正好接 limit+1 个 1」的排法，减掉。例子 2（`limit`=1）：[0,1,1] 就是这样被减掉的。
+ 18 | `%=` 是换成除以 `MOD` 的余数，让数一直不太大。就算刚才减成了负数，Python 的 `%` 也会变回正的余数。
+ 19 | 另一张表的这一格也取余数。
+ 20 | 0 和 1 全部用完：最后是 0 的排法加上最后是 1 的排法，再取余数交出去。例子 3 交出 14。
+
+=== ID: zt-minimum-falling-path-sum
+原题：大厂真题 · Minimum Falling Path Sum（下降路径最小和）
+原题题意：在 n×n 的数字方格里，从第一行往下走到最后一行，每步去正下方或斜下方，路上的数加起来最小是多少？
+原题例子：minFallingPathSum(matrix=[[2, 1, 3], [6, 5, 4], [7, 8, 9]]) → 13 
+解题总结：`best` 记走到上一行每格的最小和，一行行往下算：这格的数加上左上、正上、右上三格里最小的和；算到最后一行，`min(best)` 就是答案。
+技巧：动态规划（大问题拆小，答案一行行记下来）：每格只看上一行三格 / 滚动数组（只留一行）：算完新一行就换掉旧的，空间只要一行
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「上面三格拿出来」；🧩 热身小题「从上面三格挑最小」
+原题的解法（变式的 code 就在它上面改；15 行，其中 15 行不是空行）：
+  1 | class Solution:
+  2 |     def minFallingPathSum(self, matrix: list[list[int]]) -> int:
+  3 |         n = len(matrix)
+  4 |         best = matrix[0]
+  5 |         for row in range(1, n):
+  6 |             new_best = [0] * n
+  7 |             for col in range(n):
+  8 |                 above = best[col]
+  9 |                 if col > 0:
+ 10 |                     above = min(above, best[col - 1])
+ 11 |                 if col < n - 1:
+ 12 |                     above = min(above, best[col + 1])
+ 13 |                 new_best[col] = matrix[row][col] + above
+ 14 |             best = new_best
+ 15 |         return min(best)
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`matrix` 是 n×n 的数字表格（列表里装着列表，一个小列表是一行），交出从第一行一路往下走到最后一行，经过的数加起来最小是多少。类型标注只是说明书。
+  3 | `n` 是表格有几行（也是几列），`len` 是数一数有几个。
+  4 | `best[col]` 记：走到这一行第 `col` 列时，路上的数加起来最小是多少。第一行刚出发，和就是那一格自己的数。
+  5 | 从第二行（编号 1）开始一行一行往下算。`range(1, n)` 是 1、2……一直到 `n - 1`。
+  6 | `new_best` 是这一行的新答案，先放 `n` 个 0 占位置（`[0] * n`）。
+  7 | 这一行一格一格算，`col` 是列号。
+  8 | 能走到这一格的，只有上一行的左上、正上、右上三格。先拿正上方那格的最小和。
+  9 | 如果左边还有列（`col > 0`），就有左上方那一格……
+ 10 | ……`min` 取小的那个：左上方的和更小，就换成它。
+ 11 | 如果右边还有列（`col < n - 1`），就有右上方那一格……
+ 12 | ……右上方的和更小，就换成它。
+ 13 | 走到这一格的最小和 = 这一格的数 + 上面三格里最小的那个和。例 1 第二行中间那格：5 + 1 = 6。
+ 14 | 这一行算完了，换成新的一行，接着往下算。
+ 15 | `min(best)` 找出最后一行里最小的和，就是答案。例 1：最后一行是 [13, 13, 14]，答案 13。
+
+=== ID: zt-find-the-lexicographically-smallest-valid-sequence
+原题：大厂真题 · Find the Lexicographically Smallest Valid Sequence（字典序最小的合法序列）
+原题题意：从 word1 里按从左到右的顺序挑出一些字母，拼成的词最多改 1 个字母就等于 word2，交出挑中的位置。
+原题例子：validSequence(word1="vbcca", word2="abc") → [0, 1, 2] 
+解题总结：先从右往左算 `tail_start[i]`：从 `i` 往后不改字母能找齐 `word2` 末尾多长；再从左往右，字母一样就拿，不一样而且后面找得齐，就用掉改字母的机会。
+技巧：贪心（每一步挑眼前最好的）：从左往右能拿就拿，位置越靠前越好 / 后缀预处理（先从后往前算好）：`tail_start` 一查就知道后面能不能找齐 / 双指针：`i` 走 `word1`，`j` 走 `word2`，配上一个 `j` 才往后挪
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「配上就往前挪」；🧩 热身小题「后面能找齐多少」
+原题的解法（变式的 code 就在它上面改；26 行，其中 26 行不是空行）：
+  1 | class Solution:
+  2 |     def validSequence(self, word1: str, word2: str) -> List[int]:
+  3 |         n = len(word1)
+  4 |         m = len(word2)
+  5 |         tail_start = [m] * (n + 1)
+  6 |         j = m
+  7 |         for i in range(n - 1, -1, -1):
+  8 |             if j > 0 and word1[i] == word2[j - 1]:
+  9 |                 j -= 1
+ 10 |             tail_start[i] = j
+ 11 |         answer = []
+ 12 |         changed = False
+ 13 |         j = 0
+ 14 |         for i in range(n):
+ 15 |             if j == m:
+ 16 |                 break
+ 17 |             if word1[i] == word2[j]:
+ 18 |                 answer.append(i)
+ 19 |                 j += 1
+ 20 |             elif not changed and tail_start[i + 1] <= j + 1:
+ 21 |                 answer.append(i)
+ 22 |                 changed = True
+ 23 |                 j += 1
+ 24 |         if j < m:
+ 25 |             return []
+ 26 |         return answer
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`word1`、`word2` 是两个字符串，交出挑出来的位置列表（挑不出来交空列表）。类型标注只是说明书。
+  3 | `n` 是 `word1` 的长度（`len` 数有几个字母）。
+  4 | `m` 是 `word2` 的长度，也就是要挑几个位置。
+  5 | `tail_start[i]` 记：只用 `word1` 从位置 `i` 起的字母、一个不改，`word2` 最早能从第几个字母起一直到末尾都按顺序找齐。先都填 `m`，表示一个也找不齐。
+  6 | `j` 从 `word2` 的末尾往前数：`word2[j:]`（从 `j` 到末尾）是已经找齐的一段，一开始一段也没有。
+  7 | `range(n - 1, -1, -1)` 是从最后一个位置倒着走到 0。
+  8 | 如果 `word2` 前面还有字母没找齐，而且这个字母正好是还没找齐的最后一个字母 `word2[j - 1]`……
+  9 | ……就用它配上，找齐的一段往前长一个字母（`-=` 是减去）。
+ 10 | 记下从位置 `i` 往后，`word2` 从第 `j` 个字母起都能找齐。例子 2 里 `tail_start` 是 [1,2,2,2,2,3]。
+ 11 | `answer` 装挑出来的位置，一开始是空的。
+ 12 | `changed` 记「改一个字母」的机会用掉没有，`False` 表示还没用。
+ 13 | `j` 现在改成从左往右数：`word2` 里下一个要配的字母的位置，先是 0。
+ 14 | 从左往右看 `word1` 的每个位置 `i`：越靠前的位置越先考虑，挑出来的编号就最小。
+ 15 | 如果 `word2` 的字母已经全部配齐了（`==` 是问「相等吗」）……
+ 16 | ……`break` 跳出循环，后面不用再看了。
+ 17 | 如果这个字母正好和 `word2` 下一个要配的字母一样……
+ 18 | ……直接拿下这个位置。拿最靠前的总不会错：原来能配好的方案，把这一个换成这里也照样能配好，还不用改字母。
+ 19 | `word2` 下一个要配的字母往后挪一个。
+ 20 | `elif` 是「否则如果」：字母不一样，但机会还没用（`not` 是「不是」），而且 `tail_start[i + 1] <= j + 1`，也就是 `word2` 剩下的字母在 `i` 后面能原样找齐……
+ 21 | ……就把这个位置的字母改掉，拿下它。例子 2 里位置 2 的 c 改成 b。
+ 22 | 记下机会已经用掉了，以后只能拿一模一样的字母。
+ 23 | `word2` 下一个要配的字母往后挪一个。
+ 24 | 如果看完了 `word1`，`word2` 还没配齐（`j < m`）……
+ 25 | ……说明挑不出来，交出空列表。例子 3 的 "aaaaaa" 配不出 "aaabc"，就是这样。
+ 26 | 配齐了，交出挑出来的位置。例子 2 交出 [1,2,4]。
+
+=== ID: zt-earliest-finish-time-for-land-and-water-rides-i
+原题：大厂真题 · Earliest Finish Time for Land and Water Rides I（最早完成陆地和水上游乐设施的时间 I）
+原题题意：陆地项目和水上项目各挑一个玩，先玩哪个都行，开门了才能玩，最早什么时候能两个都玩完？
+原题例子：earliestFinishTime(landStartTime=[2, 8], landDuration=[4, 1], waterStartTime=[6], waterDuration=[3]) → 9 
+解题总结：小帮手 `finish_both` 算「先玩第一类再玩第二类」最早几点玩完：第一个挑最早玩完的，第二个每个都试、开始时间取晚的；两种先后各算一次，挑早的。
+技巧：贪心（每一步挑眼前最好的）：第一个越早玩完越好，第二个只会开始得更早、不会更晚 / 写个小帮手：两种先后只是参数对调，写一次用两次 / 无穷大占位：`best` 先是 `float('inf')`，任何真的时间都比它小
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「几点能玩完」；🧩 热身小题「等它开门再开玩」
+原题的解法（变式的 code 就在它上面改；12 行，其中 12 行不是空行）：
+  1 | class Solution:
+  2 |     def earliestFinishTime(self, landStartTime: List[int], landDuration: List[int], waterStartTime: List[int], waterDuration: List[int]) -> int:
+  3 |         def finish_both(first_starts, first_durations, second_starts, second_durations):
+  4 |             first_done = min(start + duration for start, duration in zip(first_starts, first_durations))
+  5 |             best = float('inf')
+  6 |             for start, duration in zip(second_starts, second_durations):
+  7 |                 begin = max(first_done, start)
+  8 |                 best = min(best, begin + duration)
+  9 |             return best
+ 10 |         land_first = finish_both(landStartTime, landDuration, waterStartTime, waterDuration)
+ 11 |         water_first = finish_both(waterStartTime, waterDuration, landStartTime, landDuration)
+ 12 |         return min(land_first, water_first)
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：四串数分别是陆地项目的开门时间、要玩多久，水上项目的开门时间、要玩多久，交出最早全部玩完的时间。类型标注只是说明书。
+  3 | 在方法里面再定义一个小帮手 `finish_both`：算「先玩第一类、再玩第二类」最早几点玩完。两种先后都要算，写一次就能用两次。
+  4 | `zip` 把开门时间和玩多久一对一对配好，括号里的 `for` 给每一对算出「开门 + 玩多久」，就是它最早几点玩完，`min` 挑最早的。例子 1 陆地：2+4=6、8+1=9，挑 6。
+  5 | `best` 记目前最早的结束时间，先设成「无穷大」`float('inf')`，任何真的时间都比它小。
+  6 | 把第二类的每个项目都试一遍：`start` 是它的开门时间，`duration` 是要玩多久。
+  7 | 要等第一个玩完、而且它也开门了才能开始，所以开始时间是两个里晚的那个（`max`）。例子 1：max(6, 6) = 6。
+  8 | 结束时间 = 开始 + 玩多久，`min` 留下更早的那个。例子 1：6 + 3 = 9。
+  9 | 交出这种先后顺序下最早的结束时间。
+ 10 | 先陆地后水上：把陆地的两串放前面，交给小帮手。例子 1 得到 9。
+ 11 | 先水上后陆地：两类对调再算一次。例子 1：水上 6+3=9 玩完，陆地 1 在 max(9,8)=9 开始，10 玩完。
+ 12 | 两种先后里挑早的交出。例子 1：min(9, 10) = 9。
+
+=== ID: zt-minimum-initial-energy-to-finish-tasks
+原题：大厂真题 · Minimum Initial Energy to Finish Tasks（完成所有任务的最少初始能量）
+原题题意：每个任务开始前能量要够门槛，做完会花掉一些。顺序随便排，一开始最少带多少能量才能全做完？
+原题例子：minimumEffort(tasks=[[1, 2], [2, 4], [4, 8]]) → 8 
+解题总结：按门槛减花费从大到小排 `tasks`，从 0 能量出发一个个做：手上 `energy` 不够 `minimum` 就差多少补多少，记进 `start_energy`，再扣掉 `actual`。
+技巧：贪心（每一步挑眼前最好的）：多出来越多的任务越早做，留下的能量接着用 / 差多少补多少：不够时就当成出发时多带了这么多 / `lambda`（随手写的小函数）：告诉 `sort` 按门槛减花费来排
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「还差多少能量」；🧩 热身小题「差多少补多少」
+原题的解法（变式的 code 就在它上面改；11 行，其中 11 行不是空行）：
+  1 | class Solution:
+  2 |     def minimumEffort(self, tasks: list[list[int]]) -> int:
+  3 |         tasks.sort(key=lambda task: task[1] - task[0], reverse=True)
+  4 |         start_energy = 0
+  5 |         energy = 0
+  6 |         for actual, minimum in tasks:
+  7 |             if energy < minimum:
+  8 |                 start_energy += minimum - energy
+  9 |                 energy = minimum
+ 10 |             energy -= actual
+ 11 |         return start_energy
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`tasks` 是一串任务，每个任务是 [花掉的能量, 开始前至少要有的能量] 两个数，交出一开始最少要带多少能量。类型标注只是说明书。
+  3 | 排队：`sort` 把任务重新排好；`key` 说按什么排，`lambda` 是随手写的小函数，算出「门槛 `task[1]` 减花费 `task[0]`」；`reverse=True` 是从大到小。例子 1 排成 [4,8]、[2,4]、[1,2]。
+  4 | `start_energy` 记一开始要带多少能量，先当作 0，不够的时候再往上补。
+  5 | `energy` 是手上现在有多少能量，也先是 0。
+  6 | 按排好的顺序一个个做任务：每个任务拆成两个数，`actual` 是要花掉的能量，`minimum` 是开始前的门槛。
+  7 | 如果手上的能量不到门槛（`<` 是「小于」），这个任务开始不了……
+  8 | ……差多少就补多少，记进 `start_energy`。就当是出发时多带了这么多：每个任务扣的能量是固定的，一开始多带几点，到这里也正好多几点。
+  9 | 补完以后，手上的能量正好等于门槛。例子 1：第一个任务 [4,8] 要补 8，手上变成 8。
+ 10 | 做这个任务，扣掉花掉的能量（`-=` 是减掉）。例子 1：8 - 4 = 4，下一个任务 [2,4] 的门槛是 4，够了，不用补。
+ 11 | 全部做完，交出一开始要带的能量。例子 1 交出 8。

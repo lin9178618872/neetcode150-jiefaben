@@ -1,0 +1,389 @@
+=== ID: zt-smallest-divisible-digit-product-ii
+大厂真题 · Smallest Divisible Digit Product II（最小可整除数位乘积 II）
+题意：找出不小于 num 的最小的数：每一位都不是 0，每一位数字乘起来还要能被 t 整除。
+解题总结：`need` 记前几位乘完 `t` 还差多少，`num` 自己行就交出；不行就从后往前挑一位 `i` 换成更大的 `d`，空位放 1、最后放补齐的 `tail`；都不行就用更长的数。
+步骤：小帮手 `fewest_digits` 从 9 往 2 除，用最少的数字凑出 `target`，最后剩的比 1 大就交 `None` / 先算 `whole_tail`：是 `None` 说明 `t` 里有 11、13 这种乘不出的，交出 '-1' / 从左往右看 `num`，`need` 除掉 `math.gcd`（这位能乘掉的部分）记下还差多少，碰到 '0' 就停 / 每位都不是 0 且 `need[n] == 1`，`num` 自己就是答案 / 从后往前挑位置 `i` 换成更大的 `d`，算出还要补的 `tail`；`len(tail) <= room` 就拼出答案 / 同样长都不行，就用 `n + 1` 位：前面放 1，后面放 `whole_tail`
+技巧：最大公约数 gcd（能同时整除两个数的最大的数）：除掉它就是这一位帮不上、还差的 / 从后往前改：越靠后的位换大，前面照抄得越多，数就越小 / 大数字先除：先用 9、8 去除，数字用得最少，空位放 1 最小
+关键行：第 14 行 乘上这一位后 t 还差的部分：和这位数字共有的因子已经凑到了，除掉；第 22 行 前面照抄、这一位换大、空位放 1、最后放补齐的数字；从后往前第一个能成的就最小；第 28 行 补齐时先用 9、8 这样大的数字去除，用的数字最少，能空出更多位放 1
+主解法代码（Python）：
+  1 | import math
+  4 | class Solution:
+  5 |     def smallestNumber(self, num: str, t: int) -> str:
+  6 |         whole_tail = self.fewest_digits(t)
+  7 |         if whole_tail is None:
+  8 |             return '-1'
+  9 |         n = len(num)
+ 10 |         need = [t]
+ 11 |         for digit in num:
+ 12 |             if digit == '0':
+ 13 |                 break
+ 14 |             need.append(need[-1] // math.gcd(need[-1], int(digit)))
+ 15 |         if len(need) == n + 1 and need[n] == 1:
+ 16 |             return num
+ 17 |         for i in range(min(len(need), n) - 1, -1, -1):
+ 18 |             room = n - 1 - i
+ 19 |             for d in range(int(num[i]) + 1, 10):
+ 20 |                 tail = self.fewest_digits(need[i] // math.gcd(need[i], d))
+ 21 |                 if len(tail) <= room:
+ 22 |                     return num[:i] + str(d) + '1' * (room - len(tail)) + tail
+ 23 |         return '1' * max(n + 1 - len(whole_tail), 0) + whole_tail
+ 25 |     def fewest_digits(self, target: int) -> str | None:
+ 26 |         digits = []
+ 27 |         for d in range(9, 1, -1):
+ 28 |             while target % d == 0:
+ 29 |                 target //= d
+ 30 |                 digits.append(str(d))
+ 31 |         if target > 1:
+ 32 |             return None
+ 33 |         return ''.join(reversed(digits))
+
+=== ID: zt-minimum-swaps-to-arrange-a-binary-grid
+大厂真题 · Minimum Swaps to Arrange a Binary Grid（排布二进制网格的最少交换次数）
+题意：一张 n×n 的 0/1 方格，每次交换上下相邻的两行，最少换几次能让左上到右下那条斜线右上方全是 0？
+解题总结：先数每行最右边连着几个 0 记进 `zeros`；从上往下，第 `i` 行要 `n - 1 - i` 个，往下找第一个够数的第 `j` 行，换上来花 `j - i` 次，找不到就交 -1。
+步骤：每行用 `reversed(row)` 从右往左数，碰到不是 0 就 `break`，个数放进 `zeros` / 从上往下安排位置 `i`，这一行最右边至少要 `need = n - 1 - i` 个 0 / `j` 从 `i` 往下找第一个 `zeros[j]` 够数的行；找到底 `j == n` 就交 -1 / 把第 `j` 行一次次换上来：`swaps += j - i` / 名单跟着改：`zeros.pop(j)` 拿出来再 `insert(i, chosen)`，中间的往下挪一格 / 全部安排完，交出 `swaps`
+技巧：贪心（每一步先挑眼前最好的）：挑离得最近、够数的那行，换的次数最少 / 化繁为简：只关心每行最右边连着几个 0，方格变成一排数 / 模拟相邻交换：`pop` 再 `insert`，中间的行正好都往下挪一格
+关键行：第 16 行 第 i 行要 n-1-i 个 0：往下找第一个够数的行，离得最近，换的次数最少；第 20 行 把第 j 行一格一格往上换到第 i 行，正好换 j-i 次；第 22 行 它到了第 i 行，中间那些行都往下挪一格；名单也这样改，后面才算得对
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minSwaps(self, grid: list[list[int]]) -> int:
+  3 |         n = len(grid)
+  4 |         zeros = []
+  5 |         for row in grid:
+  6 |             count = 0
+  7 |             for cell in reversed(row):
+  8 |                 if cell != 0:
+  9 |                     break
+ 10 |                 count += 1
+ 11 |             zeros.append(count)
+ 12 |         swaps = 0
+ 13 |         for i in range(n):
+ 14 |             need = n - 1 - i
+ 15 |             j = i
+ 16 |             while j < n and zeros[j] < need:
+ 17 |                 j += 1
+ 18 |             if j == n:
+ 19 |                 return -1
+ 20 |             swaps += j - i
+ 21 |             chosen = zeros.pop(j)
+ 22 |             zeros.insert(i, chosen)
+ 23 |         return swaps
+
+=== ID: zt-put-marbles-in-bags
+大厂真题 · Put Marbles in Bags（将珠子放入背包中）
+题意：一排珠子按顺序切成 k 段装进 k 个袋子，每袋价格是这段头尾两颗珠子的重量和，最大总价减最小总价是多少？
+解题总结：分 `k` 袋就是切 `k - 1` 刀，每刀让缝两边的珠子各多算一次；把每个缝的重量和放进 `pair_sums` 排好，最大的 `cuts` 个减最小的 `cuts` 个就是答案。
+步骤：每两颗相邻珠子间有个缝，把 `weights[i] + weights[i + 1]` 放进 `pair_sums` / `pair_sums.sort()` 把缝的和从小到大排好 / 分 `k` 袋要切 `cuts = k - 1` 刀 / 最后 `cuts` 个加起来是 `largest`，前 `cuts` 个加起来是 `smallest` / 头尾两颗两边都算、相减抵消，交出 `largest - smallest`
+技巧：换个角度看：总价 = 头 + 尾 + 每一刀两边的重量和，只用挑缝 / 排序挑大小：排好后最后几个最大，最前几个最小
+关键行：第 5 行 在这个缝上切一刀，刀两边的两颗珠子都会多算一次，所以记下这两颗的重量和；第 8 行 切 k-1 刀：最大总价挑最大的 k-1 个缝，最小总价（下一行）挑最小的 k-1 个；第 10 行 头和尾两颗在哪种切法里都要算，相减正好抵消，所以只用缝的和来相减
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def putMarbles(self, weights: List[int], k: int) -> int:
+  3 |         pair_sums = []
+  4 |         for i in range(len(weights) - 1):
+  5 |             pair_sums.append(weights[i] + weights[i + 1])
+  6 |         pair_sums.sort()
+  7 |         cuts = k - 1
+  8 |         largest = sum(pair_sums[len(pair_sums) - cuts:])
+  9 |         smallest = sum(pair_sums[:cuts])
+ 10 |         return largest - smallest
+
+=== ID: zt-guess-the-word
+大厂真题 · Guess the Word（猜猜这个单词）
+题意：一组 6 个字母的单词里藏着一个秘密单词，每猜一次会告诉你有几个位置的字母对上了，要在限定次数内猜中它。
+解题总结：`candidates` 是还可能是秘密的名单。每轮先挑 `best_word`：按和它几位一样把名单分堆，最大那堆最小的最好；猜完只留下一样个数等于 `matches` 的词。
+步骤：小帮手 `same_letters` 一位一位比，数两个词有几个位置字母一样 / `candidates` 先抄一份全部单词，只要名单不空就接着猜 / 试每个 `word`（先名单上的，再全部的）：`group_sizes` 按一样的个数把名单分成几堆 / 最大那堆 `worst` 比 `best_worst` 小，就改挑这个词当 `best_word` / `master.guess(best_word)` 去猜，`matches == 6` 就猜中了，`return` / 没中就只留下和 `best_word` 也有 `matches` 位一样的词，别的全划掉
+技巧：排除法：和猜的词一样的个数对不上裁判说的数，就不可能是秘密 / 极小化最坏情况（让最倒霉时剩得最少）：挑最大那堆最小的词去猜 / 分堆计数：`group_sizes` 的第 j 格数和 `word` 有 j 位一样的词
+关键行：第 25 行 和猜的词一样的个数对不上裁判说的数，就不可能是秘密，从名单上划掉；第 18 行 按一样的个数分成几堆，秘密在哪堆就只剩哪堆，最倒霉时会剩下最大那堆；第 19 行 这个词最坏剩下的比目前挑中的还少，就改猜它，名单能缩得更快
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def findSecretWord(self, words: List[str], master: 'Master') -> None:
+  3 |         def same_letters(first, second):
+  4 |             count = 0
+  5 |             for i in range(6):
+  6 |                 if first[i] == second[i]:
+  7 |                     count += 1
+  8 |             return count
+ 10 |         candidates = list(words)
+ 11 |         while candidates:
+ 12 |             best_word = None
+ 13 |             best_worst = len(candidates) + 1
+ 14 |             for word in candidates + words:
+ 15 |                 group_sizes = [0] * 7
+ 16 |                 for other in candidates:
+ 17 |                     group_sizes[same_letters(word, other)] += 1
+ 18 |                 worst = max(group_sizes)
+ 19 |                 if worst < best_worst:
+ 20 |                     best_worst = worst
+ 21 |                     best_word = word
+ 22 |             matches = master.guess(best_word)
+ 23 |             if matches == 6:
+ 24 |                 return
+ 25 |             candidates = [word for word in candidates if same_letters(word, best_word) == matches]
+
+=== ID: zt-block-placement-queries
+大厂真题 · Block Placement Queries（物块放置查询）
+题意：数轴从 0 往右无限长，会陆续放障碍物；每次问 0 到 x 之间能不能放下长 sz 的物块，不能压住障碍物。
+解题总结：倒着做：先放好全部障碍，从最后一个操作往回看，放障碍就成了拿走、左右空当合成一个；小组长 `group_best` 记最长空当，路牌 `points_to` 找左边最近的墙。
+步骤：`walls` 是最后会有的全部障碍，前面加墙 0、后面加假墙 `size`，排好 / 相邻两墙配对：路牌指向自己，`next_wall` 记右墙，`record_gap` 把空当 `right - left` 记在右墙上 / `reversed(queries)` 倒着看，遇到放障碍就拿走：路牌改指 `spot - 1` / 找出左边最近的墙 `before` 和右边的 `after`，合成新空当 `after - before` 记下 / 遇到问题：`room` 取墙间最长空当和左边最近的墙到 x 那段的大者，`room >= query[2]` 就放得下 / 答案是倒着装的，`answers[::-1]` 倒回来交出
+技巧：倒着处理（时光倒流）：放障碍倒过来就是拿走，空当只会变长 / 树状数组（一排小组长，各管一小段）：`spot & -spot` 跳着走，很快问出最长的 / 并查集（路牌一路指到左边最近的墙）：边走边改近路，下次更快
+关键行：第 28 行 倒着处理：放障碍倒过来就是拿走障碍，左右两个空当合成一个，空当只会变长；第 35 行 合成的新空当从前一个障碍到后一个障碍，记进小组长（树状数组），以后好查最长的；第 37 行 0 到 x 里最长的空当：完整空当里最长的，和 x 左边最近障碍到 x 那一段，取大的
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def getResults(self, queries: List[List[int]]) -> List[bool]:
+  3 |         size = max(query[1] for query in queries) + 1
+  4 |         walls = [0] + sorted(query[1] for query in queries if query[0] == 1) + [size]
+  5 |         group_best = [0] * (size + 1)
+  6 |         def record_gap(spot, gap):
+  7 |             while spot <= size:
+  8 |                 group_best[spot] = max(group_best[spot], gap)
+  9 |                 spot += spot & -spot
+ 10 |         def longest_gap(spot):
+ 11 |             best = 0
+ 12 |             while spot > 0:
+ 13 |                 best = max(best, group_best[spot])
+ 14 |                 spot -= spot & -spot
+ 15 |             return best
+ 16 |         points_to = [spot - 1 for spot in range(size)]
+ 17 |         def nearest_wall(spot):
+ 18 |             while points_to[spot] != spot:
+ 19 |                 points_to[spot] = points_to[points_to[spot]]
+ 20 |                 spot = points_to[spot]
+ 21 |             return spot
+ 22 |         next_wall = {}
+ 23 |         for left, right in zip(walls, walls[1:]):
+ 24 |             points_to[left] = left
+ 25 |             next_wall[left] = right
+ 26 |             record_gap(right, right - left)
+ 27 |         answers = []
+ 28 |         for query in reversed(queries):
+ 29 |             spot = query[1]
+ 30 |             if query[0] == 1:
+ 31 |                 points_to[spot] = spot - 1
+ 32 |                 before = nearest_wall(spot)
+ 33 |                 after = next_wall[spot]
+ 34 |                 next_wall[before] = after
+ 35 |                 record_gap(after, after - before)
+ 36 |             else:
+ 37 |                 room = max(longest_gap(spot), spot - nearest_wall(spot))
+ 38 |                 answers.append(room >= query[2])
+ 39 |         return answers[::-1]
+
+=== ID: zt-separate-squares-i
+大厂真题 · Separate Squares I（分割正方形 I）
+题意：平面上有一些正方形（叠住的部分重复算），找一条最低的横线，让线上面和线下面的正方形面积一样多。
+解题总结：线从下往上升：底边处 `width_change` 加上边长、顶边处减掉；按高度一站站走，每段多 `width` × 升高的距离，快够 `half` 时按比例算出线的高度。
+步骤：每个正方形：`bottom` 处加 `side`，`bottom + side` 处减 `side`，面积加进 `total_area` / 目标是线下面积到 `half`；`area_below`、`width`、`last_height` 都从 0 开始 / `sorted(width_change)` 从低到高一站站走，这段多出 `grow`：`width` 乘升高的距离 / 如果加上 `grow` 就够一半，`break` 跳出：答案就在这一段 / 还不够就加上 `grow`，`width` 按这一站的变化改好，记下 `last_height` / 交出 `last_height + (half - area_below) / width`：差的面积除以宽度就是还要升多高
+技巧：扫描线（一条线从下往上扫）：只在底边、顶边停站，两站之间宽度不变 / 差分（只记变化）：底边记「多一个边长」，顶边记「少一个边长」 / 按比例算：一段里面积均匀增长，差多少除以宽度就是还要升多高
+关键行：第 6 行 到了正方形底边，线切过的宽度多一个边长；下一行在顶边处再减回去；第 14 行 两站之间宽度不变，多出来的面积 = 现在的宽度 × 升高的距离；第 20 行 够一半的就在这一段里：还差的面积除以宽度，就是还要再升多高
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def separateSquares(self, squares: List[List[int]]) -> float:
+  3 |         width_change = defaultdict(int)
+  4 |         total_area = 0
+  5 |         for _, bottom, side in squares:
+  6 |             width_change[bottom] += side
+  7 |             width_change[bottom + side] -= side
+  8 |             total_area += side * side
+  9 |         half = total_area / 2
+ 10 |         area_below = 0
+ 11 |         width = 0
+ 12 |         last_height = 0
+ 13 |         for height in sorted(width_change):
+ 14 |             grow = width * (height - last_height)
+ 15 |             if area_below + grow >= half:
+ 16 |                 break
+ 17 |             area_below += grow
+ 18 |             width += width_change[height]
+ 19 |             last_height = height
+ 20 |         return last_height + (half - area_below) / width
+
+=== ID: zt-my-calendar-i
+大厂真题 · My Calendar I（我的日程安排表 I）
+题意：做一本日程本：每次想订一段时间，和已订的时间有重叠就不订、交 false，不重叠就订下、交 true。
+解题总结：`self.starts`、`self.ends` 按开始时间排好记日程；新日程用 `bisect_right` 找到该插的位置 `spot`，只和前后两个邻居比，都不撞就插进去交 `True`。
+步骤：`__init__` 准备两个空列表：`self.starts` 记开始、`self.ends` 记结束，一一对应 / `bisect.bisect_right` 在排好的开始时间里，找出新日程该插的位置 `spot` / 前邻居 `self.ends[spot - 1] > startTime`：结束得太晚，撞上，交 `False` / 后邻居 `self.starts[spot] < endTime`：开始得太早，也撞上，交 `False` / 都没撞，`insert` 把开始、结束插在同一个 `spot`，交出 `True`
+技巧：二分查找（每次对半排除，很快找到位置）：`bisect_right` 找新日程该插在哪 / 只看邻居：日程排好又互不重叠，新日程只可能撞前后两个 / 半开区间（包括开始、不包括结束那一刻）：正好接上不算撞
+关键行：第 11 行 二分找到新日程该插在哪：左边的开始都不晚于它，右边的开始都比它晚；第 12 行 前一个日程要在新的开始时或之前结束，结束得更晚就撞上了；第 14 行 后一个日程要在新的结束时或之后开始，开始得更早就撞上了
+主解法代码（Python）：
+  1 | import bisect
+  4 | class MyCalendar:
+  6 |     def __init__(self):
+  7 |         self.starts = []
+  8 |         self.ends = []
+ 10 |     def book(self, startTime: int, endTime: int) -> bool:
+ 11 |         spot = bisect.bisect_right(self.starts, startTime)
+ 12 |         if spot > 0 and self.ends[spot - 1] > startTime:
+ 13 |             return False
+ 14 |         if spot < len(self.starts) and self.starts[spot] < endTime:
+ 15 |             return False
+ 16 |         self.starts.insert(spot, startTime)
+ 17 |         self.ends.insert(spot, endTime)
+ 18 |         return True
+
+=== ID: zt-separate-squares-ii
+大厂真题 · Separate Squares II（分割正方形 II）
+题意：平面上有一些正方形，可能叠在一起（叠住的地方只算一次），找一条最低的横线，让线上下的面积一样大。
+解题总结：从下往上扫：碰到底边给那段 x 刷一层漆，碰到顶边擦一层，`painted[1]` 是刷到的总宽度；记下横带算出 `total`，再从下累加到一半，按比例算出线。
+步骤：底边 `y` 记刷一层（`1`）、顶边 `y + side` 记擦一层（`-1`）进 `events`，x 收进 `edges` / `events.sort()` 按高度排好；`xs` 是排好的 x，`spot` 查某个 x 排第几 / 帮手 `paint` 给一段加减一层漆，再算 `painted[node]`：有漆整段都算，没漆就把左右两半加起来 / 扫事件：高度变了就记一条宽 `painted[1]` 的横带，面积加进 `total`，再刷或擦 / 从下累加横带面积 `below`，第一次 `2 * (below + area) >= total`，线就在这条带里 / 线高 = 带底 `bottom` + 还差的面积 ÷ 宽度 `width`，交出
+技巧：扫描线（一条横线从下往上扫）：只在底边、顶边停，两站之间宽度不变 / 线段树（一棵树，每个节点管一段 x）：`layers` 记盖了几层，`painted` 记刷到多宽 / 坐标压缩（只留用得到的 x，换成号码）：x 再大也只用 `xs` 的号码
+关键行：第 25 行 这段还有至少一层漆，整段都算刷到；叠了好几层也只算一次宽度；第 38 行 两个高度之间是一条横带：宽是现在刷到的总宽度，面积 = 宽 × 高；第 45 行 加上这条横带就够一半了：还差的面积除以宽度，就是线离带子底边的高度
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def separateSquares(self, squares: List[List[int]]) -> float:
+  3 |         events = []
+  4 |         edges = set()
+  5 |         for x, y, side in squares:
+  6 |             events.append((y, 1, x, x + side))
+  7 |             events.append((y + side, -1, x, x + side))
+  8 |             edges.add(x)
+  9 |             edges.add(x + side)
+ 10 |         events.sort()
+ 11 |         xs = sorted(edges)
+ 12 |         spot = {x: i for i, x in enumerate(xs)}
+ 13 |         layers = [0] * (4 * len(xs))
+ 14 |         painted = [0] * (4 * len(xs))
+ 16 |         def paint(node, left, right, lo, hi, delta):
+ 17 |             if lo <= left and right <= hi:
+ 18 |                 layers[node] += delta
+ 19 |             else:
+ 20 |                 mid = (left + right) // 2
+ 21 |                 if lo < mid:
+ 22 |                     paint(2 * node, left, mid, lo, hi, delta)
+ 23 |                 if hi > mid:
+ 24 |                     paint(2 * node + 1, mid, right, lo, hi, delta)
+ 25 |             if layers[node] > 0:
+ 26 |                 painted[node] = xs[right] - xs[left]
+ 27 |             elif right - left == 1:
+ 28 |                 painted[node] = 0
+ 29 |             else:
+ 30 |                 painted[node] = painted[2 * node] + painted[2 * node + 1]
+ 32 |         strips = []
+ 33 |         total = 0
+ 34 |         last_y = events[0][0]
+ 35 |         for y, delta, x1, x2 in events:
+ 36 |             if y > last_y:
+ 37 |                 strips.append((last_y, y, painted[1]))
+ 38 |                 total += painted[1] * (y - last_y)
+ 39 |             paint(1, 0, len(xs) - 1, spot[x1], spot[x2], delta)
+ 40 |             last_y = y
+ 41 |         below = 0
+ 42 |         for bottom, top, width in strips:
+ 43 |             area = width * (top - bottom)
+ 44 |             if 2 * (below + area) >= total:
+ 45 |                 return bottom + (total - 2 * below) / (2 * width)
+ 46 |             below += area
+
+=== ID: zt-sorted-gcd-pair-queries
+大厂真题 · Sorted GCD Pair Queries（查询排序后的最大公约数）
+题意：一排数两两配对，每对算出最大公约数，再从小到大排好；对每个问题，说出排好后那个位置上的数。
+解题总结：不一对对算：`divisor` 从大往小，它的倍数两两配对，减掉最大公约数（能同时整除两数的最大数）是 2 倍、3 倍的，剩下的正好是它；累加后用二分（对半找）回答每个 `position`。
+步骤：`largest = max(nums)`，`how_many[number] += 1` 数出每个数出现几次 / `divisor` 从大往小：`how_many[divisor::divisor]` 加起来，是它倍数的数有 `multiples` 个 / 两两配对有 `multiples * (multiples - 1) // 2` 对，公约数都是 `divisor` 的倍数 / 减掉公约数正好是 2 倍、3 倍……的 `bigger_ones`，剩下就正好是 `divisor` / `accumulate` 累加成 `running_total`：第 d 格是公约数不超过 d 的对数 / 每个 `position` 用 `bisect_right` 找第一个比它大的格子，格子号就是答案
+技巧：容斥（先多算再减掉多的）：倍数配的对，减掉公约数更大的，剩下正好是 d / 倒着算：d 从大往小，要用的 2d、3d 那些格子早就算好了 / 累加再二分：`running_total` 从小到大排好，`bisect_right` 很快找到位置
+关键行：第 13 行 d 的倍数有几个（上一行数的），两两配对就有 个数×(个数-1)÷2 对，公约数都是 d 的倍数；第 15 行 减掉公约数正好是 2d、3d……的对，剩下的就正好是 d；d 从大往小算，那些早就算好了；第 19 行 累加表记公约数不超过 d 的有几对；二分找第一个比 position 大的，那个 d 就是答案
+主解法代码（Python）：
+  1 | import bisect
+  2 | from itertools import accumulate
+  4 | class Solution:
+  5 |     def gcdValues(self, nums: List[int], queries: List[int]) -> List[int]:
+  6 |         largest = max(nums)
+  7 |         how_many = [0] * (largest + 1)
+  8 |         for number in nums:
+  9 |             how_many[number] += 1
+ 10 |         pairs_with_gcd = [0] * (largest + 1)
+ 11 |         for divisor in range(largest, 0, -1):
+ 12 |             multiples = sum(how_many[divisor::divisor])
+ 13 |             pairs = multiples * (multiples - 1) // 2
+ 14 |             bigger_ones = sum(pairs_with_gcd[2 * divisor::divisor])
+ 15 |             pairs_with_gcd[divisor] = pairs - bigger_ones
+ 16 |         running_total = list(accumulate(pairs_with_gcd))
+ 17 |         answer = []
+ 18 |         for position in queries:
+ 19 |             answer.append(bisect.bisect_right(running_total, position))
+ 20 |         return answer
+
+=== ID: zt-elimination-game
+大厂真题 · Elimination Game（消除游戏）
+题意：1 到 n 排成一排，先从左往右隔一个删一个，再从右往左隔一个删一个，来回交替，最后剩下哪个数？
+解题总结：只盯住最左边的数 `head`、相邻差 `step`、剩几个 `remaining`：最左边被删就 `head += step`，每轮个数减半、差翻倍、换方向，最后交 `head`。
+步骤：`head`、`step` 都是 1，`remaining` 是 `n`，第一轮 `from_left` 是 `True` / 只要 `remaining > 1`，就再删一轮 / 从左删，或剩奇数个（`remaining % 2 == 1`）时，最左边会被删：`head += step` / 删掉一半 `remaining //= 2`，相邻差翻倍 `step *= 2`，`from_left` 用 `not` 换方向 / 只剩一个数，它就是 `head`，交出
+技巧：只记关键数：不用列表，只记最左边的数、相邻差和个数 / 找规律：从左删一定删到头；从右删只有剩奇数个才删到头
+关键行：第 8 行 从左往右删时最左边的一定被删；从右往左删时，剩奇数个才会删到它；第 9 行 最左边的被删了，新的最左边就是它右边那个，也就是加上 step；第 11 行 隔一个删一个，剩下的数之间的差就变成原来的两倍
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def lastRemaining(self, n: int) -> int:
+  3 |         head = 1
+  4 |         step = 1
+  5 |         remaining = n
+  6 |         from_left = True
+  7 |         while remaining > 1:
+  8 |             if from_left or remaining % 2 == 1:
+  9 |                 head += step
+ 10 |             remaining //= 2
+ 11 |             step *= 2
+ 12 |             from_left = not from_left
+ 13 |         return head
+
+=== ID: zt-find-kth-bit-in-nth-binary-string
+大厂真题 · Find Kth Bit in Nth Binary String（找出第 N 个二进制字符串中的第 K 位）
+题意：S1 = "0"，之后每个都是「上一个 + "1" + 上一个 0/1 互换后再倒过来」，问 Sn 的第 k 位是什么。
+解题总结：不造出字符串：正中间第 `middle` 个一定是 "1"；在左边就去第 n−1 个字符串找第 `k` 个，在右边就去镜像位置 `2 ** n - k` 找，找到后 0、1 互换。
+步骤：`n == 1` 时只有一个字符，交出 `"0"`，这是最小的情况 / 正中间是 `middle = 2 ** (n - 1)`，`k == middle` 就交出 `"1"` / `k < middle` 在左边：左边就是上一个字符串，去找 `findKthBit(n - 1, k)` / 否则在右边：先去左边的镜像位置 `2 ** n - k` 找到 `mirror` / 右边是翻转过的：`mirror` 是 "0" 就交 "1"，否则交 "0"
+技巧：递归（函数自己叫自己去算更小的问题）：每次 n 少 1，直到 n=1 / 镜像位置：右边第 k 个，对着左边第 2 的 n 次方减 k 个 / 找规律：第 n 个字符串长 2 的 n 次方减 1，正中间一定是 1
+关键行：第 5 行 第 n 个字符串长 2 的 n 次方减 1，正中间是第 2 的 n−1 次方个；第 9 行 在左边：左边就是第 n−1 个字符串原样没变，直接去那里找第 k 个；第 10 行 在右边：它对着左边第 2 的 n 次方减 k 个，找到后下面把 0 和 1 换一下
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def findKthBit(self, n: int, k: int) -> str:
+  3 |         if n == 1:
+  4 |             return "0"
+  5 |         middle = 2 ** (n - 1)
+  6 |         if k == middle:
+  7 |             return "1"
+  8 |         if k < middle:
+  9 |             return self.findKthBit(n - 1, k)
+ 10 |         mirror = self.findKthBit(n - 1, 2 ** n - k)
+ 11 |         if mirror == "0":
+ 12 |             return "1"
+ 13 |         return "0"
+
+=== ID: zt-minimum-element-after-replacement-with-digit-sum
+大厂真题 · Minimum Element After Replacement With Digit Sum（替换为数位和以后的最小元素）
+题意：一排正整数，把每个数换成它各位数字加起来的和（比如 19 换成 10），换完后最小的数是多少？
+解题总结：每个数：`number % 10` 拿最后一位加进 `digit_sum`，`number //= 10` 去掉它，变成 0 就停；数位和放进 `digit_sums`，`min` 挑最小的交出。
+步骤：准备空列表 `digit_sums`，一个个拿出数叫 `number` / `digit_sum` 从 0 开始，只要 `number > 0` 就接着拆 / `number % 10` 是最后一位，加进 `digit_sum` / `number //= 10` 去掉最后一位，变成 0 就拆完了 / 把 `digit_sum` 放进 `digit_sums`，全部做完用 `min` 交出最小的
+技巧：拆数位：`% 10` 拿最后一位，`//= 10` 去掉最后一位
+关键行：第 7 行 除以 10 的余数就是最后一位，把它加进数位和；第 8 行 整除 10 把最后一位去掉，下一轮就能拿到前面一位，数变成 0 就加完了；第 10 行 所有数都换成数位和以后，挑最小的那个
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minElement(self, nums: List[int]) -> int:
+  3 |         digit_sums = []
+  4 |         for number in nums:
+  5 |             digit_sum = 0
+  6 |             while number > 0:
+  7 |                 digit_sum += number % 10
+  8 |                 number //= 10
+  9 |             digit_sums.append(digit_sum)
+ 10 |         return min(digit_sums)
+
+=== ID: zt-total-waviness-of-numbers-in-range-i
+大厂真题 · Total Waviness of Numbers in Range I（范围内总波动值 I）
+题意：从 num1 到 num2 的每个数，数一数中间有几位比左右两边都大（峰）或都小（谷），全部加起来。
+解题总结：范围不大就挨个看：把每个 `number` 拆成数字列表 `digits`，中间每一位和左右邻居比，比两边都大是峰、都小是谷，是峰或谷 `total` 就加 1。
+步骤：`total` 从 0 开始，`range(num1, num2 + 1)` 把范围里每个数拿出来叫 `number` / `str(number)` 变成文字，每个字再 `int(char)` 变回数字，装进 `digits` / `i` 只走中间的位置 `range(1, len(digits) - 1)`，取出 `left`、`middle`、`right` / `is_peak` 是比两边都大，`is_valley` 是比两边都小 / 是峰或谷就 `total += 1`，全部看完交出 `total`
+技巧：暴力枚举（一个一个全试）：范围最多 10 万个数，挨个看也够快 / 拆数位：变成字符串再一位位变回数字，就能看左右邻居
+关键行：第 12 行 比左右两边都大是峰，都小是谷；是峰或谷，总数就加 1；第 6 行 第一位和最后一位不算，只看中间的位：从第 2 位看到倒数第 2 位；第 5 行 把数变成字符串再拆成一位一位的数字，就能按位置看左右邻居
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def totalWaviness(self, num1: int, num2: int) -> int:
+  3 |         total = 0
+  4 |         for number in range(num1, num2 + 1):
+  5 |             digits = [int(char) for char in str(number)]
+  6 |             for i in range(1, len(digits) - 1):
+  7 |                 left = digits[i - 1]
+  8 |                 middle = digits[i]
+  9 |                 right = digits[i + 1]
+ 10 |                 is_peak = middle > left and middle > right
+ 11 |                 is_valley = middle < left and middle < right
+ 12 |                 if is_peak or is_valley:
+ 13 |                     total += 1
+ 14 |         return total

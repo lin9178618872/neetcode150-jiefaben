@@ -1,0 +1,51 @@
+<script>
+/* every problem: 🪜 opens the way from the warm-up to the original; every step's lines carry their explanation; every line of
+   the solution has its step (?only=ids) */
+(async function(){
+  const out = {errs: []};
+  window.addEventListener('error', e => out.errs.push(e.message + ' @' + e.lineno));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const T = window.__T, only = new URLSearchParams(location.search).get('only');
+  const go = async id => { for (let r = 0; r < 3 && T.curP().id !== id; r++) { location.hash = '#/' + id; for (let k = 0; k < 100 && T.curP().id !== id; k++) await wait(10); } await wait(5); return T.curP().id === id; };
+  window.__spoken = [];
+  if (window.speechSynthesis) { speechSynthesis.speak = u => { window.__spoken.push(u.text); setTimeout(() => u.onstart && u.onstart(), 5); setTimeout(() => u.onend && u.onend(), 30); }; speechSynthesis.cancel = () => {}; }
+  try {
+    const data = JSON.parse(document.getElementById('nc-data').textContent);
+    let done = 0, bad = [], skipped = [], rowsWith = 0, rowsAll = 0;
+    for (const p of data.filter(x => !only || only.split(',').includes(x.id))) {
+      if (!(await go(p.id))) { skipped.push(p.id); continue; }
+      const sec = document.querySelector('#detail .mini'), b = sec.querySelector('.mini-b[data-mini="evo"]'), panel = sec.querySelector('.mini-evo');
+      if (!b || !panel) { bad.push(p.id + ': no button/panel'); continue; }
+      b.click();
+      const problems = [], e = T.curP().mini.evo, s = T.curP().sols.find(x => x.m);
+      if (panel.hidden) problems.push('panel did not open');
+      if (!s) problems.push('no marked solution');
+      const sts = panel.querySelectorAll('.evo-st');
+      if (sts.length !== e.steps.length + 2) problems.push('blocks ' + sts.length);
+      const lines = s ? s.c.split('\n') : [], ex = (s && s.ex) || [];
+      panel.querySelectorAll('.evo-row[data-sl]').forEach(r => {
+        const n = +r.dataset.sl, want = !!(ex[n - 1] || '').trim(), has = !!r.querySelector('.ex-text');
+        rowsAll++; if (has) rowsWith++;
+        if (want !== has) problems.push('line ' + n + (want ? ' lost its explanation' : ' explained without text'));
+        if (has && !r.querySelector('.say')) problems.push('line ' + n + ' has no 🔊');
+      });
+      const full = [...panel.querySelectorAll('.evo-code.full .evo-ln')];
+      if (full.length !== lines.length) problems.push('full code ' + full.length + ' rows');
+      const owned = new Set([...(e.base || []), ...e.steps.flatMap(x => x.lines)]);
+      full.forEach((r, i) => { if (owned.has(i + 1) === !!r.querySelector('.evo-b.none')) problems.push('line ' + (i + 1) + ' badge'); });
+      if (problems.length) bad.push(p.id + ': ' + problems.slice(0, 3).join('; '));
+      b.click();
+      done++;
+    }
+    await go('two-integer-sum');
+    const sec = document.querySelector('#detail .mini'); sec.querySelector('.mini-b[data-mini="evo"]').click(); await wait(20);
+    const l5 = sec.querySelector('.mini-evo .evo-row[data-sl="5"] .say'); l5.click(); await wait(100);
+    out.line5 = {spoken: window.__spoken[0], reading: !!sec.querySelector('.mini-evo .evo-row[data-sl="5"] .ex-text.reading')};
+    await wait(500);
+    sec.querySelector('.mini-evo [data-k="all"]').click(); await wait(200);
+    out.allSpoken = window.__spoken.slice(1, 3);
+    Object.assign(out, {pages: data.length, done, skipped, badCount: bad.length, bad: bad.slice(0, 15), excerptRows: rowsAll, withExplanation: rowsWith});
+  } catch (e) { out.errs.push('test: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); }
+  const pre = document.createElement('pre'); pre.id = 'testout'; pre.textContent = 'TESTOUT' + JSON.stringify(out) + 'TESTEND'; document.body.appendChild(pre);
+})();
+</script>

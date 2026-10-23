@@ -1,0 +1,262 @@
+{
+ "id": "time-based-key-value-store",
+ "var": {
+  "q": "如果 `set` 进来的时间可能是乱的，先记晚的、后记早的，要怎么改？",
+  "was": "`set` 的时间越来越大，直接放到最后面就是按时间排好的",
+  "now": "`set` 的时间可能乱序（同一个名字的时间不会重复），放的时候要插到合适的位置，保持按时间排好",
+  "title": "时间乱序的记事本",
+  "ask": "设计记事本 `TimeMap`：`set` 记下名字 `key`、内容 `value` 和时间 `timestamp`，但这次时间可能是乱的，比如先记 3 点、再记 1 点（同一个名字不会记两次一样的时间）。`get` 查名字 `key` 到 `timestamp` 这一刻为止（包括这一刻）最新的那条内容；一条都没有，就交出空字符串。",
+  "fn": "TimeMap",
+  "tests": [
+   {
+    "ops": [
+     "TimeMap",
+     "set",
+     "set",
+     "get",
+     "get"
+    ],
+    "args": [
+     [],
+     [
+      "alice",
+      "happy",
+      3
+     ],
+     [
+      "alice",
+      "sad",
+      1
+     ],
+     [
+      "alice",
+      2
+     ],
+     [
+      "alice",
+      5
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     "sad",
+     "happy"
+    ]
+   },
+   {
+    "ops": [
+     "TimeMap",
+     "set",
+     "set",
+     "set",
+     "get",
+     "get",
+     "get",
+     "get"
+    ],
+    "args": [
+     [],
+     [
+      "a",
+      "x",
+      5
+     ],
+     [
+      "a",
+      "y",
+      10
+     ],
+     [
+      "a",
+      "z",
+      7
+     ],
+     [
+      "a",
+      8
+     ],
+     [
+      "a",
+      4
+     ],
+     [
+      "a",
+      10
+     ],
+     [
+      "b",
+      1
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     "z",
+     "",
+     "y",
+     ""
+    ]
+   },
+   {
+    "ops": [
+     "TimeMap",
+     "set",
+     "get",
+     "get",
+     "set",
+     "get",
+     "get"
+    ],
+    "args": [
+     [],
+     [
+      "foo",
+      "bar",
+      1
+     ],
+     [
+      "foo",
+      1
+     ],
+     [
+      "foo",
+      3
+     ],
+     [
+      "foo",
+      "bar2",
+      4
+     ],
+     [
+      "foo",
+      4
+     ],
+     [
+      "foo",
+      5
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     "bar",
+     "bar",
+     null,
+     "bar2",
+     "bar2"
+    ]
+   },
+   {
+    "ops": [
+     "TimeMap",
+     "set",
+     "set",
+     "set",
+     "set",
+     "get",
+     "get",
+     "get"
+    ],
+    "args": [
+     [],
+     [
+      "k",
+      "d",
+      9
+     ],
+     [
+      "k",
+      "c",
+      6
+     ],
+     [
+      "k",
+      "b",
+      4
+     ],
+     [
+      "k",
+      "a",
+      2
+     ],
+     [
+      "k",
+      5
+     ],
+     [
+      "k",
+      1
+     ],
+     [
+      "k",
+      9
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     "b",
+     "",
+     "d"
+    ]
+   }
+  ],
+  "hint": "`get` 的二分查找要求这一排按时间排好；所以 `set` 不能直接放最后，要从后往前找到该站的位置，用 `insert` 插进去。",
+  "code": "class TimeMap:\n\n    def __init__(self):\n        self.map = {}\n\n    def set(self, key: str, value: str, timestamp: int) -> None:\n        if key not in self.map:\n            self.map[key] = []\n        arr = self.map[key]\n        i = len(arr)\n        while i > 0 and arr[i - 1][0] > timestamp:\n            i -= 1\n        arr.insert(i, (timestamp, value))\n\n    def get(self, key: str, timestamp: int) -> str:\n        if key not in self.map:\n            return \"\"\n\n        arr = self.map[key]\n\n        left = 0\n        right = len(arr) - 1\n\n        res = \"\"\n\n        while left <= right:\n\n            mid = left + (right - left) // 2\n\n            mid_time = arr[mid][0]\n            mid_value = arr[mid][1]\n\n            if mid_time == timestamp:\n                return mid_value\n\n            elif mid_time < timestamp:\n                res = mid_value\n                left = mid + 1\n\n            else:\n                right = mid - 1\n\n        return res",
+  "bridge": "`get` 一行没改；只改了 `set` 的最后一句：原题 `self.map[key].append((timestamp, value))` 直接放最后面，这题先让 `i` 从最后往前走，跳过比 `timestamp` 晚的记录，再用 `arr.insert(i, (timestamp, value))` 插进去，这一排就一直按时间排好。",
+  "idea": "还是原题的「每个名字一排 (时间, 内容)，查的时候猜数字」。猜数字要求这一排按时间从早到晚排好：原题的时间越来越大，直接放最后就行；现在时间会乱来，放的时候就要像插队：从最后往前看，比它晚的都让它排到前面去，找到位置再插进去。例子里先记 3 点的 happy，再记 1 点的 sad，sad 插到最前面，查 2 点找到 sad，所以交出 [None, None, None, \"sad\", \"happy\"]。",
+  "talk": "可以这样说：查询的二分不用改，关键是让每个名字的记录一直按时间有序：插入时从后往前找位置再插。时间大多是按顺序来的，插入很快，但最坏要挪 O(n) 条；查询 O(log n)，空间 O(n)。如果乱序插入很多，可以换成平衡树或跳表，插入和查询都是 O(log n)。",
+  "ex": [
+   "和原题一样：设计图 `TimeMap`，能按时间存、按时间查。",
+   "",
+   "和原题一样：造好时做的准备工作。",
+   "和原题一样：空记事本 `self.map`：名字 → 一排 (时间, 内容)。",
+   "",
+   "和原题一样：`set` 存下名字、内容和时间。",
+   "和原题一样：记事本里还没有这个名字……",
+   "和原题一样：……先给它一排空格子。",
+   "新加的：把这个名字的那一排拿出来，叫 `arr`，下面要往里插。",
+   "新加的：`i` 是准备插进去的位置，先放在最后面（`len(arr)` 是现在有几条）。例子里记 1 点时已经有 1 条，`i` 先是 1。",
+   "新加的：只要前面那条的时间比 `timestamp` 晚……例子里前面那条是 3 点，比 1 点晚。",
+   "新加的：……位置就往前挪一格。例子里 `i` 变成 0。",
+   "改了：原题直接放到最后面；现在时间会乱，用 `insert` 插到位置 `i`，这一排还是按时间排好。例子里 (1, sad) 插到最前面，变成 [(1, sad), (3, happy)]。",
+   "",
+   "和原题一样：`get` 查某个时间那一刻的内容。",
+   "和原题一样：没有这个名字……",
+   "和原题一样：……交出空字符串。",
+   "",
+   "和原题一样：拿出这个名字的那一排。例子里是 [(1, sad), (3, happy)]。",
+   "",
+   "和原题一样：左手指指着第 0 条。",
+   "和原题一样：右手指指着最后一条。",
+   "",
+   "和原题一样：`res` 记备选内容，先是空的。",
+   "",
+   "和原题一样：手指没交错，就继续猜。",
+   "",
+   "和原题一样：正中间的位置 `mid`。",
+   "",
+   "和原题一样：取出中间那条的时间。",
+   "和原题一样：取出中间那条的内容。",
+   "",
+   "和原题一样：时间正好相等……",
+   "和原题一样：……直接交出。",
+   "",
+   "和原题一样：中间那条更早……",
+   "和原题一样：……这条能用，先记进 `res`。例子里查 2 点时记下 sad。",
+   "和原题一样：……再往右找更晚的。",
+   "",
+   "和原题一样：否则中间那条太晚……",
+   "和原题一样：……往左找。例子里 3 点比 2 点晚。",
+   "",
+   "和原题一样：交出备选内容。例子里查 2 点交出 sad，查 5 点交出 happy。"
+  ]
+ }
+}

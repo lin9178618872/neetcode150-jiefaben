@@ -1,0 +1,1029 @@
+{
+ "id": "design-twitter-feed",
+ "vars": [
+  {
+   "dir": 4,
+   "was": "动态按发的时间排，交出最新的 10 条推",
+   "now": "动态按点赞数排，可以点赞和取消点赞，交出最热的 10 条，一样热就新的在前",
+   "title": "按热度排动态",
+   "ask": "迷你推特多两个本领：`like` 给一条推点一个赞，`unlike` 取消一个赞（没人赞时取消没有用，赞数不会低于 0）。`getNewsFeed` 不再按时间排，而是把自己和关注的人的推按赞数从多到少排，赞数一样的新推在前，交出最热的 10 条推的编号。保证被点赞的推都已经发出，推编号不重复。",
+   "fn": "Twitter",
+   "tests": [
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "like",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       5
+      ],
+      [
+       1,
+       6
+      ],
+      [
+       5
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      [
+       5,
+       6
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "follow",
+      "like",
+      "like",
+      "like",
+      "unlike",
+      "unlike",
+      "unlike",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       1
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2
+      ],
+      [
+       3
+      ],
+      [
+       3
+      ],
+      [
+       3
+      ],
+      [
+       1
+      ],
+      [
+       1
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       3,
+       2,
+       1
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "like",
+      "like",
+      "like",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       1,
+       4
+      ],
+      [
+       1,
+       5
+      ],
+      [
+       1,
+       6
+      ],
+      [
+       1,
+       7
+      ],
+      [
+       1,
+       8
+      ],
+      [
+       1,
+       9
+      ],
+      [
+       1,
+       10
+      ],
+      [
+       1,
+       11
+      ],
+      [
+       1,
+       12
+      ],
+      [
+       3
+      ],
+      [
+       3
+      ],
+      [
+       7
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       3,
+       7,
+       12,
+       11,
+       10,
+       9,
+       8,
+       6,
+       5,
+       4
+      ]
+     ]
+    }
+   ],
+   "hint": "堆里不再只放每人最新一条，而是把所有候选推都放进去，排序的依据换成赞数的负数 `-self.likes[tid]`，一样时再比时间 `t`。",
+   "code": "from collections import defaultdict\nimport heapq\nfrom typing import List\n\nclass Twitter:\n    def __init__(self):\n\n        self.time = 0\n\n        self.tweets = defaultdict(list)\n\n        self.follows = defaultdict(set)\n\n        self.likes = defaultdict(int)\n\n    def postTweet(self, userId: int, tweetId: int) -> None:\n\n        self.tweets[userId].append([self.time, tweetId])\n\n        self.time -= 1\n\n    def like(self, tweetId: int) -> None:\n        self.likes[tweetId] += 1\n\n    def unlike(self, tweetId: int) -> None:\n        if self.likes[tweetId] > 0:\n            self.likes[tweetId] -= 1\n\n    def getNewsFeed(self, userId: int) -> List[int]:\n\n        result = []\n\n        heap = []\n\n        self.follows[userId].add(userId)\n\n        for who in self.follows[userId]:\n            for t, tid in self.tweets[who]:\n                heapq.heappush(heap, [-self.likes[tid], t, tid])\n\n        while heap and len(result) < 10:\n            _, _, tid = heapq.heappop(heap)\n            result.append(tid)\n\n        return result\n\n    def follow(self, followerId: int, followeeId: int) -> None:\n\n        self.follows[followerId].add(followeeId)\n\n    def unfollow(self, followerId: int, followeeId: int) -> None:\n\n        self.follows[followerId].discard(followeeId)",
+   "bridge": "`postTweet`、`follow`、`unfollow` 和 `getNewsFeed` 里的 `heap`、`result` 都是原题的。变的是：新加点赞本 `likes` 和 `like`、`unlike`；看动态不再一个人一个人合并，而是把所有推放进堆，堆按 `[-self.likes[tid], t, tid]` 排。",
+   "idea": "原题按时间合并，每个人的推本来就排好了。现在顺序取决于赞数，会变来变去，没法再合并，就把所有候选推都放进堆：堆按赞数的负数排，赞数一样就比时间 `t`（越小越新），然后取出前 10 条。例子里推 5 被赞 1 次、推 6 没人赞，所以交出 [None, None, None, None, [5, 6]]。",
+   "ex": [
+    "和原题一样：`defaultdict` 是「查不到就自动新建」的字典，关注本、推文本、点赞本都靠它。",
+    "和原题一样：`heapq` 是堆工具，看动态时用它把所有候选推排好。",
+    "和原题一样：`List` 只是类型提示用的名字。",
+    "",
+    "和原题一样：`Twitter` 是迷你推特，每个功能是它里面的一个方法。",
+    "和原题一样：`__init__` 在推特刚建好时运行，准备好下面这些本子。",
+    "",
+    "和原题一样：`time` 是发推的计时器，从 0 开始，每发一条往下减 1，所以越新的推数字越小。",
+    "",
+    "和原题一样：`tweets` 记每个用户发过的推，每条是 [时间, 推文号]。",
+    "",
+    "和原题一样：`follows` 记每个用户关注了哪些人（集合，不会重复）。",
+    "",
+    "新加的：`likes` 是点赞本：推文号 → 被赞了几次。`defaultdict(int)` 让没人赞过的推自动是 0。",
+    "",
+    "和原题一样：发推的方法，收到用户号和推文号。",
+    "",
+    "和原题一样：把 [时间, 推文号] 放进这个用户的推文列表最后面。",
+    "",
+    "和原题一样：计时器减 1，下一条推更新。",
+    "",
+    "新加的：新方法 `like`：给一条推点一个赞。",
+    "新加的：点赞本里这条推的数字加 1。例子里给推 5 点赞，它就是 1。",
+    "",
+    "新加的：新方法 `unlike`：取消一个赞。",
+    "新加的：只有赞数还大于 0 才能取消。没人赞时取消没有用，赞数不会变成负数。",
+    "新加的：赞数减 1。",
+    "",
+    "和原题一样：看动态的方法，收到用户号，交出最热的 10 条推文号。",
+    "",
+    "和原题一样：`result` 是答案，空列表。",
+    "",
+    "和原题一样：`heap` 是堆，装候选的推。",
+    "",
+    "和原题一样：自己也要看自己的推，把自己加进关注集合。",
+    "",
+    "和原题一样：把关注的人（包括自己）一个一个拿出来，叫 `who`。",
+    "改了：把这个人发过的每一条推都拿出来，时间叫 `t`，推文号叫 `tid`。热度会变，所以不能再只看每人最新的一条。",
+    "改了：把推放进堆：[-赞数, 时间, 推文号]。赞数取负数，赞得多的在最上面；赞数一样就比时间，`t` 越小越新，新的在上面。",
+    "",
+    "和原题一样：堆不空，而且答案还不够 10 条，就继续拿。",
+    "改了：`heappop` 拿出堆最上面（最热）的一条。赞数和时间都用过了，用 `_` 表示不再需要，只留推文号 `tid`。",
+    "和原题一样：把它的推文号放进答案。",
+    "",
+    "和原题一样：交出答案。例子里推 5 赞数 1、推 6 赞数 0，交出 [5, 6]。",
+    "",
+    "和原题一样：关注的方法，收到「谁要关注」和「关注谁」。",
+    "",
+    "和原题一样：把对方加进关注集合。",
+    "",
+    "和原题一样：取关的方法，收到「谁要取关」和「取关谁」。",
+    "",
+    "和原题一样：把对方从关注集合里拿掉（`discard` 没有也不报错）。"
+   ],
+   "q": "如果动态不按时间，而是按点赞数（热度）排，还能点赞和取消点赞，看动态要怎么改？",
+   "talk": "时间线本来按时间排好，所以能用堆合并；热度会变，顺序不固定，没法合并。改成把所有候选推放进堆，按赞数的负数排，一样热时比时间号，取出前 10 条。点赞和取消点赞只改点赞本，O(1)。看动态 O(K log K)，K 是候选推的总数，空间 O(K)。",
+   "why": [
+    "用户 1 发了推 5 和推 6，然后给推 5 点了一个赞，再看动态：\n1. 推 6 比推 5 新，但是现在不比新旧，先比赞数。\n2. 推 5 有 1 个赞，推 6 一个赞也没有。\n3. 赞数多的排前面，所以推 5 排第一，推 6 排第二。\n所以答案是 [None, None, None, None, [5, 6]]",
+    "用户 1 发了推 1，用户 2 发了推 2 和推 3，用户 1 关注了 2。然后：推 2 被赞 1 次；推 3 被赞 2 次，又取消 1 次；对推 1 取消了 2 次。\n1. 推 2 的赞数是 1。\n2. 推 3 的赞数是 2 - 1 = 1。\n3. 推 1 本来是 0 个赞，取消没有用，还是 0，不会变成负数。\n4. 赞数多的排前面：推 2 和推 3 都是 1，推 1 是 0 排最后。\n5. 推 2 和推 3 赞数一样，新的在前，推 3 比推 2 新，所以推 3 在推 2 前面。\n所以答案是 [None, None, None, None, None, None, None, None, None, None, None, [3, 2, 1]]"
+   ],
+   "s2": "原题按时间合并关注的人的推，取最新的 10 条。现在改成按点赞数排：新加点赞本 `likes` 和点赞、取消点赞两个方法，赞数不会低于 0。因为赞数会变，每个人的推不再是排好的，没法合并，就把所有候选推放进堆，按赞数的负数排，一样热就比时间，取出前 10 条。",
+   "en": {
+    "title": "Sort the Feed by Likes",
+    "ask": "The mini Twitter gets two more features: `like` gives one like to a tweet, and `unlike` takes one like back (with no likes, unliking does nothing, so a count never goes below 0). `getNewsFeed` no longer sorts by time: it sorts the tweets of the user and the people he follows by like count from high to low, newer tweets first on a tie, and returns the ids of the hottest 10 tweets. Every liked tweet has been posted, and tweet ids are distinct.",
+    "hint": "Do not put only each person's newest tweet in the heap: put all candidate tweets in, ordered by minus the like count `-self.likes[tid]`, then by time `t`.",
+    "was": "The feed is sorted by posting time and returns the newest 10 tweets",
+    "now": "The feed is sorted by likes, with like and unlike, returning the hottest 10, newer first on a tie",
+    "q": "What if the feed is sorted by likes (popularity) instead of time, and tweets can be liked and unliked: how do you change getNewsFeed?",
+    "talk": "The timeline was already sorted by time, so a heap merge worked; popularity changes, so the order is not fixed and cannot be merged. Instead I put every candidate tweet in a heap ordered by minus the like count, then by time, and take the top 10. Like and unlike only change the like table in O(1). A feed costs O(K log K) for K candidate tweets, with O(K) space."
+   },
+   "nick": {
+    "userId": "用户",
+    "tweetId": "推文号",
+    "time": "时间",
+    "tweets": "推文本",
+    "follows": "关注本",
+    "likes": "点赞本",
+    "result": "结果",
+    "heap": "堆",
+    "who": "某个人",
+    "t": "时间戳",
+    "tid": "推文号牌",
+    "followerId": "关注的人",
+    "followeeId": "被关注的人"
+   }
+  },
+  {
+   "dir": 6,
+   "was": "推发出去以后一直留着，只要是最新的 10 条之一就能出现在动态里",
+   "now": "只有最近 `window` 个时刻内发的推才能出现在动态里，更早的不显示，也要清掉",
+   "title": "只看最近的推",
+   "ask": "迷你推特多了「时刻」：创建时给一个 `window`，`postTweet` 和 `getNewsFeed` 都多收一个现在的时刻 `now`（保证 `now` 不会变小）。一条推发出的时刻是 p，只有「现在的时刻减去 p」小于 `window` 时才能出现在动态里，更早的不显示，也要清掉。动态还是交出最新的 10 条（从新到旧）。",
+   "fn": "Twitter",
+   "tests": [
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "getNewsFeed",
+      "getNewsFeed"
+     ],
+     "args": [
+      [
+       3
+      ],
+      [
+       1,
+       5,
+       1
+      ],
+      [
+       1,
+       6,
+       2
+      ],
+      [
+       1,
+       4
+      ],
+      [
+       1,
+       5
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      [
+       6
+      ],
+      []
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "follow",
+      "postTweet",
+      "getNewsFeed",
+      "getNewsFeed",
+      "getNewsFeed"
+     ],
+     "args": [
+      [
+       5
+      ],
+      [
+       2,
+       10,
+       1
+      ],
+      [
+       1,
+       11,
+       2
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       12,
+       3
+      ],
+      [
+       1,
+       4
+      ],
+      [
+       1,
+       6
+      ],
+      [
+       1,
+       7
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       12,
+       11,
+       10
+      ],
+      [
+       12,
+       11
+      ],
+      [
+       12
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "follow",
+      "postTweet",
+      "postTweet",
+      "getNewsFeed"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       1,
+       5
+      ],
+      [
+       2,
+       2,
+       5
+      ],
+      [
+       1,
+       5
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "getNewsFeed",
+      "getNewsFeed"
+     ],
+     "args": [
+      [
+       1
+      ],
+      [
+       1,
+       1,
+       1
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       2
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      [
+       1
+      ],
+      []
+     ]
+    }
+   ],
+   "hint": "每个人的推本来就按时间排，太旧的一定在最前面：把推放进 `deque`，发推和看动态前先把最前面过期的 `popleft()` 扔掉。",
+   "code": "from collections import defaultdict, deque\nimport heapq\nfrom typing import List\n\nclass Twitter:\n    def __init__(self, window: int):\n        self.window = window\n\n        self.time = 0\n\n        self.tweets = defaultdict(deque)\n\n        self.follows = defaultdict(set)\n\n    def clean(self, who: int, now: int) -> None:\n        while self.tweets[who] and now - self.tweets[who][0][2] >= self.window:\n            self.tweets[who].popleft()\n\n    def postTweet(self, userId: int, tweetId: int, now: int) -> None:\n        self.clean(userId, now)\n\n        self.tweets[userId].append([self.time, tweetId, now])\n\n        self.time -= 1\n\n    def getNewsFeed(self, userId: int, now: int) -> List[int]:\n\n        result = []\n\n        heap = []\n\n        self.follows[userId].add(userId)\n\n        for who in self.follows[userId]:\n            self.clean(who, now)\n\n            if len(self.tweets[who]) == 0:\n                continue\n\n            last_index = len(self.tweets[who]) - 1\n            t, tid, _ = self.tweets[who][last_index]\n\n            heapq.heappush(heap, [t, tid, who, last_index - 1])\n\n        while heap and len(result) < 10:\n            t, tid, who, next_index = heapq.heappop(heap)\n            result.append(tid)\n\n            if next_index >= 0:\n                t2, tid2, _ = self.tweets[who][next_index]\n                heapq.heappush(heap, [t2, tid2, who, next_index - 1])\n\n        return result\n\n    def follow(self, followerId: int, followeeId: int) -> None:\n\n        self.follows[followerId].add(followeeId)\n\n    def unfollow(self, followerId: int, followeeId: int) -> None:\n\n        self.follows[followerId].discard(followeeId)",
+   "bridge": "`getNewsFeed` 里用堆合并最新 10 条的做法没变。变的是：每个人的推放进队伍 `deque`，每条多记发出的时刻；新加 `clean`，在发推和看动态前把太旧的从前面 `popleft()` 扔掉；`postTweet`、`getNewsFeed` 多收 `now`。",
+   "idea": "原题的堆合并不用改，只要保证每个人的队伍里没有过期的推。每个人的推按时间排好，过期的一定在最前面，所以用队伍（先进先出）：看之前先从前面把过期的 `popleft()` 扔掉。发推时也顺手清一清，空间就不会无限变大。例子里窗口是 3，推 5 在时刻 1 发出，到时刻 4 就过期，所以交出 [None, None, None, [6], []]。",
+   "ex": [
+    "改了：从 `collections` 里多拿一个 `deque`（两头都能进出的队伍），每个人的推改成放进队伍，过期的推要从前面扔掉。`defaultdict` 照旧。",
+    "和原题一样：`heapq` 是堆工具，看动态时用它合并几个人的推。",
+    "和原题一样：`List` 只是类型提示用的名字。",
+    "",
+    "和原题一样：`Twitter` 是迷你推特，每个功能是它里面的一个方法。",
+    "改了：开张时多收一个 `window`：推发出以后能在动态里留多久。",
+    "新加的：记下 `window`，别的方法也要用。例子里是 3。",
+    "",
+    "和原题一样：`time` 是发推的计时器，从 0 开始，每发一条往下减 1。它只用来比新旧，真正的时刻放在每条推的第三格。",
+    "",
+    "改了：`tweets` 记每个用户发过的推，现在每个用户一支队伍（`deque`），新推从后面进，过期的推从前面出。",
+    "",
+    "和原题一样：`follows` 记每个用户关注了哪些人（集合，不会重复）。",
+    "",
+    "改了：`clean` 这个方法是新写的：把 `who` 这个人在时刻 `now` 已经过期的推扔掉。",
+    "改了：只要他还有推，而且最前面（最老）那条的发出时刻 `[2]`，离现在已经有 `window` 或更久……",
+    "新加的：……就 `popleft()` 把它从前面扔掉，再看下一条。例子里窗口 3，时刻 4 时推 5（时刻 1 发出）就这样被扔掉。",
+    "",
+    "新加的：发推的方法，原题只收用户号和推文号，现在多收一个 `now`，是发推的时刻。",
+    "新加的：发推前先清一清自己队伍里过期的推，队伍就不会越来越长。",
+    "",
+    "新加的：把 [时间, 推文号, 发出的时刻 `now`] 放进这个用户队伍的最后面。",
+    "",
+    "和原题一样：计时器减 1，下一条推更新。",
+    "",
+    "改了：看动态的方法，现在多收一个 `now`，是现在的时刻。",
+    "",
+    "和原题一样：`result` 是答案，空列表。",
+    "",
+    "和原题一样：`heap` 是堆，装每个人最新一条推。",
+    "",
+    "和原题一样：自己也要看自己的推，把自己加进关注集合。",
+    "",
+    "和原题一样：把关注的人（包括自己）一个一个拿出来，叫 `who`。",
+    "新加的：先把这个人过期的推清掉，剩下的都是窗口里的新推。",
+    "",
+    "和原题一样：这个人一条推都没有（或者全过期了）……",
+    "和原题一样：……就跳过，看下一个人。",
+    "",
+    "和原题一样：他最新一条推在队伍最后一格，位置是长度减 1。",
+    "改了：取出这条推的时间 `t` 和推文号 `tid`；发出的时刻现在用不上，用 `_` 带过。",
+    "",
+    "和原题一样：放进堆里，连同「这个人」和「下一条要看的位置」。",
+    "",
+    "和原题一样：堆不空，而且答案还不够 10 条，就继续拿。",
+    "和原题一样：`heappop` 拿出堆里最新的一条。",
+    "和原题一样：把它的推文号放进答案。",
+    "",
+    "和原题一样：这个人如果还有更早的推……",
+    "改了：……就取出下一条更早的，同样只要时间和推文号。队伍里没过期的推都在后面，所以这条一定也在窗口里。",
+    "和原题一样：放进堆里，等着和别人比。",
+    "",
+    "和原题一样：交出答案。例子里时刻 4 交出 [6]，时刻 5 交出 []。",
+    "",
+    "和原题一样：关注的方法，收到「谁要关注」和「关注谁」。",
+    "",
+    "和原题一样：把对方加进关注集合。",
+    "",
+    "和原题一样：取关的方法，收到「谁要取关」和「取关谁」。",
+    "",
+    "和原题一样：把对方从关注集合里拿掉。"
+   ],
+   "q": "如果动态里只能出现最近一小时发的推，更早的不显示还要清掉，你的设计怎么改？",
+   "talk": "每个人的推按时间排好，过期的一定在最前面，所以把每个人的推放进队伍，看动态和发推前先从前面弹出过期的。每条推最多进、出队伍各一次，平摊 O(1)，空间只留窗口里的推。看动态还是堆合并，O(F + 10 log F)，F 是关注的人数。",
+   "why": [
+    "窗口是 3。用户 1 在时刻 1 发推 5，时刻 2 发推 6：\n1. 时刻 4 看动态：推 5 是时刻 1 发的，4 - 1 = 3，不小于窗口 3，过期了，扔掉；推 6 是时刻 2 发的，4 - 2 = 2，小于 3，还在。动态是 [6]。\n2. 时刻 5 看动态：推 6，5 - 2 = 3，也不小于 3，过期了，扔掉。动态是 []。\n所以答案是 [None, None, None, [6], []]",
+    "窗口是 5。用户 2 在时刻 1 发推 10，用户 1 在时刻 2 发推 11，用户 1 关注了 2，用户 2 在时刻 3 发推 12：\n1. 时刻 4：三条推的年龄是 3、2、1，都小于 5，都在。从新到旧是 [12, 11, 10]。\n2. 时刻 6：推 10 年龄 6 - 1 = 5，不小于 5，过期了；推 11 年龄 4，推 12 年龄 3，还在。动态是 [12, 11]。\n3. 时刻 7：推 11 年龄 7 - 2 = 5，也过期了；推 12 年龄 4，还在。动态是 [12]。\n所以答案是 [None, None, None, None, None, [12, 11, 10], [12, 11], [12]]"
+   ],
+   "s2": "原题的推发出去就一直留着。现在加一个窗口：每条推多记发出的时刻，只有最近 `window` 个时刻内的才能出现在动态里。每个人的推按时间排好，过期的一定在最前面，所以把每个人的推改成放进 `deque`，发推和看动态前先把最前面过期的 `popleft()` 扔掉，空间也不会无限变大。看动态的堆合并完全不用改。",
+   "en": {
+    "title": "Only Recent Tweets",
+    "ask": "The mini Twitter now has time: you give a `window` when it is created, and both `postTweet` and `getNewsFeed` take the current moment `now` (it never goes down). A tweet posted at moment p may appear in the feed only if the current moment minus p is less than `window`; older tweets are hidden and must be cleaned out. The feed still returns the newest 10, newest first.",
+    "hint": "Each person's tweets are already sorted by time, so the old ones are at the front: keep them in a `deque` and `popleft()` the expired ones before posting and before reading a feed.",
+    "was": "A tweet stays forever, and appears if it is among the newest 10",
+    "now": "Only tweets from the last `window` moments may appear in the feed; older ones are hidden and cleaned out",
+    "q": "What if the feed may only show tweets from the last hour, older ones must be hidden and cleaned out: how do you change the design?",
+    "talk": "Each person's tweets are sorted by time, so the expired ones are always at the front. I keep each person's tweets in a queue and pop the expired ones from the front before posting or reading. Every tweet enters and leaves the queue once, so that is O(1) amortized, and space holds only tweets inside the window. The feed is still a heap merge in O(F + 10 log F) for F followed people."
+   },
+   "nick": {
+    "window": "窗口",
+    "time": "时间",
+    "tweets": "推文本",
+    "follows": "关注本",
+    "who": "某个人",
+    "now": "现在",
+    "userId": "用户",
+    "tweetId": "推文号",
+    "result": "结果",
+    "heap": "堆",
+    "last_index": "最后位置",
+    "t": "时间戳",
+    "tid": "推文号牌",
+    "next_index": "下一条位置",
+    "t2": "下条时间",
+    "tid2": "下条号牌",
+    "followerId": "关注的人",
+    "followeeId": "被关注的人"
+   }
+  },
+  {
+   "dir": 7,
+   "was": "每次看动态时，才去合并每个关注的人的推",
+   "now": "发推时就把推写进粉丝的收件箱，看动态更快；粉丝太多的明星不写，看动态时再合并",
+   "title": "发推时写给粉丝",
+   "ask": "迷你推特要在粉丝很多时依然看得快。创建时给一个 `limit`：粉丝数不超过它的人，发推时就把这条推写进每个粉丝的收件箱；粉丝数超过它的「明星」不写，粉丝看动态时再去他那里拿。`postTweet` 交出这次写进了几个人的收件箱。`getNewsFeed` 还是交出自己和关注的人最新的 10 条（从新到旧）。保证所有 `follow`、`unfollow` 都在第一次 `postTweet` 之前，没人关注自己。",
+   "fn": "Twitter",
+   "tests": [
+    {
+     "ops": [
+      "Twitter",
+      "follow",
+      "follow",
+      "postTweet",
+      "getNewsFeed"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       2,
+       1
+      ],
+      [
+       3,
+       1
+      ],
+      [
+       1,
+       10
+      ],
+      [
+       2
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      2,
+      [
+       10
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "follow",
+      "follow",
+      "follow",
+      "postTweet",
+      "postTweet",
+      "getNewsFeed",
+      "getNewsFeed",
+      "getNewsFeed"
+     ],
+     "args": [
+      [
+       1
+      ],
+      [
+       2,
+       1
+      ],
+      [
+       3,
+       1
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       1,
+       10
+      ],
+      [
+       2,
+       20
+      ],
+      [
+       2
+      ],
+      [
+       4
+      ],
+      [
+       3
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      0,
+      1,
+      [
+       20,
+       10
+      ],
+      [
+       20
+      ],
+      [
+       10
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "follow",
+      "follow",
+      "follow",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "getNewsFeed"
+     ],
+     "args": [
+      [
+       1
+      ],
+      [
+       5,
+       1
+      ],
+      [
+       6,
+       1
+      ],
+      [
+       5,
+       2
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       5,
+       3
+      ],
+      [
+       1,
+       4
+      ],
+      [
+       5
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      0,
+      1,
+      0,
+      0,
+      [
+       4,
+       3,
+       2,
+       1
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "follow",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "getNewsFeed"
+     ],
+     "args": [
+      [
+       5
+      ],
+      [
+       2,
+       1
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       1,
+       4
+      ],
+      [
+       1,
+       5
+      ],
+      [
+       1,
+       6
+      ],
+      [
+       1,
+       7
+      ],
+      [
+       1,
+       8
+      ],
+      [
+       1,
+       9
+      ],
+      [
+       1,
+       10
+      ],
+      [
+       1,
+       11
+      ],
+      [
+       1,
+       12
+      ],
+      [
+       2
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      [
+       12,
+       11,
+       10,
+       9,
+       8,
+       7,
+       6,
+       5,
+       4,
+       3
+      ]
+     ]
+    }
+   ],
+   "hint": "新加粉丝本 `followers` 和收件箱 `inbox`：发推时粉丝不多就写进每个粉丝的 `inbox`；看动态时把自己的推、收件箱和明星的推这几份清单一起合并。",
+   "code": "from collections import defaultdict\nimport heapq\nfrom typing import List\n\nclass Twitter:\n    def __init__(self, limit: int):\n        self.limit = limit\n\n        self.time = 0\n\n        self.tweets = defaultdict(list)\n\n        self.follows = defaultdict(set)\n\n        self.followers = defaultdict(set)\n\n        self.inbox = defaultdict(list)\n\n    def postTweet(self, userId: int, tweetId: int) -> int:\n\n        self.tweets[userId].append([self.time, tweetId])\n\n        pushed = 0\n        if len(self.followers[userId]) <= self.limit:\n            for fan in self.followers[userId]:\n                self.inbox[fan].append([self.time, tweetId])\n                pushed += 1\n\n        self.time -= 1\n        return pushed\n\n    def getNewsFeed(self, userId: int) -> List[int]:\n\n        result = []\n\n        heap = []\n\n        lists = [self.tweets[userId], self.inbox[userId]]\n        for who in self.follows[userId]:\n            if len(self.followers[who]) > self.limit:\n                lists.append(self.tweets[who])\n\n        for k in range(len(lists)):\n\n            if len(lists[k]) == 0:\n                continue\n\n            last_index = len(lists[k]) - 1\n            t, tid = lists[k][last_index]\n\n            heapq.heappush(heap, [t, tid, k, last_index - 1])\n\n        while heap and len(result) < 10:\n            t, tid, k, next_index = heapq.heappop(heap)\n            result.append(tid)\n\n            if next_index >= 0:\n                t2, tid2 = lists[k][next_index]\n                heapq.heappush(heap, [t2, tid2, k, next_index - 1])\n\n        return result\n\n    def follow(self, followerId: int, followeeId: int) -> None:\n\n        self.follows[followerId].add(followeeId)\n        self.followers[followeeId].add(followerId)\n\n    def unfollow(self, followerId: int, followeeId: int) -> None:\n\n        self.follows[followerId].discard(followeeId)\n        self.followers[followeeId].discard(followerId)",
+   "bridge": "堆合并的 `while heap and len(result) < 10:` 那一段和原题一样，只是合并的对象从「每个关注的人」变成 `lists` 里的几份清单。变的是：新加 `followers`、`inbox`；`postTweet` 里粉丝不多就写进粉丝的 `inbox` 并交出 `pushed`；`follow`、`unfollow` 同时改 `followers`。",
+   "idea": "原题每次看动态都现合并所有关注的人，关注多了就慢。改成发推时就把推写进粉丝的收件箱：看动态只要合并三种清单，自己的推、自己的收件箱，加上少数明星的推。明星粉丝太多，写不过来，所以不写，让粉丝看动态时再拉。例子里用户 1 有 2 个粉丝，不超过 `limit`，发推写了 2 份，所以交出 [None, None, None, 2, [10]]。",
+   "ex": [
+    "和原题一样：`defaultdict` 是「查不到就自动新建」的字典，各种本子都靠它。",
+    "和原题一样：`heapq` 是堆工具，看动态时用它合并几份清单。",
+    "和原题一样：`List` 只是类型提示用的名字。",
+    "",
+    "和原题一样：`Twitter` 是迷你推特，每个功能是它里面的一个方法。",
+    "改了：开张时多收一个 `limit`：粉丝数超过它的人就是「明星」。",
+    "新加的：记下 `limit`，别的方法也要用。例子里是 2。",
+    "",
+    "和原题一样：`time` 是发推的计时器，从 0 开始，每发一条往下减 1，所以越新的推数字越小。",
+    "",
+    "和原题一样：`tweets` 记每个用户自己发过的推，每条是 [时间, 推文号]。",
+    "",
+    "和原题一样：`follows` 记每个用户关注了哪些人（集合）。",
+    "",
+    "新加的：`followers` 是反过来的：每个用户有哪些粉丝。发推时要用它找到该写给谁。",
+    "",
+    "新加的：`inbox` 是每个用户的收件箱：别人发推时提前写给他的推，新推在最后面。",
+    "",
+    "改了：发推的方法，现在要交出一个整数：这次写进了几个人的收件箱。",
+    "",
+    "和原题一样：先把推放进作者自己的推文列表，明星的推看动态时要靠它来拉。",
+    "",
+    "新加的：`pushed` 数这次写了几个人的收件箱，开始是 0。",
+    "新加的：粉丝数不超过 `limit`（不是明星）才推给粉丝……",
+    "新加的：……把粉丝一个一个拿出来，叫 `fan`……",
+    "新加的：……把这条推写进 `fan` 的收件箱。例子里有 2 个粉丝，就写 2 次。",
+    "新加的：每写一份，`pushed` 加 1。",
+    "",
+    "和原题一样：计时器减 1，下一条推更新。",
+    "新加的：交出写了几份。明星不写，所以交出 0。",
+    "",
+    "和原题一样：看动态的方法，收到用户号，交出最新的 10 条推文号。",
+    "",
+    "和原题一样：`result` 是答案，空列表。",
+    "",
+    "和原题一样：`heap` 是堆，装每份清单里最新的一条。",
+    "",
+    "改了：`lists` 是要合并的几份清单，先放两份：自己发的推和自己的收件箱。它们都是新推在最后面。",
+    "和原题一样：把关注的人一个一个拿出来，叫 `who`（原题拿出来就合并，现在只是为了找出其中的明星）……",
+    "改了：……如果这个人的粉丝数超过 `limit`，他是明星，推没有写进收件箱……",
+    "新加的：……就把他的推文列表也加进 `lists`。",
+    "",
+    "新加的：把每一份清单拿出来，`k` 是它在 `lists` 里的位置（原题这里拿的是一个人 `who`）。",
+    "",
+    "新加的：这份清单是空的（一条推都没有）……",
+    "和原题一样：……就跳过，看下一份。",
+    "",
+    "改了：这份清单最新的一条在最后一格，位置是长度减 1。",
+    "改了：取出这条推的时间 `t` 和推文号 `tid`（现在从第 `k` 份清单里取）。",
+    "",
+    "改了：放进堆里，连同「第几份清单 `k`」和「下一条要看的位置」。堆会把时间最小（最新）的放上面。",
+    "",
+    "和原题一样：堆不空，而且答案还不够 10 条，就继续拿。",
+    "改了：`heappop` 拿出堆里最新的一条，拆成四样，第三样现在是清单号 `k`。",
+    "和原题一样：把它的推文号放进答案。",
+    "",
+    "和原题一样：这份清单如果还有更早的推……",
+    "改了：……就从第 `k` 份清单里取出下一条更早的。",
+    "改了：放进堆里，等着和别人比，第三样同样是清单号 `k`。",
+    "",
+    "和原题一样：交出答案。",
+    "",
+    "和原题一样：关注的方法，收到「谁要关注」和「关注谁」。",
+    "",
+    "和原题一样：把对方加进关注集合。",
+    "新加的：同时把关注的人加进对方的粉丝集合，粉丝本才对得上。",
+    "",
+    "和原题一样：取关的方法，收到「谁要取关」和「取关谁」。",
+    "",
+    "和原题一样：把对方从关注集合里拿掉。",
+    "新加的：同时把关注的人从对方的粉丝集合里拿掉。"
+   ],
+   "q": "如果有明星用户几百万粉丝，每次看动态都要现合并很多人的推，太慢了，你怎么改设计让看动态很快？",
+   "talk": "读快写慢和读慢写快混着用：普通人发推时就写进每个粉丝的收件箱，看动态只合并自己的推、自己的收件箱和少数几个明星的推；明星粉丝太多，写不过来，就不写，看动态时再拉。发推 O(粉丝数)，明星 O(1)；看动态 O(F + 10 log S)，F 是关注数，S 是明星数加 2；空间多了收件箱的副本。",
+   "why": [
+    "`limit` 是 2。用户 2 和 3 都关注了用户 1，用户 1 发推 10：\n1. 用户 1 有 2 个粉丝（2 和 3），不超过 `limit` 2，不是明星。\n2. 发推时把推 10 写进粉丝 2 的收件箱，再写进粉丝 3 的收件箱，一共写了 2 份，`postTweet` 交出 2。\n3. 用户 2 看动态：自己没发过推，收件箱里有推 10，动态是 [10]。\n所以答案是 [None, None, None, 2, [10]]",
+    "`limit` 是 1。用户 2、3 关注了用户 1，用户 4 关注了用户 2。用户 1 发推 10，用户 2 发推 20：\n1. 用户 1 有 2 个粉丝，超过 `limit` 1，是明星，推 10 不写给任何人，交出 0。\n2. 用户 2 有 1 个粉丝（4），不超过 1，推 20 写进用户 4 的收件箱，交出 1。\n3. 用户 2 看动态：自己的推 20，再加上关注的明星 1 的推 10（现拉），新的在前：[20, 10]。\n4. 用户 4 看动态：收件箱里只有推 20，他没关注明星，动态是 [20]。\n5. 用户 3 看动态：只关注了明星 1，现拉推 10，动态是 [10]。\n所以答案是 [None, None, None, None, 0, 1, [20, 10], [20], [10]]"
+   ],
+   "s2": "原题每次看动态都现合并所有关注的人的推，关注的人多就慢。现在换一种设计：新加粉丝本 `followers` 和收件箱 `inbox`，发推时就把推写进每个粉丝的收件箱（读快写慢）；粉丝数超过 `limit` 的明星不写，看动态时再把他的推拉过来（读慢写快）。看动态时堆合并的做法照旧，只是合并的清单换成了自己的推、收件箱和明星的推。",
+   "en": {
+    "title": "Push Tweets to Followers",
+    "ask": "The mini Twitter must stay fast when people have many followers. A `limit` is given at creation: a person with at most that many followers writes each new tweet into every follower's inbox when posting; a person with more followers (a star) writes nothing, and followers pull his tweets when reading the feed. `postTweet` returns how many inboxes it wrote to. `getNewsFeed` still returns the newest 10 tweets of the user and the people he follows, newest first. All `follow` and `unfollow` calls come before the first `postTweet`, and nobody follows himself.",
+    "hint": "Add a follower table `followers` and an `inbox`: when posting, if there are few followers write into each follower's `inbox`; when reading, merge the user's own tweets, the inbox, and the stars' tweets.",
+    "was": "The feed merges the tweets of every followed person when it is read",
+    "now": "Posting writes the tweet into followers' inboxes so the feed is faster; stars with too many followers are not written and are merged at read time",
+    "q": "If a star has millions of followers and merging many people's tweets at every read is too slow, how do you change the design so reading a feed is fast?",
+    "talk": "I mix fast reads with fast writes: an ordinary user writes each new tweet into every follower's inbox when posting, so a feed only merges the user's own tweets, the inbox and a few stars' tweets; a star has too many followers to write to, so followers pull his tweets when reading. Posting costs O(followers), O(1) for a star; a feed costs O(F + 10 log S) for F followed people and S sources; the inbox copies cost extra space."
+   },
+   "nick": {
+    "limit": "明星线",
+    "time": "时间",
+    "tweets": "推文本",
+    "follows": "关注本",
+    "followers": "粉丝本",
+    "inbox": "收件箱",
+    "userId": "用户",
+    "tweetId": "推文号",
+    "pushed": "写了几份",
+    "fan": "粉丝",
+    "result": "结果",
+    "heap": "堆",
+    "lists": "清单们",
+    "who": "某个人",
+    "k": "第几份",
+    "last_index": "最后位置",
+    "t": "时间戳",
+    "tid": "推文号牌",
+    "next_index": "下一条位置",
+    "t2": "下条时间",
+    "tid2": "下条号牌",
+    "followerId": "关注的人",
+    "followeeId": "被关注的人"
+   }
+  }
+ ]
+}

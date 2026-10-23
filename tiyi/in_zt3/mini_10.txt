@@ -1,0 +1,362 @@
+=== ID: zt-minimum-cost-to-convert-string-i
+大厂真题 · Minimum Cost to Convert String I（转换字符串的最小成本 I）
+题意：按「把字母 x 改成 y 要花多少钱」的规则，把 source 一步步改成 target，最少花多少钱？改不成交 -1。
+解题总结：先让每个字母轮流当中转站（弗洛伊德算法），算出任意两个字母互变的最低价 `cheapest`；再把每个位置的最低价 `spend` 加进 `total`，有一处变不了就交 -1。
+步骤：做 26×26 的表 `cheapest`，先都写 `INF`（变不过去），字母变自己花 0 / 把每条规则的 `price` 填进表，同一对字母只留最便宜的 / 每个字母轮流当中转站 `middle`：先变成 `middle` 再变成 `y` 更便宜，就更新 / 一个个位置拿出 `old`、`new`，查表得到最低价 `spend` / `spend` 是 `INF` 就交出 -1；否则加进 `total`，最后交出 `total`
+技巧：弗洛伊德算法（每个字母轮流当中转站）：绕一下更便宜，就记更便宜的价钱 / 字母变编号：`ord(old) - ord('a')` 让 a 变成 0、b 变成 1…… / 无穷大 `INF`：表示变不过去，比任何价钱都大
+关键行：第 14 行 先变成中转字母、再变过去更便宜，就记下更便宜的价钱；第 11 行 中转站放在最外层，每轮多允许经过一个字母，最后所有绕法都比过了；第 10 行 同一对字母可能有好几条规则，只留最便宜的那条
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minimumCost(self, source: str, target: str, original: List[str], changed: List[str], cost: List[int]) -> int:
+  3 |         INF = float('inf')
+  4 |         cheapest = [[INF] * 26 for _ in range(26)]
+  5 |         for letter in range(26):
+  6 |             cheapest[letter][letter] = 0
+  7 |         for old, new, price in zip(original, changed, cost):
+  8 |             x = ord(old) - ord('a')
+  9 |             y = ord(new) - ord('a')
+ 10 |             cheapest[x][y] = min(cheapest[x][y], price)
+ 11 |         for middle in range(26):
+ 12 |             for x in range(26):
+ 13 |                 for y in range(26):
+ 14 |                     cheapest[x][y] = min(cheapest[x][y], cheapest[x][middle] + cheapest[middle][y])
+ 15 |         total = 0
+ 16 |         for old, new in zip(source, target):
+ 17 |             spend = cheapest[ord(old) - ord('a')][ord(new) - ord('a')]
+ 18 |             if spend == INF:
+ 19 |                 return -1
+ 20 |             total += spend
+ 21 |         return total
+
+=== ID: zt-network-recovery-pathways
+大厂真题 · Network Recovery Pathways（恢复网络路径）
+题意：沿单向路从 0 号点走到最后一个点，中途的点要开着、总花费不超过 k，路上最便宜那段最大能多贵？
+解题总结：二分查找（猜中间、砍一半）猜答案：只走钱数不少于它的路，按排好的先后顺序 `order` 算到终点最少花多少，不超过 `k` 就往大猜，最后交出 `costs[low - 1]`。
+步骤：只留两头都开着的路记进 `roads`，用 `arrows_in` 数每个节点被几条路指着 / 没被指着的先进 `order`；排好一个，就给它指向的节点减 1，减到 0 也排进去 / `can_reach(at_least)` 按 `order` 算最少花费 `spent`，只走 `cost >= at_least` 的路 / 所有钱数去重、排好成 `costs`，用 `low`、`high` 圈出猜的范围 / 猜 `middle`：走得通就 `low = middle + 1`，走不通就 `high = middle` / `low` 是 0 说明都走不通，交 -1；否则交出 `costs[low - 1]`
+技巧：二分答案（猜中间、每次砍掉一半）：分数要求越大，能走的路越少，越难走通 / 拓扑排序（排先后顺序）：指向它的路都算过了才排它，路网没有绕圈才能这样排 / 按顺序算最少花费：轮到一个节点时前面都算好了，走一遍就够
+关键行：第 31 行 只走钱数不少于它的路，也能在 k 以内走到终点，说明它行，再往大里猜；第 22 行 这条路钱数够大才能走；从这里过去更省钱，就更新下一个节点的最少花费；第 14 行 指向它的路都算过了（进来的箭头减到 0），才把它排进顺序，算它时前面都已算好
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def findMaxPathScore(self, edges: List[List[int]], online: List[bool], k: int) -> int:
+  3 |         n = len(online)
+  4 |         roads = [[] for _ in range(n)]
+  5 |         arrows_in = [0] * n
+  6 |         for start, end, cost in edges:
+  7 |             if online[start] and online[end]:
+  8 |                 roads[start].append((end, cost))
+  9 |                 arrows_in[end] += 1
+ 10 |         order = [node for node in range(n) if arrows_in[node] == 0]
+ 11 |         for node in order:
+ 12 |             for next_node, _ in roads[node]:
+ 13 |                 arrows_in[next_node] -= 1
+ 14 |                 if arrows_in[next_node] == 0:
+ 15 |                     order.append(next_node)
+ 17 |         def can_reach(at_least):
+ 18 |             spent = [float("inf")] * n
+ 19 |             spent[0] = 0
+ 20 |             for node in order:
+ 21 |                 for next_node, cost in roads[node]:
+ 22 |                     if cost >= at_least and spent[node] + cost < spent[next_node]:
+ 23 |                         spent[next_node] = spent[node] + cost
+ 24 |             return spent[n - 1] <= k
+ 26 |         costs = sorted({cost for _, _, cost in edges})
+ 27 |         low = 0
+ 28 |         high = len(costs)
+ 29 |         while low < high:
+ 30 |             middle = (low + high) // 2
+ 31 |             if can_reach(costs[middle]):
+ 32 |                 low = middle + 1
+ 33 |             else:
+ 34 |                 high = middle
+ 35 |         if low == 0:
+ 36 |             return -1
+ 37 |         return costs[low - 1]
+
+=== ID: zt-find-all-people-with-secret
+大厂真题 · Find All People With Secret（找出知晓秘密的所有专家）
+题意：专家 0 在时间 0 把秘密告诉 firstPerson，之后开会时，知道的人会告诉同一场会的人。最后谁知道？
+解题总结：会议按时间排成 `by_time`，同一时间的一批里开会的人用 `join` 手拉手进一组（编号小的当头）；开完没连到 0 的人松手回去，最后头是 0 的人都知道秘密。
+步骤：`leader` 让每人先自己带自己，`join(0, firstPerson)` 先把秘密传给第一个人 / 会议按时间排好成 `by_time`，用 `start`、`end` 圈出同一时间的一批 / 这一批每场会都 `join(x, y)`，开会的两个人进同一组 / 再看一遍这批会：`find(x) != 0` 的人没连到 0，就 `leader[x] = x` 松手 / `start = end` 去看下一批；最后挑出 `find(person) == 0` 的人交出去
+技巧：并查集（认带头人分组）：`find` 找最上面的头，`join` 把两组合成一组 / 编号小的当头：0 永远是自己那组的头，看头是不是 0 就知道有没有秘密 / 先连后拆：同一时间先全连起来，再把没连到 0 的人拆开
+关键行：第 30 行 这批会开完还没连到 0 的人，松手回去自己当头，免得以后借这次的连线拿到秘密；第 24 行 往后找时间一样的会，一口气圈成一批，同一时刻的会要一起看；第 14 行 两组合并时编号小的当头，所以 0 永远是自己那组的大带头人
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def findAllPeople(self, n: int, meetings: List[List[int]], firstPerson: int) -> List[int]:
+  3 |         leader = list(range(n))
+  5 |         def find(person):
+  6 |             while leader[person] != person:
+  7 |                 leader[person] = leader[leader[person]]
+  8 |                 person = leader[person]
+  9 |             return person
+ 11 |         def join(a, b):
+ 12 |             root_a = find(a)
+ 13 |             root_b = find(b)
+ 14 |             if root_a < root_b:
+ 15 |                 leader[root_b] = root_a
+ 16 |             else:
+ 17 |                 leader[root_a] = root_b
+ 19 |         join(0, firstPerson)
+ 20 |         by_time = sorted(meetings, key=lambda meeting: meeting[2])
+ 21 |         start = 0
+ 22 |         while start < len(by_time):
+ 23 |             end = start
+ 24 |             while end < len(by_time) and by_time[end][2] == by_time[start][2]:
+ 25 |                 end += 1
+ 26 |             for x, y, _ in by_time[start:end]:
+ 27 |                 join(x, y)
+ 28 |             for x, y, _ in by_time[start:end]:
+ 29 |                 if find(x) != 0:
+ 30 |                     leader[x] = x
+ 31 |                 if find(y) != 0:
+ 32 |                     leader[y] = y
+ 33 |             start = end
+ 34 |         return [person for person in range(n) if find(person) == 0]
+
+=== ID: zt-maximize-sum-of-weights-after-edge-removals
+大厂真题 · Maximize Sum of Weights after Edge Removals（移除边之后的权重最大和）
+题意：一棵树的每条边都有重量。拆掉一些边，让每个点最多连着 k 条边，剩下的边重量加起来最大是多少？
+解题总结：从下往上算，每个点两个数：和爸爸的边剪掉时能留 `k` 条孩子边（`cut_up`），留着时只能留 `k - 1` 条（`keep_up`）；先当孩子边全剪，再挑最赚的加回来。
+步骤：边两头都记进 `neighbors`，从 0 号点一层层往下走，记下 `parent` 和顺序 `order` / 倒着走 `order`，先算孩子再算爸爸 / 先当孩子边全剪掉：把每个孩子的 `cut_up[child]` 加进 `total` / 留下这条孩子边多赚 `keep_up[child] + weight - cut_up[child]`，正的才放进 `gains` / `gains` 从大到小排：`cut_up[node]` 加前 `k` 个，`keep_up[node]` 加前 `k - 1` 个 / 树根没有爸爸，交出 `cut_up[0]`
+技巧：树形动态规划（在树上从下往上填表）：每个点用孩子算好的数来算自己 / 两种情况：和爸爸的边剪掉（`cut_up`）或留着（`keep_up`），名额差 1 条 / 先全剪再挑：算出每条边留下能多赚多少，从大到小挑前几个
+关键行：第 23 行 这条孩子边留下来能多赚多少：留边时孩子那一支加上边的重量，减去剪掉时的；第 27 行 和爸爸的边剪掉：先当孩子边全剪，再挑多赚最多的 k 条留下；第 28 行 和爸爸的边留着，已经用掉 1 条，孩子边只能再留 k-1 条
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maximizeSumOfWeights(self, edges: List[List[int]], k: int) -> int:
+  3 |         n = len(edges) + 1
+  4 |         neighbors = [[] for _ in range(n)]
+  5 |         for u, v, weight in edges:
+  6 |             neighbors[u].append((v, weight))
+  7 |             neighbors[v].append((u, weight))
+  8 |         parent = [-1] * n
+  9 |         order = [0]
+ 10 |         for node in order:
+ 11 |             for other, weight in neighbors[node]:
+ 12 |                 if other != parent[node]:
+ 13 |                     parent[other] = node
+ 14 |                     order.append(other)
+ 15 |         cut_up = [0] * n
+ 16 |         keep_up = [0] * n
+ 17 |         for node in reversed(order):
+ 18 |             total = 0
+ 19 |             gains = []
+ 20 |             for child, weight in neighbors[node]:
+ 21 |                 if child != parent[node]:
+ 22 |                     total += cut_up[child]
+ 23 |                     gain = keep_up[child] + weight - cut_up[child]
+ 24 |                     if gain > 0:
+ 25 |                         gains.append(gain)
+ 26 |             gains.sort(reverse=True)
+ 27 |             cut_up[node] = total + sum(gains[:k])
+ 28 |             keep_up[node] = total + sum(gains[:k - 1])
+ 29 |         return cut_up[0]
+
+=== ID: zt-stone-game-iii
+大厂真题 · Stone Game III（石子游戏 III）
+题意：一排石子堆，每堆有个分数（可能是负的）。两人轮流从最前面拿 1、2 或 3 堆，Alice 先拿，最后谁的总分高？
+解题总结：从最后一堆往前算 `lead[i]`：轮到谁拿，他最多比对手多几分。拿 1～3 堆，用拿到的 `taken` 减去对手接着的领先，挑最大；最后看 `lead[0]` 的正负。
+步骤：`lead` 有 n+1 格，最后一格表示石子拿光了，谁也不领先，是 0 / `i` 从最后一堆往前走：`taken` 先是 0，`lead[i]` 先放负无穷占位 / 试拿到第 `j` 堆为止（1、2 或 3 堆），把 `stoneValue[j]` 加进 `taken` / 我领先 `taken - lead[j + 1]` 分，用 `max` 留下最大的 / `lead[0]` 大于 0 交「Alice」，小于 0 交「Bob」，等于 0 交「Tie」
+技巧：动态规划（从后往前填表）：算第 i 格时，后面的格子已经算好了 / 只记分差：不记两人各几分，只记轮到的人比对手多几分，减一下就换了视角 / `min(i + 3, n)`：最多拿 3 堆，也不会拿过最后一堆
+关键行：第 5 行 从最后一堆往前算，算 i 的时候后面的结果都已经算好了；第 10 行 我这次拿到的分，减掉对手接下来最多领先的分，就是我的领先；三种拿法挑最大；第 11 行 lead[0] 就是 Alice 最多比 Bob 多几分：大于 0 Alice 赢，小于 0 Bob 赢
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def stoneGameIII(self, stoneValue: list[int]) -> str:
+  3 |         n = len(stoneValue)
+  4 |         lead = [0] * (n + 1)
+  5 |         for i in range(n - 1, -1, -1):
+  6 |             taken = 0
+  7 |             lead[i] = float('-inf')
+  8 |             for j in range(i, min(i + 3, n)):
+  9 |                 taken += stoneValue[j]
+ 10 |                 lead[i] = max(lead[i], taken - lead[j + 1])
+ 11 |         if lead[0] > 0:
+ 12 |             return "Alice"
+ 13 |         if lead[0] < 0:
+ 14 |             return "Bob"
+ 15 |         return "Tie"
+
+=== ID: zt-shopping-offers
+大厂真题 · Shopping Offers（大礼包）
+题意：每样东西有单价，还有能买很多次的大礼包。要正好买齐购物清单（不能多买），最少花多少钱？
+解题总结：保底是全部单买；再一个个试划算的礼包 `good_offers`：买下它，剩下的 `rest` 交给 `cheapest` 自己算最便宜，`cache` 记住算过的，挑最省的。
+步骤：算每个礼包单买要多少 `separate_cost`，礼包价更便宜才放进 `good_offers` / `cheapest(left)` 先让 `best` 等于剩下的东西全部单买 / 试每个礼包：`rest` 是买完以后每样还差几个 / `min(rest) >= 0` 才能买：礼包价加上 `cheapest(rest)`，比 `best` 便宜就换 / 从 `cheapest(tuple(needs))` 问起，交出最少的钱
+技巧：记忆化搜索（算过的答案记下来）：`@cache` 让同样的「还要买什么」只算一次 / 保底答案：先算全部单买，礼包只有更省才换掉它 / 扔掉亏本礼包：比单买还贵的礼包，一开始就不要
+关键行：第 18 行 买下这个礼包：礼包价 + 剩下东西最便宜的花法，比现在的更省就换成它；第 17 行 礼包里的东西不能比还要买的多：减完有负数说明会多买，这个礼包不能用；第 14 行 最保底的花法：剩下的东西全部按单价买，礼包只有更省才会换掉它
+主解法代码（Python）：
+  1 | from functools import cache
+  3 | class Solution:
+  4 |     def shoppingOffers(self, price: list[int], special: list[list[int]], needs: list[int]) -> int:
+  5 |         n = len(price)
+  6 |         good_offers = []
+  7 |         for offer in special:
+  8 |             separate_cost = sum(count * cost for count, cost in zip(offer, price))
+  9 |             if offer[n] < separate_cost:
+ 10 |                 good_offers.append(offer)
+ 12 |         @cache
+ 13 |         def cheapest(left):
+ 14 |             best = sum(count * cost for count, cost in zip(left, price))
+ 15 |             for offer in good_offers:
+ 16 |                 rest = tuple(want - got for want, got in zip(left, offer))
+ 17 |                 if min(rest) >= 0:
+ 18 |                     best = min(best, offer[n] + cheapest(rest))
+ 19 |             return best
+ 21 |         return cheapest(tuple(needs))
+
+=== ID: zt-stone-game-iv
+大厂真题 · Stone Game IV（石子游戏 IV）
+题意：一堆 n 个石子，两人轮流拿 1、4、9……这样的平方数个，轮到谁没得拿谁输。Alice 先拿，她能赢吗？
+解题总结：表 `can_win` 记剩 `stones` 个石子时先拿的人能不能赢；试每个平方数 `side * side`，只要有一种拿法让对手落到必输，这格就是 `True`。
+步骤：`can_win` 有 n+1 格，先全填 `False`：剩 0 个没得拿就是输 / `stones` 从 1 算到 `n`，先算小的，大的要用小的答案 / `side` 从 1 开始，`side * side` 不超过 `stones` 就试着拿 / 对手面对的 `can_win[stones - side * side]` 是输，这格记 `True` 并 `break` / 不行就 `side += 1` 试下一个平方数；最后交出 `can_win[n]`
+技巧：博弈填表（动态规划）：能把对手逼到必输的局面，自己就赢 / 平方数一个个试：`side` 从 1 往上加，拿 1、4、9…… / 找到就停：`break` 跳出，不用再试别的拿法
+关键行：第 3 行 先全记成输：剩 0 个没得拿就是输，后面找到赢法再改成 True；第 6 行 只能拿平方数个：1、4、9……，而且不能超过剩下的石子数；第 7 行 拿走 side×side 个后，对手面对的局面是必输，那我这么拿就赢了
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def winnerSquareGame(self, n: int) -> bool:
+  3 |         can_win = [False] * (n + 1)
+  4 |         for stones in range(1, n + 1):
+  5 |             side = 1
+  6 |             while side * side <= stones:
+  7 |                 if not can_win[stones - side * side]:
+  8 |                     can_win[stones] = True
+  9 |                     break
+ 10 |                 side += 1
+ 11 |         return can_win[n]
+
+=== ID: zt-number-of-zigzag-arrays-ii
+大厂真题 · Number of ZigZag Arrays II（锯齿形数组的总数 II）
+题意：长度为 n、每个数在 l 到 r 之间，挨着的不相等、连着三个不能一直变大或变小，这样的数组有几个？
+解题总结：每走一步把数字上下翻面，下一步就永远往上走；把走一步的规则写成表 `step`，表自己乘自己变成走 2、4、8 步，按 `times` 拼出 n−1 步，最后乘 2。
+步骤：`size` 是能用的数有几个，答案只和它有关，用第几小来代表数 / 做走一步的表 `step`：第 v 小往上走再翻面变成第 x 小，能走就填 1 / `counts` 先全是 1（只有一个数时都行），还要走 `times` 步 / `times` 是单数时，用现在的 `step` 真的走一次，更新 `counts` / 每圈让 `step` 自己乘自己（借 `columns` 转方向），步数翻倍，`times //= 2` / 走完交出 `2 * sum(counts) % MOD`：第一步往下的和往上的一样多
+技巧：上下翻面：第 1 小变第 1 大，往下走就变成往上走，只算一种方向 / 矩阵快速幂（表自己乘自己）：走 1 步的表乘成 2 步、4 步、8 步…… / 二进制拆步数：`times` 拆成 1、2、4、8 步，是单数就真的走一次
+关键行：第 7 行 走一步的规则表：从第 v 小往上走一步再翻面，变成第 x 小，走得通就填 1；第 14 行 表自己乘自己：走 1 步的表变成走 2 步的，再乘一次变 4 步、8 步……n 再大也很快；第 12 行 步数拆成 1、2、4、8……加起来，上一行看出这一块要用，就拿现在的表真的走一次
+主解法代码（Python）：
+  1 | from operator import mul
+  3 | class Solution:
+  4 |     def zigZagArrays(self, n: int, l: int, r: int) -> int:
+  5 |         MOD = 10**9 + 7
+  6 |         size = r - l + 1
+  7 |         step = [[1 if x + v <= size - 2 else 0 for v in range(size)] for x in range(size)]
+  8 |         counts = [1] * size
+  9 |         times = n - 1
+ 10 |         while times > 0:
+ 11 |             if times % 2 == 1:
+ 12 |                 counts = [sum(map(mul, row, counts)) % MOD for row in step]
+ 13 |             columns = list(zip(*step))
+ 14 |             step = [[sum(map(mul, row, column)) % MOD for column in columns] for row in step]
+ 15 |             times //= 2
+ 16 |         return 2 * sum(counts) % MOD
+
+=== ID: zt-domino-and-tromino-tiling
+大厂真题 · Domino and Tromino Tiling（多米诺和托米诺平铺）
+题意：用 2×1 的长条砖和 L 形砖（都能转着放）铺满 2 行 n 列的地面，一共有几种不同的铺法？
+解题总结：两张表一列列往右推：`full[i]` 是正好铺满前 i 列的铺法，`missing[i]` 是第 i 列缺一个角的铺法；推到 `full[n]` 就是答案。
+步骤：`full[0]` 和 `full[1]` 都是 1：0 列什么都不放，1 列只能竖放一块 / 从第 2 列一直算到第 `n` 列，每次用前面算好的数 / `full[i]` = 竖放一块 + 横叠两块 + L 形补缺角（缺上缺下两种，乘 2） / `missing[i]` = 前面缺角再横放一块，或铺满 `i - 2` 列后放一块 L 形 / 每次都取 `MOD` 的余数，最后交出 `full[n]`
+技巧：动态规划（从小到大填表）：铺 i 列的方法数，用前几列的答案推出来 / 多一张缺角表：最右边可能缺一个角，单独记下来才不会漏掉 L 形 / 对称：缺上角和缺下角一样多，只记一种，用的时候乘 2
+关键行：第 6 行 0 列什么都不放也算 1 种铺法，后面的数都从它推出来；第 9 行 铺齐 i 列的最后一步：竖放一块、横叠两块、用 L 形补缺角（缺上缺下两种，所以乘 2）；第 10 行 缺一个角的样子：前面缺角的再横放一块多米诺，或在铺齐 i−2 列后放一块 L 形
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def numTilings(self, n: int) -> int:
+  3 |         MOD = 10 ** 9 + 7
+  4 |         full = [0] * (n + 1)
+  5 |         missing = [0] * (n + 1)
+  6 |         full[0] = 1
+  7 |         full[1] = 1
+  8 |         for i in range(2, n + 1):
+  9 |             full[i] = (full[i - 1] + full[i - 2] + 2 * missing[i - 1]) % MOD
+ 10 |             missing[i] = (missing[i - 1] + full[i - 2]) % MOD
+ 11 |         return full[n]
+
+=== ID: zt-minimum-deletions-to-make-string-balanced
+大厂真题 · Minimum Deletions to Make String Balanced（使字符串平衡的最少删除次数）
+题意：一个只有 a 和 b 的字符串，最少删掉几个字母，才能让任何 b 的后面都不再出现 a？
+解题总结：从左往右走，`b_count` 数见过几个 b，`deletions` 记最少删几个；碰到 a 二选一：删掉它（加 1），或留着它把前面的 b 全删，挑省的。
+步骤：`b_count` 和 `deletions` 都从 0 开始 / 一个个拿出 `letter`：是 'b' 就 `b_count += 1`，删的次数不变 / 是 'a' 就两条路挑省的：`min(deletions + 1, b_count)` / 走完整个 `s`，交出 `deletions`
+技巧：动态规划（边走边记最好答案）：只用两个数就能接着往后算 / 二选一挑省的：删掉这个 a，或者留着它、把前面的 b 全删掉
+关键行：第 9 行 碰到 a：删掉它（次数 + 1），或留着它、把前面的 b 全删掉，挑更省的那个；第 7 行 b 放在最后不捣乱，只记个数，以后要留 a 时可能得把它们全删掉
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minimumDeletions(self, s: str) -> int:
+  3 |         b_count = 0
+  4 |         deletions = 0
+  5 |         for letter in s:
+  6 |             if letter == 'b':
+  7 |                 b_count += 1
+  8 |             else:
+  9 |                 deletions = min(deletions + 1, b_count)
+ 10 |         return deletions
+
+=== ID: zt-jump-game-ix
+大厂真题 · Jump Game IX（跳跃游戏 IX）
+题意：一排数，往右只能跳到更小的数，往左只能跳到更大的数，能跳很多次。从每个位置出发，最大能到哪个数？
+解题总结：能跳过去就能跳回来。先算 `left_max`，再从右往左记 `right_min`：左边最大比右边最小大，就照抄 `answer[i + 1]`，否则答案是 `left_max[i]`。
+步骤：`left_max[i]` 记开头到 `i` 里最大的数，从左往右一格格算 / 最后一个位置的答案就是整排最大的 `left_max[n - 1]` / `right_min` 记右边一段最小的数，从倒数第二个位置往左做 / `left_max[i] > right_min` 能跳过这道缝，照抄 `answer[i + 1]` / 跳不过答案就是 `left_max[i]`；再把 `nums[i]` 算进 `right_min`
+技巧：前缀最大值（从开头到这里最大的数）：往右走，每格和前一格比一比 / 后缀最小值（从这里到最后最小的数）：从右往左边走边更新 / 连成一片：能互相跳到的位置，能到的最大数都一样，照抄邻居就行
+关键行：第 11 行 左边一段最大的数比右边一段最小的数大，就能跳过这道缝，两边连成一片；第 12 行 连成一片能到的最大数都一样，照抄右边邻居的答案（从右往左做，它已经算好了）；第 14 行 跳不过这道缝，左边谁也过不去，能到的最大数就是左边一段里最大的
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxValue(self, nums: List[int]) -> List[int]:
+  3 |         n = len(nums)
+  4 |         left_max = nums[:]
+  5 |         for i in range(1, n):
+  6 |             left_max[i] = max(left_max[i - 1], nums[i])
+  7 |         answer = [0] * n
+  8 |         answer[n - 1] = left_max[n - 1]
+  9 |         right_min = nums[n - 1]
+ 10 |         for i in range(n - 2, -1, -1):
+ 11 |             if left_max[i] > right_min:
+ 12 |                 answer[i] = answer[i + 1]
+ 13 |             else:
+ 14 |                 answer[i] = left_max[i]
+ 15 |             right_min = min(right_min, nums[i])
+ 16 |         return answer
+
+=== ID: zt-can-i-win
+大厂真题 · Can I Win（我能赢吗）
+题意：两人轮流从 1 到最大数里挑数，挑过的不能再挑，谁先让总和达到或超过目标谁赢。先挑的人能稳赢吗？
+解题总结：轮到我时，有个数能直接凑够，或者拿了它对手必输，我就赢；拿过哪些数用 `used` 的二进制位当小灯记，`cache` 记住算过的局面。
+步骤：目标不超过 0 直接交 `True`；1 到最大数全加起来都不够，交 `False` / `can_win(used, remaining)` 把 `number` 从 1 试到 `maxChoosableInteger` / `bit = 1 << number` 是这个数的小灯，`used & bit` 亮着就跳过 / `number >= remaining` 说明拿它就够了，交 `True` / 不然拿它：对手在 `can_win(used | bit, remaining - number)` 赢不了，我就赢 / 每个数都不行就交 `False`；一开始从 `can_win(0, desiredTotal)` 问起
+技巧：状态压缩（用二进制位当一排小灯）：一个整数 `used` 就记下拿过哪些数 / 记忆化搜索（算过的答案记下来）：`@cache` 让同样的局面只算一次 / 博弈：只要有一种拿法让对手必输，我就赢
+关键行：第 18 行 拿了这个数以后，对手从新局面出发怎么拿都赢不了，那我就赢；第 14 行 第 number 盏小灯亮着，说明这个数已经被拿走了，跳过；第 10 行 同样的局面会碰到好多次，cache 把算过的输赢记住，下次直接用
+主解法代码（Python）：
+  1 | from functools import cache
+  3 | class Solution:
+  4 |     def canIWin(self, maxChoosableInteger: int, desiredTotal: int) -> bool:
+  5 |         if desiredTotal <= 0:
+  6 |             return True
+  7 |         if maxChoosableInteger * (maxChoosableInteger + 1) // 2 < desiredTotal:
+  8 |             return False
+ 10 |         @cache
+ 11 |         def can_win(used, remaining):
+ 12 |             for number in range(1, maxChoosableInteger + 1):
+ 13 |                 bit = 1 << number
+ 14 |                 if used & bit:
+ 15 |                     continue
+ 16 |                 if number >= remaining:
+ 17 |                     return True
+ 18 |                 if not can_win(used | bit, remaining - number):
+ 19 |                     return True
+ 20 |             return False
+ 22 |         return can_win(0, desiredTotal)
+
+=== ID: zt-rotated-digits
+大厂真题 · Rotated Digits（旋转数字）
+题意：把一个数的每一位都转半圈，如果还是有效的数、而且和原来不一样，它就是好数。1 到 n 里有几个好数？
+解题总结：给每个数定种类 `kind`：0 转坏、1 不变、2 会变。`x` 由去掉末位的 `x // 10` 和最后一位合成，前面那个更小、早算好了，查表合起来，是 2 就数进 `good`。
+步骤：`digit_kind` 记 0 到 9 每个数字的种类：0 转坏、1 不变、2 会变 / `kind` 先全填 1，第 0 格当作「前面什么都没有」，算不变 / `x` 从 1 数到 `n`：`front` 查去掉末位的数，`back` 查最后一位 / 有一个是 0 就转坏，记 0；否则取 `max(front, back)` / `kind[x] == 2` 就是好数，`good` 加 1，最后交出 `good`
+技巧：动态规划（用小的答案算大的）：去掉末位的数更小，早就算好了 / 三种种类用 0、1、2 表示：先看有没有转坏，再用 `max` 一下就合起来
+关键行：第 7 行 去掉最后一位剩下的数比 x 小，种类早就算好了，直接查表；第 9 行 前面那段或最后一位有一个转坏了，整个数就转坏了；第 12 行 都转得了时取大的：只要有一部分会变（2），整个数就会变；全都不变才是 1
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def rotatedDigits(self, n: int) -> int:
+  3 |         digit_kind = [1, 1, 2, 0, 0, 2, 2, 0, 1, 2]
+  4 |         kind = [1] * (n + 1)
+  5 |         good = 0
+  6 |         for x in range(1, n + 1):
+  7 |             front = kind[x // 10]
+  8 |             back = digit_kind[x % 10]
+  9 |             if front == 0 or back == 0:
+ 10 |                 kind[x] = 0
+ 11 |             else:
+ 12 |                 kind[x] = max(front, back)
+ 13 |             if kind[x] == 2:
+ 14 |                 good += 1
+ 15 |         return good

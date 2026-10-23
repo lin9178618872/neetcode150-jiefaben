@@ -1,0 +1,87 @@
+{
+ "id": "zt-total-waviness-of-numbers-in-range-ii",
+ "var": {
+  "q": "如果把数写成别的进制（比如二进制）再数波动，你的数位动态规划要改哪里？",
+  "was": "数按十进制写，每一位能填 0 到 9",
+  "now": "数按 `base` 进制写（`base` 在 2 到 10 之间），每一位能填 0 到 `base - 1`，再数峰和谷",
+  "title": "换个进制数波动",
+  "ask": "给你三个数 `num1`、`num2` 和 `base`（`base` 在 2 到 10 之间，1 ≤ `num1` ≤ `num2`）。把 `num1` 到 `num2` 的每个数写成 `base` 进制（开头不写 0），数一数中间有几位比左右两边都大或都小，全部加起来交出。比如 5 写成二进制是 101，中间的 0 比两边都小，算 1 个。",
+  "fn": "totalWavinessBase",
+  "tests": [
+   {
+    "in": {
+     "num1": 1,
+     "num2": 10,
+     "base": 2
+    },
+    "out": 3
+   },
+   {
+    "in": {
+     "num1": 120,
+     "num2": 130,
+     "base": 10
+    },
+    "out": 3
+   },
+   {
+    "in": {
+     "num1": 1,
+     "num2": 100,
+     "base": 3
+    },
+    "out": 72
+   },
+   {
+    "in": {
+     "num1": 5,
+     "num2": 5,
+     "base": 2
+    },
+    "out": 1
+   }
+  ],
+  "hint": "一位一位填的招数不变，只改两处：拆数位时用 `limit % base` 一位位取下来；每一位最大能填 `base - 1`，不是 9。",
+  "code": "from functools import cache\n\nclass Solution:\n    def totalWavinessBase(self, num1: int, num2: int, base: int) -> int:\n        return self.wave_up_to(num2, base) - self.wave_up_to(num1 - 1, base)\n\n    def wave_up_to(self, limit: int, base: int) -> int:\n        digits = []\n        while limit > 0:\n            digits.append(limit % base)\n            limit //= base\n        digits.reverse()\n\n        @cache\n        def fill(pos, second_last, last, tight, started):\n            if pos == len(digits):\n                return 1, 0\n            highest = digits[pos] if tight else base - 1\n            how_many = 0\n            wave_sum = 0\n            for digit in range(highest + 1):\n                next_tight = tight and digit == highest\n                if not started and digit == 0:\n                    count, waves = fill(pos + 1, -1, -1, next_tight, False)\n                else:\n                    count, waves = fill(pos + 1, last, digit, next_tight, True)\n                    is_peak = second_last < last > digit\n                    is_valley = second_last > last < digit\n                    if second_last != -1 and (is_peak or is_valley):\n                        waves += count\n                how_many += count\n                wave_sum += waves\n            return how_many, wave_sum\n\n        return fill(0, -1, -1, True, False)[1]",
+  "bridge": "原题用 `str(limit)` 把数拆成十进制的一位位；这题改成循环：`limit % base` 取最低位、`limit //= base` 去掉它，最后 `digits.reverse()` 倒过来。`fill` 里 `else 9` 改成 `else base - 1`。两个方法都多带一个 `base`。峰、谷的判断和一次加一批 `count` 都没变。",
+  "idea": "还是原题的数位动态规划（一位一位填数字，同样的局面只算一次）和前缀相减。不一样的只是「一位」的意思：先用除以 `base` 取余数的办法，把上限拆成 `base` 进制的数位，每一位最多填 `base - 1`。例子里 1 到 10 写成二进制，5 是 101 有 1 个谷，10 是 1010 有 1 个谷和 1 个峰，所以交出 3。",
+  "talk": "可以这样说：还是数位动态规划加前缀相减，只把拆数位换成反复取余，每位上限从 9 换成进制减 1。设进制是 b、数有 L 位，状态有 O(L×b²) 种，每种试 b 个数字，时间 O(L×b³)，空间 O(L×b²)。面试官可能再问进制比 10 大，这份代码不靠字符串，照样能用。",
+  "ex": [
+   "和原题一样：借来 `cache`，让函数记住算过的答案。",
+   "",
+   "和原题一样：`Solution` 是装解法的盒子，照着写就行。",
+   "改了：方法改名叫 `totalWavinessBase`，多了参数 `base`：数要写成几进制。",
+   "改了：还是「到 `num2` 的」减去「到 `num1 - 1` 的」，只是把 `base` 也一起交给帮手。例子里是到 10 的减去到 0 的。",
+   "",
+   "改了：帮手 `wave_up_to` 也多带一个 `base`，算 1 到 `limit` 每个数在这个进制下的波动加起来是多少。",
+   "改了：`digits` 先是空列表，等会儿把 `limit` 的每一位装进来。原题靠字符串只能拆成十进制，这里要自己拆。",
+   "新加的：只要 `limit` 还大于 0，就再拆一位。`limit` 是 0 时一位都不拆，`digits` 就是空的。",
+   "新加的：`%` 是取余数，`limit % base` 就是最低的那一位。例子里 10 除以 2 余 0，最低位是 0。",
+   "新加的：`//=` 是除完只留整数，去掉最低那一位。例子里 10 变成 5，接着拆。",
+   "新加的：拆出来是从低位到高位，`reverse` 把列表倒过来。例子里 10 拆成 [0, 1, 0, 1]，倒过来是 [1, 0, 1, 0]，就是二进制的 1010。",
+   "",
+   "和原题一样：`@cache` 给下面的函数配一本记事本。",
+   "和原题一样：小函数 `fill`，记着填到第几位、最后两位、贴不贴上限、开始写数没有。",
+   "和原题一样：每一位都填完了……",
+   "和原题一样：……正好填出 1 个数，没有新波动。",
+   "改了：不贴着上限时，这一位最大能填 `base - 1`，不再是 9。二进制每一位只能填 0 或 1。",
+   "和原题一样：`how_many` 数能填出几个数。",
+   "和原题一样：`wave_sum` 加起所有波动。",
+   "和原题一样：把 0 到 `highest` 一个一个试着填进这一位。",
+   "和原题一样：填完这一位还贴不贴上限。",
+   "和原题一样：还没开始写数又填 0，只是占位的。",
+   "和原题一样：当这一位没写，接着填下一位。",
+   "和原题一样：否则这一位是真正的数位。",
+   "和原题一样：最后两位往后挪，问出后面能填出几个数和多少波动。",
+   "和原题一样：`is_peak`：中间的 `last` 比两边都大吗。",
+   "和原题一样：`is_valley`：中间的 `last` 比两边都小吗。例子里 101 中间的 0 比两边都小，是谷。",
+   "和原题一样：左边真的有数，而且是峰或谷……",
+   "和原题一样：……后面填出的每个数都多 1 个波动，一共加 `count`。",
+   "和原题一样：数的个数加进 `how_many`。",
+   "和原题一样：波动加进 `wave_sum`。",
+   "和原题一样：交出两个答案。",
+   "",
+   "和原题一样：从第 0 位开始填，`[1]` 取出波动总和。例子里交出 3。"
+  ]
+ }
+}

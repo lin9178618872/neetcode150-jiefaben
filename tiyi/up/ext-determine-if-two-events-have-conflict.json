@@ -1,0 +1,219 @@
+{
+ "id": "ext-determine-if-two-events-have-conflict",
+ "ups": [
+  {
+   "from": "v7",
+   "was": "问同一时刻最多有几件事在进行，以及第一次达到的时刻",
+   "now": "最多只允许 `limit` 件事同时进行，要交出所有超过 `limit` 件的时段，连续的时段写成一段",
+   "title": "超载的时段",
+   "ask": "给你很多件事 `events`，每件是 [开始, 结束]，时间写成 HH:MM，开始不晚于结束，两头都算。同一时刻最多允许 `limit` 件事一起进行（`limit` 至少是 0）。请交出所有「正在进行的事超过 `limit` 件」的时段，每段写成 [开始, 结束]（HH:MM，两头都算）：时间连着的分钟写成一段，从早到晚排好。",
+   "fn": "overloadedTimes",
+   "tests": [
+    {
+     "in": {
+      "events": [
+       [
+        "09:00",
+        "10:00"
+       ],
+       [
+        "10:00",
+        "11:00"
+       ]
+      ],
+      "limit": 1
+     },
+     "out": [
+      [
+       "10:00",
+       "10:00"
+      ]
+     ]
+    },
+    {
+     "in": {
+      "events": [
+       [
+        "09:00",
+        "10:00"
+       ],
+       [
+        "09:30",
+        "10:30"
+       ],
+       [
+        "10:00",
+        "11:00"
+       ]
+      ],
+      "limit": 1
+     },
+     "out": [
+      [
+       "09:30",
+       "10:30"
+      ]
+     ]
+    },
+    {
+     "in": {
+      "events": [
+       [
+        "09:00",
+        "09:30"
+       ],
+       [
+        "09:00",
+        "09:30"
+       ],
+       [
+        "09:31",
+        "10:00"
+       ],
+       [
+        "09:31",
+        "10:00"
+       ]
+      ],
+      "limit": 1
+     },
+     "out": [
+      [
+       "09:00",
+       "10:00"
+      ]
+     ]
+    },
+    {
+     "in": {
+      "events": [
+       [
+        "08:00",
+        "08:30"
+       ],
+       [
+        "09:00",
+        "09:30"
+       ]
+      ],
+      "limit": 1
+     },
+     "out": []
+    },
+    {
+     "in": {
+      "events": [
+       [
+        "09:00",
+        "10:00"
+       ],
+       [
+        "09:30",
+        "10:30"
+       ],
+       [
+        "10:00",
+        "11:00"
+       ],
+       [
+        "23:50",
+        "23:59"
+       ],
+       [
+        "23:55",
+        "23:59"
+       ],
+       [
+        "00:00",
+        "00:00"
+       ],
+       [
+        "00:00",
+        "00:10"
+       ]
+      ],
+      "limit": 1
+     },
+     "out": [
+      [
+       "00:00",
+       "00:00"
+      ],
+      [
+       "09:30",
+       "10:30"
+      ],
+      [
+       "23:55",
+       "23:59"
+      ]
+     ]
+    }
+   ],
+   "hint": "和上一张卡一样用排好序的变化点扫一遍，但时间要换成分钟、结束的下一分钟才 -1；超过 `limit` 时记下 `begin`，回落时交出一段。",
+   "code": "class Solution:\n    def overloadedTimes(self, events: List[List[str]], limit: int) -> List[List[str]]:\n        points = []\n        for event1 in events:\n            start1 = event1[0]\n            end1 = event1[1]\n            points.append((int(start1[:2]) * 60 + int(start1[3:]), 1))\n            points.append((int(end1[:2]) * 60 + int(end1[3:]) + 1, -1))\n\n        points.sort()\n        now = 0\n        begin = -1\n        answer = []\n        i = 0\n        while i < len(points):\n            time = points[i][0]\n            while i < len(points) and points[i][0] == time:\n                now += points[i][1]\n                i += 1\n            if now > limit and begin < 0:\n                begin = time\n            elif now <= limit and begin >= 0:\n                first = \"%02d:%02d\" % (begin // 60, begin % 60)\n                last = \"%02d:%02d\" % ((time - 1) // 60, (time - 1) % 60)\n                answer.append([first, last])\n                begin = -1\n        return answer",
+   "bridge": "`start1 = event1[0]` 和 `end1 = event1[1]` 还是取出开始和结束。变的是：把两个时间都换成「第几分钟」，一个 +1、一个 -1 放进 `points`，`sort` 以后用 `now` 数同时进行的件数。`now > limit` 时记下 `begin`，回到 `limit` 以下就把 [`first`, `last`] 放进 `answer`。",
+   "idea": "上一张卡是用变化点数同时进行的事，找最大值。现在不找最大，而是找所有「超过 limit」的时段。把时间换成分钟，开始 +1，结束的下一分钟 -1，从早到晚扫一遍，件数超过 limit 就是超载开始，回落就是结束，结束时刻是回落那一分钟的前一分钟。例子里 09:00 到 10:00 和 10:00 到 11:00，limit 是 1，只有 10:00 那一分钟两件事同时进行，所以交出 [[\"10:00\", \"10:00\"]]。",
+   "ex": [
+    "和原题一样：`Solution` 是装解法的盒子，照着写就行。",
+    "改了：方法改名叫 `overloadedTimes`：收很多件事 `events` 和同一时刻最多允许的件数 `limit`，交出超过 `limit` 的所有时段。",
+    "新加的：`points` 放所有「变化点」：某一分钟起，同时进行的事多了一件或少了一件。",
+    "新加的：一件一件事拿出来看。",
+    "和原题一样：取出这件事的开始时间，是 'HH:MM' 的样子。",
+    "和原题一样：取出这件事的结束时间。",
+    "改了：把 '09:30' 换成「这一天的第几分钟」：时 * 60 + 分 = 570，和 +1（多了一件事）配成一对放进 `points`。",
+    "改了：结束时间两头都算，这件事到结束那一分钟还在进行，所以从「结束分钟 + 1」才少一件，和 -1 配成一对。例子里 10:00 是 600，放进 (601, -1)。",
+    "",
+    "改了：按分钟从早到晚排好。",
+    "改了：`now` 是现在同时进行的事有几件，一开始是 0 件。",
+    "新加的：`begin` 是正在超载的这一段从哪一分钟开始；-1 表示现在没有超载。",
+    "新加的：`answer` 放所有超载的时段，先空着。",
+    "新加的：`i` 指着 `points` 里现在看到第几个变化点。",
+    "新加的：变化点还没看完，就继续。",
+    "新加的：`time` 是现在这个变化点的分钟。",
+    "新加的：同一分钟可能有好几件事开始或结束，要一起处理完，不然会算错。",
+    "新加的：把这个变化点的 +1 或 -1 加到 `now` 上。",
+    "新加的：看下一个变化点。",
+    "新加的：这一分钟起同时进行的事超过 `limit` 件，而且之前没有超载……",
+    "新加的：……超载从这一分钟开始。例子里 600 分钟（10:00）两件事同时进行，超过 `limit` 的 1。",
+    "新加的：否则如果又回到不超过 `limit`，而且之前在超载，这一段超载结束了……",
+    "新加的：……开始分钟换回 'HH:MM'：`//` 取小时，`%` 取分钟，`%02d` 不够两位前面补 0。",
+    "新加的：超载到 `time` 的前一分钟为止，所以用 `time - 1`。例子里 601 的前一分钟是 600，也就是 10:00。",
+    "新加的：把这一段 [开始, 结束] 放进答案。",
+    "新加的：超载结束，`begin` 回到 -1。",
+    "改了：原题交出 True 或 False，现在交出所有超载的时段。例子里是 [\"10:00\", \"10:00\"]。"
+   ],
+   "q": "刚才是找同一时刻最多几件事。如果会议室最多只能同时开 limit 件，要交出所有超载的时段，连续的写成一段，你怎么做？",
+   "talk": "刚才只要找到最大的重叠数。现在要交出所有超过 limit 的时段，还要处理两头都算：我把时间换成分钟，开始加 1，结束的下一分钟减 1，同一分钟的变化一起处理，从早到晚扫一遍，件数超过 limit 就开始记，不超过就收尾成一段，连着的分钟自然在同一段里。排序 O(n log n)，扫描 O(n)，空间 O(n)。",
+   "why": [
+    "两件事：09:00 到 10:00 和 10:00 到 11:00，`limit` 是 1。\n1. 换成分钟：第一件是 540 到 600，第二件是 600 到 660。结束都要加 1，变化点是 (540, +1)、(601, -1)、(600, +1)、(661, -1)。\n2. 排序后：540、600、601、661。\n3. 540：`now` 是 1，没超过 1。600：`now` 是 2，超过 1，`begin` 记为 600。\n4. 601：`now` 回到 1，超载结束，最后一分钟是 601 - 1 = 600，也就是 10:00，放进 [\"10:00\", \"10:00\"]。\n5. 661：`now` 是 0，没有超载。\n所以答案是 [[\"10:00\", \"10:00\"]]",
+    "三件事：09:00 到 10:00、09:30 到 10:30、10:00 到 11:00，`limit` 是 1。\n1. 变化点（分钟）：540 加 1、570 加 1、600 加 1，601 减 1、631 减 1、661 减 1。\n2. 540：`now` 是 1。570：`now` 是 2，超过 1，`begin` 是 570（09:30）。\n3. 600：`now` 是 3，还在超载。601：`now` 是 2，还在超载。\n4. 631：`now` 是 1，回落，超载最后一分钟是 630，也就是 10:30，放进 [\"09:30\", \"10:30\"]。\n5. 661：`now` 是 0。\n所以答案是 [[\"09:30\", \"10:30\"]]"
+   ],
+   "s2": "上一张卡是用 (时间, 开始或结束) 排好序扫一遍，求同一时刻最多几件事。这张卡要交出所有超过 `limit` 件的时段：把时间换成分钟，结束的下一分钟才减 1（因为两头都算），同一分钟的变化一起处理，超过 `limit` 时记下 `begin`，回落时把 [`first`, `last`] 放进 `answer`。",
+   "en": {
+    "title": "Overloaded Time Slots",
+    "ask": "You get many events `events`, each [start, end] written as HH:MM, with start not later than end, both ends included. At most `limit` events (`limit` is at least 0) may run at the same time. Return every time slot when more than `limit` events are running, each written as [start, end] (HH:MM, both ends included): consecutive minutes form one slot, and the slots are sorted from early to late.",
+    "hint": "Sweep over sorted change points like the previous card, but use minutes and subtract one only at the minute after an end; remember `begin` when the count goes above `limit` and output a slot when it falls back.",
+    "was": "Ask for the most events at the same time and the first moment it is reached",
+    "now": "At most `limit` events may run at once; return every time slot with more than `limit` running, merging consecutive minutes into one slot",
+    "q": "Before, you found the most events at the same moment. If at most limit events may run at once and I want every overloaded time slot, with consecutive minutes as one slot, how do you do it?",
+    "talk": "Finding the maximum overlap is not enough: I need every slot above limit and both ends are included. I turn times into minutes, add one at each start and subtract one at the minute after each end, handle all changes of the same minute together, and sweep from early to late: above limit I remember where the slot began, and when it falls back I close the slot, so consecutive minutes land in one slot. Sorting O(n log n), sweep O(n), space O(n)."
+   },
+   "nick": {
+    "events": "事情们",
+    "limit": "最多几件",
+    "points": "变化点",
+    "event1": "这件事",
+    "start1": "开始时间",
+    "end1": "结束时间",
+    "now": "同时几件",
+    "begin": "超载起点",
+    "answer": "答案",
+    "i": "第几个点",
+    "time": "这一分钟",
+    "first": "段开头",
+    "last": "段结尾"
+   }
+  }
+ ]
+}

@@ -1,0 +1,77 @@
+<style>*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important}</style>
+<script>
+/* 🌐 English on the created problem cards: the button on every card that has English, one switch for all cards (kept in
+   this browser), the Chinese hidden and the English shown (and back), 🔊 in an English voice, and on every page: every card
+   with English has its button and shows no Chinese words in its question when switched, nothing sticks out (?only=ids, ?mob=1) */
+(async function(){
+  const out = {errs: []};
+  window.addEventListener('error', e => out.errs.push(e.message + ' @' + e.lineno));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const $1 = s => document.querySelector(s), T = window.__T, Q = new URLSearchParams(location.search);
+  const go = async id => { for (let r = 0; r < 3 && T.curP().id !== id; r++) { location.hash = '#/' + id; for (let k = 0; k < 100 && T.curP().id !== id; k++) await wait(10); } await wait(30); return T.curP().id === id; };
+  const shown = el => !!el && el.getClientRects().length > 0;
+  const CJK = /[一-鿿]/;
+  // the words a reader sees, without the code
+  const words = el => { if (!el) return ''; const c = el.cloneNode(true); c.querySelectorAll('code').forEach(x => x.remove()); c.querySelectorAll('.qz, .qe').forEach(x => { if (!shown(el.querySelector('.' + x.className.split(' ')[0]))) {} }); return el.innerText; };
+  try {
+    window.__spoken = [];
+    if (window.speechSynthesis) { speechSynthesis.speak = u => { window.__spoken.push({text: u.text, lang: u.lang}); setTimeout(() => u.onstart && u.onstart(), 5); setTimeout(() => u.onend && u.onend(), 30); }; speechSynthesis.cancel = () => {}; }
+    if (Q.get('mob')) { $1('#mobSw').click(); await wait(50); }
+    const all = JSON.parse(document.getElementById('nc-data').textContent);
+    await go('duplicate-integer'); await go('two-integer-sum'); await wait(100);
+    const cards = [...document.querySelectorAll('#detail .mini')];
+    out.start = {qen: document.documentElement.classList.contains('qen'), buttons: cards.map(c => (c.querySelector('.mini-en') || {}).textContent || null),
+      askShown: cards.map(c => shown(c.querySelector('[data-k="ask"] .qz')) && !shown(c.querySelector('[data-k="ask"] .qe')))};
+    cards[0].querySelector('.mini-en').click(); await wait(50);
+    out.en = {qen: document.documentElement.classList.contains('qen'), buttons: [...new Set(cards.map(c => c.querySelector('.mini-en').textContent))], pressed: cards[0].querySelector('.mini-en').getAttribute('aria-pressed'),
+      saved: localStorage.getItem('nc150.qen'), titles: cards.map(c => c.querySelector('h3').innerText), askEnglish: cards.every(c => !shown(c.querySelector('[data-k="ask"] .qz')) && shown(c.querySelector('[data-k="ask"] .qe'))),
+      chg: cards.filter(c => c.querySelector('[data-k="chg"]')).map(c => c.querySelector('[data-k="chg"]').innerText.replace(/\s+/g, ' ').slice(0, 60)),
+      q: (cards[4].querySelector('[data-k="q"]') || {}).innerText};
+    // 🔊 in English
+    cards[0].querySelector('.mini-h .say').click(); await wait(400);
+    out.sayBaby = window.__spoken.slice(0, 2);
+    window.__spoken.length = 0;
+    cards[4].querySelector('.mini-h .say').click(); await wait(600);
+    out.sayV2 = window.__spoken.slice(0, 3).map(x => x.lang + ' ' + x.text.slice(0, 70));
+    window.__spoken.length = 0;
+    // the answer's 🎤 for the interview card
+    cards[4].querySelector('.mini-b[data-mini="ans"]').click(); await wait(50);
+    out.talk = (cards[4].querySelector('.mini-talk') || {}).innerText;
+    // back to Chinese, and the next page opens in the language last chosen
+    await go('duplicate-integer'); await wait(80);
+    out.nextPage = {qen: document.documentElement.classList.contains('qen'), title: $1('#detail .mini.lv-baby h3').innerText, button: $1('#detail .mini.lv-baby .mini-en').textContent};
+    $1('#detail .mini.lv-baby .mini-en').click(); await wait(50);
+    out.back = {qen: document.documentElement.classList.contains('qen'), title: $1('#detail .mini.lv-baby h3').innerText, saved: localStorage.getItem('nc150.qen')};
+    $1('#detail .mini.lv-baby .mini-h .say').click(); await wait(300);
+    out.sayZh = window.__spoken.slice(0, 1).map(x => x.lang + ' ' + x.text.slice(0, 30));
+    // every page, in English
+    $1('#detail .mini.lv-baby .mini-en').click(); await wait(30);
+    let pages = 0, withEn = 0, notThere = 0, bad = [], over = [];
+    const only = Q.get('only');
+    for (const p of all) {
+      if (only && !only.split(',').includes(p.id)) continue;
+      if (!(await go(p.id))) { notThere++; continue; }
+      pages++;
+      for (const c of document.querySelectorAll('#detail .mini')) {
+        const lv = c.dataset.lv, m = lv === 'baby' ? p.baby : lv === 'mini' ? p.mini : (p.vary || [])[+lv.slice(1)];
+        if (!m) continue;
+        if (!m.en) { if (c.querySelector('.mini-en')) bad.push(p.id + ' ' + lv + ' a button without English'); continue; }
+        withEn++;
+        if (!c.querySelector('.mini-en')) { bad.push(p.id + ' ' + lv + ' no button'); continue; }
+        for (const sel of ['h3', '[data-k="ask"]', '[data-k="chg"]', '[data-k="q"]', '.mini-ex .k']) {
+          for (const el of c.querySelectorAll(sel)) {
+            const cl = el.cloneNode(true);
+            cl.querySelectorAll('code, .qz').forEach(x => x.remove());
+            const txt = cl.textContent.replace(/"[^"]*"|“[^”]*”/g, '');
+            if (CJK.test(txt)) { bad.push(p.id + ' ' + lv + ' ' + sel + ' still Chinese: ' + txt.slice(0, 30)); break; }
+          }
+        }
+        if (c.querySelector('[data-k="ask"] .qe') && !shown(c.querySelector('[data-k="ask"] .qe'))) bad.push(p.id + ' ' + lv + ' English not shown');
+        if (c.scrollWidth > c.clientWidth + 1) over.push(p.id + ' ' + lv);
+      }
+    }
+    Object.assign(out, {pages, withEn, notThere, badCount: bad.length, bad: bad.slice(0, 8), overCount: over.length, over: over.slice(0, 8)});
+  } catch (e) { out.errs.push('test: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); }
+  const pre = document.createElement('pre'); pre.id = 'testout'; pre.textContent = 'TESTOUT' + JSON.stringify(out) + 'TESTEND'; document.body.appendChild(pre);
+})();
+</script>

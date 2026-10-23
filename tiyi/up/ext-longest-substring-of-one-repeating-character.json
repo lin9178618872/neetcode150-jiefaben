@@ -1,0 +1,205 @@
+{
+ "id": "ext-longest-substring-of-one-repeating-character",
+ "ups": [
+  {
+   "from": "v4",
+   "was": "每次换完字母，交出整串里同一个字母连着的最长一段有几个",
+   "now": "只数指定的字母 `target`，每次换完交出连着的 `target` 最长的一段从哪个位置开始；一样长的交最靠左的，一个都没有交 -1",
+   "title": "最长一段从哪里开始",
+   "ask": "给你一串小写字母 `s` 和一个字母 `target`，然后一次次把某个位置换成新字母：第 i 次把位置 `queryIndices[i]` 换成 `queryCharacters[i]`。每换一次，都要交出整串里连着的 `target` 最长的那一段从哪个位置开始（位置从 0 数起）；有好几段一样长，交最靠左的；整串里一个 `target` 都没有，交 -1。交出每次换完后的答案。",
+   "fn": "longestStartOfLetter",
+   "tests": [
+    {
+     "in": {
+      "s": "bab",
+      "target": "b",
+      "queryCharacters": "baaa",
+      "queryIndices": [
+       1,
+       0,
+       2,
+       1
+      ]
+     },
+     "out": [
+      0,
+      1,
+      1,
+      -1
+     ]
+    },
+    {
+     "in": {
+      "s": "aabaa",
+      "target": "a",
+      "queryCharacters": "aa",
+      "queryIndices": [
+       0,
+       4
+      ]
+     },
+     "out": [
+      0,
+      0
+     ]
+    },
+    {
+     "in": {
+      "s": "aabbaabb",
+      "target": "a",
+      "queryCharacters": "bab",
+      "queryIndices": [
+       0,
+       3,
+       2
+      ]
+     },
+     "out": [
+      4,
+      3,
+      3
+     ]
+    },
+    {
+     "in": {
+      "s": "a",
+      "target": "a",
+      "queryCharacters": "b",
+      "queryIndices": [
+       0
+      ]
+     },
+     "out": [
+      -1
+     ]
+    },
+    {
+     "in": {
+      "s": "abab",
+      "target": "a",
+      "queryCharacters": "a",
+      "queryIndices": [
+       3
+      ]
+     },
+     "out": [
+      2
+     ]
+    }
+   ],
+   "hint": "再给每个箱子记一个「最长那段从哪开始」：合并时左半段先占着，跨接缝的、右半段的要严格更长才换，一样长就留左边的。",
+   "code": "class Solution:\n    def longestStartOfLetter(self, s: str, target: str, queryCharacters: str, queryIndices: list[int]) -> list[int]:\n        n = len(s)\n        letters = list(s)\n\n        from_left = [0] * (4 * n)\n        from_right = [0] * (4 * n)\n        longest = [0] * (4 * n)\n        where = [0] * (4 * n)\n\n        def set_leaf(box, pos):\n            one = 1 if letters[pos] == target else 0\n            from_left[box] = one\n            from_right[box] = one\n            longest[box] = one\n            where[box] = pos\n\n        def pull_up(box, lo, mid, hi):\n            left_box = box * 2\n            right_box = box * 2 + 1\n            left_size = mid - lo + 1\n            right_size = hi - mid\n            joined = letters[mid] == letters[mid + 1] == target\n            from_left[box] = from_left[left_box]\n            if joined and from_left[left_box] == left_size:\n                from_left[box] = left_size + from_left[right_box]\n            from_right[box] = from_right[right_box]\n            if joined and from_right[right_box] == right_size:\n                from_right[box] = right_size + from_right[left_box]\n            longest[box] = longest[left_box]\n            where[box] = where[left_box]\n            if joined and from_right[left_box] + from_left[right_box] > longest[box]:\n                longest[box] = from_right[left_box] + from_left[right_box]\n                where[box] = mid - from_right[left_box] + 1\n            if longest[right_box] > longest[box]:\n                longest[box] = longest[right_box]\n                where[box] = where[right_box]\n\n        def build(box, lo, hi):\n            if lo == hi:\n                set_leaf(box, lo)\n                return\n            mid = (lo + hi) // 2\n            build(box * 2, lo, mid)\n            build(box * 2 + 1, mid + 1, hi)\n            pull_up(box, lo, mid, hi)\n\n        def update(box, lo, hi, pos):\n            if lo == hi:\n                set_leaf(box, pos)\n                return\n            mid = (lo + hi) // 2\n            if pos <= mid:\n                update(box * 2, lo, mid, pos)\n            else:\n                update(box * 2 + 1, mid + 1, hi, pos)\n            pull_up(box, lo, mid, hi)\n\n        build(1, 0, n - 1)\n        answer = []\n        for i in range(len(queryIndices)):\n            pos = queryIndices[i]\n            letters[pos] = queryCharacters[i]\n            update(1, 0, n - 1, pos)\n            answer.append(where[1] if longest[1] > 0 else -1)\n        return answer",
+   "bridge": "`from_left`、`from_right`、`longest`、`joined`、`build`、`update` 都是原来的写法。变的是：多了一本 `where`，记每个箱子里最长那段的起点；`pull_up` 里不再一口气用 max 挑大的，而是左边先占着，跨接缝的和右边的要严格更长才换掉，这样一样长就留最靠左的。",
+   "idea": "还是原题那棵线段树：每个箱子管一段，记着从左起连着的、到右为止连着的、里面最长的个数。不同的是每个箱子再记一个起点 `where`。合并时先拿左半段的最长段，跨过接缝的更长才换，右半段的更长才换，所以一样长就留最靠左的。例子里 `s` 是 bab，`target` 是 b：换一次变成 bbb，起点 0；再换变成 abb，起点 1；然后 aba，起点 1；最后 aaa 没有 b，所以交出 [0, 1, 1, -1]。",
+   "ex": [
+    "和原题一样：`Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。",
+    "改了：方法改名叫 `longestStartOfLetter`。多了指定的字母 `target`，交出的是每次换完后「最长那段的起点」。",
+    "和原题一样：`n` 是字符串的长度。例子 bab 的 `n` 是 3。",
+    "和原题一样：字符串不能直接改，用 `list(s)` 拆成一排格子，一格放一个字母。",
+    "",
+    "和原题一样：`from_left` 的第 b 格：b 号箱子那一段，从最左边起连着的 `target` 有几个。",
+    "和原题一样：`from_right` 的第 b 格：b 号箱子那一段，到最右边为止连着的 `target` 有几个。",
+    "和原题一样：`longest` 的第 b 格：b 号箱子那一段里面，连着的 `target` 最长有几个。",
+    "新加的：`where` 的第 b 格：b 号箱子那一段里，最长那一段从哪个位置开始。也准备 4n 个格子。",
+    "",
+    "新加的：叶子箱子（只管一个字母）的算法，建树和修改时都要用，所以单独写成小帮手 `set_leaf`。`pos` 是它管的那个位置。",
+    "新加的：这个字母是 `target` 就是 1，不是就是 0。原题里每个字母都算 1，现在只有 `target` 才算。例子里位置 0 是 b，`one` 是 1。",
+    "新加的：从左边起连着的个数就是 `one`（是 `target` 是 1，不是就是 0）。",
+    "新加的：到右边为止连着的个数也是 `one`。",
+    "新加的：最长的一段也是 `one`。",
+    "新加的：这个箱子里最长那一段的起点就是它自己的位置 `pos`。",
+    "",
+    "和原题一样：`pull_up` 用两个小箱子的数字算出大箱子 `box` 的数字，`box` 管第 `lo` 到第 `hi` 个字母，从 `mid` 分成两半。",
+    "和原题一样：左小箱子是 `box * 2` 号，管左半段。",
+    "和原题一样：右小箱子是 `box * 2 + 1` 号，管右半段。",
+    "和原题一样：左半段有几个字母。",
+    "和原题一样：右半段有几个字母。",
+    "改了：看接缝：左半段最后一个字母和右半段第一个字母，要一样，而且都是 `target`，才算接得上。例子 bab 全换成 bbb 以后，接缝两边都是 b。",
+    "和原题一样：整段从左边起连着的，先照抄左小箱子的。",
+    "和原题一样：如果接缝接得上，而且左半段从头到尾都连着……",
+    "和原题一样：……那这一串会穿过接缝继续往右连，再加上右小箱子从左边起连着的个数。",
+    "和原题一样：整段到右边为止连着的，先照抄右小箱子的。",
+    "和原题一样：如果接缝接得上，而且右半段从头到尾都连着……",
+    "和原题一样：……那这一串会往左穿过接缝，再加上左小箱子到右边为止连着的个数。",
+    "改了：最长的一段先假设就是左半段里最长的那段（原题这里用 max 挑大的，现在要按顺序比，才能留下最靠左的）。",
+    "新加的：起点也先照抄左小箱子的 `where`。",
+    "改了：如果接缝接得上，跨过接缝的那一段（左边结尾那串加右边开头那串）比现在记的最长段「严格更长」……",
+    "改了：……就把最长的长度换成跨接缝的这一段。",
+    "新加的：……它的起点是左边结尾那串的开头：接缝在 `mid`，往左数 `from_right[left_box]` 个，起点就是 `mid - from_right[left_box] + 1`。",
+    "新加的：最后看右半段里最长的那段，也要「严格更长」才换。一样长就不换，所以一样长的几段里，最靠左的留下来。",
+    "新加的：……长度换成右小箱子的最长段。",
+    "新加的：……起点换成右小箱子的 `where`。",
+    "",
+    "和原题一样：`build` 把箱子 `box` 和它下面所有的小箱子都算好。",
+    "和原题一样：如果这个箱子只管一个字母……",
+    "改了：……用小帮手 `set_leaf` 算出它的数字（原题这里直接写 1，现在要看是不是 `target`）。",
+    "和原题一样：`return` 结束，这个箱子算完了。",
+    "和原题一样：`mid` 是中间的位置，把这一段对半分。",
+    "和原题一样：先把左小箱子算好。",
+    "和原题一样：再把右小箱子算好。",
+    "和原题一样：两个小箱子都好了，用 `pull_up` 算出这个大箱子的数字。",
+    "",
+    "和原题一样：`update`：第 `pos` 个字母刚换过，把管着它的那一串箱子重新算。",
+    "和原题一样：如果走到了只管一个字母的箱子……",
+    "改了：……它的数字要重新算（原题不用改，永远是 1；现在换成的新字母可能不是 `target`，所以要用 `set_leaf` 重算）。",
+    "和原题一样：算完直接结束。",
+    "和原题一样：找到中间 `mid`，把这一段对半分。",
+    "和原题一样：如果换掉的字母在左半段……",
+    "和原题一样：……就只进左小箱子里去改。",
+    "和原题一样：否则换掉的字母在右半段……",
+    "和原题一样：……就进右小箱子里去改。",
+    "和原题一样：小箱子改好了，这个大箱子也用 `pull_up` 重新算一遍。",
+    "",
+    "和原题一样：从 1 号箱子（管整串）开始，把所有箱子都算好。",
+    "和原题一样：`answer` 先是空列表，装每次换完字母后的答案。",
+    "和原题一样：`i` 表示第几次换字母。",
+    "和原题一样：这次要换的位置 `pos`。",
+    "和原题一样：把那一格换成新字母。",
+    "和原题一样：从 1 号箱子往下，把管着 `pos` 的箱子都重新算一遍。",
+    "改了：1 号箱子管整串。它的 `longest` 大于 0，说明整串里有 `target`，交出最长那段的起点 `where[1]`；否则交出 -1。例子里第 1 次是 0，最后一次是 -1。",
+    "和原题一样：交出所有答案。例子里是 [0, 1, 1, -1]。"
+   ],
+   "q": "如果每次换完字母，要交出连着的某个字母最长一段的起点，并列时取最靠左的，怎么在 O(log n) 里更新？",
+   "talk": "每次重新扫一遍整串是 O(n)，换 q 次就是 O(nq)。线段树的每个箱子除了「从左起、到右止、里面最长」，再多记最长那段的起点。合并时左半段先占着，跨接缝的和右半段的严格更长才替换，一样长就留左边的，这样并列取最靠左。每次修改 O(log n)，建树 O(n)，空间 O(n)。",
+   "why": [
+    "字母串 `s` 是 bab，`target` 是 b，一共换 4 次。\n1. 第 1 次把位置 1 换成 b，变成 bbb：整串连着的 b 有 3 个，从位置 0 开始，答案 0。\n2. 第 2 次把位置 0 换成 a，变成 abb：连着的 b 最长是 2，从位置 1 开始，答案 1。\n3. 第 3 次把位置 2 换成 a，变成 aba：只剩位置 1 的一个 b，答案 1。\n4. 第 4 次把位置 1 换成 a，变成 aaa：一个 b 都没有，答案 -1。\n所以答案是 `[0, 1, 1, -1]`。",
+    "字母串 `s` 是 aabaa，`target` 是 a，换两次，每次都换成 a（没有变化）。\n1. 整串是 aabaa：连着的 a 有两段，位置 0 到 1 和位置 3 到 4，都是 2 个，一样长。\n2. 合并时左半段的最长段先占着，右半段的 aa 只是一样长，不是更长，所以不换，起点留 0。\n3. 两次换完串都没变，所以两次答案都是 0。\n所以答案是 `[0, 0]`。"
+   ],
+   "s2": "原题是每次换完字母，交出所有字母里连着的最长一段有几个。上一步先改成只数指定的字母 `target`。现在要交出的不再是长度，而是最长那一段从哪里开始，一样长取最靠左的。所以每个箱子多记一个 `where`，合并时按「左边、跨接缝、右边」的顺序，严格更长才换。",
+   "en": {
+    "title": "Where The Longest Run Starts",
+    "ask": "You get a string `s` of lowercase letters and a letter `target`, then a series of replacements: in step i, position `queryIndices[i]` becomes `queryCharacters[i]`. After each replacement, return the position where the longest run of `target` begins (positions count from 0); when several runs are equally long return the leftmost, and return -1 if there is no `target` at all. Return the answers for all steps.",
+    "hint": "Store for every box where its longest run starts: the left half goes first, and the crossing run and the right half replace it only if strictly longer.",
+    "was": "After each replacement, return how long the longest run of one letter is",
+    "now": "Count only the letter `target` and return where its longest run starts (leftmost on ties, -1 if none)",
+    "q": "If after every replacement you must return where the longest run of a letter starts, leftmost on ties, how do you update in O(log n)?",
+    "talk": "Rescanning the string after each change is O(n), so q changes cost O(nq). In the segment tree each box keeps from-left, from-right and longest, plus where its longest run starts. When merging, the left half goes first, and the crossing run and the right half win only if strictly longer, so ties keep the leftmost. Each update is O(log n); building is O(n); O(n) space."
+   },
+   "nick": {
+    "s": "字母串",
+    "target": "指定字母",
+    "queryCharacters": "新字母表",
+    "queryIndices": "位置表",
+    "n": "总数",
+    "letters": "格子",
+    "from_left": "左起连",
+    "from_right": "右止连",
+    "longest": "最长",
+    "where": "起点",
+    "box": "箱号",
+    "pos": "位置",
+    "one": "一或零",
+    "lo": "段头",
+    "mid": "中点",
+    "hi": "段尾",
+    "left_box": "左箱",
+    "right_box": "右箱",
+    "left_size": "左半长",
+    "right_size": "右半长",
+    "joined": "接得上",
+    "answer": "答案",
+    "i": "第几次"
+   }
+  }
+ ]
+}

@@ -1,0 +1,447 @@
+=== ID: zt-divide-an-array-into-subarrays-with-minimum-cost-ii
+原题：大厂真题 · Divide an Array Into Subarrays With Minimum Cost II（将数组分成最小总代价的子数组 II）
+原题题意：把数组切成 k 段，每段第一个数加起来是代价；第 2 段和最后一段开头不能离太远，求最小代价。
+原题例子：minimumCost(nums=[1, 3, 2, 6, 4, 2], k=3, dist=3) → 5 
+解题总结：`nums[0]` 必付，剩下要在长 dist+1 的窗口里挑最小的 `need` 个数；窗口往右滑，用两棵树状数组 `count_tree`、`sum_tree` 快速求最小和。
+技巧：滑动窗口：右边进一个，左边出一个，长度不变 / 树状数组（一种分段记账本）：改一个数、问前面一共多少都很快 / 离散化排名：数字换成名次，名次当成格子编号
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「挑最小的几个」；🧩 热身小题「窗口里挑最小几个」
+原题的解法（变式的 code 就在它上面改；36 行，其中 36 行不是空行）：
+  1 | class Solution:
+  2 |     def minimumCost(self, nums: List[int], k: int, dist: int) -> int:
+  3 |         n = len(nums)
+  4 |         need = k - 1
+  5 |         order = sorted(range(1, n), key=lambda index: nums[index])
+  6 |         rank = [0] * n
+  7 |         for place, index in enumerate(order, 1):
+  8 |             rank[index] = place
+  9 |         count_tree = [0] * n
+ 10 |         sum_tree = [0] * n
+ 11 |         def change(index, sign):
+ 12 |             place = rank[index]
+ 13 |             while place < n:
+ 14 |                 count_tree[place] += sign
+ 15 |                 sum_tree[place] += sign * nums[index]
+ 16 |                 place += place & -place
+ 17 |         def smallest_sum():
+ 18 |             place = 0
+ 19 |             left = need
+ 20 |             total = 0
+ 21 |             step = 1 << n.bit_length()
+ 22 |             while step:
+ 23 |                 if place + step < n and count_tree[place + step] <= left:
+ 24 |                     place += step
+ 25 |                     left -= count_tree[place]
+ 26 |                     total += sum_tree[place]
+ 27 |                 step >>= 1
+ 28 |             return total
+ 29 |         for index in range(1, dist + 2):
+ 30 |             change(index, 1)
+ 31 |         best = smallest_sum()
+ 32 |         for right in range(dist + 2, n):
+ 33 |             change(right, 1)
+ 34 |             change(right - dist - 1, -1)
+ 35 |             best = min(best, smallest_sum())
+ 36 |         return nums[0] + best
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`nums` 是一串数字，`k` 是要切成几段，`dist` 是第 2 段和最后一段开头最多隔多远，交出最小代价。
+  3 | `n` 是数组有多长。
+  4 | 第一段的开头固定是位置 0，剩下还要挑 `need = k - 1` 个开头。
+  5 | 把位置 1 到 n-1 按它们的数字从小到大排队。`lambda` 是一个小小的临时函数，告诉 `sorted` 按 `nums[index]` 比大小。
+  6 | `rank` 用来记每个位置排第几名，先全写 0。
+  7 | `enumerate(order, 1)` 从 1 开始数名次：`place` 是名次，`index` 是位置。
+  8 | 把名次记下来。数字一样的位置也有不同名次，这样每个名次最多放一个数，好算。
+  9 | 第一棵树状数组 `count_tree`：按名次记「窗口里有几个数」，它的每个格子管着一小段名次。
+ 10 | 第二棵 `sum_tree`：同样的格子，记这些数「加起来是多少」。
+ 11 | 小帮手 `change`：把位置 `index` 的数放进窗口（`sign` 是 1）或拿出窗口（`sign` 是 -1）。
+ 12 | 先查出这个数的名次。
+ 13 | 树状数组的规矩：从这个名次出发，往上一路改所有管着它的格子，直到超出范围。
+ 14 | 这个格子里的个数加 1 或减 1。
+ 15 | 这个格子里的总和加上或减去这个数。
+ 16 | `place & -place` 是这个名次最右边那个 1 代表的大小（位运算小技巧），加上它就跳到下一个管着它的格子。
+ 17 | 小帮手 `smallest_sum`：算出窗口里最小的 `need` 个数加起来是多少。
+ 18 | `place` 是已经走到的名次，从 0 开始。
+ 19 | `left` 是还差几个数没凑够。
+ 20 | `total` 是已经凑到的数的和。
+ 21 | `step` 是一次跳多远，先取一个比 `n` 大的 2 的次方（`<<` 是乘 2 很多次）。
+ 22 | 只要步子还没缩到 0，就继续试着跳。
+ 23 | 如果跳过去没出界，而且跳过去那一段里的数没超过还差的个数，就可以整段拿走。
+ 24 | 跳过去。
+ 25 | 还差的个数减掉这一段里的个数。
+ 26 | 总和加上这一段里的数的和。
+ 27 | 步子减半（`>>=` 是除以 2），下一次试更小的一步。
+ 28 | 跳完正好拿到最小的 `need` 个数，交出它们的和。
+ 29 | 先把第一个窗口放好：位置 1 到 dist+1，一共 dist+1 个数。
+ 30 | 一个个放进窗口。
+ 31 | 第一个窗口的答案先当作最好的。例子 1 里窗口是 [3,2,6,4]，最小两个是 2+3=5。
+ 32 | 窗口往右滑：新的右边位置 `right` 从 dist+2 一直走到最后。
+ 33 | 把右边新来的数放进窗口。
+ 34 | 把左边掉出窗口的那个数拿出来，窗口长度保持 dist+1。
+ 35 | 算一下这个窗口最小的几个数之和，比原来小就换掉。例子 1 里窗口 [2,6,4,2] 得到 4。
+ 36 | 加上必须付的 `nums[0]`，交出答案。例子 1：1 + 4 = 5。
+
+=== ID: zt-defuse-the-bomb
+原题：大厂真题 · Defuse the Bomb（拆炸弹）
+原题题意：一圈数字，按密钥 k 把每个数换成它后面或前面几个数的和，交出新的一圈。
+原题例子：decrypt(code=[5, 7, 1, 4], k=3) → [12, 10, 16, 13] 
+解题总结：要加的数是一扇窗户：先算第 0 个的窗户和 `window`，之后每挪一格减掉离开的 `code[start % n]`、加上新来的 `code[end % n]`。
+技巧：滑动窗口：窗户挪一格，只减出去的、加进来的 / 取余绕圈：`%` 让位置超过尾巴就回到开头
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「绕圈数格子」；🧩 热身小题「一圈往后加 k 个」
+原题的解法（变式的 code 就在它上面改；18 行，其中 18 行不是空行）：
+  1 | class Solution:
+  2 |     def decrypt(self, code: List[int], k: int) -> List[int]:
+  3 |         n = len(code)
+  4 |         answer = [0] * n
+  5 |         if k == 0:
+  6 |             return answer
+  7 |         if k > 0:
+  8 |             start, end = 1, k
+  9 |         else:
+ 10 |             start, end = n + k, n - 1
+ 11 |         window = sum(code[start:end + 1])
+ 12 |         for i in range(n):
+ 13 |             answer[i] = window
+ 14 |             window -= code[start % n]
+ 15 |             start += 1
+ 16 |             end += 1
+ 17 |             window += code[end % n]
+ 18 |         return answer
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`code` 是一圈数字，`k` 是密钥，交出解密后的数组。类型标注只是说明书。
+  3 | `n` 是一共有几个数。
+  4 | `[0] * n` 做出 n 个 0 的数组，用来装答案。
+  5 | `k` 是 0 的话……
+  6 | ……每个数都换成 0，直接交出全是 0 的数组。
+  7 | `k` 大于 0：第 0 个数要加后面 k 个……
+  8 | ……窗户从位置 1 到位置 `k`。`start` 是窗户左边，`end` 是窗户右边。
+  9 | `k` 小于 0：第 0 个数要加前面 |k| 个，绕到了数组最后面……
+ 10 | ……窗户从位置 `n + k` 到 `n - 1`。例子 [2,4,9,3]、k=-2：从位置 2 到 3，就是 9 和 3。
+ 11 | `code[start:end + 1]` 切出窗户里的数，`sum` 加起来，就是第 0 个数的答案。
+ 12 | 一个一个位置往右走。
+ 13 | 现在窗户里的和就是这个位置的答案。
+ 14 | 窗户要往右挪：最左边那个数离开，减掉它。`%` 是求余数，位置超过尾巴就绕回开头。
+ 15 | 左边往右挪一格。
+ 16 | 右边也往右挪一格。
+ 17 | 新进窗户的那个数加上。例子 k=3：12 - 7 + 5 = 10，就是第 1 个答案。
+ 18 | 全部算完，交出答案。
+
+=== ID: zt-minimum-adjacent-swaps-for-k-consecutive-ones
+原题：大厂真题 · Minimum Adjacent Swaps for K Consecutive Ones（得到连续 K 个 1 的最少相邻交换次数）
+原题题意：一串 0 和 1，每次交换相邻两个数，最少换几次能让 k 个 1 挨在一起？
+原题例子：minMoves(nums=[1, 0, 0, 1, 0, 1], k=2) → 1 
+解题总结：记下 1 的位置 `spots`，减去序号得 `shifted`，问题变成把挨着的 k 个数都变成中间那个 `center`，用前缀和 `prefix` 算步数取最小。
+技巧：位置减序号：排成连续一排，就变成大家都一样 / 中位数（最中间那个数）：一组数都变成它，总步数最少 / 前缀和（从头加到这里的和）：一段的和两个一减就有
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「位置减去序号」；🧩 热身小题「挤成连续一排」
+原题的解法（变式的 code 就在它上面改；16 行，其中 16 行不是空行）：
+  1 | class Solution:
+  2 |     def minMoves(self, nums: List[int], k: int) -> int:
+  3 |         spots = [i for i, value in enumerate(nums) if value == 1]
+  4 |         shifted = [spot - order for order, spot in enumerate(spots)]
+  5 |         prefix = [0]
+  6 |         for value in shifted:
+  7 |             prefix.append(prefix[-1] + value)
+  8 |         best = float('inf')
+  9 |         for left in range(len(shifted) - k + 1):
+ 10 |             right = left + k
+ 11 |             middle = left + k // 2
+ 12 |             center = shifted[middle]
+ 13 |             left_cost = center * (middle - left) - (prefix[middle] - prefix[left])
+ 14 |             right_cost = (prefix[right] - prefix[middle + 1]) - center * (right - middle - 1)
+ 15 |             best = min(best, left_cost + right_cost)
+ 16 |         return best
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`nums` 里只有 0 和 1，`k` 是要连在一起的 1 的个数，交出最少要交换几次。类型标注只是说明书。
+  3 | `spots` 记下每个 1 在哪个位置：`enumerate` 一边数位置 `i` 一边拿数，`if value == 1` 只留下 1。例子 1 得到 [0, 3, 5]。
+  4 | 第几个 1（`order`，从 0 数）的位置就减几，叫 `shifted`。排成连续的一排时，后一个 1 正好比前一个多 1，减完大家就一样了。例子 1 得到 [0, 2, 3]。
+  5 | `prefix` 是前缀和：`prefix[i]` 是 `shifted` 前 i 个数加起来的和，先放一个 0。
+  6 | 一个一个看 `shifted` 里的数……
+  7 | ……在最后一个和（`prefix[-1]`）上加上它，接到后面。以后要一段的和，两个前缀和一减就行，不用一个个加。例子 1 得到 [0, 0, 2, 5]。
+  8 | `best` 记最少的交换次数，先放一个无穷大（`float('inf')`），谁都比它小。
+  9 | 要动的 k 个 1 一定是挨着的 k 个。`left` 是这组第一个 1 的编号，一共有 `len(shifted) - k + 1` 种挑法。
+ 10 | `right` 是这组后面那个 1 的编号（不算在组里），这组是 `left` 到 `right - 1`。
+ 11 | `middle` 是这组正中间那个的编号（`//` 是除完只要整数部分）。
+ 12 | `center` 是中间那个数。把这组数都变成它最省步数：目标往哪边挪一格，都有不少于一半的数要多走一步。
+ 13 | 这组里排在 `center` 左边的数都不比它大，要走的步数 = `center` × 个数 − 它们的和（和用前缀和相减算出来）。
+ 14 | 排在 `center` 右边的数都不比它小，要走的步数 = 它们的和 − `center` × 个数。
+ 15 | 这一组一共要走 `left_cost + right_cost` 步，`min` 留下更少的。例子 1 挑后两个 1：[2, 3] 都变成 3，只要 1 步。
+ 16 | 交出最少的次数。例子 1 交出 1，例子 2 交出 5。
+
+=== ID: zt-continuous-subarrays
+原题：大厂真题 · Continuous Subarrays（不间断子数组）
+原题题意：数一数有多少个子数组（连在一起的一段），里面任意两个数都相差不超过 2。
+原题例子：continuousSubarrays(nums=[5, 4, 2, 4]) → 8 
+解题总结：窗口右边一格格往外扩，用两支双头队伍 `biggest`、`smallest` 记住窗口里最大和最小；差超过 2 就收左边，每步把窗口长度加进 `total`。
+技巧：单调队列（排好大小的双头队伍）：队头就是窗口里的最大或最小，一眼就能看到 / 伸缩窗口：右边一直扩，不合格就收左边，左右都只往前走
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「请走矮个子」；🧩 热身小题「窗口里的最大数」
+原题的解法（变式的 code 就在它上面改；24 行，其中 22 行不是空行）：
+  1 | from collections import deque
+  2 | 
+  3 | 
+  4 | class Solution:
+  5 |     def continuousSubarrays(self, nums: List[int]) -> int:
+  6 |         biggest = deque()
+  7 |         smallest = deque()
+  8 |         left = 0
+  9 |         total = 0
+ 10 |         for right, number in enumerate(nums):
+ 11 |             while biggest and nums[biggest[-1]] < number:
+ 12 |                 biggest.pop()
+ 13 |             biggest.append(right)
+ 14 |             while smallest and nums[smallest[-1]] > number:
+ 15 |                 smallest.pop()
+ 16 |             smallest.append(right)
+ 17 |             while nums[biggest[0]] - nums[smallest[0]] > 2:
+ 18 |                 left += 1
+ 19 |                 if biggest[0] < left:
+ 20 |                     biggest.popleft()
+ 21 |                 if smallest[0] < left:
+ 22 |                     smallest.popleft()
+ 23 |             total += right - left + 1
+ 24 |         return total
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | 从 `collections` 工具箱拿出 `deque`（双头队列）：队伍的前面和后面都能很快地放进、拿走。
+  4 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  5 | 定义方法：`nums` 是一串数字，交出合格的子数组一共有几个。类型标注只是说明书。
+  6 | `biggest` 是一支双头队伍，里面放位置号。从队头到队尾，这些位置上的数越来越小，队头就是窗口里最大的数的位置。
+  7 | `smallest` 是另一支队伍，从队头到队尾数越来越大，队头就是窗口里最小的数的位置。
+  8 | `left` 是窗口（正在看的这一段）最左边的位置，先是 0。
+  9 | `total` 数一共找到几个合格的子数组，先是 0。
+ 10 | `enumerate` 一边数位置一边拿数字：`right` 是窗口最右边的位置，`number` 是刚进窗口的数。
+ 11 | 只要 `biggest` 不空，并且队尾位置上的数比新数小（`[-1]` 是最后一个）……
+ 12 | ……`pop()` 把队尾请走：新数比它大，还比它晚离开窗口，它再也当不上最大了。
+ 13 | 把新数的位置排到 `biggest` 的队尾。
+ 14 | 反过来，只要 `smallest` 队尾位置上的数比新数大……
+ 15 | ……也把它请走，有新数在，它再也当不上最小了。
+ 16 | 把新数的位置排到 `smallest` 的队尾。
+ 17 | `[0]` 是队头。窗口里最大减最小超过 2，这一段就不合格，要把左边往右收。例子 1：[5,4,2] 里 5 - 2 = 3，要收。
+ 18 | 左边往右挪一格（`+=` 是在原来的数上加）。
+ 19 | 如果 `biggest` 队头的位置已经跑到窗口左边外面了……
+ 20 | ……`popleft()` 把它从队头请走。
+ 21 | `smallest` 的队头也一样检查……
+ 22 | ……出了窗口就请走。
+ 23 | 现在 `left` 到 `right` 这一段合格，里面以 `right` 结尾的子数组也都合格，一共 `right - left + 1` 个，全加上。例子 1 最后窗口是 [4,2,4]，加 3。
+ 24 | 交出总数。例子 1 交出 8，例子 2 交出 6。
+
+=== ID: zt-count-subarrays-where-max-element-appears-at-least-k-times
+原题：大厂真题 · Count Subarrays Where Max Element Appears at Least K Times（统计最大元素出现至少 K 次的子数组）
+原题题意：整串数里最大的那个数，在多少个子数组（连在一起的一段）里出现了至少 k 次？
+原题例子：countSubarrays(nums=[1, 3, 2, 3, 3], k=2) → 6 
+解题总结：先找出最大数 `biggest`，窗口右边往前走数它出现几次；够 `k` 个就把左边挪到刚好不够，然后把 `left` 加进 `total`。
+技巧：滑动窗口：右边进、左边出，用一个计数器记窗口里有几个最大数 / 数开头的个数：左边界前面每个位置当开头都合格，一共 `left` 个
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「最后一次在哪」；🧩 热身小题「至少有一个 x」
+原题的解法（变式的 code 就在它上面改；15 行，其中 15 行不是空行）：
+  1 | class Solution:
+  2 |     def countSubarrays(self, nums: List[int], k: int) -> int:
+  3 |         biggest = max(nums)
+  4 |         inside = 0
+  5 |         left = 0
+  6 |         total = 0
+  7 |         for right in range(len(nums)):
+  8 |             if nums[right] == biggest:
+  9 |                 inside += 1
+ 10 |             while inside >= k:
+ 11 |                 if nums[left] == biggest:
+ 12 |                     inside -= 1
+ 13 |                 left += 1
+ 14 |             total += left
+ 15 |         return total
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`nums` 是一串数，`k` 是至少要出现几次，交出有几个子数组里最大的数出现了至少 `k` 次。类型标注只是说明书。
+  3 | `max` 找出整串里最大的数，记在 `biggest`。例子 [1,3,2,3,3] 里是 3。
+  4 | `inside` 数窗口里有几个 `biggest`，先是 0。
+  5 | `left` 是窗口的左边界，从位置 0 开始。
+  6 | `total` 是答案计数器，先是 0。
+  7 | `right` 是窗口的右边界，一格一格往右走；每走一格，就数一数以 `right` 结尾的好子数组有几个。
+  8 | 新走进窗口的数如果是最大的数，
+  9 | 窗口里最大数的个数加 1。
+ 10 | 只要窗口里最大的数够 `k` 个，就把左边界往右挪，一直挪到刚好不够为止。
+ 11 | 要被挪出窗口的数如果是最大的数，
+ 12 | 窗口里最大数的个数减 1。
+ 13 | 左边界往右一格。
+ 14 | 从 `left` 开头已经不够了，但从位置 0 到 `left - 1` 任何一个开头、到 `right` 结尾都够 `k` 个，一共 `left` 个，加进答案。
+ 15 | 交出总数。例子 1：0 + 0 + 0 + 2 + 4 = 6。
+
+=== ID: zt-get-equal-substrings-within-budget
+原题：大厂真题 · Get Equal Substrings Within Budget（尽可能使字符串相等）
+原题题意：把 s 的一段改成 t 同位置的那一段，花的钱不超过预算，最长能改多长？
+原题例子：equalSubstring(s="abcd", t="bcdf", maxCost=3) → 3 
+解题总结：窗口右边一格格往前伸，把这一格要花的钱加进 `spent`；超过 `maxCost` 就缩左边退钱，每次量一量窗口长度留最长的 `best`。
+技巧：滑动窗口：一个会伸缩的框，右边伸、超了就缩左边 / 字母差价：`ord` 把字母变成编号，两个编号相减再去负号就是花的钱
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「从前面退钱」；🧩 热身小题「预算内最长一段」
+原题的解法（变式的 code 就在它上面改；12 行，其中 12 行不是空行）：
+  1 | class Solution:
+  2 |     def equalSubstring(self, s: str, t: str, maxCost: int) -> int:
+  3 |         left = 0
+  4 |         spent = 0
+  5 |         best = 0
+  6 |         for right in range(len(s)):
+  7 |             spent += abs(ord(s[right]) - ord(t[right]))
+  8 |             while spent > maxCost:
+  9 |                 spent -= abs(ord(s[left]) - ord(t[left]))
+ 10 |                 left += 1
+ 11 |             best = max(best, right - left + 1)
+ 12 |         return best
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`s` 和 `t` 是两个一样长的字符串，`maxCost` 是预算，交出最长长度。类型标注只是说明书。
+  3 | `left` 是窗口的左边，从位置 0 开始。
+  4 | `spent` 是窗口里一共要花多少钱。
+  5 | `best` 记下见过的最长合格窗口。
+  6 | `right` 是窗口的右边，一格一格往右走。
+  7 | `ord` 把字母变成编号，`abs` 去掉负号，就是这个位置要花的钱，`+=` 是加上再存回。例子 a 变 b 花 1。
+  8 | 只要花的钱超过预算，窗口就太大了。
+  9 | 把最左边那格的钱退回来（`-=` 是减掉再存回）。
+ 10 | 左边往右缩一格。
+ 11 | 现在窗口合格，长度是 `right - left + 1`，用 `max` 和最好纪录比一比。
+ 12 | 全部走完，交出最长长度。例子 1 是 3。
+
+=== ID: zt-minimum-subarray-length-with-distinct-sum-at-least-k
+原题：大厂真题 · Minimum Subarray Length With Distinct Sum At Least K（不同元素和至少为 K 的最短子数组长度）
+原题题意：找最短的一段连续数字，让这段里不同的数（重复的只算一次）加起来至少是 k，交出长度。
+原题例子：minLength(nums=[2, 2, 3, 1], k=4) → 2 
+解题总结：伸缩窗口，记事本 `counts` 记每个数有几个，`distinct_sum` 只加新面孔；和够 `k` 就记长度再缩左边，最后没找到交 -1。
+技巧：哈希表（记事本）：记每个数在窗口里有几个，查起来很快 / 伸缩窗口：数都是正的，窗口越大和越大，够了就缩左边找更短
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「新面孔才加分」；🧩 热身小题「窗口里不同数的和」
+原题的解法（变式的 code 就在它上面改；20 行，其中 20 行不是空行）：
+  1 | class Solution:
+  2 |     def minLength(self, nums: List[int], k: int) -> int:
+  3 |         counts = defaultdict(int)
+  4 |         distinct_sum = 0
+  5 |         left = 0
+  6 |         best = len(nums) + 1
+  7 |         for right, value in enumerate(nums):
+  8 |             if counts[value] == 0:
+  9 |                 distinct_sum += value
+ 10 |             counts[value] += 1
+ 11 |             while distinct_sum >= k:
+ 12 |                 best = min(best, right - left + 1)
+ 13 |                 old = nums[left]
+ 14 |                 counts[old] -= 1
+ 15 |                 if counts[old] == 0:
+ 16 |                     distinct_sum -= old
+ 17 |                 left += 1
+ 18 |         if best > len(nums):
+ 19 |             return -1
+ 20 |         return best
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`nums` 是一串正整数，`k` 是要达到的和，交出最短长度或 -1。类型标注只是说明书。
+  3 | 一本记事本 `counts`：记窗口里每个数字有几个。`defaultdict(int)` 的好处是没记过的数字自动当 0 个。
+  4 | `distinct_sum` 是窗口里不同数字的和，重复的只算一次。
+  5 | `left` 是窗口左边的位置，从 0 开始。
+  6 | `best` 是目前最短的长度，先放一个比整串还长的数，表示「还没找到」。
+  7 | 窗口右边一格一格往外伸：`enumerate` 给出位置 `right` 和数字 `value`。
+  8 | 如果窗口里还没有这个数字（个数是 0）……
+  9 | ……它是新面孔，加进不同数字的和。
+ 10 | 把它的个数加 1。
+ 11 | 只要和已经够 `k` 了（`>=` 是「大于或等于」），就一直试着缩小窗口。`while` 是「条件对就一直做」。
+ 12 | 窗口长度是 `right - left + 1`，用 `min` 留下更短的那个。
+ 13 | `old` 是要从左边挪出窗口的数字。
+ 14 | 它的个数减 1。
+ 15 | 如果减完一个都不剩了……
+ 16 | ……它就不在窗口里了，从和里减掉。
+ 17 | 左边往右挪一格，窗口变短。
+ 18 | 如果 `best` 还是那个「比整串还长」的数，说明一直没找到……
+ 19 | ……交出 -1。
+ 20 | 否则交出最短长度。例子 3 里 [5] 就够 5 了，答 1。
+
+=== ID: zt-minimum-difference-between-highest-and-lowest-of-k-scores
+原题：大厂真题 · Minimum Difference Between Highest and Lowest of K Scores（学生分数的最小差值）
+原题题意：从一串分数里任意挑 k 个，让这 k 个里最高分减最低分尽量小，交出这个最小的差。
+原题例子：minimumDifference(nums=[90], k=1) → 0 
+解题总结：先把分数排好成 `scores`，挨在一起的 `k` 个人差得最少；用一个装 `k` 人的窗户滑一遍，每次右端减左端，留最小的 `best`。
+技巧：排序（从小到大排好）：排好后挨着的数最接近 / 固定大小的滑动窗口：一个装 k 个人的窗户往右滑
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「挨着的两个差多少」；🧩 热身小题「挨着的两个差最少」
+原题的解法（变式的 code 就在它上面改；7 行，其中 7 行不是空行）：
+  1 | class Solution:
+  2 |     def minimumDifference(self, nums: list[int], k: int) -> int:
+  3 |         scores = sorted(nums)
+  4 |         best = scores[k - 1] - scores[0]
+  5 |         for start in range(1, len(scores) - k + 1):
+  6 |             best = min(best, scores[start + k - 1] - scores[start])
+  7 |         return best
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`nums` 是每个学生的分数，`k` 是要选几个人，交出选出来的人里「最高分减最低分」最小能是多少。类型标注只是说明书。
+  3 | `sorted` 把分数从低到高排好，放进新的列表 `scores`。例子 2：[9, 4, 1, 7] 排好是 [1, 4, 7, 9]。
+  4 | 先看最前面挨着的 `k` 个人：最高分是第 `k - 1` 个（从 0 开始数），最低分是第 0 个，差值先记进 `best`。
+  5 | 把「装 `k` 个人的窗户」一格一格往右挪，`start` 是窗户最左边的位置。从 0 开始的窗户上一行算过了，所以从 1 开始；最后一个窗户从第 `len(scores) - k` 个开始，`range` 不含结尾，所以写到它加 1。
+  6 | 窗户里最高分是 `scores[start + k - 1]`，最低分是 `scores[start]`。差值更小就换掉，`min` 取小的。
+  7 | 交出最小的差值。例子 2：三个窗户 [1, 4]、[4, 7]、[7, 9] 的差是 3、3、2，交出 2；例子 1 只有一个人，交出 0。
+
+=== ID: zt-substrings-of-size-three-with-distinct-characters
+原题：大厂真题 · Substrings of Size Three with Distinct Characters（长度为三且各字符不同的子字符串）
+原题题意：数一数字符串里有几段长度为 3、三个字母都不一样的连续小段。
+原题例子：countGoodSubstrings(s="xyzzaz") → 1 
+解题总结：用一个 3 格的小窗口从左往右滑，每次切出 `window` 放进集合，还剩 3 个字母就说明都不一样，`good` 加 1。
+技巧：集合（set）：一个会自动去掉重复的袋子，数一数剩几个就知道有没有重复 / 固定长度窗口：3 格的小窗口一格格往右滑
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「数一数有几种字母」；🧩 热身小题「字母都不一样吗」
+原题的解法（变式的 code 就在它上面改；8 行，其中 8 行不是空行）：
+  1 | class Solution:
+  2 |     def countGoodSubstrings(self, s: str) -> int:
+  3 |         good = 0
+  4 |         for start in range(len(s) - 2):
+  5 |             window = s[start:start + 3]
+  6 |             if len(set(window)) == 3:
+  7 |                 good += 1
+  8 |         return good
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`s` 是一个字符串，交出有几段长度为 3、三个字母都不一样的小段。类型标注只是说明书。
+  3 | `good` 是计数器，记好小段有几个，先是 0。
+  4 | `start` 是小段开头。长度为 3 的小段开头最多到 `len(s) - 3`，所以写 `range(len(s) - 2)`；不到 3 个字母时一次也不走。
+  5 | 切片 `s[start:start + 3]` 切出从 `start` 开始的 3 个字母，像一个 3 格的小窗口。
+  6 | `set` 会去掉重复的字母，`len` 数还剩几个；剩 3 个说明三个都不一样。例子 "xyz" 剩 3 个，"yzz" 只剩 2 个。
+  7 | 是好小段，计数器加 1。
+  8 | 交出好小段的个数。例子 1 交出 1。
+
+=== ID: zt-maximum-white-tiles-covered-by-a-carpet
+原题：大厂真题 · Maximum White Tiles Covered by a Carpet（毯子覆盖的最多白色砖块数）
+原题题意：地上有几段白瓷砖，用一块长 carpetLen 的毯子随便放，最多能盖住多少块白瓷砖。
+原题例子：maximumWhiteTiles(tiles=[[1, 5], [10, 11], [12, 18], [20, 25], [30, 32]], carpetLen=10) → 9 
+解题总结：瓷砖段排好后，毯子左边对齐每一段开头试一遍：`right` 只往前走把整段盖住的加进 `covered`，再加尾巴盖到的 `partial`，留最大的 `best`。
+技巧：双指针（两根手指）：`left` 当起点，`right` 只往前走不回头 / 贪心（每次挑最划算的）：毯子左边对齐某段开头最不浪费
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「两段重叠几块」；🧩 热身小题「毯子盖住几块白砖」
+原题的解法（变式的 code 就在它上面改；19 行，其中 19 行不是空行）：
+  1 | class Solution:
+  2 |     def maximumWhiteTiles(self, tiles: List[List[int]], carpetLen: int) -> int:
+  3 |         tiles.sort()
+  4 |         best = 0
+  5 |         covered = 0
+  6 |         right = 0
+  7 |         for left in range(len(tiles)):
+  8 |             carpet_end = tiles[left][0] + carpetLen - 1
+  9 |             while right < len(tiles) and tiles[right][1] <= carpet_end:
+ 10 |                 covered += tiles[right][1] - tiles[right][0] + 1
+ 11 |                 right += 1
+ 12 |             if right == left:
+ 13 |                 return carpetLen
+ 14 |             partial = 0
+ 15 |             if right < len(tiles):
+ 16 |                 partial = max(0, carpet_end - tiles[right][0] + 1)
+ 17 |             best = max(best, covered + partial)
+ 18 |             covered -= tiles[left][1] - tiles[left][0] + 1
+ 19 |         return best
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`tiles` 是一段段白瓷砖 [开头, 结尾]，`carpetLen` 是毯子长度，交出最多盖住几块白瓷砖。类型标注只是说明书。
+  3 | `sort` 把瓷砖段按开头从小到大排好，这样就能从左往右一段段看。
+  4 | `best` 记最好的答案，先是 0。
+  5 | `covered` 记被毯子整段盖住的那些段一共有几块瓷砖。
+  6 | `right` 指着第一段还没被整段盖住的瓷砖段。
+  7 | `left` 是这次毯子从第几段的开头铺起，一段一段试。
+  8 | 毯子从这一段的开头铺起，最后一块盖到 `carpet_end`（结尾 = 开头 + 长度 - 1）。例子 1 从 10 铺到 19。
+  9 | 只要 `right` 那段还在，而且它的结尾也被盖住了（`<= carpet_end`）……
+ 10 | ……这一段整段都盖住，把它的块数（结尾 - 开头 + 1）加进 `covered`……
+ 11 | ……`right` 往右挪一段，看下一段。
+ 12 | 如果连起点这一段都没盖完（`right` 一步都没挪），说明毯子整条都铺在白瓷砖上……
+ 13 | ……这已经是最多的了，直接交出 `carpetLen`。
+ 14 | `partial` 是毯子尾巴盖住下一段的一部分，先当 0。
+ 15 | 如果后面还有一段（`right` 没走出列表）……
+ 16 | ……毯子结尾 - 这一段开头 + 1 就是盖住的块数；毯子可能还碰不到这一段（算出来不是正数），`max(0, …)` 把它变成 0。
+ 17 | 这次一共盖住 `covered + partial` 块，`max` 留下更大的。例子 1 从 10 铺起：2 + 7 + 0 = 9。
+ 18 | 下一次从下一段开头铺起，这一段就不在毯子下面了，把它的块数从 `covered` 里减掉（`-=`）。
+ 19 | 所有起点都试完，交出最多的块数。例子 1 交出 9。

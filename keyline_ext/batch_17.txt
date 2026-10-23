@@ -1,0 +1,529 @@
+=== ID: ext-word-ladder-ii
+LeetCode #126 · Word Ladder II（单词接龙 II）· Hard · 分类：图
+题意：从 beginWord 出发，每次只改一个字母，改完的词必须在单词表里，一直改到 endWord：把所有最短的改法都找出来。
+整体思路：分两步。第一步像水波一圈一圈往外扩：从 beginWord 出发，把每个位置换成 a 到 z 试试，换出来的词在单词表里，就是下一层；同时在记事本上记下它是从谁变来的（上一步）。哪一层出现了 endWord 就停，这样找到的都是最短的。第二步从 endWord 出发顺着记事本往回走，像走迷宫一样把每条能回到 beginWord 的路都走一遍，倒过来就是答案。
+代码：
+  1| class Solution:
+  2|     def findLadders(self, beginWord: str, endWord: str, wordList: list[str]) -> list[list[str]]:
+  3|         words = set(wordList)
+  4|         if endWord not in words:
+  5|             return []
+  6|         # parents[w] = the words one step earlier that can change into w
+  7|         parents = defaultdict(list)
+  8|         visited = {beginWord}
+  9|         level = {beginWord}
+ 10|         found = False
+ 11|         while level and not found:
+ 12|             next_level = set()
+ 13|             for word in level:
+ 14|                 for i in range(len(word)):
+ 15|                     for letter in 'abcdefghijklmnopqrstuvwxyz':
+ 16|                         new_word = word[:i] + letter + word[i + 1:]
+ 17|                         if new_word in words and new_word not in visited:
+ 18|                             parents[new_word].append(word)
+ 19|                             next_level.add(new_word)
+ 20|             if endWord in next_level:
+ 21|                 found = True
+ 22|             visited.update(next_level)
+ 23|             level = next_level
+ 24|         if not found:
+ 25|             return []
+ 26|         answer = []
+ 27|         path = [endWord]
+ 28| 
+ 29|         def walk_back(word):
+ 30|             if word == beginWord:
+ 31|                 answer.append(path[::-1])
+ 32|                 return
+ 33|             for parent in parents[word]:
+ 34|                 path.append(parent)
+ 35|                 walk_back(parent)
+ 36|                 path.pop()
+ 37| 
+ 38|         walk_back(endWord)
+ 39|         return answer
+
+=== ID: ext-count-different-palindromic-subsequences
+LeetCode #730 · Count Different Palindromic Subsequences（统计不同回文子序列）· Hard · 分类：动态规划
+题意：一个只含 a、b、c、d 的字符串，从里面挑一些字母（顺序不变）拼起来，能拼出多少种不同的回文（正着读反着读都一样）？答案对 10^9+7 取余。
+整体思路：把小问题的答案记在表格里：`count[i][j]` 记第 i 到第 j 个字母这一段有几种不同的回文。短段先算，长段借短段。看这段两头：字母不同时，回文不能同时用上两头，答案 = 去掉右头 + 去掉左头 − 两头都去掉（它被算了两次）。字母相同时（比如都是 b），中间每个回文外面包一层 b 都是新回文，所以先乘 2；再看中间有几个 b：没有就加上 b 和 bb；有 1 个只加 bb；有 2 个以上，要减掉包了两次的重复。
+代码：
+  1| class Solution:
+  2|     def countPalindromicSubsequences(self, s: str) -> int:
+  3|         MOD = 10**9 + 7
+  4|         n = len(s)
+  5|         next_same = [n] * n
+  6|         last_seen = {}
+  7|         for i in range(n - 1, -1, -1):
+  8|             if s[i] in last_seen:
+  9|                 next_same[i] = last_seen[s[i]]
+ 10|             last_seen[s[i]] = i
+ 11|         prev_same = [-1] * n
+ 12|         last_seen = {}
+ 13|         for j in range(n):
+ 14|             if s[j] in last_seen:
+ 15|                 prev_same[j] = last_seen[s[j]]
+ 16|             last_seen[s[j]] = j
+ 17|         count = []
+ 18|         for i in range(n):
+ 19|             count.append([0] * n)
+ 20|         for i in range(n - 1, -1, -1):
+ 21|             count[i][i] = 1
+ 22|             for j in range(i + 1, n):
+ 23|                 if s[i] != s[j]:
+ 24|                     count[i][j] = count[i + 1][j] + count[i][j - 1] - count[i + 1][j - 1]
+ 25|                 else:
+ 26|                     inner = count[i + 1][j - 1]
+ 27|                     low = next_same[i]
+ 28|                     high = prev_same[j]
+ 29|                     if low > high:
+ 30|                         count[i][j] = inner * 2 + 2
+ 31|                     elif low == high:
+ 32|                         count[i][j] = inner * 2 + 1
+ 33|                     else:
+ 34|                         count[i][j] = inner * 2 - count[low + 1][high - 1]
+ 35|                 count[i][j] = count[i][j] % MOD
+ 36|         return count[0][n - 1]
+
+=== ID: ext-maximal-rectangle
+LeetCode #85 · Maximal Rectangle（最大矩形）· Hard · 分类：栈
+题意：一张只有 0 和 1 的表格，在里面找一块全是 1 的长方形，它最大能有几个格子？
+整体思路：把每一行当成地面，往上数每一列连着有几个 1，就得到一排高高低低的柱子（第 84 题的柱状图）。每一行都算一次「这排柱子里能画出的最大长方形」，最后取最大的。算柱子时用一摞盘子（栈）记柱子的位置，从下到上越来越高；来了一根不比它高的新柱子，就把上面的柱子一根根拿下来结算：用它的高度，看左右最远能伸多宽。
+代码：
+  1| class Solution:
+  2|     def maximalRectangle(self, matrix: list[list[str]]) -> int:
+  3|         cols = len(matrix[0])
+  4|         heights = [0] * cols
+  5|         best = 0
+  6|         for row in matrix:
+  7|             # stack this row on top: grow or reset each column's pile of 1s
+  8|             for j in range(cols):
+  9|                 if row[j] == "1":
+ 10|                     heights[j] = heights[j] + 1
+ 11|                 else:
+ 12|                     heights[j] = 0
+ 13|             area = self.largestInHistogram(heights)
+ 14|             best = max(best, area)
+ 15|         return best
+ 16| 
+ 17|     def largestInHistogram(self, heights):
+ 18|         bars = heights + [0]
+ 19|         stack = []
+ 20|         best = 0
+ 21|         for i in range(len(bars)):
+ 22|             while stack and bars[stack[-1]] >= bars[i]:
+ 23|                 top = stack.pop()
+ 24|                 if stack:
+ 25|                     left = stack[-1] + 1
+ 26|                 else:
+ 27|                     left = 0
+ 28|                 width = i - left
+ 29|                 best = max(best, bars[top] * width)
+ 30|             stack.append(i)
+ 31|         return best
+
+=== ID: ext-maximum-number-of-ways-to-partition-an-array
+LeetCode #2025 · Maximum Number of Ways to Partition an Array（分割数组的最多方案数）· Hard · 分类：动态规划
+题意：把一串数切成左右两段，两边的和相等就算一种切法：最多把其中一个数改成 k，最多能有几种切法？
+整体思路：给每个切口记一个「差」：右边的和减左边的和，差是 0 就切成功。不改数时，数差为 0 的切口就行。把 nums[j] 改成 k，它多出 change：在它左边的切口，它在右半边，差变大 change，原来的差得是 -change；在它右边的切口，差变小 change，原来的差得是 change。用两本会数数的记事本，分别记左边、右边的切口各种差有几个；j 每往右走一步，就把一个切口从右本搬到左本。
+代码：
+  1| class Solution:
+  2|     def waysToPartition(self, nums: List[int], k: int) -> int:
+  3|         n = len(nums)
+  4|         total = sum(nums)
+  5|         # gap[i]: right part sum minus left part sum, if we cut just before nums[i]
+  6|         gap = [0] * n
+  7|         left_sum = 0
+  8|         for i in range(1, n):
+  9|             left_sum += nums[i - 1]
+ 10|             gap[i] = (total - left_sum) - left_sum
+ 11|         # cuts on the left of the number we change, and cuts on its right
+ 12|         left_cuts = Counter()
+ 13|         right_cuts = Counter()
+ 14|         for i in range(1, n):
+ 15|             right_cuts[gap[i]] += 1
+ 16|         # change nothing: a cut works when its gap is 0
+ 17|         best = right_cuts[0]
+ 18|         for j in range(n):
+ 19|             if j >= 1:
+ 20|                 # the cut just before nums[j] is now on its left side
+ 21|                 right_cuts[gap[j]] -= 1
+ 22|                 left_cuts[gap[j]] += 1
+ 23|             change = k - nums[j]
+ 24|             # left cuts: nums[j] is in the right part, so their gap grows by change
+ 25|             # right cuts: nums[j] is in the left part, so their gap shrinks by change
+ 26|             ways = left_cuts[-change] + right_cuts[change]
+ 27|             best = max(best, ways)
+ 28|         return best
+
+=== ID: ext-merge-two-2d-arrays-by-summing-values
+LeetCode #2570 · Merge Two 2D Arrays by Summing Values（合并两个二维数组 - 求和法）· Easy · 分类：链表
+题意：两张按编号从小到大排好的清单，每项是 [编号, 数值]；把它们合成一张，同一个编号的数值相加，结果也按编号从小到大排。
+整体思路：像把两队按编号排好的小朋友合成一队。两根手指 `i`、`j` 分别指着两队的排头，每次比一比：编号一样，就把两个数值加起来放进结果，两根手指都往后挪；编号不一样，就先放编号小的那个，只挪它那根手指。有一队走完了，另一队剩下的直接接在后面。
+代码：
+  1| class Solution:
+  2|     def mergeArrays(self, nums1: List[List[int]], nums2: List[List[int]]) -> List[List[int]]:
+  3|         i = 0
+  4|         j = 0
+  5|         result = []
+  6|         while i < len(nums1) and j < len(nums2):
+  7|             id1 = nums1[i][0]
+  8|             id2 = nums2[j][0]
+  9|             if id1 == id2:
+ 10|                 result.append([id1, nums1[i][1] + nums2[j][1]])
+ 11|                 i += 1
+ 12|                 j += 1
+ 13|             elif id1 < id2:
+ 14|                 result.append(nums1[i])
+ 15|                 i += 1
+ 16|             else:
+ 17|                 result.append(nums2[j])
+ 18|                 j += 1
+ 19|         while i < len(nums1):
+ 20|             result.append(nums1[i])
+ 21|             i += 1
+ 22|         while j < len(nums2):
+ 23|             result.append(nums2[j])
+ 24|             j += 1
+ 25|         return result
+
+=== ID: ext-unique-binary-search-trees-ii
+LeetCode #95 · Unique Binary Search Trees II（不同的二叉搜索树 II）· Medium · 分类：动态规划
+题意：用 1 到 n 这 n 个数，搭出所有不一样的二叉搜索树（左边的数都比根小、右边的都比根大），全部交出来。
+整体思路：二叉搜索树的规矩：左边的数都比自己小，右边的都比自己大。所以先选一个数当树根（最上面那个），比它小的数只能去左边，比它大的只能去右边。左边能搭出哪些树、右边能搭出哪些树，请更小的自己（递归）去搭；然后左边的每一种配上右边的每一种，都拼成一棵新树。没有数可用时，就只有一棵「空树」`None`。
+代码：
+  1| # Definition for a binary tree node.
+  2| # class TreeNode:
+  3| #     def __init__(self, val=0, left=None, right=None):
+  4| #         self.val = val
+  5| #         self.left = left
+  6| #         self.right = right
+  7| class Solution:
+  8|     def generateTrees(self, n: int) -> list[TreeNode | None]:
+  9|         def build(low, high):
+ 10|             # 用 low 到 high 这些数，能搭出的所有二叉搜索树
+ 11|             if low > high:
+ 12|                 return [None]
+ 13|             trees = []
+ 14|             for root_val in range(low, high + 1):
+ 15|                 left_trees = build(low, root_val - 1)
+ 16|                 right_trees = build(root_val + 1, high)
+ 17|                 for left in left_trees:
+ 18|                     for right in right_trees:
+ 19|                         root = TreeNode(root_val)
+ 20|                         root.left = left
+ 21|                         root.right = right
+ 22|                         trees.append(root)
+ 23|             return trees
+ 24|         return build(1, n)
+
+=== ID: ext-minimum-cost-homecoming-of-a-robot-in-a-grid
+LeetCode #2087 · Minimum Cost Homecoming of a Robot in a Grid（网格图中机器人回家的最小代价）· Medium · 分类：动态规划（二维）
+题意：机器人在格子地图上回家，每走进第 r 行要付 rowCosts[r]，每走进第 c 列要付 colCosts[c]。回家最少要付多少钱？
+整体思路：每走进一行就要付这一行的钱，走进一列就要付这一列的钱，而且钱不会是负数。从起点到家，中间的每一行、每一列都至少要走进一次，绕路只会多付钱。所以最省钱的走法就是直直走过去：先上下走到家那一行，再左右走到家那一列，一路把钱加起来。
+代码：
+  1| class Solution:
+  2|     def minCost(self, startPos: List[int], homePos: List[int], rowCosts: List[int], colCosts: List[int]) -> int:
+  3|         row = startPos[0]
+  4|         col = startPos[1]
+  5|         home_row = homePos[0]
+  6|         home_col = homePos[1]
+  7|         total = 0
+  8|         # walk down or up, one row at a time
+  9|         while row < home_row:
+ 10|             row += 1
+ 11|             total += rowCosts[row]
+ 12|         while row > home_row:
+ 13|             row -= 1
+ 14|             total += rowCosts[row]
+ 15|         # walk right or left, one column at a time
+ 16|         while col < home_col:
+ 17|             col += 1
+ 18|             total += colCosts[col]
+ 19|         while col > home_col:
+ 20|             col -= 1
+ 21|             total += colCosts[col]
+ 22|         return total
+
+=== ID: ext-remove-k-digits
+LeetCode #402 · Remove K Digits（移掉 K 位数字）· Medium · 分类：贪心
+题意：一个很长的数写成字符串，从里面删掉 k 位数字，让剩下的数尽量小（交出时前面不能有多余的 0）。
+整体思路：想让数最小，越靠前的位越要小。从左往右，把数字一位一位放到一摞盘子（栈）上：新来的数字比最上面的小，而且还能删，就把上面那个大的拿走，一直拿到上面不比它大为止，再把新数字放上去。这样留在前面的都是小数字。全放完还没删够，就从最上面（数的末尾）继续删。最后去掉最前面的 0，什么都不剩就是「0」。
+代码：
+  1| class Solution:
+  2|     def removeKdigits(self, num: str, k: int) -> str:
+  3|         stack = []
+  4|         for digit in num:
+  5|             # a bigger digit standing before a smaller one should go
+  6|             while k > 0 and stack and stack[-1] > digit:
+  7|                 stack.pop()
+  8|                 k -= 1
+  9|             stack.append(digit)
+ 10|         # still have to remove some: take them off the end
+ 11|         while k > 0:
+ 12|             stack.pop()
+ 13|             k -= 1
+ 14|         # skip the zeros at the front
+ 15|         start = 0
+ 16|         while start < len(stack) and stack[start] == '0':
+ 17|             start += 1
+ 18|         answer = ''.join(stack[start:])
+ 19|         if answer == '':
+ 20|             return '0'
+ 21|         return answer
+
+=== ID: ext-maximum-count-of-positive-integer-and-negative-integer
+LeetCode #2529 · Maximum Count of Positive Integer and Negative Integer（正整数和负整数的最大计数）· Easy · 分类：二分查找
+题意：一排已经从小到大排好的整数，数一数正数有几个、负数有几个（0 两边都不算），交出多的那个数量。
+整体思路：数字已经从小到大排好：负数全挤在左边，正数全挤在右边，0 在中间。所以只要找两条分界线：第一个 ≥0 的位置（它左边全是负数），和第一个 ≥1 的位置（从它到最后全是正数）。找分界线用二分查找（猜数字游戏，每次猜正中间），每猜一次就能扔掉一半，很快。
+代码：
+  1| class Solution:
+  2|     def maximumCount(self, nums: list[int]) -> int:
+  3|         # every number before the first number >= 0 is negative
+  4|         negatives = self.firstAtLeast(nums, 0)
+  5|         # every number from the first number >= 1 to the end is positive
+  6|         positives = len(nums) - self.firstAtLeast(nums, 1)
+  7|         return max(negatives, positives)
+  8| 
+  9|     def firstAtLeast(self, nums, x):
+ 10|         # binary search for the first position whose number is >= x
+ 11|         left = 0
+ 12|         right = len(nums)
+ 13|         while left < right:
+ 14|             middle = (left + right) // 2
+ 15|             if nums[middle] >= x:
+ 16|                 right = middle
+ 17|             else:
+ 18|                 left = middle + 1
+ 19|         return left
+
+=== ID: ext-wildcard-matching
+LeetCode #44 · Wildcard Matching（通配符匹配）· Hard · 分类：动态规划（二维）
+题意：字符串 s 和规则 p：p 里的 ? 能配任意一个字母，* 能配任意一串字母（也可以什么都不配），问 p 能不能从头到尾正好配上整个 s。
+整体思路：把小问题的答案记在表格里（动态规划）。表格 `ok[i][j]` 记：s 的前 i 个字母，能不能被 p 的前 j 个符号配上。两边都是空的当然能配上。然后一格一格填：p 的这个符号是 * 时，它要么什么都不配（看左边一格），要么多吃掉 s 的一个字母（看上面一格）；是 ? 或者和 s 的字母一样时，就看两边各退一个能不能配上；其他情况配不上。最后看右下角那一格。
+代码：
+  1| class Solution:
+  2|     def isMatch(self, s: str, p: str) -> bool:
+  3|         m = len(s)
+  4|         n = len(p)
+  5|         # ok[i][j]：s 的前 i 个字母，能不能被 p 的前 j 个符号配上
+  6|         ok = []
+  7|         for i in range(m + 1):
+  8|             ok.append([False] * (n + 1))
+  9|         ok[0][0] = True
+ 10|         for j in range(1, n + 1):
+ 11|             if p[j - 1] == '*':
+ 12|                 ok[0][j] = ok[0][j - 1]
+ 13|         for i in range(1, m + 1):
+ 14|             for j in range(1, n + 1):
+ 15|                 if p[j - 1] == '*':
+ 16|                     ok[i][j] = ok[i][j - 1] or ok[i - 1][j]
+ 17|                 elif p[j - 1] == '?' or p[j - 1] == s[i - 1]:
+ 18|                     ok[i][j] = ok[i - 1][j - 1]
+ 19|         return ok[m][n]
+
+=== ID: ext-minimum-sum-of-mountain-triplets-ii
+LeetCode #2909 · Minimum Sum of Mountain Triplets II（元素和最小的山形三元组 II）· Medium · 分类：双指针
+题意：挑三个位置 i<j<k，中间那个数要比左右两个都大（像一座小山）：这样的三个数加起来最小是多少？一座山都没有就交出 -1。
+整体思路：把每个位置 j 都当一次「山顶」试试。山顶左边要挑一个比它小的数，右边也要挑一个比它小的数；想让总和最小，就挑左边最小的和右边最小的。所以先从右往左走一遍，做一张表 `right_min`：从每个位置到最后的最小数；再从左往右走，一边走一边记住左边的最小数。两边最小的都比山顶小，就算一算总和，留下最小的。
+代码：
+  1| class Solution:
+  2|     def minimumSum(self, nums: List[int]) -> int:
+  3|         n = len(nums)
+  4|         # right_min[i] = the smallest number from position i to the end
+  5|         right_min = [0] * n
+  6|         right_min[n - 1] = nums[n - 1]
+  7|         for i in range(n - 2, -1, -1):
+  8|             right_min[i] = min(nums[i], right_min[i + 1])
+  9|         best = float('inf')
+ 10|         left_min = nums[0]
+ 11|         for j in range(1, n - 1):
+ 12|             if left_min < nums[j] and right_min[j + 1] < nums[j]:
+ 13|                 best = min(best, left_min + nums[j] + right_min[j + 1])
+ 14|             left_min = min(left_min, nums[j])
+ 15|         if best == float('inf'):
+ 16|             return -1
+ 17|         return best
+
+=== ID: ext-count-collisions-of-monkeys-on-a-polygon
+LeetCode #2550 · Count Collisions of Monkeys on a Polygon（猴子碰撞的方法数）· Medium · 分类：数学与几何
+题意：正多边形的每个顶点上有一只猴子，每只同时往顺时针或逆时针走一步。有多少种走法会让猴子撞上？
+整体思路：每只猴子有 2 种走法，n 只猴子一共有 2 的 n 次方种走法。只有两种不会撞：大家都顺时针，或者大家都逆时针（像一起转圈，谁也碰不到谁）。所以答案 = 2 的 n 次方 - 2。n 可能有 10 亿，要用「快速乘方」：2 的 10 次方 = 4 的 5 次方，底数平方，次数就减半；次数是单数时，先拿一个底数乘进答案。大约 30 轮就算完。
+代码：
+  1| class Solution:
+  2|     def monkeyMove(self, n: int) -> int:
+  3|         MOD = 10**9 + 7
+  4|         # each monkey has 2 choices: 2 to the power n ways in total
+  5|         total = self.power_of_two(n, MOD)
+  6|         # only all-clockwise or all-counterclockwise never crash
+  7|         return (total - 2) % MOD
+  8| 
+  9|     def power_of_two(self, n: int, MOD: int) -> int:
+ 10|         result = 1
+ 11|         base = 2
+ 12|         while n > 0:
+ 13|             if n % 2 == 1:
+ 14|                 result = result * base % MOD
+ 15|             base = base * base % MOD
+ 16|             n = n // 2
+ 17|         return result
+
+=== ID: ext-maximize-the-topmost-element-after-k-moves
+LeetCode #2202 · Maximize the Topmost Element After K Moves（K 次操作后最大化顶端元素）· Medium · 分类：贪心
+题意：一摞东西，每步可以拿走最上面那个，或者把拿走过的某个放回最上面：正好走 k 步后，最上面的数最大是几（摞空了就交 -1）？
+整体思路：只有两种做法值得比：①先拿走前 k-1 个，最后一步把其中最大的放回最上面（步数多出来，可以放回再拿走，来回耗掉）；②一口气拿走 k 个，让露出来的 nums[k] 在最上面。别的走法得到的顶端都不会更大，两种里取大的。只有一个东西时特别：拿走、放回、拿走……单数步后摞一定是空的，交 -1；双数步后它又回到最上面。
+代码：
+  1| class Solution:
+  2|     def maximumTop(self, nums: List[int], k: int) -> int:
+  3|         n = len(nums)
+  4|         # only one item: after an odd number of moves the pile must be empty
+  5|         if n == 1:
+  6|             if k % 2 == 1:
+  7|                 return -1
+  8|             return nums[0]
+  9|         best = -1
+ 10|         # take off k - 1 items, then put the biggest of them back on top
+ 11|         for i in range(min(k - 1, n)):
+ 12|             best = max(best, nums[i])
+ 13|         # or take off exactly k items, so nums[k] ends up on top
+ 14|         if k < n:
+ 15|             best = max(best, nums[k])
+ 16|         return best
+
+=== ID: ext-ways-to-express-an-integer-as-sum-of-powers
+LeetCode #2787 · Ways to Express an Integer as Sum of Powers（将一个数字表示成幂的和的方案数）· Medium · 分类：动态规划（二维）
+题意：把 n 拆成几个「互不相同的正整数的 x 次方」加起来，一共有几种拆法？（答案要对 10^9+7 取余）
+整体思路：像用硬币凑钱，但每种硬币只有一枚。硬币面值是 1 的 x 次方、2 的 x 次方、3 的 x 次方……（不超过 n 的）。表格 `ways[total]` 记凑出 total 有几种方法。每拿来一枚新硬币 `power`：抄一份新表，对每个 total，在「不用它」的方法上，再加上「用它」的方法数 `ways[total - power]`（查旧表，保证它只用一次）。最后看 `ways[n]`。
+代码：
+  1| class Solution:
+  2|     def numberOfWays(self, n: int, x: int) -> int:
+  3|         MOD = 10**9 + 7
+  4|         # ways[total] = how many ways to make total with the powers tried so far
+  5|         ways = [0] * (n + 1)
+  6|         ways[0] = 1
+  7|         base = 1
+  8|         while base ** x <= n:
+  9|             power = base ** x
+ 10|             new_ways = ways[:]
+ 11|             for total in range(power, n + 1):
+ 12|                 new_ways[total] = (new_ways[total] + ways[total - power]) % MOD
+ 13|             ways = new_ways
+ 14|             base += 1
+ 15|         return ways[n]
+
+=== ID: ext-find-subsequence-of-length-k-with-the-largest-sum
+LeetCode #2099 · Find Subsequence of Length K With the Largest Sum（找到和最大的长度为 K 的子序列）· Easy · 分类：堆
+题意：从一串数字里挑出 k 个，保持它们原来的前后顺序，让挑出来的数加起来最大。
+整体思路：想让和最大，当然挑最大的 k 个数。但答案要保持原来的前后顺序，所以每个数都要带上自己的位置。做法：把每个数和它的位置绑成一对，按数字从大到小排队，前 k 对就是要挑的；再把挑中的位置从小到大排好，按这个顺序把数字拿出来。比如 [2,1,3,3]、k=2，挑中两个 3，答案是 [3,3]。
+代码：
+  1| class Solution:
+  2|     def maxSubsequence(self, nums: List[int], k: int) -> List[int]:
+  3|         pairs = []
+  4|         for i in range(len(nums)):
+  5|             pairs.append((nums[i], i))
+  6|         pairs.sort(reverse=True)
+  7|         positions = []
+  8|         for value, i in pairs[:k]:
+  9|             positions.append(i)
+ 10|         positions.sort()
+ 11|         result = []
+ 12|         for i in positions:
+ 13|             result.append(nums[i])
+ 14|         return result
+
+=== ID: ext-maximum-value-of-an-ordered-triplet-ii
+LeetCode #2874 · Maximum Value of an Ordered Triplet II（有序三元组中的最大值 II）· Medium · 分类：双指针
+题意：在数组里挑三个位置 i < j < k，让 (nums[i] - nums[j]) × nums[k] 最大；如果怎么挑都是负数，就交 0。
+整体思路：三个位置 i < j < k，值是 (nums[i] - nums[j]) × nums[k]。从左往右走一遍，每个数字轮流试三个角色：先当 k，乘上它前面最大的差；再当 j，用前面最大的数减去自己，看能不能刷新最大的差；最后当 i，看自己是不是目前最大的数。先当 k、再当 j、最后当 i，保证用到的都是它前面的数。只要随手记住「最大的数」和「最大的差」，走一遍就够了。
+代码：
+  1| class Solution:
+  2|     def maximumTripletValue(self, nums: List[int]) -> int:
+  3|         best_answer = 0
+  4|         best_diff = 0
+  5|         best_left = 0
+  6|         for x in nums:
+  7|             # x plays k: times the best difference before it
+  8|             best_answer = max(best_answer, best_diff * x)
+  9|             # x plays j: the biggest number before it minus x
+ 10|             best_diff = max(best_diff, best_left - x)
+ 11|             # x plays i: it may be the biggest number so far
+ 12|             best_left = max(best_left, x)
+ 13|         return best_answer
+
+=== ID: ext-minimum-common-value
+LeetCode #2540 · Minimum Common Value（最小公共值）· Easy · 分类：数组与哈希
+题意：两排从小到大排好的数，找出两边都有的数里最小的那个，没有就返回 -1。
+整体思路：两排数都从小到大排好了，像两队按身高排好的小朋友。左手指着第一队的开头，右手指着第二队的开头，比一比：一样高就找到了，而且是最矮的共同身高；谁矮，谁的手指就往后挪一格（那个矮的在另一队里已经不可能遇到一样高的了）。有一队走完了还没遇到，就返回 -1。
+代码：
+  1| class Solution:
+  2|     def getCommon(self, nums1: List[int], nums2: List[int]) -> int:
+  3|         i = 0
+  4|         j = 0
+  5|         while i < len(nums1) and j < len(nums2):
+  6|             if nums1[i] == nums2[j]:
+  7|                 return nums1[i]
+  8|             if nums1[i] < nums2[j]:
+  9|                 i += 1
+ 10|             else:
+ 11|                 j += 1
+ 12|         return -1
+
+=== ID: ext-optimal-partition-of-string
+LeetCode #2405 · Optimal Partition of String（子字符串的最优划分）· Medium · 分类：滑动窗口
+题意：把一个字符串切成几段，每一段里的字母都不能重复。最少要切成几段？
+整体思路：贪心：每一段都尽量拉长。一边读字母，一边把当前这段用过的字母装进袋子（集合，不装重复东西的袋子）。读到的字母袋子里已经有了，说明这段不能再长了：就在它前面切一刀，开新的一段，换个空袋子。每段都拉到最长，段数自然最少。
+代码：
+  1| class Solution:
+  2|     def partitionString(self, s: str) -> int:
+  3|         pieces = 1
+  4|         seen = set()
+  5|         for ch in s:
+  6|             if ch in seen:
+  7|                 # this letter would repeat: start a new piece
+  8|                 pieces += 1
+  9|                 seen = set()
+ 10|             seen.add(ch)
+ 11|         return pieces
+
+=== ID: ext-check-if-word-is-valid-after-substitutions
+LeetCode #1003 · Check If Word Is Valid After Substitutions（检查替换后的词是否有效）· Medium · 分类：栈
+题意：从空字符串开始，每次把 abc 整块插进任意位置：能不能插出给你的字符串 s？
+整体思路：倒着想：最后插进去的那块 abc 一定是连在一起的，把它拿掉，剩下的也必须能一块一块拿干净。就像一摞盘子（栈）：把字母一个一个放上去，一旦最上面三个正好是 a、b、c，就把这三个一起拿走。全部放完后，盘子被拿光了就有效，还剩就无效。比如 aabcbc：放 a、a、b、c，拿走 abc 剩 a；再放 b、c，又凑成 abc 拿走，空了，有效。
+代码：
+  1| class Solution:
+  2|     def isValid(self, s: str) -> bool:
+  3|         stack = []
+  4|         for ch in s:
+  5|             stack.append(ch)
+  6|             if stack[-3:] == ['a', 'b', 'c']:
+  7|                 stack.pop()
+  8|                 stack.pop()
+  9|                 stack.pop()
+ 10|         return len(stack) == 0
+
+=== ID: ext-contains-duplicate-ii
+LeetCode #219 · Contains Duplicate II（存在重复元素 II）· Easy · 分类：数组与哈希
+题意：一串数字和一个距离 k：能不能找到两个相同的数字，它们的位置相差不超过 k？
+整体思路：准备一本记事本 `last_seen`，记下每个数字最近一次出现在哪个位置。从左往右看每个数字：如果它以前出现过，而且和最近那次的位置相差不超过 `k`，就找到了，答「是」。否则把它的位置改成现在的位置——后面的数字离这次更近，只和最近那次比就够了。全部看完都没找到，就答「不是」。例子 [1,2,3,1]、k=3：两个 1 的位置相差 3，答「是」。
+代码：
+  1| class Solution:
+  2|     def containsNearbyDuplicate(self, nums: list[int], k: int) -> bool:
+  3|         last_seen = {}
+  4|         for i, number in enumerate(nums):
+  5|             if number in last_seen and i - last_seen[number] <= k:
+  6|                 return True
+  7|             last_seen[number] = i
+  8|         return False
+
+=== ID: ext-third-maximum-number
+LeetCode #414 · Third Maximum Number（第三大的数）· Easy · 分类：堆
+题意：在一堆数里找出第三大的数（一样的数只算一次）；不一样的数不到三个，就交出最大的那个。
+整体思路：题目说的「第三大」，是在「不一样的数」里排第三。所以先把数倒进一个不装重复东西的袋子（集合），一样的数只留一个；再从大到小排好队。队伍里有 3 个或更多，就交出排第三的那个（第 2 格，从 0 开始数）；不到 3 个，就交出最大的（第 0 格）。
+代码：
+  1| class Solution:
+  2|     def thirdMax(self, nums: List[int]) -> int:
+  3|         # 先去掉重复的数，再从大到小排好
+  4|         different = sorted(set(nums), reverse=True)
+  5|         if len(different) >= 3:
+  6|             return different[2]
+  7|         return different[0]

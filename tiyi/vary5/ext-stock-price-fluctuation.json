@@ -1,0 +1,272 @@
+{
+ "id": "ext-stock-price-fluctuation",
+ "var": {
+  "was": "最高价、最低价要看所有时间点现在的价格",
+  "now": "创建时给一个窗口 `window`，最高价、最低价只看最近 `window` 个时间点",
+  "title": "只看最近几天的股价",
+  "ask": "设计一个股价记录本 `StockPrice`，创建时给一个窗口大小 `window`。`update` 记下（或改正）某个时间点的价格，时间点可能乱序送来；`current` 交出最晚那个时间点的价格；`maximum` 和 `minimum` 只看窗口里的时间点：比最晚时间点小不到 `window` 的那些（时间点大于 最晚时间点 减 `window`），交出它们现在价格里的最高和最低。",
+  "fn": "StockPrice",
+  "tests": [
+   {
+    "ops": [
+     "StockPrice",
+     "update",
+     "update",
+     "update",
+     "maximum",
+     "minimum"
+    ],
+    "args": [
+     [
+      2
+     ],
+     [
+      1,
+      10
+     ],
+     [
+      2,
+      5
+     ],
+     [
+      3,
+      7
+     ],
+     [],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     7,
+     5
+    ]
+   },
+   {
+    "ops": [
+     "StockPrice",
+     "update",
+     "update",
+     "maximum",
+     "update",
+     "maximum",
+     "minimum",
+     "update",
+     "minimum",
+     "update",
+     "maximum",
+     "minimum",
+     "current"
+    ],
+    "args": [
+     [
+      2
+     ],
+     [
+      1,
+      10
+     ],
+     [
+      2,
+      5
+     ],
+     [],
+     [
+      3,
+      7
+     ],
+     [],
+     [],
+     [
+      2,
+      1
+     ],
+     [],
+     [
+      4,
+      3
+     ],
+     [],
+     [],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     10,
+     null,
+     7,
+     5,
+     null,
+     1,
+     null,
+     7,
+     3,
+     3
+    ]
+   },
+   {
+    "ops": [
+     "StockPrice",
+     "update",
+     "update",
+     "maximum",
+     "update",
+     "maximum",
+     "minimum",
+     "update",
+     "maximum"
+    ],
+    "args": [
+     [
+      1
+     ],
+     [
+      5,
+      3
+     ],
+     [
+      2,
+      9
+     ],
+     [],
+     [
+      6,
+      1
+     ],
+     [],
+     [],
+     [
+      6,
+      8
+     ],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     3,
+     null,
+     1,
+     1,
+     null,
+     8
+    ]
+   },
+   {
+    "ops": [
+     "StockPrice",
+     "update",
+     "update",
+     "maximum",
+     "update",
+     "maximum",
+     "minimum"
+    ],
+    "args": [
+     [
+      10
+     ],
+     [
+      1,
+      10
+     ],
+     [
+      2,
+      5
+     ],
+     [],
+     [
+      1,
+      3
+     ],
+     [],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     10,
+     null,
+     5,
+     3
+    ]
+   }
+  ],
+  "hint": "堆里的记录除了「被改掉的」，还有「滑出窗口的」。核对时多加一项：`timestamp > self.latest - self.window`。",
+  "code": "import heapq\n\nclass StockPrice:\n\n    def __init__(self, window: int):\n\n        self.window = window\n        self.price_at = {}\n        self.latest = 0\n\n        self.low_heap = []\n        self.high_heap = []\n\n    def update(self, timestamp: int, price: int) -> None:\n        self.price_at[timestamp] = price\n        if timestamp > self.latest:\n            self.latest = timestamp\n        heapq.heappush(self.low_heap, (price, timestamp))\n        heapq.heappush(self.high_heap, (-price, timestamp))\n\n    def current(self) -> int:\n        return self.price_at[self.latest]\n\n    def maximum(self) -> int:\n        while True:\n            top = self.high_heap[0]\n            price = -top[0]\n            timestamp = top[1]\n            if self.price_at[timestamp] == price and timestamp > self.latest - self.window:\n                return price\n\n            heapq.heappop(self.high_heap)\n\n    def minimum(self) -> int:\n        while True:\n            top = self.low_heap[0]\n            price = top[0]\n            timestamp = top[1]\n            if self.price_at[timestamp] == price and timestamp > self.latest - self.window:\n                return price\n\n            heapq.heappop(self.low_heap)",
+  "bridge": "两个堆、记事本、`latest` 和「堆顶对不上就扔掉」的办法都没变。只多了一个 `window`，和 `maximum`、`minimum` 里核对的那一句：除了价格没被改过，还要时间点在窗口里。",
+  "idea": "还是原题的「懒惰删除」：堆里的旧记录不急着找出来删，等它跑到堆顶再核对再扔。现在核对多一项：时间点要在窗口里。因为 `latest` 只增不减，滑出窗口的记录永远不会回来，扔了没有风险。例子 window=2，三个时间点 1、2、3 的价格是 10、5、7：时间点 1 滑出窗口，最高价是 7，最低价是 5，所以交出 [None, None, None, None, 7, 5]。",
+  "ex": [
+   "和原题一样：把 Python 自带的堆工具拿来用。堆 = 会自动把最小的放最上面的盒子。",
+   "",
+   "和原题一样：`StockPrice` 是装股票记录的盒子，下面几个方法都装在里面。",
+   "",
+   "改了：造盒子时多给一个 `window`（窗口大小）：最高价、最低价只看最近 `window` 个时间点。例子里 `window` 是 2。",
+   "",
+   "新加的：把窗口大小记在盒子里，以后 `maximum`、`minimum` 要用。",
+   "和原题一样：一本空记事本 `{}`（字典）：时间点 → 现在正确的价格。",
+   "和原题一样：记着见过的最晚的时间点，先写 0。",
+   "",
+   "和原题一样：最低价堆，先是空的，价格最低的会在最上面。",
+   "和原题一样：最高价堆，放负的价格，这样价格最高的在最上面。",
+   "",
+   "和原题一样：在时间点 `timestamp` 记下价格 `price`（时间点可能乱序送来，也可能改正）。",
+   "和原题一样：在记事本里写上（或改掉）这个时间点的价格。例子里依次写下 1→10、2→5、3→7。",
+   "和原题一样：如果这个时间点比记住的最晚时间还晚……",
+   "和原题一样：……就更新 `latest`。例子里最后 `latest` 是 3。",
+   "和原题一样：把（价格, 时间点）绑成一对放进最低价堆，堆自己把价格最小的挪到最上面。",
+   "和原题一样：把（负的价格, 时间点）放进最高价堆。价格 10 变成 -10，排在 -7 上面。",
+   "",
+   "和原题一样：问最新价格。",
+   "和原题一样：翻记事本看最晚那个时间点的价格。例子里 `latest` 是 3，交出 7。",
+   "",
+   "和原题一样：问窗口里的最高价格。",
+   "和原题一样：一直做下去，直到遇到 `return` 才停。",
+   "和原题一样：堆最上面的那一对，只看不拿，叫它 `top`。例子里第一次是（-10, 1）。",
+   "和原题一样：`top[0]` 是负的价格，加个负号变回真正的价格。例子里是 10。",
+   "和原题一样：`top[1]` 是这条记录的时间点。例子里是 1。",
+   "改了：原题只核对「价格还是现在的价格吗」。现在还要核对「这个时间点还在窗口里吗」：只有时间点大于 latest 减 window 才算在。例子里 latest=3、window=2，要大于 1，时间点 1 的 10 虽然没被改过，但已经滑出窗口了。`and` 是「并且」。",
+   "和原题一样：两项都对得上，它就是窗口里真正的最高价，交出去。例子里扔掉时间点 1 以后，下一条（-7, 3）对得上，交出 7。",
+   "",
+   "和原题一样：对不上就拿走这条，回到 `while` 看下一条。现在被扔掉的有两种：被改掉的旧记录，和滑出窗口的记录。滑出窗口的永远不会回来，因为 `latest` 只增不减，窗口只会往右滑。",
+   "",
+   "和原题一样：问窗口里的最低价格，做法和 `maximum` 一样。",
+   "和原题一样：一直做下去，直到遇到 `return` 才停。",
+   "和原题一样：最低价堆最上面的那一对，叫它 `top`。例子里是（5, 2）。",
+   "和原题一样：这个堆里放的是正的价格。",
+   "和原题一样：这条记录的时间点。",
+   "改了：和 `maximum` 一样，多核对一项：时间点还在窗口里吗。例子里时间点 2 大于 3-2=1，在窗口里，价格 5 也没被改过。",
+   "和原题一样：对得上就是窗口里的最低价，交出去。例子里交出 5。",
+   "",
+   "和原题一样：拿走这条旧记录或滑出窗口的记录，再回到 `while` 看下一条。"
+  ],
+  "q": "如果最高价和最低价只看最近 window 个时间点，滑出窗口的旧记录怎么处理？",
+  "talk": "堆顶的记录可能已经滑出窗口，不能直接用。关键一招：最晚的时间点 latest 只增不减，窗口的左边界只会往右移，一条记录滑出窗口就永远不会回来，可以放心从堆顶扔掉。取最高价和最低价时，除了核对价格有没有被改掉，再核对时间点还在不在窗口里，不在就扔。每条记录最多进堆一次、出堆一次，均摊 O(log n)，空间 O(n)。",
+  "why": [
+   "窗口大小是 2，依次记下时间点 1、2、3 的价格 10、5、7。最晚的时间点是 3，窗口里的时间点要大于 3-2=1，也就是 2 和 3。\n1. `maximum`：最高价堆最上面是时间点 1 的 10。它没被改过，但时间点 1 不大于 1，滑出窗口了，扔掉。\n2. 下一条是时间点 3 的 7，在窗口里，没被改过，交出 7。\n3. `minimum`：最低价堆最上面是时间点 2 的 5，在窗口里，交出 5。\n所以答案是 [None, None, None, None, 7, 5]。",
+   "窗口大小是 2。\n1. 记下 1→10、2→5，最晚时间点 2，窗口是时间点 1、2，`maximum` 交出 10。\n2. 记下 3→7，窗口变成时间点 2、3，时间点 1 滑出去了：最高价 7，最低价 5。\n3. 把时间点 2 的价格改正成 1，窗口里是 1 和 7，`minimum` 交出 1。\n4. 记下 4→3，窗口变成时间点 3、4：时间点 2 滑出去了，价格 7 和 3，所以 `maximum` 交出 7，`minimum` 交出 3，`current` 交出最晚时间点 4 的价格 3。\n所以答案是 [None, None, None, 10, None, 7, 5, None, 1, None, 7, 3, 3]。"
+  ],
+  "s2": "原题的 `maximum`、`minimum` 看所有时间点的价格，办法是堆加懒惰删除：堆顶对不上记事本就扔。现在只看最近 `window` 个时间点，所以造盒子时多记 `self.window`，核对那一句多加 `timestamp > self.latest - self.window`。这样滑出窗口的记录也像被改掉的旧记录一样，到了堆顶就扔，别的行都没动。",
+  "en": {
+   "title": "Stock Prices In A Recent Window",
+   "ask": "Design a stock price recorder `StockPrice` that is given a window size `window` when created. `update` records (or corrects) the price at one timestamp, and timestamps may arrive out of order; `current` returns the price at the latest timestamp; `maximum` and `minimum` look only at the timestamps inside the window: those bigger than the latest timestamp minus `window`, and return the highest and the lowest of their current prices.",
+   "hint": "Besides records that were corrected, the heaps also hold records that slid out of the window. Check one more thing: `timestamp > self.latest - self.window`.",
+   "was": "The highest and lowest prices look at all timestamps' current prices",
+   "now": "Create it with a window `window`; the highest and lowest prices look only at the most recent `window` timestamps",
+   "q": "If the highest and lowest prices look only at the most recent window timestamps, what do you do with old records that slid out of the window?",
+   "talk": "The record on top of a heap may already have slid out of the window, so it cannot be used directly. The key idea: the latest timestamp only grows, so the left edge of the window only moves right, and a record that slid out never comes back, so it is safe to throw it away when it reaches the top. When asking for the highest or lowest price, besides checking the price was not corrected, also check the timestamp is still in the window. Each record enters and leaves a heap once, so amortized O(log n), space O(n)."
+  },
+  "nick": {
+   "window": "窗口大小",
+   "timestamp": "时间点",
+   "price": "价格",
+   "top": "堆顶"
+  }
+ }
+}

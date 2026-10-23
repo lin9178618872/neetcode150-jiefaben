@@ -1,0 +1,249 @@
+{
+ "id": "find-median-in-a-data-stream",
+ "var": {
+  "was": "数只会加进来，没有删除；随时说出现在所有数的中位数",
+  "now": "多了 `removeNum`：可以删掉一个已经加进来的数，删完之后仍然随时说出中位数",
+  "title": "能删数的中位数",
+  "ask": "做一个随时能说出中位数的盒子 `MedianFinder`，有三个操作：`addNum` 加进一个数；`removeNum` 删掉一个数（保证它现在在盒子里，有好几个一样的数时只删其中一个）；`findMedian` 说出现在所有数的中位数（个数是双数时取中间两个的平均，保证至少有一个数）。每个操作都要很快，删除时不能把堆整个重新整理。",
+  "fn": "MedianFinder",
+  "tests": [
+   {
+    "ops": [
+     "MedianFinder",
+     "addNum",
+     "addNum",
+     "addNum",
+     "removeNum",
+     "findMedian"
+    ],
+    "args": [
+     [],
+     [
+      1
+     ],
+     [
+      3
+     ],
+     [
+      2
+     ],
+     [
+      3
+     ],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     1.5
+    ]
+   },
+   {
+    "ops": [
+     "MedianFinder",
+     "addNum",
+     "addNum",
+     "addNum",
+     "addNum",
+     "findMedian",
+     "removeNum",
+     "findMedian",
+     "removeNum",
+     "findMedian",
+     "addNum",
+     "findMedian"
+    ],
+    "args": [
+     [],
+     [
+      5
+     ],
+     [
+      5
+     ],
+     [
+      1
+     ],
+     [
+      9
+     ],
+     [],
+     [
+      5
+     ],
+     [],
+     [
+      1
+     ],
+     [],
+     [
+      2
+     ],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     5.0,
+     null,
+     5.0,
+     null,
+     7.0,
+     null,
+     5.0
+    ]
+   },
+   {
+    "ops": [
+     "MedianFinder",
+     "addNum",
+     "removeNum",
+     "addNum",
+     "addNum",
+     "removeNum",
+     "findMedian"
+    ],
+    "args": [
+     [],
+     [
+      4
+     ],
+     [
+      4
+     ],
+     [
+      6
+     ],
+     [
+      8
+     ],
+     [
+      6
+     ],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     8.0
+    ]
+   }
+  ],
+  "hint": "堆中间的数拿不出来：删的时候先在 `late` 记一笔「待删」，等它浮到堆顶再真的扔掉。",
+  "code": "import heapq\n\nclass MedianFinder:\n    def __init__(self):\n\n        self.m_small = []\n\n\n        self.m_large = []\n\n        self.gap = 0\n        self.late = defaultdict(int)\n\n    def addNum(self, num: int) -> None:\n\n        heapq.heappush(self.m_small, -num)\n        self.gap += 1\n\n        if self.m_large:\n\n            left_max = -self.m_small[0]\n\n\n            right_min = self.m_large[0]\n\n\n            if left_max > right_min:\n\n                moved = -heapq.heappop(self.m_small)\n\n\n                heapq.heappush(self.m_large, moved)\n                self.gap -= 2\n\n        self.balance()\n\n    def balance(self):\n        self.clean()\n\n        if self.gap > 1:\n            moved = -heapq.heappop(self.m_small)\n            heapq.heappush(self.m_large, moved)\n            self.gap -= 2\n\n        if self.gap < 0:\n            moved = heapq.heappop(self.m_large)\n            heapq.heappush(self.m_small, -moved)\n            self.gap += 2\n        self.clean()\n\n    def clean(self):\n        while self.m_small and self.late[(\"small\", -self.m_small[0])] > 0:\n            self.late[(\"small\", -self.m_small[0])] -= 1\n            heapq.heappop(self.m_small)\n        while self.m_large and self.late[(\"large\", self.m_large[0])] > 0:\n            self.late[(\"large\", self.m_large[0])] -= 1\n            heapq.heappop(self.m_large)\n\n    def removeNum(self, num: int) -> None:\n        if num <= -self.m_small[0]:\n            self.late[(\"small\", num)] += 1\n            self.gap -= 1\n        else:\n            self.late[(\"large\", num)] += 1\n            self.gap += 1\n        self.balance()\n\n    def findMedian(self) -> float:\n\n        if not self.m_small:\n            return 0.0\n\n\n        if self.gap == 1:\n            return float(-self.m_small[0])\n\n\n        return (-self.m_small[0] + self.m_large[0]) / 2",
+  "bridge": "两个堆 `m_small`、`m_large` 和 `addNum` 的主要部分都没变。因为删除时不能马上从堆中间拿走一个数，新增了 `late`（待删的小本子）和 `gap`（左边比右边多几个）；整理平衡的两个 if 挪进 `balance`，加数和删数都要用。",
+  "idea": "还是原题的两个盒子（堆）：左边装较小的一半，右边装较大的一半，中位数就在堆顶。新问题是删除：堆里只方便拿走堆顶，中间的数拿不出来。办法是懒惰删除：先在 `late` 记一笔「这个数要删」，等它浮到堆顶再真的扔掉。例子里加入 1、3、2，删掉 3 后剩 1、2，所以交出 [None, None, None, None, None, 1.5]。",
+  "ex": [
+   "和原题一样：`heapq` 是堆工具，让最小的数浮到最上面。",
+   "",
+   "和原题一样：`MedianFinder` 是装「中位数盒子」的类，加数、删数、说中位数都是它的方法。",
+   "和原题一样：`__init__` 在盒子刚建好时运行，准备好下面这些东西。",
+   "",
+   "和原题一样：左盒子 `m_small`，装较小的一半，存的是负数，所以里面最大的数在最上面。",
+   "",
+   "",
+   "和原题一样：右盒子 `m_large`，装较大的一半，里面最小的数在最上面。",
+   "",
+   "新加的：`gap` 是左边比右边多几个有效的数，平衡时只会是 0 或 1。刚开始两边都空，所以是 0。",
+   "新加的：`late` 是「待删」小本子：记着左边或右边还有几个某某数等着被扔。查不到当 0。",
+   "",
+   "和原题一样：`addNum` 收到新数 `num`。",
+   "",
+   "和原题一样：先把新数（加负号）放进左盒子。例子 1 里先放 1，再放 3。",
+   "新加的：左边多了一个数，`gap` 加 1。",
+   "",
+   "和原题一样：右边已经有数，才需要比较大小。",
+   "",
+   "和原题一样：左边最大的数，加负号变回正数。",
+   "",
+   "",
+   "和原题一样：右边最小的数，就在右盒子最上面。",
+   "",
+   "",
+   "和原题一样：左边最大的比右边最小的还大，说明放错边了……",
+   "",
+   "和原题一样：……把左边最大的拿出来，变回正数。",
+   "",
+   "",
+   "和原题一样：……放到右盒子里。",
+   "新加的：左边少了一个，右边多了一个，两边的差少 2，所以 `gap` 减 2。",
+   "",
+   "改了：原来这里直接写两个 if 整理两边，现在挪进 `balance`，因为删数以后也要整理，两边共用。",
+   "",
+   "新加的：新方法 `balance`：把两边整理平衡。",
+   "新加的：先清理堆顶：待删的数如果正好在堆顶，就真的扔掉。例子 2 里删 5 时，左堆顶的 5 就是这样被扔掉的。",
+   "",
+   "改了：原来比较的是两个堆的长度，但现在堆里可能躺着待删的数，长度不准了，所以改看 `gap`：大于 1 就是左边多太多了。",
+   "和原题一样：拿出左边最大的数，变回正数……",
+   "和原题一样：……放到右边去。",
+   "新加的：左边少 1 个，右边多 1 个，`gap` 减 2。",
+   "",
+   "改了：右边比左边多（`gap` 小于 0），就要从右边搬一个回左边。",
+   "和原题一样：拿出右边最小的数……",
+   "和原题一样：……加负号放进左边。",
+   "新加的：右边少 1 个，左边多 1 个，`gap` 加 2。",
+   "新加的：搬完以后再清理一遍堆顶，因为刚搬走了原来的堆顶，露出来的下一个数也可能是待删的。",
+   "",
+   "新加的：新方法 `clean`：把堆顶上待删的数扔干净。",
+   "新加的：左堆顶（变回正数）在待删本子里还有记录，就继续扔。",
+   "新加的：把本子上的记录减 1，表示这个数已经扔掉一个了。",
+   "新加的：真的从左堆里弹出这个数。",
+   "新加的：右堆也一样：堆顶在待删本子里有记录就继续扔。",
+   "新加的：右边同样把本子上的记录减 1。",
+   "新加的：真的从右堆里弹出这个数。",
+   "",
+   "新加的：新方法 `removeNum`：删掉一个已经加进来的数。",
+   "新加的：这个数不比左边最大的大，说明它在左边。例子 2 删 5 时，5 不比左边最大的 5 大，在左边。",
+   "新加的：不真的删，只在本子上记「左边的这个数待删」。",
+   "新加的：左边有效的数少一个，`gap` 减 1。",
+   "新加的：否则它在右边。",
+   "新加的：在本子上记「右边的这个数待删」。",
+   "新加的：右边有效的数少一个，`gap` 加 1。",
+   "新加的：删完以后整理：清理堆顶，再看两边平不平衡。",
+   "",
+   "和原题一样：`findMedian` 说出中位数。",
+   "",
+   "改了：原来用堆的长度算总个数，现在堆里可能有待删的数。清理过后，左盒子空了就说明一个数都没有。",
+   "和原题一样：一个数都没有，交出 0.0。",
+   "",
+   "",
+   "改了：看 `gap`：等于 1 说明左边多一个，总个数是单数。",
+   "和原题一样：单数个，中位数就是左边最大的，加负号变回正数。例子 2 最后是 5.0。",
+   "",
+   "",
+   "和原题一样：双数个，取左边最大和右边最小的平均。例子 2 里 (5 + 9) / 2 = 7.0。"
+  ],
+  "q": "如果还要支持删除一个已经加进来的数，随时还能说出中位数，怎么做？",
+  "talk": "还是左右两个堆，但堆不能直接删中间的数。我用懒惰删除：删的时候只在字典里记一笔「这个数待删」，用 gap 数着左右两边有效的个数；等它冒到堆顶再真正弹出，每次操作后清理堆顶并保持两边平衡。每个数最多进出堆各一次，加和删均摊 O(log n)，找中位数 O(1)，空间 O(n)。",
+  "why": [
+   "依次加入 1、3、2，再删掉 3，求中位数。左盒子 `m_small` 装较小的一半，右盒子 `m_large` 装较大的一半。\\n1. 加 1：左边 {1}，右边 {}。加 3：先进左边，左边比右边多 2 个，搬走最大的 3 到右边：左 {1}，右 {3}。\\n2. 加 2：先进左边，2 比右边最小的 3 小，不用搬：左 {1, 2}，右 {3}，左边多 1 个。\\n3. 删 3：3 比左边最大的 2 大，说明在右边，记「右边的 3 待删」，右边有效的数少 1。\\n4. 整理：3 在右堆顶，马上扔掉，右边变空；左边多了 2 个，把最大的 2 搬到右边：左 {1}，右 {2}。\\n5. 现在两边一样多，中位数是 (1 + 2) / 2 = 1.5。\\n所以答案是 `[None, None, None, None, None, 1.5]`。",
+   "依次加 5、5、1、9，并且中间删数，每次说出中位数。\\n1. 加完 5、5、1、9，左 {1, 5}，右 {5, 9}，中位数是 (5 + 5) / 2 = 5.0。\\n2. 删 5：5 不比左边最大的 5 大，在左边。记「左边的 5 待删」，左边最大的 5 马上扔掉，左边只剩 {1}，比右边少 1，把右边最小的 5 搬过来：左 {1, 5}，右 {9}，中位数 5.0（数是 1、5、9）。\\n3. 删 1：1 不比左边最大的 5 大，在左边。记「左边的 1 待删」，它在堆底下，不在堆顶，先不扔。两边有效的个数是 1 和 1，中位数是 (5 + 9) / 2 = 7.0。\\n4. 加 2：左边变成 {5, 2}（1 还躺在里面等着被扔），右 {9}，中位数是左边最大的 5.0（数是 2、5、9）。\\n所以答案是 `[None, None, None, None, None, 5.0, None, 5.0, None, 7.0, None, 5.0]`。"
+  ],
+  "s2": "原题只能加数、随时说出中位数：左边一个装较小一半的堆，右边一个装较大一半的堆。现在多了 `removeNum`，但堆里只方便拿走堆顶，中间的数拿不出来。所以用懒惰删除：先在 `late` 记「这个数待删」，等它浮到堆顶再弹出，再用 `gap` 数着左边比右边多几个有效的数。加数和删数之后，都用 `balance` 把两边整理平衡。",
+  "en": {
+   "title": "Median With Deletions",
+   "ask": "Build a box `MedianFinder` that can tell the median at any time, with three operations: `addNum` adds a number; `removeNum` deletes a number (it is guaranteed to be inside; if there are several equal numbers, delete only one); `findMedian` returns the median of all numbers now (the average of the middle two if the count is even; at least one number is guaranteed). Every operation must be fast: you cannot rebuild the heaps each time you delete.",
+   "hint": "You cannot pull a number out of the middle of a heap: when deleting, first write it into `late` as 'to delete', and really throw it away when it floats to the top.",
+   "was": "Numbers are only added, never deleted; report the median of all numbers at any time",
+   "now": "New `removeNum`: delete a number that was added before, and still report the median at any time",
+   "q": "What if you also need to delete a number that was added earlier and still report the median at any time?",
+   "talk": "I keep the two heaps, but a heap cannot delete from the middle. So I use lazy deletion: when deleting, I only note in a dictionary that this number is to be deleted, and gap counts the valid numbers on each side; the number is popped for real when it reaches the top. After each operation I clean the tops and keep the two sides balanced. Each number enters and leaves a heap once, so add and remove are O(log n) amortized, the median is O(1), and the space is O(n)."
+  },
+  "nick": {
+   "num": "这个数",
+   "left_max": "左边最大",
+   "right_min": "右边最小",
+   "moved": "搬的数"
+  }
+ }
+}

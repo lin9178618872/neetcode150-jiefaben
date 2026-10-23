@@ -1,0 +1,1391 @@
+=== ID: zt-maximize-active-section-with-trade-ii
+题目：大厂真题 · Maximize Active Section with Trade II（操作后最大活跃区段数 II）
+解法（★ 是关键行）：
+  1   from bisect import bisect_left, bisect_right
+  2   class Solution:
+  3       def maxActiveSectionsAfterTrade(self, s: str, queries: List[List[int]]) -> List[int]:
+  4           ones = s.count('1')
+  5           starts = []
+  6           sizes = []
+  7           for i, ch in enumerate(s):
+  8               if ch == '0':
+  9                   if i > 0 and s[i - 1] == '0':
+ 10                       sizes[-1] += 1
+ 11                   else:
+ 12                       starts.append(i)
+ 13                       sizes.append(1)
+ 14           ends = [starts[k] + sizes[k] - 1 for k in range(len(starts))]
+ 15 ★         pair = [sizes[k] + sizes[k + 1] for k in range(len(sizes) - 1)]
+ 16           table = [pair]
+ 17           step = 1
+ 18           while step * 2 <= len(pair):
+ 19               prev = table[-1]
+ 20               table.append([max(prev[k], prev[k + step]) for k in range(len(prev) - step)])
+ 21               step *= 2
+ 22           answer = []
+ 23           for left, right in queries:
+ 24 ★             first = bisect_left(ends, left)
+ 25               last = bisect_right(starts, right) - 1
+ 26               best = 0
+ 27               if last > first:
+ 28                   head = ends[first] - max(starts[first], left) + 1
+ 29                   tail = min(ends[last], right) - starts[last] + 1
+ 30                   best = head + tail if last == first + 1 else max(head + sizes[first + 1], sizes[last - 1] + tail)
+ 31                   if last - first >= 3:
+ 32                       level = (last - first - 2).bit_length() - 1
+ 33 ★                     best = max(best, table[level][first + 1], table[level][last - 1 - (1 << level)])
+ 34               answer.append(ones + best)
+ 35           return answer
+这题关键行的口诀：多出来的 1 等于相邻两块 0 的长度和，二分找段内的 0 块，倍增表查最大
+
+★ 关键行 1：pair = [sizes[k] + sizes[k + 1] for k in range(len(sizes) - 1)]
+  这一行在做什么：`pair` 是每两块相邻的 0 加起来有多长：把它们中间那块 1 变成 0、再整块变成 1，多出来的 1 正好是这么多。
+  为什么它最关键：相邻两块 0 的长度加起来，就是一次操作能多出的 1
+
+★ 关键行 2：first = bisect_left(ends, left)
+  这一行在做什么：`bisect_left(ends, left)` 找第一块结尾不在 `left` 左边的 0，它就是这段里的第一块 0，编号记成 `first`。
+  为什么它最关键：二分找出这段里第一块和最后一块 0
+  它属于的招式：二分找边界 / 插入位置——循环结束时 left 停在第一个 ≥ target 的位置，或边找边记候选
+
+★ 关键行 3：best = max(best, table[level][first + 1], table[level][last - 1 - (1 << level)])
+  这一行在做什么：……用这一层的两格：一格从左头开始，一格在右头结束，两格合起来正好盖住整段，取最大的。`1 << level` 是 2 乘 `level` 次。
+  为什么它最关键：中间完整的相邻对，用提前做好的倍增表一下查出最大的
+
+=== ID: zt-kth-smallest-product-of-two-sorted-arrays
+题目：大厂真题 · Kth Smallest Product of Two Sorted Arrays（两个有序数组的第 K 小乘积）
+解法（★ 是关键行）：
+  1   import bisect
+  3   class Solution:
+  4       def kthSmallestProduct(self, nums1: List[int], nums2: List[int], k: int) -> int:
+  5           def count_at_most(limit):
+  6               total = 0
+  7               for first in nums1:
+  8                   if first > 0:
+  9 ★                     total += bisect.bisect_right(nums2, limit // first)
+ 10                   elif first < 0:
+ 11                       smallest_ok = -(limit // -first)
+ 12 ★                     total += len(nums2) - bisect.bisect_left(nums2, smallest_ok)
+ 13                   elif limit >= 0:
+ 14                       total += len(nums2)
+ 15               return total
+ 17           low = -10 ** 10
+ 18           high = 10 ** 10
+ 19           while low < high:
+ 20               middle = (low + high) // 2
+ 21 ★             if count_at_most(middle) >= k:
+ 22                   high = middle
+ 23               else:
+ 24                   low = middle + 1
+ 25           return low
+这题关键行的口诀：猜一个数，数数有多少乘积不超过它，用二分把猜的范围一次砍一半
+
+★ 关键行 1：total += bisect.bisect_right(nums2, limit // first)
+  这一行在做什么：`first` × 第二个数 ≤ `limit`，就是第二个数 ≤ `limit // first`（`//` 是向下取整的除法）。`bisect_right` 找出 `nums2` 里有几个数不超过它。
+  为什么它最关键：第一个数是正数，第二串里不超过 limit 除以它的数都能配，用二分快速数出来
+  它属于的招式：二分找边界 / 插入位置——循环结束时 left 停在第一个 ≥ target 的位置，或边找边记候选
+
+★ 关键行 2：total += len(nums2) - bisect.bisect_left(nums2, smallest_ok)
+  这一行在做什么：`bisect_left` 找到第一个 ≥ `smallest_ok` 的位置，从那里到最后的数都可以，个数是总长度减去这个位置。
+  为什么它最关键：第一个数是负数，第二串里越大的数乘出来越小，要数右边那一段
+  它属于的招式：二分找边界 / 插入位置——循环结束时 left 停在第一个 ≥ target 的位置，或边找边记候选
+
+★ 关键行 3：if count_at_most(middle) >= k:
+  这一行在做什么：如果不超过 `middle` 的乘积已经有 `k` 个或更多，说明答案不会比 `middle` 大。
+  为什么它最关键：不超过 middle 的乘积够 k 个，答案就不比 middle 大，砍掉右半边
+  它属于的招式：比中点，砍掉一半——中点偏小就 left = mid + 1，偏大就 right = mid - 1
+
+=== ID: zt-maximum-value-at-a-given-index-in-a-bounded-array
+题目：大厂真题 · Maximum Value at a Given Index in a Bounded Array（有界数组中指定下标处的最大值）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def maxValue(self, n: int, index: int, maxSum: int) -> int:
+  3           def side_sum(peak, count):
+  4               near = peak - 1
+  5               if near >= count:
+  6                   return (near + near - count + 1) * count // 2
+  7               return near * (near + 1) // 2 + (count - near)
+  9           low, high = 1, maxSum
+ 10           while low < high:
+ 11 ★             middle = (low + high + 1) // 2
+ 12               left_part = side_sum(middle, index)
+ 13               right_part = side_sum(middle, n - index - 1)
+ 14 ★             if middle + left_part + right_part <= maxSum:
+ 15 ★                 low = middle
+ 16               else:
+ 17                   high = middle - 1
+ 18           return low
+这题关键行的口诀：二分猜山顶高度，用等差求和算整座山的总和够不够
+
+★ 关键行 1：middle = (low + high + 1) // 2
+  这一行在做什么：猜中间的高度。多加 1 再除，是让中间偏右，防止卡住不动。
+  为什么它最关键：中点往上取整，不然 low = middle 会原地打转
+  它属于的招式：二分循环条件：<= 还是 <——闭区间写 left <= right；right = mid 的写法用 left < right
+
+★ 关键行 2：if middle + left_part + right_part <= maxSum:
+  这一行在做什么：山顶加两边不超过 `maxSum`（`<=` 是「小于或等于」）：这个高度可以。
+  为什么它最关键：山顶加两边的总和没超过 maxSum，这个高度就能做到
+
+★ 关键行 3：low = middle
+  这一行在做什么：可以就把下限提到这里，再试更高的。
+  为什么它最关键：能做到就往高处猜，把 low 提上来
+  它属于的招式：比中点，砍掉一半——中点偏小就 left = mid + 1，偏大就 right = mid - 1
+
+=== ID: zt-longest-duplicate-substring
+题目：大厂真题 · Longest Duplicate Substring（最长重复子串）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def longestDupSubstring(self, s: str) -> str:
+  3           mod = (1 << 61) - 1
+  4           base = 131
+  5           n = len(s)
+  6           prefix = [0] * (n + 1)
+  7           power = [1] * (n + 1)
+  8           for i, ch in enumerate(s):
+  9               prefix[i + 1] = (prefix[i] * base + ord(ch)) % mod
+ 10               power[i + 1] = power[i] * base % mod
+ 12           def find_repeat(length):
+ 13               seen = {}
+ 14               for start in range(n - length + 1):
+ 15 ★                 code = (prefix[start + length] - prefix[start] * power[length]) % mod
+ 16 ★                 if code in seen and s[seen[code]:seen[code] + length] == s[start:start + length]:
+ 17                       return start
+ 18                   seen.setdefault(code, start)
+ 19               return -1
+ 21           low, high = 1, n - 1
+ 22           best_start, best_length = 0, 0
+ 23           while low <= high:
+ 24               middle = (low + high) // 2
+ 25               start = find_repeat(middle)
+ 26               if start != -1:
+ 27                   best_start, best_length = start, middle
+ 28 ★                 low = middle + 1
+ 29               else:
+ 30                   high = middle - 1
+ 31           return s[best_start:best_start + best_length]
+这题关键行的口诀：二分猜长度，用指纹数字快速找有没有重复的片段
+
+★ 关键行 1：code = (prefix[start + length] - prefix[start] * power[length]) % mod
+  这一行在做什么：用前缀指纹相减算出这段片段的指纹：大段减去前面那一截（前面那截要先乘上 `power[length]` 对齐）。
+  为什么它最关键：用前缀算出这一段的指纹数字，一步就能算好
+
+★ 关键行 2：if code in seen and s[seen[code]:seen[code] + length] == s[start:start + length]:
+  这一行在做什么：如果这个指纹见过，而且真的把两段字母切出来比一比也一样（防止指纹碰巧相同），就是重复了。
+  为什么它最关键：指纹见过而且字母真的一样，就找到重复片段了
+  它属于的招式：用集合一下子查见没见过——用 set / dict 判断一个值之前有没有出现过
+
+★ 关键行 3：low = middle + 1
+  这一行在做什么：这个长度行，那就去试更长的：下限移到 `middle + 1`。
+  为什么它最关键：这个长度能重复，就去猜更长的
+  它属于的招式：比中点，砍掉一半——中点偏小就 left = mid + 1，偏大就 right = mid - 1
+
+=== ID: zt-maximize-the-distance-between-points-on-a-square
+题目：大厂真题 · Maximize the Distance Between Points on a Square（正方形上的点之间的最大距离）
+解法（★ 是关键行）：
+  1   import bisect
+  3   class Solution:
+  4       def maxDistance(self, side: int, points: List[List[int]], k: int) -> int:
+  5           positions = []
+  6           for x, y in points:
+  7               if x == 0:
+  8                   positions.append(y)
+  9               elif y == side:
+ 10                   positions.append(side + x)
+ 11               elif x == side:
+ 12                   positions.append(3 * side - y)
+ 13               else:
+ 14                   positions.append(4 * side - x)
+ 15           positions.sort()
+ 16           perimeter = 4 * side
+ 17           count = len(positions)
+ 19           def can_pick(gap):
+ 20 ★             jump = [bisect.bisect_left(positions, p + gap) for p in positions]
+ 21               for start in range(count):
+ 22                   current = start
+ 23                   for _ in range(k - 1):
+ 24                       current = jump[current]
+ 25                       if current == count:
+ 26                           return False
+ 27 ★                 if positions[current] - positions[start] <= perimeter - gap:
+ 28                       return True
+ 29               return False
+ 31           low, high = 1, side
+ 32           while low < high:
+ 33               middle = (low + high + 1) // 2
+ 34 ★             if can_pick(middle):
+ 35                   low = middle
+ 36               else:
+ 37                   high = middle - 1
+ 38           return low
+这题关键行的口诀：把正方形拉直成一根绳子，二分猜最近距离，每次跳到第一个够远的点试试
+
+★ 关键行 1：jump = [bisect.bisect_left(positions, p + gap) for p in positions]
+  这一行在做什么：先给每个点算好「下一跳」：`bisect_left` 找到第一个离它至少 `gap` 远的点的位置，存进 `jump`。`[… for p in …]` 是一口气做出列表的写法。
+  为什么它最关键：从每个点出发，算出第一个离它至少 gap 远的点是谁
+  它属于的招式：二分找边界 / 插入位置——循环结束时 left 停在第一个 ≥ target 的位置，或边找边记候选
+
+★ 关键行 2：if positions[current] - positions[start] <= perimeter - gap:
+  这一行在做什么：挑够了，还要看绕回来的那一段：一圈总长减去首尾之间的路，也得至少 `gap`。这一行就是在问它够不够。
+  为什么它最关键：跳够 k 个点后，首尾绕回来那一段也要不少于 gap 才行
+
+★ 关键行 3：if can_pick(middle):
+  这一行在做什么：如果隔 `middle` 也能挑出来……
+  为什么它最关键：这个距离做得到就往大了猜，做不到就往小了猜
+  它属于的招式：比中点，砍掉一半——中点偏小就 left = mid + 1，偏大就 right = mid - 1
+
+=== ID: zt-preimage-size-of-factorial-zeroes-function
+题目：大厂真题 · Preimage Size of Factorial Zeroes Function（阶乘函数后 K 个零）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def preimageSizeFZF(self, k: int) -> int:
+  3           def zeros(x):
+  4               count = 0
+  5               while x > 0:
+  6                   x //= 5
+  7 ★                 count += x
+  8               return count
+ 10           low, high = 0, 5 * k
+ 11           while low < high:
+ 12               mid = (low + high) // 2
+ 13 ★             if zeros(mid) < k:
+ 14                   low = mid + 1
+ 15               else:
+ 16                   high = mid
+ 17 ★         if zeros(low) == k:
+ 18               return 5
+ 19           return 0
+这题关键行的口诀：末尾 0 的个数只增不减，二分找第一个 0 的个数够 k 的数
+
+★ 关键行 1：count += x
+  这一行在做什么：把这一轮数到的个数加进 `count`。比如 x=25：先加 5，再加 1，一共 6 个 0。
+  为什么它最关键：一共有几个因子 5，就有几个末尾的 0
+
+★ 关键行 2：if zeros(mid) < k:
+  这一行在做什么：如果 `mid` 的阶乘末尾还不到 `k` 个 0……
+  为什么它最关键：0 还不够 k 个，答案在右边，砍掉左半
+  它属于的招式：比中点，砍掉一半——中点偏小就 left = mid + 1，偏大就 right = mid - 1
+
+★ 关键行 3：if zeros(low) == k:
+  这一行在做什么：现在 `low` 是让末尾至少有 `k` 个 0 的最小 x。如果它正好有 `k` 个……
+  为什么它最关键：正好等于 k 就有 5 个数，被跳过就是 0 个
+
+=== ID: zt-element-appearing-more-than-25-in-sorted-array
+题目：大厂真题 · Element Appearing More Than 25% In Sorted Array（有序数组中出现次数超过25%的元素）
+解法（★ 是关键行）：
+  1   import bisect
+  3   class Solution:
+  4       def findSpecialInteger(self, arr: list[int]) -> int:
+  5           n = len(arr)
+  6 ★         for spot in (n // 4, n // 2, 3 * n // 4):
+  7               candidate = arr[spot]
+  8 ★             first = bisect.bisect_left(arr, candidate)
+  9               after_last = bisect.bisect_right(arr, candidate)
+ 10 ★             if (after_last - first) * 4 > n:
+ 11                   return candidate
+ 12           return -1
+这题关键行的口诀：要找的数一定盖住四分之一、一半、四分之三这三格之一，用二分数它有几个
+
+★ 关键行 1：for spot in (n // 4, n // 2, 3 * n // 4):
+  这一行在做什么：排好序后，要找的数挨在一起占了超过 n/4 格，一定会盖住第 n/4、n/2、3n/4 格中的一格（`//` 是除完只要整数）。所以只看这三格。
+  为什么它最关键：只看这三格：超过四分之一长的那一段一定盖住其中一格
+
+★ 关键行 2：first = bisect.bisect_left(arr, candidate)
+  这一行在做什么：`bisect_left` 用二分法找出它第一次出现在第几格。
+  为什么它最关键：二分找到这个数第一次出现的位置
+  它属于的招式：二分找边界 / 插入位置——循环结束时 left 停在第一个 ≥ target 的位置，或边找边记候选
+
+★ 关键行 3：if (after_last - first) * 4 > n:
+  这一行在做什么：两个位置相减就是它出现了几次。乘 4 比 `n` 大，就是超过了四分之一……
+  为什么它最关键：最后位置减第一位置就是出现次数，超过四分之一就是它
+
+=== ID: zt-most-beautiful-item-for-each-query
+题目：大厂真题 · Most Beautiful Item for Each Query（每一个查询的最大美丽值）
+解法（★ 是关键行）：
+  1   import bisect
+  3   class Solution:
+  4       def maximumBeauty(self, items: List[List[int]], queries: List[int]) -> List[int]:
+  5           items.sort()
+  6           prices = []
+  7           best_so_far = []
+  8           best = 0
+  9           for price, beauty in items:
+ 10 ★             best = max(best, beauty)
+ 11               prices.append(price)
+ 12               best_so_far.append(best)
+ 13           answer = []
+ 14           for limit in queries:
+ 15 ★             count = bisect.bisect_right(prices, limit)
+ 16               if count == 0:
+ 17                   answer.append(0)
+ 18               else:
+ 19 ★                 answer.append(best_so_far[count - 1])
+ 20           return answer
+这题关键行的口诀：按价格排好，记下到每件为止最好看的，二分找买得起几件
+
+★ 关键行 1：best = max(best, beauty)
+  这一行在做什么：用 `max` 更新目前最好看的程度。
+  为什么它最关键：记到这件为止最好看是多少，越往右只会变大
+
+★ 关键行 2：count = bisect.bisect_right(prices, limit)
+  这一行在做什么：`bisect_right` 用二分查找数出价格小于或等于 `limit` 的东西有几件，因为价格排好了所以很快。例子 1 钱是 2 时得 2。
+  为什么它最关键：二分找出价格不超过钱数的东西有几件
+  它属于的招式：二分找边界 / 插入位置——循环结束时 left 停在第一个 ≥ target 的位置，或边找边记候选
+
+★ 关键行 3：answer.append(best_so_far[count - 1])
+  这一行在做什么：答案是第 `count` 件（位置 `count - 1`）那里记下的最好看程度。例子钱是 2 时是 4。
+  为什么它最关键：买得起的那一段里最好看的，就是最后一件的「到此为止最好看」
+
+=== ID: zt-minimum-limit-of-balls-in-a-bag
+题目：大厂真题 · Minimum Limit of Balls in a Bag（袋子里最少数目的球）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def minimumSize(self, nums: List[int], maxOperations: int) -> int:
+  3           low, high = 1, max(nums)
+  4           while low < high:
+  5               limit = (low + high) // 2
+  6               needed = 0
+  7               for balls in nums:
+  8 ★                 needed += (balls - 1) // limit
+  9               if needed <= maxOperations:
+ 10 ★                 high = limit
+ 11               else:
+ 12 ★                 low = limit + 1
+ 13           return low
+这题关键行的口诀：猜每袋最多几个球，算要拆几次，够用就往小猜，不够就往大猜
+
+★ 关键行 1：needed += (balls - 1) // limit
+  这一行在做什么：拆成每袋不超过 `limit` 个，要拆 `(balls - 1) // limit` 次。比如 9 个球、上限 3：(9-1)//3=2 次。
+  为什么它最关键：一袋球按上限拆，要拆 (balls - 1) // limit 次
+
+★ 关键行 2：high = limit
+  这一行在做什么：……这个上限能做到，答案可能还能更小，把 `high` 挪到这里。
+  为什么它最关键：拆的次数够用，答案可能更小，往左边砍一半
+  它属于的招式：比中点，砍掉一半——中点偏小就 left = mid + 1，偏大就 right = mid - 1
+
+★ 关键行 3：low = limit + 1
+  这一行在做什么：……上限太小了，答案一定更大，`low` 挪到 `limit + 1`。
+  为什么它最关键：不够用，上限太小了，往右边找
+  它属于的招式：比中点，砍掉一半——中点偏小就 left = mid + 1，偏大就 right = mid - 1
+
+=== ID: zt-fruits-into-baskets-iii
+题目：大厂真题 · Fruits Into Baskets III（水果成篮 III）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def numOfUnplacedFruits(self, fruits: List[int], baskets: List[int]) -> int:
+  3           n = len(baskets)
+  4           size = 1
+  5           while size < n:
+  6               size *= 2
+  7           tree = [0] * (2 * size)
+  8           for i, capacity in enumerate(baskets):
+  9               tree[size + i] = capacity
+ 10           for node in range(size - 1, 0, -1):
+ 11               tree[node] = max(tree[2 * node], tree[2 * node + 1])
+ 12           unplaced = 0
+ 13           for amount in fruits:
+ 14 ★             if tree[1] < amount:
+ 15                   unplaced += 1
+ 16                   continue
+ 17               node = 1
+ 18               while node < size:
+ 19 ★                 if tree[2 * node] >= amount:
+ 20                       node = 2 * node
+ 21                   else:
+ 22                       node = 2 * node + 1
+ 23               tree[node] = 0
+ 24               node //= 2
+ 25               while node >= 1:
+ 26 ★                 tree[node] = max(tree[2 * node], tree[2 * node + 1])
+ 27                   node //= 2
+ 28           return unplaced
+这题关键行的口诀：用比大小的树记各段最大容量，从顶往下优先往左走，找到最左边装得下的篮子
+
+★ 关键行 1：if tree[1] < amount:
+  这一行在做什么：树顶是所有空篮子里最大的容量，连它都比 `amount` 小，就肯定放不进。
+  为什么它最关键：顶上是最大的空篮子，连它都装不下，这种水果就放不进
+
+★ 关键行 2：if tree[2 * node] >= amount:
+  这一行在做什么：左孩子那一半里有装得下的篮子吗？有就优先走左边，因为要最左边的篮子。
+  为什么它最关键：左半边有装得下的就往左走，这样找到的一定是最左边的
+
+★ 关键行 3：tree[node] = max(tree[2 * node], tree[2 * node + 1])
+  这一行在做什么：重新算这个格子：两个孩子里大的那个，因为下面有个篮子变成 0 了。
+  为什么它最关键：篮子用掉后容量改成 0，一路往上重新算较大值
+
+=== ID: zt-find-right-interval
+题目：大厂真题 · Find Right Interval（寻找右区间）
+解法（★ 是关键行）：
+  1   from bisect import bisect_left
+  4   class Solution:
+  5       def findRightInterval(self, intervals: List[List[int]]) -> List[int]:
+  6 ★         starts = sorted((start, index) for index, (start, end) in enumerate(intervals))
+  7           start_values = [start for start, index in starts]
+  8           answer = []
+  9           for start, end in intervals:
+ 10 ★             spot = bisect_left(start_values, end)
+ 11 ★             if spot == len(starts):
+ 12                   answer.append(-1)
+ 13               else:
+ 14                   answer.append(starts[spot][1])
+ 15           return answer
+这题关键行的口诀：起点排好序，对每个终点用二分找第一个不小于它的起点
+
+★ 关键行 1：starts = sorted((start, index) for index, (start, end) in enumerate(intervals))
+  这一行在做什么：`enumerate` 给每个区间配上下标 `index`，做出（起点, 下标）一对一对，`sorted` 按起点从小到大排好。例子 2 排成 [(1,2),(2,1),(3,0)]。
+  为什么它最关键：把起点连同原来的下标一起从小到大排好
+  它属于的招式：按规则排序定好先后——sort(key=...) 决定先处理谁，贪心才成立
+
+★ 关键行 2：spot = bisect_left(start_values, end)
+  这一行在做什么：`bisect_left` 找到第一个「起点 >= `end`」的位置 `spot`，它就是够格的起点里最小的。例子 2 的 [2,3]：在 [1,2,3] 里找 3，位置是 2。
+  为什么它最关键：二分找到第一个不小于终点的起点，就是右区间
+  它属于的招式：二分找边界 / 插入位置——循环结束时 left 停在第一个 ≥ target 的位置，或边找边记候选
+
+★ 关键行 3：if spot == len(starts):
+  这一行在做什么：如果 `spot` 等于起点的个数，说明所有起点都比 `end` 小……
+  为什么它最关键：找到最后都没有，说明没有右区间，交 -1
+
+=== ID: zt-remove-duplicates-from-sorted-list
+题目：大厂真题 · Remove Duplicates from Sorted List（删除排序链表中的重复元素）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def deleteDuplicates(self, head: ListNode | None) -> ListNode | None:
+  3           current = head
+  4           while current is not None and current.next is not None:
+  5 ★             if current.next.val == current.val:
+  6 ★                 current.next = current.next.next
+  7               else:
+  8 ★                 current = current.next
+  9           return head
+这题关键行的口诀：排好序后一样的数字挨在一起，后一节和这一节一样，就让挂钩跳过它
+
+★ 关键行 1：current.next = current.next.next
+  这一行在做什么：……就把挂钩直接挂到再后面一节，跳过那节重复的，它就被拿掉了。这时先不往前走，因为新挂上的也可能一样。例子 1 的 1→1→2 变成 1→2。
+  为什么它最关键：让这节的挂钩跳过重复的那节，直接挂到再后面一节，重复的就拿掉了
+  它属于的招式：删除节点：让前驱跳过它——prev.next = prev.next.next，改一根指针就删掉了
+
+★ 关键行 2：if current.next.val == current.val:
+  这一行在做什么：数字排好了序，一样的一定挨在一起。如果后面那节的数字 `val` 和这节一样……
+  为什么它最关键：排好序了，一样的数字一定挨着，所以只要和后面那节比
+
+★ 关键行 3：current = current.next
+  这一行在做什么：……就往前走一节，去检查下一对挨着的车厢。
+  为什么它最关键：不一样才往前走；刚删完先别走，新的后一节可能还是重复的
+
+=== ID: zt-all-oone-data-structure
+题目：大厂真题 · All O`one Data Structure（全 O(1) 的数据结构）
+解法（★ 是关键行）：
+  1   class Bucket:
+  2       def __init__(self, count):
+  3           self.count = count
+  4           self.keys = set()
+  5           self.prev = None
+  6           self.next = None
+  9   class AllOne:
+ 11       def __init__(self):
+ 12           self.head = Bucket(0)
+ 13           self.tail = Bucket(0)
+ 14           self.head.next = self.tail
+ 15           self.tail.prev = self.head
+ 16           self.bucket_of = {}
+ 18       def add_after(self, node, count):
+ 19           bucket = Bucket(count)
+ 20           bucket.prev = node
+ 21           bucket.next = node.next
+ 22           node.next.prev = bucket
+ 23           node.next = bucket
+ 24           return bucket
+ 26       def take_out(self, bucket, key):
+ 27           bucket.keys.remove(key)
+ 28           if not bucket.keys:
+ 29 ★             bucket.prev.next = bucket.next
+ 30               bucket.next.prev = bucket.prev
+ 32       def inc(self, key: str) -> None:
+ 33           old = self.bucket_of.get(key, self.head)
+ 34           new = old.next
+ 35           if new.count != old.count + 1:
+ 36 ★             new = self.add_after(old, old.count + 1)
+ 37           new.keys.add(key)
+ 38           self.bucket_of[key] = new
+ 39           if old is not self.head:
+ 40               self.take_out(old, key)
+ 42       def dec(self, key: str) -> None:
+ 43           old = self.bucket_of.pop(key)
+ 44           if old.count > 1:
+ 45               new = old.prev
+ 46               if new.count != old.count - 1:
+ 47                   new = self.add_after(old.prev, old.count - 1)
+ 48               new.keys.add(key)
+ 49               self.bucket_of[key] = new
+ 50           self.take_out(old, key)
+ 52       def getMaxKey(self) -> str:
+ 53 ★         for key in self.tail.prev.keys:
+ 54               return key
+ 55           return ""
+ 57       def getMinKey(self) -> str:
+ 58           for key in self.head.next.keys:
+ 59               return key
+ 60           return ""
+这题关键行的口诀：次数一样的名字住同一个桶，桶按次数手拉手排队，字典记住名字住哪；加减 1 只搬去隔壁的桶
+
+★ 关键行 1：new = self.add_after(old, old.count + 1)
+  这一行在做什么：……就请小帮手在 `old` 右边插一个次数正好多 1 的新桶。
+  为什么它最关键：右边紧挨着的桶次数不是正好多 1，就在 old 后面新插一个这样的桶，好让名字搬进去
+
+★ 关键行 2：bucket.prev.next = bucket.next
+  这一行在做什么：……左边邻居的右手直接去拉右边邻居……
+  为什么它最关键：桶里没名字了，就让它前后两个邻居直接手拉手，它就离开了队伍
+  它属于的招式：删除节点：让前驱跳过它——prev.next = prev.next.next，改一根指针就删掉了
+
+★ 关键行 3：for key in self.tail.prev.keys:
+  这一行在做什么：右门卫左边那个桶，就是次数最多的桶，从它的口袋里拿名字。
+  为什么它最关键：队伍最右边的真桶次数最多，随便拿出一个名字；一个名字都没有就交出空字符串
+
+=== ID: zt-middle-of-the-linked-list
+题目：大厂真题 · Middle of the Linked List（链表的中间结点）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def middleNode(self, head: ListNode | None) -> ListNode | None:
+  3           slow = head
+  4           fast = head
+  5 ★         while fast and fast.next:
+  6               slow = slow.next
+  7 ★             fast = fast.next.next
+  8           return slow
+这题关键行的口诀：快的一次走两节、慢的一次走一节，快的走到车尾时，慢的正好站在正中间
+
+★ 关键行 1：fast = fast.next.next
+  这一行在做什么：快小人走两节：`fast.next.next` 是后面的后面那节。例子 [1,2,3,4,5]：快小人 1→3→5，慢小人 1→2→3。
+  为什么它最关键：快的一次走两节，比慢的快一倍，快的到车尾时慢的正好走了一半
+  它属于的招式：快指针两步，慢指针一步——快慢指针同时出发，靠速度差找环或找中点
+
+★ 关键行 2：while fast and fast.next:
+  这一行在做什么：`while` 是「只要……就一直做」：只要 `fast` 站在车厢上，并且（`and`）它后面还有一节 `fast.next`，就能再走一轮。
+  为什么它最关键：快的走到最后一节或走出车尾就停；双数节时慢的正好停在中间靠后的那节
+  它属于的招式：快指针两步，慢指针一步——快慢指针同时出发，靠速度差找环或找中点
+
+=== ID: zt-partition-list
+题目：大厂真题 · Partition List（分隔链表）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def partition(self, head: ListNode | None, x: int) -> ListNode | None:
+  3           small_head = ListNode()
+  4           big_head = ListNode()
+  5           small_tail = small_head
+  6           big_tail = big_head
+  7           node = head
+  8           while node:
+  9               if node.val < x:
+ 10 ★                 small_tail.next = node
+ 11                   small_tail = node
+ 12               else:
+ 13                   big_tail.next = node
+ 14                   big_tail = node
+ 15               node = node.next
+ 16 ★         big_tail.next = None
+ 17 ★         small_tail.next = big_head.next
+ 18           return small_head.next
+这题关键行的口诀：两节假车头排两支队：比 x 小的挂小队、其余挂大队，最后剪断大队的尾巴，把大队接到小队后面
+
+★ 关键行 1：small_tail.next = node
+  这一行在做什么：……就把它挂到小队最后一节的后面（改挂钩 `.next`）。
+  为什么它最关键：比 x 小就挂到小队的最后面；有假车头在，队伍空着也能直接挂
+
+★ 关键行 2：big_tail.next = None
+  这一行在做什么：大队最后一节的挂钩可能还连着原来后面的车厢，要剪断（设成 `None`），不然火车会绕成圈。例子 1 里 5 原来还挂着最后那个 2。
+  为什么它最关键：剪断大队最后一节的挂钩，不然它可能还连着原来后面的车厢，绕成一个圈
+
+★ 关键行 3：small_tail.next = big_head.next
+  这一行在做什么：把大队接到小队后面：跳过大队的假车头，从它后面的真车厢接起。
+  为什么它最关键：把大队真正的第一节接到小队最后面，两支队就连成一条
+  它属于的招式：前驱改接新的头——一段反转或交换完，把前一段的尾巴接到这段的新头上
+
+=== ID: zt-flatten-a-multilevel-doubly-linked-list
+题目：大厂真题 · Flatten a Multilevel Doubly Linked List（扁平化多级双向链表）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def flatten(self, head: 'Optional[Node]') -> 'Optional[Node]':
+  3           node = head
+  4           while node is not None:
+  5               if node.child is not None:
+  6                   child_tail = node.child
+  7 ★                 while child_tail.next is not None:
+  8                       child_tail = child_tail.next
+  9 ★                 child_tail.next = node.next
+ 10                   if node.next is not None:
+ 11                       node.next.prev = child_tail
+ 12 ★                 node.next = node.child
+ 13                   node.child.prev = node
+ 14                   node.child = None
+ 15               node = node.next
+ 16           return head
+这题关键行的口诀：一节节往后走，遇到挂着子链表的，就把整条子链表插到它后面：尾巴接后半段，头接这一节，往回的钩子也接好
+
+★ 关键行 1：child_tail.next = node.next
+  这一行在做什么：让小火车的最后一节挂上这节车厢原来的下一节。例子 1：10 的后面挂上 4。
+  为什么它最关键：先让子链表的尾巴接上这一节原来的下一节，后半段才不会弄丢
+  它属于的招式：改指针要先连后面——先让新节点接上后继，再改前驱，链表才不会断
+
+★ 关键行 2：node.next = node.child
+  这一行在做什么：这节车厢的后面改成挂小火车的第一节。例子 1：3 的后面变成 7。
+  为什么它最关键：再把这一节的下一节换成子链表的头，整条子链表就插到它后面了
+  它属于的招式：前驱改接新的头——一段反转或交换完，把前一段的尾巴接到这段的新头上
+
+★ 关键行 3：while child_tail.next is not None:
+  这一行在做什么：只要它后面还有车厢……
+  为什么它最关键：顺着子链表一直走到最后一节，找到尾巴，才能把后半段接上
+  它属于的招式：while 一口气走完一段——条件满足就一直往前走，停下的位置就是分界点
+
+=== ID: zt-odd-even-linked-list
+题目：大厂真题 · Odd Even Linked List（奇偶链表）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def oddEvenList(self, head: ListNode | None) -> ListNode | None:
+  3           if head is None:
+  4               return None
+  5           odd = head
+  6           even = head.next
+  7           even_head = even
+  8           while even and even.next:
+  9 ★             odd.next = even.next
+ 10               odd = odd.next
+ 11 ★             even.next = odd.next
+ 12               even = even.next
+ 13 ★         odd.next = even_head
+ 14           return head
+这题关键行的口诀：两个手指分别带着单数队、双数队往后走，每节车厢改挂到隔一节的车厢上，最后双数队挂在单数队后面
+
+★ 关键行 1：odd.next = even.next
+  这一行在做什么：双数队最后一节后面那节，正好是下一节单数车厢，把它挂到单数队最后面（改挂钩 `.next`）。例子 1：1 后面改挂 3。
+  为什么它最关键：单数车厢跳过后面那节双数车厢，直接挂上下一节单数车厢
+  它属于的招式：删除节点：让前驱跳过它——prev.next = prev.next.next，改一根指针就删掉了
+
+★ 关键行 2：even.next = odd.next
+  这一行在做什么：单数队新的最后一节后面那节，正好是下一节双数车厢，把它挂到双数队最后面。例子 1：2 后面改挂 4。
+  为什么它最关键：双数车厢也跳过一节，挂上刚挪到的单数车厢后面那节双数车厢
+
+★ 关键行 3：odd.next = even_head
+  这一行在做什么：拆完了，把整支双数队（从 `even_head` 开始）挂到单数队最后面。
+  为什么它最关键：排完后把双数队整支挂到单数队最后一节后面；双数队的车头一开始就记在 even_head 里
+
+=== ID: zt-remove-duplicates-from-sorted-list-ii
+题目：大厂真题 · Remove Duplicates from Sorted List II（删除排序链表中的重复元素 II）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def deleteDuplicates(self, head: ListNode | None) -> ListNode | None:
+  3 ★         dummy = ListNode(0, head)
+  4           tail = dummy
+  5           node = head
+  6           while node:
+  7               if node.next and node.next.val == node.val:
+  8                   repeated = node.val
+  9 ★                 while node and node.val == repeated:
+ 10                       node = node.next
+ 11 ★                 tail.next = node
+ 12               else:
+ 13                   tail = node
+ 14                   node = node.next
+ 15           return dummy.next
+这题关键行的口诀：在车头前加一节假车头；发现和下一节数字一样，就把这一串一样的全跳过，tail 直接挂到它们后面
+
+★ 关键行 1：dummy = ListNode(0, head)
+  这一行在做什么：`ListNode(0, head)` 造一节假车头，挂在真车头前面。这样就算真车头要删掉，也有地方挂后面的车厢。
+  为什么它最关键：假车头让第一节前面也有一节，第一节重复了也能一起删掉
+  它属于的招式：虚拟头节点——dummy 让真正的头节点也有前驱，插入删除都不用特判
+
+★ 关键行 2：while node and node.val == repeated:
+  这一行在做什么：再用 `while` 一直往后走：只要还有车厢，并且它的数字还是 `repeated`……
+  为什么它最关键：和下一节一样说明重复了：一直往后走，把这一串一样的节点全跳过
+  它属于的招式：while 一口气走完一段——条件满足就一直往前走，停下的位置就是分界点
+
+★ 关键行 3：tail.next = node
+  这一行在做什么：让 `tail` 的挂钩直接挂到 `node`，中间那一串重复的车厢就被拿掉了。`node` 自己还没检查过，下一轮接着查。
+  为什么它最关键：tail 直接挂到这一串的后面，重复的数字就一个不剩全删了
+  它属于的招式：删除节点：让前驱跳过它——prev.next = prev.next.next，改一根指针就删掉了
+
+=== ID: zt-design-authentication-manager
+题目：大厂真题 · Design Authentication Manager（设计一个验证系统）
+解法（★ 是关键行）：
+  1   from collections import OrderedDict
+  4   class AuthenticationManager:
+  6       def __init__(self, timeToLive: int):
+  7           self.time_to_live = timeToLive
+  8           self.expire_at = OrderedDict()
+ 10       def generate(self, tokenId: str, currentTime: int) -> None:
+ 11           self.expire_at[tokenId] = currentTime + self.time_to_live
+ 13       def renew(self, tokenId: str, currentTime: int) -> None:
+ 14           self.remove_expired(currentTime)
+ 15           if tokenId in self.expire_at:
+ 16               self.expire_at[tokenId] = currentTime + self.time_to_live
+ 17 ★             self.expire_at.move_to_end(tokenId)
+ 19       def countUnexpiredTokens(self, currentTime: int) -> int:
+ 20           self.remove_expired(currentTime)
+ 21           return len(self.expire_at)
+ 23       def remove_expired(self, currentTime: int) -> None:
+ 24           while self.expire_at:
+ 25               oldest = next(iter(self.expire_at))
+ 26 ★             if self.expire_at[oldest] > currentTime:
+ 27                   break
+ 28 ★             self.expire_at.popitem(last=False)
+这题关键行的口诀：用记得先后顺序的字典记每个验证码几点过期，刚生成、刚续命的放最后，过期的总在最前面，从前面删
+
+★ 关键行 1：self.expire_at.move_to_end(tokenId)
+  这一行在做什么：`move_to_end` 把它挪到字典最后面：它现在过期得最晚，这样字典还是按过期时刻从早到晚排着。
+  为什么它最关键：续命后它过期得最晚，挪到最后面，字典就一直按过期时刻从早到晚排好
+
+★ 关键行 2：if self.expire_at[oldest] > currentTime:
+  这一行在做什么：如果它的过期时刻比现在晚（`>` 是大于），它没过期，后面的过期得更晚，也都没过期……
+  为什么它最关键：最前面这个过期得最早，它都还没过期，后面的更不会过期，可以停了
+
+★ 关键行 3：self.expire_at.popitem(last=False)
+  这一行在做什么：否则它过期了（过期时刻正好等于现在也算），`popitem(last=False)` 删掉最前面这个。例子：时刻 8 时 aaa 已在 7 过期，被删掉，续命不成。
+  为什么它最关键：从最前面删掉已经过期的验证码（过期时刻不晚于现在）
+  它属于的招式：先清掉过期的队首 / 堆顶——队首（堆顶）已经不在范围内，就先把它弹掉
+
+=== ID: zt-insertion-sort-list
+题目：大厂真题 · Insertion Sort List（对链表进行插入排序）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def insertionSortList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+  3           if head is None:
+  4               return None
+  5           dummy = ListNode(0, head)
+  6           last_sorted = head
+  7           current = head.next
+  8           while current:
+  9 ★             if last_sorted.val <= current.val:
+ 10                   last_sorted = current
+ 11               else:
+ 12                   spot = dummy
+ 13 ★                 while spot.next.val <= current.val:
+ 14                       spot = spot.next
+ 15                   last_sorted.next = current.next
+ 16 ★                 current.next = spot.next
+ 17                   spot.next = current
+ 18               current = last_sorted.next
+ 19           return dummy.next
+这题关键行的口诀：像理扑克牌：前面是排好的一段；下一节不比队尾小就直接接上，否则从假车头往后找位置，摘下来插进去
+
+★ 关键行 1：if last_sorted.val <= current.val:
+  这一行在做什么：如果排好那段的最后一节不比它大（`<=` 是「小于或等于」）……
+  为什么它最关键：比排好那段的最后一节大（或一样），本来就站对了，排好的一段直接变长
+
+★ 关键行 2：while spot.next.val <= current.val:
+  这一行在做什么：只要 `spot` 后面那节不比新车厢大……
+  为什么它最关键：从假车头往后找，停在第一个比它大的车厢前面，那里就是它该插的地方
+
+★ 关键行 3：current.next = spot.next
+  这一行在做什么：新车厢的挂钩挂到 `spot` 后面那节上……
+  为什么它最关键：摘下来后先让它接上后面的车厢，再让前面那节指向它（下一行），链子不会断
+  它属于的招式：改指针要先连后面——先让新节点接上后继，再改前驱，链表才不会断
+
+=== ID: zt-merge-in-between-linked-lists
+题目：大厂真题 · Merge In Between Linked Lists（合并两个链表）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def mergeInBetween(self, list1: ListNode, a: int, b: int, list2: ListNode) -> ListNode:
+  3           before = list1
+  4           for _ in range(a - 1):
+  5               before = before.next
+  6           after = before
+  7           for _ in range(b - a + 2):
+  8               after = after.next
+  9 ★         before.next = list2
+ 10           tail = list2
+ 11           while tail.next:
+ 12 ★             tail = tail.next
+ 13 ★         tail.next = after
+ 14           return list1
+这题关键行的口诀：找到缺口前后两节车厢，前面接上 list2，list2 尾巴接后面
+
+★ 关键行 1：before.next = list2
+  这一行在做什么：让缺口前面那节改挂 `list2` 的火车头，下标 a 到 b 的车厢就脱开了。
+  为什么它最关键：缺口前面那节车厢挂上 list2 的车头
+  它属于的招式：前驱改接新的头——一段反转或交换完，把前一段的尾巴接到这段的新头上
+
+★ 关键行 2：tail = tail.next
+  这一行在做什么：……就往后走一节。停下时，`tail` 就是 `list2` 的最后一节。
+  为什么它最关键：顺着 list2 一直走，找到它的最后一节
+  它属于的招式：while 一口气走完一段——条件满足就一直往前走，停下的位置就是分界点
+
+★ 关键行 3：tail.next = after
+  这一行在做什么：让 `list2` 的最后一节挂上缺口后面那节，整列火车接好了。例子 1：1000002 后面接 5。
+  为什么它最关键：list2 的最后一节挂上缺口后面那节车厢
+  它属于的招式：改指针要先连后面——先让新节点接上后继，再改前驱，链表才不会断
+
+=== ID: zt-linked-list-components
+题目：大厂真题 · Linked List Components（链表组件）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def numComponents(self, head: ListNode | None, nums: list[int]) -> int:
+  3 ★         wanted = set(nums)
+  4           components = 0
+  5           node = head
+  6           while node:
+  7 ★             if node.val in wanted and (node.next is None or node.next.val not in wanted):
+  8                   components += 1
+  9               node = node.next
+ 10           return components
+这题关键行的口诀：把 nums 放进集合，沿链表只数每一段的结尾
+
+★ 关键行 1：wanted = set(nums)
+  这一行在做什么：`set(nums)` 把数字放进一个集合 `wanted`，以后问「在不在里面」一下就知道。
+  为什么它最关键：把 nums 变成集合，问在不在里面一下就知道
+  它属于的招式：先把列表转成 set——set(nums) 顺便去掉重复，之后查有没有特别快
+
+★ 关键行 2：if node.val in wanted and (node.next is None or node.next.val not in wanted):
+  这一行在做什么：这个节点在 `nums` 里（`in` 是问「在不在里面」），并且它后面没节点了（`is None`），或者后面那个不在 `nums` 里（`not in`）——说明一段到这里结束了……
+  为什么它最关键：自己在里面而后面没了或不在里面，说明一段到这里结束
+  它属于的招式：用集合一下子查见没见过——用 set / dict 判断一个值之前有没有出现过
+
+=== ID: zt-linked-list-random-node
+题目：大厂真题 · Linked List Random Node（链表随机节点）
+解法（★ 是关键行）：
+  1   import random
+  3   class Solution:
+  5       def __init__(self, head: ListNode | None):
+  6           self.values = []
+  7           node = head
+  8           while node:
+  9 ★             self.values.append(node.val)
+ 10               node = node.next
+ 12       def getRandom(self) -> int:
+ 13 ★         return random.choice(self.values)
+这题关键行的口诀：先把链表的值抄进列表，之后每次从列表里随便挑一个
+
+★ 关键行 1：self.values.append(node.val)
+  这一行在做什么：`append` 把这个节点的值 `node.val` 放到列表最后。
+  为什么它最关键：走链表时把每个值抄进列表，以后就能按位置拿
+
+★ 关键行 2：return random.choice(self.values)
+  这一行在做什么：`random.choice` 从列表里随便挑一个，每个位置被挑中的机会一样大。例子 [1, 2, 3]：交出 1、2、3 的机会都是三分之一。
+  为什么它最关键：从列表里随便挑一个，每个值被挑中的机会一样大
+
+=== ID: zt-find-the-minimum-and-maximum-number-of-nodes-between-critical-points
+题目：大厂真题 · Find the Minimum and Maximum Number of Nodes Between Critical Points（找出临界点之间的最小和最大距离）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def nodesBetweenCriticalPoints(self, head: Optional[ListNode]) -> List[int]:
+  3           first_index = -1
+  4           last_index = -1
+  5           min_gap = 10**9
+  6           prev = head
+  7           current = head.next
+  8           index = 1
+  9           while current.next:
+ 10               after = current.next
+ 11               is_peak = current.val > prev.val and current.val > after.val
+ 12               is_valley = current.val < prev.val and current.val < after.val
+ 13 ★             if is_peak or is_valley:
+ 14                   if first_index == -1:
+ 15                       first_index = index
+ 16                   else:
+ 17 ★                     min_gap = min(min_gap, index - last_index)
+ 18                   last_index = index
+ 19               prev = current
+ 20               current = after
+ 21               index += 1
+ 22           if first_index == last_index:
+ 23               return [-1, -1]
+ 24 ★         return [min_gap, last_index - first_index]
+这题关键行的口诀：一边走一边找关键点，记住第一个、上一个，以及相邻两个最近的距离
+
+★ 关键行 1：if is_peak or is_valley:
+  这一行在做什么：`or` 是「有一个成立就行」：是山顶或山谷，就是关键点。
+  为什么它最关键：比左右邻居都大或都小，这个节点就是关键点
+
+★ 关键行 2：min_gap = min(min_gap, index - last_index)
+  这一行在做什么：和上一个关键点的距离是 `index - last_index`，`min` 取更小的记下来。
+  为什么它最关键：最近的距离一定出现在挨着的两个关键点之间，和上一个比一比
+
+★ 关键行 3：return [min_gap, last_index - first_index]
+  这一行在做什么：最远的距离就是最后一个减第一个，和最近距离一起交出。
+  为什么它最关键：最远的距离就是最后一个关键点减第一个关键点
+
+=== ID: zt-remove-zero-sum-consecutive-nodes-from-linked-list
+题目：大厂真题 · Remove Zero Sum Consecutive Nodes from Linked List（从链表中删去总和值为零的连续节点）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def removeZeroSumSublists(self, head: ListNode | None) -> ListNode | None:
+  3 ★         dummy = ListNode(0, head)
+  4           last_node_with_sum = {}
+  5           running = 0
+  6           node = dummy
+  7           while node:
+  8               running += node.val
+  9 ★             last_node_with_sum[running] = node
+ 10               node = node.next
+ 11           running = 0
+ 12           node = dummy
+ 13           while node:
+ 14               running += node.val
+ 15 ★             node.next = last_node_with_sum[running].next
+ 16               node = node.next
+ 17           return dummy.next
+这题关键行的口诀：前面总和一样的两个位置中间加起来是 0，直接跳到总和最后出现的地方
+
+★ 关键行 1：dummy = ListNode(0, head)
+  这一行在做什么：做一个值为 0 的假头 `dummy`，接在 `head` 前面，这样连开头的节点也能被剪掉。
+  为什么它最关键：放一个值为 0 的假头，开头那一段也能被剪掉
+  它属于的招式：虚拟头节点——dummy 让真正的头节点也有前驱，插入删除都不用特判
+
+★ 关键行 2：last_node_with_sum[running] = node
+  这一行在做什么：记下这个总和最后出现在这个节点，后面再出现会把旧的盖掉。
+  为什么它最关键：记事本记下每个总和最后一次出现在哪个节点
+
+★ 关键行 3：node.next = last_node_with_sum[running].next
+  这一行在做什么：直接把下一个接到「同样总和最后出现的节点」后面，中间加起来是 0 的那段就被跳过了。
+  为什么它最关键：直接接到同样总和最后出现的节点后面，中间等于 0 的全跳过
+
+=== ID: zt-all-nodes-distance-k-in-binary-tree
+题目：大厂真题 · All Nodes Distance K in Binary Tree（二叉树中所有距离为 K 的结点）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def distanceK(self, root: TreeNode, target: TreeNode, k: int) -> List[int]:
+  3           parent = {root: None}
+  4           stack = [root]
+  5           while stack:
+  6               node = stack.pop()
+  7               for child in (node.left, node.right):
+  8                   if child is not None:
+  9 ★                     parent[child] = node
+ 10                       stack.append(child)
+ 12           visited = {target}
+ 13           ring = [target]
+ 14           for _ in range(k):
+ 15               next_ring = []
+ 16               for node in ring:
+ 17 ★                 for neighbor in (node.left, node.right, parent[node]):
+ 18 ★                     if neighbor is not None and neighbor not in visited:
+ 19                           visited.add(neighbor)
+ 20                           next_ring.append(neighbor)
+ 21               ring = next_ring
+ 22           return [node.val for node in ring]
+这题关键行的口诀：先记下每个节点的爸爸，每个节点就能往三个方向走，再从 target 一圈圈往外走 k 步
+
+★ 关键行 1：parent[child] = node
+  这一行在做什么：……就在记事本上写：这个孩子的爸爸是 `node`。例子 1 里 5 的爸爸是 3，7 的爸爸是 2。
+  为什么它最关键：在记事本里记下孩子的爸爸是谁，之后就能从孩子往上走
+
+★ 关键行 2：for neighbor in (node.left, node.right, parent[node]):
+  这一行在做什么：和它挨着的有三个：左孩子、右孩子，还有翻记事本找到的爸爸。一个一个拿出来，叫 `neighbor`。
+  为什么它最关键：每个节点能往三个方向走：左孩子、右孩子、爸爸
+
+★ 关键行 3：if neighbor is not None and neighbor not in visited:
+  这一行在做什么：`and` 是「而且」：如果这个邻居存在，而且还没走到过（`not in` 是「不在里面」）……
+  为什么它最关键：去过的不再去，没走过的邻居才放进下一圈，免得走回头路
+  它属于的招式：访问过就跳过——走之前先查 visited，避免重复访问和绕圈
+
+=== ID: zt-vertical-order-traversal-of-a-binary-tree
+题目：大厂真题 · Vertical Order Traversal of a Binary Tree（二叉树的垂序遍历）
+解法（★ 是关键行）：
+  1   from collections import defaultdict, deque
+  2   class Solution:
+  3       def verticalTraversal(self, root: Optional[TreeNode]) -> List[List[int]]:
+  4           columns = defaultdict(list)
+  5           queue = deque([(root, 0, 0)])
+  6           while queue:
+  7               node, row, col = queue.popleft()
+  8 ★             columns[col].append((row, node.val))
+  9               if node.left:
+ 10 ★                 queue.append((node.left, row + 1, col - 1))
+ 11               if node.right:
+ 12                   queue.append((node.right, row + 1, col + 1))
+ 13           result = []
+ 14           for col in sorted(columns):
+ 15 ★             spots = sorted(columns[col])
+ 16               result.append([value for row, value in spots])
+ 17           return result
+这题关键行的口诀：一层层走遍树，算出每个节点的行和列，按列记进本子；最后从左到右，每列先按行、再按数字排好
+
+★ 关键行 1：queue.append((node.left, row + 1, col - 1))
+  这一行在做什么：……让左孩子带着位置排到队尾：下一行（行号加 1），左边一列（列号减 1）。比如 9 在第 1 行、第 -1 列。
+  为什么它最关键：左孩子在下一行、左边一列：行号加 1、列号减 1，跟着孩子一起排进队伍
+  它属于的招式：把状态带着往下传——上下界、路径最大值、剩余目标跟着递归或入队一起传给孩子
+
+★ 关键行 2：columns[col].append((row, node.val))
+  这一行在做什么：在第 `col` 列那一页记下（行号, 数字）这一对。比如树根 3 在第 0 列记下 (0, 3)。
+  为什么它最关键：在这个节点那一列的本子上记下（行号, 数字）
+  它属于的招式：按键分组：字典里放列表——d[key].append(x)，键相同的东西放进同一个列表
+
+★ 关键行 3：spots = sorted(columns[col])
+  这一行在做什么：把这一列记下的（行号, 数字）排好：先比行号，上面的在前；行号一样再比数字，小的在前。比如例子 2 的第 0 列排成 (0,1)、(2,5)、(2,6)。
+  为什么它最关键：每列排一排：先比行号，行号一样再比数字，正好是题目要的顺序
+
+=== ID: zt-binary-search-tree-iterator
+题目：大厂真题 · Binary Search Tree Iterator（二叉搜索树迭代器）
+解法（★ 是关键行）：
+  1   class BSTIterator:
+  3       def __init__(self, root: Optional[TreeNode]):
+  4           self.stack = []
+  5           self.push_left(root)
+  7       def next(self) -> int:
+  8 ★         node = self.stack.pop()
+  9 ★         self.push_left(node.right)
+ 10           return node.val
+ 12       def hasNext(self) -> bool:
+ 13           return len(self.stack) > 0
+ 15       def push_left(self, node: Optional[TreeNode]) -> None:
+ 16           while node is not None:
+ 17 ★             self.stack.append(node)
+ 18               node = node.left
+这题关键行的口诀：一路往左把节点放进盘子，最上面就是最小的；拿走一个报出来，再从它的右孩子开始往左放
+
+★ 关键行 1：self.stack.append(node)
+  这一行在做什么：……把它放到盘子最上面（`append` 是放到最后面）……
+  为什么它最关键：从这里一路往左走，路过的节点都放上盘子，最左下角最小的在最上面
+
+★ 关键行 2：node = self.stack.pop()
+  这一行在做什么：`pop` 拿走最上面的盘子：它就是还没报的数里最小的节点。例子第一次拿到 3。
+  为什么它最关键：最上面的节点就是还没报的数里最小的，拿下来报出它
+  它属于的招式：BST 中序 = 从小到大——左→根→右访问 BST 得到有序序列（右→根→左就是从大到小）
+
+★ 关键行 3：self.push_left(node.right)
+  这一行在做什么：比它大一点的数在它的右边：从它的右孩子开始一路往左放进盘子。例子拿走 7 后，放进 15 和 9。
+  为什么它最关键：比它大一点的数在它右边：从右孩子开始，再一路往左放上盘子
+
+=== ID: zt-create-binary-tree-from-descriptions
+题目：大厂真题 · Create Binary Tree From Descriptions（根据描述创建二叉树）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def createBinaryTree(self, descriptions: list[list[int]]) -> TreeNode | None:
+  3           node_of = {}
+  4           children = set()
+  5           for parent, child, is_left in descriptions:
+  6               if parent not in node_of:
+  7 ★                 node_of[parent] = TreeNode(parent)
+  8               if child not in node_of:
+  9                   node_of[child] = TreeNode(child)
+ 10               if is_left == 1:
+ 11 ★                 node_of[parent].left = node_of[child]
+ 12               else:
+ 13                   node_of[parent].right = node_of[child]
+ 14               children.add(child)
+ 15           for value in node_of:
+ 16 ★             if value not in children:
+ 17                   return node_of[value]
+ 18           return None
+这题关键行的口诀：记事本给每个数字配一个节点，按记录把孩子接到爸爸左边或右边；从来没当过孩子的那个就是树根
+
+★ 关键行 1：if value not in children:
+  这一行在做什么：如果这个数字从来没当过孩子……
+  为什么它最关键：名单里没有它，说明它从来没当过孩子，没有爸爸，它就是最上面的树根
+  它属于的招式：用集合一下子查见没见过——用 set / dict 判断一个值之前有没有出现过
+
+★ 关键行 2：node_of[parent] = TreeNode(parent)
+  这一行在做什么：……就做一个新节点 `TreeNode(parent)`，记进记事本。
+  为什么它最关键：第一次见到这个数字才给它做新节点，以后都翻出这同一个，不会做出两个
+
+★ 关键行 3：node_of[parent].left = node_of[child]
+  这一行在做什么：……把孩子的节点接到爸爸的左边 `.left`。例子 1 的 [20,15,1]：15 当 20 的左孩子。
+  为什么它最关键：is_left 是 1，就从记事本翻出孩子的节点，接到爸爸的左边（否则接右边）
+  它属于的招式：克隆：旧节点 → 新节点的字典——先登记旧→新映射，再靠它把 random / 邻居接到新节点上
+
+=== ID: zt-flatten-binary-tree-to-linked-list
+题目：大厂真题 · Flatten Binary Tree to Linked List（二叉树展开为链表）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def flatten(self, root: TreeNode | None) -> None:
+  3           node = root
+  4           while node is not None:
+  5               if node.left is not None:
+  6                   tail = node.left
+  7 ★                 while tail.right is not None:
+  8                       tail = tail.right
+  9 ★                 tail.right = node.right
+ 10 ★                 node.right = node.left
+ 11                   node.left = None
+ 12               node = node.right
+这题关键行的口诀：沿右手往下走，遇到有左边的节点就搬家：右边整串挂到左边最后一个后面，再把左边挪到右手
+
+★ 关键行 1：while tail.right is not None:
+  这一行在做什么：左边这一串最后才走到的，是从左孩子一直往右走到底的节点：只要它还有右孩子……
+  为什么它最关键：从左孩子一直往右走到底，找到左边那一串在先序里最后的节点
+  它属于的招式：while 一口气走完一段——条件满足就一直往前走，停下的位置就是分界点
+
+★ 关键行 2：tail.right = node.right
+  这一行在做什么：把原来的右边整串挂到 `tail` 的右手上，因为先序里右边要排在左边全部走完之后。例子 1：把 5→6 挂到 4 后面。
+  为什么它最关键：先把自己原来的右边整串挂到它的右手上：先序里右边本来就排在左边最后一个之后
+  它属于的招式：改指针要先连后面——先让新节点接上后继，再改前驱，链表才不会断
+
+★ 关键行 3：node.right = node.left
+  这一行在做什么：再把左边整串挪到右手，因为左边要紧跟在自己后面。例子 1：1 的右手现在指向 2。
+  为什么它最关键：再把左边整串挪到右手，下一行左手放空，自己后面紧接着就是左边
+
+=== ID: zt-maximum-width-of-binary-tree
+题目：大厂真题 · Maximum Width of Binary Tree（二叉树最大宽度）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def widthOfBinaryTree(self, root: TreeNode | None) -> int:
+  3           widest = 0
+  4           level = [(root, 0)]
+  5           while level:
+  6               first_index = level[0][1]
+  7               last_index = level[-1][1]
+  8 ★             widest = max(widest, last_index - first_index + 1)
+  9               next_level = []
+ 10               for node, index in level:
+ 11 ★                 index -= first_index
+ 12                   if node.left:
+ 13 ★                     next_level.append((node.left, 2 * index))
+ 14                   if node.right:
+ 15                       next_level.append((node.right, 2 * index + 1))
+ 16               level = next_level
+ 17           return widest
+这题关键行的口诀：像给满二叉树编座位号：左孩子 2i、右孩子 2i+1，空位也占号；每层最右号码减最左号码加 1 就是宽度
+
+★ 关键行 1：widest = max(widest, last_index - first_index + 1)
+  这一行在做什么：这一层的宽度 = 最右号码 - 最左号码 + 1，中间的空位也算进去了。`max` 留下大的。例子 1 第 3 层是 3 - 0 + 1 = 4。
+  为什么它最关键：这一层最右的号码减最左的号码再加 1，中间空着的位置也算进去了
+  它属于的招式：每层第一个 / 最后一个——按层遍历时，用下标判断最左或最右的节点
+
+★ 关键行 2：next_level.append((node.left, 2 * index))
+  这一行在做什么：……左孩子坐 `2 * index` 号，排进下一层。先放左孩子，下一层也是从左往右排好的。
+  为什么它最关键：左孩子坐 2 倍的号码，右孩子坐 2 倍加 1，空着的位置号码也照样留着
+
+★ 关键行 3：index -= first_index
+  这一行在做什么：号码减掉这层最左边的号码，从 0 重新数（`-=` 是减掉）。宽度不会变，号码却不会越乘越大。
+  为什么它最关键：每层先减掉最左边的号码，从 0 重新数，号码就不会越乘越大
+
+=== ID: zt-binary-tree-preorder-traversal
+题目：大厂真题 · Binary Tree Preorder Traversal（二叉树的前序遍历）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def preorderTraversal(self, root: Optional[TreeNode]) -> List[int]:
+  3           if root is None:
+  4               return []
+  5           values = []
+  6           stack = [root]
+  7           while stack:
+  8               node = stack.pop()
+  9 ★             values.append(node.val)
+ 10               if node.right:
+ 11 ★                 stack.append(node.right)
+ 12               if node.left:
+ 13 ★                 stack.append(node.left)
+ 14           return values
+这题关键行的口诀：一摞盘子放还没读的节点：拿走最上面的读出数字，先放右孩子再放左孩子，后放的左孩子先被读
+
+★ 关键行 1：stack.append(node.right)
+  这一行在做什么：……先把右孩子放上去。它会被压在下面，等左边全部读完才轮到它。
+  为什么它最关键：右孩子先放，压在下面，要等整个左边都读完才轮到它
+  它属于的招式：从队头取，往队尾放——取出当前节点，把下一步要处理的节点放进队列（或栈）
+
+★ 关键行 2：stack.append(node.left)
+  这一行在做什么：……再把左孩子放到最上面，下一轮就先读它。后放的先拿，这就做到了「先左后右」。
+  为什么它最关键：左孩子后放、在最上面，下一个就拿它来读，所以左边先读
+  它属于的招式：从队头取，往队尾放——取出当前节点，把下一步要处理的节点放进队列（或栈）
+
+★ 关键行 3：values.append(node.val)
+  这一行在做什么：先读自己：把它的数字 `node.val` 放到 `values` 最后（`append` 是加到最后）。
+  为什么它最关键：拿出来马上读它的数字：先读自己再读孩子，这就是前序
+
+=== ID: zt-range-sum-of-bst
+题目：大厂真题 · Range Sum of BST（二叉搜索树的范围和）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def rangeSumBST(self, root: TreeNode | None, low: int, high: int) -> int:
+  3           total = 0
+  4           stack = [root]
+  5           while stack:
+  6               node = stack.pop()
+  7               if node is None:
+  8                   continue
+  9 ★             if low <= node.val <= high:
+ 10                   total += node.val
+ 11 ★             if node.val > low:
+ 12                   stack.append(node.left)
+ 13 ★             if node.val < high:
+ 14                   stack.append(node.right)
+ 15           return total
+这题关键行的口诀：用栈把节点一个个拿出来，在范围里就加上；左小右大，自己不比 low 大就不看左边，不比 high 小就不看右边
+
+★ 关键行 1：if node.val > low:
+  这一行在做什么：左边的数都比自己小。只有自己比 `low` 大，左边才可能有在范围里的数……
+  为什么它最关键：自己比 low 大，左边才可能有够大的数；不然左边只会更小，不用去看
+  它属于的招式：BST：小往左，大往右——利用左小右大的性质，每次只走一边
+
+★ 关键行 2：if node.val < high:
+  这一行在做什么：右边的数都比自己大。只有自己比 `high` 小，右边才可能有在范围里的数……
+  为什么它最关键：自己比 high 小，右边才可能有够小的数；不然右边只会更大，也不用去
+  它属于的招式：BST：小往左，大往右——利用左小右大的性质，每次只走一边
+
+★ 关键行 3：if low <= node.val <= high:
+  这一行在做什么：`low <= node.val <= high` 是问「这个数在不在范围里」（`<=` 是小于或等于），`node.val` 是节点上写的数。
+  为什么它最关键：这个节点的数在 low 和 high 之间，就加进总和
+
+=== ID: zt-recover-binary-search-tree
+题目：大厂真题 · Recover Binary Search Tree（恢复二叉搜索树）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def recoverTree(self, root: TreeNode | None) -> None:
+  3           first = None
+  4           second = None
+  5           previous = None
+  6           stack = []
+  7           node = root
+  8           while stack or node is not None:
+  9               while node is not None:
+ 10                   stack.append(node)
+ 11                   node = node.left
+ 12               node = stack.pop()
+ 13 ★             if previous is not None and previous.val > node.val:
+ 14                   if first is None:
+ 15 ★                     first = previous
+ 16 ★                 second = node
+ 17               previous = node
+ 18               node = node.right
+ 19           first.val, second.val = second.val, first.val
+这题关键行的口诀：中序读二叉搜索树本该从小到大；第一处出错的前一个数、最后一处出错的后一个数，就是被换的两个
+
+★ 关键行 1：if previous is not None and previous.val > node.val:
+  这一行在做什么：如果有上一个节点，而且（`and`）上一个的数比现在这个大，顺序就错了。例子 2 读到 1、3、2：3 比 2 大，出错。
+  为什么它最关键：中序读出来本该越来越大，前一个比现在这个大，就是出错的地方
+  它属于的招式：中序 + prev 比较——记住中序遍历的上一个值，和当前值比较
+
+★ 关键行 2：first = previous
+  这一行在做什么：……被换到前面的大数就是上一个节点，记进 `first`。例子 1 读到 3、2 时出错，`first` 是 3。
+  为什么它最关键：第一次出错时，前一个是被换到前面的大数，只在第一次记下
+
+★ 关键行 3：second = node
+  这一行在做什么：现在这个节点记进 `second`；后面再出错就用新的盖掉，因为被换到后面的小数在最后一次出错的地方。例子 1 最后是 1。
+  为什么它最关键：每次出错都更新，留下最后一处出错的后一个数；两个数挨着时只错一处，也对
+
+=== ID: zt-construct-quad-tree
+题目：大厂真题 · Construct Quad Tree（建立四叉树）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def construct(self, grid: List[List[int]]) -> 'Node':
+  3           def build(top, left, size):
+  4               if size == 1:
+  5                   return Node(grid[top][left] == 1, True, None, None, None, None)
+  6               half = size // 2
+  7 ★             top_left = build(top, left, half)
+  8               top_right = build(top, left + half, half)
+  9               bottom_left = build(top + half, left, half)
+ 10               bottom_right = build(top + half, left + half, half)
+ 11               four = [top_left, top_right, bottom_left, bottom_right]
+ 12 ★             if all(part.isLeaf and part.val == top_left.val for part in four):
+ 13                   return Node(top_left.val, True, None, None, None, None)
+ 14 ★             return Node(True, False, top_left, top_right, bottom_left, bottom_right)
+ 16           return build(0, 0, len(grid))
+这题关键行的口诀：从小块往大块拼：先把四小块各自建好，四块都是叶子且数字一样就合成一片叶子，不然做分叉节点挂上四块
+
+★ 关键行 1：if all(part.isLeaf and part.val == top_left.val for part in four):
+  这一行在做什么：`all(...)` 问「是不是每一个都满足」：四块 `part` 都是叶子，而且数字都和左上那块一样，就说明整块方格全一样……
+  为什么它最关键：四小块都是叶子，而且数字都一样，说明整块全一样，可以合成一片叶子
+
+★ 关键行 2：top_left = build(top, left, half)
+  这一行在做什么：先把左上那一小块建好。`build` 在自己里面叫自己，这叫递归：用同样的办法去做更小的一块。
+  为什么它最关键：大方块切成四小块，先把每一小块各自建好（这行是左上那块），再来拼
+
+★ 关键行 3：return Node(True, False, top_left, top_right, bottom_left, bottom_right)
+  这一行在做什么：不然这块不全一样，做成分叉节点：`isLeaf` 是 `False`，`val` 随便给（这里给 `True`），下面依次挂着四小块。例子 1 的根就是这样。
+  为什么它最关键：四块不全一样，这一块就做成分叉的节点，把建好的四小块挂在下面
+  它属于的招式：先造根，再递归造左右——新建根节点，左右子树递归构造好之后挂上去
+
+=== ID: zt-construct-binary-search-tree-from-preorder-traversal
+题目：大厂真题 · Construct Binary Search Tree from Preorder Traversal（前序遍历构造二叉搜索树）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def bstFromPreorder(self, preorder: List[int]) -> Optional[TreeNode]:
+  3           position = 0
+  4           def build(upper):
+  5               nonlocal position
+  6 ★             if position == len(preorder) or preorder[position] > upper:
+  7                   return None
+  8               node = TreeNode(preorder[position])
+  9               position += 1
+ 10 ★             node.left = build(node.val)
+ 11 ★             node.right = build(upper)
+ 12               return node
+ 13           return build(float("inf"))
+这题关键行的口诀：按顺序一个个取数搭树，带着上限：下一个数超过上限，就说明这边搭完了，回上一层搭右边
+
+★ 关键行 1：if position == len(preorder) or preorder[position] > upper:
+  这一行在做什么：如果数用完了，或者（`or`）下一个数比上限还大，说明它不属于这棵小树……
+  为什么它最关键：数用完了，或者下一个数比上限大，它不属于这一边，这边就是空的
+  它属于的招式：递归出口：空节点——走到 None 就直接返回，递归才会停下来
+
+★ 关键行 2：node.left = build(node.val)
+  这一行在做什么：接下来先搭左子树：左边的数都比根小，所以上限换成根的值 `node.val`。例子 1：8 的左边用掉 5、1、7，遇到 10 比 8 大就停下。
+  为什么它最关键：左子树的数都比根小，所以搭左边时上限换成根的值
+  它属于的招式：把状态带着往下传——上下界、路径最大值、剩余目标跟着递归或入队一起传给孩子
+
+★ 关键行 3：node.right = build(upper)
+  这一行在做什么：再搭右子树：右边的数比根大，但还是要比原来的上限 `upper` 小。例子 1：8 的右边用上 10 和 12。
+  为什么它最关键：左边搭完，剩下比根大的数搭右边，上限还是原来那个
+  它属于的招式：先造根，再递归造左右——新建根节点，左右子树递归构造好之后挂上去
+
+=== ID: zt-maximum-product-of-splitted-binary-tree
+题目：大厂真题 · Maximum Product of Splitted Binary Tree（分裂二叉树的最大乘积）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def maxProduct(self, root: TreeNode | None) -> int:
+  3           visit_order = [root]
+  4           for node in visit_order:
+  5               if node.left:
+  6                   visit_order.append(node.left)
+  7               if node.right:
+  8                   visit_order.append(node.right)
+  9           subtree_sum = {None: 0}
+ 10 ★         for node in reversed(visit_order):
+ 11               left_sum = subtree_sum[node.left]
+ 12               right_sum = subtree_sum[node.right]
+ 13 ★             subtree_sum[node] = node.val + left_sum + right_sum
+ 14           total = subtree_sum[root]
+ 15           best = 0
+ 16           for node in visit_order:
+ 17               part = subtree_sum[node]
+ 18 ★             best = max(best, part * (total - part))
+ 19           return best % (10**9 + 7)
+这题关键行的口诀：剪断一条边，掉下来的就是一棵小树；先算出每棵小树的和，再试每个节点：小树和 ×（总和 - 小树和），留最大
+
+★ 关键行 1：for node in reversed(visit_order):
+  这一行在做什么：`reversed` 把队伍倒过来，从最后往前看。这样孩子总比爸爸先算好。
+  为什么它最关键：把一层层排好的顺序倒过来算，孩子一定比爸爸先算好
+  它属于的招式：倒着遍历 range——range(n - 1, -1, -1) 从后往前走，后面的结果先算好
+
+★ 关键行 2：subtree_sum[node] = node.val + left_sum + right_sum
+  这一行在做什么：自己的数加上左右两边的和，就是以它为顶的小树的和。例子 1：节点 2 那棵是 2 + 4 + 5 = 11。
+  为什么它最关键：这棵小树的和 = 自己的数 + 左边小树的和 + 右边小树的和
+  它属于的招式：左右（四周）结果相加——递归求左右子树（或上下左右）的结果，加起来往上交
+
+★ 关键行 3：best = max(best, part * (total - part))
+  这一行在做什么：剩下那一块的和是 `total - part`，两块乘起来，`max` 留下大的。例子 1 剪节点 2 头上的边：11 × 10 = 110。
+  为什么它最关键：剪下这棵小树，两部分的和是 part 和 total - part，乘起来留最大的
+
+=== ID: zt-delete-nodes-and-return-forest
+题目：大厂真题 · Delete Nodes And Return Forest（删点成林）
+解法（★ 是关键行）：
+  1   class Solution:
+  2       def delNodes(self, root: Optional[TreeNode], to_delete: List[int]) -> List[TreeNode]:
+  3           delete_set = set(to_delete)
+  4           forest = []
+  5           stack = [(root, True)]
+  6           while stack:
+  7               node, no_parent = stack.pop()
+  8               if node is None:
+  9                   continue
+ 10               deleted = node.val in delete_set
+ 11 ★             if no_parent and not deleted:
+ 12                   forest.append(node)
+ 13 ★             stack.append((node.left, deleted))
+ 14               stack.append((node.right, deleted))
+ 15               if node.left is not None and node.left.val in delete_set:
+ 16 ★                 node.left = None
+ 17               if node.right is not None and node.right.val in delete_set:
+ 18                   node.right = None
+ 19           return forest
+这题关键行的口诀：每个节点带着「上面还有没有爸爸」往下走：自己不删又没爸爸，就是一棵新树的根；要删的孩子从身上剪掉
+
+★ 关键行 1：if no_parent and not deleted:
+  这一行在做什么：如果它上面没有爸爸，而且它自己不删（`not` 是「不」）……
+  为什么它最关键：自己不删、上面又没有爸爸（原来的树根，或爸爸被删了），它就是一棵新小树的根
+
+★ 关键行 2：stack.append((node.left, deleted))
+  这一行在做什么：把左孩子放上盘子。自己要是被删了（`deleted` 是 `True`），左孩子上面就没有爸爸了。
+  为什么它最关键：孩子带着「爸爸被删了没」进栈：爸爸被删了，孩子上面就没有爸爸了
+  它属于的招式：把状态带着往下传——上下界、路径最大值、剩余目标跟着递归或入队一起传给孩子
+
+★ 关键行 3：node.left = None
+  这一行在做什么：……就把左手放空（`None`），把它从自己身上剪掉。它已经在盘子上了，等一下照样会检查，它的孩子不会丢。
+  为什么它最关键：左孩子要被删，就把它从自己身上剪掉，留下的小树里不会有被删的节点

@@ -1,0 +1,1753 @@
+=== ID: zt-insert-delete-getrandom-o1
+原题：大厂真题 · Insert Delete GetRandom O(1)（O(1) 时间插入、删除和获取随机元素）
+[🍼 宝宝题 → "baby"]
+  title: 抄最后一格盖上去
+  ask: 黑板上写着一排数 `values`。把最后一格的数抄到第 `i` 格（从 0 开始数），盖掉那里原来的数；最后一格先不擦。交出这排数。
+  hint: `values[-1]` 就是最后一格的数，把它放在等号右边；等号左边写第 `i` 格 `values[i]`。
+  code（只给你看，不用翻译）:
+    def cover_with_last(values: list[int], i: int) -> list[int]:
+        values[i] = values[-1]
+        return values
+[🧩 热身小题 → "mini"]
+  title: 拿最后一个来填坑
+  ask: 给你一排各不相同的数 values 和其中一个数 val。要把 val 拿走，但不许把后面的数一个个往前挪：把最后一格的数搬来盖住 val 那一格，再去掉最后一格。交出新的一排。
+  hint: 先找到 val 在第几格（index），把最后一格 values[-1] 搬到这一格，再用 pop() 去掉最后一格。
+  code（只给你看，不用翻译）:
+    def fill_hole(values: list[int], val: int) -> list[int]:
+        index = values.index(val)
+        values[index] = values[-1]
+        values.pop()
+        return values
+[🔀 变式 1 → "vary"[0]]
+  title: 抽完不放回
+  ask: 还是做一个不装重复数的盒子 `RandomizedSet`，有 `insert` 和 `remove`，用法和原题一样。这次像抽奖：`popRandom` 从盒子里随便抽一个数，把它拿出盒子并交出来（抽完不放回），每个数被抽到的机会一样大。保证 `popRandom` 时盒子不是空的。
+  hint: 抽完要拿走，正好请原题写好的 `remove` 帮忙：先用 `random.choice` 抽一个记下来，再 `self.remove(val)` 把它拿出盒子。
+  was: `getRandom` 随便抽一个数，抽完它还留在盒子里
+  now: 抽到的数要拿出盒子、不再放回去：`getRandom` 换成 `popRandom`
+  code（只给你看，不用翻译）:
+    import random
+    
+    class RandomizedSet:
+    
+        def __init__(self):
+            self.values = []
+            self.index_of = {}
+    
+        def insert(self, val: int) -> bool:
+            if val in self.index_of:
+                return False
+            self.index_of[val] = len(self.values)
+            self.values.append(val)
+            return True
+    
+        def remove(self, val: int) -> bool:
+            if val not in self.index_of:
+                return False
+            index = self.index_of[val]
+            last_value = self.values[-1]
+            self.values[index] = last_value
+            self.index_of[last_value] = index
+            self.values.pop()
+            del self.index_of[val]
+            return True
+    
+        def popRandom(self) -> int:
+            val = random.choice(self.values)
+            self.remove(val)
+            return val
+[🔀 变式 2 → "vary"[1]]
+  title: 可以放重复的数
+  ask: 做一个盒子 `RandomizedCollection`，同一个数可以放好几个。`insert` 把 `val` 放进去：放之前盒子里没有它交出 True，已经有了交出 False（但照样放进去）。`remove` 拿走一个 `val`：拿走了交出 True，没有交出 False。`getRandom` 随便抽一个，每一个数被抽到的机会一样大，有两个 4 时抽到 4 的机会就是两份。保证抽的时候盒子不空。
+  hint: 记事本 `self.index_of` 改成每个数记「一袋格子号」（集合 `set()`）：放进去时往袋子里加号码，拿走时从袋子里掏一个号码，还用最后一格填坑。
+  was: 盒子里不装重复的数，已经有的数再放就放不进去
+  now: 同一个数可以放好几个：`insert` 照样放进去，`remove` 只拿走其中一个
+  code（只给你看，不用翻译）:
+    import random
+    
+    class RandomizedCollection:
+    
+        def __init__(self):
+            self.values = []
+            self.index_of = {}
+    
+        def insert(self, val: int) -> bool:
+            is_new = val not in self.index_of
+            if is_new:
+                self.index_of[val] = set()
+            self.index_of[val].add(len(self.values))
+            self.values.append(val)
+            return is_new
+    
+        def remove(self, val: int) -> bool:
+            if val not in self.index_of:
+                return False
+            index = self.index_of[val].pop()
+            last_value = self.values[-1]
+            self.values[index] = last_value
+            self.index_of[last_value].add(index)
+            self.index_of[last_value].discard(len(self.values) - 1)
+            self.values.pop()
+            if not self.index_of[val]:
+                del self.index_of[val]
+            return True
+    
+        def getRandom(self) -> int:
+            return random.choice(self.values)
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 能抽签的记分本
+  ask: 做一个盒子 `RandomizedMap`，每个号码配一个分数。`insert` 交给它号码 `val` 和分数 `score`：新号码就放进去，交出 True；旧号码就改成新分数，交出 False。`get` 交出 `val` 的分数，没有这个号码交出 -1。`remove` 拿走号码和分数，拿走了交出 True，没有交出 False。`getRandom` 随便抽一个号码，每个号码机会一样大（保证盒子不空）。四件事都要很快。
+  hint: 再准备一本记事本 `self.score_of` 记「号码 → 分数」；放进、拿走号码时顺手写上、划掉分数，查分数就翻这一本。
+  was: 盒子里只放号码，每个号码不带别的东西
+  now: 每个号码再配一个分数：`insert` 同时记下分数，新加 `get` 按号码查分数
+  q: 如果每个号码还要配一个分数，能按号码查分数，还要随机抽一个号码，怎么改？
+  talk: 可以这样说：还是用数组存号码、哈希表（字典）记每个号码的下标（第几格），这样能随机抽；分数和抽签无关，再加一个哈希表存「号码 → 分数」就行。`insert`、`get`、`remove`、`getRandom` 都是 O(1)，空间 O(n)。
+  code（只给你看，不用翻译）:
+    import random
+    
+    class RandomizedMap:
+    
+        def __init__(self):
+            self.values = []
+            self.index_of = {}
+            self.score_of = {}
+    
+        def insert(self, val: int, score: int) -> bool:
+            if val in self.index_of:
+                self.score_of[val] = score
+                return False
+            self.index_of[val] = len(self.values)
+            self.values.append(val)
+            self.score_of[val] = score
+            return True
+    
+        def get(self, val: int) -> int:
+            return self.score_of.get(val, -1)
+    
+        def remove(self, val: int) -> bool:
+            if val not in self.index_of:
+                return False
+            index = self.index_of[val]
+            last_value = self.values[-1]
+            self.values[index] = last_value
+            self.index_of[last_value] = index
+            self.values.pop()
+            del self.index_of[val]
+            del self.score_of[val]
+            return True
+    
+        def getRandom(self) -> int:
+            return random.choice(self.values)
+
+=== ID: zt-majority-element
+原题：大厂真题 · Majority Element（多数元素）
+[🍼 宝宝题 → "baby"]
+  title: 加一票还是减一票
+  ask: 候选人 `candidate` 现在有 `votes` 票。来了一张写着 `number` 的票：和候选人一样就是支持，票数加 1；不一样就是反对，票数减 1。交出新的票数。
+  hint: 用 `number == candidate` 比一比：一样就交出 `votes + 1`，不一样交出 `votes - 1`。
+  code（只给你看，不用翻译）:
+    def count_vote(candidate: int, votes: int, number: int) -> int:
+        if number == candidate:
+            return votes + 1
+        return votes - 1
+[🧩 热身小题 → "mini"]
+  title: 来了一张选票
+  ask: 候选人 candidate 现在有 votes 票，又来了一张写着 number 的票。先看：票数是 0 就让 number 当新候选人。再比：一样就加一票，不一样就减一票（一张支持抵消一张反对）。交出 [候选人, 票数]。
+  hint: 按顺序做两步：先看 votes == 0 要不要换人；再拿 number 和 candidate 比，一样 votes += 1，不一样 votes -= 1。
+  code（只给你看，不用翻译）:
+    def vote(candidate: int | None, votes: int, number: int) -> list[int]:
+        if votes == 0:
+            candidate = number
+        if number == candidate:
+            votes += 1
+        else:
+            votes -= 1
+        return [candidate, votes]
+[🔀 变式 1 → "vary"[0]]
+  title: 不一定有多数
+  ask: 给你一串数 `nums`（至少一个数，都不小于 0）。如果有一个数出现的次数超过总个数的一半，交出这个数；没有这样的数，就交出 -1。这次不保证一定有。
+  hint: 投完票留下的候选人只是「可能」的答案。再用 `nums.count(candidate)` 数一数它到底出现几次，超过一半才交出。
+  was: 保证有一个数出现的次数超过一半
+  now: 不保证有这样的数：有就交出它，没有就交出 -1
+  code（只给你看，不用翻译）:
+    class Solution:
+        def majorityElement(self, nums: list[int]) -> int:
+            candidate = None
+            votes = 0
+            for number in nums:
+                if votes == 0:
+                    candidate = number
+                if number == candidate:
+                    votes += 1
+                else:
+                    votes -= 1
+            if nums.count(candidate) * 2 > len(nums):
+                return candidate
+            return -1
+[🔀 变式 2 → "vary"[1]]
+  title: 一叠一叠的选票
+  ask: 选票是一叠一叠交上来的：`ballots` 里每一项是 [数, 张数]，表示有这么多张票投给这个数（同一个数可能出现在好几项里）。保证有一个数得到的票超过总票数的一半，找出这个数。
+  hint: 支持就一下加 `count` 票，反对就一下减 `count` 票；减成负数说明反对的票更多，换他当候选人，多出来的票归他。
+  was: 一张票只算一票，`nums` 里每个数就是一张票
+  now: 票是一叠一叠来的：每项 [数, 张数] 表示有好几张票投给这个数
+  code（只给你看，不用翻译）:
+    class Solution:
+        def majorityElement(self, ballots: list[list[int]]) -> int:
+            candidate = None
+            votes = 0
+            for number, count in ballots:
+                if votes == 0:
+                    candidate = number
+                if number == candidate:
+                    votes += count
+                else:
+                    votes -= count
+                    if votes < 0:
+                        candidate = number
+                        votes = -votes
+            return candidate
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 每来一张票报一次
+  ask: 选票一张一张地来：`nums` 按顺序写着每张票投给的数（至少一张，都大于 0）。每来一张票，就看看到现在为止的所有票里，有没有一个数的票数超过一半：有就记下这个数，没有就记 -1。把每一步记下的数排成一串交出来。
+  hint: 投票那几行照旧，每来一张票更新候选人；再用记事本 `count` 记每个数真正来了几张。过半的数只可能是候选人，所以只看候选人的票数够不够。
+  was: 所有选票都到齐了，最后只交出一个多数元素
+  now: 选票一张一张来，每来一张都要说出到现在为止票数过半的数，没有就说 -1
+  q: 如果选票是一张一张流进来的，每来一张都要马上说出现在谁的票过半，怎么做？
+  talk: 可以这样说：还是摩尔投票（互相抵消），每来一张票就更新候选人；再用哈希表（字典）记每个数来了几张。到现在为止过半的数只可能是候选人，只查它一个就够。每张票 O(1)，总时间 O(n)，空间 O(n)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def majorityEachStep(self, nums: list[int]) -> list[int]:
+            candidate = None
+            votes = 0
+            count = {}
+            answers = []
+            for i, number in enumerate(nums):
+                if votes == 0:
+                    candidate = number
+                if number == candidate:
+                    votes += 1
+                else:
+                    votes -= 1
+                count[number] = count.get(number, 0) + 1
+                if count[candidate] * 2 > i + 1:
+                    answers.append(candidate)
+                else:
+                    answers.append(-1)
+            return answers
+
+=== ID: zt-first-unique-character-in-a-string
+原题：大厂真题 · First Unique Character in a String（字符串中的第一个唯一字符）
+[🍼 宝宝题 → "baby"]
+  title: 这个字母有几个
+  ask: 给你一串小写字母 `s` 和一个字母 `letter`。数一数 `letter` 在 `s` 里一共出现了几次，交出这个数；一次都没有就交出 0。
+  hint: 先用 `Counter(s)` 把每个字母都数好，再用 `count[letter]` 查这一个字母。
+  code（只给你看，不用翻译）:
+    from collections import Counter
+    def times_of(s: str, letter: str) -> int:
+        count = Counter(s)
+        return count[letter]
+[🧩 热身小题 → "mini"]
+  title: 每格写上总次数
+  ask: 给你一串小写字母 s，在每个位置写上「这个字母在整串里一共出现几次」，交出这一排数。比如 abca 交出 [2, 1, 1, 2]：第一个 a 后面还有 a，所以也是 2。试试先用 Counter 把整串数好，再从左往右查。
+  hint: 第一遍 count = Counter(s) 把每个字母都数好；第二遍走 s，把 count[letter] 一个个放进答案。
+  code（只给你看，不用翻译）:
+    from collections import Counter
+    def total_counts(s: str) -> list[int]:
+        count = Counter(s)
+        res = []
+        for letter in s:
+            res.append(count[letter])
+        return res
+[🔀 变式 1 → "vary"[0]]
+  title: 最后一个不重复的字母
+  ask: 给你一串小写字母 `s`（至少一个字母）。找出最后一个（最靠右的）只出现一次的字母，交出它的位置（从 0 开始数）；一个都没有就交出 -1。
+  hint: 找到一个不能马上交出，后面可能还有。用 `answer` 记下来，后面碰到新的就换掉，全部看完再交出。
+  was: 找第一个只出现一次的字母（最左边的那个）
+  now: 找最后一个只出现一次的字母（最右边的那个），交出它的位置
+  code（只给你看，不用翻译）:
+    class Solution:
+        def lastUniqChar(self, s: str) -> int:
+            count = Counter(s)
+            answer = -1
+            for i, letter in enumerate(s):
+                if count[letter] == 1:
+                    answer = i
+            return answer
+[🔀 变式 2 → "vary"[1]]
+  title: 出现最多的字母
+  ask: 给你一串小写字母 `s`（至少一个字母）。找出出现次数最多的字母，交出它第一次出现的位置（从 0 开始数）。好几个字母一样多时，交出最靠前的那个。
+  hint: 先多算一步：`max(count.values())` 是最多的次数 `most`；再从左往右找第一个次数等于 `most` 的字母。
+  was: 找只出现一次的字母
+  now: 找出现次数最多的字母；好几个一样多时交出最靠前的那个的位置
+  code（只给你看，不用翻译）:
+    class Solution:
+        def firstMostChar(self, s: str) -> int:
+            count = Counter(s)
+            most = max(count.values())
+            for i, letter in enumerate(s):
+                if count[letter] == most:
+                    return i
+            return -1
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 第 k 个不重复的字母
+  ask: 给你一串小写字母 `s` 和一个正整数 `k`。从左往右看，把只出现一次的字母一个一个数过去，数到第 `k` 个时交出它的位置（从 0 开始数）。只出现一次的字母不够 `k` 个，就交出 -1。
+  hint: 还是先用 `Counter(s)` 数好次数，再从左往右找；只是找到一个不重复的字母先别交出，让 `k` 减 1，减到 0 才交出位置。
+  was: 找第一个只出现一次的字母，交出它的位置
+  now: 找第 `k` 个只出现一次的字母（从左往右数），交出它的位置；不够 `k` 个就交出 -1
+  q: 如果不要第一个，而是要第 k 个只出现一次的字母，怎么改？
+  talk: 可以这样说：还是先用哈希表（字典）数每个字母出现几次，再从左往右扫，每碰到一个只出现一次的字母就把 k 减 1，减到 0 就交出位置。时间 O(n)，空间 O(1)（最多 26 种字母）。如果字母是一个一个流进来的，就改用队列（先来先走的排队）记还没重复的字母。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def kthUniqChar(self, s: str, k: int) -> int:
+            count = Counter(s)
+            for i, letter in enumerate(s):
+                if count[letter] == 1:
+                    k -= 1
+                    if k == 0:
+                        return i
+            return -1
+
+=== ID: zt-contiguous-array
+原题：大厂真题 · Contiguous Array（连续数组）
+[🍼 宝宝题 → "baby"]
+  title: 只签第一次到
+  ask: 签到本 `first_seen`（字典：名字 → 第一次来的位置）。名字是 `x` 的人在第 `i` 个位置出现了：本子上还没有他，就签上 `i`；已经签过就不改。交出签到本。
+  hint: 先用 `x not in first_seen` 看本子上有没有他；没有才写 `first_seen[x] = i`。
+  code（只给你看，不用翻译）:
+    def sign_in(first_seen: dict[str, int], x: str, i: int) -> dict[str, int]:
+        if x not in first_seen:
+            first_seen[x] = i
+        return first_seen
+[🧩 热身小题 → "mini"]
+  title: 一样的数隔多远
+  ask: 给你一排数 nums，找出两个一样的数，要离得最远：后一个的位置减前一个的位置，最大是多少？没有一样的数就交 0。试试用记事本 first_seen 只记每个数第一次出现在哪。
+  hint: 用 enumerate 拿位置 i：x 见过就算 i - first_seen[x]，用 max 留大的；没见过才记 first_seen[x] = i，以后不改。
+  code（只给你看，不用翻译）:
+    def farthest(nums: list[int]) -> int:
+        first_seen = {}
+        longest = 0
+        for i, x in enumerate(nums):
+            if x in first_seen:
+                longest = max(longest, i - first_seen[x])
+            else:
+                first_seen[x] = i
+        return longest
+[🔀 变式 1 → "vary"[0]]
+  title: 1 是 0 的两倍
+  ask: 给你一串只有 0 和 1 的数 `nums`。找出最长的一段连着的数，里面 1 的个数正好是 0 的个数的两倍（比如一个 0、两个 1），交出这一段的长度；没有这样的一段就交出 0。
+  hint: 还是走楼梯，只是 0 改成往下走两步：`height -= 1` 换成 `height -= 2`，一个 0 正好抵掉两个 1。别的都不用改。
+  was: 找一段里 0 和 1 一样多
+  now: 找一段里 1 的个数正好是 0 的两倍（一个 0 配两个 1）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def findMaxLength(self, nums: List[int]) -> int:
+            first_seen = {0: -1}
+            height = 0
+            longest = 0
+            for i, number in enumerate(nums):
+                if number == 1:
+                    height += 1
+                else:
+                    height -= 2
+                if height in first_seen:
+                    longest = max(longest, i - first_seen[height])
+                else:
+                    first_seen[height] = i
+            return longest
+[🔀 变式 2 → "vary"[1]]
+  title: 一样多的段有几个
+  ask: 给你一串只有 0 和 1 的数 `nums`。数一数有几段连着的数，里面 0 和 1 一样多（开头或结尾不同，就算不同的段），交出一共有几段。
+  hint: 记事本不再记「第一次在哪」，改记「这个高度到过几次」。走到一个高度，以前到过几次，就多了几段，全加进 `count`。
+  was: 找出最长的那一段，交出长度
+  now: 数一数一共有几段里面 0 和 1 一样多
+  code（只给你看，不用翻译）:
+    class Solution:
+        def countEqual(self, nums: List[int]) -> int:
+            seen_times = {0: 1}
+            height = 0
+            count = 0
+            for i, number in enumerate(nums):
+                if number == 1:
+                    height += 1
+                else:
+                    height -= 1
+                if height in seen_times:
+                    count += seen_times[height]
+                    seen_times[height] += 1
+                else:
+                    seen_times[height] = 1
+            return count
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 三种数一样多
+  ask: 给你一串数 `nums`，里面只有 0、1、2 三种数。找出最长的一段连着的数，里面 0、1、2 的个数都一样多，交出这一段的长度；一段也没有就交出 0。
+  hint: 还是「记事本记第一次到的位置」，只是一个高度不够了：用 `count` 数三种数各几个，把「1 比 0 多几个、2 比 1 多几个」这一对数当作 `height`。
+  was: 数组里只有 0 和 1，找 0 和 1 一样多的最长一段
+  now: 数组里有 0、1、2 三种数，找 0、1、2 的个数都一样多的最长一段
+  q: 如果数组里有 0、1、2 三种数，要找三种数一样多的最长一段呢？
+  talk: 可以这样说：还是前缀和（从头数到这里）加哈希表（字典），只是钥匙从一个数变成一对数：（1 的个数 − 0 的个数，2 的个数 − 1 的个数）。两处钥匙一样，中间三种数就一样多，所以只记每把钥匙第一次出现的位置。时间 O(n)，空间 O(n)。有 k 种数时，就用 k − 1 个差当钥匙。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def findMaxLength(self, nums: List[int]) -> int:
+            first_seen = {(0, 0): -1}
+            count = [0, 0, 0]
+            longest = 0
+            for i, number in enumerate(nums):
+                count[number] += 1
+                height = (count[1] - count[0], count[2] - count[1])
+                if height in first_seen:
+                    longest = max(longest, i - first_seen[height])
+                else:
+                    first_seen[height] = i
+            return longest
+
+=== ID: zt-design-circular-queue
+原题：大厂真题 · Design Circular Queue（设计循环队列）
+[🍼 宝宝题 → "baby"]
+  title: 围成圈传球
+  ask: `k` 个小朋友围成一圈，编号 0 到 k-1，k-1 号后面又是 0 号。球在 `head` 号手里，每次传给后面一个人，一共传了 `j` 次。球到了几号手里？
+  hint: 先算 `head + j`，再用 `% k` 取除以 k 的余数，传过一圈就会绕回 0 号。
+  code（只给你看，不用翻译）:
+    def pass_ball(k: int, head: int, j: int) -> int:
+        return (head + j) % k
+[🧩 热身小题 → "mini"]
+  title: 围成一圈的座位
+  ask: k 个座位围成一圈，编号 0 到 k-1，过了 k-1 号就回到 0 号。排头坐在 head 号，一共 count 个人往后挨着坐。按从排头到排尾的顺序，交出每人的座位号。试试用 % k 绕回开头。
+  hint: 排头往后数第 j 个人（排头是第 0 个）坐 head + j 号，走过头就绕回去：(head + j) % k。
+  code（只给你看，不用翻译）:
+    def seats(k: int, head: int, count: int) -> list[int]:
+        res = []
+        for j in range(count):
+            res.append((head + j) % k)
+        return res
+[🔀 变式 1 → "vary"[0]]
+  title: 满了挤掉最早的
+  ask: 还是做一个最多装 k 个数的环形队列 `MyCircularQueue`，别的操作都和原题一样。只有 `enQueue` 改了：队列满了也要放，先让最早进来的数离开，再把新数放到队尾，所以每次都交出 True。保证 k 至少是 1。
+  hint: 满了的时候，不再 `return False`，而是先请 `self.deQueue()` 让队头的数离开，空出一格再放。
+  was: 队列满了，`enQueue` 就放不进去，交出 False
+  now: 队列满了也能放：先把最早进来的数挤出去，再放新数
+  code（只给你看，不用翻译）:
+    class MyCircularQueue:
+    
+        def __init__(self, k: int):
+            self.slots = [0] * k
+            self.capacity = k
+            self.head = 0
+            self.count = 0
+    
+        def enQueue(self, value: int) -> bool:
+            if self.isFull():
+                self.deQueue()
+            tail = (self.head + self.count) % self.capacity
+            self.slots[tail] = value
+            self.count += 1
+            return True
+    
+        def deQueue(self) -> bool:
+            if self.isEmpty():
+                return False
+            self.head = (self.head + 1) % self.capacity
+            self.count -= 1
+            return True
+    
+        def Front(self) -> int:
+            if self.isEmpty():
+                return -1
+            return self.slots[self.head]
+    
+        def Rear(self) -> int:
+            if self.isEmpty():
+                return -1
+            last = (self.head + self.count - 1) % self.capacity
+            return self.slots[last]
+    
+        def isEmpty(self) -> bool:
+            return self.count == 0
+    
+        def isFull(self) -> bool:
+            return self.count == self.capacity
+[🔀 变式 2 → "vary"[1]]
+  title: 可以插队的队列
+  ask: 还是最多装 k 个数的环形队列 `MyCircularQueue`，原来的操作都在。再加一个 `enQueueFront`：把 `value` 插到队头前面，让它变成新的队头；放进去了交出 True，队列满了交出 False。
+  hint: 插到队头前面，就是让 `self.head` 往回退一格：`(self.head - 1) % self.capacity`，从 0 号退一格会绕到最后一格。
+  was: 新来的数只能排到队尾（`enQueue`）
+  now: 新加 `enQueueFront`：可以插队，把数放到队头前面
+  code（只给你看，不用翻译）:
+    class MyCircularQueue:
+    
+        def __init__(self, k: int):
+            self.slots = [0] * k
+            self.capacity = k
+            self.head = 0
+            self.count = 0
+    
+        def enQueue(self, value: int) -> bool:
+            if self.isFull():
+                return False
+            tail = (self.head + self.count) % self.capacity
+            self.slots[tail] = value
+            self.count += 1
+            return True
+    
+        def deQueue(self) -> bool:
+            if self.isEmpty():
+                return False
+            self.head = (self.head + 1) % self.capacity
+            self.count -= 1
+            return True
+    
+        def Front(self) -> int:
+            if self.isEmpty():
+                return -1
+            return self.slots[self.head]
+    
+        def Rear(self) -> int:
+            if self.isEmpty():
+                return -1
+            last = (self.head + self.count - 1) % self.capacity
+            return self.slots[last]
+    
+        def isEmpty(self) -> bool:
+            return self.count == 0
+    
+        def isFull(self) -> bool:
+            return self.count == self.capacity
+    
+        def enQueueFront(self, value: int) -> bool:
+            if self.isFull():
+                return False
+            self.head = (self.head - 1) % self.capacity
+            self.slots[self.head] = value
+            self.count += 1
+            return True
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 会自己变大的队列
+  ask: 还是环形队列 `MyCircularQueue`，一开始有 `k` 个格子（`k` 至少是 1），`deQueue`、`Front`、`Rear`、`isEmpty` 都和原题一样。只是格子装满以后再 `enQueue`，不能拒绝：要换成两倍多的格子，数的先后顺序不变，再放进去，所以 `enQueue` 总是交出 True。`isFull` 问的是现在的格子是不是正好装满。
+  hint: 满了的时候不再 `return False`：准备一圈两倍大的新格子，从队头开始按顺序一个一个搬过去，再让队头回到 0 号。
+  was: 格子数一直是 `k` 个，装满了就放不进去
+  now: 满了不拒绝也不挤掉：换一圈两倍多的格子，按顺序搬过去再放，`enQueue` 总是成功
+  q: 如果队列满了，既不想拒绝也不想挤掉旧的，能不能让它自己变大？
+  talk: 可以这样说：还是取余数绕圈的数组队列。满了就开一个两倍大的数组，从队头开始按顺序搬过去，队头放回 0 号。搬一次要 O(n)，可翻倍后要很久才再搬，平均每次放还是 O(1)（均摊：把偶尔的大活分到每一次），空间 O(n)。
+  code（只给你看，不用翻译）:
+    class MyCircularQueue:
+    
+        def __init__(self, k: int):
+            self.slots = [0] * k
+            self.capacity = k
+            self.head = 0
+            self.count = 0
+    
+        def enQueue(self, value: int) -> bool:
+            if self.isFull():
+                bigger = [0] * (self.capacity * 2)
+                for i in range(self.count):
+                    bigger[i] = self.slots[(self.head + i) % self.capacity]
+                self.slots = bigger
+                self.capacity *= 2
+                self.head = 0
+            tail = (self.head + self.count) % self.capacity
+            self.slots[tail] = value
+            self.count += 1
+            return True
+    
+        def deQueue(self) -> bool:
+            if self.isEmpty():
+                return False
+            self.head = (self.head + 1) % self.capacity
+            self.count -= 1
+            return True
+    
+        def Front(self) -> int:
+            if self.isEmpty():
+                return -1
+            return self.slots[self.head]
+    
+        def Rear(self) -> int:
+            if self.isEmpty():
+                return -1
+            last = (self.head + self.count - 1) % self.capacity
+            return self.slots[last]
+    
+        def isEmpty(self) -> bool:
+            return self.count == 0
+    
+        def isFull(self) -> bool:
+            return self.count == self.capacity
+
+=== ID: zt-design-hashmap
+原题：大厂真题 · Design HashMap（设计哈希映射）
+[🍼 宝宝题 → "baby"]
+  title: 信放进几号信箱
+  ask: 一排信箱 `buckets`，编号从 0 开始，每个信箱是一个列表（装信的一排格子）。号码是 `key` 的信，要放进「`key` 除以信箱个数的余数」号信箱的最后面。交出所有信箱。
+  hint: `len(buckets)` 是信箱个数，`key % len(buckets)` 就是信箱号；找到信箱再用 `append` 放进去。
+  code（只给你看，不用翻译）:
+    def put_in(buckets: list[list[int]], key: int) -> list[list[int]]:
+        buckets[key % len(buckets)].append(key)
+        return buckets
+[🧩 热身小题 → "mini"]
+  title: 按余数分桶
+  ask: 准备 size 个空桶，编号 0 到 size-1。把 keys 里的数一个个放进第 key % size 号桶（key 除以 size 的余数），桶里已经有这个数就不再放。交出所有的桶。
+  hint: 用 [[] for _ in range(size)] 做出各自独立的空桶；每个 key 先算 key % size 找到桶，只在这个桶里查有没有它。
+  code（只给你看，不用翻译）:
+    def make_buckets(keys: list[int], size: int) -> list[list[int]]:
+        buckets = [[] for _ in range(size)]
+        for key in keys:
+            bucket = buckets[key % size]
+            if key not in bucket:
+                bucket.append(key)
+        return buckets
+[🔀 变式 1 → "vary"[0]]
+  title: 会加起来的记事本
+  ask: 还是自己做记事本 `MyHashMap`（不许用现成的字典），这次它是一张计分板：`add` 给钥匙 `key` 加上 `value` 分（第一次加就从 0 分开始）；`get` 交出 `key` 现在一共几分，没加过的交出 0；`remove` 把这把钥匙清掉。
+  hint: 找到钥匙时，把 `pair[1] = value` 的「改成」变成「加上」：`pair[1] += value`；`get` 找不到时交出 0。
+  was: `put` 碰到已经有的钥匙，就把值改成新的；没有的钥匙 `get` 交出 -1
+  now: 换成 `add`：碰到已经有的钥匙，把新的数加到原来的值上；没加过的钥匙查出来是 0
+  code（只给你看，不用翻译）:
+    class MyHashMap:
+    
+        def __init__(self):
+            self.size = 1009
+            self.buckets = [[] for _ in range(self.size)]
+    
+        def add(self, key: int, value: int) -> None:
+            bucket = self.buckets[key % self.size]
+            for pair in bucket:
+                if pair[0] == key:
+                    pair[1] += value
+                    return
+            bucket.append([key, value])
+    
+        def get(self, key: int) -> int:
+            bucket = self.buckets[key % self.size]
+            for pair in bucket:
+                if pair[0] == key:
+                    return pair[1]
+            return 0
+    
+        def remove(self, key: int) -> None:
+            bucket = self.buckets[key % self.size]
+            for i, pair in enumerate(bucket):
+                if pair[0] == key:
+                    bucket.pop(i)
+                    return
+[🔀 变式 2 → "vary"[1]]
+  title: 钥匙是单词
+  ask: 还是自己做记事本 `MyHashMap`（不许用现成的字典），有 `put`、`get`、`remove`，用法和原题一样。不同的是钥匙 `key` 换成了单词（至少一个小写字母），值 `value` 还是整数；`get` 找不到交出 -1。
+  hint: 单词不能直接除以 1009。新加一个小帮手 `number_of`：用 `ord` 把每个字母变成编号，加起来就是这个单词的数。
+  was: 钥匙 `key` 是整数，直接用 `key % self.size` 找桶
+  now: 钥匙换成小写字母组成的单词，要先把单词变成一个数，再找桶
+  code（只给你看，不用翻译）:
+    class MyHashMap:
+    
+        def __init__(self):
+            self.size = 1009
+            self.buckets = [[] for _ in range(self.size)]
+    
+        def put(self, key: str, value: int) -> None:
+            bucket = self.buckets[self.number_of(key) % self.size]
+            for pair in bucket:
+                if pair[0] == key:
+                    pair[1] = value
+                    return
+            bucket.append([key, value])
+    
+        def get(self, key: str) -> int:
+            bucket = self.buckets[self.number_of(key) % self.size]
+            for pair in bucket:
+                if pair[0] == key:
+                    return pair[1]
+            return -1
+    
+        def remove(self, key: str) -> None:
+            bucket = self.buckets[self.number_of(key) % self.size]
+            for i, pair in enumerate(bucket):
+                if pair[0] == key:
+                    bucket.pop(i)
+                    return
+    
+        def number_of(self, key: str) -> int:
+            total = 0
+            for letter in key:
+                total += ord(letter)
+            return total
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 一下子全部改掉
+  ask: 还是自己做记事本 `MyHashMap`，`put`、`get`、`remove` 和原题一样。再加一个 `setAll`：把现在记事本里所有钥匙的值都改成 `value`（之后新放进去的钥匙不受影响）。不能一把一把地去改，要一下子就做完。
+  hint: 别真的去改每张卡片：给每张卡片记上写的时间，`setAll` 只记下「改成几、在什么时候」；`get` 时比一比，卡片比 `setAll` 早，就交出全体的新值。
+  was: 想把所有钥匙的值都改掉，只能一把一把地 `put`
+  now: 新加 `setAll`：一下子把现在所有钥匙的值都改成同一个数，不能一把一把地改
+  q: 如果还要加一个 `setAll`，一下子把所有钥匙的值都改成同一个数，而且要很快呢？
+  talk: 可以这样说：给每条记录加时间戳（记下是什么时候写的），`setAll` 只记下全体值和它的时间，不去逐个修改；`get` 时比较记录的时间和 `setAll` 的时间，谁晚听谁的。`setAll` 是 O(1)，`put`、`get`、`remove` 还是平均 O(1)，空间 O(n)。
+  code（只给你看，不用翻译）:
+    class MyHashMap:
+    
+        def __init__(self):
+            self.size = 1009
+            self.buckets = [[] for _ in range(self.size)]
+            self.time = 0
+            self.all_value = 0
+            self.all_time = 0
+    
+        def put(self, key: int, value: int) -> None:
+            self.time += 1
+            bucket = self.buckets[key % self.size]
+            for pair in bucket:
+                if pair[0] == key:
+                    pair[1] = value
+                    pair[2] = self.time
+                    return
+            bucket.append([key, value, self.time])
+    
+        def get(self, key: int) -> int:
+            bucket = self.buckets[key % self.size]
+            for pair in bucket:
+                if pair[0] == key:
+                    if pair[2] < self.all_time:
+                        return self.all_value
+                    return pair[1]
+            return -1
+    
+        def remove(self, key: int) -> None:
+            bucket = self.buckets[key % self.size]
+            for i, pair in enumerate(bucket):
+                if pair[0] == key:
+                    bucket.pop(i)
+                    return
+    
+        def setAll(self, value: int) -> None:
+            self.time += 1
+            self.all_value = value
+            self.all_time = self.time
+
+=== ID: zt-concatenation-of-array
+原题：大厂真题 · Concatenation of Array（数组串联）
+[🍼 宝宝题 → "baby"]
+  title: 前后两半对一对
+  ask: 一排数 `arr` 的个数是双数，从中间切成前后两半。前半段的第 `i` 个（从 0 开始数），和后半段同一位置的那个数一样吗？一样交出 True，不一样交出 False。
+  hint: 先用 `len(arr) // 2` 算出一半有几个，记作 `n`；后半段同一位置是第 `i + n` 个。
+  code（只给你看，不用翻译）:
+    def same_pair(arr: list[int], i: int) -> bool:
+        n = len(arr) // 2
+        return arr[i] == arr[i + n]
+[🧩 热身小题 → "mini"]
+  title: 是不是抄了两遍
+  ask: 给你一排数 arr（个数是双数，一半是 n 个）。它是不是同一串数抄两遍接起来的？也就是前半段的每个第 i 个，都和后半段同一位置的第 i + n 个一样。是就交出 True，不是交出 False。
+  hint: n = len(arr) // 2；i 从 0 走到 n - 1，拿 arr[i] 和 arr[i + n] 比，有一对不一样就交出 False。
+  code（只给你看，不用翻译）:
+    def is_twice(arr: list[int]) -> bool:
+        n = len(arr) // 2
+        for i in range(n):
+            if arr[i] != arr[i + n]:
+                return False
+        return True
+[🔀 变式 1 → "vary"[0]]
+  title: 照镜子接起来
+  ask: 给你一串数 `nums`（至少一个数）。先原样写一遍，再从最后一个数往前倒着写一遍，接在后面，交出这个长度翻倍的新列表。比如 [1, 2, 3] 变成 [1, 2, 3, 3, 2, 1]。
+  hint: 前半段不用改；后半段第 `i` 个数要放到从最后一格往前数 `i` 格的地方，也就是 `2 * n - 1 - i`。
+  was: 后半段照原样再抄一遍
+  now: 后半段从最后一个往前倒着抄，像照镜子
+  code（只给你看，不用翻译）:
+    class Solution:
+        def getMirror(self, nums: List[int]) -> List[int]:
+            n = len(nums)
+            ans = [0] * (2 * n)
+            for i in range(n):
+                ans[i] = nums[i]
+                ans[2 * n - 1 - i] = nums[i]
+            return ans
+[🔀 变式 2 → "vary"[1]]
+  title: 抄 k 遍
+  ask: 给你一串数 `nums`（至少一个数）和一个数 `k`（至少是 1）。把 `nums` 原样抄 `k` 遍，一遍接着一遍连起来，交出这个新列表。比如 [1, 2] 抄 3 遍是 [1, 2, 1, 2, 1, 2]。
+  hint: 先开好 `k * n` 个格子。第 `i` 个数在第 `j` 遍（从 0 数）里的位置是 `i + j * n`，用一个小循环把 `k` 遍都填上。
+  was: 把 `nums` 抄 2 遍接起来
+  now: 抄 `k` 遍，一遍接着一遍连起来
+  code（只给你看，不用翻译）:
+    class Solution:
+        def getConcatenation(self, nums: List[int], k: int) -> List[int]:
+            n = len(nums)
+            ans = [0] * (k * n)
+            for i in range(n):
+                for j in range(k):
+                    ans[i + j * n] = nums[i]
+            return ans
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 原地接两遍
+  ask: 给你一串数 `nums`，要把它原样再抄一遍，接在它自己后面。这次内存很紧，不许另外开新的列表，只能直接往 `nums` 的后面加数，最后交出变长了的 `nums`。
+  hint: 先记下原来有几个数 `n`，再把前 `n` 个数一个一个 `append` 到 `nums` 后面。
+  was: 先开一个 2n 格的新列表 `ans`，再把数抄进去
+  now: 不许开新的列表：直接在 `nums` 自己后面接上，再交出 `nums`
+  q: 如果内存很紧，不许开新的列表，要直接在 `nums` 后面接上呢？
+  talk: 可以这样说：先记下原来的长度 n，再把下标（位置）0 到 n − 1 的数依次 `append` 到原数组末尾。时间 O(n)，除了答案本身，额外空间 O(1)。要注意不能直接遍历 `nums` 本身往里加，不然它一直变长，循环停不下来。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def getConcatenation(self, nums: List[int]) -> List[int]:
+            n = len(nums)
+            for i in range(n):
+                nums.append(nums[i])
+            return nums
+
+=== ID: zt-max-consecutive-ones
+原题：大厂真题 · Max Consecutive Ones（最大连续 1 的个数）
+[🍼 宝宝题 → "baby"]
+  title: 接着数还是清零
+  ask: 跳绳时，`streak` 是现在连着跳成了几下。又跳了一下：`number` 是 1 表示跳成了，是 0 表示绊倒了。跳成就接着往上数，绊倒就从 0 重新数。交出新的连跳数。
+  hint: 用 `if number == 1:` 看这一下跳没跳成：跳成交出 `streak + 1`，不然交出 0。
+  code（只给你看，不用翻译）:
+    def next_streak(streak: int, number: int) -> int:
+        if number == 1:
+            return streak + 1
+        return 0
+[🧩 热身小题 → "mini"]
+  title: 数到这里连着几个 1
+  ask: 给你一串只有 0 和 1 的数 nums，在每个位置写上：到这里为止，连着有几个 1？看到 1 就接着往上数，看到 0 就清零。比如 [1, 1, 0, 1, 1, 1] 交出 [1, 2, 0, 1, 2, 3]。
+  hint: streak 记现在连着几个 1：是 1 就 streak += 1，是 0 就 streak = 0；每一步都把 streak 放进答案。
+  code（只给你看，不用翻译）:
+    def streaks(nums: list[int]) -> list[int]:
+        streak = 0
+        res = []
+        for number in nums:
+            if number == 1:
+                streak += 1
+            else:
+                streak = 0
+            res.append(streak)
+        return res
+[🔀 变式 1 → "vary"[0]]
+  title: 一共有几串 1
+  ask: 给你一串只有 0 和 1 的数 `nums`。连在一起的 1 算一串（一个单独的 1 也算一串）。数一数一共有几串 1，交出这个数。
+  hint: 计数器 `streak` 照样数；它刚变成 1 的时候，说明一串新的 1 开始了，这时把串数 `groups` 加 1。
+  was: 交出最长的一串 1 有几个
+  now: 数一数一共有几串 1（几段连着的 1）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def countOnesGroups(self, nums: list[int]) -> int:
+            groups = 0
+            streak = 0
+            for number in nums:
+                if number == 1:
+                    streak += 1
+                    if streak == 1:
+                        groups += 1
+                else:
+                    streak = 0
+            return groups
+[🔀 变式 2 → "vary"[1]]
+  title: 围成一圈的 1
+  ask: 给你一串只有 0 和 1 的数 `nums`（至少一个数），它们首尾接成一个圈：最后一个数后面又接着第一个数。在圈上最多有几个 1 连在一起？交出这个个数。
+  hint: 把数抄两遍接起来走 `nums + nums`，绕过头的那串也能数到；全是 1 时会数多，最后用 `min` 限制不超过 `len(nums)`。
+  was: 数排成一行，最后一个和第一个不挨着
+  now: 数首尾接成一个圈，最后一个后面接着第一个
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maxOnesInCircle(self, nums: list[int]) -> int:
+            best = 0
+            streak = 0
+            for number in nums + nums:
+                if number == 1:
+                    streak += 1
+                    best = max(best, streak)
+                else:
+                    streak = 0
+            return min(best, len(nums))
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 可以翻一个 0
+  ask: 给你一串只有 0 和 1 的数 `nums`（至少一个数）。你可以挑最多一个 0，把它变成 1（也可以不翻）。翻完以后，最多能有几个 1 连在一起？交出这个个数。
+  hint: 除了 `streak`（连着几个 1），再记一个 `flipped`：把最近的那个 0 翻成 1 后，连到这里有几个 1。碰到 0 时，它等于前面那串 1 再加 1。
+  was: 0 就是 0，碰到 0，连着的 1 就断了
+  now: 可以把最多一个 0 翻成 1，问最多能有几个 1 连在一起
+  q: 如果可以把其中一个 0 翻成 1，最多能有几个 1 连在一起？
+  talk: 可以这样说：一遍扫描，除了当前连续 1 的长度，再记「允许翻一个 0」时到这里的长度；碰到 0 就等于前面连续 1 的长度加 1。时间 O(n)，空间 O(1)，数据一个一个流进来也能用。如果能翻 k 个 0，就改用滑动窗口（左右两头夹住一段）。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def findMaxConsecutiveOnes(self, nums: list[int]) -> int:
+            best = 0
+            streak = 0
+            flipped = 0
+            for number in nums:
+                if number == 1:
+                    streak += 1
+                    flipped += 1
+                else:
+                    flipped = streak + 1
+                    streak = 0
+                best = max(best, flipped)
+            return best
+
+=== ID: zt-check-if-array-is-sorted-and-rotated
+原题：大厂真题 · Check if Array Is Sorted and Rotated（检查数组是否经排序和轮转得到）
+[🍼 宝宝题 → "baby"]
+  title: 右手拉着谁
+  ask: 小朋友们围成一圈，`nums` 是每人手里的数。每人都拉着右边那个人的手，最后一个人拉着第一个人。第 `i` 个小朋友（从 0 开始数）右手拉着谁？交出那个人手里的数。
+  hint: 右边是第 `i + 1` 个；最后一个人的右边要绕回 0，用 `(i + 1) % n` 就行。
+  code（只给你看，不用翻译）:
+    def right_of(nums: list[int], i: int) -> int:
+        n = len(nums)
+        return nums[(i + 1) % n]
+[🧩 热身小题 → "mini"]
+  title: 围成圈手拉手
+  ask: nums 里的数围成一个圈，每个数都和右边的数拉手，最后一个数和第一个数拉手。按顺序交出每一对 [左边的数, 右边的数]。试试用 % n 让最后一个数的右边绕回第一个。
+  hint: n = len(nums)；第 i 个数的右边是 nums[(i + 1) % n]，i 走到最后一个时，(i + 1) % n 正好变回 0。
+  code（只给你看，不用翻译）:
+    def hand_pairs(nums: list[int]) -> list[list[int]]:
+        n = len(nums)
+        pairs = []
+        for i in range(n):
+            pairs.append([nums[i], nums[(i + 1) % n]])
+        return pairs
+[🔀 变式 1 → "vary"[0]]
+  title: 从大到小排好再挪
+  ask: 给你一排数 `nums`（至少一个数）。它能不能这样得到：先从大到小排好，再把开头几个数整体挪到末尾（也可以不挪）？能就交出 True，不能交出 False。
+  hint: 从大到小排好的数，接成圈后最多只有一处「上坡」（最小的接回最大的）。把 `>` 换成 `<`，数上坡。
+  was: 先从小到大排好，再把开头几个挪到末尾
+  now: 先从大到小排好，再把开头几个挪到末尾
+  code（只给你看，不用翻译）:
+    class Solution:
+        def check(self, nums: List[int]) -> bool:
+            n = len(nums)
+            rises = 0
+            for i in range(n):
+                if nums[i] < nums[(i + 1) % n]:
+                    rises += 1
+            return rises <= 1
+[🔀 变式 2 → "vary"[1]]
+  title: 挪了几个
+  ask: 给你一排数 `nums`（至少一个数）。如果它是先从小到大排好、再把开头 k 个数整体挪到末尾得到的，交出 k（没挪就是 0；有好几个 k 都行时交出最小的）。不是这样得到的就交出 -1。
+  hint: 下坡的地方就是「最大接最小」的接口：在第 `i` 个后面，说明末尾那 n - 1 - i 个数是挪过去的。用 `moved` 记下来。
+  was: 只问能不能这样得到，交出 True 或 False
+  now: 能的话交出挪了几个数，不能就交出 -1
+  code（只给你看，不用翻译）:
+    class Solution:
+        def movedCount(self, nums: List[int]) -> int:
+            n = len(nums)
+            drops = 0
+            moved = 0
+            for i in range(n):
+                if nums[i] > nums[(i + 1) % n]:
+                    drops += 1
+                    moved = n - 1 - i
+            if drops <= 1:
+                return moved
+            return -1
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 每来一个数问一次
+  ask: 数一个一个地来，`nums` 是它们来的顺序（至少一个数）。每来一个数，就看看到现在为止来的这一排数，能不能这样得到：先从小到大排好，再把开头几个整体挪到末尾（也可以不挪）。能就记 True，不能就记 False，把每一步的答案排成一串交出来。
+  hint: 不用每次从头数下坡。新来的数只多出一处「前一个接它」，再看首尾相接那处：它接回第一个数。两样加起来下坡不超过 1 处就是。
+  was: 整排数都到齐了，只回答一次：是不是排好再挪过的
+  now: 数一个一个来，每来一个都要回答：到现在为止的这一排是不是排好再挪过的
+  q: 如果数是一个一个流进来的，每来一个都要马上回答是不是排好再挪过的，怎么做？
+  talk: 可以这样说：维护相邻下坡的个数，每来一个新数只和前一个数比；首尾相接的那一对是「新数和第一个数」，每次单独判断。两者加起来不超过 1 就是。每来一个数 O(1)，总共 O(n)，额外空间 O(1)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def checkEachStep(self, nums: List[int]) -> List[bool]:
+            n = len(nums)
+            drops = 0
+            answers = []
+            for i in range(n):
+                if i > 0 and nums[i - 1] > nums[i]:
+                    drops += 1
+                wrap = 1 if nums[i] > nums[0] else 0
+                answers.append(drops + wrap <= 1)
+            return answers
+
+=== ID: zt-running-sum-of-1d-array
+原题：大厂真题 · Running Sum of 1d Array（一维数组的动态和）
+[🍼 宝宝题 → "baby"]
+  title: 存完一共几块
+  ask: 存钱罐从 0 块开始，每天把 `coins` 里的一个数存进去（第 0 天存第 0 个，第 1 天存第 1 个……）。全部存完，罐里一共有多少块？交出这个数。
+  hint: 先让 `total = 0`，再用 `for money in coins:` 把每天的钱 `total += money` 加进去。
+  code（只给你看，不用翻译）:
+    def saved(coins: list[int]) -> int:
+        total = 0
+        for money in coins:
+            total += money
+        return total
+[🧩 热身小题 → "mini"]
+  title: 哪天存够了
+  ask: 存钱罐从 0 块开始，第 0 天、第 1 天……依次存进 coins 里的钱。第几天存完以后，罐里第一次有 target 块或更多？交出那天的号码，一直存不够就交 -1。
+  hint: total 记罐里现在一共多少：每天 total += 当天的钱，加完马上看够不够 target。不用每天从头重加。
+  code（只给你看，不用翻译）:
+    def first_day(coins: list[int], target: int) -> int:
+        total = 0
+        for day, money in enumerate(coins):
+            total += money
+            if total >= target:
+                return day
+        return -1
+[🔀 变式 1 → "vary"[0]]
+  title: 从右往左加
+  ask: 给你一串数 `nums`（至少一个数）。算出每个位置「从这个数一直加到最后一个数」的和，按原来的位置排成新的一串交出来。
+  hint: 从最后一个数开始往前加：用 `reversed(nums)` 倒着拿数，加出来的答案也是倒着的，最后用 `sums[::-1]` 倒回来。
+  was: 每个位置是从第一个数一直加到这里的和
+  now: 每个位置是从这里一直加到最后一个数的和（从右往左加）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def suffixSum(self, nums: list[int]) -> list[int]:
+            sums = []
+            total = 0
+            for number in reversed(nums):
+                total += number
+                sums.append(total)
+            return sums[::-1]
+[🔀 变式 2 → "vary"[1]]
+  title: 最近 k 个数的和
+  ask: 给你一串数 `nums`（至少一个数）和一个数 `k`（至少是 1）。算出每个位置「从这里往前数 `k` 个数（包括自己）」的和；前面不够 `k` 个时，就把前面的全加上。排成新的一串交出来。
+  hint: 还是接着上一个的和加新数；只是超过 `k` 个时，要把掉出去的那个数 `nums[i - k]` 减掉。
+  was: 从第一个数开始，前面的数全都加进来
+  now: 只加最近的 `k` 个数（包括自己），前面不够 `k` 个就全加
+  code（只给你看，不用翻译）:
+    class Solution:
+        def windowSum(self, nums: list[int], k: int) -> list[int]:
+            sums = []
+            total = 0
+            for i, number in enumerate(nums):
+                total += number
+                if i >= k:
+                    total -= nums[i - k]
+                sums.append(total)
+            return sums
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 很多次问一段的和
+  ask: 给你一串数 `nums`，还有好几个询问 `queries`，每个询问是 [left, right]（从 0 开始数，保证 0 ≤ `left` ≤ `right` < `nums` 的长度）。每个询问都要算出从第 `left` 个加到第 `right` 个（两头都算）的和，按询问的顺序排成一串交出来。
+  hint: 先照原题把前缀和 `sums` 算好。从 `left` 加到 `right`，就是「加到 `right` 的和」减去「加到 `left` 前一个的和」。
+  was: 只要交出每个位置「从第一个数加到这里」的和
+  now: 有很多次询问：每次问第 `left` 个到第 `right` 个数的和，每次都要回答得快
+  q: 如果有很多次询问，每次问第 `left` 到第 `right` 个数的和，怎么才能回答得快？
+  talk: 可以这样说：先 O(n) 算出前缀和（从头加到每一格的和），之后每个询问用两个前缀和相减，O(1) 就能回答，q 个询问一共 O(n + q)，空间 O(n)。如果数还会被改，就要换成树状数组（一种能边改边求和的工具）。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def rangeSums(self, nums: list[int], queries: list[list[int]]) -> list[int]:
+            sums = []
+            total = 0
+            for number in nums:
+                total += number
+                sums.append(total)
+            answers = []
+            for left, right in queries:
+                before = sums[left - 1] if left > 0 else 0
+                answers.append(sums[right] - before)
+            return answers
+
+=== ID: zt-subarray-sums-divisible-by-k
+原题：大厂真题 · Subarray Sums Divisible by K（和可被 K 整除的子数组）
+[🍼 宝宝题 → "baby"]
+  title: 每种余数有几个
+  ask: 给你一排整数 `nums` 和 `k`。摆好 `k` 个格子（编号 0 到 k-1），每格先写 0。每个数除以 `k` 余几，就在几号格子上加 1。交出这排格子。
+  hint: `[0] * k` 做出 `k` 个写着 0 的格子；每个 `x` 算出 `x % k`，那一格就 `+= 1`。
+  code（只给你看，不用翻译）:
+    def rem_counts(nums: list[int], k: int) -> list[int]:
+        seen = [0] * k
+        for x in nums:
+            seen[x % k] += 1
+        return seen
+[🧩 热身小题 → "mini"]
+  title: 余数一样的配对
+  ask: 给你一排整数 nums 和 k。挑两个数（一前一后），除以 k 的余数一样，就算一对。一共有几对？试试用 k 个格子记每种余数见过几次：走到一个数，先看能和前面几个配对，再把自己记上。
+  hint: 每个 x 先算 r = x % k（Python 里 -1 % 3 也是 2）；前面余数是 r 的有几个就多几对，再把 seen[r] 加 1。
+  code（只给你看，不用翻译）:
+    def same_rem_pairs(nums: list[int], k: int) -> int:
+        seen = [0] * k
+        count = 0
+        for x in nums:
+            r = x % k
+            count += seen[r]
+            seen[r] += 1
+        return count
+[🔀 变式 1 → "vary"[0]]
+  title: 和除以 k 余 r 的段
+  ask: 给你一串整数 `nums`、一个正整数 `k` 和一个数 `r`（0 ≤ `r` < `k`）。数一数有几段连在一起的数，加起来除以 `k` 正好余 `r`。交出一共有几段。负数的余数照 Python 的算法（比如 -2 除以 5 余 3）。
+  hint: 中间那段余 `r`，说明以前的余数比现在少 `r`。所以查格子时不查 `remainder`，改查 `(remainder - r) % k`，别的都不用改。
+  was: 一段数加起来要能被 `k` 整除，也就是除以 `k` 余 0
+  now: 一段数加起来除以 `k` 要正好余 `r`（`r` 是另外给你的数）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def subarraysWithRemainder(self, nums: List[int], k: int, r: int) -> int:
+            remainder_count = [0] * k
+            remainder_count[0] = 1
+            running = 0
+            count = 0
+            for number in nums:
+                running += number
+                remainder = running % k
+                count += remainder_count[(remainder - r) % k]
+                remainder_count[remainder] += 1
+            return count
+[🔀 变式 2 → "vary"[1]]
+  title: 至少两个数的段
+  ask: 给你一串整数 `nums` 和一个正整数 `k`。数一数有几段连在一起、至少有 2 个数的段，加起来能被 `k` 整除（除以 `k` 余 0）。只有 1 个数的段不算。交出一共有几段。
+  hint: 现在的总和不能和「上一步」的总和配对（中间只有 1 个数）。所以格子晚一步记：用 `previous` 存上一步的余数，查完才把它记进去。
+  was: 只有 1 个数的段也算，比如 [5] 自己就能被 5 整除
+  now: 每段至少要有 2 个数，只有 1 个数的段不算
+  code（只给你看，不用翻译）:
+    class Solution:
+        def subarraysDivByKAtLeast2(self, nums: List[int], k: int) -> int:
+            remainder_count = [0] * k
+            previous = 0
+            running = 0
+            count = 0
+            for number in nums:
+                running += number
+                remainder = running % k
+                count += remainder_count[remainder]
+                remainder_count[previous] += 1
+                previous = remainder
+            return count
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 特别大的 k
+  ask: 给你一串整数 `nums`（最多 3 万个，可能有负数和 0）和一个正整数 `k`，`k` 可能特别大，最大到 10 亿。数一数有几段连在一起的数，加起来能被 `k` 整除（除以 `k` 余 0）。交出一共有几段。
+  hint: 列表开不了那么大，就换成字典 `remainder_count`：只给出现过的余数记次数，没出现过的用 `get` 当成 0 次。
+  was: k 不大，可以用 `[0] * k` 给每种余数都开一个格子
+  now: k 可能特别大（最大 10 亿），开 k 个格子会把内存撑爆，只能给真的出现过的余数记账
+  q: 如果 k 特别大（比如 10 亿），`[0] * k` 开那么多格子还放得下吗？
+  talk: 可以这样说：原来的 `[0] * k` 要开 k 个格子，k 到 10 亿就放不下了。换成字典，只记真的出现过的余数，最多 n + 1 种。每个数只看一次，时间 O(n)，空间 O(min(n, k))。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def subarraysDivByK(self, nums: List[int], k: int) -> int:
+            remainder_count = {0: 1}
+            running = 0
+            count = 0
+            for number in nums:
+                running += number
+                remainder = running % k
+                count += remainder_count.get(remainder, 0)
+                remainder_count[remainder] = remainder_count.get(remainder, 0) + 1
+            return count
+
+=== ID: zt-majority-element-ii
+原题：大厂真题 · Majority Element II（多数元素 II）
+[🍼 宝宝题 → "baby"]
+  title: 座位卡上加一票
+  ask: 一张座位卡 `seat` 写着 [候选人, 票数]。来了一张写着 `number` 的票：和卡上的候选人一样，就给他加一票；不一样就不动。交出这张座位卡。
+  hint: `seat[0]` 是候选人，`seat[1]` 是票数；先比 `seat[0] == number`，一样就 `seat[1] += 1`。
+  code（只给你看，不用翻译）:
+    def add_vote(seat: list[int], number: int) -> list[int]:
+        if seat[0] == number:
+            seat[1] += 1
+        return seat
+[🧩 热身小题 → "mini"]
+  title: 两个座位投一票
+  ask: seats 是两个候选人座位，每个写成 [候选人, 票数]（没人坐是 None）。来了一张 number 票：和谁一样就给谁加一票；都不一样就坐到票数是 0 的座位，记 1 票；没有空位，两人各减一票。交出新的 seats。
+  hint: 按顺序查：先看 number 和两个候选人一不一样，再找票数是 0 的座位，最后才一起抵消。做完一步就 return。
+  code（只给你看，不用翻译）:
+    def vote2(seats: list[list[int | None]], number: int) -> list[list[int | None]]:
+        for seat in seats:
+            if seat[0] == number:
+                seat[1] += 1
+                return seats
+        for seat in seats:
+            if seat[1] == 0:
+                seat[0], seat[1] = number, 1
+                return seats
+        for seat in seats:
+            seat[1] -= 1
+        return seats
+[🔀 变式 1 → "vary"[0]]
+  title: 有弃权票的选举
+  ask: 一串选票 `nums`：每个数是投给的候选人编号，0 表示弃权（谁都不投）。不是 0 的票叫有效票，一共 m 张。找出所有得票比 m 的三分之一还多的候选人，装进列表交出（顺序随便）；没有就交出空列表。
+  hint: 投票时碰到 0 就用 `continue` 跳过，它不参加抵消；最后算 `limit` 时，总票数也要先减掉 0 的张数。
+  was: 每个数都算一票，找出现次数超过全部 n 个数三分之一的数
+  now: 0 是弃权票（谁都不投），不算票；只按不是 0 的有效票算三分之一
+  code（只给你看，不用翻译）:
+    class Solution:
+        def majorityElement(self, nums: List[int]) -> List[int]:
+            first = None
+            second = None
+            first_votes = 0
+            second_votes = 0
+            for number in nums:
+                if number == 0:
+                    continue
+                if number == first:
+                    first_votes += 1
+                elif number == second:
+                    second_votes += 1
+                elif first_votes == 0:
+                    first = number
+                    first_votes = 1
+                elif second_votes == 0:
+                    second = number
+                    second_votes = 1
+                else:
+                    first_votes -= 1
+                    second_votes -= 1
+            limit = (len(nums) - nums.count(0)) // 3
+            result = []
+            for candidate in [first, second]:
+                if candidate is not None and nums.count(candidate) > limit:
+                    result.append(candidate)
+            return result
+[🔀 变式 2 → "vary"[1]]
+  title: 超过四分之一的数
+  ask: 一串数 `nums` 一共有 n 个。找出所有出现次数比 n 的四分之一还多的数，装进列表交出（顺序随便）；一个都没有就交出空列表。
+  hint: 超过四分之一的数最多 3 个，所以照着 `second` 的样子再加一个候选人 `third`；四个不同的数一起抵消；`limit` 改成 `len(nums) // 4`。
+  was: 找出现次数超过 n 的三分之一的数（这样的数最多 2 个）
+  now: 找出现次数超过 n 的四分之一的数（这样的数最多 3 个）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def majorityElement(self, nums: List[int]) -> List[int]:
+            first = None
+            second = None
+            third = None
+            first_votes = 0
+            second_votes = 0
+            third_votes = 0
+            for number in nums:
+                if number == first:
+                    first_votes += 1
+                elif number == second:
+                    second_votes += 1
+                elif number == third:
+                    third_votes += 1
+                elif first_votes == 0:
+                    first = number
+                    first_votes = 1
+                elif second_votes == 0:
+                    second = number
+                    second_votes = 1
+                elif third_votes == 0:
+                    third = number
+                    third_votes = 1
+                else:
+                    first_votes -= 1
+                    second_votes -= 1
+                    third_votes -= 1
+            limit = len(nums) // 4
+            result = []
+            for candidate in [first, second, third]:
+                if candidate is not None and nums.count(candidate) > limit:
+                    result.append(candidate)
+            return result
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 分在好几台电脑上
+  ask: 一大串数被分成了好几份，`parts` 里每一份是一个列表（有的份可能是空的），所有份加起来一共 n 个数。找出所有出现次数比 n 的三分之一还多的数，从小到大排好交出；一个都没有就交出空列表。
+  hint: 每份先请原题的 `majorityElement` 找出自己那份的答案，放进袋子 `candidates`；再把每个候选人在各份里出现的次数加起来，和总数的三分之一比。
+  was: 所有的数都在一个列表 `nums` 里，想看哪个就看哪个
+  now: 数分成了好几份 `parts`（好比放在好几台电脑上），每份先自己算，最后再把结果合起来
+  q: 如果数太多，分成好几份放在好几台电脑上，每台只能看自己那份，怎么找出超过三分之一的数？
+  talk: 可以这样说：每台电脑先跑原来的摩尔投票，交回自己那份里超过三分之一的数，最多 2 个；一个数在每份里都不够三分之一，总数里也不会够，所以不会漏。再让每台数一数这些候选人。时间 O(n)，额外空间 O(m)，m 是份数。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def majorityElement(self, nums: List[int]) -> List[int]:
+            first = None
+            second = None
+            first_votes = 0
+            second_votes = 0
+            for number in nums:
+                if number == first:
+                    first_votes += 1
+                elif number == second:
+                    second_votes += 1
+                elif first_votes == 0:
+                    first = number
+                    first_votes = 1
+                elif second_votes == 0:
+                    second = number
+                    second_votes = 1
+                else:
+                    first_votes -= 1
+                    second_votes -= 1
+            limit = len(nums) // 3
+            result = []
+            for candidate in [first, second]:
+                if candidate is not None and nums.count(candidate) > limit:
+                    result.append(candidate)
+            return result
+    
+        def majorityOfParts(self, parts: List[List[int]]) -> List[int]:
+            candidates = set()
+            total = 0
+            for part in parts:
+                candidates.update(self.majorityElement(part))
+                total += len(part)
+            result = []
+            for candidate in candidates:
+                votes = 0
+                for part in parts:
+                    votes += part.count(candidate)
+                if votes > total // 3:
+                    result.append(candidate)
+            return sorted(result)
+
+=== ID: zt-find-the-length-of-the-longest-common-prefix
+原题：大厂真题 · Find the Length of the Longest Common Prefix（最长公共前缀的长度）
+[🍼 宝宝题 → "baby"]
+  title: 擦掉最右边一位
+  ask: 黑板上写着一个正整数 `num`。擦掉它最右边的那一位数字，剩下的数是多少？只有一位数的话，擦完就剩 0。
+  hint: `//` 是整除（只要商）：`num // 10` 就是除以 10 不要余数，正好擦掉最右边一位。
+  code（只给你看，不用翻译）:
+    def drop_last(num: int) -> int:
+        return num // 10
+[🧩 热身小题 → "mini"]
+  title: 一位一位去掉
+  ask: 给你一个正整数 num，每次去掉最右边一位，直到变成 0。把每次剩下的数（包括 num 自己）按顺序交出来，它们就是 num 的所有前缀。比如 123 交出 [123, 12, 1]。试试用 // 10。
+  hint: while num > 0：先把 num 放进答案，再用 num //= 10 去掉最右边一位。
+  code（只给你看，不用翻译）:
+    def prefixes(num: int) -> list[int]:
+        res = []
+        while num > 0:
+            res.append(num)
+            num //= 10
+        return res
+[🔀 变式 1 → "vary"[0]]
+  title: 最长的公共前缀是几
+  ask: 给你两组正整数 `arr1` 和 `arr2`。从两组里各挑一个数配成一对，从最左边开始一样的那几位数字，叫它们的公共前缀（比如 123 和 124 的公共前缀是 12）。交出所有配对里最长的公共前缀这个数；一样长的交出大的那个；一位都对不上就交出 0。
+  hint: 位数多的正整数一定更大（两位数比一位数大）。所以把 `len(str(number))` 换成 `number` 本身，`max` 留下的就是最长的前缀。
+  was: 交出最长的公共前缀有几位数字（它的长度）
+  now: 交出最长的公共前缀这个数本身；一样长的交出大的那个，一位都对不上交出 0
+  code（只给你看，不用翻译）:
+    class Solution:
+        def longestPrefixNumber(self, arr1: List[int], arr2: List[int]) -> int:
+            prefixes = set()
+            for number in arr1:
+                while number > 0:
+                    prefixes.add(number)
+                    number //= 10
+            longest = 0
+            for number in arr2:
+                while number > 0 and number not in prefixes:
+                    number //= 10
+                if number > 0:
+                    longest = max(longest, number)
+            return longest
+[🔀 变式 2 → "vary"[1]]
+  title: 三组数的公共前缀
+  ask: 给你三组正整数 `arr1`、`arr2`、`arr3`。从每组里各挑一个数，三个数从最左边开始全都一样的那几位，叫它们的公共前缀。交出所有挑法里最长的公共前缀有几位；一位都对不上就交出 0。
+  hint: 先把第一组和第二组「都有」的前缀找出来，放进新袋子 `both`；第三组的数再像原题那样一位一位去掉，直到 `both` 里有。
+  was: 从两组数里各挑一个，两个数配成一对来比
+  now: 从三组数里各挑一个，三个数从最左边开始要全都一样才算公共前缀
+  code（只给你看，不用翻译）:
+    class Solution:
+        def longestCommonPrefix(self, arr1: List[int], arr2: List[int], arr3: List[int]) -> int:
+            prefixes = set()
+            for number in arr1:
+                while number > 0:
+                    prefixes.add(number)
+                    number //= 10
+            both = set()
+            for number in arr2:
+                while number > 0:
+                    if number in prefixes:
+                        both.add(number)
+                    number //= 10
+            longest = 0
+            for number in arr3:
+                while number > 0 and number not in both:
+                    number //= 10
+                if number > 0:
+                    longest = max(longest, len(str(number)))
+            return longest
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 每个询问都要回答
+  ask: 给你两组正整数 `arr1` 和 `arr2`。`arr1` 是固定的号码本，`arr2` 里的数是一个一个来问的。对 `arr2` 的每个数，找出它和 `arr1` 里的数从最左边开始最多有几位一样（一位都对不上就是 0），按 `arr2` 的顺序交出这一串答案。
+  hint: 号码本 `prefixes` 只准备一次；原来用 `max` 只留最长的，现在每个询问的长度都放进列表 `answers`，对不上就放 0。
+  was: 只要交出所有配对里最长的那个长度，一个数就够了
+  now: `arr2` 的每个数都要单独回答：它和 `arr1` 里的数最长能有几位公共前缀，按顺序交出一串
+  q: 如果 arr1 是一本固定的号码本，arr2 的数一个一个来问，每来一个都要马上答出它最长能配几位呢？
+  talk: 可以这样说：号码本不变，所以先把 `arr1` 的所有前缀放进集合，只做一次；每来一个询问，就一位一位去掉右边去查。准备要 O(m×d)，每次询问只要 O(d)，d 是数字的位数，空间 O(m×d)。号码特别多时可以改用字典树（前缀树）省地方。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def longestPrefixEach(self, arr1: List[int], arr2: List[int]) -> List[int]:
+            prefixes = set()
+            for number in arr1:
+                while number > 0:
+                    prefixes.add(number)
+                    number //= 10
+            answers = []
+            for number in arr2:
+                while number > 0 and number not in prefixes:
+                    number //= 10
+                if number > 0:
+                    answers.append(len(str(number)))
+                else:
+                    answers.append(0)
+            return answers
+
+=== ID: zt-binary-subarrays-with-sum
+原题：大厂真题 · Binary Subarrays With Sum（和相同的二元子数组）
+[🍼 宝宝题 → "baby"]
+  title: 记事本上记一笔
+  ask: 记事本 `seen`（字典：动物 → 见过几次）。又看到一只 `item`：本子上有它，次数就加 1；还没有，就记成 1 次。交出记事本。
+  hint: `seen.get(item, 0)` 查 `item` 记了几次，没记过就当 0；加 1 以后再写回 `seen[item]`。
+  code（只给你看，不用翻译）:
+    def record(seen: dict[str, int], item: str) -> dict[str, int]:
+        seen[item] = seen.get(item, 0) + 1
+        return seen
+[🧩 热身小题 → "mini"]
+  title: 台阶高差配对
+  ask: heights 是一排台阶的高度。挑两级台阶（一级在前、一级在后），后面那级正好比前面那级高 goal，就算一对。一共有几对？试试用记事本记每种高度出现过几次，走到一级就往回查 h - goal。
+  hint: 走到高度 h：先查本子里 h - goal 出现过几次，加进答案；再把 h 记一次。先查后记，goal 是 0 时才不会自己配自己。
+  code（只给你看，不用翻译）:
+    def count_pairs(heights: list[int], goal: int) -> int:
+        seen = {}
+        answer = 0
+        for h in heights:
+            answer += seen.get(h - goal, 0)
+            seen[h] = seen.get(h, 0) + 1
+        return answer
+[🔀 变式 1 → "vary"[0]]
+  title: 1 比 0 多 goal 个
+  ask: 给你一串只有 0 和 1 的数 `nums` 和一个数 `goal`（不小于 0）。数一数有几段连在一起的数，里面 1 的个数正好比 0 的个数多 `goal` 个。交出一共有几段。
+  hint: 把 0 当成 -1 来加：碰到 1 加 1、碰到 0 减 1，一段的和就是「1 比 0 多几个」。只改加总和的那一句。
+  was: 一段里的数加起来正好是 `goal`，也就是 1 正好有 `goal` 个
+  now: 一段里 1 的个数要比 0 的个数正好多 `goal` 个
+  code（只给你看，不用翻译）:
+    class Solution:
+        def numSubarraysMoreOnes(self, nums: list[int], goal: int) -> int:
+            sum_count = {0: 1}
+            running_sum = 0
+            answer = 0
+            for number in nums:
+                running_sum += 1 if number == 1 else -1
+                answer += sum_count.get(running_sum - goal, 0)
+                sum_count[running_sum] = sum_count.get(running_sum, 0) + 1
+            return answer
+[🔀 变式 2 → "vary"[1]]
+  title: 和为 goal 的最长段
+  ask: 给你一串只有 0 和 1 的数 `nums` 和一个数 `goal`。在所有连在一起、加起来正好等于 `goal` 的段里，找出最长的那段，交出它有几个数。一段都没有就交出 0。
+  hint: 记事本不再记「出现过几次」，改记「这个和第一次出现在哪」。要最长，开头就要越靠前越好，所以只记第一次。
+  was: 数一数有几段加起来正好是 `goal`
+  now: 在加起来正好是 `goal` 的段里，找出最长的那段，交出它有几个数
+  code（只给你看，不用翻译）:
+    class Solution:
+        def longestSubarrayWithSum(self, nums: list[int], goal: int) -> int:
+            first_at = {0: -1}
+            running_sum = 0
+            answer = 0
+            for i, number in enumerate(nums):
+                running_sum += number
+                if running_sum - goal in first_at:
+                    answer = max(answer, i - first_at[running_sum - goal])
+                if running_sum not in first_at:
+                    first_at[running_sum] = i
+            return answer
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 和在一个范围里
+  ask: 给你一串只有 0 和 1 的数 `nums`，还有两个数 `lower` 和 `upper`（0 ≤ `lower` ≤ `upper`）。数一数有几段连在一起的数，加起来至少是 `lower`、最多是 `upper`（正好等于两头的也算）。交出一共有几段。
+  hint: 以前只查一种和 `running_sum - goal`；现在让 `goal` 从 `lower` 走到 `upper`，每种都查一次，加起来。
+  was: 一段里 1 的个数要正好是 `goal`
+  now: 一段里 1 的个数只要在 `lower` 到 `upper` 之间（两头都算）就行
+  q: 如果不要求正好是 goal，只要 1 的个数在 lower 到 upper 之间就算，一共有几段呢？
+  talk: 可以这样说：还是前缀和加哈希表，只是每到一个位置，把 lower 到 upper 的每种和都查一次。时间 O(n×w)，w 是 upper − lower + 1，空间 O(n)。范围很宽时，可以用「和最多 upper 的段数」减「和最多 lower − 1 的段数」，每个用滑动窗口（两根手指）O(n) 算出来。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def numSubarraysInRange(self, nums: list[int], lower: int, upper: int) -> int:
+            sum_count = {0: 1}
+            running_sum = 0
+            answer = 0
+            for number in nums:
+                running_sum += number
+                for goal in range(lower, upper + 1):
+                    answer += sum_count.get(running_sum - goal, 0)
+                sum_count[running_sum] = sum_count.get(running_sum, 0) + 1
+            return answer
+
+=== ID: zt-sort-an-array
+原题：大厂真题 · Sort an Array（排序数组）
+[🍼 宝宝题 → "baby"]
+  title: 剩下的整段接上
+  ask: 拉拉链拉到最后，有一排已经放完了。另一排 `row` 从第 `i` 个起（从 0 开始数）还没放，把它们按顺序整段接到 `merged` 的最后面，交出 `merged`。
+  hint: `row[i:]` 是从第 `i` 个一直到最后的一段；`extend` 把这一整段接到 `merged` 后面。
+  code（只给你看，不用翻译）:
+    def attach_rest(merged: list[int], row: list[int], i: int) -> list[int]:
+        merged.extend(row[i:])
+        return merged
+[🧩 热身小题 → "mini"]
+  title: 拉拉链合成一排
+  ask: 给你两排已经从小到大排好的数 `left` 和 `right`，把它们合成一排，还是从小到大。像拉拉链：两根手指 `i`、`j` 指着两排最前面，比一比，小的先放（一样大先放 `left` 的）。
+  hint: `left[i] <= right[j]` 就放 `left[i]`、`i` 往后挪，不然放 `right[j]`、`j` 往后挪；一排放完，用 `extend` 接上剩下的。
+  code（只给你看，不用翻译）:
+    def merge(left: list[int], right: list[int]) -> list[int]:
+        merged = []
+        i = 0
+        j = 0
+        while i < len(left) and j < len(right):
+            if left[i] <= right[j]:
+                merged.append(left[i])
+                i += 1
+            else:
+                merged.append(right[j])
+                j += 1
+        merged.extend(left[i:])
+        merged.extend(right[j:])
+        return merged
+[🔀 变式 1 → "vary"[0]]
+  title: 从大到小排队
+  ask: 给你一串整数 `nums`，不用现成的排序工具，自己动手把它们从大到小排好（大的在前面，一样大的挨着放），交出排好的一串。
+  hint: 只改比大小那一句：`left[i] <= right[j]` 改成 `left[i] >= right[j]`，每次先放大的。两半交给自己排，也会排成从大到小。
+  was: 把一串整数从小到大排好
+  now: 把一串整数从大到小排好
+  code（只给你看，不用翻译）:
+    class Solution:
+        def sortArray(self, nums: list[int]) -> list[int]:
+            if len(nums) <= 1:
+                return nums
+            middle = len(nums) // 2
+            left = self.sortArray(nums[:middle])
+            right = self.sortArray(nums[middle:])
+            merged = []
+            i = 0
+            j = 0
+            while i < len(left) and j < len(right):
+                if left[i] >= right[j]:
+                    merged.append(left[i])
+                    i += 1
+                else:
+                    merged.append(right[j])
+                    j += 1
+            merged.extend(left[i:])
+            merged.extend(right[j:])
+            return merged
+[🔀 变式 2 → "vary"[1]]
+  title: 排好并去掉重复
+  ask: 给你一串整数 `nums`，里面可能有一样的数。不用现成的排序工具，把它们从小到大排好，一样的数只留一个，交出排好的一串。
+  hint: 两半交给自己排时，已经各自去掉了重复。合的时候两根手指指着一样的数，就让右边的手指先跳过它，只放左边那个。
+  was: 一样的数都留着，全部排好
+  now: 一样的数只留一个：排好后每个数只出现一次
+  code（只给你看，不用翻译）:
+    class Solution:
+        def sortUnique(self, nums: list[int]) -> list[int]:
+            if len(nums) <= 1:
+                return nums
+            middle = len(nums) // 2
+            left = self.sortUnique(nums[:middle])
+            right = self.sortUnique(nums[middle:])
+            merged = []
+            i = 0
+            j = 0
+            while i < len(left) and j < len(right):
+                if left[i] <= right[j]:
+                    if left[i] == right[j]:
+                        j += 1
+                    merged.append(left[i])
+                    i += 1
+                else:
+                    merged.append(right[j])
+                    j += 1
+            merged.extend(left[i:])
+            merged.extend(right[j:])
+            return merged
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 顺便数逆序对
+  ask: 给你一串整数 `nums`。如果前面的一个数比后面的一个数大（不一定挨着），它们就叫一对逆序对。数一数 `nums` 里一共有几对逆序对，交出这个数。一样大的两个数不算。
+  hint: 合并时，右边的数先放下去，说明左边还没放的数都比它大，一下子多出 `len(left) - i` 对；用 `self.inversions` 记下来。
+  was: 只要把数排好，交出排好的一串
+  now: 排的时候顺便数逆序对：前面的数比后面的数大的一对，交出一共有几对
+  q: 如果排好序的同时，还要数一数有几对数是前面的比后面的大（逆序对）呢？
+  talk: 可以这样说：归并排序合并时，右边的数要是先放，左边还没放的 `len(left) - i` 个数都比它大，一下子数出这么多对。排序本来就是 O(n log n)，只多一行加法，时间还是 O(n log n)，空间 O(n)。再问「前面的数比后面的两倍还大」，也是合并前用两根手指数一遍。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def sortArray(self, nums: list[int]) -> list[int]:
+            if len(nums) <= 1:
+                return nums
+            middle = len(nums) // 2
+            left = self.sortArray(nums[:middle])
+            right = self.sortArray(nums[middle:])
+            merged = []
+            i = 0
+            j = 0
+            while i < len(left) and j < len(right):
+                if left[i] <= right[j]:
+                    merged.append(left[i])
+                    i += 1
+                else:
+                    merged.append(right[j])
+                    self.inversions += len(left) - i
+                    j += 1
+            merged.extend(left[i:])
+            merged.extend(right[j:])
+            return merged
+    
+        def countInversions(self, nums: list[int]) -> int:
+            self.inversions = 0
+            self.sortArray(nums)
+            return self.inversions
+
+=== ID: zt-count-subarrays-with-majority-element-i
+原题：大厂真题 · Count Subarrays With Majority Element I（统计主要元素子数组数目 I）
+[🍼 宝宝题 → "baby"]
+  title: 有几层比我低
+  ask: 你现在站在第 `level` 层。`stops` 记着你以前停过的每一层（可能有重复）。数一数，有几次停的层比现在这层低？交出这个数。
+  hint: 先让 `count = 0`；用 `for h in stops:` 一层层看，`h < level` 就 `count += 1`。
+  code（只给你看，不用翻译）:
+    def count_lower(stops: list[int], level: int) -> int:
+        count = 0
+        for h in stops:
+            if h < level:
+                count += 1
+        return count
+[🧩 热身小题 → "mini"]
+  title: 结尾在最后的好段
+  ask: 像爬楼梯一样走过 `nums`：碰到 `target` 上一层，别的数下一层，从第 0 层出发。以最后一个数结尾、`target` 超过一半的好段有几段？就是数一数以前停过的层（含出发点）有几次比最后那层低。
+  hint: 把每一步停的层都记进 `stops`（开头先放 0），走完再数最后那层前面，有几个比它低。
+  code（只给你看，不用翻译）:
+    def good_at_end(nums: list[int], target: int) -> int:
+        level = 0
+        stops = [0]
+        for number in nums:
+            if number == target:
+                level += 1
+            else:
+                level -= 1
+            stops.append(level)
+        count = 0
+        for h in stops[:-1]:
+            if h < level:
+                count += 1
+        return count
+[🔀 变式 1 → "vary"[0]]
+  title: 不到一半的段
+  ask: 给你一串数 `nums` 和一个数 `target`。数一数有多少段连在一起的数，里面 `target` 出现的次数少于这一段长度的一半（正好一半不算）。交出一共有几段。
+  hint: `target` 少于一半，就是别的数多于一半。把爬楼梯反过来：碰到不是 `target` 的数上楼，碰到 `target` 下楼，别的都不用改。
+  was: `target` 出现的次数要超过这一段长度的一半
+  now: `target` 出现的次数要少于这一段长度的一半（正好一半也不算）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def countMinoritySubarrays(self, nums: List[int], target: int) -> int:
+            times_at = Counter({0: 1})
+            level = 0
+            lower = 0
+            answer = 0
+            for number in nums:
+                if number != target:
+                    lower += times_at[level]
+                    level += 1
+                else:
+                    level -= 1
+                    lower -= times_at[level]
+                answer += lower
+                times_at[level] += 1
+            return answer
+[🔀 变式 2 → "vary"[1]]
+  title: 超过三分之一的段
+  ask: 给你一串数 `nums` 和一个数 `target`。数一数有多少段连在一起的数，里面 `target` 出现的次数比这一段长度的三分之一还多。交出一共有几段。
+  hint: 超过三分之一，就是 `target` 的个数乘 2 比别的数多。所以碰到 `target` 一下爬 2 层，爬 2 层时这两层停过的次数都要加进 `lower`。
+  was: `target` 出现的次数要超过这一段长度的一半
+  now: `target` 出现的次数超过这一段长度的三分之一就算
+  code（只给你看，不用翻译）:
+    class Solution:
+        def countThirdSubarrays(self, nums: List[int], target: int) -> int:
+            times_at = Counter({0: 1})
+            level = 0
+            lower = 0
+            answer = 0
+            for number in nums:
+                if number == target:
+                    lower += times_at[level] + times_at[level + 1]
+                    level += 2
+                else:
+                    level -= 1
+                    lower -= times_at[level]
+                answer += lower
+                times_at[level] += 1
+            return answer
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最长的好段
+  ask: 给你一串数 `nums` 和一个数 `target`。在所有连在一起、`target` 出现的次数超过这一段长度一半的段里，找出最长的那段，交出它有几个数。一段都没有就交出 0。
+  hint: 还是爬楼梯；记事本改成记每一层第一次停在哪里 `first_at`。现在高于 0 就整段都行，不然找最早停在低一层 `level - 1` 的地方。
+  was: 数一数有几段里 `target` 超过一半
+  now: 在 `target` 超过一半的段里，找出最长的那段，交出它有几个数
+  q: 如果不是数有几段，而是要找出 target 超过一半的最长那段，它有几个数呢？
+  talk: 可以这样说：还是把 `target` 记 +1、别的记 −1 的前缀和。现在高于 0 就整段都行；不然找第一次出现「比现在低 1」的位置，因为每次只变 1，更低的地方一定先经过它。只记每个高度第一次出现的位置，时间 O(n)，空间 O(n)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def longestMajoritySubarray(self, nums: List[int], target: int) -> int:
+            first_at = {0: -1}
+            level = 0
+            answer = 0
+            for i, number in enumerate(nums):
+                if number == target:
+                    level += 1
+                else:
+                    level -= 1
+                if level > 0:
+                    answer = i + 1
+                elif level - 1 in first_at:
+                    answer = max(answer, i - first_at[level - 1])
+                if level not in first_at:
+                    first_at[level] = i
+            return answer
+
+=== ID: zt-count-number-of-nice-subarrays
+原题：大厂真题 · Count Number of Nice Subarrays（统计「优美子数组」）
+[🍼 宝宝题 → "baby"]
+  title: 给记事本记一笔
+  ask: 记事本 `times_seen`（字典：动物 → 见过几次）记着路上每种动物见过几次。又看见一只 `animal`，给它记一笔：本子上没有它就从 0 算起，再加 1。交出记好的本子。
+  hint: `times_seen.get(animal, 0)` 查它原来见过几次（没记过就当 0），加 1 再写回 `times_seen[animal]`。
+  code（只给你看，不用翻译）:
+    def add_one(times_seen: dict[str, int], animal: str) -> dict[str, int]:
+        times_seen[animal] = times_seen.get(animal, 0) + 1
+        return times_seen
+[🧩 热身小题 → "mini"]
+  title: 数差正好是 k 的对
+  ask: 给你一排数 `nums` 和 `k`，数一数有几对「前面一个数、后面一个数」，后面的正好比前面的大 `k`。试试一边走一边用记事本 `times_seen` 记每个数出现过几次。
+  hint: 走到 `number` 时，先查 `number - k` 出现过几次，加进答案；查完再把 `number` 的次数加 1。
+  code（只给你看，不用翻译）:
+    def count_pairs(nums: list[int], k: int) -> int:
+        times_seen = {}
+        pairs = 0
+        for number in nums:
+            pairs += times_seen.get(number - k, 0)
+            times_seen[number] = times_seen.get(number, 0) + 1
+        return pairs
+[🔀 变式 1 → "vary"[0]]
+  title: 正好 k 个偶数的段
+  ask: 给你一串正整数 `nums` 和一个数 `k`。数一数有多少段连在一起的数，里面正好有 `k` 个偶数（偶数就是除以 2 余 0 的数，像 2、4、6）。交出一共有几段。
+  hint: 把「是不是奇数」换成「是不是偶数」：`1 - number % 2` 碰到偶数得 1、碰到奇数得 0。记事本怎么查、怎么记都不用改。
+  was: 一段里要正好有 `k` 个奇数
+  now: 一段里要正好有 `k` 个偶数
+  code（只给你看，不用翻译）:
+    class Solution:
+        def numberOfSubarrays(self, nums: list[int], k: int) -> int:
+            times_seen = {0: 1}
+            even_count = 0
+            nice = 0
+            for number in nums:
+                even_count += 1 - number % 2
+                nice += times_seen.get(even_count - k, 0)
+                times_seen[even_count] = times_seen.get(even_count, 0) + 1
+            return nice
+[🔀 变式 2 → "vary"[1]]
+  title: 至少 k 个奇数的段
+  ask: 给你一串正整数 `nums` 和一个数 `k`（`k` 至少是 1）。数一数有多少段连在一起的数，里面至少有 `k` 个奇数（正好 `k` 个或更多都算）。交出一共有几段。
+  hint: 前面见过 0 个、1 个……一直到 `odd_count - k` 个奇数的地方，到这里都至少多了 `k` 个。所以要用 `for` 把这些个数都查一遍、加起来。
+  was: 一段里要正好有 `k` 个奇数
+  now: 一段里至少有 `k` 个奇数就算（比 `k` 个多也行）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def numberOfSubarraysAtLeast(self, nums: list[int], k: int) -> int:
+            times_seen = {0: 1}
+            odd_count = 0
+            nice = 0
+            for number in nums:
+                odd_count += number % 2
+                for fewer in range(odd_count - k + 1):
+                    nice += times_seen.get(fewer, 0)
+                times_seen[odd_count] = times_seen.get(odd_count, 0) + 1
+            return nice
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 格子表里的长方形
+  ask: 给你一个格子表 `grid`（每行一样长，里面是正整数）和一个数 `k`。在表里框出一个长方形（连着的几行、连着的几列，至少一格），数一数有几个这样的长方形里正好有 `k` 个奇数。交出一共有几个。
+  hint: 先定下长方形的上边 `top` 和下边 `bottom`，把中间几行压成一行：每列有几个奇数；长方形就变成了一段，交给原题的方法去数。
+  was: 一排数，数有几段连着的数里正好有 `k` 个奇数
+  now: 一个格子表 `grid`，数有几个长方形块里正好有 `k` 个奇数
+  q: 如果给你的是一个格子表（二维的），要数有几个长方形块里正好有 k 个奇数呢？
+  talk: 可以这样说：固定上边和下边，把中间几行压成一行，每列记有几个奇数，长方形就变成一段，用原来的前缀和加哈希表去数。上下边有 O(m²) 对，每对 O(n)，时间 O(m²×n)，空间 O(n)。行比列多时，可以把表转过来，让短的一边当行。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def numberOfSubarrays(self, nums: list[int], k: int) -> int:
+            times_seen = {0: 1}
+            odd_count = 0
+            nice = 0
+            for number in nums:
+                odd_count += number
+                nice += times_seen.get(odd_count - k, 0)
+                times_seen[odd_count] = times_seen.get(odd_count, 0) + 1
+            return nice
+    
+        def numberOfSubmatrices(self, grid: list[list[int]], k: int) -> int:
+            rows, cols = len(grid), len(grid[0])
+            total = 0
+            for top in range(rows):
+                column_odds = [0] * cols
+                for bottom in range(top, rows):
+                    for c in range(cols):
+                        column_odds[c] += grid[bottom][c] % 2
+                    total += self.numberOfSubarrays(column_odds, k)
+            return total

@@ -1,0 +1,529 @@
+=== ID: ext-minimum-number-of-operations-to-sort-a-binary-tree-by-level
+LeetCode #2471 · Minimum Number of Operations to Sort a Binary Tree by Level（逐层排序二叉树所需的最少操作数目）· Medium · 分类：二叉树
+题意：一棵树的每一层，都要从左到右排成从小到大。每次可以交换同一层的两个数，最少要换几次？
+整体思路：像看家谱一样，一代一代（一层一层）地看这棵树。每一层先把数字从左到右排成一排，再算最少换几次能排好：先排出一份正确的样子 `goal`，记下每个数应该坐哪个座位；然后从左往右，谁坐错了，就把它直接换到自己的座位上。每换一次至少有一个数坐对，所以不会白换。每层的次数加起来就是答案。
+代码：
+  1| # Definition for a binary tree node.
+  2| # class TreeNode:
+  3| #     def __init__(self, val=0, left=None, right=None):
+  4| #         self.val = val
+  5| #         self.left = left
+  6| #         self.right = right
+  7| class Solution:
+  8|     def minimumOperations(self, root: Optional[TreeNode]) -> int:
+  9|         answer = 0
+ 10|         level = [root]
+ 11|         while level:
+ 12|             values = []
+ 13|             for node in level:
+ 14|                 values.append(node.val)
+ 15|             answer += self.count_swaps(values)
+ 16|             next_level = []
+ 17|             for node in level:
+ 18|                 if node.left:
+ 19|                     next_level.append(node.left)
+ 20|                 if node.right:
+ 21|                     next_level.append(node.right)
+ 22|             level = next_level
+ 23|         return answer
+ 24| 
+ 25|     def count_swaps(self, values):
+ 26|         goal = sorted(values)
+ 27|         # where each value should stand after sorting
+ 28|         where = {}
+ 29|         for i in range(len(goal)):
+ 30|             where[goal[i]] = i
+ 31|         swaps = 0
+ 32|         for i in range(len(values)):
+ 33|             # keep sending the value at i to its own seat
+ 34|             while values[i] != goal[i]:
+ 35|                 seat = where[values[i]]
+ 36|                 values[i], values[seat] = values[seat], values[i]
+ 37|                 swaps += 1
+ 38|         return swaps
+
+=== ID: ext-minimum-number-of-visited-cells-in-a-grid
+LeetCode #2617 · Minimum Number of Visited Cells in a Grid（网格图中最少访问的格子数）· Hard · 分类：贪心
+题意：从左上角出发，每格的数字说明从这里最多能往右或往下跳几格；走到右下角最少要经过几个格子？走不到就交出 -1。
+整体思路：像跳格子游戏。一个格子只能从同一行左边、或同一列上边跳过来，所以我们一行一行、从左往右，算出走到每格最少经过几格。每行、每列各准备一个堆（会自动把最小的放最上面的盒子），里面放（经过几格, 最远能跳到哪）。算一个格子时，先把跳不到这么远的扔掉，堆顶就是能跳过来、经过格子最少的那个，再加 1 算上这格自己。最后看右下角。
+代码：
+  1| class Solution:
+  2|     def minimumVisitedCells(self, grid: List[List[int]]) -> int:
+  3|         rows = len(grid)
+  4|         cols = len(grid[0])
+  5|         # one heap per row and one per column, holding (cells visited, farthest reach)
+  6|         row_heaps = []
+  7|         for i in range(rows):
+  8|             row_heaps.append([])
+  9|         col_heaps = []
+ 10|         for j in range(cols):
+ 11|             col_heaps.append([])
+ 12| 
+ 13|         for i in range(rows):
+ 14|             for j in range(cols):
+ 15|                 if i == 0 and j == 0:
+ 16|                     steps = 1
+ 17|                 else:
+ 18|                     steps = float('inf')
+ 19|                     # from the left: drop cells that cannot jump this far
+ 20|                     row_heap = row_heaps[i]
+ 21|                     while row_heap and row_heap[0][1] < j:
+ 22|                         heapq.heappop(row_heap)
+ 23|                     if row_heap:
+ 24|                         steps = row_heap[0][0] + 1
+ 25|                     # from above: the same idea
+ 26|                     col_heap = col_heaps[j]
+ 27|                     while col_heap and col_heap[0][1] < i:
+ 28|                         heapq.heappop(col_heap)
+ 29|                     if col_heap:
+ 30|                         steps = min(steps, col_heap[0][0] + 1)
+ 31|                 if steps < float('inf'):
+ 32|                     heapq.heappush(row_heaps[i], (steps, j + grid[i][j]))
+ 33|                     heapq.heappush(col_heaps[j], (steps, i + grid[i][j]))
+ 34| 
+ 35|         # the last cell handled is the bottom-right corner
+ 36|         if steps == float('inf'):
+ 37|             return -1
+ 38|         return steps
+
+=== ID: ext-plates-between-candles
+LeetCode #2055 · Plates Between Candles（蜡烛之间的盘子）· Medium · 分类：二分查找
+题意：桌上一排盘子「*」和蜡烛「|」，每次问一段范围：这段里有几个盘子左右两边都有蜡烛（被蜡烛夹在中间）？
+整体思路：每次问一段桌子上「夹在两支蜡烛中间的盘子」有几个。只要找到这段里最左边的蜡烛和最右边的蜡烛，它们中间的盘子就都算数。所以先准备三张表：从头数到每个位置有几个盘子（前缀和）；每个位置往左最近的蜡烛；每个位置往右最近的蜡烛。之后每个问题只要查查表、做一次减法，很快就能回答。
+代码：
+  1| class Solution:
+  2|     def platesBetweenCandles(self, s: str, queries: List[List[int]]) -> List[int]:
+  3|         n = len(s)
+  4|         # plates[i]：位置 0 到 i-1 一共有几个盘子
+  5|         plates = [0] * (n + 1)
+  6|         for i in range(n):
+  7|             plates[i + 1] = plates[i]
+  8|             if s[i] == '*':
+  9|                 plates[i + 1] += 1
+ 10|         # left_candle[i]：位置 i 或它左边，最近的蜡烛在哪（没有就是 -1）
+ 11|         left_candle = [-1] * n
+ 12|         last = -1
+ 13|         for i in range(n):
+ 14|             if s[i] == '|':
+ 15|                 last = i
+ 16|             left_candle[i] = last
+ 17|         # right_candle[i]：位置 i 或它右边，最近的蜡烛在哪（没有就是 n）
+ 18|         right_candle = [n] * n
+ 19|         last = n
+ 20|         for i in range(n - 1, -1, -1):
+ 21|             if s[i] == '|':
+ 22|                 last = i
+ 23|             right_candle[i] = last
+ 24|         answer = []
+ 25|         for query in queries:
+ 26|             start = right_candle[query[0]]
+ 27|             end = left_candle[query[1]]
+ 28|             if start < end:
+ 29|                 answer.append(plates[end] - plates[start])
+ 30|             else:
+ 31|                 answer.append(0)
+ 32|         return answer
+
+=== ID: ext-binary-tree-zigzag-level-order-traversal
+LeetCode #103 · Binary Tree Zigzag Level Order Traversal（二叉树的锯齿形层序遍历）· Medium · 分类：二叉树
+题意：一层一层读出二叉树的数字，但方向要来回换：第一层从左往右，第二层从右往左，第三层又从左往右……
+整体思路：像全家按辈分点名：先点爷爷那一辈，再点爸爸那一辈，再点孩子那一辈（一层一层往下）。我们用一支队伍：每次把这一层的人全部叫出来，记下他们的数字，同时让他们的孩子排到队尾，等下一层。「锯齿形」是说方向要来回换：第一层从左往右，第二层从右往左……遇到该反着读的层，就把这一层的数字倒过来再放进答案。
+代码：
+  1| from collections import deque
+  2| # Definition for a binary tree node.
+  3| # class TreeNode:
+  4| #     def __init__(self, val=0, left=None, right=None):
+  5| #         self.val = val
+  6| #         self.left = left
+  7| #         self.right = right
+  8| class Solution:
+  9|     def zigzagLevelOrder(self, root: TreeNode | None) -> list[list[int]]:
+ 10|         if root is None:
+ 11|             return []
+ 12|         result = []
+ 13|         queue = deque([root])
+ 14|         left_to_right = True
+ 15|         while queue:
+ 16|             level = []
+ 17|             count = len(queue)
+ 18|             for i in range(count):
+ 19|                 node = queue.popleft()
+ 20|                 level.append(node.val)
+ 21|                 if node.left:
+ 22|                     queue.append(node.left)
+ 23|                 if node.right:
+ 24|                     queue.append(node.right)
+ 25|             if not left_to_right:
+ 26|                 level.reverse()
+ 27|             result.append(level)
+ 28|             left_to_right = not left_to_right
+ 29|         return result
+
+=== ID: ext-count-the-number-of-houses-at-a-certain-distance-ii
+LeetCode #3017 · Count the Number of Houses at a Certain Distance II（按距离统计房屋对数目 II）· Hard · 分类：图
+题意：1 到 n 号房子排成一条街，x 和 y 之间还有一条近路：对每个 k，数一数最少要走 k 步的房子对有几对（A 到 B、B 到 A 算两对）。
+整体思路：把房子想成一条街，x 和 y 之间多了一条近路，x 到 y 这段街加上近路围成一个圈。站在房子 i 派小人出去：每走一步，每个小人都踩到一栋新房子，所以「第 k 步有几个小人在走」就是「离 i 正好 k 步的房子有几栋」。一开始两个小人往两边走；走到路口 x、y 会多派一个；走到街的尽头就停；圈上两个方向的小人碰头也停。只记「第几步人数变了多少」，最后从头加起来。
+代码：
+  1| class Solution:
+  2|     def countOfPairs(self, n: int, x: int, y: int) -> List[int]:
+  3|         if x > y:
+  4|             x, y = y, x
+  5|         # change[d]：走过 d 步以后，还在走的小人会多几个（负数就是少几个）
+  6|         change = [0] * n
+  7|         for i in range(1, n + 1):
+  8|             # 从房子 i 走到几个关键地方，最少要几步
+  9|             to_first = min(i - 1, abs(i - y) + x)
+ 10|             to_last = min(n - i, abs(i - x) + 1 + (n - y))
+ 11|             to_x = min(abs(i - x), abs(i - y) + 1)
+ 12|             to_y = min(abs(i - y), abs(i - x) + 1)
+ 13|             outside = max(x - i, 0) + max(i - y, 0)
+ 14|             # 记下小人的数量在哪一步变多、变少
+ 15|             change[0] += 2
+ 16|             change[to_first] -= 1
+ 17|             change[to_last] -= 1
+ 18|             change[to_x] += 1
+ 19|             change[to_y] += 1
+ 20|             change[outside + (y - x) // 2] -= 1
+ 21|             change[outside + (y - x + 1) // 2] -= 1
+ 22|         answer = []
+ 23|         walkers = 0
+ 24|         for d in range(n):
+ 25|             walkers += change[d]
+ 26|             answer.append(walkers)
+ 27|         return answer
+
+=== ID: ext-game-of-life
+LeetCode #289 · Game of Life（生命游戏）· Medium · 分类：数学与几何
+题意：一个格子面板，1 是活细胞、0 是死细胞。按照「太孤单或太挤会死，正好 3 个活邻居会复活」的规则，让所有细胞同时变一次，直接改在面板上。
+整体思路：所有细胞要「同时」变。如果一边改一边数，后面的细胞会数到已经改过的邻居，就乱套了。所以先把整个面板抄一份叫 `old`：数邻居只看这份旧的，改只改在 `board` 上。每个格子都数一数周围 8 个邻居里有几个活细胞：活细胞太孤单（少于 2 个）或太挤（多于 3 个）就死掉；死细胞正好有 3 个活邻居就复活；其他情况保持原样。
+代码：
+  1| class Solution:
+  2|     def gameOfLife(self, board: list[list[int]]) -> None:
+  3|         # change board itself; nothing to return
+  4|         rows = len(board)
+  5|         cols = len(board[0])
+  6|         # copy the old board first, because every cell changes at the same moment
+  7|         old = []
+  8|         for row in board:
+  9|             old.append(row[:])
+ 10|         for r in range(rows):
+ 11|             for c in range(cols):
+ 12|                 # count the live cells among the 8 neighbors of (r, c)
+ 13|                 live = 0
+ 14|                 for dr in [-1, 0, 1]:
+ 15|                     for dc in [-1, 0, 1]:
+ 16|                         if dr == 0 and dc == 0:
+ 17|                             continue
+ 18|                         nr = r + dr
+ 19|                         nc = c + dc
+ 20|                         if 0 <= nr < rows and 0 <= nc < cols and old[nr][nc] == 1:
+ 21|                             live += 1
+ 22|                 if old[r][c] == 1 and (live < 2 or live > 3):
+ 23|                     board[r][c] = 0
+ 24|                 if old[r][c] == 0 and live == 3:
+ 25|                     board[r][c] = 1
+
+=== ID: ext-house-robber-iv
+LeetCode #2560 · House Robber IV（打家劫舍 IV）· Medium · 分类：双指针
+题意：小偷不能偷相邻的房子，至少要偷 k 间。他偷过的房子里钱最多的那间，钱数叫「能力」。这个能力最小能是多少？
+整体思路：玩「猜数字」（二分查找）。先猜一个能力值 `mid`：只许偷钱数不超过 `mid` 的房子，最多能偷几间？数法很简单：从左往右，遇到能偷的就偷，然后跳过它的邻居。偷得够 k 间，说明 `mid` 够用，答案可能更小，就往小了猜；不够就往大了猜。范围每次减半，很快就猜中最小的能力值。
+代码：
+  1| class Solution:
+  2|     def minCapability(self, nums: List[int], k: int) -> int:
+  3|         low = min(nums)
+  4|         high = max(nums)
+  5|         while low < high:
+  6|             mid = (low + high) // 2
+  7|             if self.can_rob(nums, k, mid):
+  8|                 high = mid
+  9|             else:
+ 10|                 low = mid + 1
+ 11|         return low
+ 12| 
+ 13|     def can_rob(self, nums, k, limit):
+ 14|         count = 0
+ 15|         i = 0
+ 16|         while i < len(nums):
+ 17|             if nums[i] <= limit:
+ 18|                 count += 1
+ 19|                 i += 2
+ 20|             else:
+ 21|                 i += 1
+ 22|         return count >= k
+
+=== ID: ext-count-number-of-texts
+LeetCode #2266 · Count Number of Texts（统计打字方案数）· Medium · 分类：回溯
+题意：老式手机打字，同一个键连按几次代表不同字母。给你收到的按键串，原来的文字可能有多少种？答案对 10^9+7 取余。
+整体思路：和「爬楼梯有几种走法」很像，要把小问题的答案记在表格里。表格 `ways` 的第 i 格记下「前 i 个按键能拼出几种文字」。算第 i 格时想：最后一个字母可能是连按了 1 次、2 次、3 次（7 和 9 键最多 4 次）同一个键打出来的，这几个按键必须一样；每种可能，都接在前面剩下部分的每种拼法后面，把它们的种数加起来就行。例子「22233」一共 8 种。
+代码：
+  1| class Solution:
+  2|     def countTexts(self, pressedKeys: str) -> int:
+  3|         MOD = 10**9 + 7
+  4|         n = len(pressedKeys)
+  5|         # ways[i]：前 i 个按键一共能拼出几种文字
+  6|         ways = [0] * (n + 1)
+  7|         ways[0] = 1
+  8|         for i in range(1, n + 1):
+  9|             key = pressedKeys[i - 1]
+ 10|             if key == '7' or key == '9':
+ 11|                 most = 4
+ 12|             else:
+ 13|                 most = 3
+ 14|             for length in range(1, most + 1):
+ 15|                 start = i - length
+ 16|                 if start < 0:
+ 17|                     break
+ 18|                 if pressedKeys[start] != key:
+ 19|                     break
+ 20|                 ways[i] = (ways[i] + ways[start]) % MOD
+ 21|         return ways[n]
+
+=== ID: ext-number-of-matching-subsequences
+LeetCode #792 · Number of Matching Subsequences（匹配子序列的单词数）· Medium · 分类：动态规划
+题意：给一个长字符串 s 和一堆单词：有几个单词能从 s 里删掉一些字母（剩下的顺序不变）得到？
+整体思路：像在车站排队等车：每个单词都在等它「下一个需要的字母」。一开始，每个单词都排进自己第一个字母的队（`waiting`）。然后让 `s` 的字母一个一个开过来：来了字母 c，就把在等 c 的那一队叫出来，每个单词往前走一格；整个单词都走完的，说明能从 s 里挑出来，数加 1；没走完的，去排它下一个需要的字母的队。这样 `s` 只要从头到尾看一遍。
+代码：
+  1| from collections import defaultdict
+  2| 
+  3| 
+  4| class Solution:
+  5|     def numMatchingSubseq(self, s: str, words: list[str]) -> int:
+  6|         # waiting[c] lists the words whose next needed letter is c, with how far each has got
+  7|         waiting = defaultdict(list)
+  8|         for word in words:
+  9|             waiting[word[0]].append((word, 0))
+ 10|         done = 0
+ 11|         for letter in s:
+ 12|             line = waiting[letter]
+ 13|             waiting[letter] = []
+ 14|             for word, index in line:
+ 15|                 index += 1
+ 16|                 if index == len(word):
+ 17|                     done += 1
+ 18|                 else:
+ 19|                     waiting[word[index]].append((word, index))
+ 20|         return done
+
+=== ID: ext-reward-top-k-students
+LeetCode #2512 · Reward Top K Students（奖励最顶尖的 K 名学生）· Medium · 分类：贪心
+题意：评语里每个表扬词加 3 分、每个批评词减 1 分。按分数从高到低排名（同分时学号小的在前），交出前 k 名学生的学号。
+整体思路：先把表扬词、批评词各装进一个袋子（集合，不装重复东西的袋子），查一个词在不在里面特别快。给每个学生打分：评语拆成一个个单词，表扬词加 3，批评词减 1。再排名：分高的在前，同分时学号小的在前。小技巧：把分数变成负数再从小到大排，分数越高反而越靠前。最后拿出前 k 个人的学号。
+代码：
+  1| class Solution:
+  2|     def topStudents(self, positive_feedback: list[str], negative_feedback: list[str], report: list[str], student_id: list[int], k: int) -> list[int]:
+  3|         good_words = set(positive_feedback)
+  4|         bad_words = set(negative_feedback)
+  5|         students = []
+  6|         for i in range(len(report)):
+  7|             score = 0
+  8|             for word in report[i].split():
+  9|                 if word in good_words:
+ 10|                     score += 3
+ 11|                 elif word in bad_words:
+ 12|                     score -= 1
+ 13|             # keep the score as a negative number, so sorting puts high scores first
+ 14|             students.append((-score, student_id[i]))
+ 15|         students.sort()
+ 16|         answer = []
+ 17|         for j in range(k):
+ 18|             answer.append(students[j][1])
+ 19|         return answer
+
+=== ID: ext-degree-of-an-array
+LeetCode #697 · Degree of an Array（数组的度）· Easy · 分类：贪心
+题意：一串数里出现最多的数出现的次数叫「度」：找最短的一段连着的数，让它的度和整串一样，交出这段的长度。
+整体思路：先数一数每个数出现几次，最多的次数就是「度」。想让一段的度和整串一样，这一段必须把某个出现最多的数全部装进去。装下 x 的全部，最短就是从 x 第一次出现到最后一次出现的那一段。所以用三本记事本，记下每个数出现几次、第一次在哪、最后一次在哪，再在出现最多的数里挑最短的那段。
+代码：
+  1| class Solution:
+  2|     def findShortestSubArray(self, nums: list[int]) -> int:
+  3|         count = {}
+  4|         first = {}
+  5|         last = {}
+  6|         for i, x in enumerate(nums):
+  7|             if x not in first:
+  8|                 first[x] = i
+  9|             last[x] = i
+ 10|             count[x] = count.get(x, 0) + 1
+ 11|         degree = max(count.values())
+ 12|         shortest = len(nums)
+ 13|         for x in count:
+ 14|             # the shortest piece holding every x runs from its first to its last place
+ 15|             if count[x] == degree:
+ 16|                 length = last[x] - first[x] + 1
+ 17|                 shortest = min(shortest, length)
+ 18|         return shortest
+
+=== ID: ext-swapping-nodes-in-a-linked-list
+LeetCode #1721 · Swapping Nodes in a Linked List（交换链表中的节点）· Medium · 分类：链表
+题意：一列火车（链表），把正数第 k 节和倒数第 k 节车厢里的数字互换，再交出车头。
+整体思路：先让手指 `front` 从车头往后走 k-1 步，停在正数第 k 节。倒数第 k 节怎么找？再用两根手指：`runner` 从 `front` 出发，`back` 从车头出发，两根手指一起一步一步往后走，`runner` 走到最后一节就停。两根手指之间始终隔着 k-1 节，所以这时 `back` 正好指着倒数第 k 节。最后把这两节里的数字互换就行，车厢本身不用动。
+代码：
+  1| # Definition for singly-linked list.
+  2| # class ListNode:
+  3| #     def __init__(self, val=0, next=None):
+  4| #         self.val = val
+  5| #         self.next = next
+  6| class Solution:
+  7|     def swapNodes(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+  8|         front = head
+  9|         for step in range(k - 1):
+ 10|             front = front.next
+ 11|         back = head
+ 12|         runner = front
+ 13|         while runner.next is not None:
+ 14|             runner = runner.next
+ 15|             back = back.next
+ 16|         front.val, back.val = back.val, front.val
+ 17|         return head
+
+=== ID: ext-minimum-operations-to-make-median-of-array-equal-to-k
+LeetCode #3107 · Minimum Operations to Make Median of Array Equal to K（使数组中位数等于 K 的最少操作数）· Medium · 分类：堆
+题意：每次能把一个数加 1 或减 1。最少要几次，才能让数组的中位数（排好队后站在最中间的数）等于 k？
+整体思路：先把数字从小到大排好队，中位数就是站在正中间 `middle` 的那个（偶数个时取中间靠右的）。要让它变成 `k`：如果它比 `k` 大，就把它降到 `k`；它左边比 `k` 大的数也得降到 `k`，不然重新排队后它们会跑到中间来。如果它比 `k` 小，就反过来，把它和右边比 `k` 小的数都升到 `k`。每改 1 算一次操作，把要改的差都加起来就是答案。
+代码：
+  1| class Solution:
+  2|     def minOperationsToMakeMedianK(self, nums: List[int], k: int) -> int:
+  3|         nums.sort()
+  4|         middle = len(nums) // 2
+  5|         operations = 0
+  6|         # the middle one and everything on its left must not be bigger than k
+  7|         i = middle
+  8|         while i >= 0 and nums[i] > k:
+  9|             operations += nums[i] - k
+ 10|             i -= 1
+ 11|         # the middle one and everything on its right must not be smaller than k
+ 12|         i = middle
+ 13|         while i < len(nums) and nums[i] < k:
+ 14|             operations += k - nums[i]
+ 15|             i += 1
+ 16|         return operations
+
+=== ID: ext-smallest-subarrays-with-maximum-bitwise-or
+LeetCode #2411 · Smallest Subarrays With Maximum Bitwise OR（按位或最大的最小子数组长度）· Medium · 分类：链表
+题意：对每个位置 i，从 i 开始往右取连续的一段，让这段数「按位或」的结果最大；这一段最短有多长？
+整体思路：把每个数写成二进制（只用 0 和 1 的写法，比如 2 是 10，3 是 11）。「按位或」就是：每一位上只要有一个数是 1，结果这一位就是 1，所以数越多结果只会越大。从 i 开始最大的结果，就是把后面所有数都或起来；想得到它，后面出现过的每一位 1 都要收进来。于是对每一位，记住从 i 往右最近的那个 1 在哪；这些位置里最远的那个，就是这一段必须伸到的地方。我们从右往左走，边走边更新。
+代码：
+  1| class Solution:
+  2|     def smallestSubarrays(self, nums: list[int]) -> list[int]:
+  3|         n = len(nums)
+  4|         # nearest[b]: closest position (i or to its right) whose number has a 1 at binary digit b
+  5|         nearest = [-1] * 30
+  6|         answer = [0] * n
+  7|         for i in range(n - 1, -1, -1):
+  8|             farthest = i
+  9|             for b in range(30):
+ 10|                 if (nums[i] >> b) & 1 == 1:
+ 11|                     nearest[b] = i
+ 12|                 if nearest[b] > farthest:
+ 13|                     farthest = nearest[b]
+ 14|             answer[i] = farthest - i + 1
+ 15|         return answer
+
+=== ID: ext-maximal-score-after-applying-k-operations
+LeetCode #2530 · Maximal Score After Applying K Operations（执行 K 次操作后的最大分数）· Medium · 分类：滑动窗口
+题意：每次挑一个数加进分数，然后把它变成原来的三分之一（有小数就往上凑整）；正好做 k 次，分数最多是多少？
+整体思路：每次都拿当前最大的数，分数涨得最多，而且拿它不会让别的数变小，所以一直拿最大的就对了。拿完后它变成原来的三分之一（有小数就往上凑整），再放回去，说不定以后还是最大的。要随时找到最大的数，就用堆（会自动把最小的放最上面的盒子）：把数都变成负数放进去，最大的数就成了最小的负数，待在最上面。重复 `k` 次，把拿到的数加起来。
+代码：
+  1| class Solution:
+  2|     def maxKelements(self, nums: list[int], k: int) -> int:
+  3|         # store negatives, so the biggest number sits on top of the heap
+  4|         heap = []
+  5|         for x in nums:
+  6|             heap.append(-x)
+  7|         heapq.heapify(heap)
+  8|         score = 0
+  9|         for step in range(k):
+ 10|             biggest = -heapq.heappop(heap)
+ 11|             score += biggest
+ 12|             smaller = math.ceil(biggest / 3)
+ 13|             heapq.heappush(heap, -smaller)
+ 14|         return score
+
+=== ID: ext-find-valid-pair-of-adjacent-digits-in-string
+LeetCode #3438 · Find Valid Pair of Adjacent Digits in String（找到字符串中合法的相邻数字）· Easy · 分类：数组与哈希
+题意：在一串数字里从左往右找两个挨着且不一样的数字，要求每个数字在整串里出现的次数正好等于它自己。交出第一对，没有就交空的。
+整体思路：先当一回「计数员」：用记事本 `count` 数一数每个数字出现了几次。然后从左往右看每一对挨着的数字：两个数字不一样，并且每个数字出现的次数正好等于它自己（比如 2 出现 2 次、3 出现 3 次），这一对就合格，马上交出去。全部看完都不合格，就交出空的。
+代码：
+  1| class Solution:
+  2|     def findValidPair(self, s: str) -> str:
+  3|         # count how many times each digit appears
+  4|         count = {}
+  5|         for ch in s:
+  6|             count[ch] = count.get(ch, 0) + 1
+  7|         for i in range(len(s) - 1):
+  8|             a = s[i]
+  9|             b = s[i + 1]
+ 10|             if a != b:
+ 11|                 if count[a] == int(a) and count[b] == int(b):
+ 12|                     return a + b
+ 13|         return ''
+
+=== ID: ext-letter-case-permutation
+LeetCode #784 · Letter Case Permutation（字母大小写全排列）· Medium · 分类：回溯
+题意：字符串里的每个字母都可以随意变成大写或小写（数字不变），把所有能变出来的字符串都列出来。
+整体思路：像走岔路口：从左往右，把字符一个一个接到后面。遇到数字只有一条路，直接接上；遇到字母有两条路：接小写或者接大写，所以手上的每个半成品都会分成两个。一开始手上只有一个空字符串，把 `s` 走完，手上所有的字符串就是答案。例子 a1b2：空串 → a、A → a1、A1 → a1b、a1B、A1b、A1B → 最后都接上 2。
+代码：
+  1| class Solution:
+  2|     def letterCasePermutation(self, s: str) -> list[str]:
+  3|         results = ['']
+  4|         for ch in s:
+  5|             next_results = []
+  6|             for word in results:
+  7|                 if ch.isalpha():
+  8|                     next_results.append(word + ch.lower())
+  9|                     next_results.append(word + ch.upper())
+ 10|                 else:
+ 11|                     next_results.append(word + ch)
+ 12|             results = next_results
+ 13|         return results
+
+=== ID: ext-minimum-number-of-pushes-to-type-word-ii
+LeetCode #3016 · Minimum Number of Pushes to Type Word II（输入单词需要的最少按键次数 II）· Medium · 分类：回溯
+题意：可以随意把字母分到 8 个按键上，键上排第 k 个的字母要按 k 下。怎么分，打出 word 的总按键次数最少？
+整体思路：手机上只有 8 个键（2 到 9）能放字母，每个键上排第一个的字母按 1 下，排第二个的按 2 下……想让总次数最少，就让出现最多的字母占最省力的位置。先数出每个字母出现几次，从多到少排好；前 8 名各占一个键的第一位（按 1 下），接下来 8 名放第二位（按 2 下），以此类推。最后把「出现次数 × 按几下」全部加起来。
+代码：
+  1| from collections import Counter
+  2| class Solution:
+  3|     def minimumPushes(self, word: str) -> int:
+  4|         counts = Counter(word)
+  5|         # letters that appear most often come first
+  6|         frequencies = sorted(counts.values(), reverse=True)
+  7|         total = 0
+  8|         for i, freq in enumerate(frequencies):
+  9|             # 8 keys: letters No.0-7 need 1 push each, No.8-15 need 2 pushes, and so on
+ 10|             pushes = i // 8 + 1
+ 11|             total += freq * pushes
+ 12|         return total
+
+=== ID: ext-find-the-xor-of-numbers-which-appear-twice
+LeetCode #3158 · Find the XOR of Numbers Which Appear Twice（求出出现两次数字的 XOR 值）· Easy · 分类：位运算
+题意：一排数里每个数出现一次或两次，把出现两次的那些数用「异或」合在一起交出来；没有这样的数就交出 0。
+整体思路：准备一个袋子（集合 = 不装重复东西的袋子），记下见过的数。一个一个看：第一次见到就放进袋子；第二次见到（袋子里已经有了），就把它用异或合进答案。异或（`^`）是把两个数写成二进制（只用 0 和 1 写数），每一位上一样得 0、不一样得 1。答案一开始是 0，因为 0 和任何数异或，都还是那个数。
+代码：
+  1| class Solution:
+  2|     def duplicateNumbersXOR(self, nums: List[int]) -> int:
+  3|         seen = set()
+  4|         answer = 0
+  5|         for x in nums:
+  6|             if x in seen:
+  7|                 # second time we meet x: mix it into the answer
+  8|                 answer = answer ^ x
+  9|             else:
+ 10|                 seen.add(x)
+ 11|         return answer
+
+=== ID: ext-find-unique-binary-string
+LeetCode #1980 · Find Unique Binary String（找出不同的二进制字符串）· Medium · 分类：位运算
+题意：给你 n 个互不相同、长度都是 n、只由 0 和 1 组成的字符串，造一个同样长、但不在里面的新字符串。
+整体思路：做一个「和谁都不一样」的新字符串：它的第 0 位和第 0 个字符串的第 0 位反着来，第 1 位和第 1 个字符串的第 1 位反着来……一直做到第 n-1 位。这样它和每一个字符串都至少有一位不一样，所以一定不在 `nums` 里，长度也正好是 n。
+代码：
+  1| class Solution:
+  2|     def findDifferentBinaryString(self, nums: list[str]) -> str:
+  3|         answer = ''
+  4|         for i in range(len(nums)):
+  5|             # 第 i 位故意和第 i 个字符串的第 i 位反着来
+  6|             if nums[i][i] == '0':
+  7|                 answer += '1'
+  8|             else:
+  9|                 answer += '0'
+ 10|         return answer

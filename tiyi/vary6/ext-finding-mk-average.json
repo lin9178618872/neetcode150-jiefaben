@@ -1,0 +1,505 @@
+{
+ "id": "ext-finding-mk-average",
+ "vars": [
+  {
+   "dir": 1,
+   "was": "最近 m 个数里去掉最小的 k 个和最大的 k 个，再求剩下数的平均值",
+   "now": "不去头去尾了：每次问一个范围 `low` 到 `high`，只算最近 `m` 个数里落在这个范围内的数的平均值（向下取整）",
+   "title": "只算一段范围的平均",
+   "ask": "做一个 `MKAverage`，造的时候给一个数 `m`。`addElement` 加一个数（1 到 100000）；`calculateRangeAverage` 给两个数 `low` 和 `high`：看最近 m 个数（不到 m 个交出 -1），只算大小在 low 到 high 之间（含两头）的数，交出它们平均值向下取整的结果；一个都没有也交出 -1。",
+   "fn": "MKAverage",
+   "tests": [
+    {
+     "ops": [
+      "MKAverage",
+      "addElement",
+      "addElement",
+      "addElement",
+      "addElement",
+      "calculateRangeAverage"
+     ],
+     "args": [
+      [
+       4
+      ],
+      [
+       5
+      ],
+      [
+       2
+      ],
+      [
+       9
+      ],
+      [
+       7
+      ],
+      [
+       3,
+       8
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      6
+     ]
+    },
+    {
+     "ops": [
+      "MKAverage",
+      "addElement",
+      "addElement",
+      "addElement",
+      "calculateRangeAverage",
+      "addElement",
+      "calculateRangeAverage",
+      "calculateRangeAverage",
+      "addElement",
+      "calculateRangeAverage"
+     ],
+     "args": [
+      [
+       3
+      ],
+      [
+       10
+      ],
+      [
+       4
+      ],
+      [
+       4
+      ],
+      [
+       4,
+       4
+      ],
+      [
+       6
+      ],
+      [
+       4,
+       10
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       20
+      ],
+      [
+       5,
+       20
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      4,
+      null,
+      4,
+      -1,
+      null,
+      13
+     ]
+    },
+    {
+     "ops": [
+      "MKAverage",
+      "addElement",
+      "addElement",
+      "calculateRangeAverage",
+      "addElement",
+      "calculateRangeAverage"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       100000
+      ],
+      [
+       1
+      ],
+      [
+       1,
+       100000
+      ],
+      [
+       50000
+      ],
+      [
+       1,
+       100000
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      50000,
+      null,
+      25000
+     ]
+    }
+   ],
+   "hint": "箱子树的 `change` 不用改；`smallest_sum` 换成 `upto`：算不超过某个值的个数和总和，范围内的就是两次相减。",
+   "code": "from collections import deque\n\n\nclass MKAverage:\n\n    def __init__(self, m: int):\n        self.m = m\n        self.window = deque()\n        self.top = 100000\n\n        self.count = [0] * (4 * self.top)\n        self.total = [0] * (4 * self.top)\n\n    def change(self, num, amount):\n        box = 1\n        lo = 1\n        hi = self.top\n        while True:\n            self.count[box] += amount\n            self.total[box] += amount * num\n            if lo == hi:\n                break\n            mid = (lo + hi) // 2\n            if num <= mid:\n                box = box * 2\n                hi = mid\n            else:\n                box = box * 2 + 1\n                lo = mid + 1\n\n    def upto(self, limit):\n        if limit == 0:\n            return 0, 0\n        box = 1\n        lo = 1\n        hi = self.top\n        got = 0\n        result = 0\n        while lo < hi:\n            mid = (lo + hi) // 2\n            left_box = box * 2\n            if limit <= mid:\n                box = left_box\n                hi = mid\n            else:\n                got += self.count[left_box]\n                result += self.total[left_box]\n                box = left_box + 1\n                lo = mid + 1\n        got += self.count[box]\n        result += self.total[box]\n        return got, result\n\n    def addElement(self, num: int) -> None:\n        self.window.append(num)\n        self.change(num, 1)\n        if len(self.window) > self.m:\n            oldest = self.window.popleft()\n            self.change(oldest, -1)\n\n    def calculateRangeAverage(self, low: int, high: int) -> int:\n        if len(self.window) < self.m:\n            return -1\n        got_high, sum_high = self.upto(high)\n        got_low, sum_low = self.upto(low - 1)\n        if got_high == got_low:\n            return -1\n        return (sum_high - sum_low) // (got_high - got_low)",
+   "bridge": "`change`、`window` 队伍、`addElement` 都是原题的。变的是查询：原来 `smallest_sum` 按「第几小」往下找；现在 `upto` 按「数值不超过 limit」往下找，同时交出个数和总和。范围 low 到 high 里的 = `upto(high)` 减 `upto(low - 1)`。",
+   "idea": "原题按「第几小」在箱子树里往下走；现在按数值往下走：`upto` 交出窗口里不超过 limit 的数的个数和总和。范围 low 到 high 里的 = 不超过 high 的减去不超过 low - 1 的，总和除以个数向下取整。例子里窗口 5、2、9、7，问 3 到 8：不超过 8 的有 3 个、和 14，不超过 2 的有 1 个、和 2，剩 2 个、和 12，平均 6，所以交出 [None, None, None, None, None, 6]。",
+   "ex": [
+    "和原题一样：从工具箱里拿出 `deque`，一个两头都能进出的队伍。",
+    "",
+    "",
+    "和原题一样：设计题，盒子叫 `MKAverage`，里面的操作自己设计。",
+    "",
+    "改了：造盒子时只给一个数 `m`（原题还有 `k`）：不去头去尾了，只剩窗口大小。",
+    "和原题一样：记下窗口大小 `m`：只看最近的 m 个数。",
+    "和原题一样：空队伍 `window`，装最近的数，最老的在最前面。",
+    "和原题一样：每个数都在 1 到 100000 之间，`top` 记住最大的可能值。",
+    "",
+    "和原题一样：`count` 里第 b 格是 b 号箱子管的数值在窗口里一共有几个，准备 40 万个格子、都写 0。",
+    "和原题一样：`total` 里第 b 格是 b 号箱子里那些数加起来是多少，一开始全是 0。",
+    "",
+    "和原题一样：小帮手 `change`：数 `num` 进窗口（`amount` 是 1）或离开窗口（`amount` 是 -1）时，更新沿路的箱子。",
+    "和原题一样：从 1 号箱子出发，它管 1 到 100000 全部数值。",
+    "和原题一样：`lo` 是当前箱子管的最小数值……",
+    "和原题一样：……`hi` 是当前箱子管的最大数值。",
+    "和原题一样：一直往下走，直到里面喊停（`break`）。",
+    "和原题一样：这个箱子里数的个数加 1（或减 1）。",
+    "和原题一样：箱子里的总和加上 `num`（或减去 `num`）。",
+    "和原题一样：如果这个箱子只管一个数值，走到最底下了……",
+    "和原题一样：……`break` 跳出循环，改完了。",
+    "和原题一样：`mid` 是中间值，左小箱子管 `lo` 到 `mid`，右小箱子管 `mid + 1` 到 `hi`。",
+    "和原题一样：如果 `num` 在小的那一半……",
+    "和原题一样：……走进左小箱子（b 号的左小箱子是 2b 号）。",
+    "和原题一样：左小箱子管的最大数值变成 `mid`。",
+    "和原题一样：否则 `num` 在大的那一半……",
+    "和原题一样：……走进右小箱子（2b+1 号）。",
+    "和原题一样：右小箱子管的最小数值变成 `mid + 1`。",
+    "",
+    "新加的：小帮手 `upto`：算窗口里不超过 `limit` 的数一共有几个、加起来是多少，两个数一起交出。",
+    "新加的：如果 `limit` 是 0，数都是从 1 开始的，一个也不会有……",
+    "新加的：……个数和总和都是 0。例子里问 3 到 8，`low - 1` 是 2，不会走到这里。",
+    "和原题一样：从 1 号大箱子出发。",
+    "和原题一样：它管的最小数值是 1……",
+    "和原题一样：……最大数值是 100000。",
+    "新加的：`got` 累加拿到的数的个数，一开始是 0。",
+    "和原题一样：`result` 累加拿到的数的总和，一开始是 0。",
+    "和原题一样：只要当前箱子还管着不止一个数值，就继续往下走。",
+    "和原题一样：找到中间值，分出左右两个小箱子。",
+    "和原题一样：左小箱子的编号，它里面装的是比较小的数。",
+    "改了：原题看左小箱子里的数够不够需要的个数；现在直接看 `limit` 在不在小的那一半：在，就不用拿左边的了。",
+    "和原题一样：走进左小箱子。",
+    "和原题一样：范围缩小成 `lo` 到 `mid`。",
+    "和原题一样：否则 `limit` 在大的那一半……",
+    "改了：……左小箱子里的数都不超过 `limit`，它们的个数全部拿走（原题这里是把需要的个数减掉）。",
+    "和原题一样：左小箱子的总和整个加进来。",
+    "和原题一样：继续去右小箱子里找。",
+    "和原题一样：范围缩小成 `mid + 1` 到 `hi`。",
+    "新加的：走到只管一个数值（正好是 `limit`）的箱子，里面的数也不超过 `limit`，个数加进来。",
+    "新加的：这个箱子里的总和也加进来。",
+    "改了：原题只交出一个总和；现在个数和总和一起交出，两个数用逗号隔开。例子里 `limit` 是 8 时交出 3 和 14。",
+    "",
+    "和原题一样：往数据流里加一个新数 `num`。",
+    "和原题一样：新数放到队伍最后面。例子里先后放进 5、2、9、7。",
+    "和原题一样：在箱子树里登记：多了一个 `num`。",
+    "和原题一样：如果队伍里超过了 m 个数，窗口满了，要请走一个。",
+    "和原题一样：把最老的数从队伍最前面拿走（`popleft`）。",
+    "和原题一样：在箱子树里把它去掉，箱子树里只剩最近的 m 个。",
+    "",
+    "改了：方法叫 `calculateRangeAverage`，多了范围的两头 `low` 和 `high`。",
+    "和原题一样：数还不到 m 个的话……",
+    "和原题一样：……按题目规定交出 -1。",
+    "新加的：不超过 `high` 的数有几个、加起来多少。例子里问 3 到 8：3 个，和 14。",
+    "新加的：不超过 `low - 1` 的数有几个、加起来多少。这些数比 `low` 小，要去掉。例子里是 1 个，和 2。",
+    "新加的：如果两次的个数一样，说明范围里一个数也没有……",
+    "新加的：……按题目规定交出 -1。",
+    "改了：原题是中间的和除以 m - 2k；现在是范围里的总和除以范围里的个数，`//` 向下取整。例子里 (14 - 2) // (3 - 1) = 6。"
+   ],
+   "q": "如果每次只想求最近 m 个数里落在某个范围里的数的平均值，箱子树要怎么改？",
+   "talk": "原题的箱子树按「第几小」查前缀和；现在按数值查：upto 沿着箱子树往下走一条路，交出不超过 limit 的数的个数和总和，范围里的就是两次相减。窗口滑动仍然是一进一出。加数 O(log V)，查询 O(log V)（V 是数的范围 100000），空间 O(V)。",
+   "why": [
+    "m 是 4，依次放 5、2、9、7，窗口 [5, 2, 9, 7] 满了，问范围 3 到 8。\n1. 不超过 8 的数有 5、2、7 三个，加起来 14。\n2. 不超过 2 的数只有 2 一个，加起来 2。\n3. 两者相减：范围里有 5 和 7 两个数，加起来 12。\n4. 12 // 2 = 6。\n所以答案是 [None, None, None, None, None, 6]",
+    "m 是 3。\n1. 放 10、4、4，窗口 [10, 4, 4]。问 4 到 4：不超过 4 的有两个 4，和 8；不超过 3 的有 0 个；8 // 2 = 4。\n2. 放 6：最老的 10 走了，窗口 [4, 4, 6]。问 4 到 10：不超过 10 的 3 个，和 14；不超过 3 的 0 个；14 // 3 = 4（向下取整）。\n3. 问 1 到 3：不超过 3 的 0 个，不超过 0 的也是 0 个，个数相同，范围里没有数，交出 -1。\n4. 放 20：最老的 4 走了，窗口 [4, 6, 20]。问 5 到 20：不超过 20 的 3 个，和 30；不超过 4 的 1 个，和 4；(30 - 4) // (3 - 1) = 13。\n所以答案是 [None, None, None, None, 4, None, 4, -1, None, 13]"
+   ],
+   "s2": "原题用箱子树找「最小的 k 个数的和」。现在不去头去尾，改成问一个数值范围：新的 `upto` 沿着箱子树按数值往下走，交出不超过 limit 的数有几个、加起来是多少；范围内的平均 = 两次 `upto` 的总和相减，再除以个数相减。`change` 和滑动窗口都没变。",
+   "en": {
+    "title": "Average Of A Value Range",
+    "ask": "Build `MKAverage` with one number `m`. `addElement` adds a number (1 to 100000). `calculateRangeAverage` takes `low` and `high`: look at the last m numbers (return -1 if there are fewer than m), keep only those between low and high inclusive, and return their average rounded down, or -1 if none is left.",
+    "hint": "`change` of the box tree stays; replace `smallest_sum` with `upto`, which counts and sums the numbers not above a value, and subtract two results for a range.",
+    "was": "Among the last m numbers remove the k smallest and k largest, then average the rest",
+    "now": "No trimming: each query gives a range `low` to `high`, and only numbers of the last `m` inside that range are averaged, rounded down",
+    "q": "If a query only wants the average of the last m numbers that fall inside a value range, how do you change the box tree?",
+    "talk": "The original box tree sums the k smallest by rank; now it queries by value: upto walks one path down the tree and returns the count and sum of numbers not above limit, and a range is the difference of two such results. The window still moves one in, one out. Adding is O(log V), a query is O(log V) for value range V = 100000, and space is O(V)."
+   },
+   "nick": {
+    "m": "窗口大小",
+    "num": "这个数",
+    "amount": "进或出",
+    "box": "箱子",
+    "lo": "箱子下限",
+    "hi": "箱子上限",
+    "mid": "中间值",
+    "limit": "上限值",
+    "got": "个数",
+    "result": "累加和",
+    "left_box": "左小箱子",
+    "oldest": "被挤走的数",
+    "low": "范围下限",
+    "high": "范围上限",
+    "got_high": "高处个数",
+    "sum_high": "高处总和",
+    "got_low": "低处个数",
+    "sum_low": "低处总和"
+   }
+  },
+  {
+   "dir": 5,
+   "was": "窗口里的数要去掉最小的和最大的，再求平均",
+   "now": "不求平均，改成每次问窗口里最大的数，以及这个最大的数在窗口里出现了几次",
+   "title": "窗口最大值和次数",
+   "ask": "做一个 `MKMax`，造的时候给一个数 `m`。`addElement` 加一个数（1 到 100000）；`calculateMax` 看最近 m 个数，交出 [最大的数, 它出现了几次]；数不到 m 个就交出 [-1, 0]。",
+   "fn": "MKMax",
+   "tests": [
+    {
+     "ops": [
+      "MKMax",
+      "addElement",
+      "addElement",
+      "addElement",
+      "calculateMax"
+     ],
+     "args": [
+      [
+       3
+      ],
+      [
+       4
+      ],
+      [
+       9
+      ],
+      [
+       9
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      [
+       9,
+       2
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "MKMax",
+      "addElement",
+      "addElement",
+      "calculateMax",
+      "addElement",
+      "calculateMax",
+      "addElement",
+      "calculateMax",
+      "addElement",
+      "calculateMax",
+      "addElement",
+      "calculateMax"
+     ],
+     "args": [
+      [
+       3
+      ],
+      [
+       8
+      ],
+      [
+       3
+      ],
+      [],
+      [
+       8
+      ],
+      [],
+      [
+       2
+      ],
+      [],
+      [
+       5
+      ],
+      [],
+      [
+       1
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      [
+       -1,
+       0
+      ],
+      null,
+      [
+       8,
+       2
+      ],
+      null,
+      [
+       8,
+       1
+      ],
+      null,
+      [
+       8,
+       1
+      ],
+      null,
+      [
+       5,
+       1
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "MKMax",
+      "addElement",
+      "calculateMax",
+      "addElement",
+      "calculateMax"
+     ],
+     "args": [
+      [
+       1
+      ],
+      [
+       100000
+      ],
+      [],
+      [
+       7
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      [
+       100000,
+       1
+      ],
+      null,
+      [
+       7,
+       1
+      ]
+     ]
+    }
+   ],
+   "hint": "箱子树只留个数 `count`，去掉 `total`；新的 `largest` 从根往下走：右边的小箱子里还有数就往右，否则往左。",
+   "code": "from collections import deque\n\n\nclass MKMax:\n\n    def __init__(self, m: int):\n        self.m = m\n        self.window = deque()\n        self.top = 100000\n\n        self.count = [0] * (4 * self.top)\n\n    def change(self, num, amount):\n        box = 1\n        lo = 1\n        hi = self.top\n        while True:\n            self.count[box] += amount\n            if lo == hi:\n                break\n            mid = (lo + hi) // 2\n            if num <= mid:\n                box = box * 2\n                hi = mid\n            else:\n                box = box * 2 + 1\n                lo = mid + 1\n\n    def largest(self):\n        box = 1\n        lo = 1\n        hi = self.top\n        while lo < hi:\n            mid = (lo + hi) // 2\n            right_box = box * 2 + 1\n            if self.count[right_box] > 0:\n                box = right_box\n                lo = mid + 1\n            else:\n                box = box * 2\n                hi = mid\n        return [lo, self.count[box]]\n\n    def addElement(self, num: int) -> None:\n        self.window.append(num)\n        self.change(num, 1)\n        if len(self.window) > self.m:\n            oldest = self.window.popleft()\n            self.change(oldest, -1)\n\n    def calculateMax(self) -> list:\n        if len(self.window) < self.m:\n            return [-1, 0]\n        return self.largest()",
+   "bridge": "`window` 队伍、`change` 和 `addElement` 是原题的，只是不用 `total` 了（求最大值只要个数）。新的 `largest` 沿用 `smallest_sum` 往下走的样子，但改成「右小箱子里有数就往右走」，走到底就是最大值，那个箱子的 `count` 就是它出现的次数。",
+   "idea": "箱子树的每个箱子记着窗口里这一段数值有几个数。要最大值，就从根出发一路往大的那边走：右边的小箱子里还有数（`count` 大于 0）就走右边，没有就走左边，走到只管一个数值的箱子，这个数值就是最大值，箱子里的个数就是它出现的次数。例子里窗口 4、9、9，一路走到管 9 的箱子，里面有 2 个，所以交出 [None, None, None, None, [9, 2]]。",
+   "ex": [
+    "和原题一样：从工具箱里拿出 `deque`，一个两头都能进出的队伍。",
+    "",
+    "",
+    "改了：盒子的名字换成 `MKMax`，因为现在问的是最大值，不再是 MK 平均值。",
+    "",
+    "改了：造盒子时只给一个数 `m`（原题还有 `k`）：不去头去尾了，只剩窗口大小。",
+    "和原题一样：记下窗口大小 `m`：只看最近的 m 个数。",
+    "和原题一样：空队伍 `window`，装最近的数，最老的在最前面。",
+    "和原题一样：每个数都在 1 到 100000 之间，`top` 记住最大的可能值。",
+    "",
+    "和原题一样：`count` 里第 b 格是 b 号箱子管的数值在窗口里一共有几个，准备 40 万个格子、都写 0。",
+    "",
+    "和原题一样：小帮手 `change`：数 `num` 进窗口（`amount` 是 1）或离开窗口（`amount` 是 -1）时，更新沿路的箱子。",
+    "和原题一样：从 1 号箱子出发，它管 1 到 100000 全部数值。",
+    "和原题一样：`lo` 是当前箱子管的最小数值……",
+    "和原题一样：……`hi` 是当前箱子管的最大数值。",
+    "和原题一样：一直往下走，直到里面喊停（`break`）。",
+    "和原题一样：这个箱子里数的个数加 1（或减 1）。现在只记个数，原题还要记总和。",
+    "和原题一样：如果这个箱子只管一个数值，走到最底下了……",
+    "和原题一样：……`break` 跳出循环，改完了。",
+    "和原题一样：`mid` 是中间值，左小箱子管 `lo` 到 `mid`，右小箱子管 `mid + 1` 到 `hi`。",
+    "和原题一样：如果 `num` 在小的那一半……",
+    "和原题一样：……走进左小箱子（b 号的左小箱子是 2b 号）。",
+    "和原题一样：左小箱子管的最大数值变成 `mid`。",
+    "和原题一样：否则 `num` 在大的那一半……",
+    "和原题一样：……走进右小箱子（2b+1 号）。",
+    "和原题一样：右小箱子管的最小数值变成 `mid + 1`。",
+    "",
+    "新加的：小帮手 `largest`：找出窗口里最大的数，以及它出现了几次。",
+    "和原题一样：从 1 号大箱子出发。",
+    "和原题一样：它管的最小数值是 1……",
+    "和原题一样：……最大数值是 100000。",
+    "和原题一样：只要当前箱子还管着不止一个数值，就继续往下走。",
+    "和原题一样：找到中间值，分出左右两个小箱子。",
+    "新加的：右小箱子的编号，它里面装的是比较大的数。",
+    "新加的：如果右小箱子里还有数（个数大于 0），最大值一定在右边……",
+    "新加的：……走进右小箱子。例子里窗口 4、9、9，右边一直有数，一路往右。",
+    "新加的：范围缩小成 `mid + 1` 到 `hi`。",
+    "新加的：否则右边一个数也没有……",
+    "新加的：……最大值在左边，走进左小箱子。",
+    "新加的：范围缩小成 `lo` 到 `mid`。",
+    "新加的：走到只管一个数值的箱子：`lo` 就是最大值，箱子里的 `count` 是它出现的次数，用方括号包成一个列表交出。例子里是 [9, 2]。",
+    "",
+    "和原题一样：往数据流里加一个新数 `num`。",
+    "和原题一样：新数放到队伍最后面。例子里先后放进 4、9、9。",
+    "和原题一样：在箱子树里登记：多了一个 `num`。",
+    "和原题一样：如果队伍里超过了 m 个数，窗口满了，要请走一个。",
+    "和原题一样：把最老的数从队伍最前面拿走（`popleft`）。",
+    "和原题一样：在箱子树里把它去掉，箱子树里只剩最近的 m 个。",
+    "",
+    "改了：方法叫 `calculateMax`，交出一个列表 [最大的数, 次数]，所以是 `-> list`。",
+    "和原题一样：数还不到 m 个的话……",
+    "改了：……按题目规定交出 [-1, 0]（原题交出 -1，现在要交出一个列表）。",
+    "改了：原题算最小的几个数之和再求平均；现在直接交出 `largest` 找到的最大值和次数。"
+   ],
+   "q": "如果每次只问最近 m 个数里最大的数（还想知道它出现了几次），怎么比排序更快地找到它？",
+   "talk": "原题用箱子树找最小的几个数；这里只要最大的数，不用排序：箱子树按数值分段，每段记个数，从根一路往大的那边走，右边有数走右边，否则走左边，走到底就是最大值和它的个数。窗口滑动只改两次箱子树。每次加数和查询都是 O(log V)（V 是数的范围），空间 O(V)。只要最大值时，单调队列可以做到均摊 O(1)。",
+   "why": [
+    "m 是 3，依次放 4、9、9。\n1. 窗口是 [4, 9, 9]，正好 3 个。\n2. 从根出发，每一步都看右边（数值大的一半）还有没有数：有，就往右走，一路走下去，最后停在只管 9 这一个数值的箱子。\n3. 这个箱子里有 2 个数（两个 9），所以最大值是 9，出现 2 次。\n所以答案是 [None, None, None, None, [9, 2]]",
+    "m 是 3。\n1. 放 8、3：只有 2 个数，不到 3 个，交出 [-1, 0]。\n2. 放 8：窗口 [8, 3, 8]，最大 8 出现 2 次，交出 [8, 2]。\n3. 放 2：最老的 8 走了，窗口 [3, 8, 2]，最大 8 出现 1 次，交出 [8, 1]。\n4. 放 5：3 走了，窗口 [8, 2, 5]，最大 8 出现 1 次，交出 [8, 1]。\n5. 放 1：8 走了，窗口 [2, 5, 1]，最大 5 出现 1 次，交出 [5, 1]。\n所以答案是 [None, None, None, [-1, 0], None, [8, 2], None, [8, 1], None, [8, 1], None, [5, 1]]"
+   ],
+   "s2": "原题用箱子树算「最小的 k 个数的和」。现在只要窗口里最大的数和它出现的次数：箱子树只留 `count`，新的 `largest` 从根出发，右边的小箱子里还有数就往右走，否则往左走，走到底的数值就是最大值，那个箱子的个数就是出现次数。`change` 和滑动窗口没变。",
+   "en": {
+    "title": "Window Maximum And Its Count",
+    "ask": "Build `MKMax` with one number `m`. `addElement` adds a number (1 to 100000). `calculateMax` looks at the last m numbers and returns [largest number, how many times it appears]; if there are fewer than m numbers it returns [-1, 0].",
+    "hint": "Keep only `count` in the box tree and drop `total`; the new `largest` walks down from the root: go right if the right box still has numbers, otherwise go left.",
+    "was": "Remove the smallest and largest numbers of the window, then take the average",
+    "now": "No average: each query asks for the largest number in the window and how many times it appears there",
+    "q": "If each query only asks for the largest of the last m numbers (and how often it appears), how do you find it faster than sorting?",
+    "talk": "The original box tree finds the smallest few numbers; here we only need the largest, with no sorting. The tree splits values into segments that each store a count, and from the root we keep going toward the bigger side: right if it has numbers, otherwise left, until the bottom gives the maximum and its count. Sliding the window changes the tree only twice. Each add and query is O(log V) for value range V, with O(V) space. A monotonic queue can reach amortized O(1) for just the maximum."
+   },
+   "nick": {
+    "m": "窗口大小",
+    "num": "这个数",
+    "amount": "进或出",
+    "box": "箱子",
+    "lo": "箱子下限",
+    "hi": "箱子上限",
+    "mid": "中间值",
+    "right_box": "右小箱子",
+    "oldest": "被挤走的数"
+   }
+  }
+ ]
+}

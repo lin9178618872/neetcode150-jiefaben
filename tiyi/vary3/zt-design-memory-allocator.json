@@ -1,0 +1,228 @@
+{
+ "id": "zt-design-memory-allocator",
+ "var": {
+  "q": "从最左边放会留下很多小碎片，如果改成挑最合适的那段空格子（够放又最短）呢？",
+  "was": "`allocate` 放进最左边那段够大的连着的空格子",
+  "now": "`allocate` 在所有放得下的空格段里挑最短的那段（一样短挑最左边），从这段的开头放",
+  "title": "挑最合适的空段",
+  "ask": "还是 n 个格子的内存 `Allocator`，`freeMemory` 和原题一样。`allocate` 改成：把连着的空格子看成一段一段，在能放下 `size` 个的段里，挑最短的那段（一样短就挑最左边的），从这段的开头起占 `size` 个格子，交出开头的位置；没有能放下的段就交出 -1。",
+  "fn": "Allocator",
+  "tests": [
+   {
+    "ops": [
+     "Allocator",
+     "allocate",
+     "allocate",
+     "freeMemory",
+     "allocate",
+     "allocate"
+    ],
+    "args": [
+     [
+      6
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      1
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      3,
+      4
+     ]
+    ],
+    "out": [
+     null,
+     0,
+     3,
+     3,
+     4,
+     0
+    ]
+   },
+   {
+    "ops": [
+     "Allocator",
+     "allocate",
+     "allocate",
+     "allocate",
+     "freeMemory",
+     "freeMemory",
+     "allocate",
+     "allocate"
+    ],
+    "args": [
+     [
+      7
+     ],
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      1
+     ],
+     [
+      3
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      2,
+      5
+     ]
+    ],
+    "out": [
+     null,
+     0,
+     2,
+     4,
+     2,
+     2,
+     0,
+     4
+    ]
+   },
+   {
+    "ops": [
+     "Allocator",
+     "allocate",
+     "allocate",
+     "allocate"
+    ],
+    "args": [
+     [
+      3
+     ],
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      1,
+      3
+     ]
+    ],
+    "out": [
+     null,
+     0,
+     -1,
+     2
+    ]
+   },
+   {
+    "ops": [
+     "Allocator",
+     "allocate",
+     "allocate",
+     "allocate",
+     "allocate",
+     "freeMemory",
+     "freeMemory",
+     "allocate"
+    ],
+    "args": [
+     [
+      5
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1
+     ],
+     [
+      3
+     ],
+     [
+      1,
+      5
+     ]
+    ],
+    "out": [
+     null,
+     0,
+     1,
+     2,
+     3,
+     1,
+     1,
+     0
+    ]
+   }
+  ],
+  "hint": "走一遍时，每碰到有人的格子，就量一量刚结束的那段空格子：放得下、又比挑中的还短，就记下它的开头 `best_start`；走完了再放进去。",
+  "code": "class Allocator:\n\n    def __init__(self, n: int):\n        self.memory = [0] * n\n\n    def allocate(self, size: int, mID: int) -> int:\n        free_run = 0\n        best_start = -1\n        best_run = len(self.memory) + 1\n        for index, owner in enumerate(self.memory + [-1]):\n            if owner == 0:\n                free_run += 1\n            else:\n                if size <= free_run < best_run:\n                    best_start = index - free_run\n                    best_run = free_run\n                free_run = 0\n        if best_start == -1:\n            return -1\n        self.memory[best_start:best_start + size] = [mID] * size\n        return best_start\n\n    def freeMemory(self, mID: int) -> int:\n        freed = 0\n        for index, owner in enumerate(self.memory):\n            if owner == mID:\n                self.memory[index] = 0\n                freed += 1\n        return freed",
+  "bridge": "原题数到 `free_run == size` 就马上放；现在要比完所有空段，所以在 `else` 里，空段一结束就用 `if size <= free_run < best_run:` 比一比，记下 `best_start` 和 `best_run`；`self.memory + [-1]` 在最后补一个假的有人格子，让最后一段也被量到。`__init__`、`freeMemory` 和数空格子的几句都没变。",
+  "idea": "还是原题的数连续空格子 `free_run`：空格子就加 1，碰到有人就断开。不同的是不能数够就放，要把每一段空格子都量完：一段结束时，放得下又比挑中的还短，就改挑它，最后放进最短的那段。例子里还掉 1 号以后，空段是开头 3 格和最后 2 格，要放 2 格就挑最后那段，从 4 开始，所以交出 [None, 0, 3, 3, 4, 0]。",
+  "talk": "可以这样说：这叫最佳适应（挑最合适的空段），比首次适应（最左边能放就放）留下的小碎片少。还是一遍扫描数连续空格，每段结束时和目前最短的够用段比一比。分配和释放都是 O(n)，空间 O(n)。格子特别多时，可以把空段按长度放进有序的表里，分配时二分查找，降到 O(log n)。",
+  "ex": [
+   "和原题一样：`class` 是一张设计图，照着它造内存分配器 `Allocator`。",
+   "",
+   "和原题一样：造新分配器时自动做的事，`n` 是一共几个格子。",
+   "和原题一样：一排 n 个格子，每格写着主人的编号，0 表示空着。例子里一开始是 6 个空格子。",
+   "",
+   "和原题一样：`allocate` 给编号 `mID` 找 `size` 个连着的空格子，交出开头的位置。",
+   "和原题一样：`free_run` 数现在连着几个空格子，先是 0。",
+   "新加的：`best_start` 记挑中的那段空格子从哪里开始，-1 表示还没挑到。",
+   "新加的：`best_run` 记挑中的那段有几格；先放一个比格子总数还大的数，第一段放得下的空段一定比它短。",
+   "改了：还是一边数位置一边拿格子，但在最后补一个假的「有人」格子 -1，这样最后一段空格子也会被断开、被量一量。",
+   "和原题一样：如果这格空着……",
+   "和原题一样：……连着的空格子多 1 个。",
+   "和原题一样：`else` 是「不然」：这格有人（或者是最后那个假格子）……",
+   "新加的：……刚结束的这段空格子有 `free_run` 格。`size <= free_run < best_run` 是连着比：放得下 `size` 格，又比挑中的那段短……",
+   "新加的：……就改挑这一段，它的开头是现在的位置往前数 `free_run` 格。例子里放 2 格时，最后那段从 6 - 2 = 4 开始。",
+   "新加的：……再记下它有几格。例子里开头那段 3 格先被挑中，后来那段只有 2 格，更合适，就换成它。",
+   "和原题一样：……连着的空格子断了，从 0 重新数。",
+   "新加的：走完了 `best_start` 还是 -1，说明没有一段放得下……",
+   "和原题一样：……交出 -1。",
+   "改了：从挑中那段的开头起，`size` 个格子都写上 `mID`。例子里位置 4、5 写上 3。",
+   "改了：交出挑中那段的开头。例子里交出 4。",
+   "",
+   "和原题一样：`freeMemory` 把写着 `mID` 的格子都擦成空的，交出擦了几个。",
+   "和原题一样：`freed` 数擦了几个，先是 0。",
+   "和原题一样：从左往右看每一个格子。",
+   "和原题一样：如果这格写着 `mID`……",
+   "和原题一样：……就擦成 0，变回空格子……",
+   "和原题一样：……擦掉的个数加 1。",
+   "和原题一样：交出一共擦了几个。例子里还 1 号时擦掉 3 格，交出 3。"
+  ]
+ }
+}

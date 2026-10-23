@@ -1,0 +1,213 @@
+{
+ "slug": "separate-squares-ii",
+ "cat": "区间",
+ "brief": "平面上有好多正方形，可能叠在一起（叠住的地方只算一次）。找一条最低的横线，让线上面和线下面的面积一样大。",
+ "code": "class Solution:\n    def separateSquares(self, squares: List[List[int]]) -> float:\n        events = []\n        edges = set()\n        for x, y, side in squares:\n            events.append((y, 1, x, x + side))\n            events.append((y + side, -1, x, x + side))\n            edges.add(x)\n            edges.add(x + side)\n        events.sort()\n        xs = sorted(edges)\n        spot = {x: i for i, x in enumerate(xs)}\n        layers = [0] * (4 * len(xs))\n        painted = [0] * (4 * len(xs))\n\n        def paint(node, left, right, lo, hi, delta):\n            if lo <= left and right <= hi:\n                layers[node] += delta\n            else:\n                mid = (left + right) // 2\n                if lo < mid:\n                    paint(2 * node, left, mid, lo, hi, delta)\n                if hi > mid:\n                    paint(2 * node + 1, mid, right, lo, hi, delta)\n            if layers[node] > 0:\n                painted[node] = xs[right] - xs[left]\n            elif right - left == 1:\n                painted[node] = 0\n            else:\n                painted[node] = painted[2 * node] + painted[2 * node + 1]\n\n        strips = []\n        total = 0\n        last_y = events[0][0]\n        for y, delta, x1, x2 in events:\n            if y > last_y:\n                strips.append((last_y, y, painted[1]))\n                total += painted[1] * (y - last_y)\n            paint(1, 0, len(xs) - 1, spot[x1], spot[x2], delta)\n            last_y = y\n        below = 0\n        for bottom, top, width in strips:\n            area = width * (top - bottom)\n            if 2 * (below + area) >= total:\n                return bottom + (total - 2 * below) / (2 * width)\n            below += area",
+ "cx": "时间 O(n log n) · 空间 O(n)",
+ "idea": "从下往上扫。碰到一个正方形的底边，就给它左右两边之间那段 x「刷上一层漆」；碰到顶边，就「擦掉一层」。一棵线段树随时记住整条 x 轴上被刷到的总宽度，叠在一起的只算一次。相邻两个高度之间是一条横带，面积 = 宽度 × 高度。先算出总面积，再从下往上累加横带，第一次够一半的那条横带里，按比例算出线的位置，这就是最低的线。例 2：总面积 4，最下面那条横带 y=0 到 1 面积 2，刚好一半，答案 1。",
+ "lines": {
+  "1": "`Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。",
+  "2": "定义方法：`squares` 里每个是 `[x, y, 边长]`，`(x, y)` 是正方形的左下角。交出那条横线的高度（可以是小数，`float`）。类型标注只是说明书。",
+  "3": "`events` 是一张「事件单」：从下往上扫的时候，到哪个高度要刷漆、到哪个高度要擦漆。",
+  "4": "`edges` 收集所有正方形左边、右边的 x。`set()` 是空集合，重复放进去的只留一个。",
+  "5": "一个一个拿出正方形，顺手拆成左下角的 `x`、`y` 和边长 `side`。",
+  "6": "到了底边的高度 `y`：把 x 从 `x` 到 `x + side` 这一段刷上一层漆（`1` 表示加一层）。圆括号把几样东西捆成一包（元组）。",
+  "7": "到了顶边的高度 `y + side`：把同一段擦掉一层漆（`-1` 表示减一层）。",
+  "8": "记下左边的 x。",
+  "9": "记下右边的 x。",
+  "10": "`sort` 把事件按高度从低到高排好（元组先比第一个数），这样就能从下往上扫。",
+  "11": "`sorted` 把所有 x 从小到大排好。相邻两个 x 之间是一小段，叫「小格子」。例 2：`xs` 是 [0, 1, 2]，有两个小格子。",
+  "12": "`spot` 是一本字典：查某个 x 排在 `xs` 的第几个（从 0 开始数）。`enumerate` 一边数号码一边拿 x。",
+  "13": "线段树的第一张表 `layers`：每个树节点管一串连着的小格子，记「有几层漆把我管的整段都盖住了」。开 4 倍大，树节点一定放得下。",
+  "14": "第二张表 `painted`：每个树节点管的那一段里，被刷到漆的总宽度。",
+  "16": "定义帮手 `paint`：树节点 `node` 管着第 `left` 个到第 `right` 个 x 之间的格子，要给第 `lo` 个到第 `hi` 个 x 之间加上 `delta` 层漆。",
+  "17": "如果这个树节点管的整段，都在要刷的范围里……",
+  "18": "……直接在它身上记一笔，加（或减）一层，不用再往下分，所以很快。",
+  "19": "否则只有一部分要刷，交给两个孩子去办。",
+  "20": "从中间切开（`//` 是除完只留整数）：左孩子管 `left` 到 `mid`，右孩子管 `mid` 到 `right`。",
+  "21": "如果要刷的范围碰到了左半边……",
+  "22": "……让左孩子去刷。树节点 `node` 的左孩子编号是 `2 * node`（函数自己叫自己，这叫递归）。",
+  "23": "如果要刷的范围碰到了右半边……",
+  "24": "……让右孩子去刷，右孩子的编号是 `2 * node + 1`。",
+  "25": "办完以后，重新算这个树节点被刷到的宽度。如果整段至少还盖着一层漆……",
+  "26": "……整段都刷到了，宽度就是右边的 x 减左边的 x。",
+  "27": "`elif` 是「否则如果」：如果它只管一个小格子（没有孩子）……",
+  "28": "……这个小格子没盖着漆，宽度是 0。",
+  "29": "`else` 是「否则」：它有两个孩子……",
+  "30": "……被刷的宽度就是两个孩子的加起来。好几层漆叠在一起，宽度也只算一次，正是题目要的。",
+  "32": "`strips` 记下一条条横带：（底的高度，顶的高度，这条横带里被刷的宽度）。",
+  "33": "`total` 是所有正方形盖住的总面积（叠住的只算一次），先是 0。",
+  "34": "`last_y` 是上一次处理事件的高度，先设成最低那件事的高度。`events[0][0]` 是第一件事的第一个数。",
+  "35": "从下往上一件一件处理事件，拆出高度 `y`、加几层 `delta`、左右两头 `x1` 和 `x2`。",
+  "36": "如果高度比上次高了，从 `last_y` 到 `y` 就是一条横带，这里面被刷的宽度一直没变……",
+  "37": "……把这条横带记下来。`painted[1]` 是树根（1 号树节点），管着整条 x 轴，它就是现在被刷的总宽度。",
+  "38": "横带面积 = 宽度 × 高度，加进总面积。例 2：y = 0 到 1 宽 2，面积 2。",
+  "39": "从树根开始，给 `x1` 到 `x2` 这一段刷上（或擦掉）一层漆。`spot` 把 x 换成它的号码。",
+  "40": "记住现在的高度。",
+  "41": "现在从下往上数面积：`below` 是已经走过的横带的面积，先是 0。",
+  "42": "从下往上一条一条拿出横带。",
+  "43": "算出这条横带的面积。",
+  "44": "如果加上这条横带，走过的面积就够一半了（两边都乘 2 来比，不用算小数）。第一次够一半就停，所以找到的是最低的线……",
+  "45": "……线就在这条横带里：还差 `total / 2 - below` 的面积，除以宽度就是还要往上走多高。例 2：0 + (4 - 0) / (2 × 2) = 1。",
+  "46": "还不够一半，把这条横带的面积加进 `below`，接着看下一条。"
+ },
+ "tests": [
+  {
+   "args": {
+    "squares": [
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      2,
+      2,
+      1
+     ]
+    ]
+   },
+   "expect": 1.0,
+   "cmp": "float"
+  },
+  {
+   "args": {
+    "squares": [
+     [
+      0,
+      0,
+      2
+     ],
+     [
+      1,
+      1,
+      1
+     ]
+    ]
+   },
+   "expect": 1.0,
+   "cmp": "float"
+  },
+  {
+   "args": {
+    "squares": [
+     [
+      5,
+      3,
+      4
+     ]
+    ]
+   },
+   "expect": 5.0,
+   "cmp": "float"
+  },
+  {
+   "args": {
+    "squares": [
+     [
+      0,
+      0,
+      2
+     ],
+     [
+      1,
+      1,
+      2
+     ]
+    ]
+   },
+   "expect": 1.5,
+   "cmp": "float"
+  },
+  {
+   "args": {
+    "squares": [
+     [
+      0,
+      0,
+      2
+     ],
+     [
+      0,
+      0,
+      2
+     ]
+    ]
+   },
+   "expect": 1.0,
+   "cmp": "float"
+  },
+  {
+   "args": {
+    "squares": [
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      5,
+      1
+     ]
+    ]
+   },
+   "expect": 1.0,
+   "cmp": "float"
+  },
+  {
+   "args": {
+    "squares": [
+     [
+      0,
+      0,
+      2
+     ],
+     [
+      2,
+      0,
+      2
+     ]
+    ]
+   },
+   "expect": 1.0,
+   "cmp": "float"
+  },
+  {
+   "args": {
+    "squares": [
+     [
+      1000000000,
+      1000000000,
+      10000000
+     ]
+    ]
+   },
+   "expect": 1005000000.0,
+   "cmp": "float"
+  },
+  {
+   "prelude": "import random\nrandom.seed(3454)\ndef slow(squares):\n    cells = set()\n    for x, y, side in squares:\n        for cx in range(x, x + side):\n            for cy in range(y, y + side):\n                cells.add((cx, cy))\n    row_width = {}\n    for cx, cy in cells:\n        row_width[cy] = row_width.get(cy, 0) + 1\n    total = len(cells)\n    below = 0\n    for row in range(max(row_width) + 1):\n        width = row_width.get(row, 0)\n        if width > 0 and 2 * (below + width) >= total:\n            return row + (total - 2 * below) / (2 * width)\n        below += width\ncases = []\nfor _ in range(400):\n    n = random.randint(1, 6)\n    cases.append([[random.randint(0, 8), random.randint(0, 8), random.randint(1, 5)] for _ in range(n)])",
+   "call": "all(abs(Solution().separateSquares([list(q) for q in case]) - slow(case)) < 1e-9 for case in cases)",
+   "expect": true
+  },
+  {
+   "prelude": "N = 50000\nsquares = [[i, i, 2 * (N - i)] for i in range(N)]",
+   "call": "Solution().separateSquares(squares)",
+   "expect": 50000.0,
+   "cmp": "float"
+  },
+  {
+   "prelude": "squares = [[i, i, 100000] for i in range(50000)]",
+   "call": "Solution().separateSquares(squares)",
+   "expect": 74999.5,
+   "cmp": "float"
+  },
+  {
+   "prelude": "squares = [[2 * i, 0, 1] for i in range(50000)]",
+   "call": "Solution().separateSquares(squares)",
+   "expect": 0.5,
+   "cmp": "float"
+  }
+ ]
+}

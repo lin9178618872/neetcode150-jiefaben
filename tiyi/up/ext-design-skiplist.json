@@ -1,0 +1,727 @@
+{
+ "id": "ext-design-skiplist",
+ "ups": [
+  {
+   "from": "v6",
+   "was": "每个节点带一个值 `value`，放进去就一直在",
+   "now": "每个键还带一个过期时间 `expire`：时间 `now` 不小于它，键就当作没有，`floorGet` 要跳过过期的键",
+   "title": "会过期的带值跳表",
+   "ask": "带值、会过期的跳表。`put` 放进键 `num`、值 `value`、过期时间 `expire`（键已有就覆盖）；`get` 交出没过期的键 `target` 的值，没有交出 -1；`erase` 删掉键 `num`，没过期交出 True，没有或过期交出 False；`floorGet` 在没过期且不超过 `target` 的键里找最大的，交出它的值，没有交出 -1。`now` 小于 `expire` 才没过期，`now` 只增不减。",
+   "fn": "Skiplist",
+   "hint": "过期的键不用马上删；`floorGet` 找到过期的，顺手删掉再找，时间只往前走，删了不会错。",
+   "bridge": "`find_before` 和抛硬币造层数都没变，`add` 改名 `put`，存的格子多带 `value` 和 `expire`。新加的是时间 `now`：`get`、`erase` 多比一下有没有过期，`floorGet` 遇到过期的键，就用 `erase` 删掉再接着找。",
+   "idea": "还是原题跳表的办法：`find_before` 找每一层最后一个比某个键小的格子。每个格子多带值 `value` 和过期时间 `expire`，有没有过期，拿 `now` 和 `expire` 比一下就知道。难点在 `floorGet`：链子只能往右走，找到的最大键要是过期了，就把它删掉再找一次，直到找到没过期的。例子里键 5 在时间 4 已过期，删掉后找到键 3，所以交出 [None, None, None, None, 50, 30, -1, -1]。",
+   "q": "如果每个键带一个过期时间，查的时候过期的键要当作不存在，floorGet 还要跳过它们，怎么改？",
+   "talk": "每次查询把所有键扫一遍，是 O(n)。关键一招：跳表照旧按键排序，过期只是多比一下 now 和 expire；floorGet 找到的最大键如果过期，就顺手删掉再找，每个过期键最多删一次。查询、放入是 O(log n) 的期望时间，删过期键平摊下来也是，空间 O(n)。",
+   "why": [
+    "放进键 1（值 10，过期 5）、键 3（值 30，过期 8）、键 5（值 50，过期 3）。\n1. get(5, 2)：时间 2 小于过期时间 3，没过期，交出 50。\n2. floorGet(6, 4)：不超过 6 的最大键是 5，可是时间 4 不小于 3，过期了，删掉；再找最大的是 3，过期时间 8，没过期，交出 30。\n3. get(5, 4)：键 5 已经被删，交出 -1。\n4. floorGet(6, 9)：最大键是 3，时间 9 不小于 8，过期，删掉；再找是 1，过期时间 5，也过期，删掉；没有键了，交出 -1。\n所以答案是 [None, None, None, None, 50, 30, -1, -1]。",
+    "先放键 2（值 20，过期 6），再放一次键 2（值 25，过期 9），第二次把值和过期时间一起改掉。\n1. get(2, 7)：过期时间现在是 9，7 小于 9，交出 25。\n2. erase(2, 8)：键 2 没过期，删掉，交出 True。\n3. erase(2, 8)：键 2 已经没有了，交出 False。\n4. 放键 4（值 40，过期 2）；erase(4, 3)：键 4 已过期（3 不小于 2），格子删掉，但交出 False。\n5. get(4, 3)：键 4 已经被删，交出 -1。\n所以答案是 [None, None, None, 25, True, False, None, False, -1]。"
+   ],
+   "s2": "原题的跳表只放数，问在不在。上一步给每个格子加了值 `value`，这张卡再加一个过期时间 `expire`：时间 `now` 不小于它，键就当作没有。`find_before` 的办法没变；`floorGet` 要找没过期的最大键，找到过期的就用 `erase` 删掉，再从头找一次，直到找到没过期的或者没有。",
+   "en": {
+    "title": "Value Skiplist With Expiry",
+    "ask": "Build a skiplist with values that expire. `put` stores key `num`, value `value` and expiry time `expire` (if the key exists, change its value and expiry together); `get` returns the value of key `target` if it is not expired, otherwise -1; `erase` deletes key `num` and returns True if it was not expired, False if absent or expired; `floorGet` finds the largest key not above `target` that is not expired and returns its value, or -1. A key is not expired while `now` is less than `expire`, and `now` never goes down.",
+    "hint": "Do not delete expired keys at once; when `floorGet` meets an expired key it deletes it and searches again; time only moves forward, so this is safe.",
+    "was": "Every node carries a value `value` and stays forever",
+    "now": "Every key also has an expiry time `expire`: once `now` is not less than it the key counts as absent, and `floorGet` must skip expired keys",
+    "q": "If every key has an expiry time, expired keys must count as absent, and floorGet must skip them, how do you change the skiplist?",
+    "talk": "Scanning all keys for each query is O(n). The key idea: the skiplist stays sorted by key and expiry only needs one more comparison of now and expire; when floorGet finds an expired largest key it deletes it and searches again, so each expired key is removed at most once. Put and queries are O(log n) expected, removing expired keys is amortized the same, and space is O(n)."
+   },
+   "nick": {
+    "val": "键",
+    "height": "几层高",
+    "value": "值",
+    "expire": "过期时间",
+    "num": "新键",
+    "before": "前一格们",
+    "node": "手指",
+    "floor": "楼层",
+    "target": "目标键",
+    "now": "现在时间",
+    "candidate": "候选人",
+    "new_node": "新格子"
+   },
+   "tests": [
+    {
+     "ops": [
+      "Skiplist",
+      "put",
+      "put",
+      "put",
+      "get",
+      "floorGet",
+      "get",
+      "floorGet"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       10,
+       5
+      ],
+      [
+       3,
+       30,
+       8
+      ],
+      [
+       5,
+       50,
+       3
+      ],
+      [
+       5,
+       2
+      ],
+      [
+       6,
+       4
+      ],
+      [
+       5,
+       4
+      ],
+      [
+       6,
+       9
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      50,
+      30,
+      -1,
+      -1
+     ]
+    },
+    {
+     "ops": [
+      "Skiplist",
+      "put",
+      "put",
+      "get",
+      "erase",
+      "erase",
+      "put",
+      "erase",
+      "get"
+     ],
+     "args": [
+      [],
+      [
+       2,
+       20,
+       6
+      ],
+      [
+       2,
+       25,
+       9
+      ],
+      [
+       2,
+       7
+      ],
+      [
+       2,
+       8
+      ],
+      [
+       2,
+       8
+      ],
+      [
+       4,
+       40,
+       2
+      ],
+      [
+       4,
+       3
+      ],
+      [
+       4,
+       3
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      25,
+      true,
+      false,
+      null,
+      false,
+      -1
+     ]
+    },
+    {
+     "ops": [
+      "Skiplist",
+      "put",
+      "floorGet",
+      "floorGet",
+      "floorGet",
+      "put",
+      "floorGet"
+     ],
+     "args": [
+      [],
+      [
+       7,
+       70,
+       10
+      ],
+      [
+       7,
+       9
+      ],
+      [
+       6,
+       9
+      ],
+      [
+       100,
+       9
+      ],
+      [
+       8,
+       80,
+       12
+      ],
+      [
+       100,
+       10
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      70,
+      -1,
+      70,
+      null,
+      80
+     ]
+    },
+    {
+     "ops": [
+      "Skiplist",
+      "put",
+      "put",
+      "put",
+      "put",
+      "put",
+      "floorGet",
+      "floorGet",
+      "floorGet",
+      "erase",
+      "floorGet",
+      "get"
+     ],
+     "args": [
+      [],
+      [
+       2,
+       21,
+       4
+      ],
+      [
+       4,
+       41,
+       6
+      ],
+      [
+       6,
+       61,
+       5
+      ],
+      [
+       8,
+       81,
+       3
+      ],
+      [
+       9,
+       91,
+       9
+      ],
+      [
+       9,
+       3
+      ],
+      [
+       9,
+       4
+      ],
+      [
+       7,
+       5
+      ],
+      [
+       6,
+       5
+      ],
+      [
+       7,
+       5
+      ],
+      [
+       4,
+       6
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      91,
+      91,
+      41,
+      false,
+      41,
+      -1
+     ]
+    }
+   ],
+   "code": "import random\n\nclass SkipNode:\n    def __init__(self, val, height, value, expire):\n        self.val = val\n        self.value = value\n        self.expire = expire\n        self.next = [None] * height\n\nclass Skiplist:\n\n    def __init__(self):\n        self.max_height = 16\n        self.head = SkipNode(-1, self.max_height, -1, 0)\n        self.height = 1\n\n    def find_before(self, num):\n\n        before = [self.head] * self.max_height\n        node = self.head\n        for floor in range(self.height - 1, -1, -1):\n            while node.next[floor] is not None and node.next[floor].val < num:\n                node = node.next[floor]\n            before[floor] = node\n        return before\n\n    def get(self, target: int, now: int) -> int:\n        before = self.find_before(target)\n        candidate = before[0].next[0]\n        if candidate is not None and candidate.val == target and now < candidate.expire:\n            return candidate.value\n        return -1\n\n    def put(self, num: int, value: int, expire: int) -> None:\n        before = self.find_before(num)\n        candidate = before[0].next[0]\n        if candidate is not None and candidate.val == num:\n            candidate.value = value\n            candidate.expire = expire\n            return\n\n        height = 1\n        while height < self.max_height and random.random() < 0.5:\n            height += 1\n        self.height = max(self.height, height)\n        new_node = SkipNode(num, height, value, expire)\n        for floor in range(height):\n            new_node.next[floor] = before[floor].next[floor]\n            before[floor].next[floor] = new_node\n\n    def erase(self, num: int, now: int) -> bool:\n        before = self.find_before(num)\n        target = before[0].next[0]\n        if target is None or target.val != num:\n            return False\n        for floor in range(len(target.next)):\n            before[floor].next[floor] = target.next[floor]\n        return now < target.expire\n\n    def floorGet(self, target: int, now: int) -> int:\n        while True:\n            node = self.find_before(target + 1)[0]\n            if node is self.head:\n                return -1\n            if now < node.expire:\n                return node.value\n            self.erase(node.val, now)",
+   "ex": [
+    "和原题一样：拿出 `random` 工具，它能帮我们「抛硬币」，随机决定新格子有几层高。",
+    "",
+    "和原题一样：`SkipNode` 是链子上一个格子（节点）的设计图。",
+    "改了：造格子时多收两样：值 `value` 和过期时间 `expire`。",
+    "和原题一样：把键 `val` 装进这个格子。",
+    "新加的：再把值 `value` 装进去。",
+    "新加的：再记下它的过期时间 `expire`：时间到了这个数就过期。",
+    "和原题一样：`self.next` 是一排小格子，第 f 个记着「在第 f 层，我后面是谁」，一开始都是 `None`。",
+    "",
+    "和原题一样：`Skiplist` 是跳表的设计图，LeetCode 规定要叫这个名字。",
+    "",
+    "和原题一样：造一个新跳表时自动做的事。",
+    "和原题一样：规定楼最多 16 层。",
+    "改了：门卫 `head` 也要照新设计图造，值和过期时间随便填 -1 和 0，它不装真正的数据。",
+    "和原题一样：`self.height` 记现在用到了几层楼。",
+    "",
+    "和原题一样：小帮手 `find_before`：在每一层找到最后一个比 `num` 小的格子。",
+    "",
+    "和原题一样：`before` 先放 16 个门卫，`before[floor]` 记第 floor 层找到的格子。",
+    "和原题一样：`node` 像一根手指，先指着门卫。",
+    "和原题一样：从最高层一层一层往下走。",
+    "和原题一样：只要这一层后面还有格子，而且它的键比 `num` 小……",
+    "和原题一样：……手指就往右跳一格。",
+    "和原题一样：这一层走到头了，把手指指着的格子记进 `before`。",
+    "和原题一样：交出每一层记下的格子。",
+    "",
+    "新加的：`get` 查键 `target` 的值；多收一个现在的时间 `now`，过期的键要当作不存在。",
+    "和原题一样：请小帮手找出每一层上最后一个比 `target` 小的格子。",
+    "和原题一样：一楼上它后面那个格子，就是第一个不比 `target` 小的，叫 `candidate`（候选人）。",
+    "改了：候选人存在，键正好是 `target`，而且现在的时间 `now` 还小于它的过期时间，才算查到。例子里 get(5, 2)：2 小于 3，没过期。",
+    "新加的：查到了，交出它的值。例子里是 50。",
+    "新加的：没有或已过期，交出 -1。例子里 get(5, 4)：5 已经被删了，交出 -1。",
+    "",
+    "改了：原题的 add 改名叫 `put`，除了键 `num` 还要放值 `value` 和过期时间 `expire`。",
+    "和原题一样：先找到每一层上，新键应该插在哪个格子后面。",
+    "新加的：一楼上它后面那个格子，看看这个键是不是已经有了。",
+    "新加的：如果键已经有了……",
+    "新加的：……就把值改掉……",
+    "新加的：……过期时间也一起改掉……",
+    "新加的：……不用再造新格子，直接结束（`return` 后面不交出东西）。",
+    "",
+    "和原题一样：新格子至少 1 层高。",
+    "和原题一样：抛硬币，是正面而且不到 16 层……",
+    "和原题一样：……新格子就再高一层。",
+    "和原题一样：新格子比现在用到的楼层还高，就把 `self.height` 调高。",
+    "改了：照新设计图造新格子，装着键 `num`、值 `value` 和过期时间 `expire`。",
+    "和原题一样：新格子有几层，就在几层上把它插进链子里。",
+    "和原题一样：新格子先接上前面那个格子原来的后面。",
+    "和原题一样：再让前面那个格子接上新格子。",
+    "",
+    "改了：`erase` 多收一个时间 `now`：删掉一个已经过期的键，要当作「没有这个键」，交出 `False`。",
+    "和原题一样：先找到每一层上，最后一个比 `num` 小的格子。",
+    "和原题一样：一楼上它后面那个格子，就是可能要删的格子，叫它 `target`。",
+    "和原题一样：如果后面没有格子，或者键不是 `num`……",
+    "和原题一样：……说明跳表里没有 `num`，交出 `False`。",
+    "和原题一样：`target` 有几层，每一层都要把它拆掉。",
+    "和原题一样：让前面的格子直接接上 `target` 后面的格子，跳过 `target`。",
+    "改了：不管过没过期，格子都删掉了；但只有它没过期（`now` 小于 `expire`）才交出 `True`。例子里 erase(4, 3)：4 的过期时间是 2，已过期，交出 False。",
+    "",
+    "新加的：`floorGet` 在没过期、不超过 `target` 的键里找最大的，交出它的值。",
+    "新加的：一直找，直到找到没过期的或者没有为止（`while True` 是一直做下去，里面用 `return` 跳出）。",
+    "新加的：`find_before(target + 1)[0]` 是一楼上最后一个比 target+1 小的格子，也就是不超过 `target` 的最大的键。例子里 floorGet(6, 4) 先找到键 5。",
+    "新加的：找到的是门卫，说明已经没有不超过 `target` 的键了……",
+    "新加的：……交出 -1。例子里 floorGet(6, 9) 把 3 和 1 都删掉以后，就到这里。",
+    "新加的：这个键还没过期……",
+    "新加的：……交出它的值。例子里键 3 在时间 4 没过期，交出 30。",
+    "新加的：它过期了：用 `erase` 把它删掉再回去找。链子只能往右走，不能回头，所以删掉再从头找最简单；时间只往前走，删掉的不会再有用。"
+   ]
+  },
+  {
+   "from": "v7",
+   "was": "`kth` 问的是整个跳表里从小到大的第 `k` 个数",
+   "now": "新加 `kthInRange`：只数 `low` 到 `high` 之间（包括两头）的数，交出其中从小到大的第 `k` 个",
+   "title": "区间里的第 k 小",
+   "ask": "在会按名次问数的跳表（每个格子每一层记着往后跳一步名次加几）上做三个操作：`add` 放进一个数（同一个数可以放好几个）；`erase` 删掉一个 `num`，删成功交出 True，没有就交出 False；`kthInRange` 只看数值在 `low` 和 `high` 之间（包括两头）的数，交出其中从小到大的第 `k` 个（从 1 数起，同一个数放了几个就算几个），不够 `k` 个就交出 -1。数字都不小于 0。",
+   "fn": "Skiplist",
+   "hint": "先问比 `low` 小的有几个（`find_before` 已经会带回名次），再用 `kth` 找整体的第几个，最后看有没有超过 `high`。",
+   "bridge": "`SkipNode` 的 `span`、`find_before` 的 `rank`、`add`、`erase`、`kth` 都没变。新加的方法 `kthInRange`：先用 `find_before(low)` 得到比 `low` 小的个数 `skipped`，再让 `kth` 找整个跳表里第 `skipped + k` 个，超过 `high` 就不算。",
+   "idea": "还是名次跳表的办法：靠每格记的跨度 `span`，`find_before` 找位置时能说出前面有几个数。区间第 k 小分两步：先问比 `low` 小的有几个，记作 `skipped`；区间里的第 k 个就是整体的第 `skipped + k` 个，用 `kth` 找；比 `high` 大就不够。例子里放 1、3、3、5、7：3 到 7 的第 3 个是 5，第 5 个不够，所以交出 [None, None, None, None, None, None, 5, -1]。",
+   "q": "跳表已经能按名次问第 k 小了，如果只想问数值在 low 到 high 之间的第 k 小，怎么不用一个个数就答出来？",
+   "talk": "把区间里的数一个个数是 O(n)。关键一招：find_before(low) 找位置的同时，靠跨度说出前面有几个数，整体名次 = 前面的个数 + k，再用 kth 按名次直接跳过去；跳到的数大于 high 就说明区间里不够。两次查找都是 O(log n) 的期望时间，空间 O(n)。",
+   "why": [
+    "放进 5、1、3、3、7，排好是 1、3、3、5、7。\n1. kthInRange(3, 7, 3)：比 3 小的有 1 个（1），区间里的第 3 个就是整体的第 1 + 3 = 4 个，是 5，没超过 7，交出 5。\n2. kthInRange(3, 7, 5)：整体的第 1 + 5 = 6 个不存在，交出 -1。\n所以答案是 [None, None, None, None, None, None, 5, -1]。",
+    "放进 5、1、9、3、3、7，排好是 1、3、3、5、7、9。\n1. kthInRange(3, 7, 1)：比 3 小的有 1 个，整体第 2 个是 3，交出 3。\n2. kthInRange(3, 7, 2)：整体第 3 个是 3，交出 3。\n3. kthInRange(3, 7, 4)：整体第 5 个是 7，没超过 7，交出 7。\n4. erase(3) 删掉一个 3，剩 1、3、5、7、9，交出 True。\n5. kthInRange(3, 7, 2)：比 3 小的有 1 个，整体第 3 个是 5，交出 5。\n6. kthInRange(4, 8, 1)：比 4 小的有 2 个（1、3），整体第 3 个是 5，交出 5。\n7. kthInRange(10, 20, 1)：比 10 小的有 5 个，整体第 6 个不存在，交出 -1。\n所以答案是 [None, None, None, None, None, None, None, 3, 3, 7, True, 5, 5, -1]。"
+   ],
+   "s2": "上一张卡让跳表记住了每一步的跨度 `span`，可以按名次问第 k 小。现在只想问数值在 low 到 high 之间的第 k 小：先用 `find_before` 带回来的名次 `rank` 数出比 low 小的有 `skipped` 个，再用 `kth` 找整体的第 `skipped + k` 个，超过 high 就交出 -1，不用一个个数。",
+   "en": {
+    "title": "K-th Smallest Within a Range",
+    "ask": "On the rank skiplist (every node on every level remembers how many ranks one step forward adds) do three operations: `add` puts in a number (the same number may be put in several times); `erase` deletes one `num` and returns True on success, otherwise False; `kthInRange` looks only at numbers between `low` and `high` (both included) and returns the `k`-th smallest of them (counting from 1, every copy counts), or -1 if there are fewer than `k`. All numbers are not below 0.",
+    "hint": "First ask how many numbers are below `low` (`find_before` already brings back ranks), then find the overall rank with `kth`, and finally check it does not pass `high`.",
+    "was": "`kth` asks for the k-th smallest number in the whole skiplist",
+    "now": "New `kthInRange`: count only numbers between `low` and `high` (both included) and return the k-th smallest of them",
+    "q": "The skiplist can already answer the k-th smallest by rank; if you only want the k-th smallest among values between low and high, how do you answer without counting one by one?",
+    "talk": "Counting the numbers in the range one by one is O(n). The key idea: while find_before(low) searches, the spans tell how many numbers lie before it, so the overall rank is that count plus k, and kth jumps to it by rank; if the number found is above high, the range has too few. Both searches are O(log n) expected, space is O(n)."
+   },
+   "nick": {
+    "val": "键",
+    "height": "几层高",
+    "num": "数字",
+    "before": "前一格们",
+    "rank": "名次们",
+    "node": "手指",
+    "passed": "跨过几个",
+    "floor": "楼层",
+    "new_node": "新格子",
+    "target": "目标格",
+    "k": "第几个",
+    "low": "下界",
+    "high": "上界",
+    "skipped": "比下界小",
+    "value": "找到的数"
+   },
+   "tests": [
+    {
+     "ops": [
+      "Skiplist",
+      "add",
+      "add",
+      "add",
+      "add",
+      "add",
+      "kthInRange",
+      "kthInRange"
+     ],
+     "args": [
+      [],
+      [
+       5
+      ],
+      [
+       1
+      ],
+      [
+       3
+      ],
+      [
+       3
+      ],
+      [
+       7
+      ],
+      [
+       3,
+       7,
+       3
+      ],
+      [
+       3,
+       7,
+       5
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      5,
+      -1
+     ]
+    },
+    {
+     "ops": [
+      "Skiplist",
+      "add",
+      "add",
+      "add",
+      "add",
+      "add",
+      "add",
+      "kthInRange",
+      "kthInRange",
+      "kthInRange",
+      "erase",
+      "kthInRange",
+      "kthInRange",
+      "kthInRange"
+     ],
+     "args": [
+      [],
+      [
+       5
+      ],
+      [
+       1
+      ],
+      [
+       9
+      ],
+      [
+       3
+      ],
+      [
+       3
+      ],
+      [
+       7
+      ],
+      [
+       3,
+       7,
+       1
+      ],
+      [
+       3,
+       7,
+       2
+      ],
+      [
+       3,
+       7,
+       4
+      ],
+      [
+       3
+      ],
+      [
+       3,
+       7,
+       2
+      ],
+      [
+       4,
+       8,
+       1
+      ],
+      [
+       10,
+       20,
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      3,
+      3,
+      7,
+      true,
+      5,
+      5,
+      -1
+     ]
+    },
+    {
+     "ops": [
+      "Skiplist",
+      "add",
+      "add",
+      "add",
+      "kthInRange",
+      "kthInRange",
+      "kthInRange",
+      "erase",
+      "kthInRange"
+     ],
+     "args": [
+      [],
+      [
+       0
+      ],
+      [
+       0
+      ],
+      [
+       4
+      ],
+      [
+       0,
+       0,
+       2
+      ],
+      [
+       0,
+       4,
+       3
+      ],
+      [
+       5,
+       3,
+       1
+      ],
+      [
+       0
+      ],
+      [
+       0,
+       4,
+       2
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      0,
+      4,
+      -1,
+      true,
+      4
+     ]
+    },
+    {
+     "ops": [
+      "Skiplist",
+      "kthInRange",
+      "add",
+      "erase",
+      "erase",
+      "kthInRange"
+     ],
+     "args": [
+      [],
+      [
+       0,
+       9,
+       1
+      ],
+      [
+       6
+      ],
+      [
+       6
+      ],
+      [
+       6
+      ],
+      [
+       0,
+       9,
+       1
+      ]
+     ],
+     "out": [
+      null,
+      -1,
+      null,
+      true,
+      false,
+      -1
+     ]
+    }
+   ],
+   "code": "import random\n\nclass SkipNode:\n    def __init__(self, val, height):\n        self.val = val\n        self.next = [None] * height\n        self.span = [1] * height\n\nclass Skiplist:\n\n    def __init__(self):\n        self.max_height = 16\n        self.head = SkipNode(-1, self.max_height)\n        self.height = 1\n\n    def find_before(self, num):\n\n        before = [self.head] * self.max_height\n        rank = [0] * self.max_height\n        node = self.head\n        passed = 0\n        for floor in range(self.height - 1, -1, -1):\n            while node.next[floor] is not None and node.next[floor].val < num:\n                passed += node.span[floor]\n                node = node.next[floor]\n            before[floor] = node\n            rank[floor] = passed\n        return before, rank\n\n    def add(self, num: int) -> None:\n        before, rank = self.find_before(num)\n\n        height = 1\n        while height < self.max_height and random.random() < 0.5:\n            height += 1\n        self.height = max(self.height, height)\n        new_node = SkipNode(num, height)\n        for floor in range(self.max_height):\n            if floor < height:\n                new_node.next[floor] = before[floor].next[floor]\n                new_node.span[floor] = before[floor].span[floor] - (rank[0] - rank[floor])\n                before[floor].next[floor] = new_node\n                before[floor].span[floor] = rank[0] - rank[floor] + 1\n            else:\n                before[floor].span[floor] += 1\n\n    def erase(self, num: int) -> bool:\n        before = self.find_before(num)[0]\n        target = before[0].next[0]\n        if target is None or target.val != num:\n            return False\n        for floor in range(self.max_height):\n            if floor < len(target.next):\n                before[floor].span[floor] += target.span[floor] - 1\n                before[floor].next[floor] = target.next[floor]\n            else:\n                before[floor].span[floor] -= 1\n        return True\n\n    def kth(self, k: int) -> int:\n        node = self.head\n        passed = 0\n        for floor in range(self.height - 1, -1, -1):\n            while node.next[floor] is not None and passed + node.span[floor] <= k:\n                passed += node.span[floor]\n                node = node.next[floor]\n        if passed == k and k > 0:\n            return node.val\n        return -1\n\n    def kthInRange(self, low: int, high: int, k: int) -> int:\n        skipped = self.find_before(low)[1][0]\n        value = self.kth(skipped + k)\n        return value if k >= 1 and 0 <= value <= high else -1",
+   "ex": [
+    "和原题一样：拿出 `random` 工具，它能帮我们「抛硬币」，随机决定新格子有几层高。",
+    "",
+    "和原题一样：`SkipNode` 是链子上一个格子（节点）的设计图。",
+    "和原题一样：造一个新格子时自动做的事：告诉它装的数字 `val` 和它有几层高 `height`。",
+    "和原题一样：把数字 `val` 装进这个格子。",
+    "和原题一样：`self.next` 是一排小格子，第 f 个记着「在第 f 层，我后面是谁」。",
+    "新加的：`self.span` 也是一排小格子：第 f 个记着「在第 f 层，往后跳一步，名次加几」。一开始先写 1。",
+    "",
+    "和原题一样：`Skiplist` 是跳表的设计图，LeetCode 规定要叫这个名字。",
+    "",
+    "和原题一样：造一个新跳表时自动做的事。",
+    "和原题一样：规定楼最多 16 层。",
+    "和原题一样：`head` 是站在最左边的「门卫」格子，每一层都从它出发。",
+    "和原题一样：`self.height` 记现在用到了几层楼。",
+    "",
+    "和原题一样：小帮手 `find_before`：在每一层找到最后一个比 `num` 小的格子。",
+    "",
+    "和原题一样：`before` 先放 16 个门卫。",
+    "新加的：`rank[floor]` 记第 floor 层找到的那个格子，前面（包括它自己）有几个数。",
+    "和原题一样：`node` 像一根手指，先指着门卫。",
+    "新加的：`passed` 记手指走到现在，已经跨过了几个数，一开始是 0。",
+    "和原题一样：从最高层一层一层往下走。",
+    "和原题一样：只要这一层后面还有格子，而且它的数比 `num` 小……",
+    "新加的：……手指要跳过去了，把这一跳跨过的个数 `span` 记进 `passed`。",
+    "和原题一样：……手指往右跳一格。",
+    "和原题一样：这一层走到头了，把手指指着的格子记进 `before`。",
+    "新加的：同时记下这一层的名次：前面有 `passed` 个数。",
+    "改了：除了每一层的格子，还要交出每一层的名次 `rank`。`rank[0]` 就是比 `num` 小的数一共有几个。",
+    "",
+    "和原题一样：`add` 把 `num` 加进跳表（同一个数可以放好几个）。",
+    "改了：小帮手现在交出两样，格子 `before` 和名次 `rank`。",
+    "",
+    "和原题一样：新格子至少 1 层高。",
+    "和原题一样：抛硬币，是正面而且不到 16 层……",
+    "和原题一样：……新格子就再高一层。",
+    "和原题一样：新格子比现在用到的楼层还高，就把 `self.height` 调高。",
+    "和原题一样：造出新格子 `new_node`。",
+    "改了：原题只管新格子有的那几层；现在每一层的跨度都要改，所以 16 层都看一遍。",
+    "新加的：新格子有这一层，就要把它插进这一层的链子里。",
+    "和原题一样：新格子先接上前面那个格子原来的后面。",
+    "新加的：新格子往后跳一步的跨度 = 前面那个格子原来的跨度，减去前面那个格子到新位置已经走过的那一段（`rank[0] - rank[floor]`）。",
+    "和原题一样：再让前面那个格子接上新格子。",
+    "新加的：前面那个格子现在往后跳一步只到新格子，跨度是走过的那一段再加 1。",
+    "新加的：新格子没有这一层的话……",
+    "新加的：……这一层的链子从新格子上头跨过去，多了一个数，跨度加 1。",
+    "",
+    "和原题一样：`erase` 删掉一个 `num`，删成功交出 `True`，没有就交出 `False`。",
+    "改了：小帮手交出两样，这里只要格子，所以取 `[0]`。",
+    "和原题一样：一楼上它后面那个格子，就是可能要删的格子，叫它 `target`。",
+    "和原题一样：如果后面没有格子，或者数字不是 `num`……",
+    "和原题一样：……说明没有 `num`，交出 `False`。",
+    "改了：每一层的跨度都要改，所以 16 层都看一遍。",
+    "新加的：`target` 有这一层，就要把它从这一层的链子里拆掉。",
+    "新加的：前面的格子要接上 `target` 后面，跨度 = 自己的跨度 + `target` 的跨度，再减去 `target` 这个被删掉的数（减 1）。",
+    "和原题一样：让前面的格子直接接上 `target` 后面的格子。",
+    "新加的：`target` 没有这一层的话……",
+    "新加的：……这一层的链子从它头上跨过去，少了一个数，跨度减 1。",
+    "和原题一样：删好了，交出 `True`。",
+    "",
+    "和上一张卡一样：`kth` 交出整个跳表里从小到大的第 `k` 个数，不够就交出 -1。",
+    "和上一张卡一样：手指先指着门卫。",
+    "和上一张卡一样：已经跨过了几个数，先是 0。",
+    "和上一张卡一样：从最高层往下走。",
+    "和上一张卡一样：往右跳一步后，跨过的个数还不超过 `k`，就可以跳。",
+    "和上一张卡一样：记下跨过的个数。",
+    "和上一张卡一样：手指往右跳。",
+    "和上一张卡一样：正好跨过 `k` 个，手指指着的就是第 `k` 个数。",
+    "和上一张卡一样：交出它。",
+    "和上一张卡一样：不够 `k` 个，交出 -1。",
+    "",
+    "新加的：`kthInRange` 只看数在 `low` 和 `high` 之间（包括两头）的数，交出其中从小到大的第 `k` 个。",
+    "新加的：`find_before(low)[1][0]` 是一楼的名次，也就是比 `low` 小的数一共有几个，记作 `skipped`。例子里比 3 小的有 1 个（1）。",
+    "新加的：区间里的第 `k` 个，就是整个跳表里的第 `skipped + k` 个，用 `kth` 找。例子里 k = 3，整体第 4 个是 5。",
+    "新加的：`k` 要从 1 数起；找到的数不能是 -1（整体不够），也不能比 `high` 大（跑出区间了）。都满足就交出它，否则交出 -1。例子里 k = 3 交出 5，k = 5 时整体第 6 个不存在，交出 -1。"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,350 @@
+=== ID: zt-recover-binary-search-tree
+大厂真题 · Recover Binary Search Tree（恢复二叉搜索树）
+题意：一棵二叉搜索树里，恰好有两个节点的数被互相换错了。不改树的样子，把这两个数换回来。
+解题总结：用一摞盘子 `stack` 按中序（左边、自己、右边）读树，本该越来越大；第一处出错记前一个当 `first`，最后一处出错记后一个当 `second`，最后换回来。
+步骤：`first`、`second`、`previous` 先都是 `None`，`stack` 是空盘子，手指 `node` 指树根 / 手指一路往左走，经过的节点都放上 `stack`，走到最左边 / 从 `stack` 拿下一个节点来读：`previous` 比它大，就是出错的地方 / 第一次出错时 `first` 记下 `previous`；每次出错都让 `second` 记下现在的 `node` / 读完让 `previous` 变成它，手指往右孩子走，接着读右边 / 全部读完，交换 `first.val` 和 `second.val`，树就修好了
+技巧：中序遍历（按左边、自己、右边的顺序读）：二叉搜索树这样读出来正好从小到大 / 栈（一摞盘子，后放的先拿）：自己记住走过、还没读的节点，不用递归 / 找出错处（前一个比后一个大）：第一处的前一个、最后一处的后一个就是被换的两个
+关键行：第 13 行 中序读出来本该越来越大，前一个比现在这个大，就是出错的地方；第 15 行 第一次出错时，前一个是被换到前面的大数，只在第一次记下；第 16 行 每次出错都更新，留下最后一处出错的后一个数；两个数挨着时只错一处，也对
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def recoverTree(self, root: TreeNode | None) -> None:
+  3 |         first = None
+  4 |         second = None
+  5 |         previous = None
+  6 |         stack = []
+  7 |         node = root
+  8 |         while stack or node is not None:
+  9 |             while node is not None:
+ 10 |                 stack.append(node)
+ 11 |                 node = node.left
+ 12 |             node = stack.pop()
+ 13 |             if previous is not None and previous.val > node.val:
+ 14 |                 if first is None:
+ 15 |                     first = previous
+ 16 |                 second = node
+ 17 |             previous = node
+ 18 |             node = node.right
+ 19 |         first.val, second.val = second.val, first.val
+
+=== ID: zt-construct-quad-tree
+大厂真题 · Construct Quad Tree（建立四叉树）
+题意：把一张 n×n 的 0/1 方格做成四叉树：一块里的数全一样就不再切，不一样就切成四小块接着分。
+解题总结：小帮手 `build` 把一块方格切成四小块，先各自建好；四块都是叶子、数字也一样，就合成一片叶子，不然做分叉节点挂上这四块。
+步骤：`build(top, left, size)` 负责左上角在第 `top` 行第 `left` 列、边长 `size` 的那块 / 只有 1 格（`size == 1`）就直接做成叶子，`val` 是这格是不是 1 / 否则按 `half` 切成四块，先递归（自己叫自己）把四块各自建好 / 四块 `part` 都是叶子、`val` 都和 `top_left.val` 一样，就合成一片叶子 / 不然做分叉节点：`isLeaf` 是 `False`，下面依次挂着四小块 / 从整张方格开始：`build(0, 0, len(grid))`，交出根节点
+技巧：分治（大问题切成小问题）：大方块切成四小块，各自建好再拼起来 / 从下往上合并：四块都是同样数字的叶子，才合成一片大叶子 / 递归（自己叫自己）：`build` 用同样的办法去做更小的一块
+关键行：第 12 行 四小块都是叶子，而且数字都一样，说明整块全一样，可以合成一片叶子；第 7 行 大方块切成四小块，先把每一小块各自建好（这行是左上那块），再来拼；第 14 行 四块不全一样，这一块就做成分叉的节点，把建好的四小块挂在下面
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def construct(self, grid: List[List[int]]) -> 'Node':
+  3 |         def build(top, left, size):
+  4 |             if size == 1:
+  5 |                 return Node(grid[top][left] == 1, True, None, None, None, None)
+  6 |             half = size // 2
+  7 |             top_left = build(top, left, half)
+  8 |             top_right = build(top, left + half, half)
+  9 |             bottom_left = build(top + half, left, half)
+ 10 |             bottom_right = build(top + half, left + half, half)
+ 11 |             four = [top_left, top_right, bottom_left, bottom_right]
+ 12 |             if all(part.isLeaf and part.val == top_left.val for part in four):
+ 13 |                 return Node(top_left.val, True, None, None, None, None)
+ 14 |             return Node(True, False, top_left, top_right, bottom_left, bottom_right)
+ 16 |         return build(0, 0, len(grid))
+
+=== ID: zt-construct-binary-search-tree-from-preorder-traversal
+大厂真题 · Construct Binary Search Tree from Preorder Traversal（前序遍历构造二叉搜索树）
+题意：给一串按「先自己、再左边、再右边」顺序抄下的数，把这棵二叉搜索树搭回来，交出树根。
+解题总结：`position` 指着下一个要用的数，小帮手 `build(upper)` 按顺序取数搭树：下一个数比上限大就交出空；左边上限换成根的值，右边还用 `upper`。
+步骤：`position` 从 0 开始，指着下一个要用的数 / `build(upper)`：数用完了，或下一个数比 `upper` 大，这边就是空的，交出 `None` / 否则下一个数做这棵小树的根 `node`，`position` 往后挪一格 / 搭左边用 `build(node.val)`：左边的数都要比根小 / 搭右边用 `build(upper)`：上限还是原来那个；搭完交出 `node` / 从 `build(float("inf"))` 开始，无穷大当上限，搭出整棵树
+技巧：先序（先根、再左边、再右边）：第一个数一定是根，紧跟着的是左边的数 / 带上限往下传：数超过上限，就说明它属于上面某一层的右边 / `nonlocal`：让小帮手能改外面的 `position`，大家共用一根手指
+关键行：第 6 行 数用完了，或者下一个数比上限大，它不属于这一边，这边就是空的；第 10 行 左子树的数都比根小，所以搭左边时上限换成根的值；第 11 行 左边搭完，剩下比根大的数搭右边，上限还是原来那个
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def bstFromPreorder(self, preorder: List[int]) -> Optional[TreeNode]:
+  3 |         position = 0
+  4 |         def build(upper):
+  5 |             nonlocal position
+  6 |             if position == len(preorder) or preorder[position] > upper:
+  7 |                 return None
+  8 |             node = TreeNode(preorder[position])
+  9 |             position += 1
+ 10 |             node.left = build(node.val)
+ 11 |             node.right = build(upper)
+ 12 |             return node
+ 13 |         return build(float("inf"))
+
+=== ID: zt-maximum-product-of-splitted-binary-tree
+大厂真题 · Maximum Product of Splitted Binary Tree（分裂二叉树的最大乘积）
+题意：剪断二叉树的一条边分成两棵树，让两边的数字和相乘最大，交出这个乘积除以 10^9+7 的余数。
+解题总结：先把节点一层层排进 `visit_order`，倒着算出每棵小树的和 `subtree_sum`；再试剪每个节点头上的边，`part * (total - part)` 留最大，最后取余。
+步骤：树根放进 `visit_order`，边看边把左右孩子排到后面，爸爸总在孩子前面 / `subtree_sum` 先记上 `None: 0`：没有孩子的地方和是 0 / 倒着看 `visit_order`：自己的数 + `left_sum` + `right_sum` 就是这棵小树的和 / 树根那棵就是整棵树，和是 `total` / 再看每个节点：剪下它那棵 `part`，算 `part * (total - part)`，用 `max` 留在 `best` / 全部试完，交出 `best % (10**9 + 7)`
+技巧：孩子先算、爸爸后算：把一层层排好的队倒过来处理 / 剪一刀就掉下一棵小树：另一半的和就是 `total - part` / 先比大小、最后取余：中途取余会把大小比乱
+关键行：第 10 行 把一层层排好的顺序倒过来算，孩子一定比爸爸先算好；第 13 行 这棵小树的和 = 自己的数 + 左边小树的和 + 右边小树的和；第 18 行 剪下这棵小树，两部分的和是 part 和 total - part，乘起来留最大的
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxProduct(self, root: TreeNode | None) -> int:
+  3 |         visit_order = [root]
+  4 |         for node in visit_order:
+  5 |             if node.left:
+  6 |                 visit_order.append(node.left)
+  7 |             if node.right:
+  8 |                 visit_order.append(node.right)
+  9 |         subtree_sum = {None: 0}
+ 10 |         for node in reversed(visit_order):
+ 11 |             left_sum = subtree_sum[node.left]
+ 12 |             right_sum = subtree_sum[node.right]
+ 13 |             subtree_sum[node] = node.val + left_sum + right_sum
+ 14 |         total = subtree_sum[root]
+ 15 |         best = 0
+ 16 |         for node in visit_order:
+ 17 |             part = subtree_sum[node]
+ 18 |             best = max(best, part * (total - part))
+ 19 |         return best % (10**9 + 7)
+
+=== ID: zt-delete-nodes-and-return-forest
+大厂真题 · Delete Nodes And Return Forest（删点成林）
+题意：把二叉树里数在 to_delete 里的节点删掉，树会断成几棵小树，交出每棵小树的树根。
+解题总结：用一摞盘子 `stack` 带着「上面还有没有爸爸」往下走：自己不删又没爸爸，就放进 `forest`；要删的孩子从身上剪掉。
+步骤：要删的数装进袋子 `delete_set`，`forest` 先空着，树根带着 `True` 放进 `stack` / 拿出 `node` 和 `no_parent`，空位置就 `continue` 跳过 / `deleted` 记自己要不要删；没爸爸又不删，就放进 `forest`，它是一棵新树的根 / 左右孩子带着 `deleted` 进栈：自己被删了，孩子上面就没有爸爸了 / 孩子要被删，就把 `node.left` 或 `node.right` 放成 `None`，从身上剪掉 / 盘子拿完，交出 `forest`
+技巧：集合（set，像一个袋子）：问「这个数要不要删」一下就知道 / 带着消息往下传：盘子里除了节点，还放着「上面没有爸爸了吗」 / 栈（一摞盘子，后放的先拿）：把每个节点都走一遍，不用递归
+关键行：第 11 行 自己不删、上面又没有爸爸（原来的树根，或爸爸被删了），它就是一棵新小树的根；第 13 行 孩子带着「爸爸被删了没」进栈：爸爸被删了，孩子上面就没有爸爸了；第 16 行 左孩子要被删，就把它从自己身上剪掉，留下的小树里不会有被删的节点
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def delNodes(self, root: Optional[TreeNode], to_delete: List[int]) -> List[TreeNode]:
+  3 |         delete_set = set(to_delete)
+  4 |         forest = []
+  5 |         stack = [(root, True)]
+  6 |         while stack:
+  7 |             node, no_parent = stack.pop()
+  8 |             if node is None:
+  9 |                 continue
+ 10 |             deleted = node.val in delete_set
+ 11 |             if no_parent and not deleted:
+ 12 |                 forest.append(node)
+ 13 |             stack.append((node.left, deleted))
+ 14 |             stack.append((node.right, deleted))
+ 15 |             if node.left is not None and node.left.val in delete_set:
+ 16 |                 node.left = None
+ 17 |             if node.right is not None and node.right.val in delete_set:
+ 18 |                 node.right = None
+ 19 |         return forest
+
+=== ID: zt-maximum-level-sum-of-a-binary-tree
+大厂真题 · Maximum Level Sum of a Binary Tree（最大层内元素和）
+题意：树根算第 1 层，往下是第 2、3……层。找出数字加起来最大的那一层，交出层号。
+解题总结：`current` 装着这一层的节点，一层层往下看：把这层的数加成 `level_sum`，比 `best_sum` 严格大才记下层号，再收集孩子当下一层。
+步骤：`best_sum` 先是负无穷，`best_level` 和 `level` 先是 0，`current` 只装树根 / 每进一层 `level` 加 1，用 `sum` 把这层的数加成 `level_sum` / `level_sum > best_sum` 才换：记下新的 `best_sum` 和 `best_level` / 把这层每个节点的左右孩子收进 `next_level`，再让 `current` 换成它 / 没有下一层就停，交出 `best_level`
+技巧：层序遍历（广度优先搜索，一层一层往下看）：列表里正好是同一层的节点 / 负无穷当起点：`float('-inf')` 比任何数都小，第 1 层一定能比过它
+关键行：第 9 行 current 里正好是这一层的所有节点，加起来就是这一层的和；第 10 行 严格大于才换成这一层，一样大时留下的是前面层号更小的那层；第 19 行 这一层所有节点的孩子都收集好了，就是下一层，接着往下看
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxLevelSum(self, root: TreeNode | None) -> int:
+  3 |         best_level = 0
+  4 |         best_sum = float('-inf')
+  5 |         level = 0
+  6 |         current = [root]
+  7 |         while current:
+  8 |             level += 1
+  9 |             level_sum = sum(node.val for node in current)
+ 10 |             if level_sum > best_sum:
+ 11 |                 best_sum = level_sum
+ 12 |                 best_level = level
+ 13 |             next_level = []
+ 14 |             for node in current:
+ 15 |                 if node.left:
+ 16 |                     next_level.append(node.left)
+ 17 |                 if node.right:
+ 18 |                     next_level.append(node.right)
+ 19 |             current = next_level
+ 20 |         return best_level
+
+=== ID: zt-sum-of-nodes-with-even-valued-grandparent
+大厂真题 · Sum of Nodes with Even-Valued Grandparent（祖父节点值为偶数的节点和）
+题意：把二叉树里所有「爷爷（爸爸的爸爸）的数是偶数」的节点上的数加起来。
+解题总结：用一摞盘子 `stack` 走遍每个节点，每个盘子带着爸爸和爷爷的值；`grandparent_val` 是偶数，就把自己的值加进 `total`。
+步骤：`total` 先是 0；树根带着假的爸爸值、爷爷值 1 放进 `stack` / 拿出一个盘子：`node`、`parent_val`、`grandparent_val`，空节点跳过 / `grandparent_val % 2 == 0`（爷爷是偶数），就把 `node.val` 加进 `total` / 放孩子进盘子：孩子的爸爸是 `node.val`，孩子的爷爷是 `parent_val` / 盘子拿完，交出 `total`
+技巧：带着消息往下传：放孩子时顺便带上爸爸和爷爷的值，不用回头找 / 假装的起点值：树根没有爸爸爷爷，就填奇数 1，不会被误算 / `%` 求余数：除以 2 余 0 就是偶数
+关键行：第 11 行 放孩子时带上两个值：孩子的爸爸就是我，孩子的爷爷就是我的爸爸；第 9 行 爷爷的值是偶数，这个节点就要算进总和，下一行把它的值加上；第 4 行 树根没有爸爸和爷爷，就假装都是 1（奇数），树根和它的孩子都不会被算进去
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def sumEvenGrandparent(self, root: TreeNode | None) -> int:
+  3 |         total = 0
+  4 |         stack = [(root, 1, 1)]
+  5 |         while stack:
+  6 |             node, parent_val, grandparent_val = stack.pop()
+  7 |             if node is None:
+  8 |                 continue
+  9 |             if grandparent_val % 2 == 0:
+ 10 |                 total += node.val
+ 11 |             stack.append((node.left, node.val, parent_val))
+ 12 |             stack.append((node.right, node.val, parent_val))
+ 13 |         return total
+
+=== ID: zt-sum-of-root-to-leaf-binary-numbers
+大厂真题 · Sum of Root To Leaf Binary Numbers（从根到叶的二进制数之和）
+题意：二叉树每个节点是 0 或 1。从树根走到每片叶子，把路上的数连起来当二进制数读，再全加起来。
+解题总结：用一摞盘子 `stack` 从树根往下走，`number` 跟着传：每到一个节点就乘 2 再加上它的 0 或 1；走到叶子，就把 `number` 加进 `total`。
+步骤：`total` 先是 0，`stack` 里放树根和还没拼的数 0 / 拿出 `node` 和 `number`，算 `number * 2 + node.val`，把这一位拼到最后 / 左右都没有孩子就是叶子，这条路拼好了，加进 `total` / 有孩子就把孩子和现在的 `number` 一起放进 `stack` / 盘子拿完，交出 `total`
+技巧：二进制往后添一位：原来的数乘 2 再加新的 0 或 1，像十进制里乘 10 再加 / 带着消息往下传：孩子拿到的是走到它之前拼出的数 / 栈（一摞盘子，后放的先拿）：走遍整棵树，不用递归
+关键行：第 7 行 原来的数乘 2（往左挪一位）再加上这个节点的 0 或 1，二进制数就多了一位；第 8 行 左右都没有孩子才是叶子，这条路的二进制数拼完了，加进总和；第 11 行 把孩子和走到它之前拼出的数一起放进栈，数跟着往下传
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def sumRootToLeaf(self, root: Optional[TreeNode]) -> int:
+  3 |         total = 0
+  4 |         stack = [(root, 0)]
+  5 |         while stack:
+  6 |             node, number = stack.pop()
+  7 |             number = number * 2 + node.val
+  8 |             if node.left is None and node.right is None:
+  9 |                 total += number
+ 10 |             if node.left:
+ 11 |                 stack.append((node.left, number))
+ 12 |             if node.right:
+ 13 |                 stack.append((node.right, number))
+ 14 |         return total
+
+=== ID: zt-maximum-sum-bst-in-binary-tree
+大厂真题 · Maximum Sum BST in Binary Tree（二叉搜索子树的最大键值和）
+题意：在二叉树里挑一棵本身是二叉搜索树的子树，让它的数加起来最大，交出这个和；空树算 0。
+解题总结：节点排进 `order` 后倒着算，孩子先报四样信息；左右都是二叉搜索树（左小右大的树），且 `left_max < node.val < right_min`，就算总和更新 `best`。
+步骤：把节点一层层排进 `order`，爸爸总排在孩子前面 / `info` 先记空树：是搜索树、最小无穷大、最大无穷小、总和 0；`best` 先是 0 / 倒着看 `order`，从 `info` 拿出左右孩子的是不是、最小、最大、总和 / 左右都是，且 `left_max < node.val < right_min`：算出 `total`，用 `max` 更新 `best` / 把 `smallest`、`largest`、`total` 记进 `info` 给爸爸用；不满足就记 `(False, 0, 0, 0)` / 全部算完，交出 `best`
+技巧：孩子先算、爸爸后算：倒着处理一层层排好的队 / 从下往上带四样信息：是不是搜索树、最小、最大、总和，爸爸一查就能判断 / 空树当门卫：最小当无穷大、最大当无穷小，爸爸跟它怎么比都过关
+关键行：第 13 行 倒着处理一层层排好的队，孩子总比爸爸先算好；第 16 行 左右都是搜索树，且左边最大 < 自己 < 右边最小，以自己为根的也是（空树怎么比都成立）；第 17 行 这棵是搜索树：总和 = 左边 + 自己 + 右边，下一行拿去和最好成绩比
+主解法代码（Python）：
+  1 | import math
+  4 | class Solution:
+  5 |     def maxSumBST(self, root: Optional[TreeNode]) -> int:
+  6 |         order = [root]
+  7 |         for node in order:
+  8 |             for child in (node.left, node.right):
+  9 |                 if child is not None:
+ 10 |                     order.append(child)
+ 11 |         info = {None: (True, math.inf, -math.inf, 0)}
+ 12 |         best = 0
+ 13 |         for node in reversed(order):
+ 14 |             left_ok, left_min, left_max, left_sum = info[node.left]
+ 15 |             right_ok, right_min, right_max, right_sum = info[node.right]
+ 16 |             if left_ok and right_ok and left_max < node.val < right_min:
+ 17 |                 total = left_sum + node.val + right_sum
+ 18 |                 best = max(best, total)
+ 19 |                 smallest = min(left_min, node.val)
+ 20 |                 largest = max(right_max, node.val)
+ 21 |                 info[node] = (True, smallest, largest, total)
+ 22 |             else:
+ 23 |                 info[node] = (False, 0, 0, 0)
+ 24 |         return best
+
+=== ID: zt-merge-bsts-to-create-single-bst
+大厂真题 · Merge BSTs to Create Single BST（合并多棵二叉搜索树）
+题意：好几棵最多 3 个节点的二叉搜索树，把一棵接到另一棵数字相同的叶子上，看能不能全拼成一棵合格的二叉搜索树。
+解题总结：树根数字不在 `leaf_values` 里的那棵当 `top`；从它往下用 `stack` 走，叶子碰上 `root_of` 里同数字的小树就接上，边走边查范围，最后 `root_of` 要用光。
+步骤：`root_of` 记「树根数字 → 小树」，`leaf_values` 记所有叶子的数字 / 树根不在 `leaf_values` 里的那棵当 `top`，没有就交出 `None`；再从 `root_of` 划掉它 / `top` 带着范围 0 到 `10 ** 9` 放进 `stack`；拿出的 `node` 不在范围里就交出 `None` / `node` 是叶子、`root_of` 里有同数字的小树，就 `pop` 出来，把它的左右孩子接上 / 左孩子范围是 `low` 到 `node.val`，右孩子是 `node.val` 到 `high`，都放进 `stack` / 走完了 `root_of` 还剩小树，交出 `None`；全用上了，交出 `top`
+技巧：找最上面那棵：树根数字没在任何叶子上出现，就没人能接它 / 带范围检查二叉搜索树（左边都小、右边都大）：往左上限变成爸爸，往右下限变成爸爸 / 哈希表（字典，像记事本）：叶子的数字一查就知道有没有能接的小树
+关键行：第 12 行 这棵树的树根数字没在任何叶子上出现，没人能接它，它只能待在最上面；第 22 行 走到叶子，正好有棵小树的树根是这个数字，就把它接上来（拿走它，每棵只用一次）；第 20 行 每个数都要在一路传下来的范围里：往左走要比上面小，往右走要比上面大
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def canMerge(self, trees: List[TreeNode]) -> Optional[TreeNode]:
+  3 |         root_of = {tree.val: tree for tree in trees}
+  4 |         leaf_values = set()
+  5 |         for tree in trees:
+  6 |             if tree.left is not None:
+  7 |                 leaf_values.add(tree.left.val)
+  8 |             if tree.right is not None:
+  9 |                 leaf_values.add(tree.right.val)
+ 10 |         top = None
+ 11 |         for tree in trees:
+ 12 |             if tree.val not in leaf_values:
+ 13 |                 top = tree
+ 14 |         if top is None:
+ 15 |             return None
+ 16 |         del root_of[top.val]
+ 17 |         stack = [(top, 0, 10 ** 9)]
+ 18 |         while stack:
+ 19 |             node, low, high = stack.pop()
+ 20 |             if not low < node.val < high:
+ 21 |                 return None
+ 22 |             if node.left is None and node.right is None and node.val in root_of:
+ 23 |                 sub = root_of.pop(node.val)
+ 24 |                 node.left = sub.left
+ 25 |                 node.right = sub.right
+ 26 |             if node.left is not None:
+ 27 |                 stack.append((node.left, low, node.val))
+ 28 |             if node.right is not None:
+ 29 |                 stack.append((node.right, node.val, high))
+ 30 |         if root_of:
+ 31 |             return None
+ 32 |         return top
+
+=== ID: zt-find-largest-value-in-each-tree-row
+大厂真题 · Find Largest Value in Each Tree Row（在每个树行中找最大值）
+题意：给一棵二叉树，找出每一层里最大的那个数，从上到下排成一个列表交出来。
+解题总结：空树交出空列表；否则 `level` 装着这一层的节点，每层用 `max` 挑出最大的数放进 `answer`，再收集孩子当下一层，直到没有节点。
+步骤：空树直接交出 `[]`；`answer` 先空着，`level` 只装树根 / 用 `max(node.val for node in level)` 挑出这一层最大的数，放进 `answer` / 从左往右把这层每个节点的孩子收进 `next_level` / 让 `level` 换成 `next_level`，接着看下一层 / `level` 空了就停，交出 `answer`
+技巧：层序遍历（广度优先搜索，一层一层往下看）：列表里装的正好是同一层 / `max` 一口气挑最大：把这一层的数都看一遍，不用自己写比较
+关键行：第 8 行 这一层的节点都在 level 里，用 max 挑出最大的数记进答案；第 12 行 把这层每个节点的孩子收进下一层的名单（左孩子先、右孩子后）；第 15 行 这一层看完就换成下一层；下一层一个节点都没有，循环就停
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def largestValues(self, root: TreeNode | None) -> list[int]:
+  3 |         if root is None:
+  4 |             return []
+  5 |         answer = []
+  6 |         level = [root]
+  7 |         while level:
+  8 |             answer.append(max(node.val for node in level))
+  9 |             next_level = []
+ 10 |             for node in level:
+ 11 |                 if node.left:
+ 12 |                     next_level.append(node.left)
+ 13 |                 if node.right:
+ 14 |                     next_level.append(node.right)
+ 15 |             level = next_level
+ 16 |         return answer
+
+=== ID: zt-binary-tree-postorder-traversal
+大厂真题 · Binary Tree Postorder Traversal（二叉树的后序遍历）
+题意：按「先左边整枝、再右边整枝、最后自己」的顺序，把二叉树（每个点最多两个孩子）上的数依次写下来。
+解题总结：用一摞 `stack` 拿节点，拿出就记进 `visited`，先放左孩子再放右孩子，记出「自己、右、左」；最后 `visited[::-1]` 倒过来就是后序。
+步骤：`visited` 先空着；有树根就放进 `stack`，空树就什么都不放 / 从 `stack` 拿出最上面的 `node`，马上把 `node.val` 记进 `visited` / 先放左孩子、再放右孩子，右孩子在最上面，下一圈先被拿走 / 这样记下的顺序是「自己、右、左」 / `stack` 空了，交出 `visited[::-1]`，倒过来正好是「左、右、自己」
+技巧：后序遍历（先左边、再右边、最后自己）：可以先记「自己、右、左」再倒过来 / 栈（一摞盘子，后放的先拿）：后放的右孩子先被拿出来 / `[::-1]`：把列表从后往前倒过来
+关键行：第 12 行 记下的顺序是「自己、右、左」，倒过来正好是后序「左、右、自己」；第 11 行 右孩子比左孩子后放进去，所以先被拿出来，记录顺序就成了「自己、右、左」；第 7 行 从这摞里拿出一个节点就马上记下它，自己总比孩子先记
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def postorderTraversal(self, root: Optional[TreeNode]) -> List[int]:
+  3 |         visited = []
+  4 |         stack = [root] if root else []
+  5 |         while stack:
+  6 |             node = stack.pop()
+  7 |             visited.append(node.val)
+  8 |             if node.left:
+  9 |                 stack.append(node.left)
+ 10 |             if node.right:
+ 11 |                 stack.append(node.right)
+ 12 |         return visited[::-1]
+
+=== ID: zt-remove-sub-folders-from-the-filesystem
+大厂真题 · Remove Sub-Folders from the Filesystem（删除子文件夹）
+题意：给一串文件夹路径，删掉所有「在别的文件夹里面」的子文件夹，交出剩下的，顺序随便。
+解题总结：把路径搭成字典树（一层套一层的文件夹树）`root`，名单上的贴 `"#"` 纸条；再从上往下找，碰到纸条就收进 `kept`，不往它里面找。
+步骤：每条 `path` 用 `split("/")` 切开，`[1:]` 去掉最前面的空名字，一层层往下走 / 这一层还没有这个 `name`，就新建一本空字典，然后走进去 / 走到最后一层，贴纸条 `node["#"] = path`，表示名单上有它 / `stack` 从树顶 `root` 开始，一格一格拿出来看 / 贴着纸条就把路径收进 `kept`，`continue` 不往里看；没纸条就把子文件夹都放进 `stack` / 全部看完，交出 `kept`
+技巧：字典树（前缀树，像电脑里一层套一层的文件夹）：开头一样的路径共用前面的格子 / 贴纸条做记号：用 `"#"` 当钥匙存完整路径，名字里只有小写字母，不会撞上 / 碰到就停：名单上的文件夹里面全是子文件夹，不用再看
+关键行：第 9 行 沿着路径一层层往下走，这一层还没有就在上一行先新建；第 10 行 走到最后一层贴上纸条，写着完整路径，表示它是名单上的文件夹；第 15 行 碰到贴纸条的格子就收下，而且不再往它里面找，里面的全是它的子文件夹
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def removeSubfolders(self, folder: List[str]) -> List[str]:
+  3 |         root = {}
+  4 |         for path in folder:
+  5 |             node = root
+  6 |             for name in path.split("/")[1:]:
+  7 |                 if name not in node:
+  8 |                     node[name] = {}
+  9 |                 node = node[name]
+ 10 |             node["#"] = path
+ 11 |         kept = []
+ 12 |         stack = [root]
+ 13 |         while stack:
+ 14 |             node = stack.pop()
+ 15 |             if "#" in node:
+ 16 |                 kept.append(node["#"])
+ 17 |                 continue
+ 18 |             for child in node.values():
+ 19 |                 stack.append(child)
+ 20 |         return kept

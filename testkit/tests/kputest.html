@@ -1,0 +1,85 @@
+<style>*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important}</style>
+<script>
+/* 🔗 知识点还在哪些题用到: on every problem the 知识点 row counts the points of all its cards (and the first-taught ones) as the
+   data says; on a sample (every ?step=25th problem, or ?only=) 哪些题也用到 opens chips whose numbers = how many other problems
+   use the point (worked out here from p.kp), a chip opens its explanation whose 🔗 list holds exactly those problems (再显示
+   shows the rest), the 🆕 explanation on a card has the same list, a link opens that problem; nothing wider than the page.
+   ?mob=1 手机版 */
+(async function(){
+  const out = {errs: []};
+  window.addEventListener('error', e => out.errs.push(e.message + ' @' + e.lineno));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const T = window.__T, Q = new URLSearchParams(location.search), $1 = s => document.querySelector(s);
+  const go = async id => { location.hash = '#/' + id; for (let k = 0; k < 200 && (!T.curP() || T.curP().id !== id); k++) await wait(5); await wait(5); };
+  const drawn = el => !!(el && el.getClientRects().length);
+  const wide = el => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > document.documentElement.clientWidth + 1;
+  try {
+    if (Q.get('mob')) { $1('#mobSw').click(); await wait(50); }
+    try { localStorage.removeItem('nc150.kpuOpen'); } catch (e) {}
+    const D = T.DATA, KP = JSON.parse(document.getElementById('nc-kp').textContent);
+    const BEFORE = {nc: [], carl: ['nc'], ext: ['nc', 'carl'], zt: ['nc', 'carl', 'ext']};
+    const keysOf = q => { const s = new Set(); Object.values(q.kp || {}).forEach(k => { k.n.forEach(x => s.add(x[0])); k.o.forEach(x => s.add(x)); }); return s; };
+    const users = new Map();
+    D.forEach(q => keysOf(q).forEach(k => { if (!users.has(k)) users.set(k, new Set()); users.get(k).add(q.id); }));
+    const freshOf = q => { const s = new Set(); Object.values(q.kp || {}).forEach(k => k.n.forEach(x => { if (!BEFORE[q.src].some(b => KP.first[b] && KP.first[b][x[0]])) s.add(x[0]); })); return s; };
+    const ids = Q.get('only') ? Q.get('only').split(',') : D.map(p => p.id), step = +(Q.get('step') || 25);
+    const bad = [], over = [], skipped = [], deep = [];
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      await go(id);
+      const p = T.curP();
+      if (p.id !== id) { skipped.push(id); continue; }
+      const row = $1('#detail .kpu'), all = keysOf(p), fresh = freshOf(p);
+      if (!all.size) { if (row) bad.push(id + ': row without points'); continue; }
+      if (!row) { bad.push(id + ': no row'); continue; }
+      const sum = row.querySelector('.kpu-sum').textContent;
+      if (!sum.includes('用到 ' + all.size + ' 个') || (fresh.size ? !sum.includes('其中 ' + fresh.size + ' 个') : !sum.includes('都在前面学过'))) bad.push(id + ': sum ' + sum + ' want ' + all.size + '/' + fresh.size);
+      if (wide(row)) over.push(id);
+      if (!(Q.get('only') || i % step === 0)) continue;
+      // deep check: open the panel, every chip's number, one chip's list
+      const more = row.querySelector('.kpu-more'), panel = row.querySelector('.kpu-panel');
+      if (drawn(panel)) bad.push(id + ': panel open at start');
+      more.click(); await wait(20);
+      const chips = [...panel.querySelectorAll('.kpu-chip')];
+      if (!drawn(panel) || chips.length !== all.size) bad.push(id + ': chips ' + chips.length + ' want ' + all.size);
+      const newChips = panel.querySelectorAll('.kpu-g.new .kpu-chip').length;
+      if (newChips !== fresh.size) bad.push(id + ': new chips ' + newChips + ' want ' + fresh.size);
+      chips.forEach(c => { const n = +c.querySelector('.kpu-n').textContent, want = users.get(c.dataset.kp).size - 1; if (n !== want) bad.push(id + ': ' + c.dataset.kp + ' ' + n + ' want ' + want); });
+      // the rarest point that other problems use, and the most used one
+      const withUsers = chips.filter(c => users.get(c.dataset.kp).size > 1).sort((a, b) => users.get(a.dataset.kp).size - users.get(b.dataset.kp).size);
+      for (const c of [withUsers[0], withUsers[withUsers.length - 1]].filter(Boolean)) {
+        c.click(); await wait(20);
+        const box = panel.querySelector('.kpu-box'), card = box.querySelector('.kp-card'), list = box.querySelector('.kpu-users');
+        const want = [...users.get(c.dataset.kp)].filter(x => x !== id);
+        list && list.querySelectorAll('.kpu-all').forEach(b => b.click()); await wait(10);
+        const got = list ? [...list.querySelectorAll('.kpu-p')].filter(drawn).map(a => a.getAttribute('href').slice(2)) : [];
+        const ok = !!card && got.length === want.length && want.every(x => got.includes(x)) && !list.querySelector('.kpu-all');
+        if (!ok) bad.push(id + ': list of ' + c.dataset.kp + ' ' + got.length + ' want ' + want.length);
+        if (wide(panel)) over.push(id + ' panel');
+        deep.push([id, c.dataset.kp, got.length]);
+      }
+      more.click(); await wait(10);
+    }
+    out.checked = ids.length - skipped.length; out.skipped = skipped; out.bad = bad.slice(0, 15); out.badN = bad.length; out.overflow = over.slice(0, 10); out.overN = over.length;
+    out.deep = deep.length; out.deepSample = deep.slice(0, 4);
+    // remembered open; the 🆕 explanation on a card has the list; a link opens the problem
+    await go('two-integer-sum');
+    let row = $1('#detail .kpu');
+    row.querySelector('.kpu-more').click(); await wait(20);
+    out.saved = localStorage.getItem('nc150.kpuOpen');
+    await go('anagram-groups');
+    row = $1('#detail .kpu');
+    out.staysOpen = drawn(row.querySelector('.kpu-panel')) && row.querySelector('.kpu-more').textContent === '收起 ▴';
+    row.querySelector('.kpu-more').click(); await wait(20);
+    out.closedAgain = !drawn(row.querySelector('.kpu-panel')) && localStorage.getItem('nc150.kpuOpen') === 'false';
+    const kchip = $1('#detail .mini .kp .kp-chip') || $1('#detail .kp .kp-chip');
+    kchip.click(); await wait(20);
+    const kbox = kchip.closest('.kp').querySelector('.kp-box');
+    const klist = kbox.querySelector('.kpu-users, .kpu-none');
+    out.cardExplain = {key: kchip.dataset.kp, hasList: !!klist, text: klist && klist.textContent.slice(0, 60)};
+    const link = kbox.querySelector('.kpu-p:not([hidden])');
+    if (link) { const to = link.getAttribute('href').slice(2); link.click(); for (let k = 0; k < 100 && T.curP().id !== to; k++) await wait(10); out.linkOpens = T.curP().id === to; }
+  } catch (e) { out.errs.push('test: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); }
+  const pre = document.createElement('pre'); pre.id = 'testout'; pre.textContent = 'TESTOUT' + JSON.stringify(out) + 'TESTEND'; document.body.appendChild(pre);
+})();
+</script>

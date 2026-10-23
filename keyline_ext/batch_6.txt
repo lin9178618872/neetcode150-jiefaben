@@ -1,0 +1,480 @@
+=== ID: ext-design-skiplist
+LeetCode #1206 · Design Skiplist（设计跳表）· Hard · 分类：链表
+题意：自己动手做一个「跳表」：能很快地查找、加入、删除数字，而且同一个数字可以放好几个。
+整体思路：跳表像一栋楼，每层都有一排从小到大排好的数字，用链子一个接一个连起来（像一节一节的火车车厢）。一楼有全部数字；越往上数字越少，走一步能跨过很多数字。找数字时从最高层出发往右走，下一个数不比目标小了，就下到下一层接着走，最后在一楼停在目标前面。加数字时抛硬币决定它盖几层高；删数字时把它从每一层的链子里拆掉。
+代码：
+  1| import random
+  2| 
+  3| class SkipNode:
+  4|     def __init__(self, val, height):
+  5|         self.val = val
+  6|         self.next = [None] * height
+  7| 
+  8| class Skiplist:
+  9| 
+ 10|     def __init__(self):
+ 11|         self.max_height = 16
+ 12|         self.head = SkipNode(-1, self.max_height)
+ 13|         self.height = 1
+ 14| 
+ 15|     def find_before(self, num):
+ 16|         # on every floor, the last node whose value is smaller than num
+ 17|         before = [self.head] * self.max_height
+ 18|         node = self.head
+ 19|         for floor in range(self.height - 1, -1, -1):
+ 20|             while node.next[floor] is not None and node.next[floor].val < num:
+ 21|                 node = node.next[floor]
+ 22|             before[floor] = node
+ 23|         return before
+ 24| 
+ 25|     def search(self, target: int) -> bool:
+ 26|         before = self.find_before(target)
+ 27|         candidate = before[0].next[0]
+ 28|         return candidate is not None and candidate.val == target
+ 29| 
+ 30|     def add(self, num: int) -> None:
+ 31|         before = self.find_before(num)
+ 32|         # flip a coin to decide how many floors the new node gets
+ 33|         height = 1
+ 34|         while height < self.max_height and random.random() < 0.5:
+ 35|             height += 1
+ 36|         self.height = max(self.height, height)
+ 37|         new_node = SkipNode(num, height)
+ 38|         for floor in range(height):
+ 39|             new_node.next[floor] = before[floor].next[floor]
+ 40|             before[floor].next[floor] = new_node
+ 41| 
+ 42|     def erase(self, num: int) -> bool:
+ 43|         before = self.find_before(num)
+ 44|         target = before[0].next[0]
+ 45|         if target is None or target.val != num:
+ 46|             return False
+ 47|         for floor in range(len(target.next)):
+ 48|             before[floor].next[floor] = target.next[floor]
+ 49|         return True
+
+=== ID: ext-unique-paths-iii
+LeetCode #980 · Unique Paths III（不同路径 III）· Hard · 分类：字典树
+题意：格子地图上从起点走到终点，每块空地都要刚好踩一次、不能重复踩，一共有几种走法？
+整体思路：像走迷宫，而且要把每块空地都踩一遍。从起点出发，每走到一格就在脚下插一面小旗（暂时当成障碍，不能再踩），然后往上下左右四个方向试着走。走到终点时，看看是不是所有该踩的格子都踩到了：是就算一条路。一个方向试完就退回来，把小旗拔掉，再试别的方向，这叫回溯。把所有合格的路数加起来就是答案。
+代码：
+  1| class Solution:
+  2|     def uniquePathsIII(self, grid: List[List[int]]) -> int:
+  3|         rows = len(grid)
+  4|         cols = len(grid[0])
+  5|         # count the squares we must step on, and find the start
+  6|         must_visit = 0
+  7|         start_row = 0
+  8|         start_col = 0
+  9|         for r in range(rows):
+ 10|             for c in range(cols):
+ 11|                 if grid[r][c] != -1:
+ 12|                     must_visit += 1
+ 13|                 if grid[r][c] == 1:
+ 14|                     start_row = r
+ 15|                     start_col = c
+ 16| 
+ 17|         def walk(r, c, stepped):
+ 18|             # stepped = how many squares this path has covered so far
+ 19|             if grid[r][c] == 2:
+ 20|                 if stepped == must_visit:
+ 21|                     return 1
+ 22|                 return 0
+ 23|             saved = grid[r][c]
+ 24|             grid[r][c] = -1  # mark: we are standing here now
+ 25|             paths = 0
+ 26|             for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+ 27|                 nr = r + dr
+ 28|                 nc = c + dc
+ 29|                 if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] != -1:
+ 30|                     paths += walk(nr, nc, stepped + 1)
+ 31|             grid[r][c] = saved  # step back: remove the mark
+ 32|             return paths
+ 33| 
+ 34|         return walk(start_row, start_col, 1)
+
+=== ID: ext-split-array-into-fibonacci-sequence
+LeetCode #842 · Split Array into Fibonacci Sequence（将数组拆分成斐波那契序列）· Medium · 分类：动态规划
+题意：把一串数字切成至少 3 段，每段不能以多余的 0 开头、都小于 2^31，而且每段都等于前两段之和；给出任意一种切法，切不出来就交出空列表。
+整体思路：关键发现：只要定下前两个数，后面每个数都是前两个相加，全都定了。所以只要试前两个数怎么切：第一个数切前 i 个字，第二个数切接下来的几个字。定好以后一路算下一个数应该是几，看字符串接下来是不是正好写着它：对得上就往后走，对不上就换下一种切法。正好走到末尾就成功了。以 0 开头的多位数不行，不小于 2 的 31 次方的数也不行，遇到就不用再往长里试了。
+代码：
+  1| class Solution:
+  2|     def splitIntoFibonacci(self, num: str) -> list[int]:
+  3|         n = len(num)
+  4|         limit = 2 ** 31
+  5|         for i in range(1, n):
+  6|             if num[0] == '0' and i > 1:
+  7|                 break
+  8|             first = int(num[:i])
+  9|             if first >= limit:
+ 10|                 break
+ 11|             for j in range(i + 1, n):
+ 12|                 if num[i] == '0' and j > i + 1:
+ 13|                     break
+ 14|                 second = int(num[i:j])
+ 15|                 if second >= limit:
+ 16|                     break
+ 17|                 sequence = [first, second]
+ 18|                 pos = j
+ 19|                 while pos < n:
+ 20|                     next_num = sequence[-2] + sequence[-1]
+ 21|                     if next_num >= limit:
+ 22|                         break
+ 23|                     text = str(next_num)
+ 24|                     if num[pos:pos + len(text)] != text:
+ 25|                         break
+ 26|                     sequence.append(next_num)
+ 27|                     pos += len(text)
+ 28|                 if pos == n:
+ 29|                     return sequence
+ 30|         return []
+
+=== ID: ext-find-array-given-subset-sums
+LeetCode #1982 · Find Array Given Subset Sums（从子集的和还原数组）· Hard · 分类：回溯
+题意：有一个看不见的数组，只告诉你它全部子集（随便挑几个数，也可以一个不挑）的和，请把这个数组还原出来。
+整体思路：把所有子集按「有没有用到某个数 e」分成两半：没用 e 的每个和，加上 e 就是用了 e 的和。最小的两个和相差 `gap`，它正好是某个数去掉正负号后的大小。于是把和两两配对：小的 x 配大的 x + gap。空子集的和是 0，有 0 的那一半就是剩下那些数的子集和：0 在小的一半，这个数就是 `gap`；否则是 `-gap`，留下大的一半。重复 n 次，每次还原一个数。
+代码：
+  1| from collections import Counter
+  2| 
+  3| class Solution:
+  4|     def recoverArray(self, n: int, sums: list[int]) -> list[int]:
+  5|         answer = []
+  6|         sums = sorted(sums)
+  7|         for step in range(n):
+  8|             gap = sums[1] - sums[0]
+  9|             count = Counter(sums)
+ 10|             without = []
+ 11|             with_it = []
+ 12|             # pair each small sum x with x + gap
+ 13|             for x in sums:
+ 14|                 if count[x] == 0:
+ 15|                     continue
+ 16|                 count[x] -= 1
+ 17|                 count[x + gap] -= 1
+ 18|                 without.append(x)
+ 19|                 with_it.append(x + gap)
+ 20|             # the half that holds 0 is the sums of the numbers still unknown
+ 21|             if 0 in without:
+ 22|                 answer.append(gap)
+ 23|                 sums = without
+ 24|             else:
+ 25|                 answer.append(-gap)
+ 26|                 sums = with_it
+ 27|         return answer
+
+=== ID: ext-average-of-levels-in-binary-tree
+LeetCode #637 · Average of Levels in Binary Tree（二叉树的层平均值）· Easy · 分类：二叉树
+题意：把二叉树每一层的数字求个平均值，从最上面一层往下，一层一个，交出这些平均值。
+整体思路：二叉树像一张家谱（树）：最上面是老祖宗，每个人最多有左右两个孩子。我们一代一代地看：同一代的人排成一队（队列：先来的先走），一个个走出来，把他们的数字加起来，顺便让他们的孩子排到队尾，成为下一代。这一代的人都走完后，用总和除以人数，就是这一层的平均值。例子 1：3，(9 + 20) / 2 = 14.5，(15 + 7) / 2 = 11。
+代码：
+  1| # Definition for a binary tree node.
+  2| # class TreeNode:
+  3| #     def __init__(self, val=0, left=None, right=None):
+  4| #         self.val = val
+  5| #         self.left = left
+  6| #         self.right = right
+  7| from collections import deque
+  8| 
+  9| class Solution:
+ 10|     def averageOfLevels(self, root: TreeNode | None) -> list[float]:
+ 11|         averages = []
+ 12|         queue = deque()
+ 13|         queue.append(root)
+ 14|         while queue:
+ 15|             level_size = len(queue)
+ 16|             level_sum = 0
+ 17|             for i in range(level_size):
+ 18|                 node = queue.popleft()
+ 19|                 level_sum += node.val
+ 20|                 if node.left:
+ 21|                     queue.append(node.left)
+ 22|                 if node.right:
+ 23|                     queue.append(node.right)
+ 24|             averages.append(level_sum / level_size)
+ 25|         return averages
+
+=== ID: ext-split-array-into-consecutive-subsequences
+LeetCode #659 · Split Array into Consecutive Subsequences（分割数组为连续子序列）· Medium · 分类：数组与哈希
+题意：给你一串从小到大排好的数，能不能把它们全部分成几组，每组都是一个比一个大 1 的连续数（比如 3,4,5），而且每组至少 3 个？
+整体思路：像排队接龙。从小到大一个一个处理数字，每个数优先「接到」已有的队伍后面：如果有一条队伍正好以「它减 1」结尾，就接上去，这样最稳，不会让哪条队伍变短。接不上时，才自己带头开新队伍，而且要马上凑齐 3 个（它、它+1、它+2 都还有剩），不然以后可能凑不够。两种都不行就失败。记事本 `unused` 记每个数还剩几个没用，`ending_at` 记有几条队伍以某个数结尾。
+代码：
+  1| from collections import Counter
+  2| 
+  3| 
+  4| class Solution:
+  5|     def isPossible(self, nums: list[int]) -> bool:
+  6|         unused = Counter(nums)
+  7|         ending_at = Counter()
+  8|         for number in nums:
+  9|             if unused[number] == 0:
+ 10|                 continue
+ 11|             unused[number] -= 1
+ 12|             if ending_at[number - 1] > 0:
+ 13|                 # join a run that ends right before this number
+ 14|                 ending_at[number - 1] -= 1
+ 15|                 ending_at[number] += 1
+ 16|             elif unused[number + 1] > 0 and unused[number + 2] > 0:
+ 17|                 # start a new run: number, number + 1, number + 2
+ 18|                 unused[number + 1] -= 1
+ 19|                 unused[number + 2] -= 1
+ 20|                 ending_at[number + 2] += 1
+ 21|             else:
+ 22|                 return False
+ 23|         return True
+
+=== ID: ext-sliding-window-median
+LeetCode #480 · Sliding Window Median（滑动窗口中位数）· Hard · 分类：堆
+题意：一个能装 k 个数的框在一排数上从左往右滑，每次挪一格；每个位置上，框里这 k 个数的中位数是多少？
+整体思路：想象一个装得下 k 个数的框，从左往右一格一格地滑。框里的数一直让它们从小到大站好队，这样中位数就是站在正中间的那个（k 是双数就取中间两个的平均数）。框每挪一步：先用猜数字的办法（每次猜正中间）很快找到要离开的那个数，把它拿走；再把新来的数插到它该站的位置。每个框都记下中位数，最后交出这一串。
+代码：
+  1| import bisect
+  2| 
+  3| 
+  4| class Solution:
+  5|     def medianSlidingWindow(self, nums: list[int], k: int) -> list[float]:
+  6|         # the k numbers inside the window always stand in order, small to big
+  7|         window = sorted(nums[:k])
+  8|         answer = []
+  9|         for i in range(k, len(nums) + 1):
+ 10|             if k % 2 == 1:
+ 11|                 median = float(window[k // 2])
+ 12|             else:
+ 13|                 median = (window[k // 2 - 1] + window[k // 2]) / 2
+ 14|             answer.append(median)
+ 15|             if i == len(nums):
+ 16|                 break
+ 17|             # slide one step: nums[i - k] leaves, nums[i] comes in
+ 18|             old = nums[i - k]
+ 19|             position = bisect.bisect_left(window, old)
+ 20|             window.pop(position)
+ 21|             bisect.insort(window, nums[i])
+ 22|         return answer
+
+=== ID: ext-subarrays-with-k-different-integers
+LeetCode #992 · Subarrays with K Different Integers（K 个不同整数的子数组）· Hard · 分类：滑动窗口
+题意：数一数：一排数字里，有多少段连续的数字，里面正好有 k 种不同的数？
+整体思路：直接数「正好 k 种」很难，换个办法：正好 k 种的段数 = 最多 k 种的段数 − 最多 k−1 种的段数，就像「正好 150 厘米的人数 = 不超过 150 的人数 − 不超过 149 的人数」。「最多 k 种」用一个能伸缩的框来数：框的右边一格一格往右扩，框里种类超过 k 就从左边缩。每到一格，以它结尾的合格的段正好有「框的长度」那么多，全部加起来。
+代码：
+  1| class Solution:
+  2|     def subarraysWithKDistinct(self, nums: List[int], k: int) -> int:
+  3|         # exactly k kinds = (at most k kinds) - (at most k - 1 kinds)
+  4|         return self.at_most(nums, k) - self.at_most(nums, k - 1)
+  5| 
+  6|     def at_most(self, nums: List[int], k: int) -> int:
+  7|         count = {}
+  8|         left = 0
+  9|         total = 0
+ 10|         for right in range(len(nums)):
+ 11|             number = nums[right]
+ 12|             count[number] = count.get(number, 0) + 1
+ 13|             while len(count) > k:
+ 14|                 old = nums[left]
+ 15|                 count[old] -= 1
+ 16|                 if count[old] == 0:
+ 17|                     del count[old]
+ 18|                 left += 1
+ 19|             total += right - left + 1
+ 20|         return total
+
+=== ID: ext-maximize-palindrome-length-from-subsequences
+LeetCode #1771 · Maximize Palindrome Length From Subsequences（由子序列构造的最长回文串的长度）· Hard · 分类：动态规划
+题意：分别从两个单词里挑出一些字母（各至少挑一个，保持原来的顺序）前后接起来，最长能拼出多长的回文（拼不出就是 0）？
+整体思路：回文就是正着读、倒着读都一样，像照镜子，两头的字母必须相同。把两个单词接成一串 `s`，用一张表格记下「从第 i 个到第 j 个字母里，最长能挑出多长的回文」：两头字母一样，就两头都用上，再加上中间那段的答案；不一样，就丢掉一头。这叫把小问题的答案记在表格里（动态规划）。题目要求两个单词都要出字母，所以只有两头一样、左头在 `word1`、右头在 `word2` 时，才拿来更新答案。
+代码：
+  1| class Solution:
+  2|     def longestPalindrome(self, word1: str, word2: str) -> int:
+  3|         s = word1 + word2
+  4|         n = len(s)
+  5|         split = len(word1)  # s[split] is the first letter of word2
+  6|         # best[i][j] = longest palindrome we can pick from s[i] .. s[j]
+  7|         best = [[0] * n for _ in range(n)]
+  8|         answer = 0
+  9|         for i in range(n - 1, -1, -1):
+ 10|             best[i][i] = 1
+ 11|             for j in range(i + 1, n):
+ 12|                 if s[i] == s[j]:
+ 13|                     best[i][j] = best[i + 1][j - 1] + 2
+ 14|                     # the two ends come one from each word: a valid answer
+ 15|                     if i < split and j >= split:
+ 16|                         answer = max(answer, best[i][j])
+ 17|                 else:
+ 18|                     best[i][j] = max(best[i + 1][j], best[i][j - 1])
+ 19|         return answer
+
+=== ID: ext-minimum-number-of-removals-to-make-mountain-array
+LeetCode #1671 · Minimum Number of Removals to Make Mountain Array（得到山形数组的最少删除次数）· Hard · 分类：动态规划
+题意：从一串数字里删掉一些，让剩下的先一路变大、再一路变小（像一座山，两边都要有坡），最少要删几个？
+整体思路：删得最少，就是留下的山最长。每个数都可以试着当山顶。`up[i]` 记下：从左边挑数一路往上爬、最后停在 `nums[i]`，最多有几个数；`down[i]` 记下：从 `nums[i]` 开始往右一路往下走，最多有几个数。这两张表都是把小问题的答案记下来，一格一格推出来的。两边都至少 2 个时，这座山长 `up[i]` + `down[i]` - 1（山顶算了两次）。留下最长的山，其余都删掉。
+代码：
+  1| class Solution:
+  2|     def minimumMountainRemovals(self, nums: list[int]) -> int:
+  3|         n = len(nums)
+  4|         up = [1] * n
+  5|         for i in range(n):
+  6|             for j in range(i):
+  7|                 if nums[j] < nums[i]:
+  8|                     up[i] = max(up[i], up[j] + 1)
+  9|         down = [1] * n
+ 10|         for i in range(n - 1, -1, -1):
+ 11|             for j in range(i + 1, n):
+ 12|                 if nums[j] < nums[i]:
+ 13|                     down[i] = max(down[i], down[j] + 1)
+ 14|         longest = 0
+ 15|         for i in range(n):
+ 16|             if up[i] >= 2 and down[i] >= 2:
+ 17|                 longest = max(longest, up[i] + down[i] - 1)
+ 18|         return n - longest
+
+=== ID: ext-subarray-product-less-than-k
+LeetCode #713 · Subarray Product Less Than K（乘积小于 K 的子数组）· Medium · 分类：动态规划
+题意：给你一串正整数和一个数 k：有多少段连在一起的数，乘起来的积比 k 小？
+整体思路：用一个能伸缩的框（滑动窗口）。框的右边一格一格往右扩，每进来一个数就乘进积里；积太大（不比 k 小）时，就从左边把数一个个除掉，框的左边往右缩，直到积比 k 小。数都至少是 1，所以框里以右边结尾的每一段，积都不会比整个框大，全都比 k 小；再往左多拿一个数就不行了。所以每次加上「框的长度」那么多段。
+代码：
+  1| class Solution:
+  2|     def numSubarrayProductLessThanK(self, nums: list[int], k: int) -> int:
+  3|         # every number is at least 1, so no product can be smaller than 1
+  4|         if k <= 1:
+  5|             return 0
+  6|         product = 1
+  7|         left = 0
+  8|         count = 0
+  9|         for right in range(len(nums)):
+ 10|             product *= nums[right]
+ 11|             # too big: drop numbers from the left end of the window
+ 12|             while product >= k:
+ 13|                 product //= nums[left]
+ 14|                 left += 1
+ 15|             # windows ending at right and starting at left, left + 1, ..., right all work
+ 16|             count += right - left + 1
+ 17|         return count
+
+=== ID: ext-shortest-palindrome
+LeetCode #214 · Shortest Palindrome（最短回文串）· Hard · 分类：动态规划
+题意：只能在字符串的前面补字母，要把它变成回文（正着读倒着读都一样），补完后最短是什么样子？
+整体思路：想补得最少，就要找 `s` 开头最长的一段回文，剩下的尾巴倒过来补到前面。例子「abcd」开头最长回文是「a」，把「bcd」倒过来补上，得到「dcbabcd」。怎么找这段回文？把 `s`、隔板「#」、倒过来的 `s` 接成一长串，填一张「接龙表」`match`，记下每个位置「开头一段和结尾一段一样」最长多长。最后一格就是答案：开头那段和它倒过来的样子一样，正是回文。
+代码：
+  1| class Solution:
+  2|     def shortestPalindrome(self, s: str) -> str:
+  3|         reversed_s = s[::-1]
+  4|         combined = s + '#' + reversed_s
+  5|         # match[i]：前 i+1 个字母里，开头一段和结尾一段一样，最长多长
+  6|         match = [0] * len(combined)
+  7|         for i in range(1, len(combined)):
+  8|             length = match[i - 1]
+  9|             while length > 0 and combined[i] != combined[length]:
+ 10|                 length = match[length - 1]
+ 11|             if combined[i] == combined[length]:
+ 12|                 length += 1
+ 13|             match[i] = length
+ 14|         keep = match[-1]
+ 15|         add = reversed_s[:len(s) - keep]
+ 16|         return add + s
+
+=== ID: ext-interval-list-intersections
+LeetCode #986 · Interval List Intersections（区间列表的交集）· Medium · 分类：区间
+题意：两份各自排好序、互不重叠的区间清单，找出两份之间所有重叠的部分。
+整体思路：两根手指，一根指着第一份清单，一根指着第二份，一对一对地比。两个区间重叠的部分：开头取两个开头中大的，结尾取两个结尾中小的；开头不超过结尾，就是真的重叠了，记下来。然后看谁的区间先结束，谁的手指就往后挪：先结束的那个，不可能再和对方后面的区间重叠了。有一份清单看完就结束。
+代码：
+  1| class Solution:
+  2|     def intervalIntersection(self, firstList: List[List[int]], secondList: List[List[int]]) -> List[List[int]]:
+  3|         result = []
+  4|         i = 0
+  5|         j = 0
+  6|         while i < len(firstList) and j < len(secondList):
+  7|             start = max(firstList[i][0], secondList[j][0])
+  8|             end = min(firstList[i][1], secondList[j][1])
+  9|             if start <= end:
+ 10|                 result.append([start, end])
+ 11|             if firstList[i][1] < secondList[j][1]:
+ 12|                 i += 1
+ 13|             else:
+ 14|                 j += 1
+ 15|         return result
+
+=== ID: ext-maximum-length-of-pair-chain
+LeetCode #646 · Maximum Length of Pair Chain（最长数对链）· Medium · 分类：动态规划
+题意：每个数对 [a,b] 里 a<b；前一对的 b 小于后一对的 a，才能接在一起。数对可以任选、任意排，最长能接几对？
+整体思路：像安排看电影：想看尽量多场，下一场必须在上一场结束之后才开始。聪明的办法是：每次都挑能接上的、结束得最早的那场，这样给后面留的时间最多。所以先把数对按右边的数从小到大排队，再一对一对看：左边比链子末尾大就接上，末尾换成它的右边数；接不上就跳过。
+代码：
+  1| class Solution:
+  2|     def findLongestChain(self, pairs: list[list[int]]) -> int:
+  3|         # line the pairs up by how early they end (the right number)
+  4|         by_end = []
+  5|         for left, right in pairs:
+  6|             by_end.append((right, left))
+  7|         by_end.sort()
+  8|         count = 0
+  9|         chain_end = float('-inf')
+ 10|         for right, left in by_end:
+ 11|             if left > chain_end:
+ 12|                 count += 1
+ 13|                 chain_end = right
+ 14|         return count
+
+=== ID: ext-cycle-length-queries-in-a-tree
+LeetCode #2509 · Cycle Length Queries in a Tree（查询树中环的长度）· Hard · 分类：二叉树
+题意：一棵按编号排好的满二叉树（x 的两个孩子是 2x 和 2x+1）：每次在两个点之间临时连一条边，问这样形成的圈有几条边。
+整体思路：这棵树像一本家谱：编号 x 的爸爸是 x÷2（只要整数部分），越往下编号越大。在 a 和 b 之间连一条新边，圈就是「树上 a 到 b 的路」再加上这条新边。怎么量这条路？让两人往上找祖先：每次让编号大的那个走到爸爸那里，数一步，直到两人碰面。步数再加 1（新连的边），就是答案。例子 [5,3]：5→2→1，3→1，共 3 步，圈长 4。
+代码：
+  1| class Solution:
+  2|     def cycleLengthQueries(self, n: int, queries: list[list[int]]) -> list[int]:
+  3|         answer = []
+  4|         for a, b in queries:
+  5|             steps = 0
+  6|             while a != b:
+  7|                 if a > b:
+  8|                     a = a // 2
+  9|                 else:
+ 10|                     b = b // 2
+ 11|                 steps += 1
+ 12|             answer.append(steps + 1)
+ 13|         return answer
+
+=== ID: ext-single-number-ii
+LeetCode #137 · Single Number II（只出现一次的数字 II）· Medium · 分类：位运算
+题意：一串数里，只有一个数出现一次，其他的数都正好出现三次，把那个只出现一次的数找出来（不能用太多额外的地方）。
+整体思路：每个数在电脑里都写成 32 位的二进制（只用 0 和 1 写数，比如 3 是 11）。一位一位地看：数一数这一位上一共有几个 1。出现三次的数，在同一位上会贡献 3 个一样的数字，加起来是 3 的倍数；所以把 1 的个数除以 3，余数是 1，就说明只出现一次的那个数这一位是 1。把这些位拼起来就是答案。最高位（第 31 位）是 1 表示负数，最后要换回负数。
+代码：
+  1| class Solution:
+  2|     def singleNumber(self, nums: List[int]) -> int:
+  3|         answer = 0
+  4|         for bit in range(32):
+  5|             count = 0
+  6|             for num in nums:
+  7|                 count += (num >> bit) & 1
+  8|             if count % 3 == 1:
+  9|                 answer += 2 ** bit
+ 10|         if answer >= 2 ** 31:
+ 11|             answer -= 2 ** 32
+ 12|         return answer
+
+=== ID: ext-maximum-value-of-a-string-in-an-array
+LeetCode #2496 · Maximum Value of a String in an Array（数组中字符串的最大值）· Easy · 分类：贪心
+题意：每个字符串算一个「值」：全是数字就按它表示的数算，否则按它的长度算；找出最大的值。
+整体思路：一个一个给字符串打分：如果它全是数字（像「3」「00000」），分数就是它表示的数（00000 就是 0）；只要夹着字母（像「alic3」「bob」），分数就是它有几个字符。一边打分一边记住最高分 `best`，全部看完就把最高分交出去。
+代码：
+  1| class Solution:
+  2|     def maximumValue(self, strs: List[str]) -> int:
+  3|         best = 0
+  4|         for word in strs:
+  5|             if word.isdigit():
+  6|                 value = int(word)
+  7|             else:
+  8|                 value = len(word)
+  9|             best = max(best, value)
+ 10|         return best
+
+=== ID: ext-frog-jump-ii
+LeetCode #2498 · Frog Jump II（青蛙过河 II）· Medium · 分类：二分查找
+题意：石头从近到远排在河里，青蛙从第一块跳到最后一块再跳回来，每块最多踩一次：最长的那一跳最短能是多少？
+整体思路：每块石头只能踩一次，所以去和回要「分着踩」：去的时候踩第 0、2、4…块，回来踩第 1、3、5…块，也就是每次都隔一块跳。为什么这样最好？任意连着的三块石头，中间那块只能踩一次，去或回总有一趟要跨过它，那一跳至少是「隔一块」的距离。所以答案就是所有「隔一块」的距离里最大的那个；只有两块石头时，就是它们之间的距离。
+代码：
+  1| class Solution:
+  2|     def maxJump(self, stones: list[int]) -> int:
+  3|         # with only two stones, the frog just jumps there and back
+  4|         answer = stones[1] - stones[0]
+  5|         for i in range(2, len(stones)):
+  6|             # skip one stone: jump from stone i-2 straight to stone i
+  7|             jump = stones[i] - stones[i - 2]
+  8|             answer = max(answer, jump)
+  9|         return answer

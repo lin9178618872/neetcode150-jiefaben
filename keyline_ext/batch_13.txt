@@ -1,0 +1,524 @@
+=== ID: ext-maximum-employees-to-be-invited-to-a-meeting
+LeetCode #2127 · Maximum Employees to Be Invited to a Meeting（参加会议的最多员工数）· Hard · 分类：图
+题意：每个人都有一个最喜欢的人，只有坐在那人旁边才肯来开会：一张能坐任意多人的圆桌，最多能请来几个人？
+整体思路：顺着「喜欢」的箭头一直走，最后一定会绕进一个圈。能坐下的只有两种：①一个 3 人以上的圈整圈坐下，别人插不进来；②两人互相喜欢，各自身后还能跟一条长队，这种组合好几组能一起坐。先从没人喜欢的人开始，像剥洋葱一样一层层剥掉，顺便算出排到每个人身后的最长队；剩下的人都在圈上。答案是「最大的圈」和「所有两人组连同队伍的总人数」里大的那个。
+代码：
+  1| class Solution:
+  2|     def maximumInvitations(self, favorite: List[int]) -> int:
+  3|         n = len(favorite)
+  4|         # liked_by[p]: how many people like person p
+  5|         liked_by = [0] * n
+  6|         for p in range(n):
+  7|             liked_by[favorite[p]] += 1
+  8|         # longest[p]: the longest line of people that ends at p (p counted)
+  9|         longest = [1] * n
+ 10|         # start from people nobody likes: they are the ends of the lines
+ 11|         queue = deque()
+ 12|         for p in range(n):
+ 13|             if liked_by[p] == 0:
+ 14|                 queue.append(p)
+ 15|         while queue:
+ 16|             p = queue.popleft()
+ 17|             friend = favorite[p]
+ 18|             longest[friend] = max(longest[friend], longest[p] + 1)
+ 19|             liked_by[friend] -= 1
+ 20|             if liked_by[friend] == 0:
+ 21|                 queue.append(friend)
+ 22|         # everyone still liked by someone is standing on a circle
+ 23|         biggest_circle = 0
+ 24|         pairs_total = 0
+ 25|         for p in range(n):
+ 26|             if liked_by[p] == 0:
+ 27|                 continue
+ 28|             # walk around this circle once, count people, mark them as done
+ 29|             size = 0
+ 30|             current = p
+ 31|             while liked_by[current] > 0:
+ 32|                 liked_by[current] = 0
+ 33|                 size += 1
+ 34|                 current = favorite[current]
+ 35|             if size == 2:
+ 36|                 # two people who like each other, each with a line behind them
+ 37|                 pairs_total += longest[p] + longest[favorite[p]]
+ 38|             else:
+ 39|                 biggest_circle = max(biggest_circle, size)
+ 40|         return max(biggest_circle, pairs_total)
+
+=== ID: ext-partition-to-k-equal-sum-subsets
+LeetCode #698 · Partition to K Equal Sum Subsets（划分为k个相等的子集）· Medium · 分类：动态规划
+题意：给你一排正整数和一个数 k：能不能把这些数全部分成 k 组，每组加起来都一样多？
+整体思路：像把积木分进 k 个篮子，每个篮子要一样重。先算出每个篮子该装多少：总和 ÷ k，除不尽就不可能。然后一个篮子一个篮子地装：从没用过的数字里挑一个放进去，正好装满就换下一个空篮子，会超出就换别的数字；走不通就把数字拿出来再试别的（回溯 = 走迷宫，走不通就退回）。为了不重复走死路，用袋子 `dead_ends` 记住已经证明走不通的「用过哪些数字」的情况，下次遇到直接跳过。k 个篮子都装满就成功了。
+代码：
+  1| class Solution:
+  2|     def canPartitionKSubsets(self, nums: list[int], k: int) -> bool:
+  3|         total = sum(nums)
+  4|         if total % k != 0:
+  5|             return False
+  6|         target = total // k
+  7|         # big numbers first: they are the hardest to fit, so dead ends show up early
+  8|         nums.sort(reverse=True)
+  9|         if nums[0] > target:
+ 10|             return False
+ 11|         used = [False] * len(nums)
+ 12|         # the "used" patterns we already know lead nowhere
+ 13|         dead_ends = set()
+ 14| 
+ 15|         def fill(groups_done, current_sum):
+ 16|             if groups_done == k:
+ 17|                 return True
+ 18|             state = tuple(used)
+ 19|             if state in dead_ends:
+ 20|                 return False
+ 21|             for i in range(len(nums)):
+ 22|                 if used[i] or current_sum + nums[i] > target:
+ 23|                     continue
+ 24|                 used[i] = True
+ 25|                 if current_sum + nums[i] == target:
+ 26|                     found = fill(groups_done + 1, 0)
+ 27|                 else:
+ 28|                     found = fill(groups_done, current_sum + nums[i])
+ 29|                 if found:
+ 30|                     return True
+ 31|                 used[i] = False
+ 32|             dead_ends.add(state)
+ 33|             return False
+ 34| 
+ 35|         return fill(0, 0)
+
+=== ID: ext-maximum-product-of-the-length-of-two-palindromic-subsequences
+LeetCode #2002 · Maximum Product of the Length of Two Palindromic Subsequences（两个回文子序列长度的最大乘积）· Medium · 分类：双指针
+题意：从字符串里挑出两组不共用位置的字母（各自保持原来的顺序），两组都要是回文，两组长度相乘最大是多少？
+整体思路：字母最多 12 个，每个字母「选进第一组」或「不选」，一共 2 的 12 次方 = 4096 种选法，全部试一遍。用一排开关（二进制数 `mask`）表示哪些字母被选中。第一组必须是回文（正着读和倒着读一样）。第二组只能用剩下的字母，越长越好，就用表格算出「剩下的字母里最长能挑出多长的回文」（动态规划 = 把小问题的答案记在表格里）。两个长度相乘，留下最大的。
+代码：
+  1| class Solution:
+  2|     def maxProduct(self, s: str) -> int:
+  3|         n = len(s)
+  4|         best = 0
+  5|         for mask in range(1, 2 ** n):
+  6|             picked = ''
+  7|             rest = ''
+  8|             for i in range(n):
+  9|                 if (mask >> i) & 1 == 1:
+ 10|                     picked += s[i]
+ 11|                 else:
+ 12|                     rest += s[i]
+ 13|             if picked == picked[::-1]:
+ 14|                 best = max(best, len(picked) * self.longest_palindrome(rest))
+ 15|         return best
+ 16| 
+ 17|     def longest_palindrome(self, t: str) -> int:
+ 18|         m = len(t)
+ 19|         if m == 0:
+ 20|             return 0
+ 21|         # dp[i][j]: the longest palindrome we can pick from t[i..j]
+ 22|         dp = []
+ 23|         for i in range(m):
+ 24|             dp.append([0] * m)
+ 25|         for i in range(m - 1, -1, -1):
+ 26|             dp[i][i] = 1
+ 27|             for j in range(i + 1, m):
+ 28|                 if t[i] == t[j]:
+ 29|                     dp[i][j] = dp[i + 1][j - 1] + 2
+ 30|                 else:
+ 31|                     dp[i][j] = max(dp[i + 1][j], dp[i][j - 1])
+ 32|         return dp[0][m - 1]
+
+=== ID: ext-total-cost-to-hire-k-workers
+LeetCode #2462 · Total Cost to Hire K Workers（雇佣 K 位工人的总代价）· Medium · 分类：区间
+题意：一排工人各有价钱，雇 k 轮：每轮在最前面和最后面各 candidates 人里雇最便宜的（一样便宜就选靠前的），一共花多少钱？
+整体思路：像从队伍两头挑人：最前面 candidates 个人站成一组，最后面 candidates 个人站成另一组，两组都放进堆里（会自动把最便宜的放最上面的盒子）。每轮比较两组最便宜的，雇更便宜的；一样便宜就雇前面组的（站得更靠前）。谁被雇走，就从中间还没分组的人里，按同一头的顺序补一个进那一组。两根手指 `left`、`right` 记住中间还剩谁。雇满 k 轮，把价钱加起来。
+代码：
+  1| import heapq
+  2| 
+  3| 
+  4| class Solution:
+  5|     def totalCost(self, costs: List[int], k: int, candidates: int) -> int:
+  6|         front = []
+  7|         back = []
+  8|         left = 0
+  9|         right = len(costs) - 1
+ 10|         # fill the front group and the back group; nobody may be in both
+ 11|         while len(front) < candidates and left <= right:
+ 12|             heapq.heappush(front, costs[left])
+ 13|             left += 1
+ 14|         while len(back) < candidates and left <= right:
+ 15|             heapq.heappush(back, costs[right])
+ 16|             right -= 1
+ 17|         total = 0
+ 18|         for _ in range(k):
+ 19|             # on a tie the front group wins, because its workers stand further forward
+ 20|             if len(front) > 0 and (len(back) == 0 or front[0] <= back[0]):
+ 21|                 total += heapq.heappop(front)
+ 22|                 if left <= right:
+ 23|                     heapq.heappush(front, costs[left])
+ 24|                     left += 1
+ 25|             else:
+ 26|                 total += heapq.heappop(back)
+ 27|                 if left <= right:
+ 28|                     heapq.heappush(back, costs[right])
+ 29|                     right -= 1
+ 30|         return total
+
+=== ID: ext-path-with-minimum-effort
+LeetCode #1631 · Path With Minimum Effort（最小体力消耗路径）· Medium · 分类：图（进阶）
+题意：在高低不平的地图上从左上角走到右下角，一条路花的体力等于它最陡一步的高度差，最省的走法要花多少体力？
+整体思路：像在地图上找一条「最不累」的路：一条路有多累，只看它最陡的那一步。准备一个会自动把最小的放最上面的盒子（堆），每次拿出「目前最不累」的格子，从它往四周走一步，算出走到邻居要花的体力（这一路最陡的一步）。如果比邻居原来记的更少，就改小，并把邻居放进盒子。这样每个格子都会用最省的方法走到，最后右下角记的数就是答案。
+代码：
+  1| import heapq
+  2| 
+  3| class Solution:
+  4|     def minimumEffortPath(self, heights: List[List[int]]) -> int:
+  5|         rows = len(heights)
+  6|         cols = len(heights[0])
+  7|         # best[r][c]：走到 (r, c) 目前找到的最少体力
+  8|         best = []
+  9|         for r in range(rows):
+ 10|             best.append([float('inf')] * cols)
+ 11|         best[0][0] = 0
+ 12|         heap = [(0, 0, 0)]
+ 13|         directions = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+ 14|         while heap:
+ 15|             effort, r, c = heapq.heappop(heap)
+ 16|             if effort > best[r][c]:
+ 17|                 continue
+ 18|             for dr, dc in directions:
+ 19|                 nr = r + dr
+ 20|                 nc = c + dc
+ 21|                 if 0 <= nr < rows and 0 <= nc < cols:
+ 22|                     step = abs(heights[nr][nc] - heights[r][c])
+ 23|                     new_effort = max(effort, step)
+ 24|                     if new_effort < best[nr][nc]:
+ 25|                         best[nr][nc] = new_effort
+ 26|                         heapq.heappush(heap, (new_effort, nr, nc))
+ 27|         return best[rows - 1][cols - 1]
+
+=== ID: ext-maximum-number-of-fish-in-a-grid
+LeetCode #2658 · Maximum Number of Fish in a Grid（网格图中鱼的最大数目）· Medium · 分类：图
+题意：网格里 0 是陆地，大于 0 的格子是有鱼的水；渔夫从一块水出发，只能在连着的水里走，最多能抓多少条鱼？
+整体思路：上下左右连在一起的水格子就像一个池塘，渔夫能把整个池塘的鱼抓完，但走不到别的池塘。所以答案就是「鱼最多的那个池塘有几条鱼」。我们一格一格找：碰到还有鱼的水，就请帮手 `catch` 把整个池塘抓一遍。`catch` 抓完一格就把它记成 0，再请更小的自己（递归：函数自己叫自己）去抓上下左右的格子，把鱼数加起来。
+代码：
+  1| class Solution:
+  2|     def findMaxFish(self, grid: List[List[int]]) -> int:
+  3|         rows = len(grid)
+  4|         cols = len(grid[0])
+  5| 
+  6|         def catch(r, c):
+  7|             # outside the map, or land (or already fished): nothing here
+  8|             if r < 0 or r >= rows or c < 0 or c >= cols:
+  9|                 return 0
+ 10|             if grid[r][c] == 0:
+ 11|                 return 0
+ 12|             fish = grid[r][c]
+ 13|             grid[r][c] = 0  # fished: mark it so we never count it twice
+ 14|             fish += catch(r + 1, c)
+ 15|             fish += catch(r - 1, c)
+ 16|             fish += catch(r, c + 1)
+ 17|             fish += catch(r, c - 1)
+ 18|             return fish
+ 19| 
+ 20|         best = 0
+ 21|         for r in range(rows):
+ 22|             for c in range(cols):
+ 23|                 if grid[r][c] > 0:
+ 24|                     best = max(best, catch(r, c))
+ 25|         return best
+
+=== ID: ext-smallest-string-starting-from-leaf
+LeetCode #988 · Smallest String Starting From Leaf（从叶结点开始的最小字符串）· Medium · 分类：二叉树
+题意：二叉树（每个点最多两个孩子）上的数 0 到 25 代表 a 到 z：从叶子往上读到根能读出单词，按字典顺序最小的是哪个？
+整体思路：把每一条「叶子到根」的单词都读出来，比一比哪个在字典里最靠前。用一个栈（一摞盘子）从根往下走，每个盘子记着一个点，和「从这个点往上读到根」的单词。往下走一步，就把孩子的字母加在单词最前面。走到叶子（没有孩子的点）时单词就完整了，和目前最好的比一比。不能每一步只挑字母小的那边走，因为后面的字母也会影响大小，所以每条路都要读完。
+代码：
+  1| # Definition for a binary tree node.
+  2| # class TreeNode:
+  3| #     def __init__(self, val=0, left=None, right=None):
+  4| #         self.val = val
+  5| #         self.left = left
+  6| #         self.right = right
+  7| class Solution:
+  8|     def smallestFromLeaf(self, root: Optional[TreeNode]) -> str:
+  9|         letters = 'abcdefghijklmnopqrstuvwxyz'
+ 10|         best = None
+ 11|         # each item: a node, and the word read from that node up to the root
+ 12|         stack = [(root, letters[root.val])]
+ 13|         while stack:
+ 14|             node, word = stack.pop()
+ 15|             # a leaf has no children: its word is finished, compare it
+ 16|             if node.left is None and node.right is None:
+ 17|                 if best is None or word < best:
+ 18|                     best = word
+ 19|             if node.left:
+ 20|                 stack.append((node.left, letters[node.left.val] + word))
+ 21|             if node.right:
+ 22|                 stack.append((node.right, letters[node.right.val] + word))
+ 23|         return best
+
+=== ID: ext-next-greater-element-iii
+LeetCode #556 · Next Greater Element III（下一个更大元素 III）· Medium · 分类：栈
+题意：把正整数 n 的各位数字重新排一排，找出比 n 大的数里最小的那个；找不到，或者超过 2^31-1，就交出 -1。
+整体思路：想让数只变大一点点，就要尽量改最右边的位置。从右往左看，找到第一个「比右边邻居小」的数字：它右边那些数字从左到右只会变小或不变，已经排成最大的样子了，只能动它。再从右边找一个刚好比它大一点的数字和它交换，这一位就变大了一点。最后把它后面的数字从小到大排好，让后面尽量小。比如 12 变成 21；而 21 从右往左一直变大，找不到这样的数字，就交出 -1。
+代码：
+  1| class Solution:
+  2|     def nextGreaterElement(self, n: int) -> int:
+  3|         digits = list(str(n))
+  4|         # 1. from the right, find the first digit that is smaller than the digit after it
+  5|         i = len(digits) - 2
+  6|         while i >= 0 and digits[i] >= digits[i + 1]:
+  7|             i -= 1
+  8|         if i < 0:
+  9|             return -1
+ 10|         # 2. from the right, find the first digit that is bigger than digits[i]
+ 11|         j = len(digits) - 1
+ 12|         while digits[j] <= digits[i]:
+ 13|             j -= 1
+ 14|         # 3. swap the two digits
+ 15|         digits[i], digits[j] = digits[j], digits[i]
+ 16|         # 4. make everything after position i as small as possible
+ 17|         digits[i + 1:] = sorted(digits[i + 1:])
+ 18|         answer = int(''.join(digits))
+ 19|         if answer > 2 ** 31 - 1:
+ 20|             return -1
+ 21|         return answer
+
+=== ID: ext-minimum-genetic-mutation
+LeetCode #433 · Minimum Genetic Mutation（最小基因变化）· Medium · 分类：图
+题意：基因每次只能改一个字母，而且改完必须是基因库里有的。从起点基因变到终点基因，最少改几次？变不过去就交 -1。
+整体思路：像在地图上找最近的路（广度优先：一圈一圈往外找）。每个基因是一座城市；只改一个字母、而且在基因库里的基因，就是隔壁城市。从 `startGene` 出发，先看走 1 步能到的，再看走 2 步能到的……大家排队，先来的先处理。第一次碰到 `endGene` 时用的步数一定最少。能到的都看完了还没碰到，就交出 -1。
+代码：
+  1| from collections import deque
+  2| 
+  3| class Solution:
+  4|     def minMutation(self, startGene: str, endGene: str, bank: List[str]) -> int:
+  5|         allowed = set(bank)
+  6|         seen = set()
+  7|         seen.add(startGene)
+  8|         queue = deque()
+  9|         queue.append((startGene, 0))
+ 10|         while queue:
+ 11|             gene, steps = queue.popleft()
+ 12|             if gene == endGene:
+ 13|                 return steps
+ 14|             for i in range(len(gene)):
+ 15|                 for letter in 'ACGT':
+ 16|                     changed = gene[:i] + letter + gene[i + 1:]
+ 17|                     if changed in allowed and changed not in seen:
+ 18|                         seen.add(changed)
+ 19|                         queue.append((changed, steps + 1))
+ 20|         return -1
+
+=== ID: ext-minimum-path-cost-in-a-grid
+LeetCode #2304 · Minimum Path Cost in a Grid（网格中的最小路径代价）· Medium · 分类：动态规划（二维）
+题意：从表格第一行任意一格出发，每次走到下一行的任意一格，要付格子里的数和走路费，走到最后一行最少要花多少？
+整体思路：像从楼顶一层一层往下走：每一层可以跳到下一层的任意一格，跳的路费各不一样，踩到的格子上的数也要算钱。我们把小问题的答案记在表格里（动态规划）：记住走到这一行每一格最少花多少。下一行的每一格，就试试从上一行每一格走过来，挑最便宜的，再加上自己的数。一行一行算到最后一行，挑最小的就是答案。
+代码：
+  1| class Solution:
+  2|     def minPathCost(self, grid: list[list[int]], moveCost: list[list[int]]) -> int:
+  3|         rows = len(grid)
+  4|         cols = len(grid[0])
+  5|         # best[j]: the cheapest total cost to stand on column j of the current row
+  6|         best = list(grid[0])
+  7|         for r in range(1, rows):
+  8|             new_best = []
+  9|             for j in range(cols):
+ 10|                 cheapest = float('inf')
+ 11|                 for k in range(cols):
+ 12|                     # come down from column k of the row above
+ 13|                     value = grid[r - 1][k]
+ 14|                     cost = best[k] + moveCost[value][j]
+ 15|                     if cost < cheapest:
+ 16|                         cheapest = cost
+ 17|                 new_best.append(cheapest + grid[r][j])
+ 18|             best = new_best
+ 19|         return min(best)
+
+=== ID: ext-russian-doll-envelopes
+LeetCode #354 · Russian Doll Envelopes（俄罗斯套娃信封问题）· Hard · 分类：动态规划
+题意：每个信封有宽和高，只有宽和高都更大的信封才能套住小的：最多能一层套一层套几个信封？
+整体思路：先把信封按宽度从小到大排好，后面就只用看高度。宽度一样的不能互相套，就让其中高的排前面，免得被串到一起。然后像排队叠高：`tails` 的第 k 格记着「套 k+1 层时，最外层信封最矮多高」。每来一个信封，用二分查找（猜数字游戏，每次猜正中间）找它的位置：比最后一格还高，就排到最后，层数加一；否则替换那一格，让它变矮，以后更好套。
+代码：
+  1| import bisect
+  2| 
+  3| class Solution:
+  4|     def maxEnvelopes(self, envelopes: list[list[int]]) -> int:
+  5|         def sort_rule(envelope):
+  6|             # 先按宽度从小到大；宽度一样时，高度大的排前面
+  7|             return (envelope[0], -envelope[1])
+  8|         envelopes.sort(key=sort_rule)
+  9|         # tails[k]：套了 k+1 层的一串里，最外面的信封最矮能是多高
+ 10|         tails = []
+ 11|         for envelope in envelopes:
+ 12|             height = envelope[1]
+ 13|             pos = bisect.bisect_left(tails, height)
+ 14|             if pos == len(tails):
+ 15|                 tails.append(height)
+ 16|             else:
+ 17|                 tails[pos] = height
+ 18|         return len(tails)
+
+=== ID: ext-maximum-number-of-non-overlapping-palindrome-substrings
+LeetCode #2472 · Maximum Number of Non-overlapping Palindrome Substrings（不重叠回文子字符串的最大数目）· Hard · 分类：回溯
+题意：给你一个字符串和数字 k：最多能挑出几段互不重叠、长度至少为 k 的回文（正着读倒着读都一样的一段）？
+整体思路：像排活动时间表：谁先结束就先选谁，给后面留下最多的地方。从左往右找，每个开头只看长度 k 和 k+1 的两段：更长的回文，两头各去掉一个字母还是回文，而且结束得更早，所以用不着看。找到回文就选上，从它后面接着找；两段都不是，就把开头往右挪一格。例子「abaccdbbd」、k=3：先选「aba」，再选「dbbd」，一共 2 段。
+代码：
+  1| class Solution:
+  2|     def maxPalindromes(self, s: str, k: int) -> int:
+  3|         n = len(s)
+  4|         count = 0
+  5|         i = 0
+  6|         while i + k <= n:
+  7|             short_piece = s[i:i + k]
+  8|             long_piece = s[i:i + k + 1]
+  9|             if short_piece == short_piece[::-1]:
+ 10|                 count += 1
+ 11|                 i = i + k
+ 12|             elif long_piece == long_piece[::-1]:
+ 13|                 count += 1
+ 14|                 i = i + k + 1
+ 15|             else:
+ 16|                 i += 1
+ 17|         return count
+
+=== ID: ext-special-binary-string
+LeetCode #761 · Special Binary String（特殊的二进制字符串）· Hard · 分类：贪心
+题意：一串配好对的 1 和 0（1 像左括号，0 像右括号），可以反复交换相邻的两段特殊串，求能换出的字典顺序最大的串。
+整体思路：把 1 看成上山一步、0 看成下山一步，特殊串就是从地面出发、最后回到地面、中途不钻到地下的山路。整条路能切成一座一座「从地面到地面」的山，相邻的山可以互换，所以山能随便排队。每座山 = 1 + 山里面 + 0，山里面也是特殊串，就请更小的自己（递归）先把它变到最大。最后把山按字典顺序从大到小排好，接起来就是最大的串。
+代码：
+  1| class Solution:
+  2|     def makeLargestSpecial(self, s: str) -> str:
+  3|         pieces = []
+  4|         height = 0
+  5|         start = 0
+  6|         for i in range(len(s)):
+  7|             if s[i] == '1':
+  8|                 height += 1
+  9|             else:
+ 10|                 height -= 1
+ 11|             if height == 0:
+ 12|                 inside = s[start + 1:i]
+ 13|                 pieces.append('1' + self.makeLargestSpecial(inside) + '0')
+ 14|                 start = i + 1
+ 15|         pieces.sort(reverse=True)
+ 16|         return ''.join(pieces)
+
+=== ID: ext-maximum-product-after-k-increments
+LeetCode #2233 · Maximum Product After K Increments（K 次增加后的最大乘积）· Medium · 分类：数组与哈希
+题意：给一串非负整数，最多做 k 次「把某个数加 1」，让所有数乘起来最大，答案对 10^9+7 取余数。
+整体思路：想让乘积最大，每次都给最小的那个数加 1 最划算：比如 2×6，给 2 加 1 是 3×6=18，给 6 加 1 只是 2×7=14。所以把所有数放进「堆」（会自动把最小的放最上面的盒子），重复 k 次：拿出最小的，加 1，放回去。最后把所有数乘起来；乘积会变得很大，所以每乘一次就对 10^9+7 取余数，让数字保持不大。
+代码：
+  1| import heapq
+  2| 
+  3| 
+  4| class Solution:
+  5|     def maximumProduct(self, nums: list[int], k: int) -> int:
+  6|         MOD = 10**9 + 7
+  7|         heapq.heapify(nums)
+  8|         for _ in range(k):
+  9|             smallest = heapq.heappop(nums)
+ 10|             heapq.heappush(nums, smallest + 1)
+ 11|         answer = 1
+ 12|         for num in nums:
+ 13|             answer = answer * num % MOD
+ 14|         return answer
+
+=== ID: ext-maximize-win-from-two-segments
+LeetCode #2555 · Maximize Win From Two Segments（两个线段获得的最多奖品）· Medium · 分类：动态规划
+题意：数轴上有很多奖品（位置从小到大排好），选两条长度都是 k 的线段，线段盖住的奖品都归你，最多能拿几个？
+整体思路：用一个能伸缩的框当第二条线段：框的右边一个奖品一个奖品往右走，左边尽量靠左，但两头位置相差不能超过 k，框里的奖品数就是这条线段能拿的。第一条线段只用框左边的奖品，就不会和框抢同一个奖品：用表格 `best_before` 记「只看前 i 个奖品，一条线段最多拿几个」。框里的个数 + `best_before[框左边]` 就是一种两条线段的拿法，取最大的。
+代码：
+  1| class Solution:
+  2|     def maximizeWin(self, prizePositions: List[int], k: int) -> int:
+  3|         n = len(prizePositions)
+  4|         # best_before[i]: the most prizes one segment can get from the first i prizes
+  5|         best_before = [0] * (n + 1)
+  6|         answer = 0
+  7|         left = 0
+  8|         for right in range(n):
+  9|             while prizePositions[right] - prizePositions[left] > k:
+ 10|                 left += 1
+ 11|             count = right - left + 1
+ 12|             answer = max(answer, count + best_before[left])
+ 13|             best_before[right + 1] = max(best_before[right], count)
+ 14|         return answer
+
+=== ID: ext-minimum-rounds-to-complete-all-tasks
+LeetCode #2244 · Minimum Rounds to Complete All Tasks（完成所有任务需要的最少轮数）· Medium · 分类：动态规划
+题意：每轮可以做 2 个或 3 个难度相同的任务，最少要几轮才能把所有任务做完？做不完就返回 -1。
+整体思路：每一轮只能做同一种难度的 2 个或 3 个任务。先用记事本数出每种难度各有几个。只有 1 个的那种永远做不完，直接返回 -1。其余的就像用 3 块和 2 块的积木拼出这个数：尽量多用 3 块的，最后剩 1 或 2 就再多一轮（剩 1 时把一个 3 换成两个 2，因为 3+1 = 2+2）。把每种难度需要的轮数加起来就是答案。
+代码：
+  1| from collections import Counter
+  2| class Solution:
+  3|     def minimumRounds(self, tasks: List[int]) -> int:
+  4|         counts = Counter(tasks)
+  5|         rounds = 0
+  6|         for count in counts.values():
+  7|             if count == 1:
+  8|                 return -1
+  9|             # as many rounds of 3 as possible; a leftover of 1 or 2 needs one more round
+ 10|             rounds += count // 3
+ 11|             if count % 3 != 0:
+ 12|                 rounds += 1
+ 13|         return rounds
+
+=== ID: ext-minimum-number-of-operations-to-convert-time
+LeetCode #2224 · Minimum Number of Operations to Convert Time（转化时间需要的最少操作数）· Easy · 分类：动态规划
+题意：每次可以把时间往后调 1、5、15 或 60 分钟。最少调几次，能把时间从 current 变成 correct？
+整体思路：先把两个时间都换成「从 0 点开始过了几分钟」，相减就知道要往后调多少分钟。再像付钱时先用大面额一样：先用 60 分钟，能用几次用几次；剩下的用 15 分钟，再用 5 分钟，最后用 1 分钟。60 是 15 的倍数，15 是 5 的倍数，5 是 1 的倍数，所以先用大的一定最省次数。
+代码：
+  1| class Solution:
+  2|     def convertTime(self, current: str, correct: str) -> int:
+  3|         # turn "HH:MM" into minutes after midnight
+  4|         start = int(current[:2]) * 60 + int(current[3:])
+  5|         end = int(correct[:2]) * 60 + int(correct[3:])
+  6|         gap = end - start
+  7|         steps = 0
+  8|         # use the biggest step first, like paying with the biggest coins first
+  9|         for size in [60, 15, 5, 1]:
+ 10|             steps += gap // size
+ 11|             gap = gap % size
+ 12|         return steps
+
+=== ID: ext-task-scheduler-ii
+LeetCode #2365 · Task Scheduler II（任务调度器 II）· Medium · 分类：堆
+题意：任务要按顺序做，每天做一个或者休息，同一种任务之间至少要隔 space 天；最少几天能全部做完？
+整体思路：像排值日表：任务必须按顺序做，每天要么做下一个任务，要么休息。准备一本记事本，记下每种任务上一次是哪天做的。每拿到一个任务，本来打算第二天就做；但如果同种任务做过，就得隔够 space 天，最早能做的日子是「上次那天 + space + 1」。两个日子取更晚的，就是这个任务完成的日子。最后一个任务那天就是答案。
+代码：
+  1| class Solution:
+  2|     def taskSchedulerII(self, tasks: List[int], space: int) -> int:
+  3|         # last_day[t]: the day a task of type t was last done
+  4|         last_day = {}
+  5|         day = 0
+  6|         for task in tasks:
+  7|             day += 1
+  8|             if task in last_day:
+  9|                 day = max(day, last_day[task] + space + 1)
+ 10|             last_day[task] = day
+ 11|         return day
+
+=== ID: ext-prime-number-of-set-bits-in-binary-representation
+LeetCode #762 · Prime Number of Set Bits in Binary Representation（二进制表示中质数个计算置位）· Easy · 分类：位运算
+题意：从 left 到 right（两头都算）的整数里，有几个数写成二进制以后，里面 1 的个数正好是质数？
+整体思路：一个一个数地试：把数字写成二进制（只用 0 和 1 的写法），数一数有几个 1，再看这个个数是不是质数（比 1 大、只能被 1 和它自己整除的数）。数字最大一百万，比 2 的 20 次方小，二进制最多 20 位，所以 1 最多 20 个。20 以内的质数只有 2、3、5、7、11、13、17、19，提前装进袋子里，查一查就知道。
+代码：
+  1| class Solution:
+  2|     def countPrimeSetBits(self, left: int, right: int) -> int:
+  3|         # right <= 10^6 < 2^20, so a number has at most 20 ones in binary
+  4|         primes = {2, 3, 5, 7, 11, 13, 17, 19}
+  5|         count = 0
+  6|         for number in range(left, right + 1):
+  7|             ones = bin(number).count("1")
+  8|             if ones in primes:
+  9|                 count += 1
+ 10|         return count
+
+=== ID: ext-find-the-difference
+LeetCode #389 · Find the Difference（找不同）· Easy · 分类：位运算
+题意：字符串 t 是把 s 的字母打乱顺序，再随便塞进一个字母得到的。找出多塞进去的那个字母。
+整体思路：每个字母在电脑里都有一个编号，比如 a 是 97、b 是 98。把 `t` 里所有字母的编号加起来，再减掉 `s` 里所有字母的编号。两边都有的字母一加一减正好抵消，剩下的就是多出来那个字母的编号，最后把编号变回字母就行。比如 s=「abcd」、t=「abcde」，最后剩下 101，就是 e。
+代码：
+  1| class Solution:
+  2|     def findTheDifference(self, s: str, t: str) -> str:
+  3|         total = 0
+  4|         for ch in t:
+  5|             total += ord(ch)
+  6|         for ch in s:
+  7|             total -= ord(ch)
+  8|         return chr(total)

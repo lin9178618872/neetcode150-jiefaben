@@ -1,0 +1,3087 @@
+=== ID: ext-finding-mk-average
+原题：接着刷 · Finding MK Average（求出 MK 平均值）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「从抽屉里拿糖」：你想要 `need` 颗糖。一排抽屉 `drawers` 里各有几颗糖，从左往右一个个打开，能拿就拿，但拿够了就不再多拿。交出每个抽屉拿了几颗。
+🍼 答案：
+  1  def takes(drawers: list[int], need: int) -> list[int]:
+  2      result = []
+  3      for have in drawers:
+  4          take = min(have, need)
+  5          result.append(take)
+  6          need -= take
+  7      return result
+🧩 热身小题「抽屉里去头去尾」：抽屉 v 里放着 count[v] 个数字 v，比如 count = [0, 2, 0, 1] 就是 1、1、3。去掉最小的 k 个和最大的 k 个，交出剩下的数加起来是多少。
+🧩 答案：
+  1  def middle_sum(count: list[int], k: int) -> int:
+  2      def smallest(need):
+  3          total = 0
+  4          for v in range(len(count)):
+  5              take = min(count[v], need)
+  6              total += take * v
+  7              need -= take
+  8          return total
+  9      m = sum(count)
+ 10      return smallest(m - k) - smallest(k)
+（页面上已有的逐行对比说明，供参考）：宝宝题给了要几颗 `need`，交出每个抽屉拿几颗；热身小题给抽屉 `count` 和 `k`，交出去掉头尾各 `k` 个后剩下的和。 ／ 从抽屉里拿的办法搬进小帮手 `smallest`：抽屉就用外面的 `count`，只交进来要拿几个 `need`。 ／ 不用记每个抽屉拿了几个，只要把拿到的数加起来，所以从 0 开始。 ／ 要知道抽屉是几号 `v`：几号抽屉放的就是数字几。 ／ 抽屉里有几个，从 `have` 换成了 `count[v]`。 ／ 不记拿了几个，而是加上拿到的数：拿了 `take` 个 `v`，就加 `take * v`。 ／ 交出的不是每个抽屉拿了几个，而是拿到的数加起来的和 `total`。 ／ 先把每个抽屉的个数加起来，知道一共有几个数 `m`。 ／ 最小的 `m - k` 个的和，减掉最小的 `k` 个的和，剩下的就是去头去尾的和。
+
+--- vary[0]：原题 → 🔀 变形题 1「只去掉最小的 k 个」
+原题是：最后 m 个数里，去掉最小的 k 个和最大的 k 个，再求平均 ；这道改成：只去掉最小的 k 个，最大的数都留着，再求平均
+题目：数字一个个加进来，每个都在 1 到 100000 之间。`MKAverage` 先收下两个数 m 和 k（保证 1 ≤ k < m）。`addElement` 加进一个数；`calculateMKAverage` 问：最后加进来的 m 个数里，只去掉最小的 k 个，剩下的 m - k 个数平均是多少（除完只要整数部分）？加进来的数还不到 m 个，就交出 -1。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import deque
+  4        class MKAverage:
+  6            def __init__(self, m: int, k: int):
+  7                self.m = m
+  8                self.k = k
+  9                self.window = deque()
+ 10                self.top = 100000
+ 12                self.count = [0] * (4 * self.top)
+ 13                self.total = [0] * (4 * self.top)
+ 15            def change(self, num, amount):
+ 16                box = 1
+ 17                lo = 1
+ 18                hi = self.top
+ 19                while True:
+ 20                    self.count[box] += amount
+ 21                    self.total[box] += amount * num
+ 22                    if lo == hi:
+ 23                        break
+ 24                    mid = (lo + hi) // 2
+ 25                    if num <= mid:
+ 26                        box = box * 2
+ 27                        hi = mid
+ 28                    else:
+ 29                        box = box * 2 + 1
+ 30                        lo = mid + 1
+ 32            def smallest_sum(self, need):
+ 34                box = 1
+ 35                lo = 1
+ 36                hi = self.top
+ 37                result = 0
+ 38                while lo < hi:
+ 39                    mid = (lo + hi) // 2
+ 40                    left_box = box * 2
+ 41                    if self.count[left_box] >= need:
+ 42                        box = left_box
+ 43                        hi = mid
+ 44                    else:
+ 45                        result += self.total[left_box]
+ 46                        need -= self.count[left_box]
+ 47                        box = left_box + 1
+ 48                        lo = mid + 1
+ 49                result += need * lo
+ 50                return result
+ 52            def addElement(self, num: int) -> None:
+ 53                self.window.append(num)
+ 54                self.change(num, 1)
+ 55                if len(self.window) > self.m:
+ 56                    oldest = self.window.popleft()
+ 57                    self.change(oldest, -1)
+ 59            def calculateMKAverage(self) -> int:
+ 60                if len(self.window) < self.m:
+ 61                    return -1
+ 62 [改了]         middle = self.smallest_sum(self.m) - self.smallest_sum(self.k)      ← 原来是：middle = self.smallest_sum(self.m - self.k) - self.smallest_sum(self.k)
+ 63 [改了]         return middle // (self.m - self.k)      ← 原来是：return middle // (self.m - 2 * self.k)
+
+--- vary[1]：原题 → 🔀 变形题 2「最后 m 个里第 k 小」
+原题是：去掉最小的 k 个和最大的 k 个，求剩下数的平均值 ；这道改成：不求平均了，交出最后 m 个数里第 k 小的那个数
+题目：数字一个个加进来，每个都在 1 到 100000 之间。`MKAverage` 先收下两个数 m 和 k（保证 1 ≤ k ≤ m）。`addElement` 加进一个数；`kthSmallest` 问：最后加进来的 m 个数从小到大排好，第 k 个是几（一样的数各算一个）？加进来的数还不到 m 个，就交出 -1。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import deque
+  4        class MKAverage:
+  6            def __init__(self, m: int, k: int):
+  7                self.m = m
+  8                self.k = k
+  9                self.window = deque()
+ 10                self.top = 100000
+ 12                self.count = [0] * (4 * self.top)
+ 13                self.total = [0] * (4 * self.top)
+ 15            def change(self, num, amount):
+ 16                box = 1
+ 17                lo = 1
+ 18                hi = self.top
+ 19                while True:
+ 20                    self.count[box] += amount
+ 21                    self.total[box] += amount * num
+ 22                    if lo == hi:
+ 23                        break
+ 24                    mid = (lo + hi) // 2
+ 25                    if num <= mid:
+ 26                        box = box * 2
+ 27                        hi = mid
+ 28                    else:
+ 29                        box = box * 2 + 1
+ 30                        lo = mid + 1
+ 32            def smallest_sum(self, need):
+ 34                box = 1
+ 35                lo = 1
+ 36                hi = self.top
+ 37                result = 0
+ 38                while lo < hi:
+ 39                    mid = (lo + hi) // 2
+ 40                    left_box = box * 2
+ 41                    if self.count[left_box] >= need:
+ 42                        box = left_box
+ 43                        hi = mid
+ 44                    else:
+ 45                        result += self.total[left_box]
+ 46                        need -= self.count[left_box]
+ 47                        box = left_box + 1
+ 48                        lo = mid + 1
+ 49                result += need * lo
+ 50                return result
+ 52            def addElement(self, num: int) -> None:
+ 53                self.window.append(num)
+ 54                self.change(num, 1)
+ 55                if len(self.window) > self.m:
+ 56                    oldest = self.window.popleft()
+ 57                    self.change(oldest, -1)
+ 59 [改了]     def kthSmallest(self) -> int:      ← 原来是：def calculateMKAverage(self) -> int:
+ 60                if len(self.window) < self.m:
+ 61                    return -1
+ 62 [改了]         return self.smallest_sum(self.k) - self.smallest_sum(self.k - 1)      ← 原来是：middle = self.smallest_sum(self.m - self.k) - self.smallest_sum(self.k)
+  「我的解法」里拿掉的行：return middle // (self.m - 2 * self.k)
+
+--- vary[2]：原题 → 🏢 大厂面试追问「有负数的 MK 平均值」
+面试官追问：如果加进来的数可以是 0 或负数（最小到 -100000），你的箱子树还能用吗？
+原题是：每个数都在 1 到 100000 之间，箱子树只管这些数值 ；这道改成：数也可以是 0 或负数：每个数都在 -100000 到 100000 之间；平均数不是整数时往小的方向取整
+题目：设计 `MKAverage`：开始时给你 `m` 和 `k`（保证 2k 比 m 小）。`addElement` 加进一个数 `num`，这次每个数都在 -100000 到 100000 之间，可以是 0 或负数。`calculateMKAverage` 取最后 `m` 个数，去掉最小的 `k` 个和最大的 `k` 个，交出剩下数的平均值，不是整数时往小的方向取整（比如 -1.5 取 -2）；不到 `m` 个数就交出 -1。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import deque
+  4        class MKAverage:
+  6            def __init__(self, m: int, k: int):
+  7                self.m = m
+  8                self.k = k
+  9                self.window = deque()
+ 10                self.top = 100000
+ 12 [改了]         self.count = [0] * (8 * self.top + 4)      ← 原来是：self.count = [0] * (4 * self.top)
+ 13 [改了]         self.total = [0] * (8 * self.top + 4)      ← 原来是：self.total = [0] * (4 * self.top)
+ 15            def change(self, num, amount):
+ 16                box = 1
+ 17 [改了]         lo = -self.top      ← 原来是：lo = 1
+ 18                hi = self.top
+ 19                while True:
+ 20                    self.count[box] += amount
+ 21                    self.total[box] += amount * num
+ 22                    if lo == hi:
+ 23                        break
+ 24                    mid = (lo + hi) // 2
+ 25                    if num <= mid:
+ 26                        box = box * 2
+ 27                        hi = mid
+ 28                    else:
+ 29                        box = box * 2 + 1
+ 30                        lo = mid + 1
+ 32            def smallest_sum(self, need):
+ 34                box = 1
+ 35 [改了]         lo = -self.top      ← 原来是：lo = 1
+ 36                hi = self.top
+ 37                result = 0
+ 38                while lo < hi:
+ 39                    mid = (lo + hi) // 2
+ 40                    left_box = box * 2
+ 41                    if self.count[left_box] >= need:
+ 42                        box = left_box
+ 43                        hi = mid
+ 44                    else:
+ 45                        result += self.total[left_box]
+ 46                        need -= self.count[left_box]
+ 47                        box = left_box + 1
+ 48                        lo = mid + 1
+ 49                result += need * lo
+ 50                return result
+ 52            def addElement(self, num: int) -> None:
+ 53                self.window.append(num)
+ 54                self.change(num, 1)
+ 55                if len(self.window) > self.m:
+ 56                    oldest = self.window.popleft()
+ 57                    self.change(oldest, -1)
+ 59            def calculateMKAverage(self) -> int:
+ 60                if len(self.window) < self.m:
+ 61                    return -1
+ 62                middle = self.smallest_sum(self.m - self.k) - self.smallest_sum(self.k)
+ 63                return middle // (self.m - 2 * self.k)
+
+=== ID: ext-sequentially-ordinal-rank-tracker
+原题：接着刷 · Sequentially Ordinal Rank Tracker（序列顺序查询）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「最小的先出来」：把一排数 `nums` 一个个放进一个神奇盒子（堆：最小的永远在最上面），再从盒子里拿出一个。交出拿出来的那个数。试试 `heapq`。
+🍼 答案：
+  1  import heapq
+  2  def pop_smallest(nums: list[int]) -> int:
+  3      heap = []
+  4      for x in nums:
+  5          heapq.heappush(heap, x)
+  6      return heapq.heappop(heap)
+🧩 热身小题「前排后排两个堆」：ops 里的数一个个加进来，"?" 表示问一次：第 i 次问，交出目前排第 i 大的数。用两个堆：前排放问过的前几名（最差的在最上面），后排放其余的（最好的在最上面）。把每次的答案排成一排交出。
+🧩 答案：
+  1  import heapq
+  2  def tracker(ops: list[int | str]) -> list[int]:
+  3      front = []
+  4      back = []
+  5      answer = []
+  6      for x in ops:
+  7          if x == '?':
+  8              best = -heapq.heappop(back)
+  9              heapq.heappush(front, best)
+ 10              answer.append(best)
+ 11          else:
+ 12              heapq.heappush(front, x)
+ 13              worst = heapq.heappop(front)
+ 14              heapq.heappush(back, -worst)
+ 15      return answer
+（页面上已有的逐行对比说明，供参考）：宝宝题给一排数 `nums`，只拿一次；热身小题的 `ops` 里有数也有问号，每问一次就答一次，交出一排答案。 ／ 一个盒子变成两个：这个是前排 `front`，放问过的前几名，最差的在最上面。 ／ 再加一个后排 `back` 放其余的数，存成负数，让最大的在最上面。 ／ 每问一次就有一个答案，准备空列表 `answer` 装起来。 ／ 一个个拿的东西从 `nums` 换成了 `ops`，里面有数也有问号。 ／ 拿到的可能是问号，要先分清是在问，还是来了新的数。 ／ 问一次，前排就要多一名：后排最大的升进前排。后排存的是负数，拿出来要加负号变回来。 ／ 升上来的这个数，就是这一次问的答案，记进 `answer`。 ／ 不是问号，就是来了一个新的数。 ／ 放进盒子的办法没变，只是盒子换成了前排 `front`。 ／ 拿出最小的办法没变，但不交出去：前排人数不能变，挤进一个就要请走最差的。 ／ 请走的数放进后排，存成负数，后排最大的才会在最上面。 ／ 宝宝题拿出一个就交出；这里每次问的答案都攒在 `answer` 里，最后一起交出。
+
+--- vary[0]：原题 → 🔀 变形题 1「分数低的更好」
+原题是：分数高的景点更好（同分时名字按字母顺序靠前的更好） ；这道改成：分数低的景点更好，像打高尔夫，杆数越少越好（同分还是名字靠前的更好）
+题目：排行榜 `SORTracker` 不断加入景点：`add` 收下名字和分数（名字都不一样）。这次分数越低越好；分数一样时，名字按字母顺序靠前的更好。第 i 次调用 `get` 时，交出目前所有景点里排第 i 好的名字。保证调用 `get` 的次数不超过加入的景点数。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Place:
+  3            def __init__(self, score, name):
+  4                self.score = score
+  5                self.name = name
+  7            def __lt__(self, other):
+  8                if self.score != other.score:
+  9 [改了]             return self.score > other.score      ← 原来是：return self.score < other.score
+ 10                return self.name > other.name
+ 13        class SORTracker:
+ 15            def __init__(self):
+ 16                self.front = []
+ 17                self.back = []
+ 19            def add(self, name: str, score: int) -> None:
+ 20                heapq.heappush(self.front, Place(score, name))
+ 21                worst = heapq.heappop(self.front)
+ 22 [改了]         heapq.heappush(self.back, (worst.score, worst.name))      ← 原来是：heapq.heappush(self.back, (-worst.score, worst.name))
+ 24            def get(self) -> str:
+ 25 [改了]         score, name = heapq.heappop(self.back)      ← 原来是：negative_score, name = heapq.heappop(self.back)
+ 26 [改了]         heapq.heappush(self.front, Place(score, name))      ← 原来是：heapq.heappush(self.front, Place(-negative_score, name))
+ 27                return name
+
+--- vary[1]：原题 → 🔀 变形题 2「前 i 名的总分」
+原题是：第 i 次查询，交出排第 i 好的景点名字 ；这道改成：第 i 次查询，交出排名前 i 的景点分数加起来是多少
+题目：排行榜 `SORTracker` 不断加入景点：`add` 收下名字和分数（名字都不一样；分数高的更好，同分时名字按字母顺序靠前的更好）。第 i 次调用 `getTotal` 时，交出目前排名前 i 的景点分数加起来是多少。保证调用 `getTotal` 的次数不超过加入的景点数。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Place:
+  3            def __init__(self, score, name):
+  4                self.score = score
+  5                self.name = name
+  7            def __lt__(self, other):
+  8                if self.score != other.score:
+  9                    return self.score < other.score
+ 10                return self.name > other.name
+ 13        class SORTracker:
+ 15            def __init__(self):
+ 16                self.front = []
+ 17                self.back = []
+ 18 [新加]         self.front_total = 0
+ 20            def add(self, name: str, score: int) -> None:
+ 21                heapq.heappush(self.front, Place(score, name))
+ 22                worst = heapq.heappop(self.front)
+ 23                heapq.heappush(self.back, (-worst.score, worst.name))
+ 24 [新加]         self.front_total += score - worst.score
+ 26 [改了]     def getTotal(self) -> int:      ← 原来是：def get(self) -> str:
+ 27                negative_score, name = heapq.heappop(self.back)
+ 28                heapq.heappush(self.front, Place(-negative_score, name))
+ 29 [新加]         self.front_total += -negative_score
+ 30 [改了]         return self.front_total      ← 原来是：return name
+
+--- vary[2]：原题 → 🏢 大厂面试追问「还能往回翻一名」
+面试官追问：如果用户看完排名还想往回翻，要多一个查上一名的操作呢？
+原题是：只能用 `get` 一名一名往后查：第 i 次查询交出第 i 好的景点 ；这道改成：多一个 `prev`：往回翻一名，名次 i 减 1，交出现在排第 i 好的景点
+题目：设计 `SORTracker`：`add` 加入一个景点，名字是 `name`、分数是 `score`（分高的更好；同分时名字按字母顺序靠前的更好；名字都不一样）。查询有一个名次 i，一开始是 0：`get` 让 i 加 1，交出现在排第 i 好的名字；新加的 `prev` 让 i 减 1，也交出现在排第 i 好的名字。保证 `get` 时景点够多，`prev` 时 i 至少是 2。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Place:
+  3            def __init__(self, score, name):
+  4                self.score = score
+  5                self.name = name
+  7            def __lt__(self, other):
+  8                if self.score != other.score:
+  9                    return self.score < other.score
+ 10                return self.name > other.name
+ 13        class SORTracker:
+ 15            def __init__(self):
+ 16                self.front = []
+ 17                self.back = []
+ 19            def add(self, name: str, score: int) -> None:
+ 20                heapq.heappush(self.front, Place(score, name))
+ 21                worst = heapq.heappop(self.front)
+ 22                heapq.heappush(self.back, (-worst.score, worst.name))
+ 24            def get(self) -> str:
+ 25                negative_score, name = heapq.heappop(self.back)
+ 26                heapq.heappush(self.front, Place(-negative_score, name))
+ 27                return name
+ 29 [新加]     def prev(self) -> str:
+ 31 [新加]         worst = heapq.heappop(self.front)
+ 32 [新加]         heapq.heappush(self.back, (-worst.score, worst.name))
+ 33 [新加]         return self.front[0].name
+
+=== ID: ext-find-nearest-point-that-has-the-same-x-or-y-coordinate
+原题：接着刷 · Find Nearest Point That Has the Same X or Y Coordinate（找到最近的有相同 X 或 Y 坐标的点）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「打擂台找最矮」：一排同学的身高 `heights`，用打擂台的办法找出最矮的身高：冠军先设成无限高，每人上台比一比，比冠军矮就换他当冠军。交出最后冠军的身高。
+🍼 答案：
+  1  def shortest(heights: list[int]) -> int:
+  2      best = float('inf')
+  3      for h in heights:
+  4          if h < best:
+  5              best = h
+  6      return best
+🧩 热身小题「打擂台找最近的」：给你一排数 nums 和一个数 target。找出离 target 最近（差的绝对值最小）的数，交出它的位置；一样近就要位置小的，nums 是空的就交出 -1。试试打擂台。
+🧩 答案：
+  1  def nearest(nums: list[int], target: int) -> int:
+  2      best_index = -1
+  3      best_distance = float('inf')
+  4      for i in range(len(nums)):
+  5          distance = abs(nums[i] - target)
+  6          if distance < best_distance:
+  7              best_distance = distance
+  8              best_index = i
+  9      return best_index
+（页面上已有的逐行对比说明，供参考）：多给了一个 `target`；交出的不是最矮的身高，而是离 `target` 最近的数在第几位。 ／ 要交出位置，冠军的位置也得记着；一个人都没上台就是 -1。 ／ 擂台比的不再是身高，而是离 `target` 多远，一开始设成无限远。 ／ 要记位置，所以一个个拿的是位置 `i`，不是数本身。 ／ 比的是离 `target` 多远，所以上台前先算出来。 ／ 比的东西从身高换成了离多远；一样近不换，冠军就是位置小的那个。 ／ 换冠军时，离多远和在第几位都要记下来。 ／ 交出的不是冠军的数，而是冠军的位置 `best_index`。
+
+--- vary[0]：原题 → 🔀 变形题 1「最远的有效点」
+原题是：在有效的点里，找离你最近的那个 ；这道改成：在有效的点里，找离你最远的那个（一样远还是交出下标小的）
+题目：你站在 (x, y)。`points` 里每个点写成 [横坐标, 纵坐标]，横坐标或纵坐标和你一样的点才算有效。在有效的点里找离你最远的（距离 = 横着差几格 + 竖着差几格），交出它的下标；一样远就交出下标小的；一个有效点都没有就交出 -1。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def farthestValidPoint(self, x: int, y: int, points: List[List[int]]) -> int:      ← 原来是：def nearestValidPoint(self, x: int, y: int, points: List[List[int]]) -> int:
+  3                best_index = -1
+  4 [改了]         best_distance = -1      ← 原来是：best_distance = float('inf')
+  5                for i in range(len(points)):
+  6                    a = points[i][0]
+  7                    b = points[i][1]
+  8                    if a == x or b == y:
+  9                        distance = abs(a - x) + abs(b - y)
+ 10 [改了]                 if distance > best_distance:      ← 原来是：if distance < best_distance:
+ 11                            best_distance = distance
+ 12                            best_index = i
+ 13                return best_index
+
+--- vary[1]：原题 → 🔀 变形题 2「所有最近的有效点」
+原题是：一样近的有好几个时，只交出下标最小的那个 ；这道改成：一样近的有好几个时，把它们的下标全部交出来（从小到大）
+题目：你站在 (x, y)。`points` 里每个点写成 [横坐标, 纵坐标]，横坐标或纵坐标和你一样的点才算有效，距离 = 横着差几格 + 竖着差几格。找出离你最近的有效点：一样近的可能有好几个，把它们的下标从小到大全部交出来；一个有效点都没有就交出 []。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def nearestValidPoints(self, x: int, y: int, points: List[List[int]]) -> List[int]:      ← 原来是：def nearestValidPoint(self, x: int, y: int, points: List[List[int]]) -> int:
+  3 [改了]         best_indexes = []      ← 原来是：best_index = -1
+  4                best_distance = float('inf')
+  5                for i in range(len(points)):
+  6                    a = points[i][0]
+  7                    b = points[i][1]
+  8                    if a == x or b == y:
+  9                        distance = abs(a - x) + abs(b - y)
+ 10                        if distance < best_distance:
+ 11                            best_distance = distance
+ 12 [改了]                     best_indexes = [i]      ← 原来是：best_index = i
+ 13 [改了]                 elif distance == best_distance:      ← 原来是：return best_index
+ 14 [新加]                     best_indexes.append(i)
+ 15 [新加]         return best_indexes
+
+--- vary[2]：原题 → 🏢 大厂面试追问「点一个一个来」
+面试官追问：如果点是一个一个送来的，每来一个点都要马上说出现在最近的有效点呢？
+原题是：所有点都给齐了，只交出最后最近的有效点的下标 ；这道改成：点一个一个送来，每来一个点都要说出目前最近的有效点的下标，交出这一排答案
+题目：你站在 (`x`, `y`)，点一个一个送来，`points` 按送来的顺序排好，每个写成 [横坐标, 纵坐标]。横坐标或纵坐标和你一样的点才有效。每送来一个点，都要说出到目前为止离你最近（横着差几格加竖着差几格）的有效点的下标；一样近时交出下标小的，还没有有效点就说 -1。按顺序交出这些答案。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def nearestValidPointStream(self, x: int, y: int, points: List[List[int]]) -> List[int]:      ← 原来是：def nearestValidPoint(self, x: int, y: int, points: List[List[int]]) -> int:
+  3                best_index = -1
+  4                best_distance = float('inf')
+  5 [新加]         answers = []
+  6                for i in range(len(points)):
+  7                    a = points[i][0]
+  8                    b = points[i][1]
+  9                    if a == x or b == y:
+ 10                        distance = abs(a - x) + abs(b - y)
+ 11                        if distance < best_distance:
+ 12                            best_distance = distance
+ 13                            best_index = i
+ 14 [改了]             answers.append(best_index)      ← 原来是：return best_index
+ 15 [新加]         return answers
+
+=== ID: ext-minimum-rectangles-to-cover-points
+原题：接着刷 · Minimum Rectangles to Cover Points（覆盖所有点的最少矩形数目）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「尺子盖到哪儿」：尺子已经把数轴盖到了 `covered_until`。新来一个点 `x`：它在 `covered_until` 右边（没盖住），就从 `x` 放一把长 `w` 的新尺子，盖到 `x + w`；盖住了就不动。交出现在盖到哪儿。
+🍼 答案：
+  1  def cover_to(covered_until: int, x: int, w: int) -> int:
+  2      if x > covered_until:
+  3          return x + w
+  4      return covered_until
+🧩 热身小题「用尺子盖住点」：数轴上有几个点 xs（没排好），一把尺子能盖住从它左端到左端 + w 的地方。最少要几把尺子才能盖住所有点？试试先排好，再从左往右放。
+🧩 答案：
+  1  def rulers(xs: list[int], w: int) -> int:
+  2      count = 0
+  3      covered_until = -1
+  4      for x in sorted(xs):
+  5          if x > covered_until:
+  6              count += 1
+  7              covered_until = x + w
+  8      return count
+（页面上已有的逐行对比说明，供参考）：宝宝题只来一个点 `x`，还告诉你盖到了哪儿；热身小题给一堆点 `xs`，交出最少要几把尺子。 ／ 要数用了几把尺子，`count` 从 0 数起。 ／ 盖到哪儿不是给好的；一开始一把尺子都没放，设成 -1，哪个点都没盖住。 ／ 点没排好，先用 `sorted` 从左往右排好，再一个个看。 ／ 一样，只是挪进了循环里，每个点都这样看。 ／ 没盖住就要放一把新尺子，数一把。 ／ 新尺子还是盖到 `x + w`，但不马上交出，记下来接着看下一个点。 ／ 盖住了就不用动；交出的不再是盖到哪儿，而是一共用了几把尺子。
+
+--- vary[0]：原题 → 🔀 变形题 1「横坐标可以是负数」
+原题是：点的横坐标都不小于 0 ；这道改成：点的横坐标可以是负数（比如 -5）
+题目：平面上有一些点 `points`，每个写成 [x, y]，y 都不小于 0，但 x 可以是负数。矩形的下边贴着 x 轴，可以一直往上拉高，宽度不能超过 `w`。最少要几个矩形，才能盖住所有的点？
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2            def minRectanglesToCoverPoints(self, points: List[List[int]], w: int) -> int:
+  4                xs = []
+  5                for point in points:
+  6                    xs.append(point[0])
+  7                xs.sort()
+  8                count = 0
+  9 [改了]         covered_until = float('-inf')      ← 原来是：covered_until = -1
+ 10                for x in xs:
+ 11                    if x > covered_until:
+ 12                        count += 1
+ 13                        covered_until = x + w
+ 14                return count
+
+--- vary[1]：原题 → 🔀 变形题 2「每个矩形最多盖 c 个点」
+原题是：一个矩形能盖住多少个点都行 ；这道改成：一个矩形最多只能盖住 `c` 个点
+题目：平面上有一些点 `points`，每个写成 [x, y]，x、y 都不小于 0，而且横坐标都不一样。矩形的下边贴着 x 轴，可以一直往上拉高，宽度不能超过 `w`；这次还规定一个矩形最多只能盖住 `c` 个点（c 至少是 1）。最少要几个矩形，才能盖住所有的点？
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def minRectanglesToCoverPoints(self, points: List[List[int]], w: int, c: int) -> int:      ← 原来是：def minRectanglesToCoverPoints(self, points: List[List[int]], w: int) -> int:
+  4                xs = []
+  5                for point in points:
+  6                    xs.append(point[0])
+  7                xs.sort()
+  8                count = 0
+  9                covered_until = -1
+ 10 [新加]         inside = 0
+ 11                for x in xs:
+ 12 [改了]             if x > covered_until or inside == c:      ← 原来是：if x > covered_until:
+ 13                        count += 1
+ 14                        covered_until = x + w
+ 15 [新加]                 inside = 0
+ 16 [新加]             inside += 1
+ 17                return count
+
+--- vary[2]：原题 → 🏢 大厂面试追问「最多 r 个矩形」
+面试官追问：如果反过来，最多只能用 r 个矩形，宽度 w 最小要多少？
+原题是：宽度 `w` 已经给定，问最少要几个矩形才能盖住所有的点 ；这道改成：反过来：最多只能用 `r` 个矩形，问宽度 `w` 最小要多少
+题目：平面上有一些点 `points`（横坐标都不小于 0），每个写成 [x, y]。你最多只能放 `r` 个长方形，它们一样宽，宽度都是 `w`：下边贴着 x 轴，可以一直往上拉高，能盖住横坐标从它的左边到左边加 `w` 的点（两头都算）。要盖住所有的点，`w` 最小是多少？保证至少有一个点，`r` 至少是 1。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def minRectangleWidth(self, points: List[List[int]], r: int) -> int:      ← 原来是：def minRectanglesToCoverPoints(self, points: List[List[int]], w: int) -> int:
+  4                xs = []
+  5                for point in points:
+  6                    xs.append(point[0])
+  7                xs.sort()
+  8 [新加]         lo, hi = 0, xs[-1] - xs[0]
+  9 [新加]         while lo < hi:
+ 10 [新加]             w = (lo + hi) // 2
+ 11                    count = 0
+ 12                    covered_until = -1
+ 13                    for x in xs:
+ 14                        if x > covered_until:
+ 15                            count += 1
+ 16                            covered_until = x + w
+ 17 [改了]             if count <= r:      ← 原来是：return count
+ 18 [新加]                 hi = w
+ 19 [新加]             else:
+ 20 [新加]                 lo = w + 1
+ 21 [新加]         return lo
+
+=== ID: ext-k-th-nearest-obstacle-queries
+原题：接着刷 · K-th Nearest Obstacle Queries（第 K 近障碍物查询）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「放相反数找最大」：盒子（堆）只会把最小的放在最上面。想让最大的数在最上面，就把每个数 `x` 变成相反数 `-x` 再放进去。用这个办法交出 `nums` 里最大的数。
+🍼 答案：
+  1  import heapq
+  2  def biggest(nums: list[int]) -> int:
+  3      heap = []
+  4      for x in nums:
+  5          heapq.heappush(heap, -x)
+  6      return -heap[0]
+🧩 热身小题「只留最小的 k 个」：给你一排数 nums 和 k（nums 至少有 k 个数），交出第 k 小的数。试试用堆：把数的相反数放进去，盒子里超过 k 个，就扔掉最上面的那个。
+🧩 答案：
+  1  import heapq
+  2  def kth_smallest(nums: list[int], k: int) -> int:
+  3      heap = []
+  4      for x in nums:
+  5          heapq.heappush(heap, -x)
+  6          if len(heap) > k:
+  7              heapq.heappop(heap)
+  8      return -heap[0]
+（页面上已有的逐行对比说明，供参考）：多给了一个 `k`；交出的不再是最大的数，而是第 `k` 小的数。 ／ 盒子里超过 `k` 个，就扔掉最上面最大的那个，一直只留最小的 `k` 个。 ／ 字一样，但最上面的现在是第 `k` 小的数。
+
+--- vary[0]：原题 → 🔀 变形题 1「第 k 远的障碍物」
+原题是：每放一个障碍物，说出离原点第 k 近的那个有多远 ；这道改成：每放一个障碍物，说出离原点第 k 远的那个有多远
+题目：在平面上一个个放障碍物，`queries` 里每个是一个位置 [x, y]，它离原点的距离是 |x| + |y|。每放一个，就说出目前离原点第 k 远的障碍物有多远（一样远的各算一个）；障碍物还不到 k 个就说 -1。把每次说的数排成一排交出。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import heapq
+  4        class Solution:
+  5            def resultsArray(self, queries: List[List[int]], k: int) -> List[int]:
+  6                heap = []
+  7                results = []
+  8                for x, y in queries:
+  9                    dist = abs(x) + abs(y)
+ 10 [改了]             heapq.heappush(heap, dist)      ← 原来是：heapq.heappush(heap, -dist)
+ 11                    if len(heap) > k:
+ 12                        heapq.heappop(heap)
+ 13                    if len(heap) == k:
+ 14 [改了]                 results.append(heap[0])      ← 原来是：results.append(-heap[0])
+ 15                    else:
+ 16                        results.append(-1)
+ 17                return results
+
+--- vary[1]：原题 → 🔀 变形题 2「最近 k 个的距离和」
+原题是：每次说出离原点第 k 近的障碍物有多远 ；这道改成：每次说出离原点最近的 k 个障碍物，距离加起来是多少
+题目：在平面上一个个放障碍物，`queries` 里每个是一个位置 [x, y]，它离原点的距离是 |x| + |y|。每放一个，就说出目前离原点最近的 k 个障碍物，距离加起来是多少；障碍物还不到 k 个就说 -1。把每次说的数排成一排交出。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import heapq
+  4        class Solution:
+  5            def resultsArray(self, queries: List[List[int]], k: int) -> List[int]:
+  6                heap = []
+  7                results = []
+  8 [新加]         total = 0
+  9                for x, y in queries:
+ 10                    dist = abs(x) + abs(y)
+ 11                    heapq.heappush(heap, -dist)
+ 12 [新加]             total += dist
+ 13                    if len(heap) > k:
+ 14 [改了]                 total += heapq.heappop(heap)      ← 原来是：heapq.heappop(heap)
+ 15                    if len(heap) == k:
+ 16 [改了]                 results.append(total)      ← 原来是：results.append(-heap[0])
+ 17                    else:
+ 18                        results.append(-1)
+ 19                return results
+
+--- vary[2]：原题 → 🏢 大厂面试追问「一样远只算一个」
+面试官追问：如果一样远的障碍物只算一个，第 k 近要怎么算？
+原题是：一样远的障碍物各算一个，比如两个距离 3 占两个名次 ；这道改成：一样远的障碍物只算一个：每次说出所有不一样的距离里，第 `k` 小的是几
+题目：在平面上一个个放障碍物，`queries` 按顺序给出每个障碍物的位置 [x, y]，离原点的距离是 |x| + |y|。一样的距离只算一个。每放一个，就说出到目前为止所有不一样的距离里，第 `k` 小的是几；不一样的距离还不到 `k` 个就说 -1。按顺序交出这些答案。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import heapq
+  4        class Solution:
+  5 [改了]     def resultsArrayDistinct(self, queries: List[List[int]], k: int) -> List[int]:      ← 原来是：def resultsArray(self, queries: List[List[int]], k: int) -> List[int]:
+  6                heap = []
+  7 [新加]         seen = set()
+  8                results = []
+  9                for x, y in queries:
+ 10                    dist = abs(x) + abs(y)
+ 11 [新加]             if dist not in seen:
+ 12 [新加]                 seen.add(dist)
+ 13                        heapq.heappush(heap, -dist)
+ 14                    if len(heap) > k:
+ 15                        heapq.heappop(heap)
+ 16                    if len(heap) == k:
+ 17                        results.append(-heap[0])
+ 18                    else:
+ 19                        results.append(-1)
+ 20                return results
+
+=== ID: ext-wiggle-sort-ii
+原题：接着刷 · Wiggle Sort II（摆动排序 II）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「单双号座位」：排座位：双号座位（0、2、4……）轮流坐矮个子队 `small` 的人，单号座位（1、3、5……）轮流坐高个子队 `big` 的人。第 `i` 号座位坐的是谁？
+🍼 答案：
+  1  def who_sits(small: list[int], big: list[int], i: int) -> int:
+  2      if i % 2 == 0:
+  3          return small[i // 2]
+  4      return big[i // 2]
+🧩 热身小题「矮高矮高站一排」：给你从小到大排好的 sorted_nums。前 (n + 1) // 2 个是矮的一半，其余是高的一半。两半都倒过来（从大到小），再交替站：矮、高、矮、高……交出新的一排。
+🧩 答案：
+  1  def wiggle(sorted_nums: list[int]) -> list[int]:
+  2      half = (len(sorted_nums) + 1) // 2
+  3      small = sorted_nums[:half][::-1]
+  4      big = sorted_nums[half:][::-1]
+  5      result = []
+  6      for i in range(len(sorted_nums)):
+  7          if i % 2 == 0:
+  8              result.append(small[i // 2])
+  9          else:
+ 10              result.append(big[i // 2])
+ 11      return result
+（页面上已有的逐行对比说明，供参考）：宝宝题给好了两队 `small`、`big`，只问一个座位；热身小题只给排好的一排数，交出坐满的一整排。 ／ 两队要自己分：先算矮的一半有几个，单数时矮的多一个。 ／ 宝宝题的两队是现成的；这里从排好的数里切出矮的一半、高的一半，都倒过来从大到小。 ／ 要坐满一整排，准备空列表 `result`。 ／ 宝宝题只问第 `i` 号；这里每个座位都要坐，`i` 从 0 一直走到最后。 ／ 一样，只是挪进了循环里，每个座位都要问。 ／ 找到的人不马上交出，而是坐进 `result`，接着排下一个座位。 ／ 宝宝题双号交出后就停了；这里不会停，单号要写在 `else` 下面，也坐进 `result`。 ／ 宝宝题找到一个人就交出；这里每个座位都坐满了，才交出一整排。
+
+--- vary[0]：原题 → 🔀 变形题 1「能排成小大小大吗」
+原题是：保证一定能排成「小、大、小、大……」，直接把 `nums` 排好 ；这道改成：不一定能排成：只问能不能排成，能就交出 True，不能就交出 False
+题目：给你一排数 `nums`（至少 1 个）。能不能把它们重新排一排，排成 nums[0] < nums[1] > nums[2] < nums[3]……（小、大、小、大，挨着的两个数不能一样大）？这次不保证一定能排成：能就交出 True，不能就交出 False。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def canWiggle(self, nums: list[int]) -> bool:      ← 原来是：def wiggleSort(self, nums: list[int]) -> None:
+  4                sorted_nums = sorted(nums)
+  5                n = len(nums)
+  7                half = (n + 1) // 2
+  9                index = half - 1
+ 10                for i in range(0, n, 2):
+ 11                    nums[i] = sorted_nums[index]
+ 12                    index -= 1
+ 14                index = n - 1
+ 15                for i in range(1, n, 2):
+ 16                    nums[i] = sorted_nums[index]
+ 17                    index -= 1
+ 19 [新加]         for i in range(1, n, 2):
+ 20 [新加]             if nums[i] <= nums[i - 1]:
+ 21 [新加]                 return False
+ 22 [新加]             if i + 1 < n and nums[i] <= nums[i + 1]:
+ 23 [新加]                 return False
+ 24 [新加]         return True
+
+--- vary[1]：原题 → 🔀 变形题 2「最小的落差最大是几」
+原题是：直接把 `nums` 排成「小、大、小、大……」，随便哪种排法都行 ；这道改成：排法有好几种：交出挨着的两个数最小的那个差，最大能是几
+题目：给你一排数 `nums`（至少 2 个），保证能排成 nums[0] < nums[1] > nums[2] < nums[3]……（小、大、小、大）。排法可能有好几种。每种排法里，挨着的两个数都有一个差（大的减小的），最小的那个差叫「最小落差」。所有排法里，最小落差最大能是几？交出这个数。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def bestGap(self, nums: list[int]) -> int:      ← 原来是：def wiggleSort(self, nums: list[int]) -> None:
+  4                sorted_nums = sorted(nums)
+  5                n = len(nums)
+  7                half = (n + 1) // 2
+  9                index = half - 1
+ 10                for i in range(0, n, 2):
+ 11                    nums[i] = sorted_nums[index]
+ 12                    index -= 1
+ 14                index = n - 1
+ 15                for i in range(1, n, 2):
+ 16                    nums[i] = sorted_nums[index]
+ 17                    index -= 1
+ 19 [新加]         smallest = nums[1] - nums[0]
+ 20 [新加]         for i in range(2, n):
+ 21 [新加]             smallest = min(smallest, abs(nums[i] - nums[i - 1]))
+ 22 [新加]         return smallest
+
+--- vary[2]：原题 → 🏢 大厂面试追问「不排序的摆动排序」
+面试官追问：如果数都在 0 到 5000 之间，能不能不排序，做到 O(n)？
+原题是：先用 `sorted` 把数排好，要 O(n log n) 的时间 ；这道改成：数都在 0 到 5000 之间：不用 `sorted`，先数每个数出现几次，再按大小摆出来，时间 O(n)
+题目：和原题一样把 `nums` 排成「小、大、小、大……」（保证一定能排成）。排法也照原题：从小到大排好，矮的一半从大到小放进 0、2、4……号位置，高的一半从大到小放进 1、3、5……号位置。这次保证每个数都在 0 到 5000 之间，要求不用排序，时间 O(n)。最后把排好的 `nums` 交出来。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def wiggleSort(self, nums: list[int]) -> list[int]:      ← 原来是：def wiggleSort(self, nums: list[int]) -> None:
+  4 [新加]         count = [0] * 5001
+  5 [新加]         for v in nums:
+  6 [新加]             count[v] += 1
+  7 [改了]         sorted_nums = []      ← 原来是：sorted_nums = sorted(nums)
+  8 [新加]         for v in range(5001):
+  9 [新加]             sorted_nums += [v] * count[v]
+ 10                n = len(nums)
+ 12                half = (n + 1) // 2
+ 14                index = half - 1
+ 15                for i in range(0, n, 2):
+ 16                    nums[i] = sorted_nums[index]
+ 17                    index -= 1
+ 19                index = n - 1
+ 20                for i in range(1, n, 2):
+ 21                    nums[i] = sorted_nums[index]
+ 22                    index -= 1
+ 23 [新加]         return nums
+
+=== ID: ext-third-maximum-number
+原题：接着刷 · Third Maximum Number（第三大的数）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「从高到矮排队」：一排同学的身高 `nums`，按从高到矮排好队交出来（一样高的都留着）。试试 `sorted` 和 `reverse=True`。
+🍼 答案：
+  1  def tall_first(nums: list[int]) -> list[int]:
+  2      return sorted(nums, reverse=True)
+🧩 热身小题「去掉重复再排队」：给你一排数 nums，去掉重复的数（一样的只留一个），再从大到小排好交出来。试试把数倒进集合（set）袋子，再用 sorted 排队。
+🧩 答案：
+  1  def distinct_desc(nums: list[int]) -> list[int]:
+  2      return sorted(set(nums), reverse=True)
+（页面上已有的逐行对比说明，供参考）：交进来的还是一排数 `nums`，交出来的还是排好的一排；只是一样的数只能留一个。 ／ 排队前先用 `set(nums)` 倒进袋子，一样的数只留一个。
+
+--- vary[0]：原题 → 🔀 变形题 1「第三小的数」
+原题是：找第三大的数；不一样的数不到三个，就交出最大的 ；这道改成：找第三小的数；不一样的数不到三个，就交出最小的
+题目：给你一排整数 `nums`（至少 1 个）。一样的数只算一次，找出第三小的数。要是不一样的数不到 3 个，就交出最小的那个数。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def thirdMin(self, nums: List[int]) -> int:      ← 原来是：def thirdMax(self, nums: List[int]) -> int:
+  4 [改了]         different = sorted(set(nums))      ← 原来是：different = sorted(set(nums), reverse=True)
+  5                if len(different) >= 3:
+  6                    return different[2]
+  7                return different[0]
+
+--- vary[1]：原题 → 🔀 变形题 2「第 k 大的数」
+原题是：找第三大的数（一样的数只算一次） ；这道改成：找第 `k` 大的数（一样的数只算一次），不够 `k` 个就交出最大的
+题目：给你一排整数 `nums`（至少 1 个）和一个正整数 `k`。一样的数只算一次，找出第 `k` 大的数。要是不一样的数不到 `k` 个，就交出最大的那个数。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def kthMax(self, nums: List[int], k: int) -> int:      ← 原来是：def thirdMax(self, nums: List[int]) -> int:
+  4                different = sorted(set(nums), reverse=True)
+  5 [改了]         if len(different) >= k:      ← 原来是：if len(different) >= 3:
+  6 [改了]             return different[k - 1]      ← 原来是：return different[2]
+  7                return different[0]
+
+--- vary[2]：原题 → 🏢 大厂面试追问「只记三个数」
+面试官追问：如果数特别多、内存很小，能不能只走一遍，只用 O(1) 的额外空间？
+原题是：先用 `set` 去重，再把所有数排好：要 O(n log n) 时间、O(n) 空间 ；这道改成：只走一遍、只用 O(1) 的额外空间：一路上只记住最大的三个不一样的数
+题目：和原题一样：给你一排整数 `nums`，交出第三大的数（一样的数只算一次），不一样的数不到三个就交出最大的。但这次数特别多，内存很小：要求只走一遍，额外只能记住几个数（O(1) 的额外空间），不能把所有数去重、排序。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2            def thirdMax(self, nums: List[int]) -> int:
+  4 [新加]         different = []
+  5 [新加]         for x in nums:
+  6 [新加]             if x not in different:
+  7 [改了]                 different = sorted(different + [x], reverse=True)[:3]      ← 原来是：different = sorted(set(nums), reverse=True)
+  8                if len(different) >= 3:
+  9                    return different[2]
+ 10                return different[0]
+
+=== ID: ext-find-the-kth-largest-integer-in-the-array
+原题：接着刷 · Find the Kth Largest Integer in the Array（找出数组中的第 K 大整数）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「纸条上的数比大小」：两张纸条上写着数，但写的是文字 `a` 和 `b`（比如 "9"、"10"）。交出数更大的那张纸条（还是文字）。小心：直接比文字，"9" 会比 "10" 大！
+🍼 答案：
+  1  def bigger(a: str, b: str) -> str:
+  2      if int(a) > int(b):
+  3          return a
+  4      return b
+🧩 热身小题「文字数字比大小」：给你一排用文字写的整数 nums（比如 '9'、'10'），交出最大的那个，还是用文字交出。小心：直接比文字的话，'9' 会比 '10' 大！
+🧩 答案：
+  1  def biggest(nums: list[str]) -> str:
+  2      numbers = []
+  3      for text in nums:
+  4          numbers.append(int(text))
+  5      return str(max(numbers))
+（页面上已有的逐行对比说明，供参考）：宝宝题只比两张纸条 `a`、`b`；热身小题给一排纸条 `nums`，交出最大的那张，还是文字。 ／ 变成整数后要有地方放，准备空列表 `numbers`。 ／ 纸条不止两张，要一张张拿出来。 ／ 还是先用 `int` 把文字变成整数；只是先不比，存进 `numbers`。 ／ 不用一对对比再挑，`max` 一下就找出最大的；交出前用 `str` 变回文字。
+
+--- vary[0]：原题 → 🔀 变形题 1「第 k 小的数」
+原题是：找第 `k` 大的整数（一样大的数各占一个位置） ；这道改成：找第 `k` 小的整数（一样大的数还是各占一个位置）
+题目：给你一排用文字写的整数 `nums`（像 "10"、"9"，前面没有多余的 0），和一个数 `k`（不超过 `nums` 的个数）。找出第 `k` 小的整数，还是用文字交出。一样大的数各占一个位置。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def kthSmallestNumber(self, nums: List[str], k: int) -> str:      ← 原来是：def kthLargestNumber(self, nums: List[str], k: int) -> str:
+  3                numbers = []
+  4                for text in nums:
+  5                    numbers.append(int(text))
+  6 [改了]         numbers.sort()      ← 原来是：numbers.sort(reverse=True)
+  7                return str(numbers[k - 1])
+
+--- vary[1]：原题 → 🔀 变形题 2「不重复的第 k 大」
+原题是：一样大的数各占一个位置（两个 "7" 算两个） ；这道改成：一样大的数只算一个，找不一样的数里第 `k` 大的
+题目：给你一排用文字写的整数 `nums`（前面没有多余的 0）和一个数 `k`。一样大的数只算一次，找出第 `k` 大的整数，还是用文字交出。保证不一样的数至少有 `k` 个。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def kthLargestDistinct(self, nums: List[str], k: int) -> str:      ← 原来是：def kthLargestNumber(self, nums: List[str], k: int) -> str:
+  3                numbers = []
+  4                for text in nums:
+  5 [新加]             if int(text) not in numbers:
+  6                        numbers.append(int(text))
+  7                numbers.sort(reverse=True)
+  8                return str(numbers[k - 1])
+
+--- vary[2]：原题 → 🏢 大厂面试追问「不变整数比大小」
+面试官追问：如果不许把文字变成整数（别的语言里装不下 100 位的数），怎么比大小？
+原题是：先用 `int` 把每段文字变成真正的整数，再按大小排 ；这道改成：不许用 `int` 变成整数，直接比文字：先比有几位，位数一样再一个字一个字比
+题目：和原题一样：`nums` 是一排用文字写的整数（都不小于 0，除了 0 本身都没有开头的 0），交出第 `k` 大的那个，还是用文字交出。但这次不许把文字变成整数（比如在别的语言里，100 位的数根本装不下），要直接比文字的大小。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2            def kthLargestNumber(self, nums: List[str], k: int) -> str:
+  3                numbers = []
+  4                for text in nums:
+  5 [改了]             numbers.append(text)      ← 原来是：numbers.append(int(text))
+  6 [改了]         numbers.sort(key=lambda text: (len(text), text), reverse=True)      ← 原来是：numbers.sort(reverse=True)
+  7 [改了]         return numbers[k - 1]      ← 原来是：return str(numbers[k - 1])
+
+=== ID: ext-find-subsequence-of-length-k-with-the-largest-sum
+原题：接着刷 · Find Subsequence of Length K With the Largest Sum（找到和最大的长度为 K 的子序列）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「给数挂号码牌」：一排数 `nums`，给每个数挂上它的位置号码牌（位置从 0 开始数）。按原来的顺序，交出一排 [数, 位置]。
+🍼 答案：
+  1  def tag(nums: list[int]) -> list[list[int]]:
+  2      pairs = []
+  3      for i in range(len(nums)):
+  4          pairs.append([nums[i], i])
+  5      return pairs
+🧩 热身小题「最大的几个在哪儿」：给你一排数 nums 和 k，找出最大的 k 个数，交出它们原来的位置，从小到大排好。试试把每个数和位置绑成一对 (数, 位置) 再排队。
+🧩 答案：
+  1  def top_positions(nums: list[int], k: int) -> list[int]:
+  2      pairs = []
+  3      for i in range(len(nums)):
+  4          pairs.append((nums[i], i))
+  5      pairs.sort(reverse=True)
+  6      positions = []
+  7      for value, i in pairs[:k]:
+  8          positions.append(i)
+  9      positions.sort()
+ 10      return positions
+（页面上已有的逐行对比说明，供参考）：多给了一个 `k`；交出的不是一排 [数, 位置]，而是最大的 `k` 个数的位置。 ／ 还是挂号码牌，只是改用小括号，把数和位置绑成一对。 ／ 按数从大到小排队，最大的几对就排到了前面。 ／ 最后只要位置，准备空列表 `positions` 装起来。 ／ 只拿排在前面的 `k` 对，每对只留下位置 `i`。 ／ 位置要从小到大交出，再排一次。 ／ 交出的不再是整排号码牌，而是排好的位置 `positions`。
+
+--- vary[0]：原题 → 🔀 变形题 1「和最小的 k 个数」
+原题是：挑出 `k` 个数，让它们加起来最大 ；这道改成：挑出 `k` 个数，让它们加起来最小
+题目：给你一排各不相同的整数 `nums` 和一个数 `k`（1 到 `nums` 的个数）。从里面挑出 `k` 个数，保持它们原来的前后顺序，让它们加起来最小。交出挑出来的这串数。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def minSubsequence(self, nums: List[int], k: int) -> List[int]:      ← 原来是：def maxSubsequence(self, nums: List[int], k: int) -> List[int]:
+  3                pairs = []
+  4                for i in range(len(nums)):
+  5                    pairs.append((nums[i], i))
+  6 [改了]         pairs.sort()      ← 原来是：pairs.sort(reverse=True)
+  7                positions = []
+  8                for value, i in pairs[:k]:
+  9                    positions.append(i)
+ 10                positions.sort()
+ 11                result = []
+ 12                for i in positions:
+ 13                    result.append(nums[i])
+ 14                return result
+
+--- vary[1]：原题 → 🔀 变形题 2「离 x 最近的 k 个数」
+原题是：挑出最大的 `k` 个数（让和最大），保持原来的顺序 ；这道改成：挑出离 `x` 最近的 `k` 个数，保持原来的顺序
+题目：给你一排整数 `nums`、一个数 `k`（1 到 `nums` 的个数）和一个数 `x`。挑出离 `x` 最近的 `k` 个数（离得近就是差得少）；一样近的，先挑位置靠前的。挑出来的数保持原来的前后顺序，交出这串数。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def closestSubsequence(self, nums: List[int], k: int, x: int) -> List[int]:      ← 原来是：def maxSubsequence(self, nums: List[int], k: int) -> List[int]:
+  3                pairs = []
+  4                for i in range(len(nums)):
+  5 [改了]             pairs.append((abs(nums[i] - x), i))      ← 原来是：pairs.append((nums[i], i))
+  6 [改了]         pairs.sort()      ← 原来是：pairs.sort(reverse=True)
+  7                positions = []
+  8                for value, i in pairs[:k]:
+  9                    positions.append(i)
+ 10                positions.sort()
+ 11                result = []
+ 12                for i in positions:
+ 13                    result.append(nums[i])
+ 14                return result
+
+--- vary[2]：原题 → 🏢 大厂面试追问「只留 k 个座位」
+面试官追问：如果数是一个一个流过来的，内存只够放 k 个数，怎么挑？
+原题是：先把所有数都放进 `pairs`，全部从大到小排好，再拿前 `k` 个 ；这道改成：数一个一个流过来，`pairs` 里最多只留 `k` 个：用堆一边看一边扔掉最小的
+题目：和原题一样：从 `nums` 里挑出 `k` 个数，保持原来的前后顺序，让它们的和最大，交出挑出的这串数；一样大的数，挑位置靠后的。但这次数是一个一个流过来的，内存只够放 `k` 个（数和位置），不能把所有数存下来排序。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1 [新加] import heapq
+  4        class Solution:
+  5            def maxSubsequence(self, nums: List[int], k: int) -> List[int]:
+  6                pairs = []
+  7                for i in range(len(nums)):
+  8 [改了]             heapq.heappush(pairs, (nums[i], i))      ← 原来是：pairs.append((nums[i], i))
+  9 [新加]             if len(pairs) > k:
+ 10 [新加]                 heapq.heappop(pairs)
+ 11                positions = []
+ 12 [改了]         for value, i in pairs:      ← 原来是：for value, i in pairs[:k]:
+ 13                    positions.append(i)
+ 14                positions.sort()
+ 15                result = []
+ 16                for i in positions:
+ 17                    result.append(nums[i])
+ 18                return result
+  「我的解法」里拿掉的行：pairs.sort(reverse=True)
+
+=== ID: ext-k-highest-ranked-items-within-a-price-range
+原题：接着刷 · K Highest Ranked Items Within a Price Range（价格范围内最高排名的 K 样物品）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「画一张空白表」：画一张 `rows` 行 `cols` 列的表格，每一格先写 -1（表示还没去过）。交出这张表（一个列表，里面装着每一行）。
+🍼 答案：
+  1  def blank_map(rows: int, cols: int) -> list[list[int]]:
+  2      steps = []
+  3      for r in range(rows):
+  4          steps.append([-1] * cols)
+  5      return steps
+🧩 热身小题「一圈圈量步数」：格子地图 grid 里 0 是墙，别的数都能走，每步上下左右走一格。从 start 出发，交出每一格最少要走几步，走不到的写 -1。试试排队（deque）一圈圈往外走。
+🧩 答案：
+  1  from collections import deque
+  2  def steps_map(grid: list[list[int]], start: list[int]) -> list[list[int]]:
+  3      rows, cols = len(grid), len(grid[0])
+  4      steps = []
+  5      for r in range(rows):
+  6          steps.append([-1] * cols)
+  7      steps[start[0]][start[1]] = 0
+  8      queue = deque([start])
+  9      while queue:
+ 10          r, c = queue.popleft()
+ 11          for nr, nc in [(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)]:
+ 12              if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] != 0 and steps[nr][nc] == -1:
+ 13                  steps[nr][nc] = steps[r][c] + 1
+ 14                  queue.append((nr, nc))
+ 15      return steps
+（页面上已有的逐行对比说明，供参考）：要排队一圈圈往外走，先把排队用的 `deque` 拿进来。 ／ 宝宝题直接给几行几列；热身小题给地图 `grid` 和起点 `start`，表上还要写好每格的步数。 ／ 几行几列不是给好的，要从地图 `grid` 量出来。 ／ 起点不用走，先写上 0 步。 ／ 一圈圈往外走要排队：起点先排进队 `queue`。 ／ 队里还有格子，就请排头出来，从它往外走一步。 ／ 看上下左右四个邻居：在地图里、不是墙、还没写过步数，才走过去。 ／ 邻居的步数比这一格多 1，再排到队尾，等会儿从它接着走。 ／ 字一样，但表上已经写好了每格的步数。
+
+--- vary[0]：原题 → 🔀 变形题 1「贵的排前面」
+原题是：步数一样时，价钱便宜的排名高 ；这道改成：步数一样时，价钱贵的排名高
+题目：商店地图 `grid` 里，0 是墙，1 是空地，别的数是物品的价钱；每步上下左右走一格。从 `start` 出发，只看价钱在 `pricing` 范围里（两头都算）的物品。排名：步数少的排前面；步数一样，这次价钱贵的排前面；再一样就比行号小、再比列号小。按排名交出前 `k` 个物品的位置（不够就全交出）。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2            def highestRankedKItems(self, grid: List[List[int]], pricing: List[int], start: List[int], k: int) -> List[List[int]]:
+  3                rows = len(grid)
+  4                cols = len(grid[0])
+  5                low = pricing[0]
+  6                high = pricing[1]
+  8                steps = []
+  9                for r in range(rows):
+ 10                    steps.append([-1] * cols)
+ 11                steps[start[0]][start[1]] = 0
+ 12                queue = deque()
+ 13                queue.append((start[0], start[1]))
+ 14                found = []
+ 15                while queue:
+ 16                    r, c = queue.popleft()
+ 17                    price = grid[r][c]
+ 18                    if low <= price <= high:
+ 19 [改了]                 found.append((steps[r][c], -price, r, c))      ← 原来是：found.append((steps[r][c], price, r, c))
+ 20                    for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+ 21                        nr = r + dr
+ 22                        nc = c + dc
+ 23                        if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+ 24                            continue
+ 25                        if grid[nr][nc] == 0 or steps[nr][nc] != -1:
+ 26                            continue
+ 27                        steps[nr][nc] = steps[r][c] + 1
+ 28                        queue.append((nr, nc))
+ 30                found.sort()
+ 31                answer = []
+ 32                for distance, price, r, c in found[:k]:
+ 33                    answer.append([r, c])
+ 34                return answer
+
+--- vary[1]：原题 → 🔀 变形题 2「好几个入口」
+原题是：只有一个起点 `start`，步数都从它算起 ；这道改成：有好几个入口 `starts`，每格的步数从离它最近的入口算起
+题目：商店地图 `grid` 里，0 是墙，1 是空地，别的数是物品的价钱；每步上下左右走一格。商店有好几个入口 `starts`（各不相同，都不是墙），物品的步数从离它最近的入口算。只看价钱在 `pricing` 范围里（两头都算）的物品，排名先比步数少，再比价钱低，再比行号小、列号小。按排名交出前 `k` 个物品的位置（不够就全交出）。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def highestRankedKItems(self, grid: List[List[int]], pricing: List[int], starts: List[List[int]], k: int) -> List[List[int]]:      ← 原来是：def highestRankedKItems(self, grid: List[List[int]], pricing: List[int], start: List[int], k: int) -> List[List[int]]:
+  3                rows = len(grid)
+  4                cols = len(grid[0])
+  5                low = pricing[0]
+  6                high = pricing[1]
+  8                steps = []
+  9                for r in range(rows):
+ 10                    steps.append([-1] * cols)
+ 11 [新加]         queue = deque()
+ 12 [新加]         for start in starts:
+ 13                    steps[start[0]][start[1]] = 0
+ 14                    queue.append((start[0], start[1]))
+ 15                found = []
+ 16                while queue:
+ 17                    r, c = queue.popleft()
+ 18                    price = grid[r][c]
+ 19                    if low <= price <= high:
+ 20                        found.append((steps[r][c], price, r, c))
+ 21                    for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+ 22                        nr = r + dr
+ 23                        nc = c + dc
+ 24                        if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+ 25                            continue
+ 26                        if grid[nr][nc] == 0 or steps[nr][nc] != -1:
+ 27                            continue
+ 28                        steps[nr][nc] = steps[r][c] + 1
+ 29                        queue.append((nr, nc))
+ 31                found.sort()
+ 32                answer = []
+ 33                for distance, price, r, c in found[:k]:
+ 34                    answer.append([r, c])
+ 35                return answer
+  「我的解法」里拿掉的行：queue = deque()
+
+--- vary[2]：原题 → 🏢 大厂面试追问「找够了就停」
+面试官追问：如果地图特别大、k 很小，能不能不把整张地图走完，早点停下来？
+原题是：排队一圈圈往外走，要把能走到的格子全部走完，才排序挑前 `k` 个 ；这道改成：地图特别大、`k` 很小：已经找到 `k` 件、而且出队的格子比第 `k` 件还远时，就提前停下
+题目：和原题一样：地图 `grid` 里 0 是墙、1 是空地、别的数是物品的价钱，从起点 `start` 出发，价钱在 `pricing` 范围里的物品按排名（先比步数，再比价钱、行、列，小的排前面）交出前 `k` 个的位置。但这次地图特别大、`k` 很小，要求找够了就提前停下，不要把整张地图走完。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2            def highestRankedKItems(self, grid: List[List[int]], pricing: List[int], start: List[int], k: int) -> List[List[int]]:
+  3                rows = len(grid)
+  4                cols = len(grid[0])
+  5                low = pricing[0]
+  6                high = pricing[1]
+  8                steps = []
+  9                for r in range(rows):
+ 10                    steps.append([-1] * cols)
+ 11                steps[start[0]][start[1]] = 0
+ 12                queue = deque()
+ 13                queue.append((start[0], start[1]))
+ 14                found = []
+ 15                while queue:
+ 16                    r, c = queue.popleft()
+ 18 [新加]             if len(found) >= k and steps[r][c] > found[k - 1][0]:
+ 19 [新加]                 break
+ 20                    price = grid[r][c]
+ 21                    if low <= price <= high:
+ 22                        found.append((steps[r][c], price, r, c))
+ 23                    for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+ 24                        nr = r + dr
+ 25                        nc = c + dc
+ 26                        if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+ 27                            continue
+ 28                        if grid[nr][nc] == 0 or steps[nr][nc] != -1:
+ 29                            continue
+ 30                        steps[nr][nc] = steps[r][c] + 1
+ 31                        queue.append((nr, nc))
+ 33                found.sort()
+ 34                answer = []
+ 35                for distance, price, r, c in found[:k]:
+ 36                    answer.append([r, c])
+ 37                return answer
+
+=== ID: ext-reorganize-string
+原题：接着刷 · Reorganize String（重构字符串）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「隔一个座位坐」：一排有 `n` 个座位（0 到 n-1 号），大家隔一个坐一个。刚坐好的是 `index` 号，下一个人坐再往后 2 号的座位；要是没有这个座位了，就改坐 1 号。交出下一个人坐几号。
+🍼 答案：
+  1  def next_seat(index: int, n: int) -> int:
+  2      index += 2
+  3      if index >= n:
+  4          index = 1
+  5      return index
+🧩 热身小题「隔一个坐一个」：s 里同样的字母已经排在一起，比如 'aaabc'。准备 len(s) 个座位，字母按顺序入座：先坐 0、2、4……双号座位，坐到头了，再从 1 号开始坐 3、5……单号座位。交出坐好后连起来的字符串。
+🧩 答案：
+  1  def seat(s: str) -> str:
+  2      n = len(s)
+  3      result = [''] * n
+  4      index = 0
+  5      for ch in s:
+  6          result[index] = ch
+  7          index += 2
+  8          if index >= n:
+  9              index = 1
+ 10      return ''.join(result)
+（页面上已有的逐行对比说明，供参考）：宝宝题给了刚坐的座位 `index` 和座位数 `n`，只算下一个座位；热身小题只给一串字 `s`，交出坐好后连成的一串字。 ／ 座位要自己准备：有几个字母，就摆几个空座位。 ／ 宝宝题的 `index` 是给好的；这里第一个字母从 0 号坐起。 ／ 宝宝题只算座位号；这里让字母一个个来，真的坐进 `index` 号座位。 ／ 一样，只是挪进了循环里：坐好一个就往后跳。 ／ 交出的不是下一个座位号，而是把座位上的字母连成的一串字。
+
+--- vary[0]：原题 → 🔀 变形题 1「坐成一圈」
+原题是：排成一排：只有左右挨着的两个字母不能一样 ；这道改成：坐成一圈：最后一个座位和 0 号座位也挨着，也不能一样
+题目：把字符串 `s` 的字母重新排，坐成一个圈：挨着的两个字母不能一样，最后一个座位和 0 号座位也算挨着。排不成就交出空字符串。能排成时，按原题的办法排：次数多的字母先坐（一样多时，在 `s` 里先出现的先坐），先隔一个坐满 0、2、4……号，再坐 1、3、5……号。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import Counter
+  4        class Solution:
+  5 [改了]     def reorganizeCircle(self, s: str) -> str:      ← 原来是：def reorganizeString(self, s: str) -> str:
+  6                n = len(s)
+  7                order = Counter(s).most_common()
+  8                most = order[0][1]
+  9 [改了]         if most > n // 2:      ← 原来是：if most > (n + 1) // 2:
+ 10                    return ''
+ 11                result = [''] * n
+ 12                index = 0
+ 13                for letter, count in order:
+ 14                    for _ in range(count):
+ 15                        result[index] = letter
+ 16                        index += 2
+ 17                        if index >= n:
+ 18                            index = 1
+ 19                return ''.join(result)
+
+--- vary[1]：原题 → 🔀 变形题 2「扔掉几个也要排」
+原题是：排不成（最多的字母太多）就交出空字符串 ；这道改成：排不成时，扔掉尽量少的字母，交出用剩下的字母排好的字符串
+题目：把字符串 `s` 的字母重新排，让挨着的两个字母都不一样。这次排不成时不交出空字符串：扔掉尽量少的字母，用剩下的字母排好交出。排的办法和原题一样：次数多的字母先坐（一样多时，在 `s` 里先出现的先坐），先隔一个坐满 0、2、4……号，再坐 1、3、5……号。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import Counter
+  4        class Solution:
+  5 [改了]     def reorganizeLongest(self, s: str) -> str:      ← 原来是：def reorganizeString(self, s: str) -> str:
+  6                n = len(s)
+  7                order = Counter(s).most_common()
+  8                most = order[0][1]
+  9                if most > (n + 1) // 2:
+ 10 [新加]             most = n - most + 1
+ 11 [新加]             order[0] = (order[0][0], most)
+ 12 [新加]             n = most * 2 - 1
+ 13                result = [''] * n
+ 14                index = 0
+ 15                for letter, count in order:
+ 16                    for _ in range(count):
+ 17                        result[index] = letter
+ 18                        index += 2
+ 19                        if index >= n:
+ 20                            index = 1
+ 21                return ''.join(result)
+  「我的解法」里拿掉的行：return ''
+
+--- vary[2]：原题 → 🏢 大厂面试追问「只让最多的先坐」
+面试官追问：如果字符种类非常多，给所有字符按个数排队太慢，能不能不排队？
+原题是：用 `most_common` 把所有字母按个数从多到少排好队，再一个一个坐 ；这道改成：字符种类可能很多，不给所有字符排队：只找出最多的那个先坐，其他的按在 `s` 里第一次出现的顺序坐
+题目：把字符串 `s` 里的字符重新排一排，让挨着的两个字符都不一样，排不成就交出空字符串。这次字符种类可能很多，不许给所有字符按个数排队。坐法：个数最多的先坐（一样多时，在 `s` 里先出现的先坐），其他字符按在 `s` 里第一次出现的顺序坐；都是先隔一个坐满 0、2、4……号，再坐 1、3、5……号。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import Counter
+  4        class Solution:
+  5            def reorganizeString(self, s: str) -> str:
+  6                n = len(s)
+  7 [改了]         counts = Counter(s)      ← 原来是：order = Counter(s).most_common()
+  8 [新加]         top = max(counts, key=counts.get)
+  9 [改了]         most = counts[top]      ← 原来是：most = order[0][1]
+ 10                if most > (n + 1) // 2:
+ 11                    return ''
+ 12 [新加]         order = [(top, most)]
+ 13 [新加]         for letter in counts:
+ 14 [新加]             if letter != top:
+ 15 [新加]                 order.append((letter, counts[letter]))
+ 16                result = [''] * n
+ 17                index = 0
+ 18                for letter, count in order:
+ 19                    for _ in range(count):
+ 20                        result[index] = letter
+ 21                        index += 2
+ 22                        if index >= n:
+ 23                            index = 1
+ 24                return ''.join(result)
+
+=== ID: ext-maximum-number-of-weeks-for-which-you-can-work
+原题：接着刷 · Maximum Number of Weeks for Which You Can Work（你可以工作的最大周数）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「珠子能全串上吗」：红珠子 `a` 颗、蓝珠子 `b` 颗，串成一串，挨着的两颗不能一样颜色。能把珠子全部串上就交出 True，不能就交出 False。
+🍼 答案：
+  1  def can_finish(a: int, b: int) -> bool:
+  2      big = max(a, b)
+  3      small = min(a, b)
+  4      return big <= small + 1
+🧩 热身小题「两种糖轮流吃」：你有 a 颗草莓糖、b 颗柠檬糖，每天吃一颗，但不能连着两天吃同一种。最多能吃几颗？比如 a=3、b=1：草、柠、草，吃 3 颗；剩下那颗草莓糖只能挨着吃，不行。
+🧩 答案：
+  1  def eat(a: int, b: int) -> int:
+  2      big = max(a, b)
+  3      small = min(a, b)
+  4      if big <= small + 1:
+  5          return a + b
+  6      return small * 2 + 1
+（页面上已有的逐行对比说明，供参考）：交进来的还是两种的颗数 `a`、`b`；交出的不再是能不能全用完，而是最多能吃几颗。 ／ 判断没变，只是不直接交出 True 或 False，而是用 `if` 分成两种情况。 ／ 能全吃完时，交出的不是 True，而是一共几颗 `a + b`。 ／ 吃不完时，交出的不是 False：少的每颗夹在两颗多的中间，最多吃 `small * 2 + 1` 颗。
+
+--- vary[0]：原题 → 🔀 变形题 1「剩下几个做不完」
+原题是：交出最多能工作几周 ；这道改成：交出最后有几个任务做不完
+题目：有几个项目，`milestones` 里第 i 个数是第 i 个项目有几个任务（每个至少 1 个）。每周必须做一个任务，连着两周不能做同一个项目的任务；哪周没有能做的任务，就只好停下来。尽量多做，最后有几个任务做不完？都能做完就交出 0。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def leftoverTasks(self, milestones: list[int]) -> int:      ← 原来是：def numberOfWeeks(self, milestones: list[int]) -> int:
+  3                total = sum(milestones)
+  4                biggest = max(milestones)
+  5                rest = total - biggest
+  6                if biggest <= rest + 1:
+  7 [改了]             return 0      ← 原来是：return total
+  8 [改了]         return biggest - (rest + 1)      ← 原来是：return rest * 2 + 1
+
+--- vary[1]：原题 → 🔀 变形题 2「最多连着两周」
+原题是：连着两周不能做同一个项目的任务 ；这道改成：同一个项目最多可以连着做两周，不能连着做三周
+题目：有几个项目，`milestones` 里第 i 个数是第 i 个项目有几个任务（每个至少 1 个）。每周必须做一个任务；这次同一个项目可以连着做两周，但不能连着做三周。哪周没有能做的任务，就只好停下来。最多能工作几周？
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2            def numberOfWeeks(self, milestones: list[int]) -> int:
+  3                total = sum(milestones)
+  4                biggest = max(milestones)
+  5                rest = total - biggest
+  6 [改了]         if biggest <= (rest + 1) * 2:      ← 原来是：if biggest <= rest + 1:
+  7                    return total
+  8 [改了]         return rest + (rest + 1) * 2      ← 原来是：return rest * 2 + 1
+
+--- vary[2]：原题 → 🏢 大厂面试追问「能休息，最少几周」
+面试官追问：如果允许有的周休息，但一定要把所有任务都做完，最少要几周？
+原题是：每周都必须做任务，排不下去就停，问最多能工作几周 ；这道改成：可以休息（这周什么都不做），但要把所有任务都做完，问最少要几周
+题目：几个项目各有一些任务，`milestones` 是每个项目有几个任务。每周最多做一个任务，也可以休息（这周什么都不做），但连着两周不能做同一个项目的任务（中间休息过就不算连着）。所有任务都要做完，最少要几周？
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def minWeeksToFinish(self, milestones: list[int]) -> int:      ← 原来是：def numberOfWeeks(self, milestones: list[int]) -> int:
+  3                total = sum(milestones)
+  4                biggest = max(milestones)
+  5                rest = total - biggest
+  6                if biggest <= rest + 1:
+  7                    return total
+  8 [改了]         return biggest * 2 - 1      ← 原来是：return rest * 2 + 1
+
+=== ID: ext-task-scheduler-ii
+原题：接着刷 · Task Scheduler II（任务调度器 II）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「公园哪天能去」：你今天是第 `today` 天，打算明天去公园玩。可是公园要到第 `open_day` 天才开门，开门前去了也进不去。交出你最早第几天能进公园。
+🍼 答案：
+  1  def go_day(today: int, open_day: int) -> int:
+  2      tomorrow = today + 1
+  3      return max(tomorrow, open_day)
+🧩 热身小题「最早哪天能开工」：一排任务要按顺序做，每天最多做一个，也可以休息。earliest[i] 是第 i 个任务最早第几天才能做（从第 1 天算）。交出做完最后一个任务是第几天。
+🧩 答案：
+  1  def finish(earliest: list[int]) -> int:
+  2      day = 0
+  3      for e in earliest:
+  4          day = max(day + 1, e)
+  5      return day
+（页面上已有的逐行对比说明，供参考）：宝宝题只排一件事，给了今天 `today` 和开门那天；热身小题给一排任务的 `earliest`，交出做完最后一个是第几天。 ／ 还没开始做，`day` 从第 0 天算起，第一个任务最早就是第 1 天。 ／ 任务不止一个，要一个个排下去。 ／ 明天和最早那天挑晚的，两句合成一句；算好的那天记回 `day`，接着排下一个。 ／ 宝宝题算出一天就交出；这里排完所有任务，才交出最后那天 `day`。
+
+--- vary[0]：原题 → 🔀 变形题 1「休息了几天」
+原题是：交出做完所有任务最少要几天 ；这道改成：交出这些天里，最少有几天在休息
+题目：任务要按 `tasks` 的顺序做，每天做下一个任务或者休息。同一种任务两次之间至少要隔 `space` 天。照最快的做法做完所有任务，交出这段时间里一共休息了几天。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def restDays(self, tasks: List[int], space: int) -> int:      ← 原来是：def taskSchedulerII(self, tasks: List[int], space: int) -> int:
+  4                last_day = {}
+  5                day = 0
+  6                for task in tasks:
+  7                    day += 1
+  8                    if task in last_day:
+  9                        day = max(day, last_day[task] + space + 1)
+ 10                    last_day[task] = day
+ 11 [改了]         return day - len(tasks)      ← 原来是：return day
+
+--- vary[1]：原题 → 🔀 变形题 2「做好几天的任务」
+原题是：每个任务做 1 天就做完 ；这道改成：第 i 个任务要连着做 `time[i]` 天才做完，中间不能停
+题目：任务要按 `tasks` 的顺序做，第 i 个任务要连着做 `time` 里第 i 个数那么多天，中间不能停；每天要么做任务，要么休息。同一种任务：上一次做完的那天之后，至少要隔 `space` 天才能开始下一次。交出做完所有任务最少要几天。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def taskSchedulerLong(self, tasks: List[int], time: List[int], space: int) -> int:      ← 原来是：def taskSchedulerII(self, tasks: List[int], space: int) -> int:
+  4                last_day = {}
+  5                day = 0
+  6 [改了]         for i, task in enumerate(tasks):      ← 原来是：for task in tasks:
+  7                    day += 1
+  8                    if task in last_day:
+  9                        day = max(day, last_day[task] + space + 1)
+ 10 [新加]             day += time[i] - 1
+ 11                    last_day[task] = day
+ 12                return day
+
+--- vary[2]：原题 → 🏢 大厂面试追问「只记最近几天」
+面试官追问：如果任务种类特别多、内存很小，记事本记不下所有种类呢？
+原题是：记事本 `last_day` 记着每一种做过的任务，有多少种就要记多少 ；这道改成：内存很小：记事本只留最近 `space` 天里做过的任务，更早的划掉，答案不变
+题目：和原题一样：`tasks` 要按顺序做，每天做下一个任务或者休息，同一种任务两次之间至少隔 `space` 天，交出最少几天能做完。但这次任务种类特别多、`space` 很小，内存只够记最近几天的事：要求记事本里不要留着太久以前的任务。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2            def taskSchedulerII(self, tasks: List[int], space: int) -> int:
+  4                last_day = {}
+  5 [新加]         recent = deque()
+  6                day = 0
+  7                for task in tasks:
+  8                    day += 1
+ 10 [新加]             while recent and recent[0][0] < day - space:
+ 11 [新加]                 old_day, old_task = recent.popleft()
+ 12 [新加]                 if last_day[old_task] == old_day:
+ 13 [新加]                     del last_day[old_task]
+ 14                    if task in last_day:
+ 15                        day = max(day, last_day[task] + space + 1)
+ 16                    last_day[task] = day
+ 17 [新加]             recent.append((day, task))
+ 18                return day
+
+=== ID: ext-generate-schedule
+原题：接着刷 · Generate Schedule（生成赛程）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「圆桌数座位」：`n` 个小朋友围着圆桌坐，座位编号 0 到 n-1。你坐在 `seat` 号，往后数 `step` 个座位，数过 n-1 号就绕回 0 号接着数。交出数到的座位号。
+🍼 答案：
+  1  def count_on(n: int, seat: int, step: int) -> int:
+  2      total = seat + step
+  3      return total % n
+🧩 热身小题「钟表绕圈排比赛」：n 支队编号 0 到 n-1，围成一圈像钟表。gap 从 1 到 n-1，每个 gap 里让 home 从 0 到 n-1 当主队，迎战往后数 gap 号的队（超过 n-1 就绕回 0）。按这个顺序交出所有 [主队, 客队]。
+🧩 答案：
+  1  def games(n: int) -> list[list[int]]:
+  2      schedule = []
+  3      for gap in range(1, n):
+  4          for home in range(n):
+  5              away = (home + gap) % n
+  6              schedule.append([home, away])
+  7      return schedule
+（页面上已有的逐行对比说明，供参考）：宝宝题给了座位 `seat` 和步数 `step`，交出一个座位号；热身小题只给 `n`，要排出所有比赛，交出一整张赛程。 ／ 要交出好多场比赛，先准备一个空列表 `schedule` 来装。 ／ 宝宝题的步数 `step` 是给好的；这里 `gap` 要从 1 到 n-1 每种都试一遍。 ／ 宝宝题从一个座位 `seat` 出发；这里每支队都要当一次主队 `home`。 ／ 宝宝题分两步：先加，交出时再 `% n` 绕回；这里一句做完，算出客队 `away`。 ／ 算出的客队不马上交出，和主队配成一对，记进 `schedule`。 ／ 宝宝题交出一个座位号；这里等两层循环都走完，交出整张赛程。
+
+--- vary[0]：原题 → 🔀 变形题 1「只和邻居比赛」
+原题是：每两支队都要比两场（主场、客场各一次） ；这道改成：围成一圈，只有左右挨着的两支队才比（还是主场、客场各一次）
+题目：n 支队（编号 0 到 n-1）围成一圈，每支队只和左右两边的邻居比赛：挨着的两队比两场，主场、客场各一次（n-1 号和 0 号也挨着）。每天只比一场，谁都不能连着两天比赛，排不成就交出空列表。排法照原题：先排 gap = 1 这一组，再排 gap = n-1 这一组，组里的顺序、整组转一转都和原题一样。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def neighborSchedule(self, n: int) -> List[List[int]]:      ← 原来是：def generateSchedule(self, n: int) -> List[List[int]]:
+  3                if n < 5:
+  4                    return []
+  5                schedule = []
+  6 [改了]         for gap in [1, n - 1]:      ← 原来是：for gap in range(1, n):
+  8                    if gap == 1 or gap == n - 1:
+  9                        order = list(range(0, n, 2)) + list(range(1, n, 2))
+ 10                    else:
+ 11                        order = list(range(n))
+ 13                    shift = 0
+ 14                    if len(schedule) > 0:
+ 15                        yesterday = schedule[-1]
+ 16                        while shift in yesterday or (shift + gap) % n in yesterday:
+ 17                            shift += 1
+ 18                    for i in order:
+ 19                        home = (i + shift) % n
+ 20                        away = (home + gap) % n
+ 21                        schedule.append([home, away])
+ 22                return schedule
+
+--- vary[1]：原题 → 🔀 变形题 2「每两队只比一场」
+原题是：每两支队比两场：主场、客场各一次 ；这道改成：每两支队只比一场（n 是单数），谁当主队有规定
+题目：n 支队（编号 0 到 n-1，n 是单数），每两队只比一场。谁当主队：从主队往后数（数过 n-1 号就绕回 0 号），1 到 (n-1)/2 步能数到客队。每天只比一场，谁都不能连着两天比赛，排不成就交出空列表。排法照原题：gap 从小到大一组一组排，组里的顺序、整组转一转都和原题一样。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def singleSchedule(self, n: int) -> List[List[int]]:      ← 原来是：def generateSchedule(self, n: int) -> List[List[int]]:
+  3                if n < 5:
+  4                    return []
+  5                schedule = []
+  6 [改了]         for gap in range(1, (n + 1) // 2):      ← 原来是：for gap in range(1, n):
+  8                    if gap == 1 or gap == n - 1:
+  9                        order = list(range(0, n, 2)) + list(range(1, n, 2))
+ 10                    else:
+ 11                        order = list(range(n))
+ 13                    shift = 0
+ 14                    if len(schedule) > 0:
+ 15                        yesterday = schedule[-1]
+ 16                        while shift in yesterday or (shift + gap) % n in yesterday:
+ 17                            shift += 1
+ 18                    for i in order:
+ 19                        home = (i + shift) % n
+ 20                        away = (home + gap) % n
+ 21                        schedule.append([home, away])
+ 22                return schedule
+
+--- vary[2]：原题 → 🏢 大厂面试追问「第 day 天谁打谁」
+面试官追问：如果有 10 万支队、100 亿场比赛，只想知道某一天是谁打谁呢？
+原题是：把一共 n×(n-1) 场比赛全部排出来，交出整张赛程 ；这道改成：不排整张赛程，只交出第 `day` 天（从 0 开始数）那一场的 [主队, 客队]
+题目：和原题一样：n 支队（编号 0 到 n-1）两两各打两场，赛程照原题的排法（按差几号分组、组里的顺序、整组转一转都一样），不到 5 支队就没有赛程。但这次 n 可能很大，赛程存不下，只问：第 `day` 天（从 0 开始数）是哪两队比赛？交出 [主队, 客队]；不到 5 支队交出 []。保证 `day` 在赛程的天数以内。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def gameOnDay(self, n: int, day: int) -> List[int]:      ← 原来是：def generateSchedule(self, n: int) -> List[List[int]]:
+  3                if n < 5:
+  4                    return []
+  5 [改了]         yesterday = []      ← 原来是：schedule = []
+  6                for gap in range(1, n):
+  8                    if gap == 1 or gap == n - 1:
+  9                        order = list(range(0, n, 2)) + list(range(1, n, 2))
+ 10                    else:
+ 11 [改了]                 order = range(n)      ← 原来是：order = list(range(n))
+ 13                    shift = 0
+ 14 [改了]             if len(yesterday) > 0:      ← 原来是：if len(schedule) > 0:
+ 15                        while shift in yesterday or (shift + gap) % n in yesterday:
+ 16                            shift += 1
+ 18 [新加]             if day < n:
+ 19 [改了]                 home = (order[day] + shift) % n      ← 原来是：home = (i + shift) % n
+ 20                        away = (home + gap) % n
+ 21 [改了]                 return [home, away]      ← 原来是：schedule.append([home, away])
+ 22 [新加]             day -= n
+ 23 [新加]             home = (order[-1] + shift) % n
+ 24 [新加]             yesterday = [home, (home + gap) % n]
+  「我的解法」里拿掉的行：yesterday = schedule[-1] ｜ for i in order: ｜ return schedule
+
+=== ID: ext-sliding-window-median
+原题：接着刷 · Sliding Window Median（滑动窗口中位数）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「排好队找位置」：小朋友按身高从矮到高排好队，`line` 是他们的身高。身高 `h` 该站在第几格（从 0 数）？队里有这个身高，就交出他站的第一格；没有，就交出他该插进去的那一格。
+🍼 答案：
+  1  import bisect
+  2  def spot(line: list[int], h: int) -> int:
+  3      return bisect.bisect_left(line, h)
+🧩 热身小题「排好的队换个人」：window 是一排从小到大排好的数。拿走其中一个数 old，再放进新数 new，队伍还要从小到大。交出换完后的 window。试试 bisect.bisect_left 找到 old 站在第几格、用 pop 拿走，再用 bisect.insort 插入 new。
+🧩 答案：
+  1  import bisect
+  2  def swap(window: list[int], old: int, new: int) -> list[int]:
+  3      position = bisect.bisect_left(window, old)
+  4      window.pop(position)
+  5      bisect.insort(window, new)
+  6      return window
+（页面上已有的逐行对比说明，供参考）：宝宝题只问 `h` 该站第几格；热身小题要拿走 `old`、放进 `new`，交出换好人的队。 ／ 还是用 `bisect_left` 找位置，找的换成要走的 `old`；先记在 `position`，不马上交出。 ／ 按找到的位置，让 `old` 出列。 ／ 再用 `bisect.insort` 把 `new` 插进去，队伍还是从小到大。 ／ 宝宝题交出一个位置；这里交出换好人的整排 `window`。
+
+--- vary[0]：原题 → 🔀 变形题 1「框里最大减最小」
+原题是：交出每个框里 `k` 个数的中位数（排好队站正中间的数） ；这道改成：交出每个框里最大的数减最小的数
+题目：一个能框住 `k` 个数的框，在一排数 `nums` 上从左往右一格一格挪（`k` 至少是 1，不超过 `nums` 的个数）。框每停一个位置，算出框里最大的数减最小的数，按顺序交出这些差。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import bisect
+  4        class Solution:
+  5 [改了]     def rangeSlidingWindow(self, nums: list[int], k: int) -> list[int]:      ← 原来是：def medianSlidingWindow(self, nums: list[int], k: int) -> list[float]:
+  7                window = sorted(nums[:k])
+  8                answer = []
+  9                for i in range(k, len(nums) + 1):
+ 10 [改了]             spread = window[-1] - window[0]      ← 原来是：median = float(window[k // 2])
+ 11 [改了]             answer.append(spread)      ← 原来是：answer.append(median)
+ 12                    if i == len(nums):
+ 13                        break
+ 15                    old = nums[i - k]
+ 16                    position = bisect.bisect_left(window, old)
+ 17                    window.pop(position)
+ 18                    bisect.insort(window, nums[i])
+ 19                return answer
+  「我的解法」里拿掉的行：if k % 2 == 1: ｜ else: ｜ median = (window[k // 2 - 1] + window[k // 2]) / 2
+
+--- vary[1]：原题 → 🔀 变形题 2「框里的数变一样」
+原题是：交出每个框里 `k` 个数的中位数 ；这道改成：交出每个框里最少要几步，才能把 `k` 个数都变成一样（每步把一个数加 1 或减 1）
+题目：一个能框住 `k` 个数的框，在一排数 `nums` 上从左往右一格一格挪。框每停一个位置，就想把框里的 `k` 个数变成一样大：每一步可以把其中一个数加 1 或者减 1。最少要几步？按顺序交出每个框的最少步数（框里的数不会真的被改掉）。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import bisect
+  4        class Solution:
+  5 [改了]     def minMovesSlidingWindow(self, nums: list[int], k: int) -> list[int]:      ← 原来是：def medianSlidingWindow(self, nums: list[int], k: int) -> list[float]:
+  7                window = sorted(nums[:k])
+  8                answer = []
+  9                for i in range(k, len(nums) + 1):
+ 10 [改了]             middle = window[k // 2]      ← 原来是：median = float(window[k // 2])
+ 11 [新加]             moves = 0
+ 12 [新加]             for x in window:
+ 13 [新加]                 moves += abs(x - middle)
+ 14 [改了]             answer.append(moves)      ← 原来是：answer.append(median)
+ 15                    if i == len(nums):
+ 16                        break
+ 18                    old = nums[i - k]
+ 19                    position = bisect.bisect_left(window, old)
+ 20                    window.pop(position)
+ 21                    bisect.insort(window, nums[i])
+ 22                return answer
+  「我的解法」里拿掉的行：if k % 2 == 1: ｜ else: ｜ median = (window[k // 2 - 1] + window[k // 2]) / 2
+
+--- vary[2]：原题 → 🏢 大厂面试追问「不满 k 个也要报」
+面试官追问：如果数是一个一个流进来的，还不满 k 个时也要马上报出中位数呢？
+原题是：框里装满 `k` 个数以后才开始报中位数，一共报 n-k+1 次 ；这道改成：数一个一个流进来，每来一个都要报：还不满 `k` 个时，就用已经来的数算中位数
+题目：数一个一个流进来，`nums` 是它们来的顺序（至少有一个数），`k` 是框最多能装几个数。每来一个数，都要报出最近 `k` 个数的中位数（排好队站正中间的数，双数个时取中间两个的平均数）；还不满 `k` 个时，就用已经来的所有数。按顺序交出这些带小数点的数。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import bisect
+  4        class Solution:
+  5 [改了]     def medianStream(self, nums: list[int], k: int) -> list[float]:      ← 原来是：def medianSlidingWindow(self, nums: list[int], k: int) -> list[float]:
+  7 [改了]         window = sorted(nums[:1])      ← 原来是：window = sorted(nums[:k])
+  8                answer = []
+  9 [改了]         for i in range(1, len(nums) + 1):      ← 原来是：for i in range(k, len(nums) + 1):
+ 10 [改了]             size = len(window)      ← 原来是：median = float(window[k // 2])
+ 11 [新加]             if size % 2 == 1:
+ 12 [新加]                 median = float(window[size // 2])
+ 13                    else:
+ 14 [改了]                 median = (window[size // 2 - 1] + window[size // 2]) / 2      ← 原来是：median = (window[k // 2 - 1] + window[k // 2]) / 2
+ 15                    answer.append(median)
+ 16                    if i == len(nums):
+ 17                        break
+ 19 [新加]             if i >= k:
+ 20                        old = nums[i - k]
+ 21                        position = bisect.bisect_left(window, old)
+ 22                        window.pop(position)
+ 23                    bisect.insort(window, nums[i])
+ 24                return answer
+  「我的解法」里拿掉的行：if k % 2 == 1:
+
+=== ID: ext-minimum-operations-to-make-median-of-array-equal-to-k
+原题：接着刷 · Minimum Operations to Make Median of Array Equal to K（使数组中位数等于 K 的最少操作数）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「找队伍正中间」：小朋友按身高从矮到高排好队，`line` 是他们的身高。交出站在正中间那个人的身高。人数是双数时，中间有两个人，取靠右的那个。
+🍼 答案：
+  1  def middle(line: list[int]) -> int:
+  2      m = len(line) // 2
+  3      return line[m]
+🧩 热身小题「从中间往左降到 k」：nums 已经从小到大排好，中间位置是 m = len(nums) // 2。要让第 m 格和它左边的数都不比 k 大：手指从 m 往左走，比 k 大的就降到 k（差几就算几步），碰到不比 k 大的就停。交出一共几步。
+🧩 答案：
+  1  def left_steps(nums: list[int], k: int) -> int:
+  2      i = len(nums) // 2
+  3      steps = 0
+  4      while i >= 0 and nums[i] > k:
+  5          steps += nums[i] - k
+  6          i -= 1
+  7      return steps
+（页面上已有的逐行对比说明，供参考）：宝宝题交出正中间那个数；热身小题多给了 `k`，要把中间和它左边比 `k` 大的数降到 `k`，交出一共几步。 ／ 还是找正中间那一格，名字从 `m` 换成手指 `i`，因为等会儿它要往左走。 ／ 要把好几个数降下来的步数加起来，先准备 `steps` 从 0 数起。 ／ 宝宝题看完中间就交出；这里手指从中间往左走，碰到不比 `k` 大的就停。 ／ 这个数比 `k` 大多少，就要降几步，加进 `steps`。 ／ 手指往左挪一格，接着看下一个数。 ／ 宝宝题交出中间那个数；这里交出一共要走几步。
+
+--- vary[0]：原题 → 🔀 变形题 1「最少改几个数」
+原题是：每次只能把一个数加 1 或减 1，数一共要几次 ；这道改成：每次能把一个数直接改成任何整数，数最少要改几个数
+题目：给你一排数 `nums` 和一个数 `k`。每次操作可以挑一个数，把它直接改成任何一个整数。最少要操作几次，才能让 `nums` 的中位数正好是 `k`？中位数是从小到大排好后站在正中间的数；个数是双数时，取中间两个里靠右的那个。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def minChangesToMakeMedianK(self, nums: List[int], k: int) -> int:      ← 原来是：def minOperationsToMakeMedianK(self, nums: List[int], k: int) -> int:
+  3                nums.sort()
+  4                middle = len(nums) // 2
+  5                operations = 0
+  7                i = middle
+  8                while i >= 0 and nums[i] > k:
+  9 [改了]             operations += 1      ← 原来是：operations += nums[i] - k
+ 10                    i -= 1
+ 12                i = middle
+ 13                while i < len(nums) and nums[i] < k:
+ 14 [改了]             operations += 1      ← 原来是：operations += k - nums[i]
+ 15                    i += 1
+ 16                return operations
+
+--- vary[1]：原题 → 🔀 变形题 2「中位数落在范围里」
+原题是：中位数要正好等于 `k` ；这道改成：中位数只要在 `lo` 到 `hi` 之间就行（等于 `lo` 或 `hi` 也算）
+题目：给你一排数 `nums` 和两个数 `lo`、`hi`（`lo` 不大于 `hi`）。每次操作能把一个数加 1 或减 1。最少要几次，才能让 `nums` 的中位数在 `lo` 到 `hi` 之间（等于 `lo` 或 `hi` 也行）？中位数是排好后站在正中间的数；个数是双数时，取中间两个里靠右的那个。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def minOperationsToMakeMedianInRange(self, nums: List[int], lo: int, hi: int) -> int:      ← 原来是：def minOperationsToMakeMedianK(self, nums: List[int], k: int) -> int:
+  3                nums.sort()
+  4                middle = len(nums) // 2
+  5                operations = 0
+  7                i = middle
+  8 [改了]         while i >= 0 and nums[i] > hi:      ← 原来是：while i >= 0 and nums[i] > k:
+  9 [改了]             operations += nums[i] - hi      ← 原来是：operations += nums[i] - k
+ 10                    i -= 1
+ 12                i = middle
+ 13 [改了]         while i < len(nums) and nums[i] < lo:      ← 原来是：while i < len(nums) and nums[i] < k:
+ 14 [改了]             operations += lo - nums[i]      ← 原来是：operations += k - nums[i]
+ 15                    i += 1
+ 16                return operations
+
+--- vary[2]：原题 → 🏢 大厂面试追问「很多个 k 一起问」
+面试官追问：如果同一个数组要回答很多个不同的 k，怎么做最省事？
+原题是：只问一个 `k`，排好序算一次就完 ；这道改成：要回答很多个 `k`（放在 `queries` 里），每个都交出最少要改几次
+题目：给你一排数 `nums` 和很多个询问 `queries`，每个询问是一个数 k：每次能把任意一个数加 1 或减 1，最少要几次，才能让中位数正好变成 k？（中位数是排好后第「长度 // 2」个，从 0 开始数。）每个询问单独算，数不会真的被改掉，按顺序交出答案。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def minOperationsQueries(self, nums: List[int], queries: List[int]) -> List[int]:      ← 原来是：def minOperationsToMakeMedianK(self, nums: List[int], k: int) -> int:
+  3                nums.sort()
+  4                middle = len(nums) // 2
+  5 [新加]         answers = []
+  6 [新加]         for k in queries:
+  7                    operations = 0
+  9                    i = middle
+ 10                    while i >= 0 and nums[i] > k:
+ 11                        operations += nums[i] - k
+ 12                        i -= 1
+ 14                    i = middle
+ 15                    while i < len(nums) and nums[i] < k:
+ 16                        operations += k - nums[i]
+ 17                        i += 1
+ 18 [改了]             answers.append(operations)      ← 原来是：return operations
+ 19 [新加]         return answers
+
+=== ID: ext-minimum-operations-to-make-elements-within-k-subarrays-equal
+原题：接着刷 · Minimum Operations to Make Elements Within K Subarrays Equal（使 K 个子数组内元素相等的最少操作数）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「大家碰头走几步」：几个好朋友住在一条街上，`houses` 是他们家的门牌号，大家约好在 `spot` 号门口碰头。相邻两家走 1 步，交出大家一共要走几步。
+🍼 答案：
+  1  def walk_total(houses: list[int], spot: int) -> int:
+  2      total = 0
+  3      for h in houses:
+  4          total += abs(h - spot)
+  5      return total
+🧩 热身小题「全改成一样最省几步」：nums 是一小堆数，每一步能把一个数加 1 或减 1。最少几步能让它们全都一样？小窍门：排好队以后，全改成站在正中间的那个数最省。
+🧩 答案：
+  1  def make_same(nums: list[int]) -> int:
+  2      ordered = sorted(nums)
+  3      middle = ordered[len(ordered) // 2]
+  4      steps = 0
+  5      for v in ordered:
+  6          steps += abs(v - middle)
+  7      return steps
+（页面上已有的逐行对比说明，供参考）：宝宝题给好了碰头的地方 `spot`；热身小题只给 `nums`，碰头的数要自己挑，交出最少要走几步。 ／ 要找正中间的数，得先用 `sorted` 从小到大排好队。 ／ 宝宝题的 `spot` 是给好的；这里挑排在正中间的数当碰头的地方，大家走得最少。 ／ 还是从 0 开始加；加的是要改几步，所以叫 `steps`。 ／ 一个个看的东西，从门牌号 `houses` 换成排好队的 `ordered`。 ／ 还是算差几步再加起来；碰头的地方从 `spot` 换成自己挑的 `middle`。 ／ 交出的还是加好的总步数，只是名字换成了 `steps`。
+
+--- vary[0]：原题 → 🔀 变形题 1「段和段要隔开」
+原题是：`k` 段只要不重叠就行，两段可以紧挨着 ；这道改成：相邻两段中间至少要隔开一个数，不能紧挨着
+题目：给你一排数 `nums` 和两个数 `x`、`k`。每次能把一个数加 1 或减 1。要在 `nums` 里挑出 `k` 段，每段是连着的 `x` 个数，段里的数要改成全都一样；段和段不能重叠，相邻两段中间还要至少隔开一个数。最少要改几次？保证 `nums` 放得下这么多段。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import heapq
+  4        class Solution:
+  5 [改了]     def minOperationsApart(self, nums: List[int], x: int, k: int) -> int:      ← 原来是：def minOperations(self, nums: List[int], x: int, k: int) -> int:
+  6                n = len(nums)
+  7                costs = self.window_costs(nums, x)
+  9                best = [0] * (n + 1)
+ 10                for group in range(1, k + 1):
+ 11                    new_best = [float('inf')] * (n + 1)
+ 12                    for i in range(group * x, n + 1):
+ 13                        skip = new_best[i - 1]
+ 14 [改了]                 take = best[max(i - x - 1, 0)] + costs[i - x]      ← 原来是：take = best[i - x] + costs[i - x]
+ 15                        new_best[i] = min(skip, take)
+ 16                    best = new_best
+ 17                return best[n]
+ 19            def window_costs(self, nums, x):
+ 20                n = len(nums)
+ 21                small = []
+ 22                large = []
+ 23                in_small = [False] * n
+ 24                small_count = 0
+ 25                small_sum = 0
+ 26                large_sum = 0
+ 27                costs = []
+ 28                for i in range(n):
+ 29                    start = i - x + 1
+ 31                    if start > 0:
+ 32                        old = start - 1
+ 33                        if in_small[old]:
+ 34                            small_count -= 1
+ 35                            small_sum -= nums[old]
+ 36                        else:
+ 37                            large_sum -= nums[old]
+ 39                    while len(small) > 0 and small[0][1] < start:
+ 40                        heapq.heappop(small)
+ 41                    while len(large) > 0 and large[0][1] < start:
+ 42                        heapq.heappop(large)
+ 44                    value = nums[i]
+ 45                    if len(small) > 0 and value <= -small[0][0]:
+ 46                        heapq.heappush(small, (-value, i))
+ 47                        in_small[i] = True
+ 48                        small_count += 1
+ 49                        small_sum += value
+ 50                    else:
+ 51                        heapq.heappush(large, (value, i))
+ 52                        large_sum += value
+ 54                    want = (min(i + 1, x) + 1) // 2
+ 55                    if small_count > want:
+ 56                        j = heapq.heappop(small)[1]
+ 57                        heapq.heappush(large, (nums[j], j))
+ 58                        in_small[j] = False
+ 59                        small_count -= 1
+ 60                        small_sum -= nums[j]
+ 61                        large_sum += nums[j]
+ 62                    elif small_count < want:
+ 63                        j = heapq.heappop(large)[1]
+ 64                        heapq.heappush(small, (-nums[j], j))
+ 65                        in_small[j] = True
+ 66                        small_count += 1
+ 67                        small_sum += nums[j]
+ 68                        large_sum -= nums[j]
+ 70                    if start >= 0:
+ 71                        while small[0][1] < start:
+ 72                            heapq.heappop(small)
+ 73                        middle = -small[0][0]
+ 74                        large_count = x - small_count
+ 75                        cost = middle * small_count - small_sum + large_sum - middle * large_count
+ 76                        costs.append(cost)
+ 77                return costs
+
+--- vary[1]：原题 → 🔀 变形题 2「改成一级级台阶」
+原题是：每段里的数要改成全都一样 ；这道改成：每段里的数要改成一级级台阶：从左到右，每个都比前一个正好大 1（像 4, 5, 6）
+题目：给你一排数 `nums` 和两个数 `x`、`k`。每次能把一个数加 1 或减 1。要在 `nums` 里挑出 `k` 段不重叠的、连着的 `x` 个数，每段都要改成一级级的台阶：从左到右，每个数都比前一个正好大 1（比如 4, 5, 6）。最少要改几次？保证 `nums` 放得下这么多段。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import heapq
+  4        class Solution:
+  5 [改了]     def minStairOperations(self, nums: List[int], x: int, k: int) -> int:      ← 原来是：def minOperations(self, nums: List[int], x: int, k: int) -> int:
+  6                n = len(nums)
+  7 [新加]         shifted = []
+  8 [新加]         for i in range(n):
+  9 [新加]             shifted.append(nums[i] - i)
+ 10 [改了]         costs = self.window_costs(shifted, x)      ← 原来是：costs = self.window_costs(nums, x)
+ 12                best = [0] * (n + 1)
+ 13                for group in range(1, k + 1):
+ 14                    new_best = [float('inf')] * (n + 1)
+ 15                    for i in range(group * x, n + 1):
+ 16                        skip = new_best[i - 1]
+ 17                        take = best[i - x] + costs[i - x]
+ 18                        new_best[i] = min(skip, take)
+ 19                    best = new_best
+ 20                return best[n]
+ 22            def window_costs(self, nums, x):
+ 23                n = len(nums)
+ 24                small = []
+ 25                large = []
+ 26                in_small = [False] * n
+ 27                small_count = 0
+ 28                small_sum = 0
+ 29                large_sum = 0
+ 30                costs = []
+ 31                for i in range(n):
+ 32                    start = i - x + 1
+ 34                    if start > 0:
+ 35                        old = start - 1
+ 36                        if in_small[old]:
+ 37                            small_count -= 1
+ 38                            small_sum -= nums[old]
+ 39                        else:
+ 40                            large_sum -= nums[old]
+ 42                    while len(small) > 0 and small[0][1] < start:
+ 43                        heapq.heappop(small)
+ 44                    while len(large) > 0 and large[0][1] < start:
+ 45                        heapq.heappop(large)
+ 47                    value = nums[i]
+ 48                    if len(small) > 0 and value <= -small[0][0]:
+ 49                        heapq.heappush(small, (-value, i))
+ 50                        in_small[i] = True
+ 51                        small_count += 1
+ 52                        small_sum += value
+ 53                    else:
+ 54                        heapq.heappush(large, (value, i))
+ 55                        large_sum += value
+ 57                    want = (min(i + 1, x) + 1) // 2
+ 58                    if small_count > want:
+ 59                        j = heapq.heappop(small)[1]
+ 60                        heapq.heappush(large, (nums[j], j))
+ 61                        in_small[j] = False
+ 62                        small_count -= 1
+ 63                        small_sum -= nums[j]
+ 64                        large_sum += nums[j]
+ 65                    elif small_count < want:
+ 66                        j = heapq.heappop(large)[1]
+ 67                        heapq.heappush(small, (-nums[j], j))
+ 68                        in_small[j] = True
+ 69                        small_count += 1
+ 70                        small_sum += nums[j]
+ 71                        large_sum -= nums[j]
+ 73                    if start >= 0:
+ 74                        while small[0][1] < start:
+ 75                            heapq.heappop(small)
+ 76                        middle = -small[0][0]
+ 77                        large_count = x - small_count
+ 78                        cost = middle * small_count - small_sum + large_sum - middle * large_count
+ 79                        costs.append(cost)
+ 80                return costs
+
+--- vary[2]：原题 → 🏢 大厂面试追问「步数有限凑几段」
+面试官追问：如果反过来，最多只能改 budget 步，最多能凑出几段？
+原题是：段数 `k` 给定，问凑出 `k` 段最少要改几步 ；这道改成：反过来：最多只能改 `budget` 步，问最多能凑出几段
+题目：每次能把一个数加 1 或减 1。一段是 `nums` 里连着的 `x` 个数，段里的数全都一样才算凑成；段和段不能重叠。现在最多只能改 `budget` 步，最多能凑出几段？一段都凑不出就交出 0。保证 `x` 不超过 `nums` 的个数，`budget` 不小于 0。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import heapq
+  4        class Solution:
+  5 [改了]     def maxGroups(self, nums: List[int], x: int, budget: int) -> int:      ← 原来是：def minOperations(self, nums: List[int], x: int, k: int) -> int:
+  6                n = len(nums)
+  7                costs = self.window_costs(nums, x)
+  9                best = [0] * (n + 1)
+ 10 [新加]         answer = 0
+ 11 [改了]         for group in range(1, n // x + 1):      ← 原来是：for group in range(1, k + 1):
+ 12                    new_best = [float('inf')] * (n + 1)
+ 13                    for i in range(group * x, n + 1):
+ 14                        skip = new_best[i - 1]
+ 15                        take = best[i - x] + costs[i - x]
+ 16                        new_best[i] = min(skip, take)
+ 17                    best = new_best
+ 19 [改了]             if best[n] > budget:      ← 原来是：return best[n]
+ 20 [新加]                 break
+ 21 [新加]             answer = group
+ 22 [新加]         return answer
+ 24            def window_costs(self, nums, x):
+ 25                n = len(nums)
+ 26                small = []
+ 27                large = []
+ 28                in_small = [False] * n
+ 29                small_count = 0
+ 30                small_sum = 0
+ 31                large_sum = 0
+ 32                costs = []
+ 33                for i in range(n):
+ 34                    start = i - x + 1
+ 36                    if start > 0:
+ 37                        old = start - 1
+ 38                        if in_small[old]:
+ 39                            small_count -= 1
+ 40                            small_sum -= nums[old]
+ 41                        else:
+ 42                            large_sum -= nums[old]
+ 44                    while len(small) > 0 and small[0][1] < start:
+ 45                        heapq.heappop(small)
+ 46                    while len(large) > 0 and large[0][1] < start:
+ 47                        heapq.heappop(large)
+ 49                    value = nums[i]
+ 50                    if len(small) > 0 and value <= -small[0][0]:
+ 51                        heapq.heappush(small, (-value, i))
+ 52                        in_small[i] = True
+ 53                        small_count += 1
+ 54                        small_sum += value
+ 55                    else:
+ 56                        heapq.heappush(large, (value, i))
+ 57                        large_sum += value
+ 59                    want = (min(i + 1, x) + 1) // 2
+ 60                    if small_count > want:
+ 61                        j = heapq.heappop(small)[1]
+ 62                        heapq.heappush(large, (nums[j], j))
+ 63                        in_small[j] = False
+ 64                        small_count -= 1
+ 65                        small_sum -= nums[j]
+ 66                        large_sum += nums[j]
+ 67                    elif small_count < want:
+ 68                        j = heapq.heappop(large)[1]
+ 69                        heapq.heappush(small, (-nums[j], j))
+ 70                        in_small[j] = True
+ 71                        small_count += 1
+ 72                        small_sum += nums[j]
+ 73                        large_sum -= nums[j]
+ 75                    if start >= 0:
+ 76                        while small[0][1] < start:
+ 77                            heapq.heappop(small)
+ 78                        middle = -small[0][0]
+ 79                        large_count = x - small_count
+ 80                        cost = middle * small_count - small_sum + large_sum - middle * large_count
+ 81                        costs.append(cost)
+ 82                return costs
+
+=== ID: ext-letter-case-permutation
+原题：接着刷 · Letter Case Permutation（字母大小写全排列）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「密码再按一位」：密码锁的密码只用 0 和 1。`codes` 是一排按了一半的密码，每个再按一位：可以按 0，也可以按 1，一个变两个。交出所有新密码，每个旧密码先接 0、再接 1。
+🍼 答案：
+  1  def grow(codes: list[str]) -> list[str]:
+  2      longer = []
+  3      for code in codes:
+  4          longer.append(code + '0')
+  5          longer.append(code + '1')
+  6      return longer
+🧩 热身小题「一层层接 0 和 1」：交出所有长度是 n、只由 '0' 和 '1' 组成的字符串，按顺序排。从只装着一个空字符串的列表出发，每一轮让手上每个半成品分别接上 '0' 和 '1'，一个变两个，做 n 轮。
+🧩 答案：
+  1  def all_bits(n: int) -> list[str]:
+  2      results = ['']
+  3      for _ in range(n):
+  4          next_results = []
+  5          for word in results:
+  6              next_results.append(word + '0')
+  7              next_results.append(word + '1')
+  8          results = next_results
+  9      return results
+（页面上已有的逐行对比说明，供参考）：宝宝题给了按到一半的密码 `codes`，只接一位；热身小题只给长度 `n`，要从空的开始接满 n 位，交出所有的串。 ／ 宝宝题的半成品 `codes` 是给好的；这里没有，要自己从一个空字符串出发，一位一位接。 ／ 宝宝题只接一位；这里要接 n 位，所以把一轮做 n 次。 ／ 挪进了外面那圈里：每一轮都要一个新的空列表，装这一轮接好的。 ／ 一个个拿的半成品，从给好的 `codes` 换成上一轮做好的 `results`。 ／ 还是接上 '0'，只是放进这一轮的新列表 `next_results`。 ／ 接上 '1' 也一样，放进 `next_results`。 ／ 这一轮接好的一排，换成下一轮要接的半成品。 ／ 宝宝题接一位就交出；这里 n 轮都做完，才交出最后那一排。
+
+--- vary[0]：原题 → 🔀 变形题 1「只有元音能变」
+原题是：每个字母都可以变成大写或小写 ；这道改成：只有 a、e、i、o、u 这五个元音字母能变大小写，别的字母照原样不变
+题目：给你一个字符串 `s`，里面有字母和数字。只有 a、e、i、o、u 这五个元音字母（不管原来是大写还是小写）可以变成大写或小写，别的字母和数字都照原样不变。把能变出来的字符串全部交出来，顺序随便。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def vowelCasePermutation(self, s: str) -> list[str]:      ← 原来是：def letterCasePermutation(self, s: str) -> list[str]:
+  3                results = ['']
+  4                for ch in s:
+  5                    next_results = []
+  6                    for word in results:
+  7 [新加]                 if ch in 'aeiouAEIOU':
+  8                            next_results.append(word + ch.lower())
+  9                            next_results.append(word + ch.upper())
+ 10                        else:
+ 11                            next_results.append(word + ch)
+ 12                    results = next_results
+ 13                return results
+  「我的解法」里拿掉的行：if ch.isalpha():
+
+--- vary[1]：原题 → 🔀 变形题 2「大写不能挨着」
+原题是：每个字母随便变大写或小写，怎么组合都行 ；这道改成：变出来的字符串里，两个大写字母不能紧挨在一起
+题目：给你一个字符串 `s`，里面有字母和数字。每个字母都可以变成大写或小写，数字不变。但变出来的字符串里，不能有两个大写字母紧挨在一起（中间隔着数字就不算挨着）。把所有符合要求的字符串都交出来，顺序随便。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def letterCaseNoAdjacentUpper(self, s: str) -> list[str]:      ← 原来是：def letterCasePermutation(self, s: str) -> list[str]:
+  3                results = ['']
+  4                for ch in s:
+  5                    next_results = []
+  6                    for word in results:
+  7                        if ch.isalpha():
+  8                            next_results.append(word + ch.lower())
+  9 [新加]                     if word == '' or not word[-1].isupper():
+ 10                                next_results.append(word + ch.upper())
+ 11                        else:
+ 12                            next_results.append(word + ch)
+ 13                    results = next_results
+ 14                return results
+
+--- vary[2]：原题 → 🏢 大厂面试追问「按字典序交出」
+面试官追问：如果要求结果按字典序从小到大交出来，而且不能最后再排一次序，你怎么改？
+原题是：每个字母变大写或小写，把能变出来的字符串都交出来，顺序随便 ；这道改成：能变出来的字符串要按字典序（从小到大）排好交出，而且不能最后再排一次序
+题目：给你一个字符串 `s`，里面有字母和数字。每个字母都可以变成大写或小写，数字不变。把能变出来的所有字符串按字典序从小到大交出来（像字典里排单词那样一个字一个字比；电脑里大写字母排在小写字母前面，A 比 a 小）。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def letterCasePermutationSorted(self, s: str) -> list[str]:      ← 原来是：def letterCasePermutation(self, s: str) -> list[str]:
+  3                results = ['']
+  4                for ch in s:
+  5                    next_results = []
+  6                    for word in results:
+  7                        if ch.isalpha():
+  8 [新加]                     next_results.append(word + ch.upper())
+  9                            next_results.append(word + ch.lower())
+ 10                        else:
+ 11                            next_results.append(word + ch)
+ 12                    results = next_results
+ 13                return results
+  「我的解法」里拿掉的行：next_results.append(word + ch.upper())
+
+=== ID: ext-find-array-given-subset-sums
+原题：接着刷 · Find Array Given Subset Sums（从子集的和还原数组）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「数篮子里的水果」：水果篮 `basket` 里装着一些水果（写成名字），同一种水果可能有好几个。交出水果 `fruit` 有几个，篮子里没有就交出 0。
+🍼 答案：
+  1  from collections import Counter
+  2  def how_many(basket: list[str], fruit: str) -> int:
+  3      count = Counter(basket)
+  4      return count[fruit]
+🧩 热身小题「两两配对拆两半」：nums 从小到大排好，个数是双数，而且一定能两两配成 (x, x + gap)。从小到大拿出还没配过对的 x，把它和一个 x + gap 配成一对，两个都划掉。按顺序交出每对里小的那个 x。
+🧩 答案：
+  1  from collections import Counter
+  2  def pair_up(nums: list[int], gap: int) -> list[int]:
+  3      count = Counter(nums)
+  4      small = []
+  5      for x in nums:
+  6          if count[x] == 0:
+  7              continue
+  8          count[x] -= 1
+  9          count[x + gap] -= 1
+ 10          small.append(x)
+ 11      return small
+（页面上已有的逐行对比说明，供参考）：宝宝题问一种水果 `fruit` 有几个，交出一个数；热身小题给一排数和差 `gap`，要两两配对，交出每对里小的数。 ／ 数的东西从篮子里的水果 `basket` 换成了一排数 `nums`。 ／ 要交出好几个数，先准备空列表 `small` 来装。 ／ 从小到大一个个看：还没配过的数里最小的，一定是一对里小的那个。 ／ 宝宝题查到个数就交出；这里查 `x` 还剩几个，剩 0 个说明它已经配过对了。 ／ 配过对的数不能再配，跳过它，看下一个。 ／ 配好一对，就把 `x` 和 `x + gap` 各划掉一个，免得再被拿去配。 ／ 记下这一对里小的那个数。 ／ 宝宝题交出一种水果的个数；这里交出每对里小的那些数 `small`。
+
+--- vary[0]：原题 → 🔀 变形题 1「少了一个 0」
+原题是：`sums` 里有全部子集的和，包括一个都不挑的那个 0 ；这道改成：`sums` 里只有「至少挑一个数」的和，少了一个都不挑的那个 0
+题目：有个藏起来的数组，有 `n` 个整数（可能有负数）。`sums` 是它所有「至少挑一个数」的挑法加起来的和，一共 2 的 n 次方减 1 个，顺序是乱的（一个都不挑的那个 0 没给你）。保证只有一种数组符合（不管顺序）。把这个数组交出来，顺序随便。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import Counter
+  3        class Solution:
+  4            def recoverArray(self, n: int, sums: list[int]) -> list[int]:
+  5                answer = []
+  6 [改了]         sums = sorted(sums + [0])      ← 原来是：sums = sorted(sums)
+  7                for step in range(n):
+  8                    gap = sums[1] - sums[0]
+  9                    count = Counter(sums)
+ 10                    without = []
+ 11                    with_it = []
+ 13                    for x in sums:
+ 14                        if count[x] == 0:
+ 15                            continue
+ 16                        count[x] -= 1
+ 17                        count[x + gap] -= 1
+ 18                        without.append(x)
+ 19                        with_it.append(x + gap)
+ 21                    if 0 in without:
+ 22                        answer.append(gap)
+ 23                        sums = without
+ 24                    else:
+ 25                        answer.append(-gap)
+ 26                        sums = with_it
+ 27                return answer
+
+--- vary[1]：原题 → 🔀 变形题 2「只问每个数多大」
+原题是：交出藏起来的数组（有好几种答案时，交哪种都行） ；这道改成：只交出每个数去掉正负号以后有多大，从小到大排好
+题目：有个藏起来的数组，有 `n` 个整数（可能有负数）。`sums` 是它所有子集（挑出其中几个数，可以一个都不挑）的和，顺序是乱的。正负有时候猜不出来，比如 [1, 2, -3] 和 [-1, -2, 3] 的子集和一模一样；但每个数去掉正负号有多大是确定的。把这些大小从小到大排好交出来。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import Counter
+  3        class Solution:
+  4 [改了]     def recoverSizes(self, n: int, sums: list[int]) -> list[int]:      ← 原来是：def recoverArray(self, n: int, sums: list[int]) -> list[int]:
+  5                answer = []
+  6                sums = sorted(sums)
+  7                for step in range(n):
+  8                    gap = sums[1] - sums[0]
+  9                    count = Counter(sums)
+ 10                    without = []
+ 11                    with_it = []
+ 13                    for x in sums:
+ 14                        if count[x] == 0:
+ 15                            continue
+ 16                        count[x] -= 1
+ 17                        count[x + gap] -= 1
+ 18                        without.append(x)
+ 19                        with_it.append(x + gap)
+ 21                    if 0 in without:
+ 22                        answer.append(gap)
+ 23                        sums = without
+ 24                    else:
+ 25 [改了]                 answer.append(gap)      ← 原来是：answer.append(-gap)
+ 26                        sums = with_it
+ 27 [改了]         return sorted(answer)      ← 原来是：return answer
+
+--- vary[2]：原题 → 🏢 大厂面试追问「能不能还原」
+面试官追问：如果 sums 不一定是真的子集和（可能被写错了），你怎么判断它能不能还原？
+原题是：保证 `sums` 一定是某个数组全部子集的和，交出还原出的数组 ；这道改成：`sums` 可能是乱写的，要判断它是不是某个数组全部子集的和，交出 `True` 或 `False`
+题目：给你 `n`（至少是 1）和 2 的 n 次方个整数 `sums`。问：有没有一个由 `n` 个整数组成的数组（可以有负数和 0），它全部子集（挑出其中几个数，可以一个都不挑）的和，正好就是 `sums` 里这些数（不管顺序）？有就交出 `True`，没有就交出 `False`。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import Counter
+  3        class Solution:
+  4 [改了]     def canRecover(self, n: int, sums: list[int]) -> bool:      ← 原来是：def recoverArray(self, n: int, sums: list[int]) -> list[int]:
+  5                sums = sorted(sums)
+  6                for step in range(n):
+  7                    gap = sums[1] - sums[0]
+  8                    count = Counter(sums)
+  9                    without = []
+ 10                    with_it = []
+ 12                    for x in sums:
+ 13                        if count[x] == 0:
+ 14                            continue
+ 15                        count[x] -= 1
+ 16 [新加]                 if count[x + gap] == 0:
+ 17 [新加]                     return False
+ 18                        count[x + gap] -= 1
+ 19                        without.append(x)
+ 20                        with_it.append(x + gap)
+ 22                    if 0 in without:
+ 23                        sums = without
+ 24                    else:
+ 25 [新加]                 if 0 not in with_it:
+ 26 [新加]                     return False
+ 27                        sums = with_it
+ 28 [改了]         return True      ← 原来是：return answer
+  「我的解法」里拿掉的行：answer = [] ｜ answer.append(gap) ｜ answer.append(-gap)
+
+=== ID: ext-count-number-of-maximum-bitwise-or-subsets
+原题：接着刷 · Count Number of Maximum Bitwise-OR Subsets（统计按位或能得到最大值的子集数目）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「照单子挑零食」：逛超市挑零食：`prices` 是每样零食几块钱，`picks` 是一样长的决定单，True 是要、False 是不要。交出要的零食一共几块钱。
+🍼 答案：
+  1  def pick_sum(prices: list[int], picks: list[bool]) -> int:
+  2      total = 0
+  3      for i in range(len(prices)):
+  4          if picks[i]:
+  5              total += prices[i]
+  6      return total
+🧩 热身小题「要不要，数一数」：从 nums 里挑出一些数（每个数可以要，也可以不要），加起来正好等于 target 的挑法有几种？比如 [1, 2, 3] 凑 3：挑 1 和 2，或者只挑 3，一共 2 种。
+🧩 答案：
+  1  def count_sum(nums: list[int], target: int) -> int:
+  2      def ways(index, current):
+  3          if index == len(nums):
+  4              if current == target:
+  5                  return 1
+  6              return 0
+  7          take = ways(index + 1, current + nums[index])
+  8          skip = ways(index + 1, current)
+  9          return take + skip
+ 10      return ways(0, 0)
+（页面上已有的逐行对比说明，供参考）：宝宝题给了决定单 `picks`，交出一种挑法的钱数；热身小题没有单子，要数出凑成 `target` 的挑法有几种。 ／ 宝宝题用 for 的 `i` 记走到第几个、`total` 记加到几；这里交给自己叫自己的 `ways`，用 `index` 和 `current` 记这两样。 ／ 宝宝题的 for 走完就停；这里 `index` 走到 `len(nums)`，说明每个数都决定好了，该停下来看看。 ／ 走到头时，和 `current` 正好是 `target` 就算 1 种挑法，不是就算 0 种。 ／ 宝宝题看单子，要的才加上；这里不看单子，先试「要它」：把 `nums[index]` 加进 `current`。 ／ 再试「不要它」：`current` 不变，直接看下一个数。两条路都试，才数得全。 ／ 两条路数到的挑法加起来，就是从这里往后的全部挑法。 ／ 宝宝题交出加好的钱数；这里从第 0 个数、和是 0 出发，交出数到的挑法种数。
+
+--- vary[0]：原题 → 🔀 变形题 1「不挑挨着的数」
+原题是：每个数都可以随便要或不要 ；这道改成：不能同时挑挨着的两个数（挑了一个，它右边那个就不能挑）
+题目：给你一排正整数 `nums`。从里面挑出至少一个数，但不能同时挑挨着的两个数。挑出来的数「按位或」起来，要和把全部数都或起来一样大。这样的挑法有几种？一种都没有就交出 0。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def countMaxOrSubsetsApart(self, nums: List[int]) -> int:      ← 原来是：def countMaxOrSubsets(self, nums: List[int]) -> int:
+  4                best = 0
+  5                for num in nums:
+  6                    best = best | num
+  9                def count_ways(index, current):
+ 10 [改了]             if index >= len(nums):      ← 原来是：if index == len(nums):
+ 11                        if current == best:
+ 12                            return 1
+ 13                        return 0
+ 14 [改了]             take = count_ways(index + 2, current | nums[index])      ← 原来是：take = count_ways(index + 1, current | nums[index])
+ 15                    skip = count_ways(index + 1, current)
+ 16                    return take + skip
+ 18                return count_ways(0, 0)
+
+--- vary[1]：原题 → 🔀 变形题 2「最少挑几个数」
+原题是：数一数有几种挑法能让或起来最大 ；这道改成：最少要挑几个数，才能让或起来最大
+题目：给你一排正整数 `nums`。从里面挑出一些数，「按位或」起来要和把全部数都或起来一样大（这就是能得到的最大结果）。最少要挑几个数？
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def minSizeMaxOr(self, nums: List[int]) -> int:      ← 原来是：def countMaxOrSubsets(self, nums: List[int]) -> int:
+  4                best = 0
+  5                for num in nums:
+  6                    best = best | num
+  9                def count_ways(index, current):
+ 10                    if index == len(nums):
+ 11                        if current == best:
+ 12                            return 0
+ 13 [新加]                 return float('inf')
+ 14 [改了]             take = count_ways(index + 1, current | nums[index]) + 1      ← 原来是：take = count_ways(index + 1, current | nums[index])
+ 15                    skip = count_ways(index + 1, current)
+ 16 [改了]             return min(take, skip)      ← 原来是：return take + skip
+ 18                return count_ways(0, 0)
+  「我的解法」里拿掉的行：return 1
+
+--- vary[2]：原题 → 🏢 大厂面试追问「列出所有挑法」
+面试官追问：如果不只要数有几种挑法，还要把每种挑法具体挑了哪几个数都列出来呢？
+原题是：数一数有几种挑法能让或起来最大，交出个数 ；这道改成：把每种挑法都列出来：一种挑法写成挑中的数的位置（从 0 开始数）
+题目：给你一排正整数 `nums`。从里面挑出至少一个数做「按位或」（写成二进制，每一位只要有一个 1 结果就是 1），结果要和把全部数都或起来一样大。把每种挑法都列出来：一种挑法写成挑中的数的位置（从 0 开始数，从小到大），挑法的顺序随便。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def listMaxOrSubsets(self, nums: List[int]) -> List[List[int]]:      ← 原来是：def countMaxOrSubsets(self, nums: List[int]) -> int:
+  4                best = 0
+  5                for num in nums:
+  6                    best = best | num
+  9                def count_ways(index, current):
+ 10                    if index == len(nums):
+ 11                        if current == best:
+ 12 [改了]                     return [[]]      ← 原来是：return 1
+ 13 [改了]                 return []      ← 原来是：return 0
+ 14                    take = count_ways(index + 1, current | nums[index])
+ 15                    skip = count_ways(index + 1, current)
+ 16 [改了]             return [[index] + way for way in take] + skip      ← 原来是：return take + skip
+ 18                return count_ways(0, 0)
+
+=== ID: ext-permutation-sequence
+原题：接着刷 · Permutation Sequence（排列序列）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「坐第几辆校车」：同学按 1、2、3……排号坐校车，每辆车坐 `size` 个人，坐满一辆再坐下一辆。交出第 `k` 号同学坐的是第几辆车（从第 1 辆算）。
+🍼 答案：
+  1  def group_of(k: int, size: int) -> int:
+  2      before = k - 1
+  3      return before // size + 1
+🧩 热身小题「第 k 个排法的第一位」：把 1 到 n 的所有排法从小到大排好（n=3 时是 123、132、213、231、312、321）。不用全列出来，直接交出第 k 个排法的第一个数字。比如 n=3、k=3：第 3 个是 213，交出 2。
+🧩 答案：
+  1  import math
+  2  def first_digit(n: int, k: int) -> int:
+  3      group_size = math.factorial(n - 1)
+  4      return (k - 1) // group_size + 1
+（页面上已有的逐行对比说明，供参考）：要用 `math.factorial` 算排法有几个，先把 `math` 请进来。 ／ 宝宝题直接给了每辆车坐几人 `size`；热身小题只给 `n`，一组有几个排法要自己算，交出的组号就是开头的数。 ／ 开头的数定了，剩下 n-1 个数随便排，有几种排法，一组就有几个。 ／ 宝宝题分两句：先算前面有几个，再除；这里合成一句，每辆车坐几人换成一组几个排法 `group_size`。
+
+--- vary[0]：原题 → 🔀 变形题 1「数字可以重复用」
+原题是：每个数字正好用一次（1 到 n 换着顺序排） ；这道改成：每个数字可以用好几次，也可以不用（长度还是 n）
+题目：用数字 1 到 `n` 拼出长度为 `n` 的数字串，每个数字可以用好几次，也可以不用（`n` = 2 时有 11、12、21、22）。把这些数字串从小到大排好，交出第 `k` 个。保证 `k` 不超过数字串的总个数。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import math
+  4        class Solution:
+  5 [改了]     def getRepeatSequence(self, n: int, k: int) -> str:      ← 原来是：def getPermutation(self, n: int, k: int) -> str:
+  7                digits = []
+  8                for d in range(1, n + 1):
+  9                    digits.append(str(d))
+ 10                k = k - 1
+ 11                answer = ''
+ 12                for position in range(n):
+ 14 [改了]             group_size = n ** (n - 1 - position)      ← 原来是：group_size = math.factorial(n - 1 - position)
+ 15                    index = k // group_size
+ 16                    answer = answer + digits[index]
+ 17                    k = k % group_size
+ 18                return answer
+  「我的解法」里拿掉的行：digits.pop(index)
+
+--- vary[1]：原题 → 🔀 变形题 2「这个排法排第几」
+原题是：给你 `n` 和 `k`，交出排在第 `k` 个的排法 ；这道改成：反过来：给你一个排法 `perm`，交出它排在第几个
+题目：把 1 到 `n` 的所有排法从小到大排好（`n` = 3 时是 123、132、213、231、312、321）。给你其中一个排法 `perm`（写成字符串），交出它排在第几个（从 1 开始数）。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import math
+  4        class Solution:
+  5 [改了]     def getRank(self, n: int, perm: str) -> int:      ← 原来是：def getPermutation(self, n: int, k: int) -> str:
+  7                digits = []
+  8                for d in range(1, n + 1):
+  9                    digits.append(str(d))
+ 10 [改了]         k = 0      ← 原来是：k = k - 1
+ 11                for position in range(n):
+ 13                    group_size = math.factorial(n - 1 - position)
+ 14 [改了]             index = digits.index(perm[position])      ← 原来是：answer = answer + digits[index]
+ 15 [新加]             k = k + index * group_size
+ 16                    digits.pop(index)
+ 17 [改了]         return k + 1      ← 原来是：return answer
+  「我的解法」里拿掉的行：answer = '' ｜ index = k // group_size ｜ k = k % group_size
+
+--- vary[2]：原题 → 🏢 大厂面试追问「只挑 m 个来排」
+面试官追问：如果不是把 1 到 n 全排，而是只挑其中 m 个数字来排，第 k 个是谁？
+原题是：把 1 到 `n` 全部 `n` 个数字都排进去，交出第 `k` 个排法 ；这道改成：只从 1 到 `n` 里挑 `m` 个不同的数字排成一串，交出从小到大第 `k` 个
+题目：用 1 到 `n` 这些数字，挑出 `m` 个不同的数字排成一串（每个数字最多用一次，`n` = 3、`m` = 2 时有 12、13、21、23、31、32）。把这些数字串从小到大排好，交出第 `k` 个。保证 1 ≤ `m` ≤ `n` ≤ 9，`k` 不超过总个数。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import math
+  4        class Solution:
+  5 [改了]     def getPartialPermutation(self, n: int, m: int, k: int) -> str:      ← 原来是：def getPermutation(self, n: int, k: int) -> str:
+  7                digits = []
+  8                for d in range(1, n + 1):
+  9                    digits.append(str(d))
+ 10                k = k - 1
+ 11                answer = ''
+ 12 [改了]         for position in range(m):      ← 原来是：for position in range(n):
+ 14 [改了]             group_size = math.perm(n - 1 - position, m - 1 - position)      ← 原来是：group_size = math.factorial(n - 1 - position)
+ 15                    index = k // group_size
+ 16                    answer = answer + digits[index]
+ 17                    digits.pop(index)
+ 18                    k = k % group_size
+ 19                return answer
+
+=== ID: ext-palindrome-partitioning-iv
+原题：接着刷 · Palindrome Partitioning IV（分割回文串 IV）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「火箭倒着数」：火箭发射前要倒着数数。给你一个数 `n`，从 n-1 开始倒着数到 0，把数到的数按顺序放进列表交出来。试试让 `range` 倒着数。
+🍼 答案：
+  1  def countdown(n: int) -> list[int]:
+  2      said = []
+  3      for i in range(n - 1, -1, -1):
+  4          said.append(i)
+  5      return said
+🧩 热身小题「回文表数回文」：数一数字符串 s 里有几段是回文（正着读、倒着读都一样，单个字母也算）。比如 'aba' 有 a、b、a、aba 共 4 段。试试做一张表 is_pal[i][j]，记下 s[i..j] 是不是回文。
+🧩 答案：
+  1  def count_pal(s: str) -> int:
+  2      n = len(s)
+  3      is_pal = [[False] * n for _ in range(n)]
+  4      count = 0
+  5      for i in range(n - 1, -1, -1):
+  6          for j in range(i, n):
+  7              if s[i] == s[j] and (j - i < 2 or is_pal[i + 1][j - 1]):
+  8                  is_pal[i][j] = True
+  9                  count += 1
+ 10      return count
+（页面上已有的逐行对比说明，供参考）：宝宝题给 `n`，交出倒着数过的数；热身小题给字符串 `s`，交出里面有几段回文。 ／ 宝宝题直接给了 `n`；这里 `n` 要自己数，是 `s` 有几个字母。 ／ 准备一张表 `is_pal`，记下每一段是不是回文，后面要查。 ／ 宝宝题要交出一排数，准备空列表；这里只要数几段，准备从 0 数起的 `count`。 ／ 宝宝题只倒着数 `i`；这里每个 `i` 还要配上后面的每个 `j`，看从 i 到 j 这一段。 ／ 两头字母一样，中间那段也是回文（或者没有中间），这一段才是回文。 ／ 记进表里，后面算别的段要查；`i` 倒着走，查 `is_pal[i + 1][j - 1]` 时它早就填好了。 ／ 宝宝题把数到的数放进列表；这里找到一段回文，就数 1。 ／ 宝宝题交出一排数；这里交出回文一共有几段。
+
+--- vary[0]：原题 → 🔀 变形题 1「有几种切法」
+原题是：问能不能切成三段回文，交出 `True` 或 `False` ；这道改成：数一数一共有几种切法，能切成三段回文
+题目：给你一个字符串 `s`。切两刀把它分成三段，每段都不能是空的，而且每段都是回文（正着读、倒着读都一样）。一共有几种不同的切法？一种都没有就交出 0。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def countPartitioning(self, s: str) -> int:      ← 原来是：def checkPartitioning(self, s: str) -> bool:
+  3                n = len(s)
+  5                is_pal = []
+  6                for i in range(n):
+  7                    is_pal.append([False] * n)
+  8                for i in range(n - 1, -1, -1):
+  9                    for j in range(i, n):
+ 10                        if s[i] == s[j]:
+ 11                            if j - i < 2 or is_pal[i + 1][j - 1]:
+ 12                                is_pal[i][j] = True
+ 14 [新加]         ways = 0
+ 15                for i in range(n - 2):
+ 16                    if is_pal[0][i]:
+ 17                        for j in range(i + 1, n - 1):
+ 18                            if is_pal[i + 1][j] and is_pal[j + 1][n - 1]:
+ 19 [新加]                         ways += 1
+ 20 [改了]         return ways      ← 原来是：return False
+  「我的解法」里拿掉的行：return True
+
+--- vary[1]：原题 → 🔀 变形题 2「切成四段回文」
+原题是：切两刀，分成三段，每段都是回文 ；这道改成：切三刀，分成四段，每段都要是回文
+题目：给你一个字符串 `s`。能不能切三刀，把它分成四段，每段都不是空的，而且每段都是回文（正着读、倒着读都一样）？能就交出 `True`，不能就交出 `False`。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def checkPartitioningFour(self, s: str) -> bool:      ← 原来是：def checkPartitioning(self, s: str) -> bool:
+  3                n = len(s)
+  5                is_pal = []
+  6                for i in range(n):
+  7                    is_pal.append([False] * n)
+  8                for i in range(n - 1, -1, -1):
+  9                    for j in range(i, n):
+ 10                        if s[i] == s[j]:
+ 11                            if j - i < 2 or is_pal[i + 1][j - 1]:
+ 12                                is_pal[i][j] = True
+ 14 [改了]         for i in range(n - 3):      ← 原来是：for i in range(n - 2):
+ 15                    if is_pal[0][i]:
+ 16 [改了]                 for j in range(i + 1, n - 2):      ← 原来是：for j in range(i + 1, n - 1):
+ 17 [改了]                     if is_pal[i + 1][j]:      ← 原来是：if is_pal[i + 1][j] and is_pal[j + 1][n - 1]:
+ 18 [新加]                         for t in range(j + 1, n - 1):
+ 19 [新加]                             if is_pal[j + 1][t] and is_pal[t + 1][n - 1]:
+ 20                                        return True
+ 21                return False
+
+--- vary[2]：原题 → 🏢 大厂面试追问「交出三段回文」
+面试官追问：如果能切，还要你把切出来的三段具体交出来，代码怎么改？
+原题是：只问能不能切成三段回文，交出 `True` 或 `False` ；这道改成：能切就把切出来的三段交出来（第一刀最靠左，再让第二刀最靠左），不能就交出 `[]`
+题目：给你一个字符串 `s`。切两刀把它分成三段，每段都不空，而且每段都是回文（正着读、倒着读都一样）。能切就把三段按顺序交出来；有好几种切法时，交出第一刀最靠左的，第一刀一样就交出第二刀最靠左的。一种都不行就交出空列表 []。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def findPartitioning(self, s: str) -> list[str]:      ← 原来是：def checkPartitioning(self, s: str) -> bool:
+  3                n = len(s)
+  5                is_pal = []
+  6                for i in range(n):
+  7                    is_pal.append([False] * n)
+  8                for i in range(n - 1, -1, -1):
+  9                    for j in range(i, n):
+ 10                        if s[i] == s[j]:
+ 11                            if j - i < 2 or is_pal[i + 1][j - 1]:
+ 12                                is_pal[i][j] = True
+ 14                for i in range(n - 2):
+ 15                    if is_pal[0][i]:
+ 16                        for j in range(i + 1, n - 1):
+ 17                            if is_pal[i + 1][j] and is_pal[j + 1][n - 1]:
+ 18 [新加]                         return [s[:i + 1], s[i + 1:j + 1], s[j + 1:]]
+ 19 [改了]         return []      ← 原来是：return True
+  「我的解法」里拿掉的行：return False
+
+=== ID: ext-maximum-number-of-non-overlapping-palindrome-substrings
+原题：接着刷 · Maximum Number of Non-overlapping Palindrome Substrings（不重叠回文子字符串的最大数目）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「倒着读一样吗」：有的词正着读、倒着读一模一样，叫回文，比如 "aba"、"noon"。给你一个词 `word`，是回文就交出 True，不是就交出 False。
+🍼 答案：
+  1  def same_backwards(word: str) -> bool:
+  2      flipped = word[::-1]
+  3      return word == flipped
+🧩 热身小题「贪心挑回文段」：从 s 里挑出一些互不重叠、长度正好是 k 的回文段（正着读倒着读都一样），最多挑几段？手指 i 从左往右：s[i:i+k] 是回文就选上，跳到这段后面；不是就往右挪一格。
+🧩 答案：
+  1  def count_k(s: str, k: int) -> int:
+  2      count = 0
+  3      i = 0
+  4      while i + k <= len(s):
+  5          piece = s[i:i + k]
+  6          if piece == piece[::-1]:
+  7              count += 1
+  8              i = i + k
+  9          else:
+ 10              i += 1
+ 11      return count
+（页面上已有的逐行对比说明，供参考）：宝宝题给一个词 `word`，交出是不是回文；热身小题给长串 `s` 和长度 `k`，交出最多能挑几段回文。 ／ 宝宝题只看一个词；这里要数挑到了几段，准备 `count` 从 0 数起。 ／ 手指 `i` 从最左边出发，从左往右挑。 ／ 从 `i` 起还剪得出长 `k` 的一段，就接着挑。 ／ 宝宝题的词是给好的；这里要自己从 `s` 里剪出长 `k` 的一段 `piece`。 ／ 宝宝题分两句：先倒过来，再比一比交出；这里合成一句放进 `if`，比的是剪下的 `piece`。 ／ 是回文就挑上，数 1 段。 ／ 手指跳到这段后面，挑出来的段才不会重叠。 ／ 不是回文，手指往右挪一格再试。 ／ 宝宝题交出是不是回文；这里交出一共挑到几段。
+
+--- vary[0]：原题 → 🔀 变形题 1「大小写不分的回文」
+原题是：`s` 里只有小写字母，回文要每个字母都完全一样 ；这道改成：`s` 里有大写也有小写，大写和小写算同一个字母（A 和 a 一样）
+题目：给你字符串 `s` 和数 `k`。`s` 里有大写字母也有小写字母，大写和小写算同一个字母（比如 A 和 a 一样）。从 `s` 里挑出一些互不重叠、长度至少是 `k` 的回文段（正着读、倒着读都一样），最多能挑几段？
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2            def maxPalindromes(self, s: str, k: int) -> int:
+  3 [新加]         s = s.lower()
+  4                n = len(s)
+  5                count = 0
+  6                i = 0
+  7                while i + k <= n:
+  8                    short_piece = s[i:i + k]
+  9                    long_piece = s[i:i + k + 1]
+ 10                    if short_piece == short_piece[::-1]:
+ 11                        count += 1
+ 12                        i = i + k
+ 13                    elif long_piece == long_piece[::-1]:
+ 14                        count += 1
+ 15                        i = i + k + 1
+ 16                    else:
+ 17                        i += 1
+ 18                return count
+
+--- vary[1]：原题 → 🔀 变形题 2「回文段之间要空一格」
+原题是：挑出的回文段只要不重叠就行，可以紧挨着 ；这道改成：挑出的两段之间至少要空出一个字母，不能紧挨着
+题目：给你字符串 `s` 和数 `k`。从 `s` 里挑出一些长度至少是 `k` 的回文段（正着读、倒着读都一样），段和段不能重叠，而且两段之间至少要空出一个字母，不能紧挨着。最多能挑几段？
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2            def maxPalindromes(self, s: str, k: int) -> int:
+  3                n = len(s)
+  4                count = 0
+  5                i = 0
+  6                while i + k <= n:
+  7                    short_piece = s[i:i + k]
+  8                    long_piece = s[i:i + k + 1]
+  9                    if short_piece == short_piece[::-1]:
+ 10                        count += 1
+ 11 [改了]                 i = i + k + 1      ← 原来是：i = i + k
+ 12                    elif long_piece == long_piece[::-1]:
+ 13                        count += 1
+ 14 [改了]                 i = i + k + 2      ← 原来是：i = i + k + 1
+ 15                    else:
+ 16                        i += 1
+ 17                return count
+
+--- vary[2]：原题 → 🏢 大厂面试追问「每段正好 k 个字母」
+面试官追问：如果每段回文的长度必须正好是 k，不能更长，代码要怎么改？
+原题是：每段回文的长度至少是 `k`，可以更长 ；这道改成：每段回文的长度必须正好是 `k`，不能更长
+题目：给你字符串 `s` 和数 `k`。从 `s` 里挑出一些互不重叠的片段，每段都是回文（正着读、倒着读都一样），而且长度必须正好是 `k`。最多能挑出几段？
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def maxPalindromesExact(self, s: str, k: int) -> int:      ← 原来是：def maxPalindromes(self, s: str, k: int) -> int:
+  3                n = len(s)
+  4                count = 0
+  5                i = 0
+  6                while i + k <= n:
+  7                    short_piece = s[i:i + k]
+  8                    if short_piece == short_piece[::-1]:
+  9                        count += 1
+ 10                        i = i + k
+ 11                    else:
+ 12                        i += 1
+ 13                return count
+  「我的解法」里拿掉的行：long_piece = s[i:i + k + 1] ｜ elif long_piece == long_piece[::-1]: ｜ count += 1 ｜ i = i + k + 1
+
+=== ID: ext-binary-watch
+原题：接着刷 · Binary Watch（二进制手表）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「数亮着的灯」：二进制手表把数写成二进制（只用 0 和 1 写数），每个 1 是一盏亮着的灯。给你一个数 `x`，交出它的二进制里有几个 1，也就是亮几盏灯。
+🍼 答案：
+  1  def count_ones(x: int) -> int:
+  2      text = bin(x)
+  3      return text.count('1')
+🧩 热身小题「数二进制里的 1」：把 0 到 limit-1 的每个数写成二进制（只用 0 和 1 写数），找出正好有 ones 个 1 的数，从小到大交出来。比如 limit=8、ones=2：3 是 11，5 是 101，6 是 110，交出 [3, 5, 6]。
+🧩 答案：
+  1  def pick(limit: int, ones: int) -> list[int]:
+  2      found = []
+  3      for x in range(limit):
+  4          if bin(x).count('1') == ones:
+  5              found.append(x)
+  6      return found
+（页面上已有的逐行对比说明，供参考）：宝宝题只看一个数 `x`，交出几个 1；热身小题给 `limit` 和 `ones`，交出正好有 `ones` 个 1 的那些数。 ／ 宝宝题只交出一个数；这里要交出好几个数，先准备空列表 `found`。 ／ 宝宝题的 `x` 是给好的；这里 `x` 要从 0 到 `limit` 减 1 一个个试。 ／ 宝宝题分两句：先变成二进制，再数 1 交出；这里合成一句，数完还要和 `ones` 比一比。 ／ 1 的个数正好对上，就把 `x` 放进 `found`。 ／ 宝宝题交出一个数有几个 1；这里交出所有挑出来的数。
+
+--- vary[0]：原题 → 🔀 变形题 1「24 小时的二进制手表」
+原题是：手表是 12 小时的：小时只有 0 到 11，用 4 盏灯 ；这道改成：手表改成 24 小时的：小时可以是 0 到 23，要用 5 盏灯
+题目：二进制手表用亮着的灯表示时间。这次是 24 小时的手表：小时是 0 到 23（用 5 盏灯），分钟是 0 到 59（用 6 盏灯）。已知一共亮了 `turnedOn` 盏灯，按时间从早到晚交出手表可能显示的所有时间，写成 "小时:分钟"，分钟总是两位数（比如 "16:05"）。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2            def readBinaryWatch(self, turnedOn: int) -> List[str]:
+  3                times = []
+  4 [改了]         for hour in range(24):      ← 原来是：for hour in range(12):
+  5                    for minute in range(60):
+  7                        hour_lights = bin(hour).count('1')
+  8                        minute_lights = bin(minute).count('1')
+  9                        if hour_lights + minute_lights == turnedOn:
+ 10                            if minute < 10:
+ 11                                times.append(str(hour) + ':0' + str(minute))
+ 12                            else:
+ 13                                times.append(str(hour) + ':' + str(minute))
+ 14                return times
+
+--- vary[1]：原题 → 🔀 变形题 2「最早的那个时间」
+原题是：交出手表可能显示的所有时间 ；这道改成：只交出其中最早的那个时间，一个都没有就交出空字符串
+题目：二进制手表用亮着的灯表示时间：小时是 0 到 11，分钟是 0 到 59。已知一共亮了 `turnedOn` 盏灯，在所有可能的时间里，交出最早的那个，写成 "小时:分钟"，分钟总是两位数（比如 "0:03"）。一个可能的时间都没有，就交出空字符串 ""。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def earliestTime(self, turnedOn: int) -> str:      ← 原来是：def readBinaryWatch(self, turnedOn: int) -> List[str]:
+  3                for hour in range(12):
+  4                    for minute in range(60):
+  6                        hour_lights = bin(hour).count('1')
+  7                        minute_lights = bin(minute).count('1')
+  8                        if hour_lights + minute_lights == turnedOn:
+  9                            if minute < 10:
+ 10 [改了]                         return str(hour) + ':0' + str(minute)      ← 原来是：times.append(str(hour) + ':0' + str(minute))
+ 11                            else:
+ 12 [改了]                         return str(hour) + ':' + str(minute)      ← 原来是：times.append(str(hour) + ':' + str(minute))
+ 13 [改了]         return ""      ← 原来是：return times
+  「我的解法」里拿掉的行：times = []
+
+--- vary[2]：原题 → 🏢 大厂面试追问「最多亮几盏灯」
+面试官追问：如果只知道最多亮了几盏灯（可能更少），要列出哪些时间，怎么改？
+原题是：正好亮了 `turnedOn` 盏灯，列出所有可能的时间 ；这道改成：最多亮了 `turnedOn` 盏灯（可以更少，也可以一盏都不亮），按时间从早到晚列出
+题目：二进制手表的小时是 0 到 11（4 盏灯），分钟是 0 到 59（6 盏灯），亮着的灯就是二进制里的 1。已知亮着的灯最多 `turnedOn` 盏（可以更少）。按时间从早到晚交出手表可能显示的所有时间，写成 "小时:分钟"，分钟总是两位数（比如 "1:05"）。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def readBinaryWatchAtMost(self, turnedOn: int) -> List[str]:      ← 原来是：def readBinaryWatch(self, turnedOn: int) -> List[str]:
+  3                times = []
+  4                for hour in range(12):
+  5                    for minute in range(60):
+  7                        hour_lights = bin(hour).count('1')
+  8                        minute_lights = bin(minute).count('1')
+  9 [改了]                 if hour_lights + minute_lights <= turnedOn:      ← 原来是：if hour_lights + minute_lights == turnedOn:
+ 10                            if minute < 10:
+ 11                                times.append(str(hour) + ':0' + str(minute))
+ 12                            else:
+ 13                                times.append(str(hour) + ':' + str(minute))
+ 14                return times
+
+=== ID: ext-count-number-of-texts
+原题：接着刷 · Count Number of Texts（统计打字方案数）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「爬楼梯记走法」：爬 `n` 级台阶，每一步可以跨 1 级，也可以跨 2 级。走到第 `n` 级一共有几种不同的走法？
+🍼 答案：
+  1  def stairs(n: int) -> int:
+  2      ways = [1, 1]
+  3      for i in range(2, n + 1):
+  4          ways.append(ways[i - 1] + ways[i - 2])
+  5      return ways[n]
+🧩 热身小题「爬楼梯有几种走法」：爬 n 级台阶，每一步可以跨 1 级、2 级……最多 most 级。走到顶一共有几种走法？用表格 ways[i] 记走到第 i 级有几种走法，ways[0] = 1：站着不动也算 1 种。
+🧩 答案：
+  1  def climb(n: int, most: int) -> int:
+  2      ways = [0] * (n + 1)
+  3      ways[0] = 1
+  4      for i in range(1, n + 1):
+  5          for length in range(1, most + 1):
+  6              if i - length < 0:
+  7                  break
+  8              ways[i] += ways[i - length]
+  9      return ways[n]
+（页面上已有的逐行对比说明，供参考）：宝宝题每步只能跨 1 级或 2 级；热身小题多给了 `most`，每步能跨 1 到 `most` 级，交出的还是走法数。 ／ 宝宝题边算边往后接；这里先摆好 `n + 1` 格，全写 0，等会儿往上加。 ／ 宝宝题一开始写好前两格；这里只写第 0 格是 1：站着不动也算 1 种。 ／ 第 1 格没有先写好，所以从 1 开始算，不从 2 开始。 ／ 宝宝题最后一步只有跨 1 级、2 级两种；这里从 1 级到 `most` 级每种都要试。 ／ 跨的级数比 `i` 还大，就跨到地下去了；更大的也不行，直接停。 ／ 宝宝题只加跨 1 级、2 级前的走法；这里每种跨法 `length` 都加一次。
+
+--- vary[0]：原题 → 🔀 变形题 1「数字是几就有几个字母」
+原题是：7 键和 9 键上有 4 个字母，别的键上只有 3 个字母 ；这道改成：键上的数字是几，就有几个字母（2 键 2 个，3 键 3 个……9 键 9 个）
+题目：老式手机上同一个键连按几次代表不同的字母。这部手机很特别：键上的数字是几，这个键上就有几个字母（2 键有 2 个字母，3 键有 3 个……9 键有 9 个）。给你按键记录 `pressedKeys`（只有 2 到 9），算出原来的文字可能有几种，答案对 10^9+7 取余。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2            def countTexts(self, pressedKeys: str) -> int:
+  3                MOD = 10**9 + 7
+  4                n = len(pressedKeys)
+  6                ways = [0] * (n + 1)
+  7                ways[0] = 1
+  8                for i in range(1, n + 1):
+  9                    key = pressedKeys[i - 1]
+ 10 [改了]             most = int(key)      ← 原来是：most = 4
+ 11                    for length in range(1, most + 1):
+ 12                        start = i - length
+ 13                        if start < 0:
+ 14                            break
+ 15                        if pressedKeys[start] != key:
+ 16                            break
+ 17                        ways[i] = (ways[i] + ways[start]) % MOD
+ 18                return ways[n]
+  「我的解法」里拿掉的行：if key == '7' or key == '9': ｜ else: ｜ most = 3
+
+--- vary[1]：原题 → 🔀 变形题 2「最少几个字母」
+原题是：算出原来的文字可能有几种 ；这道改成：算出原来的文字最少有几个字母
+题目：老式手机上同一个键连按几次代表不同的字母：7 键和 9 键上有 4 个字母，别的键上有 3 个。给你按键记录 `pressedKeys`（只有 2 到 9），原来的文字有很多种可能。交出原来的文字最少有几个字母。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def minLetters(self, pressedKeys: str) -> int:      ← 原来是：def countTexts(self, pressedKeys: str) -> int:
+  3                n = len(pressedKeys)
+  5 [改了]         ways = [float('inf')] * (n + 1)      ← 原来是：ways = [0] * (n + 1)
+  6 [改了]         ways[0] = 0      ← 原来是：ways[0] = 1
+  7                for i in range(1, n + 1):
+  8                    key = pressedKeys[i - 1]
+  9                    if key == '7' or key == '9':
+ 10                        most = 4
+ 11                    else:
+ 12                        most = 3
+ 13                    for length in range(1, most + 1):
+ 14                        start = i - length
+ 15                        if start < 0:
+ 16                            break
+ 17                        if pressedKeys[start] != key:
+ 18                            break
+ 19 [改了]                 ways[i] = min(ways[i], ways[start] + 1)      ← 原来是：ways[i] = (ways[i] + ways[start]) % MOD
+ 20                return ways[n]
+  「我的解法」里拿掉的行：MOD = 10**9 + 7
+
+--- vary[2]：原题 → 🏢 大厂面试追问「只用 5 格的表」
+面试官追问：如果手机内存很小，表格不能开 n+1 格，最多只能用 5 格，你怎么改？
+原题是：表格 `ways` 开 n+1 格，每个按键都占一格 ；这道改成：内存很小：表格只能用 5 格，还要算出同样的答案（原来的文字有几种，对 10^9+7 取余）
+题目：老式手机上同一个键连按几次代表不同字母：7 键和 9 键上有 4 个字母，别的键上有 3 个。给你按键记录 `pressedKeys`（只有 2 到 9），算出原来的文字可能有几种，答案对 10^9+7 取余。但手机内存很小，表格最多只能开 5 格。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2            def countTexts(self, pressedKeys: str) -> int:
+  3                MOD = 10**9 + 7
+  4                n = len(pressedKeys)
+  6 [改了]         ways = [0] * 5      ← 原来是：ways = [0] * (n + 1)
+  7                ways[0] = 1
+  8                for i in range(1, n + 1):
+  9                    key = pressedKeys[i - 1]
+ 10                    if key == '7' or key == '9':
+ 11                        most = 4
+ 12                    else:
+ 13                        most = 3
+ 14 [新加]             ways[i % 5] = 0
+ 15                    for length in range(1, most + 1):
+ 16                        start = i - length
+ 17                        if start < 0:
+ 18                            break
+ 19                        if pressedKeys[start] != key:
+ 20                            break
+ 21 [改了]                 ways[i % 5] = (ways[i % 5] + ways[start % 5]) % MOD      ← 原来是：ways[i] = (ways[i] + ways[start]) % MOD
+ 22 [改了]         return ways[n % 5]      ← 原来是：return ways[n]
+
+=== ID: ext-minimum-number-of-pushes-to-type-word-i
+原题：接着刷 · Minimum Number of Pushes to Type Word I（输入单词需要的最少按键次数 I）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「坐在第几排」：电影院每排坐 `per_row` 个人。小朋友从 0 号开始按顺序坐，坐满一排再坐下一排。交出第 `i` 号小朋友坐在第几排（从第 1 排算）。
+🍼 答案：
+  1  def row_of(i: int, per_row: int) -> int:
+  2      full_rows = i // per_row
+  3      return full_rows + 1
+🧩 热身小题「每排坐几个人」：n 个小朋友（从 0 号开始编号）按顺序坐座位，每排坐 per_row 个，坐满一排再坐下一排。交出每个小朋友坐在第几排（从第 1 排算）。比如 n=10、per_row=4：前 4 个第 1 排，再 4 个第 2 排，最后 2 个第 3 排。
+🧩 答案：
+  1  def rows(n: int, per_row: int) -> list[int]:
+  2      answer = []
+  3      for i in range(n):
+  4          answer.append(i // per_row + 1)
+  5      return answer
+（页面上已有的逐行对比说明，供参考）：宝宝题只问第 `i` 号一个人，交出一个排号；热身小题给人数 `n`，要交出每个人的排号。 ／ 宝宝题只交出一个排号；这里要交出好多个，先准备空列表 `answer`。 ／ 宝宝题的 `i` 是给好的；这里 0 到 n-1 号每个人都要算一次。 ／ 宝宝题分两句：先算坐满几排，再加 1 交出；这里合成一句，算完放进 `answer`。 ／ 宝宝题交出一个人的排号；这里交出所有人的排号。
+
+--- vary[0]：原题 → 🔀 变形题 1「每个键最多 3 个字母」
+原题是：一个键上想放几个字母都可以 ；这道改成：每个键上最多只能放 3 个字母，放不下就交出 -1
+题目：手机的 2~9 号键（一共 8 个键）可以自己决定放哪些字母，但每个键上最多只能放 3 个字母；字母在键上排第几，打它就要按几下。单词 `word` 里的字母都不一样，打出整个 `word` 最少按几下？放不下所有字母就交出 -1。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2            def minimumPushes(self, word: str) -> int:
+  3 [新加]         if len(word) > 24:
+  4 [新加]             return -1
+  5                total = 0
+  6                for i in range(len(word)):
+  8                    total += i // 8 + 1
+  9                return total
+
+--- vary[1]：原题 → 🔀 变形题 2「只够按几下了」
+原题是：要把整个 `word` 打完，问最少按几下 ；这道改成：最多只能按 `limit` 下，问最多能打出 `word` 的前几个字母
+题目：手机快没电了，最多只够再按 `limit` 下。单词 `word` 里的字母都不一样，你可以自己决定把字母放在 2~9 号键（8 个键）上，字母在键上排第几就要按几下。从 `word` 的第一个字母开始按顺序打，最多能打出前几个字母？
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def mostLetters(self, word: str, limit: int) -> int:      ← 原来是：def minimumPushes(self, word: str) -> int:
+  3                total = 0
+  4                for i in range(len(word)):
+  6                    total += i // 8 + 1
+  7 [新加]             if total > limit:
+  8 [改了]                 return i      ← 原来是：return total
+  9 [新加]         return len(word)
+
+--- vary[2]：原题 → 🏢 大厂面试追问「只有 k 个键」
+面试官追问：如果手机上能放字母的键不是 8 个，而是只有 k 个呢？
+原题是：手机上有 8 个键（2~9 号）可以放字母 ；这道改成：手机上只有 `k` 个键可以放字母
+题目：手机上有 `k` 个键可以放字母，你可以自己决定每个字母放在哪个键上，字母在键上排第几，打它就要按几下。单词 `word` 里的字母都不一样，每个字母打一次。打出整个 `word` 最少一共按几下？
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def minimumPushesKeys(self, word: str, k: int) -> int:      ← 原来是：def minimumPushes(self, word: str) -> int:
+  3                total = 0
+  4                for i in range(len(word)):
+  6 [改了]             total += i // k + 1      ← 原来是：total += i // 8 + 1
+  7                return total
+
+=== ID: ext-minimum-number-of-pushes-to-type-word-ii
+原题：接着刷 · Minimum Number of Pushes to Type Word II（输入单词需要的最少按键次数 II）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「收银员结账」：收银员结账：`amounts` 是每样东西买了几个，`prices` 是每样一个几块钱，两排一样长，同一格说的是同一样东西。交出一共要付几块钱。
+🍼 答案：
+  1  def bill(amounts: list[int], prices: list[int]) -> int:
+  2      total = 0
+  3      for i in range(len(amounts)):
+  4          total += amounts[i] * prices[i]
+  5      return total
+🧩 热身小题「多的配便宜的」：counts 是几个字母各出现几次，costs 是几个位置每次要按几下，两个列表一样长。每个字母配一个位置，总下数是每个「次数 × 下数」加起来。怎么配最少？交出最少的总下数。
+🧩 答案：
+  1  def least(counts: list[int], costs: list[int]) -> int:
+  2      big_first = sorted(counts, reverse=True)
+  3      cheap_first = sorted(costs)
+  4      total = 0
+  5      for i in range(len(big_first)):
+  6          total += big_first[i] * cheap_first[i]
+  7      return total
+（页面上已有的逐行对比说明，供参考）：宝宝题两排同一格就是一对，是定好的；热身小题能自己配，要找最省的配法，交出最少的总下数。 ／ 出现次数多的字母排前面，好让它先配上便宜的位置。 ／ 位置从便宜到贵排好，多的字母正好配上便宜的位置。 ／ 一格格看的从 `amounts` 换成排好的 `big_first`。 ／ 还是同一格的两个数相乘再加，只是换成排好的两排，这样配最省。
+
+--- vary[0]：原题 → 🔀 变形题 1「空格放在 0 号键」
+原题是：`word` 里只有字母，每个字母都要放到 2~9 号键上 ；这道改成：`word` 里还有空格：空格固定在 0 号键上，每个空格按 1 下，不占 2~9 号键的位置
+题目：手机的 2~9 号键（8 个键）可以自己决定放哪些字母，字母在键上排第几就要按几下。单词 `word` 里除了字母还有空格：空格固定在 0 号键上，打一个空格按 1 下，不占 2~9 号键的位置。打出整个 `word` 最少一共按几下？
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import Counter
+  2        class Solution:
+  3            def minimumPushes(self, word: str) -> int:
+  4 [改了]         counts = Counter(word.replace(' ', ''))      ← 原来是：counts = Counter(word)
+  6                frequencies = sorted(counts.values(), reverse=True)
+  7 [改了]         total = word.count(' ')      ← 原来是：total = 0
+  8                for i, freq in enumerate(frequencies):
+ 10                    pushes = i // 8 + 1
+ 11                    total += freq * pushes
+ 12                return total
+
+--- vary[1]：原题 → 🔀 变形题 2「最少用几个键」
+原题是：8 个键都能用，问最少一共按几下 ；这道改成：给你最多能按几下 `budget`，问最少要用几个键才够
+题目：你可以自己决定把字母分到手机的几个键上，字母在键上排第几就要按几下，手机最多有 8 个键可以用。给你单词 `word` 和一个数 `budget`：最少要用几个键，才能让打出整个 `word` 的总下数不超过 `budget`？8 个键都不够就交出 -1。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import Counter
+  2        class Solution:
+  3 [改了]     def fewestKeys(self, word: str, budget: int) -> int:      ← 原来是：def minimumPushes(self, word: str) -> int:
+  4                counts = Counter(word)
+  6                frequencies = sorted(counts.values(), reverse=True)
+  7 [新加]         for keys in range(1, 9):
+  8                    total = 0
+  9                    for i, freq in enumerate(frequencies):
+ 11 [改了]                 pushes = i // keys + 1      ← 原来是：pushes = i // 8 + 1
+ 12                        total += freq * pushes
+ 13 [新加]             if total <= budget:
+ 14 [改了]                 return keys      ← 原来是：return total
+ 15 [新加]         return -1
+
+--- vary[2]：原题 → 🏢 大厂面试追问「好几个单词共用键位」
+面试官追问：如果要打好几个单词，键位只能定一次、大家共用，最少一共要按几下？
+原题是：只要打一个单词 `word`，键位按它来定 ；这道改成：要打好几个单词 `words`，键位只能定一次、所有单词共用，问一共最少按几下
+题目：手机的 2~9 号键（8 个键）可以自己决定放哪些字母，字母在键上排第几就要按几下。现在要打好几个单词 `words`，键位只能定一次，所有单词都用这同一套。把所有单词都打一遍，最少一共按几下？
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import Counter
+  2        class Solution:
+  3 [改了]     def minimumPushesWords(self, words: List[str]) -> int:      ← 原来是：def minimumPushes(self, word: str) -> int:
+  4 [改了]         counts = Counter(''.join(words))      ← 原来是：counts = Counter(word)
+  6                frequencies = sorted(counts.values(), reverse=True)
+  7                total = 0
+  8                for i, freq in enumerate(frequencies):
+ 10                    pushes = i // 8 + 1
+ 11                    total += freq * pushes
+ 12                return total
+
+=== ID: ext-grid-illumination
+原题：接着刷 · Grid Illumination（网格照明）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「象走的斜线」：国际象棋的象只走斜线。象在第 `r1` 行第 `c1` 列，格子在第 `r2` 行第 `c2` 列。格子在象的斜线上（两条斜线都算）就交出 True，不在交出 False。
+🍼 答案：
+  1  def on_slant(r1: int, c1: int, r2: int, c2: int) -> bool:
+  2      down = r1 - c1 == r2 - c2
+  3      up = r1 + c1 == r2 + c2
+  4      return down or up
+🧩 热身小题「像皇后一样照亮」：棋盘上有几盏灯 lamps（每盏是 [行, 列]），每盏灯照亮自己的整行、整列和两条斜线，就像国际象棋的皇后。问格子 (r, c) 亮不亮：亮交出 True，不亮交出 False。
+🧩 答案：
+  1  def lit(lamps: list[list[int]], r: int, c: int) -> bool:
+  2      for lr, lc in lamps:
+  3          if lr == r or lc == c or lr - lc == r - c or lr + lc == r + c:
+  4              return True
+  5      return False
+（页面上已有的逐行对比说明，供参考）：宝宝题给一个象 `r1`、`c1`；热身小题给好几盏灯 `lamps`，还是交出 True 或 False，只是灯连整行、整列都照得到。 ／ 灯有好几盏，只要一盏照到就算亮，所以要一盏盏看。 ／ 宝宝题分三句比两条斜线；这里用 `or` 并成一句，还多比了同一行、同一列。 ／ 宝宝题比完就交出；这里有一盏灯照到就马上交出 True，全都照不到才交出 False。
+
+--- vary[0]：原题 → 🔀 变形题 1「只照行和列的灯」
+原题是：每盏灯照亮整行、整列和两条斜线（像国际象棋的皇后） ；这道改成：每盏灯只照亮整行和整列，不照斜线（像象棋里的车）
+题目：`n` × `n` 的方格里开着一些灯 `lamps`，每盏灯只照亮自己所在的整行和整列（不照斜线）。同一盏灯可能写了好几次。按顺序问 `queries` 里的格子：亮就记 1，不亮就记 0；每问完一格，就关掉这一格和周围 8 格里的灯。交出记下的结果。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import defaultdict
+  2        class Solution:
+  3            def gridIllumination(self, n: int, lamps: List[List[int]], queries: List[List[int]]) -> List[int]:
+  5                row_count = defaultdict(int)
+  6                col_count = defaultdict(int)
+  7                lamps_on = set()
+  8                for r, c in lamps:
+  9                    if (r, c) in lamps_on:
+ 10                        continue
+ 11                    lamps_on.add((r, c))
+ 12                    row_count[r] += 1
+ 13                    col_count[c] += 1
+ 14                answer = []
+ 15                for r, c in queries:
+ 16 [改了]             if row_count[r] > 0 or col_count[c] > 0:      ← 原来是：if row_count[r] > 0 or col_count[c] > 0 or diag_count[r - c] > 0 or anti_count[r + c] > 0:
+ 17                        answer.append(1)
+ 18                    else:
+ 19                        answer.append(0)
+ 21                    for x in range(r - 1, r + 2):
+ 22                        for y in range(c - 1, c + 2):
+ 23                            if (x, y) in lamps_on:
+ 24                                lamps_on.remove((x, y))
+ 25                                row_count[x] -= 1
+ 26                                col_count[y] -= 1
+ 27                return answer
+  「我的解法」里拿掉的行：diag_count = defaultdict(int) ｜ anti_count = defaultdict(int) ｜ diag_count[r - c] += 1 ｜ anti_count[r + c] += 1 ｜ diag_count[x - y] -= 1 ｜ anti_count[x + y] -= 1
+
+--- vary[1]：原题 → 🔀 变形题 2「被几盏灯照着」
+原题是：问一个格子亮不亮：亮记 1，不亮记 0 ；这道改成：问一个格子正被几盏灯照着，记下灯的盏数
+题目：`n` × `n` 的方格里开着一些灯 `lamps`（同一盏灯可能写了好几次），每盏灯照亮自己那一格，还有它的整行、整列和两条斜线。按顺序问 `queries` 里的格子：这一格正被几盏灯照着？每问完一格，就关掉这一格和周围 8 格里的灯。按顺序交出每次的盏数。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import defaultdict
+  2        class Solution:
+  3 [改了]     def countLamps(self, n: int, lamps: List[List[int]], queries: List[List[int]]) -> List[int]:      ← 原来是：def gridIllumination(self, n: int, lamps: List[List[int]], queries: List[List[int]]) -> List[int]:
+  5                row_count = defaultdict(int)
+  6                col_count = defaultdict(int)
+  7                diag_count = defaultdict(int)
+  8                anti_count = defaultdict(int)
+  9                lamps_on = set()
+ 10                for r, c in lamps:
+ 11                    if (r, c) in lamps_on:
+ 12                        continue
+ 13                    lamps_on.add((r, c))
+ 14                    row_count[r] += 1
+ 15                    col_count[c] += 1
+ 16                    diag_count[r - c] += 1
+ 17                    anti_count[r + c] += 1
+ 18                answer = []
+ 19                for r, c in queries:
+ 20 [改了]             lit = row_count[r] + col_count[c] + diag_count[r - c] + anti_count[r + c]      ← 原来是：if row_count[r] > 0 or col_count[c] > 0 or diag_count[r - c] > 0 or anti_count[r + c] > 0:
+ 21 [新加]             if (r, c) in lamps_on:
+ 22 [新加]                 lit -= 3
+ 23 [改了]             answer.append(lit)      ← 原来是：answer.append(1)
+ 25                    for x in range(r - 1, r + 2):
+ 26                        for y in range(c - 1, c + 2):
+ 27                            if (x, y) in lamps_on:
+ 28                                lamps_on.remove((x, y))
+ 29                                row_count[x] -= 1
+ 30                                col_count[y] -= 1
+ 31                                diag_count[x - y] -= 1
+ 32                                anti_count[x + y] -= 1
+ 33                return answer
+  「我的解法」里拿掉的行：else: ｜ answer.append(0)
+
+--- vary[2]：原题 → 🏢 大厂面试追问「关灯范围变大」
+面试官追问：如果每次问完，要关掉的不是周围 3×3，而是离它 d 格以内的所有灯呢？
+原题是：每问完一格，关掉这一格和周围 8 格（3×3 方块）里的灯 ；这道改成：每问完一格，关掉离它不超过 `d` 格的所有灯（以它为中心、边长 2d+1 的方块）
+题目：`n` × `n` 的方格里开着一些灯 `lamps`（同一盏灯可能写了好几次），每盏灯照亮整行、整列和两条斜线。按顺序问 `queries` 里的格子：亮记 1，不亮记 0。每问完一格，就关掉以它为中心、边长 2d+1 的方块里的灯（行、列都相差不超过 `d`）。交出记下的结果。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        from collections import defaultdict
+  2        class Solution:
+  3 [改了]     def gridIlluminationRange(self, n: int, lamps: List[List[int]], queries: List[List[int]], d: int) -> List[int]:      ← 原来是：def gridIllumination(self, n: int, lamps: List[List[int]], queries: List[List[int]]) -> List[int]:
+  5                row_count = defaultdict(int)
+  6                col_count = defaultdict(int)
+  7                diag_count = defaultdict(int)
+  8                anti_count = defaultdict(int)
+  9                lamps_on = set()
+ 10                for r, c in lamps:
+ 11                    if (r, c) in lamps_on:
+ 12                        continue
+ 13                    lamps_on.add((r, c))
+ 14                    row_count[r] += 1
+ 15                    col_count[c] += 1
+ 16                    diag_count[r - c] += 1
+ 17                    anti_count[r + c] += 1
+ 18                answer = []
+ 19                for r, c in queries:
+ 20                    if row_count[r] > 0 or col_count[c] > 0 or diag_count[r - c] > 0 or anti_count[r + c] > 0:
+ 21                        answer.append(1)
+ 22                    else:
+ 23                        answer.append(0)
+ 25 [改了]             for x in range(r - d, r + d + 1):      ← 原来是：for x in range(r - 1, r + 2):
+ 26 [改了]                 for y in range(c - d, c + d + 1):      ← 原来是：for y in range(c - 1, c + 2):
+ 27                            if (x, y) in lamps_on:
+ 28                                lamps_on.remove((x, y))
+ 29                                row_count[x] -= 1
+ 30                                col_count[y] -= 1
+ 31                                diag_count[x - y] -= 1
+ 32                                anti_count[x + y] -= 1
+ 33                return answer
+
+=== ID: ext-number-of-squareful-arrays
+原题：接着刷 · Number of Squareful Arrays（平方数组的数目）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「和前面一样高吗」：小朋友按身高排好了队，一样高的挨在一起，`line` 是他们的身高。第 `i` 个小朋友（从 0 数）和他前面那个人一样高吗？一样交出 True；不一样，或者前面没人，交出 False。
+🍼 答案：
+  1  def same_as_front(line: list[int], i: int) -> bool:
+  2      if i > 0 and line[i] == line[i - 1]:
+  3          return True
+  4      return False
+🧩 热身小题「一样的数不重复数」：把 nums 里的数重新排队（里面可能有一样的数），一共有几种看起来不同的排法？比如 [1, 1, 2] 只有 112、121、211 三种。试试先排序，再一个位置一个位置放数，用 used 记哪些用过。
+🧩 答案：
+  1  def count_lines(nums: list[int]) -> int:
+  2      nums.sort()
+  3      used = [False] * len(nums)
+  4      def ways(placed):
+  5          if placed == len(nums):
+  6              return 1
+  7          total = 0
+  8          for i in range(len(nums)):
+  9              if used[i] or (i > 0 and nums[i] == nums[i - 1] and not used[i - 1]):
+ 10                  continue
+ 11              used[i] = True
+ 12              total += ways(placed + 1)
+ 13              used[i] = False
+ 14          return total
+ 15      return ways(0)
+（页面上已有的逐行对比说明，供参考）：宝宝题给一个位置 `i`，问它和前一个一不一样；热身小题只给 `nums`，要数出有几种看起来不同的排法。 ／ 宝宝题的队是排好的；这里要自己先排好，一样的数才会挨在一起。 ／ 准备一排记号 `used`，记下哪些数已经放进队里了。 ／ 一个位置一个位置放，用自己叫自己的 `ways`；`placed` 是已经放了几个。 ／ 所有数都放好了，就是排好了 1 种。 ／ 准备 `total`，把这一格放不同的数得到的排法加起来。 ／ 宝宝题的 `i` 是给好的；这里每个数都要试着放进这一格。 ／ 宝宝题只比和前一个一不一样；这里一样、而且前一个还没用过才跳过，免得数重；自己用过的也跳过。 ／ 宝宝题一样就交出 True；这里该跳过的数不放，直接换下一个数试。 ／ 热身小题不用交出 True 或 False：不跳过的数，就接着往下放。 ／ 把这个数放进这一格，记作用过，后面就不会再放它。 ／ 接着去放下一格，把后面数到的排法加进 `total`。 ／ 数完再把它拿下来，让别的数也能试这一格。 ／ 这一格每个数都试过了，交出加好的排法数。 ／ 从一个都还没放开始数，交出一共几种排法。
+
+--- vary[0]：原题 → 🔀 变形题 1「相邻的差是平方数」
+原题是：相邻两个数加起来是完全平方数 ；这道改成：相邻两个数的差（大的减小的）是完全平方数
+题目：把一排数 `nums` 重新排队，要求每两个相邻的数，大的减小的得到的差都是完全平方数（0、1、4、9、16……，也就是某个整数乘它自己）。一样的数换一下位置算同一种排法。数一数有几种不同的排法。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import math
+  2        class Solution:
+  3 [改了]     def numSquareDiffPerms(self, nums: List[int]) -> int:      ← 原来是：def numSquarefulPerms(self, nums: List[int]) -> int:
+  4                nums.sort()
+  5                n = len(nums)
+  6                used = [False] * n
+  7                def is_square(x):
+  8                    root = math.isqrt(x)
+  9                    return root * root == x
+ 11                def count_ways(last, placed):
+ 12                    if placed == n:
+ 13                        return 1
+ 14                    total = 0
+ 15                    for i in range(n):
+ 16                        if used[i]:
+ 17                            continue
+ 19                        if i > 0 and nums[i] == nums[i - 1] and not used[i - 1]:
+ 20                            continue
+ 21 [改了]                 if placed > 0 and not is_square(abs(last - nums[i])):      ← 原来是：if placed > 0 and not is_square(last + nums[i]):
+ 22                            continue
+ 23                        used[i] = True
+ 24                        total += count_ways(nums[i], placed + 1)
+ 25                        used[i] = False
+ 26                    return total
+ 27                return count_ways(0, 0)
+
+--- vary[1]：原题 → 🔀 变形题 2「最小的那种排法」
+原题是：数一数一共有几种排法 ；这道改成：交出其中最小的那种排法（先比第一个数，小的算小），一种都没有就交出空列表
+题目：把一排数 `nums` 重新排队，要求每两个相邻的数加起来都是完全平方数。可能有好几种排法，交出最小的那一种：先比第一个数，小的算小；一样就比第二个数……（像字典里排单词的顺序）。一种排法都没有，就交出空列表 []。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import math
+  2        class Solution:
+  3 [改了]     def smallestSquareful(self, nums: List[int]) -> List[int]:      ← 原来是：def numSquarefulPerms(self, nums: List[int]) -> int:
+  4                nums.sort()
+  5                n = len(nums)
+  6                used = [False] * n
+  7 [新加]         line = []
+  8                def is_square(x):
+  9                    root = math.isqrt(x)
+ 10                    return root * root == x
+ 12 [改了]         def find_line(last, placed):      ← 原来是：def count_ways(last, placed):
+ 13                    if placed == n:
+ 14 [改了]                 return True      ← 原来是：return 1
+ 15                    for i in range(n):
+ 16                        if used[i]:
+ 17                            continue
+ 19                        if i > 0 and nums[i] == nums[i - 1] and not used[i - 1]:
+ 20                            continue
+ 21                        if placed > 0 and not is_square(last + nums[i]):
+ 22                            continue
+ 23                        used[i] = True
+ 24 [新加]                 line.append(nums[i])
+ 25 [改了]                 if find_line(nums[i], placed + 1):      ← 原来是：total += count_ways(nums[i], placed + 1)
+ 26 [新加]                     return True
+ 27 [新加]                 line.pop()
+ 28                        used[i] = False
+ 29 [改了]             return False      ← 原来是：return total
+ 30 [新加]         if find_line(0, 0):
+ 31 [改了]             return line      ← 原来是：return count_ways(0, 0)
+ 32 [新加]         return []
+  「我的解法」里拿掉的行：total = 0
+
+--- vary[2]：原题 → 🏢 大厂面试追问「排成一个圈」
+面试官追问：如果大家围成一个圈坐，最后一个数和第一个数也算挨着，有几种排法？
+原题是：排成一排，只有中间挨着的两个数要加起来是完全平方数 ；这道改成：排成一个圈（座位有编号），最后一个数和第一个数也挨着，加起来也要是完全平方数
+题目：有 `n` 个座位围成一圈，从 1 号开始编号。把一排数 `nums`（至少 2 个）放上去，每个座位放一个，要求每两个挨着的数加起来都是完全平方数（像 9 = 3×3），最后一个座位和 1 号座位也挨着。一样的数换位置算同一种。数一数有几种放法。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import math
+  2        class Solution:
+  3 [改了]     def numSquarefulCircles(self, nums: List[int]) -> int:      ← 原来是：def numSquarefulPerms(self, nums: List[int]) -> int:
+  4                nums.sort()
+  5                n = len(nums)
+  6                used = [False] * n
+  7                def is_square(x):
+  8                    root = math.isqrt(x)
+  9                    return root * root == x
+ 11 [改了]         def count_ways(last, placed, first):      ← 原来是：def count_ways(last, placed):
+ 12                    if placed == n:
+ 13 [新加]                 if is_square(last + first):
+ 14                            return 1
+ 15 [新加]                 return 0
+ 16                    total = 0
+ 17                    for i in range(n):
+ 18                        if used[i]:
+ 19                            continue
+ 21                        if i > 0 and nums[i] == nums[i - 1] and not used[i - 1]:
+ 22                            continue
+ 23                        if placed > 0 and not is_square(last + nums[i]):
+ 24                            continue
+ 25 [新加]                 if placed == 0:
+ 26 [新加]                     first = nums[i]
+ 27                        used[i] = True
+ 28 [改了]                 total += count_ways(nums[i], placed + 1, first)      ← 原来是：total += count_ways(nums[i], placed + 1)
+ 29                        used[i] = False
+ 30                    return total
+ 31 [改了]         return count_ways(0, 0, 0)      ← 原来是：return count_ways(0, 0)
+
+=== ID: ext-number-of-ways-to-arrive-at-destination
+原题：接着刷 · Number of Ways to Arrive at Destination（到达目的地的方案数）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「记最快纪录」：运动会跑步比赛，`times` 是每个人跑完用了几秒，秒数越少越快。交出最快的成绩。试试自己一个一个比，边看边记下最快纪录。
+🍼 答案：
+  1  def fastest(times: list[int]) -> int:
+  2      best = float('inf')
+  3      for t in times:
+  4          if t < best:
+  5              best = t
+  6      return best
+🧩 热身小题「更快就重新数」：有几条路都能到同一个路口，每条写成 [用时, 这样走有几种走法]。交出 [最少用时, 用最少时间到达的走法一共几种]。比如 [[5, 2], [3, 1], [3, 4]]：最快 3 分钟，走法 1 + 4 = 5 种。
+🧩 答案：
+  1  def best_ways(arrivals: list[list[int]]) -> list[int]:
+  2      shortest = float('inf')
+  3      ways = 0
+  4      for time, count in arrivals:
+  5          if time < shortest:
+  6              shortest = time
+  7              ways = count
+  8          elif time == shortest:
+  9              ways += count
+ 10      return [shortest, ways]
+（页面上已有的逐行对比说明，供参考）：宝宝题每人只有一个成绩，交出最快的；热身小题每条路还带着走法数，要一起交出最少用时和走法数。 ／ 还是先写无穷大，谁都比它快；名字换成 `shortest`，记最少用时。 ／ 多记一样东西：最快的走法一共几种，先写 0。 ／ 每条路有两样东西：用时 `time` 和走法 `count`，一起拿出来。 ／ 还是比谁更快，名字换成了 `time` 和 `shortest`。 ／ 破了纪录就改纪录，名字换成了 `shortest` 和 `time`。 ／ 破了纪录，以前数的走法都不算了，从这条路的 `count` 重新数。 ／ 和纪录一样快，这条路的走法也算数，加到 `ways` 上。 ／ 宝宝题只交出最快成绩；这里还要一起交出走法数 `ways`。
+
+--- vary[0]：原题 → 🔀 变形题 1「单行道的最快走法」
+原题是：每条路都是双向的，两头都能走 ；这道改成：每条路都是单行道，只能从 `u` 开到 `v`，不能倒着开
+题目：有 `n` 个路口，`roads` 里每条路写成 [u, v, 时间]。这次每条路都是单行道，只能从路口 u 开到路口 v，不能倒着开。从路口 0 到路口 n-1，用时最少的走法有几种？答案对 10^9+7 取余；走不到就交出 0。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import heapq
+  2        class Solution:
+  3            def countPaths(self, n: int, roads: List[List[int]]) -> int:
+  4                MOD = 10**9 + 7
+  6                graph = []
+  7                for i in range(n):
+  8                    graph.append([])
+  9                for u, v, travel_time in roads:
+ 10                    graph[u].append((v, travel_time))
+ 11                shortest = [float('inf')] * n
+ 12                ways = [0] * n
+ 13                shortest[0] = 0
+ 14                ways[0] = 1
+ 15                heap = [(0, 0)]
+ 16                while heap:
+ 17                    dist, node = heapq.heappop(heap)
+ 19                    if dist > shortest[node]:
+ 20                        continue
+ 21                    for neighbor, travel_time in graph[node]:
+ 22                        new_dist = dist + travel_time
+ 23                        if new_dist < shortest[neighbor]:
+ 25                            shortest[neighbor] = new_dist
+ 26                            ways[neighbor] = ways[node]
+ 27                            heapq.heappush(heap, (new_dist, neighbor))
+ 28                        elif new_dist == shortest[neighbor]:
+ 30                            ways[neighbor] = (ways[neighbor] + ways[node]) % MOD
+ 31                return ways[n - 1]
+  「我的解法」里拿掉的行：graph[v].append((u, travel_time))
+
+--- vary[1]：原题 → 🔀 变形题 2「最快路线最少几条路」
+原题是：数一数用时最少的走法有几种 ；这道改成：在用时最少的走法里，找出最少要走几条路
+题目：有 `n` 个路口，`roads` 里每条双向的路写成 [u, v, 时间]。从路口 0 到路口 n-1，先要用时最少；用时最少的走法可能有好几种，交出其中最少要走几条路。保证能走到。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import heapq
+  2        class Solution:
+  3 [改了]     def fewestRoads(self, n: int, roads: List[List[int]]) -> int:      ← 原来是：def countPaths(self, n: int, roads: List[List[int]]) -> int:
+  5                graph = []
+  6                for i in range(n):
+  7                    graph.append([])
+  8                for u, v, travel_time in roads:
+  9                    graph[u].append((v, travel_time))
+ 10                    graph[v].append((u, travel_time))
+ 11                shortest = [float('inf')] * n
+ 12 [改了]         steps = [0] * n      ← 原来是：ways = [0] * n
+ 13                shortest[0] = 0
+ 14 [改了]         steps[0] = 0      ← 原来是：ways[0] = 1
+ 15                heap = [(0, 0)]
+ 16                while heap:
+ 17                    dist, node = heapq.heappop(heap)
+ 19                    if dist > shortest[node]:
+ 20                        continue
+ 21                    for neighbor, travel_time in graph[node]:
+ 22                        new_dist = dist + travel_time
+ 23                        if new_dist < shortest[neighbor]:
+ 25                            shortest[neighbor] = new_dist
+ 26 [改了]                     steps[neighbor] = steps[node] + 1      ← 原来是：ways[neighbor] = ways[node]
+ 27                            heapq.heappush(heap, (new_dist, neighbor))
+ 28                        elif new_dist == shortest[neighbor]:
+ 30 [改了]                     steps[neighbor] = min(steps[neighbor], steps[node] + 1)      ← 原来是：ways[neighbor] = (ways[neighbor] + ways[node]) % MOD
+ 31 [改了]         return steps[n - 1]      ← 原来是：return ways[n - 1]
+  「我的解法」里拿掉的行：MOD = 10**9 + 7
+
+--- vary[2]：原题 → 🏢 大厂面试追问「先去接朋友」
+面试官追问：如果中途必须先到路口 k 接一个朋友，再去终点，最快的走法有几种？
+原题是：从路口 0 直接去路口 n-1，数用时最少的走法 ；这道改成：中途必须先到路口 `k` 接一个朋友，再去路口 n-1，数这样走用时最少的走法
+题目：有 `n` 个路口，`roads` 里每条双向的路写成 [u, v, 时间]，任意两个路口都能走到。你从路口 0 出发，先到路口 `k` 接一个朋友，再去路口 n-1（接到朋友后，走过的路口可以再走）。这样走，用时最少的走法有几种？答案对 10^9+7 取余。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        import heapq
+  2        class Solution:
+  3 [改了]     def countPathsVia(self, n: int, roads: List[List[int]], k: int) -> int:      ← 原来是：def countPaths(self, n: int, roads: List[List[int]]) -> int:
+  4                MOD = 10**9 + 7
+  6                graph = []
+  7                for i in range(n):
+  8                    graph.append([])
+  9                for u, v, travel_time in roads:
+ 10                    graph[u].append((v, travel_time))
+ 11                    graph[v].append((u, travel_time))
+ 12 [新加]         def dijkstra(start):
+ 13                    shortest = [float('inf')] * n
+ 14                    ways = [0] * n
+ 15 [改了]             shortest[start] = 0      ← 原来是：shortest[0] = 0
+ 16 [改了]             ways[start] = 1      ← 原来是：ways[0] = 1
+ 17 [改了]             heap = [(0, start)]      ← 原来是：heap = [(0, 0)]
+ 18                    while heap:
+ 19                        dist, node = heapq.heappop(heap)
+ 21                        if dist > shortest[node]:
+ 22                            continue
+ 23                        for neighbor, travel_time in graph[node]:
+ 24                            new_dist = dist + travel_time
+ 25                            if new_dist < shortest[neighbor]:
+ 27                                shortest[neighbor] = new_dist
+ 28                                ways[neighbor] = ways[node]
+ 29                                heapq.heappush(heap, (new_dist, neighbor))
+ 30                            elif new_dist == shortest[neighbor]:
+ 32                                ways[neighbor] = (ways[neighbor] + ways[node]) % MOD
+ 33 [改了]             return ways      ← 原来是：return ways[n - 1]
+ 34 [新加]         to_friend = dijkstra(0)
+ 35 [新加]         from_friend = dijkstra(k)
+ 36 [新加]         return to_friend[k] * from_friend[n - 1] % MOD
+
+=== ID: ext-battleships-in-a-board
+原题：接着刷 · Battleships in a Board（棋盘上的战舰）
+
+--- b2m：🍼 宝宝题 → 🧩 热身小题
+🍼 宝宝题「这格是船头吗」：一排格子 `row`，'X' 是船，'.' 是水，连着的 X 是一艘船，最左边那格叫船头。第 `c` 格（从 0 数）是船头就交出 True，不是就交出 False。
+🍼 答案：
+  1  def is_head(row: str, c: int) -> bool:
+  2      if row[c] != 'X':
+  3          return False
+  4      return c == 0 or row[c - 1] != 'X'
+🧩 热身小题「只数船头」：一排格子 row 是个字符串，'X' 是船，'.' 是水，连着的 X 是一艘船。数一数一共几艘：只数船头，也就是自己是 X、左边不是 X 的格子。
+🧩 答案：
+  1  def count_ships(row: str) -> int:
+  2      count = 0
+  3      for c in range(len(row)):
+  4          if row[c] == 'X' and (c == 0 or row[c - 1] != 'X'):
+  5              count += 1
+  6      return count
+（页面上已有的逐行对比说明，供参考）：宝宝题给了一格 `c`，只问它是不是船头；热身小题只给一排 `row`，要自己看每一格，数出一共几艘船。 ／ 要数船，先准备一个从 0 开始的 `count`。 ／ 宝宝题只看给好的一格；这里要用 for 让 `c` 走过每一格。 ／ 宝宝题分两步：不是船就交出 False，是船再看左边；这里用 `and` 合成一句，两样都对才是船头。 ／ 找到一个船头，就是找到一艘船，让 `count` 加 1。 ／ 交出的不再是 True 或 False，而是数好的船数 `count`。
+
+--- vary[0]：原题 → 🔀 变形题 1「只数竖着的船」
+原题是：横着的、竖着的船都要数 ；这道改成：只数竖着放的船（至少两格长），横着的和只有一格的都不算
+题目：棋盘 `board` 上 'X' 是战舰，'.' 是空位。战舰是横着或竖着的一条直线，船和船之间一定隔着空位。这次只数竖着放的船：至少两格长、上下排成一列。横着的船和只有一格的小船都不算。交出有几艘。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def countVerticalShips(self, board: list[list[str]]) -> int:      ← 原来是：def countBattleships(self, board: list[list[str]]) -> int:
+  3                rows = len(board)
+  4                cols = len(board[0])
+  5                count = 0
+  6                for r in range(rows):
+  7                    for c in range(cols):
+  8                        if board[r][c] != 'X':
+  9                            continue
+ 11                        if r > 0 and board[r - 1][c] == 'X':
+ 12                            continue
+ 13                        if c > 0 and board[r][c - 1] == 'X':
+ 14                            continue
+ 15 [新加]                 if r + 1 < rows and board[r + 1][c] == 'X':
+ 16                            count += 1
+ 17                return count
+
+--- vary[1]：原题 → 🔀 变形题 2「最长的船有多长」
+原题是：数一数一共有几艘船 ；这道改成：交出最长的那艘船有几格长
+题目：棋盘 `board` 上 'X' 是战舰，'.' 是空位。战舰是横着或竖着的一条直线，船和船之间一定隔着空位。交出最长的那艘船有几格长；一艘船都没有就交出 0。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def longestBattleship(self, board: list[list[str]]) -> int:      ← 原来是：def countBattleships(self, board: list[list[str]]) -> int:
+  3                rows = len(board)
+  4                cols = len(board[0])
+  5                count = 0
+  6                for r in range(rows):
+  7                    for c in range(cols):
+  8                        if board[r][c] != 'X':
+  9                            continue
+ 11                        if r > 0 and board[r - 1][c] == 'X':
+ 12                            continue
+ 13                        if c > 0 and board[r][c - 1] == 'X':
+ 14                            continue
+ 15 [改了]                 down = 1      ← 原来是：count += 1
+ 16 [新加]                 while r + down < rows and board[r + down][c] == 'X':
+ 17 [新加]                     down += 1
+ 18 [新加]                 right = 1
+ 19 [新加]                 while c + right < cols and board[r][c + right] == 'X':
+ 20 [新加]                     right += 1
+ 21 [新加]                 count = max(count, down, right)
+ 22                return count
+
+--- vary[2]：原题 → 🏢 大厂面试追问「斜着放的船」
+面试官追问：如果战舰还可以斜着放（船和船连斜着都不挨着），怎么只扫一遍数出来？
+原题是：船只有横着和竖着两种，船和船之间上下左右隔着空位 ；这道改成：船还可以斜着放（左上到右下、右上到左下），船和船之间连斜着也不挨着
+题目：棋盘 `board` 上 'X' 是战舰，'.' 是空位。每艘船是一条直线，可以横着、竖着，也可以斜着（左上到右下，或右上到左下）。船和船之间一定隔着空位，连斜着都不会挨着。数一数一共有几艘船。
+答案（[改了] / [新加] 是和「我的解法」比改过的行）：
+  1        class Solution:
+  2 [改了]     def countBattleshipsSlanted(self, board: list[list[str]]) -> int:      ← 原来是：def countBattleships(self, board: list[list[str]]) -> int:
+  3                rows = len(board)
+  4                cols = len(board[0])
+  5                count = 0
+  6                for r in range(rows):
+  7                    for c in range(cols):
+  8                        if board[r][c] != 'X':
+  9                            continue
+ 11                        if r > 0 and board[r - 1][c] == 'X':
+ 12                            continue
+ 13                        if c > 0 and board[r][c - 1] == 'X':
+ 14                            continue
+ 15 [新加]                 if r > 0 and c > 0 and board[r - 1][c - 1] == 'X':
+ 16 [新加]                     continue
+ 17 [新加]                 if r > 0 and c + 1 < cols and board[r - 1][c + 1] == 'X':
+ 18 [新加]                     continue
+ 19                        count += 1
+ 20                return count

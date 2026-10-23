@@ -1,0 +1,331 @@
+{
+ "id": "ext-minimum-operations-to-make-elements-within-k-subarrays-equal",
+ "vars": [
+  {
+   "was": "`k` 段只要不重叠就行，两段可以紧挨着",
+   "now": "相邻两段中间至少要隔开一个数，不能紧挨着",
+   "title": "段和段要隔开",
+   "ask": "给你一排数 `nums` 和两个数 `x`、`k`。每次能把一个数加 1 或减 1。要在 `nums` 里挑出 `k` 段，每段是连着的 `x` 个数，段里的数要改成全都一样；段和段不能重叠，相邻两段中间还要至少隔开一个数。最少要改几次？保证 `nums` 放得下这么多段。",
+   "fn": "minOperationsApart",
+   "tests": [
+    {
+     "in": {
+      "nums": [
+       3,
+       3,
+       3,
+       3,
+       9
+      ],
+      "x": 2,
+      "k": 2
+     },
+     "out": 6
+    },
+    {
+     "in": {
+      "nums": [
+       5,
+       -2,
+       1,
+       3,
+       7,
+       3,
+       6,
+       4,
+       -1
+      ],
+      "x": 3,
+      "k": 2
+     },
+     "out": 8
+    },
+    {
+     "in": {
+      "nums": [
+       1,
+       1,
+       9,
+       9,
+       5
+      ],
+      "x": 2,
+      "k": 2
+     },
+     "out": 4
+    },
+    {
+     "in": {
+      "nums": [
+       4,
+       1,
+       4,
+       1,
+       4
+      ],
+      "x": 2,
+      "k": 1
+     },
+     "out": 3
+    },
+    {
+     "in": {
+      "nums": [
+       1,
+       2,
+       3
+      ],
+      "x": 1,
+      "k": 2
+     },
+     "out": 0
+    }
+   ],
+   "hint": "只改选法二那一句：最后一段前面要空出一个数，前面的段只能放进前 `i - x - 1` 个数，不再是前 `i - x` 个；第一段贴着开头时它是 -1，用 `max` 拉回 0。",
+   "code": "import heapq\n\n\nclass Solution:\n    def minOperationsApart(self, nums: List[int], x: int, k: int) -> int:\n        n = len(nums)\n        costs = self.window_costs(nums, x)\n        # best[i]: fewest steps for the groups made so far, using only the first i numbers\n        best = [0] * (n + 1)\n        for group in range(1, k + 1):\n            new_best = [float('inf')] * (n + 1)\n            for i in range(group * x, n + 1):\n                skip = new_best[i - 1]\n                take = best[max(i - x - 1, 0)] + costs[i - x]\n                new_best[i] = min(skip, take)\n            best = new_best\n        return best[n]\n\n    def window_costs(self, nums, x):\n        n = len(nums)\n        small = []\n        large = []\n        in_small = [False] * n\n        small_count = 0\n        small_sum = 0\n        large_sum = 0\n        costs = []\n        for i in range(n):\n            start = i - x + 1\n            # the number at start - 1 has just left the window\n            if start > 0:\n                old = start - 1\n                if in_small[old]:\n                    small_count -= 1\n                    small_sum -= nums[old]\n                else:\n                    large_sum -= nums[old]\n            # throw away heap tops that are no longer in the window\n            while len(small) > 0 and small[0][1] < start:\n                heapq.heappop(small)\n            while len(large) > 0 and large[0][1] < start:\n                heapq.heappop(large)\n            # put the new number into one of the two heaps\n            value = nums[i]\n            if len(small) > 0 and value <= -small[0][0]:\n                heapq.heappush(small, (-value, i))\n                in_small[i] = True\n                small_count += 1\n                small_sum += value\n            else:\n                heapq.heappush(large, (value, i))\n                large_sum += value\n            # small should hold half of the window (one more if the size is odd)\n            want = (min(i + 1, x) + 1) // 2\n            if small_count > want:\n                j = heapq.heappop(small)[1]\n                heapq.heappush(large, (nums[j], j))\n                in_small[j] = False\n                small_count -= 1\n                small_sum -= nums[j]\n                large_sum += nums[j]\n            elif small_count < want:\n                j = heapq.heappop(large)[1]\n                heapq.heappush(small, (-nums[j], j))\n                in_small[j] = True\n                small_count += 1\n                small_sum += nums[j]\n                large_sum -= nums[j]\n            # the window is full: work out its cost\n            if start >= 0:\n                while small[0][1] < start:\n                    heapq.heappop(small)\n                middle = -small[0][0]\n                large_count = x - small_count\n                cost = middle * small_count - small_sum + large_sum - middle * large_count\n                costs.append(cost)\n        return costs",
+   "bridge": "原题选法二是 `take = best[i - x] + costs[i - x]`，前面的段可以紧挨着最后一段；现在中间要空一个数，改成 `take = best[max(i - x - 1, 0)] + costs[i - x]`。算框的帮手 `window_costs` 和表格的其他句子一点都没变。",
+   "idea": "还是原题的两步：先算出每个长 `x` 的框改成全一样要几步，再用表格 `best` 一段一段地挑。不同的是最后一段前面要空出一个数，前面的段只能放在前 i-x-1 个数里。例子里 5 个数挑 2 段长 2 的，只能挑 [3, 3] 和 [3, 9]，中间空出一个 3；把 9 改成 3 要 6 步，所以交出 6。",
+   "ex": [
+    "和原题一样：拿出 Python 自带的「堆」工具：一个会自动把最小的放在最上面的盒子。",
+    "",
+    "",
+    "和原题一样：`Solution` 是装解法的盒子，照着写就行。",
+    "改了：方法改名叫 `minOperationsApart`（段和段要隔开）；`x` 还是每段的长度，`k` 还是要挑几段。",
+    "和原题一样：`n` 是一共有几个数。例子里是 5。",
+    "和原题一样：请帮手 `window_costs` 算出每个长 `x` 的框改成全一样要几步。例子里 `costs` 是 [0, 0, 0, 6]。",
+    "和原题一样：说明：`best[i]` 是只用前 i 个数、挑好目前这么多段时的最少步数。",
+    "和原题一样：一段都还没挑时什么也不用改，所以每格都是 0。",
+    "和原题一样：一段一段地加：第 1 段、第 2 段……一直到第 `k` 段。",
+    "和原题一样：为多挑一段准备新表，`float('inf')` 是比任何数都大的数，表示「还做不到」。",
+    "和原题一样：`i` 从 group×x 开始，少于这么多个数放不下这么多段。",
+    "和原题一样：选法一：最后一段不在第 i 个数这里结束，那就和只用前 i-1 个数一样。",
+    "改了：最后一段前面要空出一个数，前面的段只能用前 i-x-1 个数；`max` 取大的那个，第一段贴着开头时把 -1 当成 0。例子里 i=5：前 2 个数挑 1 段 0 步，加上 [3, 9] 的 6 步。",
+    "和原题一样：`min` 是挑小的：两种选法里哪个步数少就用哪个。",
+    "和原题一样：新表做好了，换成它，准备再多挑一段。",
+    "和原题一样：交出用上全部 n 个数、挑好 k 段的最少步数。例子里交出 6。",
+    "",
+    "和原题一样：帮手 `window_costs`：算出每个长 x 的框改成全一样最少要几步。",
+    "和原题一样：`n` 是有几个数。",
+    "和原题一样：堆 `small` 装框里小的那一半，存成负数，最上面就是小半边里最大的数。",
+    "和原题一样：堆 `large` 装框里大的那一半，最上面是大半边里最小的数。",
+    "和原题一样：`in_small` 记每个位置的数现在算不算在 `small` 里，先都是「不是」。",
+    "和原题一样：`small_count` 记 `small` 里还在框里的数有几个。",
+    "和原题一样：`small_sum` 记这些数加起来是多少。",
+    "和原题一样：`large_sum` 记 `large` 里还在框里的数加起来是多少。",
+    "和原题一样：`costs` 用来放每个框的步数。",
+    "和原题一样：框的右边界 `i` 从左往右走，每次放进一个新数。",
+    "和原题一样：`start` 是框的左边界，框还没装满时它是负数。",
+    "和原题一样：说明：位置 start-1 上的数刚刚离开了框。",
+    "和原题一样：`start` 大于 0，说明真有一个数要离开……",
+    "和原题一样：……它的位置叫 `old`。",
+    "和原题一样：如果它算在 `small` 里……",
+    "和原题一样：……`small` 的个数减 1……",
+    "和原题一样：……总和也减掉它。它先留在堆里，等露到最上面再扔。",
+    "和原题一样：否则它算在 `large` 里……",
+    "和原题一样：……就从 `large_sum` 里减掉它。",
+    "和原题一样：说明：把堆顶上已经不在框里的数扔掉。",
+    "和原题一样：只要 `small` 不空，而且最上面那个的位置在框外面……",
+    "和原题一样：……就用 `heappop` 拿走扔掉。",
+    "和原题一样：`large` 也一样：堆顶的位置在框外面……",
+    "和原题一样：……就扔掉。",
+    "和原题一样：说明：把新数放进两个堆中的一个。",
+    "和原题一样：新来的数叫 `value`。",
+    "和原题一样：如果 `small` 不空，而且新数不比小半边里最大的数大……",
+    "和原题一样：……就存成负数放进 `small`，让最大的浮到最上面。",
+    "和原题一样：记下：位置 i 的数在 `small` 里。",
+    "和原题一样：`small` 的个数加 1。",
+    "和原题一样：`small_sum` 加上它。",
+    "和原题一样：否则（新数比较大，或者 `small` 还是空的）……",
+    "和原题一样：……放进 `large`。",
+    "和原题一样：`large_sum` 加上它。",
+    "和原题一样：说明：`small` 要装一半的数，个数是单数时多装 1 个。",
+    "和原题一样：框里现在有 `min(i + 1, x)` 个数，加 1 再整除 2，就是一半往上取整。",
+    "和原题一样：如果 `small` 装多了……",
+    "和原题一样：……拿出 `small` 最上面的那个，位置叫 `j`……",
+    "和原题一样：……把它放进 `large`。",
+    "和原题一样：记下：它不在 `small` 里了。",
+    "和原题一样：`small` 的个数减 1。",
+    "和原题一样：`small_sum` 减掉它。",
+    "和原题一样：`large_sum` 加上它。",
+    "和原题一样：`elif` 是「否则如果」：如果 `small` 装少了……",
+    "和原题一样：……拿出 `large` 最上面的那个，位置叫 `j`……",
+    "和原题一样：……变成负数放进 `small`。",
+    "和原题一样：记下：它在 `small` 里了。",
+    "和原题一样：`small` 的个数加 1。",
+    "和原题一样：`small_sum` 加上它。",
+    "和原题一样：`large_sum` 减掉它。",
+    "和原题一样：说明：框装满了，算一算它要几步。",
+    "和原题一样：`start` 不是负数，说明框里正好有 x 个数。",
+    "和原题一样：`small` 顶上要是已经离开框的数……",
+    "和原题一样：……就扔掉，直到最上面是框里的数。",
+    "和原题一样：`small` 最上面的就是中间数 `middle`，全改成它步数最少。",
+    "和原题一样：大半边有几个数：一共 x 个，减去小半边的。",
+    "和原题一样：小的数都加到 `middle`，大的数都减到 `middle`，两边的步数加起来。",
+    "和原题一样：把这个框的步数记进 `costs`。",
+    "和原题一样：交出所有框的步数。例子里是 [0, 0, 0, 6]。"
+   ]
+  },
+  {
+   "was": "每段里的数要改成全都一样",
+   "now": "每段里的数要改成一级级台阶：从左到右，每个都比前一个正好大 1（像 4, 5, 6）",
+   "title": "改成一级级台阶",
+   "ask": "给你一排数 `nums` 和两个数 `x`、`k`。每次能把一个数加 1 或减 1。要在 `nums` 里挑出 `k` 段不重叠的、连着的 `x` 个数，每段都要改成一级级的台阶：从左到右，每个数都比前一个正好大 1（比如 4, 5, 6）。最少要改几次？保证 `nums` 放得下这么多段。",
+   "fn": "minStairOperations",
+   "tests": [
+    {
+     "in": {
+      "nums": [
+       1,
+       2,
+       9,
+       4,
+       5,
+       6
+      ],
+      "x": 3,
+      "k": 2
+     },
+     "out": 6
+    },
+    {
+     "in": {
+      "nums": [
+       5,
+       5,
+       5
+      ],
+      "x": 3,
+      "k": 1
+     },
+     "out": 2
+    },
+    {
+     "in": {
+      "nums": [
+       3,
+       9,
+       1,
+       2,
+       3
+      ],
+      "x": 3,
+      "k": 1
+     },
+     "out": 0
+    },
+    {
+     "in": {
+      "nums": [
+       7,
+       1,
+       8,
+       2
+      ],
+      "x": 2,
+      "k": 2
+     },
+     "out": 14
+    },
+    {
+     "in": {
+      "nums": [
+       0,
+       -1,
+       -2,
+       6
+      ],
+      "x": 2,
+      "k": 1
+     },
+     "out": 2
+    }
+   ],
+   "hint": "台阶减掉自己的位置就全一样了（4, 5, 6 减掉 0, 1, 2 都是 4）。先把每个数减掉位置，再交给原来的 `window_costs`，后面一句都不用改。",
+   "code": "import heapq\n\n\nclass Solution:\n    def minStairOperations(self, nums: List[int], x: int, k: int) -> int:\n        n = len(nums)\n        shifted = []\n        for i in range(n):\n            shifted.append(nums[i] - i)\n        costs = self.window_costs(shifted, x)\n        # best[i]: fewest steps for the groups made so far, using only the first i numbers\n        best = [0] * (n + 1)\n        for group in range(1, k + 1):\n            new_best = [float('inf')] * (n + 1)\n            for i in range(group * x, n + 1):\n                skip = new_best[i - 1]\n                take = best[i - x] + costs[i - x]\n                new_best[i] = min(skip, take)\n            best = new_best\n        return best[n]\n\n    def window_costs(self, nums, x):\n        n = len(nums)\n        small = []\n        large = []\n        in_small = [False] * n\n        small_count = 0\n        small_sum = 0\n        large_sum = 0\n        costs = []\n        for i in range(n):\n            start = i - x + 1\n            # the number at start - 1 has just left the window\n            if start > 0:\n                old = start - 1\n                if in_small[old]:\n                    small_count -= 1\n                    small_sum -= nums[old]\n                else:\n                    large_sum -= nums[old]\n            # throw away heap tops that are no longer in the window\n            while len(small) > 0 and small[0][1] < start:\n                heapq.heappop(small)\n            while len(large) > 0 and large[0][1] < start:\n                heapq.heappop(large)\n            # put the new number into one of the two heaps\n            value = nums[i]\n            if len(small) > 0 and value <= -small[0][0]:\n                heapq.heappush(small, (-value, i))\n                in_small[i] = True\n                small_count += 1\n                small_sum += value\n            else:\n                heapq.heappush(large, (value, i))\n                large_sum += value\n            # small should hold half of the window (one more if the size is odd)\n            want = (min(i + 1, x) + 1) // 2\n            if small_count > want:\n                j = heapq.heappop(small)[1]\n                heapq.heappush(large, (nums[j], j))\n                in_small[j] = False\n                small_count -= 1\n                small_sum -= nums[j]\n                large_sum += nums[j]\n            elif small_count < want:\n                j = heapq.heappop(large)[1]\n                heapq.heappush(small, (-nums[j], j))\n                in_small[j] = True\n                small_count += 1\n                small_sum += nums[j]\n                large_sum -= nums[j]\n            # the window is full: work out its cost\n            if start >= 0:\n                while small[0][1] < start:\n                    heapq.heappop(small)\n                middle = -small[0][0]\n                large_count = x - small_count\n                cost = middle * small_count - small_sum + large_sum - middle * large_count\n                costs.append(cost)\n        return costs",
+   "bridge": "原题直接 `costs = self.window_costs(nums, x)`；现在先做一个 `shifted`，每个数减掉自己的位置，再 `costs = self.window_costs(shifted, x)`。帮手 `window_costs` 和挑段的表格 `best` 一句都没改：减完位置以后，「改成台阶」就变成了「改成全一样」。",
+   "idea": "还是原题的两步：算出每个框要几步，再用表格 `best` 挑出最省的几段。不同的是要改成台阶：每个数先减掉自己的位置，台阶就变成全一样的数，改成台阶的步数就是改成全一样的步数。例子里 [1, 2, 9] 改成 1, 2, 3 要 6 步，[4, 5, 6] 已经是台阶，所以交出 6。",
+   "ex": [
+    "和原题一样：拿出 Python 自带的「堆」工具：一个会自动把最小的放在最上面的盒子。",
+    "",
+    "",
+    "和原题一样：`Solution` 是装解法的盒子，照着写就行。",
+    "改了：方法改名叫 `minStairOperations`（改成台阶最少几步）；`x` 还是每段的长度，`k` 还是要挑几段。",
+    "和原题一样：`n` 是一共有几个数。例子里是 6。",
+    "新加的：准备空列表 `shifted`，装「每个数减掉自己的位置」以后的数。",
+    "新加的：位置 `i` 从 0 到 n-1，一个一个拿出来。",
+    "新加的：每个数减掉自己的位置。台阶 4, 5, 6 减掉 0, 1, 2 就都变成 4。例子里 [1, 2, 9, 4, 5, 6] 变成 [1, 1, 7, 1, 1, 1]。",
+    "改了：把 `shifted` 交给帮手：减完位置再改成全一样，就等于原来改成台阶，步数一样多。例子里 `costs` 是 [6, 6, 6, 0]。",
+    "和原题一样：说明：`best[i]` 是只用前 i 个数、挑好目前这么多段时的最少步数。",
+    "和原题一样：一段都还没挑时什么也不用改，所以每格都是 0。",
+    "和原题一样：一段一段地加：第 1 段、第 2 段……一直到第 `k` 段。",
+    "和原题一样：为多挑一段准备新表，`float('inf')` 是比任何数都大的数，表示「还做不到」。",
+    "和原题一样：`i` 从 group×x 开始，少于这么多个数放不下这么多段。",
+    "和原题一样：选法一：最后一段不在第 i 个数这里结束，那就和只用前 i-1 个数一样。",
+    "和原题一样：选法二：最后一段正好是第 i-x 到 i-1 这 x 个数，花 `costs[i - x]` 步，再加上前面少挑一段的最少步数。",
+    "和原题一样：`min` 是挑小的：两种选法里哪个步数少就用哪个。",
+    "和原题一样：新表做好了，换成它，准备再多挑一段。",
+    "和原题一样：交出用上全部 n 个数、挑好 k 段的最少步数。例子里交出 6。",
+    "",
+    "和原题一样：帮手 `window_costs`：算出每个长 x 的框改成全一样最少几步。这次交给它的是 `shifted`，在里面还叫 `nums`。",
+    "和原题一样：`n` 是有几个数。",
+    "和原题一样：堆 `small` 装框里小的那一半，存成负数，最上面就是小半边里最大的数。",
+    "和原题一样：堆 `large` 装框里大的那一半，最上面是大半边里最小的数。",
+    "和原题一样：`in_small` 记每个位置的数现在算不算在 `small` 里，先都是「不是」。",
+    "和原题一样：`small_count` 记 `small` 里还在框里的数有几个。",
+    "和原题一样：`small_sum` 记这些数加起来是多少。",
+    "和原题一样：`large_sum` 记 `large` 里还在框里的数加起来是多少。",
+    "和原题一样：`costs` 用来放每个框的步数。",
+    "和原题一样：框的右边界 `i` 从左往右走，每次放进一个新数。",
+    "和原题一样：`start` 是框的左边界，框还没装满时它是负数。",
+    "和原题一样：说明：位置 start-1 上的数刚刚离开了框。",
+    "和原题一样：`start` 大于 0，说明真有一个数要离开……",
+    "和原题一样：……它的位置叫 `old`。",
+    "和原题一样：如果它算在 `small` 里……",
+    "和原题一样：……`small` 的个数减 1……",
+    "和原题一样：……总和也减掉它。它先留在堆里，等露到最上面再扔。",
+    "和原题一样：否则它算在 `large` 里……",
+    "和原题一样：……就从 `large_sum` 里减掉它。",
+    "和原题一样：说明：把堆顶上已经不在框里的数扔掉。",
+    "和原题一样：只要 `small` 不空，而且最上面那个的位置在框外面……",
+    "和原题一样：……就用 `heappop` 拿走扔掉。",
+    "和原题一样：`large` 也一样：堆顶的位置在框外面……",
+    "和原题一样：……就扔掉。",
+    "和原题一样：说明：把新数放进两个堆中的一个。",
+    "和原题一样：新来的数叫 `value`。",
+    "和原题一样：如果 `small` 不空，而且新数不比小半边里最大的数大……",
+    "和原题一样：……就存成负数放进 `small`，让最大的浮到最上面。",
+    "和原题一样：记下：位置 i 的数在 `small` 里。",
+    "和原题一样：`small` 的个数加 1。",
+    "和原题一样：`small_sum` 加上它。",
+    "和原题一样：否则（新数比较大，或者 `small` 还是空的）……",
+    "和原题一样：……放进 `large`。",
+    "和原题一样：`large_sum` 加上它。",
+    "和原题一样：说明：`small` 要装一半的数，个数是单数时多装 1 个。",
+    "和原题一样：框里现在有 `min(i + 1, x)` 个数，加 1 再整除 2，就是一半往上取整。",
+    "和原题一样：如果 `small` 装多了……",
+    "和原题一样：……拿出 `small` 最上面的那个，位置叫 `j`……",
+    "和原题一样：……把它放进 `large`。",
+    "和原题一样：记下：它不在 `small` 里了。",
+    "和原题一样：`small` 的个数减 1。",
+    "和原题一样：`small_sum` 减掉它。",
+    "和原题一样：`large_sum` 加上它。",
+    "和原题一样：`elif` 是「否则如果」：如果 `small` 装少了……",
+    "和原题一样：……拿出 `large` 最上面的那个，位置叫 `j`……",
+    "和原题一样：……变成负数放进 `small`。",
+    "和原题一样：记下：它在 `small` 里了。",
+    "和原题一样：`small` 的个数加 1。",
+    "和原题一样：`small_sum` 加上它。",
+    "和原题一样：`large_sum` 减掉它。",
+    "和原题一样：说明：框装满了，算一算它要几步。",
+    "和原题一样：`start` 不是负数，说明框里正好有 x 个数。",
+    "和原题一样：`small` 顶上要是已经离开框的数……",
+    "和原题一样：……就扔掉，直到最上面是框里的数。",
+    "和原题一样：`small` 最上面的就是中间数 `middle`，全改成它步数最少。",
+    "和原题一样：大半边有几个数：一共 x 个，减去小半边的。",
+    "和原题一样：小的数都加到 `middle`，大的数都减到 `middle`，两边的步数加起来。",
+    "和原题一样：把这个框的步数记进 `costs`。",
+    "和原题一样：交出所有框的步数。例子里是 [6, 6, 6, 0]。"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,100 @@
+{
+ "id": "graph-greedy-heap",
+ "title": "图、贪心与堆",
+ "why": "图题看着最吓人，其实只有存图 + DFS/BFS 两件事；贪心和堆则是几道高频题的固定套路，先把工具认熟再做题。",
+ "time": "约 40 分钟",
+ "sections": [
+  {
+   "h": "图怎么存：邻接表",
+   "body": "图就是「一堆点 + 点之间的连线」。代码里最常用的存法叫邻接表：为每个点记一个列表，写清它能直接到哪些点。\n两种写法：\n・点是 0..n-1 的数字：用列表的列表 `g = [[] for _ in range(n)]`。\n・点是字符串或不连续的数字：用字典 `g = {}`，配 `collections.defaultdict(list)` 最省事。\n无向图要两边都加：`g[a].append(b)` 和 `g[b].append(a)`。忘了加反向边是新手最常见的错。\n另一种存法叫邻接矩阵（`n*n` 的二维表），点多边少时很浪费，刷题一般不用。",
+   "code": "from collections import defaultdict\nedges = [(0, 1), (0, 2), (1, 2), (2, 3)]\ng = defaultdict(list)\nfor a, b in edges:\n    g[a].append(b)\n    g[b].append(a)          # 无向图: 两边都加\nfor node in sorted(g):\n    print(node, '->', g[node])",
+   "out": "0 -> [1, 2]\n1 -> [0, 2]\n2 -> [0, 1, 3]\n3 -> [2]"
+  },
+  {
+   "h": "DFS：一条路走到底，再回头",
+   "body": "DFS（深度优先搜索）的规则是：随便选一个邻居先走到最深，走不动了再退回来试别的邻居。\n写法就是递归：进入一个点 → 标记已访问 → 对每个没访问过的邻居递归。\n它和回溯是同一套东西，区别在于图的 DFS 一般**不撤销** `visited`（我们只想每个点访问一次），而回溯要撤销（我们要枚举所有路径）。\nDFS 适合：数连通块、判断能不能到达、找所有路径。",
+   "code": "from collections import defaultdict\ng = defaultdict(list)\nfor a, b in [(0, 1), (0, 2), (1, 3), (2, 3)]:\n    g[a].append(b); g[b].append(a)\nvisited = set()\norder = []\ndef dfs(u):\n    visited.add(u)\n    order.append(u)\n    for v in g[u]:\n        if v not in visited:\n            dfs(v)\ndfs(0)\nprint('DFS 访问顺序:', order)",
+   "out": "DFS 访问顺序: [0, 1, 3, 2]"
+  },
+  {
+   "h": "BFS：一层一层往外扩",
+   "body": "BFS（广度优先搜索）像水波纹：先访问所有距离 1 的点，再访问距离 2 的，以此类推。\n用队列实现：`from collections import deque`，`popleft()` 取队头，邻居 `append` 到队尾。\n关键点：把点放进队列时就标记 `visited`，不要等取出来才标记，否则同一个点会被重复入队。\nBFS 的杀手锏是求**最短步数**（边权都为 1 时）：第一次遇到某个点，走的步数一定最少。找最短路就用 BFS，找连通性用哪个都行。",
+   "code": "from collections import defaultdict, deque\ng = defaultdict(list)\nfor a, b in [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4)]:\n    g[a].append(b); g[b].append(a)\ndist = {0: 0}\nq = deque([0])\nwhile q:\n    u = q.popleft()\n    for v in g[u]:\n        if v not in dist:          # 入队时就登记\n            dist[v] = dist[u] + 1\n            q.append(v)\nprint('到各点最短步数:', dict(sorted(dist.items())))",
+   "out": "到各点最短步数: {0: 0, 1: 1, 2: 1, 3: 2, 4: 3}"
+  },
+  {
+   "h": "visited 为什么必须有",
+   "body": "图和树不一样，图里可能有环：A 连 B，B 连 A，甚至 A→B→C→A。\n没有 `visited`，DFS 会在两点之间来回跑，直接栈溢出（`RecursionError`）；BFS 会让队列无限膨胀。\n所以「进入一个点先标记」是图搜索的铁律。`visited` 可以是 `set`、布尔列表，网格题里也可以直接把走过的格子改成别的字符（原地标记）。\n下面用一个带环的小图演示：如果不判断 `visited`，访问次数会爆炸；判断了就刚好每点一次。",
+   "code": "g = {0: [1], 1: [2], 2: [0]}      # 一个环\ncount = 0\ndef dfs_bad(u, steps):\n    global count\n    count += 1\n    if steps == 0:                # 人为设上限, 否则无限递归\n        return\n    for v in g[u]:\n        dfs_bad(v, steps - 1)\ndfs_bad(0, 10)\nprint('没有 visited, 访问次数:', count)\nseen = set()\ndef dfs_ok(u):\n    seen.add(u)\n    for v in g[u]:\n        if v not in seen:\n            dfs_ok(v)\ndfs_ok(0)\nprint('有 visited, 访问点数:', len(seen))",
+   "out": "没有 visited, 访问次数: 11\n有 visited, 访问点数: 3"
+  },
+  {
+   "h": "网格题其实就是图",
+   "body": "「岛屿数量」（200 题）这类二维网格题，本质就是图：每个格子是一个点，它和上下左右四个格子相连。\n所以你不需要真的建邻接表，邻居直接用四个方向算出来：`(r+1,c) (r-1,c) (r,c+1) (r,c-1)`。\n必做的两件事：先判断坐标是否越界，再判断是否已访问、是否是陆地。这三个判断写在一起，代码就很稳。\n套路：外层双循环扫每个格子，遇到没访问过的陆地就计数加一，然后用 DFS/BFS 把整块陆地全部标记掉。",
+   "code": "grid = [['1', '1', '0'],\n        ['1', '0', '0'],\n        ['0', '0', '1']]\nR, C = len(grid), len(grid[0])\ndef sink(r, c):\n    if r < 0 or r >= R or c < 0 or c >= C or grid[r][c] != '1':\n        return\n    grid[r][c] = '0'                 # 原地标记为已访问\n    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n        sink(r + dr, c + dc)\nislands = 0\nfor r in range(R):\n    for c in range(C):\n        if grid[r][c] == '1':\n            islands += 1\n            sink(r, c)\nprint('岛屿数量:', islands)",
+   "out": "岛屿数量: 2"
+  },
+  {
+   "h": "并查集：只回答「你们是不是一伙的」",
+   "body": "并查集（Union-Find）是个很小的工具，只做两件事：\n・`union(a, b)`：把 a 和 b 所在的两组合并成一组。\n・`find(a)`：找出 a 所在组的代表（根）。两个点的根相同，就说明它们在同一组。\n它适合「不断加边，随时问连不连通」的题，比冗余连接、省份数量、判断图里有没有环。\n实现就是一个 `parent` 数组：`parent[x]` 记录 x 的上级，一直往上找到自己指向自己的那个就是根。`find` 里顺手把路径压平（路径压缩），速度几乎是常数。",
+   "code": "parent = list(range(6))          # 每个点一开始自己一组\ndef find(x):\n    while parent[x] != x:\n        parent[x] = parent[parent[x]]   # 路径压缩\n        x = parent[x]\n    return x\ndef union(a, b):\n    ra, rb = find(a), find(b)\n    if ra == rb:\n        return False                    # 本来就一组: 说明成环\n    parent[ra] = rb\n    return True\nprint(union(0, 1), union(1, 2), union(0, 2))\nprint('0 和 2 同组吗:', find(0) == find(2))\nprint('0 和 5 同组吗:', find(0) == find(5))\nprint('组数:', len({find(i) for i in range(6)}))",
+   "out": "True True False\n0 和 2 同组吗: True\n0 和 5 同组吗: False\n组数: 4"
+  },
+  {
+   "h": "贪心是什么：每步都拿眼前最好的",
+   "body": "贪心就是「每一步都选当下看起来最好的，不回头、不反悔」，指望这样走完全程刚好是全局最优。\n它和 DP 的区别：DP 会把所有可能都算一遍再挑最好的；贪心直接拍板，所以代码通常特别短。\n代价是：贪心不一定对。比如用面值 [1, 3, 4] 凑 6，贪心先拿 4，剩 2 只能拿 1+1，共 3 枚；而最优是 3+3，只要 2 枚。\n所以贪心的重点不是写代码，而是判断这道题能不能贪。",
+   "code": "coins = [4, 3, 1]\ntarget = 6\nleft, used = target, 0\nfor c in coins:\n    take = left // c\n    used += take\n    left -= take * c\nprint('贪心用了', used, '枚')\ndp = [0] + [99] * target\nfor j in range(1, target + 1):\n    for c in coins:\n        if j >= c:\n            dp[j] = min(dp[j], dp[j - c] + 1)\nprint('DP 最优是', dp[target], '枚')",
+   "out": "贪心用了 3 枚\nDP 最优是 2 枚"
+  },
+  {
+   "h": "怎么验证一个贪心策略靠不靠谱",
+   "body": "三个实用办法，按性价比排序：\n1. 举反例：花两分钟想一个小例子让你的策略失败。想得出来 → 策略错，赶紧换。\n2. 和暴力对拍：写一个一定正确的暴力解（回溯或 DP），再随机生成小数据，两边结果对比。这是最可靠的办法。\n3. 交换论证：假设最优解里某两步和我的选法不同，把它们换成我的选法后，答案不会变差 → 说明贪心成立。\n常见能贪的题型：按某个维度排序后扫一遍（分发饼干 455、无重叠区间、加油站、K 次取反 1005）。\n看到「排序后扫一遍」的形状，先怀疑是贪心题。",
+   "code": "# 分发饼干: 小胃口配小饼干, 双指针扫一遍\nchildren = sorted([1, 2, 3])\ncookies = sorted([1, 1, 3])\ni = j = fed = 0\nwhile i < len(children) and j < len(cookies):\n    if cookies[j] >= children[i]:\n        fed += 1; i += 1\n    j += 1\nprint('能满足', fed, '个孩子')",
+   "out": "能满足 2 个孩子"
+  },
+  {
+   "h": "堆：heapq 的基本用法",
+   "body": "堆（优先队列）能做一件事：随时以很低的代价拿到当前最小的元素。\nPython 用标准库 `heapq`，堆本体就是一个普通列表：\n・`heapq.heappush(h, x)` 放入一个元素。\n・`heapq.heappop(h)` 弹出并返回**最小**的那个。\n・`h[0]` 偷看最小值，不弹出。\n・`heapq.heapify(lst)` 把已有列表原地变成堆，代价是 O(n)。\n注意：`print(h)` 打出来的列表不是有序的！堆只保证 `h[0]` 是最小值，别指望整个列表排好序。\n推入元组时按第一个元素比较，所以常用 `(优先级, 数据)` 的形式。",
+   "code": "import heapq\nh = []\nfor x in [1, 2, 3, 5, 4]:\n    heapq.heappush(h, x)\nprint('堆内部长相(不是有序的):', h)\nprint('偷看最小:', h[0])\nprint('依次弹出:', [heapq.heappop(h) for _ in range(5)])\nlst = [9, 3, 7]\nheapq.heapify(lst)\nprint('heapify 之后 h[0] =', lst[0])",
+   "out": "堆内部长相(不是有序的): [1, 2, 3, 5, 4]\n偷看最小: 1\n依次弹出: [1, 2, 3, 4, 5]\nheapify 之后 h[0] = 3"
+  },
+  {
+   "h": "Python 只有小顶堆：取负数模拟大顶堆",
+   "body": "`heapq` 只有小顶堆（每次弹最小）。想要每次弹最大的，最常用的技巧是**推入时取负、弹出时再取负**。\n因为 -5 比 -1 小，所以原来最大的 5 会变成最小的 -5，被先弹出来。\n如果元素是元组，就只给用来比较的那一位取负，比如 `(-次数, 单词)`。\n小提醒：这招只适用于数字。对象或字符串要么包装成元组，要么自定义比较。",
+   "code": "import heapq\nnums = [3, 1, 4, 1, 5]\nbig = []\nfor x in nums:\n    heapq.heappush(big, -x)        # 取负\nprint('从大到小弹:', [-heapq.heappop(big) for _ in range(len(nums))])\npairs = [(2, 'b'), (5, 'a'), (1, 'c')]\nh = [(-cnt, name) for cnt, name in pairs]\nheapq.heapify(h)\ncnt, name = heapq.heappop(h)\nprint('次数最多的是', name, cnt * -1)",
+   "out": "从大到小弹: [5, 4, 3, 1, 1]\n次数最多的是 a 5"
+  },
+  {
+   "h": "Top K 为什么用堆",
+   "body": "求「最大的 K 个」，排序要 O(n log n)，而堆只要 O(n log k)。当 n 很大、k 很小时（比如十亿个数里取前 10），差别巨大。\n标准套路：维护一个**大小固定为 k 的小顶堆**。每来一个数就推进去，一旦长度超过 k 就 `heappop` 掉最小的。\n扫完之后，堆里剩的就是最大的 k 个，而 `h[0]` 正好是这 k 个里最小的，也就是「第 k 大」。\n另一个好处：数据是流式的（一次只能看一个），排序根本做不了，堆却可以边看边维护。\n`heapq.nlargest(k, nums)` 是现成的封装，面试时最好能手写堆的版本。",
+   "code": "import heapq\nnums = [4, 9, 1, 7, 3, 8]\nk = 3\nh = []\nfor x in nums:\n    heapq.heappush(h, x)\n    if len(h) > k:\n        heapq.heappop(h)          # 扔掉最小的, 只留最大的 k 个\nprint('最大的', k, '个:', sorted(h, reverse=True))\nprint('第', k, '大是:', h[0])\nprint('库函数对照:', heapq.nlargest(k, nums))",
+   "out": "最大的 3 个: [9, 8, 7]\n第 3 大是: 7\n库函数对照: [9, 8, 7]"
+  }
+ ],
+ "checks": [
+  {
+   "q": "DFS 和 BFS 各自最擅长什么？",
+   "a": "DFS 一条路走到底，适合数连通块、判断可达、找所有路径；BFS 一层层扩，第一次遇到某点就是最少步数，所以边权都为 1 的最短路用 BFS。"
+  },
+  {
+   "q": "图搜索为什么一定要 `visited`？",
+   "a": "图里可能有环，不标记就会在几个点之间来回跑，DFS 栈溢出、BFS 队列无限膨胀。规则是进入（或入队）时立刻标记。"
+  },
+  {
+   "q": "并查集能回答什么问题？",
+   "a": "两个点是不是同一组（`find` 的根相同），以及把两组合并（`union`）。适合不断加边、随时问连通性，也能用来判断加边时是否成环。"
+  },
+  {
+   "q": "Python 里想要大顶堆怎么办？Top K 为什么用堆而不是排序？",
+   "a": "`heapq` 只有小顶堆，推入时把数字取负、弹出时再取负即可。Top K 用大小为 k 的小顶堆只要 O(n log k)，比排序的 O(n log n) 快，而且支持流式数据。"
+  }
+ ],
+ "problems": [
+  200,
+  133,
+  207,
+  347,
+  215,
+  1005
+ ]
+}

@@ -1,0 +1,672 @@
+=== ID: lru-cache
+题目：146. LRU Cache（LRU 缓存）· Medium
+
+## 评审意见
+哪里不好：热身小题用列表 remove/pop(0) 做 LRU，原题换成『双向链表 + 字典』：要新学 Node 类、prev/next 四根线怎么拆怎么接（remove/insert）、左右两个假车头车尾、字典从 key 直接找到车厢、扔车厢时字典也要删（★ 第 49、51 行）、再包成 get/put。网站步骤要讲 6 步，数据结构也整个换了，是好几步并成一步。
+怎么改：在热身小题和原题之间加一级『火车车厢拆下和挂到最右』。题意：给你 Node 类（key、val、prev、next）和已经连好的假车头 `left`、假车尾 `right`，写 `remove(node)`（把车厢拆下来，前后两节接上）和 `insert(node)`（挂到车尾前面），再写 `use(node)`：拆下再挂到最右。关键行：`prev_node.next = next_node; next_node.prev = prev_node`，以及 insert 里的四根线。交出从左到右的 key 列表检查。这样原题只多『字典 key → 车厢，一下找到』和『超了就扔 left.next，字典里也 del』两件事，代码接着用。
+
+## 你要写的卡片：🧗 进阶小题（mid，新的一级）（加了进阶小题以后，台阶是 宝宝题 → 热身小题 → 进阶小题 → 原题）
+
+## 原题解法（网站「我的解法」里的那一份，comparisons 和 evo 的行号都按它；★ 关键行：第 35、49、51 行）
+   1| class Node:
+        讲解：`class` 是做东西的模板。这里定义 `Node`：小火车上的一节车厢（也叫节点），每节装一条数据。
+   2|     def __init__(self, key, val):
+        讲解：`def` 定义一个方法（一段会干活的代码）。`__init__` 在造新车厢时自动运行；`self` 是这节车厢自己，`key` 是编号，`val` 是值。
+   3|         self.key = key
+        讲解：把编号 `key` 写在车厢上。以后要扔掉这节车厢时，得靠这个编号去记事本里把它划掉。
+   4|         self.val = val
+        讲解：把值 `val` 放进车厢。比如 put(1, 10) 时，这节车厢的 key 是 1、val 是 10。
+   5|         self.prev = None
+        讲解：`prev` 是往前连的钩子，指向前一节车厢。`None` 表示「什么都没有」，刚造好时还没挂上。
+   6|         self.next = None
+        讲解：`next` 是往后连的钩子，指向后一节车厢，一开始也先空着（`None`）。
+   7| 
+   8| class LRUCache:
+        讲解：定义 `LRUCache`，就是题目要做的小柜子。题目规定它要会 `get`（按编号取东西）和 `put`（放东西进去）。
+   9|     def __init__(self, capacity: int):
+        讲解：造柜子时自动运行的准备工作。`capacity` 是柜子最多放几样东西；`int` 只是说明书，说它是整数。例子里 capacity 是 2。
+  10|         self.cap = capacity
+        讲解：把容量记在柜子身上，叫 `self.cap`。前面加 `self.` 表示「这个柜子自己的」，别的方法也能用。
+  11|         self.cache = {}
+        讲解：准备一本空记事本（字典）`cache`，`{}` 就是空字典。写上编号 `key`，就能马上查到它的那节车厢。
+  12|         self.left = Node(0, 0)
+        讲解：造一节假车厢 `left`，放在火车最左边当门卫，里面的 0 没有用处。紧挨在它右边的，就是最久没用的东西。
+  13|         self.right = Node(0, 0)
+        讲解：再造一节假车厢 `right`，放在最右边当门卫。紧挨在它左边的，就是刚刚用过的东西。
+  14|         self.left.next = self.right
+        讲解：把 `left` 往后的钩子挂到 `right` 上。
+  15|         self.right.prev = self.left
+        讲解：把 `right` 往前的钩子挂到 `left` 上。两个门卫手拉手，中间还没有真车厢，火车现在是空的。
+  16| 
+  17|     def remove(self, node):
+        讲解：定义帮手方法 `remove`：把车厢 `node` 从火车里拆出来。
+  18|         prev_node = node.prev
+        讲解：先记住它前面那节车厢，叫 `prev_node`。
+  19|         next_node = node.next
+        讲解：再记住它后面那节车厢，叫 `next_node`。
+  20|         prev_node.next = next_node
+        讲解：让前面那节往后直接连到后面那节，跳过 `node`。
+  21|         next_node.prev = prev_node
+        讲解：让后面那节往前连回前面那节。前后两节手拉手，`node` 就被拆下来了。
+  22| 
+  23|     def insert(self, node):
+        讲解：定义帮手方法 `insert`：把车厢 `node` 挂到最右边（右门卫 `right` 的前面），表示它刚刚用过。
+  24|         prev_node = self.right.prev
+        讲解：`prev_node` 是现在最右边的那节车厢（`right` 前面那节）。火车空着时，它就是 `left`。
+  25|         next_node = self.right
+        讲解：`next_node` 就是右门卫 `right`。新车厢要插在这两节中间。
+  26|         prev_node.next = node
+        讲解：让 `prev_node` 往后连到新车厢 `node`。
+  27|         node.prev = prev_node
+        讲解：新车厢往前连回 `prev_node`。
+  28|         node.next = next_node
+        讲解：新车厢往后连到右门卫 `right`。
+  29|         next_node.prev = node
+        讲解：右门卫往前连到新车厢。四个钩子都挂好了，新车厢稳稳排在最右边。
+  30| 
+  31|     def get(self, key: int) -> int:
+        讲解：定义 `get`：按编号 `key` 取东西。`-> int` 是说明书，说它会交出一个整数。
+  32|         if key in self.cache:
+        讲解：`if` 是「如果」。`in` 是查记事本里有没有这个 `key`，一翻就知道。比如 get(1) 时，1 已经放进来了。
+  33|             node = self.cache[key]
+        讲解：有的话，从记事本里查出它的车厢，叫 `node`。
+  34|             self.remove(node)
+        讲解：先把这节车厢从原来的位置拆下来……
+  35|             self.insert(node)
+        讲解：……再挂到最右边，表示「它刚刚被用过」。
+  36|             return node.val
+        讲解：交出车厢里的值。`return` 就是交出答案，这个方法马上结束。比如 get(1) 交出 10。
+  37|         return -1
+        讲解：记事本里没有这个编号，就交出 -1，表示「没找到」。比如最后的 get(1)，1 早就被扔掉了。
+  38| 
+  39|     def put(self, key: int, value: int) -> None:
+        讲解：定义 `put`：把编号 `key` 和值 `value` 放进柜子。`-> None` 表示它不交出答案。
+  40|         if key in self.cache:
+        讲解：如果这个编号以前已经放过……
+  41|             old_node = self.cache[key]
+        讲解：……就从记事本里查出旧车厢 `old_node`……
+  42|             self.remove(old_node)
+        讲解：……把旧车厢从火车上拆掉，等一下换一节装新值的车厢。
+  43| 
+  44|         new_node = Node(key, value)
+        讲解：造一节新车厢，装上这次的 `key` 和 `value`。
+  45|         self.cache[key] = new_node
+        讲解：在记事本里写上：这个 `key` 对应新车厢。以前写过的话，就改成新的。
+  46|         self.insert(new_node)
+        讲解：把新车厢挂到最右边，因为它刚刚用过。
+  47| 
+  48|         if len(self.cache) > self.cap:
+        讲解：`len()` 是数一数有几个。如果记事本里的东西比容量还多……比如放进 3 时有 3 样，超过了 2。
+  49|             lru_node = self.left.next
+        讲解：……左门卫后面那节，就是最久没用的车厢 `lru_node`。例子里放进 3 时，它是 key=1 那节。
+  50|             self.remove(lru_node)
+        讲解：把它从火车上拆下来。
+  51|             del self.cache[lru_node.key]
+        讲解：`del` 是删掉：用车厢上写的编号，把它从记事本里也划掉。这样柜子就不超容量了。
+
+## 🍼 现在的宝宝题（整张卡的 JSON，tr 动画省略）
+{
+ "title": "用过的挪到最右边",
+ "ask": "柜子 `shelf` 里从左到右放着东西，越右边越是刚用过的。现在用了一下 `k`（它一定在柜子里），把它挪到最右边，交出挪好的柜子。",
+ "fn": "use",
+ "args": [
+  "shelf",
+  "k"
+ ],
+ "tests": [
+  {
+   "in": [
+    [
+     1,
+     2,
+     3
+    ],
+    1
+   ],
+   "out": [
+    2,
+    3,
+    1
+   ]
+  },
+  {
+   "in": [
+    [
+     1,
+     2,
+     3
+    ],
+    3
+   ],
+   "out": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "in": [
+    [
+     "a",
+     "b"
+    ],
+    "a"
+   ],
+   "out": [
+    "b",
+    "a"
+   ]
+  },
+  {
+   "in": [
+    [
+     5
+    ],
+    5
+   ],
+   "out": [
+    5
+   ]
+  }
+ ],
+ "hint": "先用 `shelf.remove(k)` 把它从原来的地方拿出来，再用 `shelf.append(k)` 放到最右边。",
+ "code": "def use(shelf: list[int | str], k: int | str) -> list[int | str]:\n    shelf.remove(k)\n    shelf.append(k)\n    return shelf",
+ "bridge": "热身小题里 `shelf.remove(k)` 和 `shelf.append(k)` 就是这一招：用过的挪到最右边。热身小题还先用 `if k in shelf:` 看它在不在柜子里，新来的不用拿；放不下时再用 `shelf.pop(0)` 扔掉最左边的。",
+ "idea": "像整理柜子：刚用过的东西要放到最右边。先用 `remove` 把它从原来的位置拿出来，后面的东西往左挪，补上空位；再用 `append` 把它放到最右边。例子里拿出 1，柜子剩 [2, 3]，再把 1 放到最右边，所以交出 [2, 3, 1]。",
+ "ex": [
+  "`def` 是定义一个函数（一段会干活的代码），名字叫 `use`（用一下）。交给它柜子 `shelf`（列表：一排格子）和用到的东西 `k`。名字后面的冒号写的是它的类型（只是说明，不影响运行）：`shelf` 是 `list[int | str]`，一排整数或字符串；`k` 是 `int | str`，一个整数或一个字符串。`-> list[int | str]` 是说交出一排整数或字符串。",
+  "`remove` 是在列表里找到它、拿出来，后面的往左挪。例子里拿出 1，剩下 [2, 3]。",
+  "`append` 是放到最后面，也就是最右边。例子里变成 [2, 3, 1]。",
+  "`return` 交出挪好的柜子。例子里交出 [2, 3, 1]。"
+ ],
+ "en": {
+  "title": "Move the Used One to the Far Right",
+  "ask": "Things sit on the shelf `shelf` from left to right; the farther right a thing is, the more recently it was used. Now you use `k` once (it is always on the shelf). Move it to the far right and return the shelf after the move.",
+  "hint": "First use `shelf.remove(k)` to take it out of its old spot, then use `shelf.append(k)` to put it at the far right."
+ },
+ "why": [
+  "柜子里从左到右是 `1`、`2`、`3`，现在用了 `1`，要把它挪到最右边。\n1. 先把 `1` 拿出来，柜子剩 `[2, 3]`。\n2. 再把 `1` 放到最右边 → `[2, 3, 1]`。\n所以答案是 `[2, 3, 1]`。",
+  "这次用的是 `3`。\n1. 把 `3` 拿出来，剩 `[1, 2]`。\n2. 再放回最右边 → `[1, 2, 3]`。\n`3` 本来就在最右边，挪完和原来一样，所以答案是 `[1, 2, 3]`。"
+ ],
+ "s2": "宝宝题的柜子是现成的，`k` 也一定在里面。热身小题柜子要自己从空的 `shelf` 摆起，把 `keys` 一样一样用过去。新来的不一定在柜子里，所以先看一看，在的话才 `remove`；然后不管新旧都放到最右边。放不下了（超过 `cap`），就用 `pop(0)` 扔掉最左边、最久没用的。",
+ "nick": {
+  "shelf": "柜子",
+  "k": "用到的东西"
+ }
+}
+
+## 🧩 现在的热身小题（整张卡的 JSON，tr 动画省略）
+{
+ "title": "最久没用的先扔",
+ "ask": "柜子最多放 cap 样东西。按顺序用到 keys 里的东西：用过的挪到最右边（最新）；新来的也放最右边，放不下就扔掉最左边那个（最久没用的）。交出最后柜子里从左到右的东西。",
+ "fn": "lru_order",
+ "args": [
+  "cap",
+  "keys"
+ ],
+ "tests": [
+  {
+   "in": [
+    2,
+    [
+     1,
+     2,
+     1,
+     3
+    ]
+   ],
+   "out": [
+    1,
+    3
+   ]
+  },
+  {
+   "in": [
+    3,
+    [
+     1,
+     2,
+     3,
+     4,
+     1
+    ]
+   ],
+   "out": [
+    3,
+    4,
+    1
+   ]
+  },
+  {
+   "in": [
+    1,
+    [
+     5,
+     5,
+     6
+    ]
+   ],
+   "out": [
+    6
+   ]
+  },
+  {
+   "in": [
+    2,
+    [
+     1,
+     2,
+     3,
+     2,
+     1
+    ]
+   ],
+   "out": [
+    2,
+    1
+   ]
+  }
+ ],
+ "hint": "用列表当柜子：k 已经在里面，就先 remove 拿出来，再 append 放到最右边；超过 cap 个，就 pop(0) 扔掉最左边的。",
+ "code": "def lru_order(cap: int, keys: list[int]) -> list[int]:\n    shelf = []\n    for k in keys:\n        if k in shelf:\n            shelf.remove(k)\n        shelf.append(k)\n        if len(shelf) > cap:\n            shelf.pop(0)\n    return shelf",
+ "bridge": "原题的规矩一样，只是列表 remove 要一个个找，太慢：用字典 self.cache 一下找到车厢，用两头有假车厢的双向链表来「拆下、挂到最右」；超容量时 self.left.next 就是要扔的，字典里也要一起删掉。",
+ "idea": "像一排小柜子：左边放最久没用的，右边放刚用过的。每用到一样东西，就把它挪到最右边；新东西也放最右边，放不下了就扔掉最左边那个。例子里用完 1、2、1，柜子是 [2, 1]，再来 3 就挤掉了 2，所以交出 [1, 3]。",
+ "ex": [
+  "`def` 是定义一个函数（一段会干活的代码），名字叫 `lru_order`。`cap` 是柜子最多放几样，`keys` 是按顺序用到的东西。名字后面的冒号写的是它的类型（只是说明，不影响运行）：`cap` 是 `int`，一个整数；`keys` 是 `list[int]`，一排整数。`-> list[int]` 是说交出一排整数。",
+  "准备一个空列表 `shelf` 当柜子：左边是最久没用的，右边是最新用的。",
+  "`for k in keys` 是把要用的东西一个一个拿出来，叫 `k`。例子里依次是 1、2、1、3。",
+  "`if` 是「如果」，`in` 是查有没有：`k` 已经在柜子里了吗……",
+  "……在的话，先用 `remove` 把它从原来的地方拿出来。例子里第二次用 1 时，柜子从 [1, 2] 变成 [2]。",
+  "`append` 是放到最后面，也就是最右边（最新的位置）。不管新的旧的，用过都放这里。比如第二次用 1，柜子变成 [2, 1]。",
+  "`len(shelf)` 是数一数柜子里有几样，`>` 是「大于」：比 `cap` 多了，就放不下了……",
+  "……`pop(0)` 扔掉最左边的第 0 个，也就是最久没用的。例子里放进 3 后是 [2, 1, 3]，扔掉了 2。",
+  "全部用完，把柜子交出去。`return` 就是交出答案。例子里交出 [1, 3]。"
+ ],
+ "evo": {
+  "start": "原题的 `put` 就是小题循环里那一套：放过的先拆掉（`self.remove(old_node)`），新的挂到最右边（`self.insert(new_node)`），太多了就拆掉最左边的 `lru_node`——就是小题的 `remove`、`append` 和 `pop(0)`。",
+  "base": [
+   40,
+   42,
+   46,
+   48,
+   49,
+   50
+  ],
+  "steps": [
+   {
+    "title": "列表太慢，换成火车",
+    "why": "小题的 `shelf.remove(k)` 要从头一个个找，`pop(0)` 后面的都要往前挪，东西一多就很慢。",
+    "how": "换成两头都能走的火车（双向链表）：车厢 `Node` 记着 `key`、`val` 和前后两个挂钩 `prev`、`next`；再造两节假车厢 `self.left`、`self.right` 当门卫，手拉手。",
+    "lines": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     12,
+     13,
+     14,
+     15
+    ]
+   },
+   {
+    "title": "拆下和挂到最右",
+    "why": "列表有现成的 `remove` 和 `append`；火车没有，要自己写这两个本领。",
+    "how": "`remove` 让前后两节 `prev_node`、`next_node` 直接手拉手，把它跳过；`insert` 把它插到右门卫 `self.right` 和它前一节中间，四个挂钩都挂好。",
+    "lines": [
+     17,
+     18,
+     19,
+     20,
+     21,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29
+    ]
+   },
+   {
+    "title": "记事本一下找到车厢",
+    "why": "火车拆得快，可得先知道车厢在哪；一节节去找还是慢。",
+    "how": "准备字典 `self.cache = {}` 记「编号 → 车厢」，`self.cap = capacity` 记容量；放过的用 `old_node = self.cache[key]` 一查就到；新车厢 `new_node = Node(key, value)` 也要记进本子。",
+    "lines": [
+     9,
+     10,
+     11,
+     41,
+     44,
+     45
+    ]
+   },
+   {
+    "title": "扔掉时本子也划掉",
+    "why": "小题扔掉就完了；原题车厢拆下来了，记事本上还写着它，要一起划掉。",
+    "how": "车厢上记着自己的编号，所以用 `del self.cache[lru_node.key]` 把它从本子里删掉。",
+    "lines": [
+     51
+    ]
+   },
+   {
+    "title": "会取东西的 get",
+    "why": "原题还要能按编号取东西；取一次也算「刚用过」，要挪到最右边。",
+    "how": "`if key in self.cache:` 就查出 `node`，`self.remove(node)` 再 `self.insert(node)`，交出 `node.val`；本子里没有就 `return -1`。",
+    "lines": [
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37
+    ]
+   },
+   {
+    "title": "装进 LRUCache 盒子",
+    "why": "题目规定柜子要写成 `LRUCache` 这个盒子，放东西的方法叫 `put`。",
+    "how": "写 `class LRUCache:`，把放东西的那一套搬进 `def put(self, key: int, value: int) -> None:` 里，照着写就行。",
+    "lines": [
+     8,
+     39
+    ]
+   }
+  ],
+  "end": "合起来：记事本一下找到车厢，火车负责排先后：用过的拆下来挂到最右边，放不下就拆掉最左边那节，本子里也一起划掉——这就是原题的完整解法。"
+ },
+ "m2s": {
+  "rows": [
+   {
+    "m": [],
+    "s": [
+     1,
+     2
+    ],
+    "why": "列表拆东西要一个个找，太慢，换成两头都能走的火车：先写一节车厢 `Node` 的样子。"
+   },
+   {
+    "m": [],
+    "s": [
+     3,
+     4,
+     5,
+     6
+    ],
+    "why": "车厢记着编号 `key`、值 `val`，还有前后两个挂钩 `prev`、`next`，往两头都能走。"
+   },
+   {
+    "m": [],
+    "s": [
+     8
+    ],
+    "why": "题目规定柜子要写成 `LRUCache` 这个盒子，会干活的方法都放在里面。"
+   },
+   {
+    "m": [
+     1
+    ],
+    "s": [
+     9,
+     10
+    ],
+    "why": "容量不和 `keys` 一起交进来了：造柜子时就给 `capacity`，记在柜子身上叫 `self.cap`。"
+   },
+   {
+    "m": [],
+    "s": [
+     11
+    ],
+    "why": "火车拆得快，可找车厢还得一节节找；准备记事本 `self.cache`，按编号一下查到车厢。"
+   },
+   {
+    "m": [
+     2
+    ],
+    "s": [
+     12,
+     13,
+     14,
+     15
+    ],
+    "why": "空柜子换成空火车：左右两节假车厢当门卫，手拉手，中间还没有车厢。"
+   },
+   {
+    "m": [],
+    "s": [
+     17
+    ],
+    "why": "列表有现成的 `remove`，火车没有，要自己写：把一节车厢拆下来。"
+   },
+   {
+    "m": [],
+    "s": [
+     18,
+     19,
+     20,
+     21
+    ],
+    "why": "记住前后两节，让它们直接手拉手，就把 `node` 跳过去了。"
+   },
+   {
+    "m": [],
+    "s": [
+     23
+    ],
+    "why": "列表有现成的 `append`，火车没有，要自己写 `insert`：挂到最右边。"
+   },
+   {
+    "m": [],
+    "s": [
+     24,
+     25
+    ],
+    "why": "新车厢要插在右门卫 `self.right` 和它前一节中间，先记住这两节。"
+   },
+   {
+    "m": [],
+    "s": [
+     26,
+     27,
+     28,
+     29
+    ],
+    "why": "四个挂钩都挂好，新车厢就稳稳排在最右边了。"
+   },
+   {
+    "m": [],
+    "s": [
+     31
+    ],
+    "why": "原题的柜子还要会按编号取东西，这是小题没有的本领。"
+   },
+   {
+    "m": [],
+    "s": [
+     32,
+     33,
+     34,
+     35
+    ],
+    "why": "取一次也算刚用过：从记事本查出车厢 `node`，拆下来再挂到最右边。"
+   },
+   {
+    "m": [],
+    "s": [
+     36,
+     37
+    ],
+    "why": "有就交出车厢里的值 `node.val`，记事本里没有就交出 -1。"
+   },
+   {
+    "m": [
+     1,
+     3
+    ],
+    "s": [
+     39
+    ],
+    "why": "不再一次交进一串 `keys`：每放一样就叫一次 `put`，带着编号 `key` 和值 `value`，什么都不交出。"
+   },
+   {
+    "m": [
+     4
+    ],
+    "s": [
+     40
+    ],
+    "why": "查放过没有，不再翻柜子 `shelf`，改翻记事本 `self.cache`，一下就知道。"
+   },
+   {
+    "m": [],
+    "s": [
+     41
+    ],
+    "why": "从记事本里一下查出旧车厢 `old_node`，不用一节节去找。"
+   },
+   {
+    "m": [
+     5
+    ],
+    "s": [
+     42
+    ],
+    "why": "还是先把旧的拆下来：用自己写的 `self.remove`，拆的是车厢 `old_node`。"
+   },
+   {
+    "m": [],
+    "s": [
+     44,
+     45
+    ],
+    "why": "造一节新车厢装上 `key` 和 `value`，也记进记事本，以后才能一下找到。"
+   },
+   {
+    "m": [
+     6
+    ],
+    "s": [
+     46
+    ],
+    "why": "还是放到最右边，表示刚用过：列表的 `append` 换成自己写的 `insert`。"
+   },
+   {
+    "m": [
+     7
+    ],
+    "s": [
+     48
+    ],
+    "why": "数东西改数记事本 `self.cache`，容量用记在柜子身上的 `self.cap`。"
+   },
+   {
+    "m": [
+     8
+    ],
+    "s": [
+     49,
+     50
+    ],
+    "why": "小题 `pop(0)` 扔掉最左边的；火车最左边那个是左门卫后面那节 `self.left.next`，把它拆下来。"
+   },
+   {
+    "m": [],
+    "s": [
+     51
+    ],
+    "why": "车厢拆下来了，记事本上还写着它，要用它身上的编号一起划掉。"
+   },
+   {
+    "m": [
+     9
+    ],
+    "s": [],
+    "why": "原题的 `put` 什么都不交出，东西一直留在柜子里。"
+   }
+  ]
+ },
+ "b2m": {
+  "rows": [
+   {
+    "b": [
+     1
+    ],
+    "m": [
+     1
+    ],
+    "why": "宝宝题给了柜子 `shelf` 和一样东西 `k`；热身小题只给最多放几样 `cap` 和一串要用的 `keys`，柜子要自己摆。"
+   },
+   {
+    "b": [],
+    "m": [
+     2
+    ],
+    "why": "宝宝题的柜子是现成的；这里柜子一开始是空的，要自己准备 `shelf`。"
+   },
+   {
+    "b": [],
+    "m": [
+     3
+    ],
+    "why": "宝宝题只用一样东西；这里要按顺序把 `keys` 里的东西一样一样用过去。"
+   },
+   {
+    "b": [],
+    "m": [
+     4
+    ],
+    "why": "宝宝题的 `k` 一定在柜子里；这里新来的不在柜子里，所以先看一看在不在。"
+   },
+   {
+    "b": [
+     2
+    ],
+    "m": [
+     5
+    ],
+    "why": "挪进了 `if` 里：在柜子里，才要先拿出来。"
+   },
+   {
+    "b": [
+     3
+    ],
+    "m": [
+     6
+    ],
+    "why": "没放在 `if` 里：新来的、用过的都放到最右边。"
+   },
+   {
+    "b": [],
+    "m": [
+     7,
+     8
+    ],
+    "why": "柜子最多放 `cap` 样；放不下了，就扔掉最左边、最久没用的那个。"
+   },
+   {
+    "b": [
+     4
+    ],
+    "m": [
+     9
+    ]
+   }
+  ]
+ },
+ "en": {
+  "title": "Throw Out the Longest-Unused First",
+  "ask": "The shelf holds at most cap things. Use the things in keys in order: when you use a thing that is already on the shelf, move it to the far right (the newest spot); a new thing also goes at the far right, and if there's no room, throw out the leftmost one (the one unused for the longest time). Return the things on the shelf at the end, from left to right.",
+  "hint": "Use a list as the shelf: if k is already in it, first take it out with remove, then put it at the far right with append; if there are more than cap things, throw out the leftmost one with pop(0)."
+ },
+ "why": [
+  "柜子最多放 `2` 样，按顺序用 `1`、`2`、`1`、`3`。\n1. 用 `1` → `[1]`\n2. 用 `2` → `[1, 2]`\n3. 又用 `1`：挪到最右边 → `[2, 1]`\n4. 用 `3` → `[2, 1, 3]`，放了 3 样超过 2，扔掉最左边的 `2` → `[1, 3]`\n所以答案是 `[1, 3]`。",
+  "这次最多放 `3` 样，按顺序用 `1`、`2`、`3`、`4`、`1`。\n1. 用 `1`、`2`、`3` → `[1, 2, 3]`\n2. 用 `4` → `[1, 2, 3, 4]`，超了，扔掉最左边的 `1` → `[2, 3, 4]`\n3. 用 `1`：它已经被扔了，当新的放进来 → `[2, 3, 4, 1]`，又超了，扔掉 `2` → `[3, 4, 1]`\n所以答案是 `[3, 4, 1]`。"
+ ],
+ "nick": {
+  "cap": "最多放几样",
+  "keys": "用到的东西",
+  "shelf": "柜子",
+  "k": "这件东西"
+ }
+}

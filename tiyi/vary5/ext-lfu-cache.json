@@ -1,0 +1,349 @@
+{
+ "id": "ext-lfu-cache",
+ "var": {
+  "was": "每样东西占一个位置，满了（个数等于 `capacity`）就赶走一样",
+  "now": "每样东西有大小 `size`，容量是总大小：放不下就要按老规矩一直赶，赶到放得下为止",
+  "title": "按大小算容量的缓存",
+  "ask": "设计缓存 `LFUCache`，`capacity` 是能装的总大小。`put` 放入一样大小为 `size` 的东西，`get` 按编号取，没有就交出 -1。新编号的 `size` 比 `capacity` 还大就不放；否则按老规矩赶（先赶用得最少的，一样少赶最久没用的），赶到放得下。已有编号的 `put` 只换东西，大小不变。`get` 和已有编号的 `put` 都算使用。",
+  "fn": "LFUCache",
+  "tests": [
+   {
+    "ops": [
+     "LFUCache",
+     "put",
+     "put",
+     "get",
+     "put",
+     "get",
+     "get",
+     "get"
+    ],
+    "args": [
+     [
+      5
+     ],
+     [
+      1,
+      10,
+      2
+     ],
+     [
+      2,
+      20,
+      2
+     ],
+     [
+      1
+     ],
+     [
+      3,
+      30,
+      2
+     ],
+     [
+      2
+     ],
+     [
+      3
+     ],
+     [
+      1
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     10,
+     null,
+     -1,
+     30,
+     10
+    ]
+   },
+   {
+    "ops": [
+     "LFUCache",
+     "put",
+     "put",
+     "put",
+     "get",
+     "put",
+     "get",
+     "get",
+     "get",
+     "get"
+    ],
+    "args": [
+     [
+      6
+     ],
+     [
+      1,
+      10,
+      2
+     ],
+     [
+      2,
+      20,
+      2
+     ],
+     [
+      3,
+      30,
+      2
+     ],
+     [
+      2
+     ],
+     [
+      4,
+      40,
+      3
+     ],
+     [
+      1
+     ],
+     [
+      3
+     ],
+     [
+      2
+     ],
+     [
+      4
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     20,
+     null,
+     -1,
+     -1,
+     20,
+     40
+    ]
+   },
+   {
+    "ops": [
+     "LFUCache",
+     "put",
+     "put",
+     "get",
+     "get"
+    ],
+    "args": [
+     [
+      3
+     ],
+     [
+      1,
+      10,
+      2
+     ],
+     [
+      2,
+      20,
+      5
+     ],
+     [
+      2
+     ],
+     [
+      1
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     -1,
+     10
+    ]
+   },
+   {
+    "ops": [
+     "LFUCache",
+     "put",
+     "put",
+     "put",
+     "put",
+     "get",
+     "get",
+     "get"
+    ],
+    "args": [
+     [
+      4
+     ],
+     [
+      1,
+      1,
+      2
+     ],
+     [
+      2,
+      2,
+      2
+     ],
+     [
+      1,
+      11,
+      2
+     ],
+     [
+      3,
+      3,
+      2
+     ],
+     [
+      2
+     ],
+     [
+      1
+     ],
+     [
+      3
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     -1,
+     11,
+     3
+    ]
+   },
+   {
+    "ops": [
+     "LFUCache",
+     "put",
+     "put",
+     "put",
+     "get",
+     "get"
+    ],
+    "args": [
+     [
+      4
+     ],
+     [
+      1,
+      1,
+      2
+     ],
+     [
+      2,
+      2,
+      2
+     ],
+     [
+      3,
+      3,
+      2
+     ],
+     [
+      1
+     ],
+     [
+      2
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     -1,
+     2
+    ]
+   }
+  ],
+  "hint": "加一本 `sizes` 记大小、`used` 记总大小；原题的 `if` 满了赶一样，改成 `while` 一直赶到放得下。",
+  "code": "from collections import defaultdict, OrderedDict\n\nclass LFUCache:\n\n    def __init__(self, capacity: int):\n        self.capacity = capacity\n        self.values = {}\n        self.counts = {}\n        self.sizes = {}\n        self.used = 0\n        self.groups = defaultdict(OrderedDict)\n        self.min_count = 0\n\n    def add_use(self, key):\n\n        count = self.counts[key]\n        del self.groups[count][key]\n        if count == self.min_count and len(self.groups[count]) == 0:\n            self.min_count = count + 1\n        self.counts[key] = count + 1\n        self.groups[count + 1][key] = True\n\n    def get(self, key: int) -> int:\n        if key not in self.values:\n            return -1\n        self.add_use(key)\n        return self.values[key]\n\n    def put(self, key: int, value: int, size: int) -> None:\n        if key in self.values:\n            self.values[key] = value\n            self.add_use(key)\n            return\n        if size > self.capacity:\n            return\n        while self.used + size > self.capacity:\n            while len(self.groups[self.min_count]) == 0:\n                self.min_count += 1\n            old_key, _ = self.groups[self.min_count].popitem(last=False)\n            self.used -= self.sizes[old_key]\n            del self.values[old_key]\n            del self.counts[old_key]\n            del self.sizes[old_key]\n        self.values[key] = value\n        self.counts[key] = 1\n        self.sizes[key] = size\n        self.used += size\n        self.groups[1][key] = True\n        self.min_count = 1",
+  "bridge": "`values`、`counts`、`groups`、`min_count` 和 `add_use` 都不动。改了三处：多记 `sizes`、`used`；原题的 `if len(self.values) == self.capacity` 改成 `while self.used + size > self.capacity`，一直赶；赶掉一整组以后要用 `min_count += 1` 往上找下一组。",
+  "idea": "还是原题 LFU 的结构：按使用次数分组，每组按先后排，用得最少、最久没用的先走。变的是容量按总大小算，一个新东西可能要赶走好几样，所以 `if` 变 `while`；赶空一组以后，`min_count` 要往上找下一组。例子里容量 5，放了编号 1、2（各 2），取了一次编号 1 之后放 3（大小 2），4+2=6 超了，赶走用得少的 2，所以依次交出 [None, None, None, 10, None, -1, 30, 10]。",
+  "ex": [
+   "和原题一样：从 `collections` 拿 `defaultdict` 和 `OrderedDict` 两样工具。",
+   "",
+   "和原题一样：`LFUCache` 是储物柜的名字，本领都写在这里面。",
+   "",
+   "和原题一样：造新储物柜时自动做的准备。改了意思：`capacity` 现在是「能装的总大小」，不是东西的个数。",
+   "和原题一样：把容量记在盒子里。例子里容量是 5。",
+   "和原题一样：`values` 记事本，编号 → 格子里放的东西。",
+   "和原题一样：`counts` 记事本，编号 → 用过几次。",
+   "新加的：`sizes` 记事本，编号 → 这样东西有多大。每样东西占的地方不一样了。",
+   "新加的：`used` 记现在一共占了多大。一开始是空的，是 0。",
+   "和原题一样：`groups` 按用过几次分组，每组的小本子记先后顺序。",
+   "和原题一样：`min_count` 记最少的使用次数，先写 0。",
+   "",
+   "和原题一样：小帮手 `add_use(key)`：某个编号又被用了一次，就请它来记账。",
+   "",
+   "和原题一样：先查出它原来用了几次，记作 `count`。",
+   "和原题一样：把它从原来那组的小本子里划掉。",
+   "和原题一样：如果它原来就在最少次数那组，而且那组现在空了……",
+   "和原题一样：……最少次数就变成 `count + 1`。",
+   "和原题一样：它的使用次数加 1。",
+   "和原题一样：写到「count+1 次」那组小本子的最后面，表示它是这组里最近用过的。",
+   "",
+   "和原题一样：`get`：按编号取东西。",
+   "和原题一样：如果记事本里没有这个编号……",
+   "和原题一样：……交出 -1 表示没找到。",
+   "和原题一样：找到了，请 `add_use` 记账，它被用了一次。",
+   "和原题一样：交出格子里的东西。例子里取编号 1 交出 10。",
+   "",
+   "改了：`put` 多了一个参数 `size`：这样东西有多大。例子里放 (3, 30, 2) 是编号 3、东西 30、大小 2。",
+   "和原题一样：如果这个编号已经在柜子里了……",
+   "和原题一样：……把格子里的东西换成新的（它的大小不变）。",
+   "和原题一样：放东西也算用了一次，请 `add_use` 记账。",
+   "和原题一样：事情办完，直接结束。",
+   "新加的：如果这样东西比整个柜子还大，赶走所有东西也放不下，就不放了。",
+   "新加的：直接结束，柜子里什么也不动。",
+   "改了：原题满了只赶走一样；现在要一直赶，直到「已经占的 + 新东西的大小」不超过容量。一个新东西可能要赶走好几样。例子里 4 + 2 = 6 超过 5，要赶。",
+   "新加的：赶走一样以后，那一组可能空了，最少次数那组就没人了。只要这组是空的，就往上找下一组。因为 `used` 比 0 大，柜子里一定还有东西，不会找不到。",
+   "新加的：最少次数往上挪一格，看下一组。",
+   "和原题一样：在用得最少的那组里，赶走最早排进去的那个。例子里赶走编号 2。",
+   "新加的：赶走的东西腾出了地方，`used` 减去它的大小。例子里 4 - 2 = 2。",
+   "和原题一样：把它从 `values` 里删掉。",
+   "和原题一样：也从 `counts` 里删掉。",
+   "新加的：也从 `sizes` 里删掉，它彻底离开柜子了。",
+   "和原题一样：把新东西放进格子。",
+   "和原题一样：新东西刚被 `put` 用了 1 次。",
+   "新加的：记下新东西的大小。",
+   "新加的：`used` 加上新东西的大小。例子里 2 + 2 = 4。",
+   "和原题一样：把它写到「用了 1 次」那组小本子的最后面。",
+   "和原题一样：新来的只用了 1 次，所以现在最少的次数一定是 1。"
+  ],
+  "q": "如果缓存里每样东西占的大小不一样，容量是总大小，放一个新东西可能要赶走好几个，LFU 怎么改？",
+  "talk": "每样东西记一个大小，再记已经占了多少。放新东西时，如果比整个缓存还大就不放；否则把 if 改成 while：一直赶用得最少、最久没用的，直到放得下。赶空一组后让最少次数往上找下一组，整个过程中最少次数一共只会往上走有限步。每样东西最多进出一次，摊下来每次操作 O(1)，空间 O(n)。",
+  "why": [
+   "容量是 5。\n1. `put(1, 10, 2)`：柜子是空的，放下，`used` = 2。\n2. `put(2, 20, 2)`：2 + 2 = 4 不超过 5，放下，`used` = 4。\n3. `get(1)`：交出 10，编号 1 用了 2 次，编号 2 还是 1 次。\n4. `put(3, 30, 2)`：4 + 2 = 6 超过 5，要赶。用得最少的是编号 2，赶走，`used` = 2。2 + 2 = 4 放得下，放下 3。\n5. `get(2)` 已经被赶走，交出 -1；`get(3)` 交出 30；`get(1)` 交出 10。\n所以答案是 [None, None, None, 10, None, -1, 30, 10]。",
+   "容量是 6。\n1. 放入编号 1、2、3，每个大小 2，`used` = 6，三个都用了 1 次，排队顺序是 1、2、3。\n2. `get(2)` 交出 20，编号 2 用了 2 次。\n3. `put(4, 40, 3)`：6 + 3 = 9 超过 6，要赶。用 1 次的有 1 和 3，最久没用的是 1，赶走，`used` = 4，4 + 3 = 7 还是超。\n4. 再赶用 1 次里的 3，`used` = 2，2 + 3 = 5 放得下，放下 4。编号 2 用过 2 次，留下了。\n5. `get(1)`、`get(3)` 都是 -1，`get(2)` 是 20，`get(4)` 是 40。\n所以答案是 [None, None, None, None, 20, None, -1, -1, 20, 40]。"
+  ],
+  "s2": "原题的缓存按个数算容量，满了就赶走一样。现在每样东西有自己的大小，容量是总大小：多记 `sizes` 和 `used`，放新东西时如果比容量还大就不放；否则 `if` 变成 `while`，按老规矩一直赶，直到放得下。赶空一整组以后，最少次数那组没人了，要用 `min_count += 1` 往上找下一组。其他的分组、先后顺序都没变。",
+  "en": {
+   "title": "LFU Cache With Item Sizes",
+   "ask": "Design a cache `LFUCache(capacity)` where `capacity` is the total size it can hold. `put(key, value, size)` stores an item of size `size`; `get(key)` returns the value or -1. When putting a new key, if `size` is bigger than `capacity` do nothing; otherwise keep evicting by the old rule (least frequently used first, ties broken by least recently used) until the total size plus `size` fits within `capacity`. Putting an existing key only replaces its value, keeps its size, and counts as a use. Only `get` and `put` on an existing key count as uses.",
+   "hint": "Add `sizes` and `used`; change the `if` that evicts one item into a `while` that keeps evicting until the new item fits.",
+   "was": "Each item takes one slot and one item is evicted when the cache is full (count equals `capacity`)",
+   "now": "Each item has a `size` and the capacity is the total size: keep evicting by the old rule until the new item fits",
+   "q": "If items in the cache have different sizes, the capacity is the total size, and one new item may force several evictions, how do you change an LFU cache?",
+   "talk": "Store a size per item and the total used size. When putting a new item: if it is bigger than the whole cache do nothing, otherwise change the if into a while and keep evicting the least frequently, then least recently, used item until it fits. When a frequency group becomes empty, move the minimum frequency up to the next non-empty group. Each item enters and leaves at most once, so operations are amortized O(1) and space is O(n)."
+  },
+  "nick": {
+   "capacity": "总容量",
+   "key": "编号",
+   "value": "东西",
+   "size": "大小",
+   "count": "使用次数",
+   "old_key": "被赶走的",
+   "_": "占位记号"
+  }
+ }
+}

@@ -1,0 +1,521 @@
+=== ID: ext-partition-array-into-two-arrays-to-minimize-sum-difference
+LeetCode #2035 · Partition Array Into Two Arrays to Minimize Sum Difference（将数组分成两个数组并最小化数组和的差）· Hard · 分类：动态规划
+题意：把 2n 个数分成两组，每组正好 n 个，让两组的和相差得越少越好：最少能差多少？
+整体思路：一组的和叫 `chosen`，另一组就是总和减去它，所以 `chosen` 越接近总和的一半越好。30 个数一起挑，挑法多到数不完；就把数切成左右两半，各自先列好清单：「挑几个数，能凑出哪些和」。左边挑 take 个，右边就得挑 n-take 个。对左边的每个和，到右边排好序的清单里用猜数字的办法（每次猜正中间）找最合适的那个，马上知道两组差多少，留下最小的。
+代码：
+  1| import bisect
+  2| 
+  3| 
+  4| class Solution:
+  5|     def minimumDifference(self, nums: List[int]) -> int:
+  6|         n = len(nums) // 2
+  7|         total = sum(nums)
+  8|         left_groups = self.sums_by_count(nums[:n])
+  9|         right_groups = self.sums_by_count(nums[n:])
+ 10|         best = float('inf')
+ 11|         for take in range(n + 1):
+ 12|             right_sums = right_groups[n - take]
+ 13|             right_sums.sort()
+ 14|             for a in left_groups[take]:
+ 15|                 goal = total // 2 - a
+ 16|                 i = bisect.bisect_left(right_sums, goal)
+ 17|                 if i < len(right_sums):
+ 18|                     chosen = a + right_sums[i]
+ 19|                     best = min(best, abs(total - 2 * chosen))
+ 20|                 if i > 0:
+ 21|                     chosen = a + right_sums[i - 1]
+ 22|                     best = min(best, abs(total - 2 * chosen))
+ 23|         return best
+ 24| 
+ 25|     def sums_by_count(self, part):
+ 26|         # groups[c] lists every sum we can get by picking exactly c numbers from part
+ 27|         groups = []
+ 28|         for c in range(len(part) + 1):
+ 29|             groups.append([])
+ 30|         choices = [(0, 0)]
+ 31|         for x in part:
+ 32|             new_choices = []
+ 33|             for count, s in choices:
+ 34|                 new_choices.append((count, s))
+ 35|                 new_choices.append((count + 1, s + x))
+ 36|             choices = new_choices
+ 37|         for count, s in choices:
+ 38|             groups[count].append(s)
+ 39|         return groups
+
+=== ID: ext-reverse-nodes-in-even-length-groups
+LeetCode #2074 · Reverse Nodes in Even Length Groups（反转偶数长度组的节点）· Medium · 分类：链表
+题意：一列火车的车厢按 1 节、2 节、3 节……分组（最后一组可能不够），节数是双数的组要前后倒过来。
+整体思路：链表像一列火车，每节车厢（节点）用挂钩连着下一节。第 1 组只有车头 1 节，是单数，永远不用动。之后用 `tail` 指着上一组的最后一节，先往后数一数这一组实际有几节（最后一组可能不够）。如果是双数，就像第 206 题那样，把这几节的挂钩一个个反过来挂；如果是单数，直接走过去。每走完一组，下一组要多 1 节。
+代码：
+  1| # Definition for singly-linked list.
+  2| # class ListNode:
+  3| #     def __init__(self, val=0, next=None):
+  4| #         self.val = val
+  5| #         self.next = next
+  6| class Solution:
+  7|     def reverseEvenLengthGroups(self, head: Optional[ListNode]) -> Optional[ListNode]:
+  8|         # group 1 is just the head: 1 node (odd), it never changes
+  9|         tail = head
+ 10|         group_size = 2
+ 11|         while tail.next:
+ 12|             # count the nodes this group really has (the last group can be short)
+ 13|             count = 0
+ 14|             node = tail.next
+ 15|             while node and count < group_size:
+ 16|                 count += 1
+ 17|                 node = node.next
+ 18|             if count % 2 == 0:
+ 19|                 # turn the group around, its end points to node
+ 20|                 first = tail.next
+ 21|                 prev = node
+ 22|                 cur = first
+ 23|                 for _ in range(count):
+ 24|                     next_node = cur.next
+ 25|                     cur.next = prev
+ 26|                     prev = cur
+ 27|                     cur = next_node
+ 28|                 tail.next = prev
+ 29|                 tail = first
+ 30|             else:
+ 31|                 # odd group: just walk past it
+ 32|                 for _ in range(count):
+ 33|                     tail = tail.next
+ 34|             group_size += 1
+ 35|         return head
+
+=== ID: ext-find-sum-of-array-product-of-magical-sequences
+LeetCode #3539 · Find Sum of Array Product of Magical Sequences（魔法序列的数组乘积之和）· Hard · 分类：数组与哈希
+题意：从 nums 的下标里可以重复地挑 m 个排成一排；如果「2 的这些下标次方」加起来，写成二进制正好有 k 个 1，就把对应数字的乘积加进总和。求总和。
+整体思路：有 m 个空位要填下标，顺序不同算不同的排法。我们从下标 0 开始，一个一个决定「这个下标用几次」：用 `use` 次，就从剩下的空位里挑 `use` 个给它（`comb` 算有几种挑法），乘积里多乘 `use` 个 `nums[i]`。同时做二进制竖式加法（逢二进一）：这一位有 `use` 个 1 再加进位，留下除以 2 的余数，其余进到下一位。最后看 1 的个数是不是 k。
+代码：
+  1| from functools import cache
+  2| from math import comb
+  3| 
+  4| 
+  5| class Solution:
+  6|     def magicalSum(self, m: int, k: int, nums: List[int]) -> int:
+  7|         MOD = 10**9 + 7
+  8|         n = len(nums)
+  9| 
+ 10|         @cache
+ 11|         def solve(i, left, carry, need):
+ 12|             # i: 轮到下标 i；left: 还剩几个空位；carry: 进位；need: 还差几个 1
+ 13|             carry_ones = bin(carry).count('1')
+ 14|             if carry_ones + left < need:
+ 15|                 return 0
+ 16|             if i == n or left == 0:
+ 17|                 if left == 0 and carry_ones == need:
+ 18|                     return 1
+ 19|                 return 0
+ 20|             total = 0
+ 21|             power = 1
+ 22|             for use in range(left + 1):
+ 23|                 value = carry + use
+ 24|                 bit = value % 2
+ 25|                 if bit <= need:
+ 26|                     rest = solve(i + 1, left - use, value // 2, need - bit)
+ 27|                     choose = comb(left, use)
+ 28|                     total = (total + rest * choose * power) % MOD
+ 29|                 power = power * nums[i] % MOD
+ 30|             return total
+ 31| 
+ 32|         return solve(0, m, 0, k)
+
+=== ID: ext-spiral-matrix-iv
+LeetCode #2326 · Spiral Matrix IV（螺旋矩阵 IV）· Medium · 分类：数学与几何
+题意：把链表里的数字，从左上角开始按顺时针转圈的顺序，填进 m 行 n 列的表格；没填到的格子写 -1。
+整体思路：像一只小蜗牛在方格纸上爬：先把所有格子都写上 -1。蜗牛从左上角出发，按「向右、向下、向左、向上」的顺序爬；每到一格，就从链表（一节一节的火车车厢）取下一节车厢里的数字写上。前面出界了，或者那一格已经写过数字（链表里的数都不是 -1），就向右转个弯。车厢用完就停下，没写到的格子还是 -1。
+代码：
+  1| # Definition for singly-linked list.
+  2| # class ListNode:
+  3| #     def __init__(self, val=0, next=None):
+  4| #         self.val = val
+  5| #         self.next = next
+  6| class Solution:
+  7|     def spiralMatrix(self, m: int, n: int, head: ListNode | None) -> list[list[int]]:
+  8|         grid = []
+  9|         for r in range(m):
+ 10|             grid.append([-1] * n)
+ 11|         # right, down, left, up
+ 12|         moves = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+ 13|         turn = 0
+ 14|         row = 0
+ 15|         col = 0
+ 16|         node = head
+ 17|         while node is not None:
+ 18|             grid[row][col] = node.val
+ 19|             node = node.next
+ 20|             next_row = row + moves[turn][0]
+ 21|             next_col = col + moves[turn][1]
+ 22|             outside = next_row < 0 or next_row >= m or next_col < 0 or next_col >= n
+ 23|             if outside or grid[next_row][next_col] != -1:
+ 24|                 turn = (turn + 1) % 4
+ 25|                 next_row = row + moves[turn][0]
+ 26|                 next_col = col + moves[turn][1]
+ 27|             row = next_row
+ 28|             col = next_col
+ 29|         return grid
+
+=== ID: ext-coloring-a-border
+LeetCode #1034 · Coloring A Border（边界着色）· Medium · 分类：数组与哈希
+题意：网格每格有个颜色。和 (row, col) 同色、上下左右连成一片的格子算一块；把这一块的边（贴着网格边缘或贴着别的颜色的格子）涂成 color。
+整体思路：先找出整块：从起点出发，像水慢慢漫开一样，把上下左右连着的同色格子都走一遍（用一张待走清单）。每走到一格，就看看它的四个邻居：只要有一个在网格外面，或者颜色不一样，这格就是「边」，先记下来。注意先别涂色，不然会把后面格子的判断弄乱。整块走完以后，再把记下的边一起涂成新颜色。
+代码：
+  1| class Solution:
+  2|     def colorBorder(self, grid: list[list[int]], row: int, col: int, color: int) -> list[list[int]]:
+  3|         rows = len(grid)
+  4|         cols = len(grid[0])
+  5|         old_color = grid[row][col]
+  6|         visited = {(row, col)}
+  7|         to_visit = [(row, col)]
+  8|         border = []
+  9|         while to_visit:
+ 10|             r, c = to_visit.pop()
+ 11|             is_border = False
+ 12|             for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+ 13|                 nr = r + dr
+ 14|                 nc = c + dc
+ 15|                 if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+ 16|                     is_border = True
+ 17|                 elif grid[nr][nc] != old_color:
+ 18|                     is_border = True
+ 19|                 elif (nr, nc) not in visited:
+ 20|                     visited.add((nr, nc))
+ 21|                     to_visit.append((nr, nc))
+ 22|             if is_border:
+ 23|                 border.append((r, c))
+ 24|         for r, c in border:
+ 25|             grid[r][c] = color
+ 26|         return grid
+
+=== ID: ext-palindrome-pairs
+LeetCode #336 · Palindrome Pairs（回文对）· Hard · 分类：动态规划
+题意：给你一堆各不相同的单词，找出所有「两个单词前后拼起来，正读反读都一样」的配对，交出它们的位置 [前面的, 后面的]。
+整体思路：回文就是正着读和倒着读一样，比如「llssssll」。两个单词拼成回文，像做三明治：把一个单词切成左右两半，如果左半自己就对称，只要在它前面放一个「右半倒过来」的单词，整串就对称了；如果右半自己对称，就在后面放一个「左半倒过来」的单词。所以先用记事本记住每个单词的位置，再把每个单词在每个地方切一刀，翻本子找搭档。
+代码：
+  1| class Solution:
+  2|     def palindromePairs(self, words: list[str]) -> list[list[int]]:
+  3|         # remember where each word is
+  4|         position = {}
+  5|         for i in range(len(words)):
+  6|             position[words[i]] = i
+  7|         result = []
+  8|         for i in range(len(words)):
+  9|             word = words[i]
+ 10|             # cut the word into left + right, at every possible place
+ 11|             for cut in range(len(word) + 1):
+ 12|                 left = word[:cut]
+ 13|                 right = word[cut:]
+ 14|                 # left reads the same both ways: put the reverse of right in front
+ 15|                 if left == left[::-1]:
+ 16|                     wanted = right[::-1]
+ 17|                     if wanted in position and position[wanted] != i:
+ 18|                         result.append([position[wanted], i])
+ 19|                 # right reads the same both ways: put the reverse of left behind
+ 20|                 # (skip the cut at the very end, or the same pair is found twice)
+ 21|                 if cut < len(word) and right == right[::-1]:
+ 22|                     wanted = left[::-1]
+ 23|                     if wanted in position and position[wanted] != i:
+ 24|                         result.append([i, position[wanted]])
+ 25|         return result
+
+=== ID: ext-minimum-cost-to-merge-stones
+LeetCode #1000 · Minimum Cost to Merge Stones（合并石头的最低成本）· Hard · 分类：动态规划（二维）
+题意：一排石头堆，每次只能把相邻的 k 堆合成一堆，花费是这 k 堆的石头总数；合成一堆最少花多少？做不到就交出 -1。
+整体思路：像把一排小沙堆捏成一个大沙堆。先看能不能成：每捏一次少 k-1 堆，从 n 堆变成 1 堆，n-1 必须是 k-1 的倍数。再用表格 `cost[i][j]` 记「第 i 到第 j 堆尽量捏合的最少力气」，从短的段算到长的段：把这段切成左右两块，左边正好捏成 1 堆，右边尽量捏，挑最省的切法；如果整段最后能捏成 1 堆，还要加上最后一捏的力气，也就是这段石头的总数。
+代码：
+  1| class Solution:
+  2|     def mergeStones(self, stones: List[int], k: int) -> int:
+  3|         n = len(stones)
+  4|         if (n - 1) % (k - 1) != 0:
+  5|             return -1
+  6|         prefix = [0] * (n + 1)
+  7|         for i in range(n):
+  8|             prefix[i + 1] = prefix[i] + stones[i]
+  9|         # cost[i][j]: least cost to squeeze piles i..j into as few piles as possible
+ 10|         cost = [[0] * n for _ in range(n)]
+ 11|         for length in range(2, n + 1):
+ 12|             for i in range(n - length + 1):
+ 13|                 j = i + length - 1
+ 14|                 best = float('inf')
+ 15|                 for mid in range(i, j, k - 1):
+ 16|                     total = cost[i][mid] + cost[mid + 1][j]
+ 17|                     if total < best:
+ 18|                         best = total
+ 19|                 if (j - i) % (k - 1) == 0:
+ 20|                     best += prefix[j + 1] - prefix[i]
+ 21|                 cost[i][j] = best
+ 22|         return cost[0][n - 1]
+
+=== ID: ext-convert-sorted-list-to-binary-search-tree
+LeetCode #109 · Convert Sorted List to Binary Search Tree（有序链表转换二叉搜索树）· Medium · 分类：二叉树
+题意：给你一串从小到大排好的链表，把它变成一棵左右差不多高的二叉搜索树（每个点左边都比它小、右边都比它大）。
+整体思路：二叉搜索树像一个会分左右的家谱：每个点左边的数都比它小，右边的数都比它大；「平衡」是说左右两边差不多高。数字已经从小到大排好，所以挑正中间的数当根，左半边的数去造左边的树，右半边的数去造右边的树，每一边再用同样的办法（请更小的自己帮忙）。链表不能直接跳到中间，所以先把数抄进一个普通列表。
+代码：
+  1| class Solution:
+  2|     def sortedListToBST(self, head: ListNode | None) -> TreeNode | None:
+  3|         # first copy the numbers from the linked list into a plain list
+  4|         values = []
+  5|         node = head
+  6|         while node is not None:
+  7|             values.append(node.val)
+  8|             node = node.next
+  9| 
+ 10|         # build a balanced tree from values[left..right]
+ 11|         def build(left, right):
+ 12|             if left > right:
+ 13|                 return None
+ 14|             middle = (left + right + 1) // 2
+ 15|             root = TreeNode(values[middle])
+ 16|             root.left = build(left, middle - 1)
+ 17|             root.right = build(middle + 1, right)
+ 18|             return root
+ 19| 
+ 20|         return build(0, len(values) - 1)
+
+=== ID: ext-reorganize-string
+LeetCode #767 · Reorganize String（重构字符串）· Medium · 分类：堆
+题意：把字符串里的字母重新排一排，让任何两个挨着的字母都不一样；做不到就交回空字符串。
+整体思路：像排座位：同一种字母的同学不能坐在一起。人最多的那种字母最难排，就让它先坐，隔一个座位坐一个：0 号、2 号、4 号……双号座位坐满了，再从 1 号开始坐单号座位；别的字母按人数从多到少，接着这个顺序坐。只要最多的那种字母不超过双号座位的个数，这样坐就不会挨在一起；超过了，怎么排都不行。
+代码：
+  1| from collections import Counter
+  2| 
+  3| 
+  4| class Solution:
+  5|     def reorganizeString(self, s: str) -> str:
+  6|         n = len(s)
+  7|         order = Counter(s).most_common()
+  8|         most = order[0][1]
+  9|         if most > (n + 1) // 2:
+ 10|             return ''
+ 11|         result = [''] * n
+ 12|         index = 0
+ 13|         for letter, count in order:
+ 14|             for _ in range(count):
+ 15|                 result[index] = letter
+ 16|                 index += 2
+ 17|                 if index >= n:
+ 18|                     index = 1
+ 19|         return ''.join(result)
+
+=== ID: ext-add-binary
+LeetCode #67 · Add Binary（二进制求和）· Easy · 分类：链表
+题意：给你两个只由 0 和 1 写成的二进制数（是文字），把它们加起来，结果也写成二进制文字交出来。
+整体思路：就像列竖式做加法，只不过是「满二进一」：从最右边（最低位）开始，把两个数同一位上的数字和进位加起来，这一位写「除以 2 的余数」，进位是「除以 2 的整数部分」。某个数的位用完了就当 0。只要还有位没加完，或者还有进位，就继续。因为是从右往左写的，最后把结果倒过来。比如 11 + 1：1+1=2 写 0 进 1，1+1=2 写 0 进 1，最后写 1，得到 100。
+代码：
+  1| class Solution:
+  2|     def addBinary(self, a: str, b: str) -> str:
+  3|         i = len(a) - 1
+  4|         j = len(b) - 1
+  5|         carry = 0
+  6|         digits = []
+  7|         while i >= 0 or j >= 0 or carry > 0:
+  8|             total = carry
+  9|             if i >= 0:
+ 10|                 total += int(a[i])
+ 11|                 i -= 1
+ 12|             if j >= 0:
+ 13|                 total += int(b[j])
+ 14|                 j -= 1
+ 15|             digits.append(str(total % 2))
+ 16|             carry = total // 2
+ 17|         digits.reverse()
+ 18|         return ''.join(digits)
+
+=== ID: ext-smallest-value-after-replacing-with-sum-of-prime-factors
+LeetCode #2507 · Smallest Value After Replacing With Sum of Prime Factors（使用质因数之和替换后可以取到的最小值）· Medium · 分类：数学与几何
+题意：把 n 换成它所有质因数的和（同一个质因数出现几次就加几次），一直这样换下去，问 n 最小能变成几。
+整体思路：像不停地「拆积木再拼」：把 `n` 拆成质数（只能被 1 和自己整除的数）相乘，再把这些质数加起来换掉 `n`。比如 15 = 3×5，换成 3+5 = 8；8 = 2×2×2，换成 6；6 = 2×3，换成 5。每换一次，数只会变小或者不变。等到加起来和原来一样（质数，或者 4 = 2+2），就再也变不了了，它就是最小值。拆的办法：从 2 开始一个一个试着除。
+代码：
+  1| class Solution:
+  2|     def smallestValue(self, n: int) -> int:
+  3|         while True:
+  4|             # break n into prime factors and add them up
+  5|             total = 0
+  6|             rest = n
+  7|             factor = 2
+  8|             while factor * factor <= rest:
+  9|                 while rest % factor == 0:
+ 10|                     total += factor
+ 11|                     rest = rest // factor
+ 12|                 factor += 1
+ 13|             if rest > 1:
+ 14|                 total += rest
+ 15|             # no change any more (n is prime, or n is 4): this is the smallest
+ 16|             if total == n:
+ 17|                 return n
+ 18|             n = total
+
+=== ID: ext-longest-turbulent-subarray
+LeetCode #978 · Longest Turbulent Subarray（最长湍流子数组）· Medium · 分类：贪心
+题意：找最长的一段连续数字，相邻两个数的大小要一直「变大、变小、变大、变小……」地交替，交出这段的长度。
+整体思路：把数字想成一座座山的高度，湍流就是「上坡、下坡、上坡……」一直交替的山路。从左往右走，只记两件事：`up` 是走到这里、最后一步是上坡的最长交替路有几个数；`down` 是最后一步是下坡的。这一步是上坡，就接在「上一步是下坡」的路后面：up = down + 1，down 回到 1；下坡正好反过来；一样高就都回到 1。一路记下最大的。
+代码：
+  1| class Solution:
+  2|     def maxTurbulenceSize(self, arr: List[int]) -> int:
+  3|         up = 1
+  4|         down = 1
+  5|         best = 1
+  6|         for i in range(1, len(arr)):
+  7|             if arr[i] > arr[i - 1]:
+  8|                 up = down + 1
+  9|                 down = 1
+ 10|             elif arr[i] < arr[i - 1]:
+ 11|                 down = up + 1
+ 12|                 up = 1
+ 13|             else:
+ 14|                 up = 1
+ 15|                 down = 1
+ 16|             best = max(best, up, down)
+ 17|         return best
+
+=== ID: ext-maximum-score-of-spliced-array
+LeetCode #2321 · Maximum Score Of Spliced Array（拼接数组的最大分数）· Hard · 分类：贪心
+题意：两排一样长的数字，可以把同一位置上连续的一段互换一次（也可以不换），换完后两排中较大的总和最大能是多少？
+整体思路：互换一段，对 `nums1` 来说就是把自己的一段换成 `nums2` 的。每一格换过来，能多赚 `nums2[i] - nums1[i]`（负数就是亏）。所以要找连续的一段，让多赚的钱加起来最多。像沿路捡钱：一路累加，一旦累计变成亏本，就丢掉前面、从下一格重新算。`nums1` 的总和加上最多能多赚的钱，就是它最好的分数。再反过来替 `nums2` 算一遍，两个取大的。
+代码：
+  1| class Solution:
+  2|     def maximumsSplicedArray(self, nums1: List[int], nums2: List[int]) -> int:
+  3|         total1 = sum(nums1)
+  4|         total2 = sum(nums2)
+  5|         # how much nums1 gains by taking in a piece of nums2
+  6|         best_gain1 = 0
+  7|         gain1 = 0
+  8|         # how much nums2 gains by taking in a piece of nums1
+  9|         best_gain2 = 0
+ 10|         gain2 = 0
+ 11|         for i in range(len(nums1)):
+ 12|             gain1 = max(0, gain1 + nums2[i] - nums1[i])
+ 13|             best_gain1 = max(best_gain1, gain1)
+ 14|             gain2 = max(0, gain2 + nums1[i] - nums2[i])
+ 15|             best_gain2 = max(best_gain2, gain2)
+ 16|         return max(total1 + best_gain1, total2 + best_gain2)
+
+=== ID: ext-count-binary-substrings
+LeetCode #696 · Count Binary Substrings（计数二进制子串）· Easy · 分类：数组与哈希
+题意：一串 0 和 1 里，有多少段连在一起的子串是「几个 0 紧接同样多个 1」或「几个 1 紧接同样多个 0」？
+整体思路：把字符串切成一组一组连在一起的相同字符，比如 「00110011」 切成 00 | 11 | 00 | 11。符合要求的子串一定跨在相邻两组的交界上：左边取几个，右边就取同样多个。相邻两组能配出几个？就是短的那组的长度，比如 000 和 11 能配出 「01」 和 「0011」 两个。所以只要记住前一组和当前这组有多长，每到交界处就加上两者中小的那个。
+代码：
+  1| class Solution:
+  2|     def countBinarySubstrings(self, s: str) -> int:
+  3|         answer = 0
+  4|         previous_run = 0  # size of the group just before the current one
+  5|         current_run = 1  # size of the current group of equal characters
+  6|         for i in range(1, len(s)):
+  7|             if s[i] == s[i - 1]:
+  8|                 current_run += 1
+  9|             else:
+ 10|                 answer += min(previous_run, current_run)
+ 11|                 previous_run = current_run
+ 12|                 current_run = 1
+ 13|         answer += min(previous_run, current_run)
+ 14|         return answer
+
+=== ID: ext-binary-tree-inorder-traversal
+LeetCode #94 · Binary Tree Inorder Traversal（二叉树的中序遍历）· Easy · 分类：二叉树
+题意：给你一棵二叉树，按「先左边、再自己、最后右边」的顺序，把每个点的值依次写下来。
+整体思路：中序遍历的规矩是「左边、自己、右边」。树像家谱，就像给一大家子排队：轮到一个人时，先把他左边那一家子按同样的规矩排完，再排他自己，最后排右边那一家子。每一家子都用同样的办法，所以写一个小帮手 `visit`，让它请更小的自己帮忙；遇到空的地方就直接回去。
+代码：
+  1| class Solution:
+  2|     def inorderTraversal(self, root: TreeNode | None) -> list[int]:
+  3|         result = []
+  4| 
+  5|         # inorder: the left side first, then the node itself, then the right side
+  6|         def visit(node):
+  7|             if node is None:
+  8|                 return
+  9|             visit(node.left)
+ 10|             result.append(node.val)
+ 11|             visit(node.right)
+ 12| 
+ 13|         visit(root)
+ 14|         return result
+
+=== ID: ext-check-if-every-row-and-column-contains-all-numbers
+LeetCode #2133 · Check if Every Row and Column Contains All Numbers（检查是否每一行每一列都包含全部整数）· Easy · 分类：数组与哈希
+题意：一个 n 行 n 列的表格：是不是每一行、每一列都正好包含 1 到 n 的全部整数？
+整体思路：像检查一个简单版的数独。表格里每个数都在 1 到 n 之间，所以一行里只要有 n 个「不一样」的数，就说明 1 到 n 全都在。我们把第 i 行和第 i 列的数，分别倒进两个不装重复东西的袋子（集合），再数一数袋子里有几个。只要有一个袋子不够 n 个，就说明缺了数字，不合格。
+代码：
+  1| class Solution:
+  2|     def checkValid(self, matrix: List[List[int]]) -> bool:
+  3|         n = len(matrix)
+  4|         for i in range(n):
+  5|             row_seen = set()
+  6|             col_seen = set()
+  7|             for j in range(n):
+  8|                 row_seen.add(matrix[i][j])
+  9|                 col_seen.add(matrix[j][i])
+ 10|             # 数字都在 1~n 之间，凑齐 n 个不同的，就是 1~n 全都有
+ 11|             if len(row_seen) != n or len(col_seen) != n:
+ 12|                 return False
+ 13|         return True
+
+=== ID: ext-find-the-largest-almost-missing-integer
+LeetCode #3471 · Find the Largest Almost Missing Integer（找出最大的几近缺失整数）· Easy · 分类：位运算
+题意：看数组里所有长度为 k 的连续小段，找出只在其中一个小段里出现过的最大整数，没有就返回 -1。
+整体思路：拿一个能装 k 个数的框，从左往右一格一格滑过数组。每停一次，就看看框里有哪些数（同一个数在框里出现几次都只算一次），在记事本 `windows` 里给这些数各记一笔。滑完以后，只被记过一笔的数，就是只出现在一个小段里的；从中挑最大的交出去，一个都没有就交 -1。
+代码：
+  1| class Solution:
+  2|     def largestInteger(self, nums: List[int], k: int) -> int:
+  3|         # windows[x] = how many length-k windows contain x
+  4|         windows = {}
+  5|         for start in range(len(nums) - k + 1):
+  6|             inside = set(nums[start:start + k])
+  7|             for x in inside:
+  8|                 windows[x] = windows.get(x, 0) + 1
+  9|         answer = -1
+ 10|         for x in windows:
+ 11|             if windows[x] == 1 and x > answer:
+ 12|                 answer = x
+ 13|         return answer
+
+=== ID: ext-k-diff-pairs-in-an-array
+LeetCode #532 · K-diff Pairs in an Array（数组中的 k-diff 数对）· Medium · 分类：二叉树
+题意：数一数数组里有多少种不同的数对，两个数（位置不同）正好相差 k。一样的数对只算一次。
+整体思路：先用会数数的记事本 `Counter` 数一数每个数字出现几次，一样的数字只看一次，就不会把同一个数对数两遍。然后每个数字 x 只往上找搭档 x + k：找得到就多一对。为什么只往上找？(1, 3) 和 (3, 1) 算同一对，只往一个方向找，每对只会数一次。k 是 0 时比较特别：搭档就是和自己一样的数，所以这个数要出现至少 2 次。
+代码：
+  1| from collections import Counter
+  2| 
+  3| class Solution:
+  4|     def findPairs(self, nums: List[int], k: int) -> int:
+  5|         count = Counter(nums)
+  6|         pairs = 0
+  7|         for x in count:
+  8|             if k == 0 and count[x] >= 2:
+  9|                 pairs += 1
+ 10|             elif k > 0 and x + k in count:
+ 11|                 pairs += 1
+ 12|         return pairs
+
+=== ID: ext-largest-element-in-an-array-after-merge-operations
+LeetCode #2789 · Largest Element in an Array after Merge Operations（合并后数组中的最大元素）· Medium · 分类：贪心
+题意：一个数如果不比右边紧挨着的数大，就可以把它并进右边的数（两数相加），想并几次都行。最后能得到的最大数是多少？
+整体思路：从最右边往左滚雪球。`current` 是手里的雪球，先拿最后一个数。往左看下一个数：它不比雪球大，就能并进来，雪球变大；它比雪球大，并不进来，就换它当新雪球（它更大，不吃亏）。一路上记下最大的雪球。从右往左滚，是因为右边的雪球先滚大了，左边的数就更容易并进去。比如 [2,3,7,9,3]：3，遇到 9 换成 9，再 16、19、21。
+代码：
+  1| class Solution:
+  2|     def maxArrayValue(self, nums: List[int]) -> int:
+  3|         current = nums[-1]
+  4|         best = current
+  5|         for i in range(len(nums) - 2, -1, -1):
+  6|             if nums[i] <= current:
+  7|                 current = current + nums[i]
+  8|             else:
+  9|                 current = nums[i]
+ 10|             best = max(best, current)
+ 11|         return best
+
+=== ID: ext-count-number-of-distinct-integers-after-reverse-operations
+LeetCode #2442 · Count Number of Distinct Integers After Reverse Operations（反转之后不同整数的数目）· Medium · 分类：位运算
+题意：把每个数的数字倒过来写（比如 13 变 31，10 变 1），和原来的数放在一起，一共有几个不同的数？
+整体思路：准备一个袋子（集合 = 不装重复东西的袋子）。把每个数放进去，再把它倒过来写的数也放进去。一样的数放进袋子只算一个，所以最后数一数袋子里有几个，就是不同的数有几个。倒过来写的办法：先把数变成文字，文字倒着读一遍，再变回数字（开头的 0 会自动消失）。
+代码：
+  1| class Solution:
+  2|     def countDistinctIntegers(self, nums: List[int]) -> int:
+  3|         seen = set()
+  4|         for x in nums:
+  5|             seen.add(x)
+  6|             text = str(x)
+  7|             backwards = text[::-1]
+  8|             seen.add(int(backwards))
+  9|         return len(seen)

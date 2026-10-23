@@ -1,0 +1,1351 @@
+=== ID: zt-remove-boxes
+原题：大厂真题 · Remove Boxes（移除盒子）
+[🍼 宝宝题 → "baby"]
+  title: 数一堆同色盒子
+  ask: 一排彩色盒子 `boxes`（数字代表颜色）。从第 `i` 个盒子（从 0 开始数）往右看，和它颜色一样、紧紧挨着的盒子一共有几个（连它自己）？交出个数。
+  hint: 让 `j` 从 `i` 出发往右走，颜色还和 `boxes[i]` 一样就 `j += 1`，最后 `j - i` 就是个数。
+  code（只给你看，不用翻译）:
+    def same_run(boxes: list[int], i: int) -> int:
+        j = i
+        while j < len(boxes) and boxes[j] == boxes[i]:
+            j += 1
+        return j - i
+[🧩 热身小题 → "mini"]
+  title: 一堆一堆拿盒子
+  ask: 一排彩色盒子 boxes（数字代表颜色）。从左往右，每次把连在一起的同色盒子一起拿走，拿 k 个得 k×k 分。交出总分。
+  hint: 用两个下标：j 从 i 往右走到颜色变了为止，这一堆有 j - i 个，加 (j - i) ** 2。
+  code（只给你看，不用翻译）:
+    def score(boxes: list[int]) -> int:
+        total = 0
+        i = 0
+        while i < len(boxes):
+            j = i
+            while j < len(boxes) and boxes[j] == boxes[i]:
+                j += 1
+            total += (j - i) ** 2
+            i = j
+        return total
+[🔀 变式 1 → "vary"[0]]
+  title: 拿盒子得立方分
+  ask: 一排彩色盒子 `boxes`，数字一样就是同色。每次可以拿走连在一起的几个同色盒子，拿走 k 个得 k × k × k 分；拿走以后两边的盒子会靠拢。一直拿到一个不剩，交出最多能得几分。
+  hint: 只要把算分的地方 `(extra + 1) ** 2` 改成 `(extra + 1) ** 3`，攒大堆的办法完全不用变。
+  was: 一次拿走 k 个连在一起的同色盒子，得 k × k 分
+  now: 一次拿走 k 个连在一起的同色盒子，得 k × k × k 分（k 的立方）
+  code（只给你看，不用翻译）:
+    from functools import lru_cache
+    
+    class Solution:
+        def removeBoxes(self, boxes: list[int]) -> int:
+            @lru_cache(maxsize=None)
+            def best(left, right, extra):
+                if left > right:
+                    return 0
+                while right > left and boxes[right - 1] == boxes[right]:
+                    right -= 1
+                    extra += 1
+                score = best(left, right - 1, 0) + (extra + 1) ** 3
+                for middle in range(left, right):
+                    if boxes[middle] == boxes[right]:
+                        merged = best(left, middle, extra + 1) + best(middle + 1, right - 1, 0)
+                        score = max(score, merged)
+                return score
+    
+            return best(0, len(boxes) - 1, 0)
+[🔀 变式 2 → "vary"[1]]
+  title: 拿一次交手续费
+  ask: 一排彩色盒子 `boxes`，数字一样就是同色。每次可以拿走连在一起的几个同色盒子，拿走 k 个得 k × k 分，但每拿一次都要交 `cost` 分手续费，所以这一次只得 k × k - `cost` 分（可能是负的）。一定要把盒子拿光，交出总分最多是几分。
+  hint: 每拿一次才交一次钱，而拿一次就是办法一里拿走最右边那一堆，所以只在 `(extra + 1) ** 2` 后面减掉 `cost`。
+  was: 每拿一次只管得分，拿几次都不要钱
+  now: 每拿一次都要先交 cost 分手续费，这一次得 k × k 减 cost 分
+  code（只给你看，不用翻译）:
+    from functools import lru_cache
+    
+    class Solution:
+        def removeBoxes(self, boxes: list[int], cost: int) -> int:
+            @lru_cache(maxsize=None)
+            def best(left, right, extra):
+                if left > right:
+                    return 0
+                while right > left and boxes[right - 1] == boxes[right]:
+                    right -= 1
+                    extra += 1
+                score = best(left, right - 1, 0) + (extra + 1) ** 2 - cost
+                for middle in range(left, right):
+                    if boxes[middle] == boxes[right]:
+                        merged = best(left, middle, extra + 1) + best(middle + 1, right - 1, 0)
+                        score = max(score, merged)
+                return score
+    
+            return best(0, len(boxes) - 1, 0)
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最高分又拿得最少
+  ask: 一排彩色盒子 `boxes`，每次拿走连在一起的同色盒子 k 个，得 k×k 分，拿完为止。在所有能得到最高分的拿法里，挑拿的次数最少的那种。交出一个列表 [最高分, 最少次数]。
+  hint: 让 `best` 交出一对数（分数, 负的次数）：每拿一次次数减 1。`max` 比一对数时先比分数，分数一样再比第二个，负得少就是拿得少。
+  was: 只要交出最多能得几分
+  now: 交出 [最高分, 拿到最高分时最少要拿几次]：先比分数，分数一样再比次数
+  q: 如果好几种拿法分数一样高，要拿的次数最少，能同时交出最高分和最少次数吗？
+  talk: 可以这样说：状态还是 `best(left, right, extra)`，只是答案从一个分数变成（分数, 负的次数）这一对，一对数比大小天然先比分数再比次数。时间还是 O(n^4)，空间 O(n^3)。如果再追问要交出具体拿法，就在每个状态记下选了哪种办法，最后顺着倒推。
+  code（只给你看，不用翻译）:
+    from functools import lru_cache
+    
+    class Solution:
+        def removeBoxesFewest(self, boxes: list[int]) -> list[int]:
+            @lru_cache(maxsize=None)
+            def best(left, right, extra):
+                if left > right:
+                    return (0, 0)
+                while right > left and boxes[right - 1] == boxes[right]:
+                    right -= 1
+                    extra += 1
+                rest = best(left, right - 1, 0)
+                score = (rest[0] + (extra + 1) ** 2, rest[1] - 1)
+                for middle in range(left, right):
+                    if boxes[middle] == boxes[right]:
+                        first = best(left, middle, extra + 1)
+                        second = best(middle + 1, right - 1, 0)
+                        merged = (first[0] + second[0], first[1] + second[1])
+                        score = max(score, merged)
+                return score
+    
+            answer = best(0, len(boxes) - 1, 0)
+            return [answer[0], -answer[1]]
+
+=== ID: zt-maximize-cyclic-partition-score
+原题：大厂真题 · Maximize Cyclic Partition Score（循环划分的最大得分）
+[🍼 宝宝题 → "baby"]
+  title: 一路记住最大
+  ask: 一排数 `nums`，从左往右一个一个看，一路记住看到过的最大的数。全看完，交出这个最大的数。
+  hint: 一开始让 `best` 是 `float("-inf")`（比谁都小），每来一个 `x` 就 `best = max(best, x)`。
+  code（只给你看，不用翻译）:
+    def biggest(nums: list[int]) -> int:
+        best = float("-inf")
+        for x in nums:
+            best = max(best, x)
+        return best
+[🧩 热身小题 → "mini"]
+  title: 先买后卖赚最多
+  ask: 一排价格 prices。挑前面一天的数当「减」，后面一天的数当「加」，最多能赚多少？不挑就是 0。用两个分数一路更新：done 是做完一对的最高分，low_open 是已经减了一个、等着加的最高分。
+  hint: 每来一个 x：先试用它做完一对 low_open + x，再试用它开新的一对 -x。
+  code（只给你看，不用翻译）:
+    def profit(prices: list[int]) -> int:
+        done = 0
+        low_open = float("-inf")
+        for x in prices:
+            done = max(done, low_open + x)
+            low_open = max(low_open, -x)
+        return done
+[🔀 变式 1 → "vary"[0]]
+  title: 想切几段就几段
+  ask: 一圈首尾相连的数字 `nums`（最后一个和第一个挨着），把它切成几段，每段是连着的一些数，切几段都行。每段的得分是这段里最大的数减最小的数，交出所有段的得分加起来最多是多少。
+  hint: 原题用 `min(k, len(nums) // 2)` 定最多挑几对；现在没有 `k` 了，直接用 `len(nums) // 2`，别的都不用改。
+  was: 最多只能切成 k 段
+  now: 不限段数，想切成几段就切成几段（方法不再收 k）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maximumScore(self, nums: List[int]) -> int:
+            def best_line(values, pieces):
+                no_way = float("-inf")
+                done = [0] + [no_way] * pieces
+                low_open = [no_way] * (pieces + 1)
+                high_open = [no_way] * (pieces + 1)
+                for x in values:
+                    for j in range(pieces, 0, -1):
+                        done[j] = max(done[j], low_open[j] + x, high_open[j] - x)
+                        low_open[j] = max(low_open[j], done[j - 1] - x)
+                        high_open[j] = max(high_open[j], done[j - 1] + x)
+                return max(done)
+    
+            pieces = len(nums) // 2
+            top = nums.index(max(nums))
+            start_at_top = nums[top:] + nums[:top]
+            end_at_top = nums[top + 1:] + nums[:top + 1]
+            return max(best_line(start_at_top, pieces), best_line(end_at_top, pieces))
+[🔀 变式 2 → "vary"[1]]
+  title: 排成一排来切
+  ask: 一排数字 `nums`（不是一圈，第一个和最后一个不挨着），把它切成最多 `k` 段，每段是连着的一些数。每段的得分是这段里最大的数减最小的数，交出所有段的得分加起来最多是多少。
+  hint: 帮手 `best_line` 本来就是算一排的；原题为了把圈剪成排才有后面那几行，现在直接 `best_line(nums, pieces)` 就行。
+  was: 数字首尾相连围成一圈，最后一个和第一个可以分在同一段
+  now: 数字排成一排，最后一个和第一个不挨着，不能分在同一段
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maximumScore(self, nums: List[int], k: int) -> int:
+            def best_line(values, pieces):
+                no_way = float("-inf")
+                done = [0] + [no_way] * pieces
+                low_open = [no_way] * (pieces + 1)
+                high_open = [no_way] * (pieces + 1)
+                for x in values:
+                    for j in range(pieces, 0, -1):
+                        done[j] = max(done[j], low_open[j] + x, high_open[j] - x)
+                        low_open[j] = max(low_open[j], done[j - 1] - x)
+                        high_open[j] = max(high_open[j], done[j - 1] + x)
+                return max(done)
+    
+            pieces = min(k, len(nums) // 2)
+            return best_line(nums, pieces)
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 不复制的转圈切段
+  ask: 和原题一样：`nums` 是首尾相连的一圈数，切成最多 `k` 段，每段得分是段里最大减最小，交出最高总分。但是内存很紧：除了几排长度是 `pieces + 1` 的小表，不准再做和 `nums` 一样长的新列表（不能用切片拼接），只能用下标转着圈读。
+  hint: 帮手不收一条拼好的列表，改收起点 `start`；第 `step` 个数用 `(start + step) % len(nums)` 转着圈读出来。
+  was: 从最大数处剪开时，用切片拼出两条新的列表 `start_at_top` 和 `end_at_top`
+  now: 内存很紧：不准复制 `nums`，帮手只收一个起点 `start`，用下标转着圈去读
+  q: 如果数组非常大、内存很紧，不允许把这一圈复制成新的列表再拼接，还能做吗？
+  talk: 可以这样说：剪开圈不一定要真的复制，用下标取余数就能转着圈读，额外空间从 O(n + k) 降到 O(k)，时间还是 O(n×k)。这招在环形题里很常用，比如环形的打家劫舍、环形子数组。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maximumScore(self, nums: List[int], k: int) -> int:
+            def best_line(start, pieces):
+                no_way = float("-inf")
+                done = [0] + [no_way] * pieces
+                low_open = [no_way] * (pieces + 1)
+                high_open = [no_way] * (pieces + 1)
+                for step in range(len(nums)):
+                    x = nums[(start + step) % len(nums)]
+                    for j in range(pieces, 0, -1):
+                        done[j] = max(done[j], low_open[j] + x, high_open[j] - x)
+                        low_open[j] = max(low_open[j], done[j - 1] - x)
+                        high_open[j] = max(high_open[j], done[j - 1] + x)
+                return max(done)
+    
+            pieces = min(k, len(nums) // 2)
+            top = nums.index(max(nums))
+            return max(best_line(top, pieces), best_line(top + 1, pieces))
+
+=== ID: zt-allocate-mailboxes
+原题：大厂真题 · Allocate Mailboxes（安排邮筒）
+[🍼 宝宝题 → "baby"]
+  title: 找正中间那栋
+  ask: 一条街上的房子位置 `houses` 已经从小到大排好。找出正中间那栋房子（第 `len(houses) // 2` 栋，从 0 开始数），交出它的位置。
+  hint: `len(houses) // 2` 是房子个数除以 2 去掉小数，就是中间那栋的号码。
+  code（只给你看，不用翻译）:
+    def middle(houses: list[int]) -> int:
+        return houses[len(houses) // 2]
+[🧩 热身小题 → "mini"]
+  title: 一个邮筒放正中
+  ask: 一条街上的房子位置 houses 已经从小到大排好。只放 1 个邮筒，放在正中间那栋房子（第 len // 2 栋）门口。交出所有房子走到邮筒的路加起来是多少。
+  hint: 先找出 mid = houses[len(houses) // 2]，再把每栋的 abs(h - mid) 加起来。
+  code（只给你看，不用翻译）:
+    def one_box(houses: list[int]) -> int:
+        mid = houses[len(houses) // 2]
+        return sum(abs(h - mid) for h in houses)
+[🔀 变式 1 → "vary"[0]]
+  title: 邮筒最多管几栋
+  ask: 一条街上的房子位置是 `houses`（都不一样），要放 `k` 个邮筒。每栋房子都要分给一个邮筒，走过去寄信；这次每个邮筒最多只能分到 `cap` 栋房子。邮筒放哪、怎么分都由你定，交出所有房子走的路加起来最少是多少。保证 `k` × `cap` 不少于房子数。
+  hint: 新邮筒管的是最后一段 `start` 到 `end - 1`，这段最多 `cap` 栋，所以 `start` 不能比 `end - cap` 更小，从 `max(0, end - cap)` 开始试。
+  was: 一个邮筒管几栋房子都行，没有上限
+  now: 每个邮筒最多只能管 cap 栋房子
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minDistance(self, houses: list[int], k: int, cap: int) -> int:
+            houses.sort()
+            n = len(houses)
+            cost = [[0] * n for _ in range(n)]
+            for left in range(n - 1, -1, -1):
+                for right in range(left + 1, n):
+                    cost[left][right] = cost[left + 1][right - 1] + houses[right] - houses[left]
+            INF = float('inf')
+            best = [0] + [INF] * n
+            for _ in range(k):
+                new_best = [0] + [INF] * n
+                for end in range(1, n + 1):
+                    for start in range(max(0, end - cap), end):
+                        candidate = best[start] + cost[start][end - 1]
+                        if candidate < new_best[end]:
+                            new_best[end] = candidate
+                best = new_best
+            return best[n]
+[🔀 变式 2 → "vary"[1]]
+  title: 邮筒要花钱买
+  ask: 一条街上的房子位置是 `houses`（都不一样）。邮筒放几个由你定（至少 1 个），但每个邮筒要花 `price` 块钱。每栋房子走到最近的邮筒，走 1 格算 1 块钱。交出「所有房子走的路」加上「买邮筒的钱」最少是多少。
+  hint: 原题放 `k` 轮邮筒；现在一个一个多放，最多 `n` 个。每放完一轮，看看「路程 `best[n]` + 邮筒钱」是不是更省，用 `min` 记下最省的。
+  was: 邮筒的个数 k 是定好的，正好放 k 个
+  now: 邮筒个数自己定，但每个邮筒要花 price 块钱，路程和买邮筒的钱一起算
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minDistance(self, houses: list[int], price: int) -> int:
+            houses.sort()
+            n = len(houses)
+            cost = [[0] * n for _ in range(n)]
+            for left in range(n - 1, -1, -1):
+                for right in range(left + 1, n):
+                    cost[left][right] = cost[left + 1][right - 1] + houses[right] - houses[left]
+            INF = float('inf')
+            best = [0] + [INF] * n
+            answer = INF
+            for used in range(1, n + 1):
+                new_best = [0] + [INF] * n
+                for end in range(1, n + 1):
+                    for start in range(end):
+                        candidate = best[start] + cost[start][end - 1]
+                        if candidate < new_best[end]:
+                            new_best[end] = candidate
+                best = new_best
+                answer = min(answer, best[n] + used * price)
+            return answer
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 放几个邮筒都算出来
+  ask: 一条街上房子的位置是 `houses`（都不一样），`k` 不超过房子的栋数。对放 1 个、2 个……`k` 个邮筒，各算出每栋房子到最近邮筒的距离加起来最少是多少，按邮筒个数从少到多排成一个列表交出。
+  hint: 原题每轮多放一个邮筒，第 m 轮算完时 `best[n]` 正好就是放 m 个的答案，每轮记下来就行。
+  was: 只交出正好放 k 个邮筒时的最短总路程
+  now: 交出一个列表：第 m 个数是放 m 个邮筒时的最短总路程，m 从 1 到 k
+  q: 如果要比较放 1 个、2 个……一直到 k 个邮筒各自最少走多少路，好决定买几个，怎么做？
+  talk: 可以这样说：分段动态规划本来就是一轮一轮加邮筒，每轮的 best[n] 就是那个个数的答案，顺手记下来就行，不用多算。时间还是 O(k×n²)，空间 O(n²)（cost 那张表）。邮筒越多路程只会越少，可以看哪里降得不多就停。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minDistanceEach(self, houses: list[int], k: int) -> list[int]:
+            houses.sort()
+            n = len(houses)
+            cost = [[0] * n for _ in range(n)]
+            for left in range(n - 1, -1, -1):
+                for right in range(left + 1, n):
+                    cost[left][right] = cost[left + 1][right - 1] + houses[right] - houses[left]
+            INF = float('inf')
+            best = [0] + [INF] * n
+            answers = []
+            for _ in range(k):
+                new_best = [0] + [INF] * n
+                for end in range(1, n + 1):
+                    for start in range(end):
+                        candidate = best[start] + cost[start][end - 1]
+                        if candidate < new_best[end]:
+                            new_best[end] = candidate
+                best = new_best
+                answers.append(best[n])
+            return answers
+
+=== ID: zt-guess-number-higher-or-lower-ii
+原题：大厂真题 · Guess Number Higher or Lower II（猜数字大小 II）
+[🍼 宝宝题 → "baby"]
+  title: 这种猜法最坏花多少
+  ask: 猜数字游戏：猜 `guess` 猜错了，先付 `guess` 元。接下来答案可能在左边，也可能在右边，左边还要 `left` 元，右边还要 `right` 元。按贵的那边准备钱，交出最坏要花多少。
+  hint: `max(left, right)` 挑两边里贵的，再加上猜错付的 `guess`。
+  code（只给你看，不用翻译）:
+    def worst(guess: int, left: int, right: int) -> int:
+        return guess + max(left, right)
+[🧩 热身小题 → "mini"]
+  title: 挑最省的猜法
+  ask: 有几种猜法，每种写成 [guess, 左边要的钱, 右边要的钱]。猜错先付 guess 元，然后要按左右两边更贵的那边准备钱。交出所有猜法里最少要带多少钱。
+  hint: 每种猜法的花费是 guess + max(左, 右)，再用 min 挑最小的。
+  code（只给你看，不用翻译）:
+    def least_money(options: list[list[int]]) -> int:
+        best = float("inf")
+        for guess, left, right in options:
+            worst = guess + max(left, right)
+            best = min(best, worst)
+        return best
+[🔀 变式 1 → "vary"[0]]
+  title: 每个数价钱不同
+  ask: 对方从 1 到 n 里想了一个数，n 是 `price` 的长度。你每猜一次，对方会说猜对了、大了还是小了。猜错数字 x 要付 price[x-1] 元（第 x 个价钱），猜对不用付钱。交出最少带多少钱，才能保证不管对方想的是哪个数都一定猜中。
+  hint: 先用 `len(price)` 算出 `n`；猜错要付的钱从 `guess` 换成 `price[guess - 1]`，其他照原题算。
+  was: 猜错了数字 x，就要付 x 元
+  now: 每个数字的价钱写在列表 price 里，猜错 x 要付 price[x-1] 元
+  code（只给你看，不用翻译）:
+    class Solution:
+        def getMoneyAmount(self, price: list[int]) -> int:
+            n = len(price)
+            cost = [[0] * (n + 2) for _ in range(n + 2)]
+            for low in range(n - 1, 0, -1):
+                for high in range(low + 1, n + 1):
+                    best = float("inf")
+                    for guess in range(low, high + 1):
+                        worst = price[guess - 1] + max(cost[low][guess - 1], cost[guess + 1][high])
+                        best = min(best, worst)
+                    cost[low][high] = best
+            return cost[1][n]
+[🔀 变式 2 → "vary"[1]]
+  title: 猜对也要付钱
+  ask: 对方从 1 到 `n` 里想了一个数。你每猜一次，对方会说猜对了、大了还是小了。这次每猜一次数字 x 都要付 x 元，猜对的那一次也要付。交出最少带多少钱，才能保证不管对方想的是哪个数，都能一直猜到猜中为止。
+  hint: 只剩一个数时也要付钱，不再是 0 了，所以这种范围也要算：`low` 从 `n` 开始，`high` 从 `low` 开始。
+  was: 猜错才付钱，猜对了不用付
+  now: 不管猜对还是猜错，每猜一次数字 x 都要付 x 元
+  code（只给你看，不用翻译）:
+    class Solution:
+        def getMoneyAmount(self, n: int) -> int:
+            cost = [[0] * (n + 2) for _ in range(n + 2)]
+            for low in range(n, 0, -1):
+                for high in range(low, n + 1):
+                    best = float("inf")
+                    for guess in range(low, high + 1):
+                        worst = guess + max(cost[low][guess - 1], cost[guess + 1][high])
+                        best = min(best, worst)
+                    cost[low][high] = best
+            return cost[1][n]
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 第一次猜哪个
+  ask: 从 1 到 `n` 里猜对方想的数，猜错 x 就付 x 元，对方会告诉你大了还是小了。要保证一定能猜中、带的钱又最少，第一次应该猜哪个数？有好几个数一样省时交出最小的那个。`n` 是 1 时交出 1。
+  hint: 表还是照原题填；填整段 1 到 n 那一格时，谁让 `best` 变得更小，就把它记成 `first`。
+  was: 交出保证能猜中最少要带多少钱
+  now: 交出照最省钱的猜法，第一次应该猜哪个数（有好几个一样省时，交出最小的）
+  q: 你算出了最少要带多少钱，那第一次到底应该猜哪个数呢？
+  talk: 可以这样说：区间动态规划照常填表，在填最大的区间 1 到 n 时，顺手记下取到最小值的那个猜法，它就是第一猜。时间 O(n³)，空间 O(n²)。如果追问要说出整套猜法，就给每个区间都记下最好的猜法，像查表一样一路往下走。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def firstGuess(self, n: int) -> int:
+            cost = [[0] * (n + 2) for _ in range(n + 2)]
+            first = 1
+            for low in range(n - 1, 0, -1):
+                for high in range(low + 1, n + 1):
+                    best = float("inf")
+                    for guess in range(low, high + 1):
+                        worst = guess + max(cost[low][guess - 1], cost[guess + 1][high])
+                        if worst < best and low == 1 and high == n:
+                            first = guess
+                        best = min(best, worst)
+                    cost[low][high] = best
+            return first
+
+=== ID: zt-profitable-schemes
+原题：大厂真题 · Profitable Schemes（盈利计划）
+[🍼 宝宝题 → "baby"]
+  title: 还差几块钱
+  ask: 你想至少赚 `target` 元。这份工作能赚 `gain` 元，做完以后还差几元？要是已经赚够（甚至赚多了），就算还差 0 元。交出还差的钱。
+  hint: `target - gain` 可能变成负数，用 `max` 和 0 比一比，负数就变成 0。
+  code（只给你看，不用翻译）:
+    def still_need(target: int, gain: int) -> int:
+        return max(0, target - gain)
+[🧩 热身小题 → "mini"]
+  title: 至少赚够的挑法
+  ask: 有几份工作，赚的钱是 gains。每份做或不做，数一数一共赚到至少 m 元的挑法有几种。表 ways[target] 记「至少赚 target 元」的挑法数，target 倒着走。
+  hint: 一开始只有什么都不做：ways[0] = 1。做这份工作时查 ways[max(0, target - gain)]，减到负数就当 0。
+  code（只给你看，不用翻译）:
+    def count_plans(gains: list[int], m: int) -> int:
+        ways = [1] + [0] * m
+        for gain in gains:
+            for target in range(m, -1, -1):
+                ways[target] += ways[max(0, target - gain)]
+        return ways[m]
+[🔀 变式 1 → "vary"[0]]
+  title: 正好赚这么多
+  ask: 有 `n` 个员工和几份工作，第 i 份工作要 group[i] 个人、能赚 profit[i] 块，每份最多做一次，一个人只能做一份。挑几份工作来做（也可以一份都不做），用的人不超过 `n`，赚的钱正好是 `minProfit` 块。交出这样的挑法有几种，除以 10 的 9 次方加 7 取余数。
+  hint: 「正好」时钱不能多出来：赚得比 `gain` 还少的格子做不了这份工作，`target` 从 `gain` 开始；剩下要赚的就是 `target - gain`，不用再和 0 比。
+  was: 赚的钱至少 minProfit 块就行，多赚也算
+  now: 赚的钱要正好是 minProfit 块，多一块少一块都不算
+  code（只给你看，不用翻译）:
+    class Solution:
+        def profitableSchemes(self, n: int, minProfit: int, group: list[int], profit: list[int]) -> int:
+            MOD = 10**9 + 7
+            ways = [[0] * (minProfit + 1) for _ in range(n + 1)]
+            for people in range(n + 1):
+                ways[people][0] = 1
+            for need, gain in zip(group, profit):
+                for people in range(n, need - 1, -1):
+                    for target in range(gain, minProfit + 1):
+                        rest_target = target - gain
+                        with_this_job = ways[people - need][rest_target]
+                        ways[people][target] = (ways[people][target] + with_this_job) % MOD
+            return ways[n][minProfit]
+[🔀 变式 2 → "vary"[1]]
+  title: 工作能做好几次
+  ask: 有 `n` 个员工和几种工作，第 i 种工作每做一次要 group[i] 个新的人、赚 profit[i] 块（group[i] 至少是 1）。每种工作可以做好几次，一个人只能做一次工作。挑一共用不超过 `n` 个人、至少赚 `minProfit` 块的做法，每种工作只看做了几次。交出做法有几种，除以 10 的 9 次方加 7 取余数。
+  hint: 原题人数倒着走，读到的是还没做这份工作的旧数；现在要能再做一次，就让人数从 `need` 往上正着走，读到的已经算上了这份工作。
+  was: 每份工作最多只能做一次
+  now: 每份工作可以做好几次，每做一次都要另外一批人（人数够就行）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def profitableSchemes(self, n: int, minProfit: int, group: list[int], profit: list[int]) -> int:
+            MOD = 10**9 + 7
+            ways = [[0] * (minProfit + 1) for _ in range(n + 1)]
+            for people in range(n + 1):
+                ways[people][0] = 1
+            for need, gain in zip(group, profit):
+                for people in range(need, n + 1):
+                    for target in range(minProfit + 1):
+                        rest_target = max(0, target - gain)
+                        with_this_job = ways[people - need][rest_target]
+                        ways[people][target] = (ways[people][target] + with_this_job) % MOD
+            return ways[n][minProfit]
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 每个人都有活干
+  ask: 有 `n` 个员工，每份工作要 `group` 里对应的那么多人、赚 `profit` 里对应的那么多钱，每份工作最多做一次。挑几份工作，要求用的人数加起来正好是 `n`，赚的钱至少 `minProfit` 块。交出这样的挑法有几种，除以 10 的 9 次方加 7 取余数。
+  hint: 表的意思从「最多用这么多人」改成「正好用这么多人」，只要改开头的填法：只有 0 个人、0 块的那一格是 1。
+  was: 计划用的人数最多 n 个，有人闲着也没关系
+  now: 计划用的人数要正好是 n 个，每个员工都要有活干
+  q: 如果要求 n 个员工每个人都有活干，人数一个不多一个不少，有几种计划？
+  talk: 可以这样说：还是 0-1 背包，只把状态从「最多用这么多人」改成「正好用这么多人」，所以初始只有 `ways[0][0]` 是 1，其他都不变。时间 O(m×n×minProfit)（m 是工作数），空间 O(n×minProfit)。如果追问「至少用多少人」，就把正好的那几行加起来。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def profitableSchemesAllBusy(self, n: int, minProfit: int, group: list[int], profit: list[int]) -> int:
+            MOD = 10**9 + 7
+            ways = [[0] * (minProfit + 1) for _ in range(n + 1)]
+            ways[0][0] = 1
+            for need, gain in zip(group, profit):
+                for people in range(n, need - 1, -1):
+                    for target in range(minProfit + 1):
+                        rest_target = max(0, target - gain)
+                        with_this_job = ways[people - need][rest_target]
+                        ways[people][target] = (ways[people][target] + with_this_job) % MOD
+            return ways[n][minProfit]
+
+=== ID: zt-count-submatrices-with-top-left-element-and-sum-less-than-k
+原题：大厂真题 · Count Submatrices with Top-Left Element and Sum Less Than k（元素和小于等于 k 的子矩阵的数目）
+[🍼 宝宝题 → "baby"]
+  title: 一行一路加起来
+  ask: 一行数 `row`，从左往右一路加。每走到一格，就把「从最左边加到这一格」的和记下来。交出记下的这些和。
+  hint: `row_sum` 从 0 开始，每来一个 `value` 就 `row_sum += value`，再记进 `sums`。
+  code（只给你看，不用翻译）:
+    def row_prefix(row: list[int]) -> list[int]:
+        sums = []
+        row_sum = 0
+        for value in row:
+            row_sum += value
+            sums.append(row_sum)
+        return sums
+[🧩 热身小题 → "mini"]
+  title: 左上角长方形的和
+  ask: 给你一个数字表格 grid。对每个格子，算出「从左上角到这一格」这个长方形里数的和，交出同样大小的表。只用一排 corner 一行一行往下更新。
+  hint: 每行 row_sum 从 0 开始一路加；corner[col] 加上 row_sum，就是上面的长方形接上这一行这段。
+  code（只给你看，不用翻译）:
+    def corner_sums(grid: list[list[int]]) -> list[list[int]]:
+        corner = [0] * len(grid[0])
+        table = []
+        for row in grid:
+            row_sum = 0
+            for col, value in enumerate(row):
+                row_sum += value
+                corner[col] += row_sum
+            table.append(corner[:])
+        return table
+[🔀 变式 1 → "vary"[0]]
+  title: 从右下角开始
+  ask: 一个数字表格 `grid`（每个数都不是负数）和一个数 `k`。数一数有几个长方形，它的右下角正好是整张表格的右下角，而且里面的数加起来不超过 `k`。长方形要由连着的整行整列的格子组成，交出个数。
+  hint: 把表格倒过来看就又是「从左上角开始」：行用 `reversed(grid)` 从下往上，每行用 `reversed(row)` 从右往左，别的照原题。
+  was: 长方形要从表格的左上角开始
+  now: 长方形改成要包含表格的右下角（从右下角往左上方长）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def countSubmatrices(self, grid: List[List[int]], k: int) -> int:
+            corner_sum = [0] * len(grid[0])
+            count = 0
+            for row in reversed(grid):
+                row_sum = 0
+                for col, value in enumerate(reversed(row)):
+                    row_sum += value
+                    corner_sum[col] += row_sum
+                    if corner_sum[col] <= k:
+                        count += 1
+            return count
+[🔀 变式 2 → "vary"[1]]
+  title: 最大的左上长方形
+  ask: 一个数字表格 `grid`（每个数都不是负数）和一个数 `k`。看所有从左上角开始、里面的数加起来不超过 `k` 的长方形，交出其中最大的那个有几格（面积）。一个都没有就交出 0。
+  hint: 要知道长方形有几行，就用 `enumerate(grid)` 拿到行号 `r`；不超过 `k` 时不再加 1，而是用 `max` 留下最大的 `(r + 1) * (col + 1)`。
+  was: 数一数有几个从左上角开始、和不超过 k 的长方形
+  now: 不数个数了，找出这些长方形里格子最多的那个有几格
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maxCornerArea(self, grid: List[List[int]], k: int) -> int:
+            corner_sum = [0] * len(grid[0])
+            best = 0
+            for r, row in enumerate(grid):
+                row_sum = 0
+                for col, value in enumerate(row):
+                    row_sum += value
+                    corner_sum[col] += row_sum
+                    if corner_sum[col] <= k:
+                        best = max(best, (r + 1) * (col + 1))
+            return best
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 一行一行报数
+  ask: 数字表格 `grid` 一行一行送来，`k` 是上限。每送来一行，都要报告：只看已经送来的这些行，有几个从左上角开始的长方形，里面的数加起来不超过 `k`。把每一行报告的数按顺序排成列表交出。
+  hint: 原题一行一行往下更新 `corner_sum`，本来就不用看后面的行；每行看完把 `count` 记下来就是那一刻的答案。
+  was: 整张表格都给好了，最后交出一共有几个长方形
+  now: 表格一行一行送来，每送来一行，就要报告到这一行为止一共有几个长方形
+  q: 如果表格是一行一行流进来的，每来一行就要马上报告目前有几个这样的长方形呢？
+  talk: 可以这样说：只留一排的前缀和本来就是一行一行往下滚的，每来一行就更新 corner_sum，再把累计的个数报出去。每来一行花 O(n) 时间（n 是列数），总时间 O(m×n)，额外空间只有一排 O(n)，不用存下已经来过的行。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def countSubmatricesStream(self, grid: List[List[int]], k: int) -> List[int]:
+            corner_sum = [0] * len(grid[0])
+            count = 0
+            answers = []
+            for row in grid:
+                row_sum = 0
+                for col, value in enumerate(row):
+                    row_sum += value
+                    corner_sum[col] += row_sum
+                    if corner_sum[col] <= k:
+                        count += 1
+                answers.append(count)
+            return answers
+
+=== ID: zt-find-all-possible-stable-binary-arrays-ii
+原题：大厂真题 · Find All Possible Stable Binary Arrays II（找出所有稳定的二进制数组 II）
+[🍼 宝宝题 → "baby"]
+  title: 走法翻一倍
+  ask: 上台阶数走法：第 `i` 级的走法数，是前一级走法数 `before` 的 2 倍；不过第 1 级只有 1 种走法。给你 `i` 和 `before`，交出第 `i` 级的走法数。
+  hint: `i > 1` 就交出 `2 * before`，不然交出 1，可以写成一行二选一。
+  code（只给你看，不用翻译）:
+    def double_up(i: int, before: int) -> int:
+        return 2 * before if i > 1 else 1
+[🧩 热身小题 → "mini"]
+  title: 走台阶减掉坏走法
+  ask: 上 n 级台阶，每一步可以走 1 到 limit 级，有几种走法？每种走到 i-1 级的走法，可以再迈一小步，也可以把最后一步拉长一级，所以先乘 2；再减掉最后一步拉得超过 limit 的坏走法。
+  hint: 坏走法正好是「走到 i-1-limit 级，再接一步 limit+1 级」，有 ways[i - limit - 1] 种。
+  code（只给你看，不用翻译）:
+    def climb(n: int, limit: int) -> int:
+        ways = [1] + [0] * n
+        for i in range(1, n + 1):
+            ways[i] = 2 * ways[i - 1] if i > 1 else 1
+            if i > limit:
+                ways[i] -= ways[i - limit - 1]
+        return ways[n]
+[🔀 变式 1 → "vary"[0]]
+  title: 只有 0 不能连太多
+  ask: 用正好 `zero` 个 0 和 `one` 个 1 排成一排。这次只有 0 有限制：连在一起的 0 不能超过 `limit` 个；1 连着多少个都可以。交出有几种排法，除以 10 的 9 次方加 7 取余数。
+  hint: 1 不再受限制：只有 1 的排法都算好的，`ones` 一直走到 `one`；以 1 结尾时也不用再减坏排法，删掉那个 `if`。
+  was: 0 和 1 都一样：同一个数字连着不能超过 limit 个
+  now: 只管 0：0 连着不能超过 limit 个，1 想连几个就连几个
+  code（只给你看，不用翻译）:
+    class Solution:
+        def numberOfStableArrays(self, zero: int, one: int, limit: int) -> int:
+            MOD = 10**9 + 7
+            last_zero = [[0] * (one + 1) for _ in range(zero + 1)]
+            last_one = [[0] * (one + 1) for _ in range(zero + 1)]
+            for zeros in range(1, min(zero, limit) + 1):
+                last_zero[zeros][0] = 1
+            for ones in range(1, one + 1):
+                last_one[0][ones] = 1
+            for zeros in range(1, zero + 1):
+                for ones in range(1, one + 1):
+                    ways = last_zero[zeros - 1][ones] + last_one[zeros - 1][ones]
+                    if zeros > limit:
+                        ways -= last_one[zeros - limit - 1][ones]
+                    last_zero[zeros][ones] = ways % MOD
+                    ways = last_zero[zeros][ones - 1] + last_one[zeros][ones - 1]
+                    last_one[zeros][ones] = ways % MOD
+            return (last_zero[zero][one] + last_one[zero][one]) % MOD
+[🔀 变式 2 → "vary"[1]]
+  title: 两头都是 1
+  ask: 用正好 `zero` 个 0 和 `one` 个 1 排成一排，同一个数字连着不能超过 `limit` 个。这次还要求第一个数和最后一个数都必须是 1。交出有几种排法，除以 10 的 9 次方加 7 取余数。
+  hint: 开头的数是在「只有一种数字」那两段起头时定下的：删掉全是 0 的起头，就只剩 1 开头的排法；结尾要是 1，最后只交出 `last_one` 那一格。
+  was: 排法从哪个数字开头、以哪个数字结尾都可以
+  now: 排法必须用 1 开头，也必须用 1 结尾
+  code（只给你看，不用翻译）:
+    class Solution:
+        def numberOfStableArrays(self, zero: int, one: int, limit: int) -> int:
+            MOD = 10**9 + 7
+            last_zero = [[0] * (one + 1) for _ in range(zero + 1)]
+            last_one = [[0] * (one + 1) for _ in range(zero + 1)]
+            for ones in range(1, min(one, limit) + 1):
+                last_one[0][ones] = 1
+            for zeros in range(1, zero + 1):
+                for ones in range(1, one + 1):
+                    ways = last_zero[zeros - 1][ones] + last_one[zeros - 1][ones]
+                    if zeros > limit:
+                        ways -= last_one[zeros - limit - 1][ones]
+                    last_zero[zeros][ones] = ways % MOD
+                    ways = last_zero[zeros][ones - 1] + last_one[zeros][ones - 1]
+                    if ones > limit:
+                        ways -= last_zero[zeros][ones - limit - 1]
+                    last_one[zeros][ones] = ways % MOD
+            return last_one[zero][one] % MOD
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 只定总长度
+  ask: 用 0 和 1 排成长度正好是 `n` 的一排，0 和 1 各用几个都行，但同一个数字连着不能超过 `limit` 个。交出有几种排法，除以 10 的 9 次方加 7 取余数。
+  hint: 照原题把两张表都填到 `n` 个 0、`n` 个 1，再把「0 的个数加 1 的个数正好是 n」的那些格子全加起来。
+  was: 规定好正好 zero 个 0 和 one 个 1
+  now: 只规定总长度是 n，0 和 1 各几个都行（全是 0 或全是 1 也行）
+  q: 如果不规定 0 和 1 各几个，只规定总长度是 n，有几种稳定的排法？
+  talk: 可以这样说：原来的二维表每一格本来就是固定 0 和 1 个数的答案，把表开到 n×n，再把 0 和 1 加起来是 n 的那条斜线上的格子加起来。时间 O(n²)，空间 O(n²)。如果追问内存，其实只记长度和结尾数字就够，空间能压到 O(n)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def numberOfStableArraysOfLength(self, n: int, limit: int) -> int:
+            MOD = 10**9 + 7
+            zero = one = n
+            last_zero = [[0] * (one + 1) for _ in range(zero + 1)]
+            last_one = [[0] * (one + 1) for _ in range(zero + 1)]
+            for zeros in range(1, min(zero, limit) + 1):
+                last_zero[zeros][0] = 1
+            for ones in range(1, min(one, limit) + 1):
+                last_one[0][ones] = 1
+            for zeros in range(1, zero + 1):
+                for ones in range(1, one + 1):
+                    ways = last_zero[zeros - 1][ones] + last_one[zeros - 1][ones]
+                    if zeros > limit:
+                        ways -= last_one[zeros - limit - 1][ones]
+                    last_zero[zeros][ones] = ways % MOD
+                    ways = last_zero[zeros][ones - 1] + last_one[zeros][ones - 1]
+                    if ones > limit:
+                        ways -= last_zero[zeros][ones - limit - 1]
+                    last_one[zeros][ones] = ways % MOD
+            return sum(last_zero[z][n - z] + last_one[z][n - z] for z in range(n + 1)) % MOD
+
+=== ID: zt-length-of-longest-v-shaped-diagonal-segment
+原题：大厂真题 · Length of Longest V-Shaped Diagonal Segment（最长 V 形对角线段的长度）
+[🍼 宝宝题 → "baby"]
+  title: 暗号接得上吗
+  ask: 排队对暗号：队伍里的数要 2、0、2、0…… 轮流来，2 后面要接 0，0 后面要接 2。前一个人是 `a`（0 或 2），后一个人是 `b`。接得上交出 True，接不上交出 False。
+  hint: 2 要接 0，0 要接 2，正好都是 `2 - a`，看 `b` 是不是等于它。
+  code（只给你看，不用翻译）:
+    def next_ok(a: int, b: int) -> bool:
+        return b == 2 - a
+[🧩 热身小题 → "mini"]
+  title: 一排里的 1 2 0 2
+  ask: 一排数 line 里只有 0、1、2。从某个 1 出发往右走，后面要按 2、0、2、0…… 排，最长能走几格？没有 1 就交出 0。试试倒着做一张表 table，记每格往右能接多长。
+  hint: 倒着走：这格不是 1，并且下一格是 2 - 这格，就 table[i] = 1 + table[i + 1]。
+  code（只给你看，不用翻译）:
+    def longest(line: list[int]) -> int:
+        n = len(line)
+        table = [1] * n
+        for i in range(n - 2, -1, -1):
+            if line[i] != 1 and line[i + 1] == 2 - line[i]:
+                table[i] = 1 + table[i + 1]
+        answer = 0
+        for i in range(n):
+            if line[i] == 1:
+                answer = max(answer, 1)
+                if i + 1 < n and line[i + 1] == 2:
+                    answer = max(answer, 1 + table[i + 1])
+        return answer
+[🔀 变式 1 → "vary"[0]]
+  title: 往左拐的 V 形
+  ask: 给你一张格子表 `grid`，里面只有 0、1、2。线段从一个 1 出发，斜着走，后面的数要按 2、0、2、0……排。中途最多拐一次弯，这次只能逆时针拐 90 度（往左拐）。交出最长的线段有几格；表里没有 1 就交出 0。
+  hint: 只改拐弯后的方向：顺时针是列表里的下一个 `(d + 1) % 4`，逆时针就是上一个，写成 `(d + 3) % 4`。
+  was: 最多拐一次弯，而且只能顺时针拐 90 度（往右拐）
+  now: 还是最多拐一次弯，但只能逆时针拐 90 度（往左拐）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def lenOfVDiagonalLeft(self, grid: List[List[int]]) -> int:
+            rows, cols = len(grid), len(grid[0])
+            directions = [(1, 1), (1, -1), (-1, -1), (-1, 1)]
+    
+            def sweep(d, turn):
+                di, dj = directions[d]
+                table = [[0] * cols for _ in range(rows)]
+                order = range(rows - 1, -1, -1) if di == 1 else range(rows)
+                for i in order:
+                    for j in range(cols):
+                        if grid[i][j] == 1:
+                            continue
+                        best = turn[i][j] if turn else 1
+                        ni, nj = i + di, j + dj
+                        if 0 <= ni < rows and 0 <= nj < cols and grid[ni][nj] == 2 - grid[i][j]:
+                            best = max(best, 1 + table[ni][nj])
+                        table[i][j] = best
+                return table
+    
+            straight = [sweep(d, None) for d in range(4)]
+            bend = [sweep(d, straight[(d + 3) % 4]) for d in range(4)]
+            answer = 0
+            for i in range(rows):
+                for j in range(cols):
+                    if grid[i][j] != 1:
+                        continue
+                    answer = max(answer, 1)
+                    for d in range(4):
+                        ni, nj = i + directions[d][0], j + directions[d][1]
+                        if 0 <= ni < rows and 0 <= nj < cols and grid[ni][nj] == 2:
+                            answer = max(answer, 1 + bend[d][ni][nj])
+            return answer
+[🔀 变式 2 → "vary"[1]]
+  title: 左右都能拐的 V 形
+  ask: 给你一张格子表 `grid`，里面只有 0、1、2。线段从一个 1 出发，斜着走，后面的数要按 2、0、2、0……排。中途最多拐一次弯，可以顺时针拐 90 度，也可以逆时针拐 90 度。交出最长的线段有几格；表里没有 1 就交出 0。
+  hint: 拐弯的地方要两边都试：交给 `sweep` 两张直走表（往右拐的和往左拐的），在 `best` 那一行用 `max` 挑走得远的。
+  was: 最多拐一次弯，而且只能顺时针拐 90 度（往右拐）
+  now: 还是最多拐一次弯，但往右拐（顺时针）、往左拐（逆时针）都可以
+  code（只给你看，不用翻译）:
+    class Solution:
+        def lenOfVDiagonalAny(self, grid: List[List[int]]) -> int:
+            rows, cols = len(grid), len(grid[0])
+            directions = [(1, 1), (1, -1), (-1, -1), (-1, 1)]
+    
+            def sweep(d, turn):
+                di, dj = directions[d]
+                table = [[0] * cols for _ in range(rows)]
+                order = range(rows - 1, -1, -1) if di == 1 else range(rows)
+                for i in order:
+                    for j in range(cols):
+                        if grid[i][j] == 1:
+                            continue
+                        best = max(turn[0][i][j], turn[1][i][j]) if turn else 1
+                        ni, nj = i + di, j + dj
+                        if 0 <= ni < rows and 0 <= nj < cols and grid[ni][nj] == 2 - grid[i][j]:
+                            best = max(best, 1 + table[ni][nj])
+                        table[i][j] = best
+                return table
+    
+            straight = [sweep(d, None) for d in range(4)]
+            bend = [sweep(d, (straight[(d + 1) % 4], straight[(d + 3) % 4])) for d in range(4)]
+            answer = 0
+            for i in range(rows):
+                for j in range(cols):
+                    if grid[i][j] != 1:
+                        continue
+                    answer = max(answer, 1)
+                    for d in range(4):
+                        ni, nj = i + directions[d][0], j + directions[d][1]
+                        if 0 <= ni < rows and 0 <= nj < cols and grid[ni][nj] == 2:
+                            answer = max(answer, 1 + bend[d][ni][nj])
+            return answer
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最长 V 形的起点
+  ask: 格子表 `grid` 里只有 0、1、2。线段从一个 1 出发斜着走，后面要按 2、0、2、0…… 排，最多顺时针拐一次弯。找出最长的线段，交出它的起点 [行号, 列号]；好几个起点一样长时，交出行号最小的，行号一样再挑列号最小的。一个 1 都没有就交出 [-1, -1]。
+  hint: 两张表 `straight`、`bend` 一点不用改；只在最后找答案时，每个 1 先算出自己的长度 `length`，比纪录长才换掉起点 `start`。
+  was: 只要交出最长的 V 形线段有几格
+  now: 还要交出最长线段的起点（那个 1）在哪一格；一样长时挑行号最小的，再挑列号最小的
+  q: 如果不光要长度，还要你说出最长的那条线段是从哪个格子出发的呢？
+  talk: 可以这样说：还是先做 8 张表的动态规划，表一点不变，只在最后扫起点时多记一个位置，用严格大于保证一样长时留最靠前的。时间 O(m×n)，空间 O(m×n)。面试官再问要交出整条路径时，可以从起点顺着表一格一格走出来。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def startOfVDiagonal(self, grid: List[List[int]]) -> List[int]:
+            rows, cols = len(grid), len(grid[0])
+            directions = [(1, 1), (1, -1), (-1, -1), (-1, 1)]
+    
+            def sweep(d, turn):
+                di, dj = directions[d]
+                table = [[0] * cols for _ in range(rows)]
+                order = range(rows - 1, -1, -1) if di == 1 else range(rows)
+                for i in order:
+                    for j in range(cols):
+                        if grid[i][j] == 1:
+                            continue
+                        best = turn[i][j] if turn else 1
+                        ni, nj = i + di, j + dj
+                        if 0 <= ni < rows and 0 <= nj < cols and grid[ni][nj] == 2 - grid[i][j]:
+                            best = max(best, 1 + table[ni][nj])
+                        table[i][j] = best
+                return table
+    
+            straight = [sweep(d, None) for d in range(4)]
+            bend = [sweep(d, straight[(d + 1) % 4]) for d in range(4)]
+            answer = 0
+            start = [-1, -1]
+            for i in range(rows):
+                for j in range(cols):
+                    if grid[i][j] != 1:
+                        continue
+                    length = 1
+                    for d in range(4):
+                        ni, nj = i + directions[d][0], j + directions[d][1]
+                        if 0 <= ni < rows and 0 <= nj < cols and grid[ni][nj] == 2:
+                            length = max(length, 1 + bend[d][ni][nj])
+                    if length > answer:
+                        answer, start = length, [i, j]
+            return start
+
+=== ID: zt-minimum-score-triangulation-of-polygon
+原题：大厂真题 · Minimum Score Triangulation of Polygon（多边形三角剖分的最低得分）
+[🍼 宝宝题 → "baby"]
+  title: 三个角相乘
+  ask: 多边形的顶点数字按顺序排成 `values`。三角形用第一个顶点、最后一个顶点和第 `middle` 个顶点（从 0 开始数）当三个角，分数是三个数相乘。交出这个分数。
+  hint: `values[0]` 是第一个，`values[-1]` 是最后一个，再乘上 `values[middle]`。
+  code（只给你看，不用翻译）:
+    def triangle(values: list[int], middle: int) -> int:
+        return values[0] * values[middle] * values[-1]
+[🧩 热身小题 → "mini"]
+  title: 挑第三个顶点
+  ask: 多边形的顶点数字按顺序是 values。底边是第一个和最后一个顶点，第三个顶点可以挑中间任何一个，三角形的分数是三个数相乘。交出最小的分数。
+  hint: middle 从 1 试到 len(values) - 2，每次算 values[0] * values[middle] * values[-1]，用 min 留小的。
+  code（只给你看，不用翻译）:
+    def min_triangle(values: list[int]) -> int:
+        best = float('inf')
+        for middle in range(1, len(values) - 1):
+            best = min(best, values[0] * values[middle] * values[-1])
+        return best
+[🔀 变式 1 → "vary"[0]]
+  title: 三角剖分的最高分
+  ask: 给你一个凸多边形，`values` 是按顺时针排好的每个顶点上的数（都是正整数，至少 3 个）。把它切成一个个三角形，每个三角形的分数是三个顶点上的数相乘，总分是所有三角形的分数加起来。交出总分最高能是多少。
+  hint: 把「留最低」改成「留最高」：`min` 换成 `max`，开头的「无穷大」也要换成 0，等着被更大的分数换掉。
+  was: 每个三角形的分数加起来，求最低的总分
+  now: 还是每个三角形的分数加起来，但要求最高的总分
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maxScoreTriangulation(self, values: list[int]) -> int:
+            n = len(values)
+            best = [[0] * n for _ in range(n)]
+            for gap in range(2, n):
+                for left in range(n - gap):
+                    right = left + gap
+                    best[left][right] = 0
+                    for middle in range(left + 1, right):
+                        triangle = values[left] * values[middle] * values[right]
+                        score = best[left][middle] + triangle + best[middle][right]
+                        best[left][right] = max(best[left][right], score)
+            return best[0][n - 1]
+[🔀 变式 2 → "vary"[1]]
+  title: 最大的三角形尽量小
+  ask: 给你一个凸多边形，`values` 是按顺时针排好的每个顶点上的数（都是正整数，至少 3 个）。把它切成一个个三角形，每个三角形的分数是三个顶点上的数相乘。这次只看分数最大的那个三角形：交出它最小能是多少。
+  hint: 只改算 `score` 那一行：左块、三角形、右块不再加起来，而是用 `max` 挑出最大的那个。
+  was: 每个三角形的分数加起来，求最低的总分
+  now: 不再加起来，只看分数最大的那个三角形，要让它尽量小
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minLargestTriangle(self, values: list[int]) -> int:
+            n = len(values)
+            best = [[0] * n for _ in range(n)]
+            for gap in range(2, n):
+                for left in range(n - gap):
+                    right = left + gap
+                    best[left][right] = float('inf')
+                    for middle in range(left + 1, right):
+                        triangle = values[left] * values[middle] * values[right]
+                        score = max(best[left][middle], triangle, best[middle][right])
+                        best[left][right] = min(best[left][right], score)
+            return best[0][n - 1]
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最低分的切法有几种
+  ask: 凸多边形的顶点上按顺时针写着数 `values`（至少 3 个）。把它切成一个个三角形，每个三角形三个顶点的数相乘，全部加起来是总分。总分最低的切法可能不止一种，数一数一共有几种，交出这个数。
+  hint: 表 `best` 照样算最低分，再加一张表 `ways` 记「拿到最低分有几种切法」：分数更低就从 0 重新数，一样低就把左右两块的种数乘起来加上。
+  was: 只要交出切成三角形后最低的总分
+  now: 最低分不变，改成数一数：能拿到最低分的切法一共有几种
+  q: 如果拿到最低分的切法不止一种，你能数出一共有几种吗？
+  talk: 可以这样说：还是区间动态规划，多开一张一样大的表记最低分的方案数，分数更低就重新数，一样低就加上左右两块方案数的乘积。时间 O(n³)，空间 O(n²)。面试官再问要交出一种具体切法时，可以记下每块选的 `middle` 再倒着拼出来。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def countMinTriangulations(self, values: list[int]) -> int:
+            n = len(values)
+            best = [[0] * n for _ in range(n)]
+            ways = [[1] * n for _ in range(n)]
+            for gap in range(2, n):
+                for left in range(n - gap):
+                    right = left + gap
+                    best[left][right] = float('inf')
+                    for middle in range(left + 1, right):
+                        triangle = values[left] * values[middle] * values[right]
+                        score = best[left][middle] + triangle + best[middle][right]
+                        if score < best[left][right]:
+                            best[left][right], ways[left][right] = score, 0
+                        if score == best[left][right]:
+                            ways[left][right] += ways[left][middle] * ways[middle][right]
+            return ways[0][n - 1]
+
+=== ID: zt-maximize-greatness-of-an-array
+原题：大厂真题 · Maximize Greatness of an Array（最大化数组的伟大值）
+[🍼 宝宝题 → "baby"]
+  title: 这一场能赢吗
+  ask: 对手的马从慢到快排成一队 `theirs`，`j` 指着现在要比的那匹（从 0 开始数）。我方这匹马速度是 `horse`，比它快才算赢；`j` 走到队伍外面、没有对手了，也算不赢。能赢交出 True，不能交出 False。
+  hint: 先用 `j < len(theirs)` 看还有没有对手，再比 `horse > theirs[j]`。
+  code（只给你看，不用翻译）:
+    def beat(horse: int, theirs: list[int], j: int) -> bool:
+        return j < len(theirs) and horse > theirs[j]
+[🧩 热身小题 → "mini"]
+  title: 田忌赛马
+  ask: 我方马的速度是 mine，对手马的速度是 theirs，一匹马只比一场，快的才算赢。最多能赢几场？试试两边都排好，我方从慢到快出场，去比还没被打败的最慢对手。
+  hint: 用 j 指着还没被打败的最慢对手，我方这匹比它快就 j += 1，比不过就去垫底。
+  code（只给你看，不用翻译）:
+    def max_wins(mine: list[int], theirs: list[int]) -> int:
+        mine = sorted(mine)
+        theirs = sorted(theirs)
+        j = 0
+        for horse in mine:
+            if j < len(theirs) and horse > theirs[j]:
+                j += 1
+        return j
+[🔀 变式 1 → "vary"[0]]
+  title: 让新数变小的位置
+  ask: 给你一串数 `nums`。把它们重新排成新的一串，如果某个位置上新的数比原来的数小（一样大不算），这个位置就算一个。交出最多能有几个这样的位置。
+  hint: 把田忌赛马倒过来：从大到小排（`reverse=True`），我方大的先上，比对手小才算赢，`>` 换成 `<`。
+  was: 新的数要比原来那个位置的数大，才算一个好位置
+  now: 反过来：新的数要比原来那个位置的数小，才算一个好位置
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maximizeSmaller(self, nums: List[int]) -> int:
+            ordered = sorted(nums, reverse=True)
+            wins = 0
+            for number in ordered:
+                if number < ordered[wins]:
+                    wins += 1
+            return wins
+[🔀 变式 2 → "vary"[1]]
+  title: 至少大 k 才算赢
+  ask: 给你一串数 `nums` 和一个正整数 `k`。把它们重新排成新的一串，如果某个位置上新的数减原来的数至少是 `k`，这个位置就算一个。交出最多能有几个这样的位置。
+  hint: 还是田忌赛马，只改「赢」的标准：`number > ordered[wins]` 换成要大出 `k` 才算，也就是 `number >= ordered[wins] + k`。
+  was: 新的数只要比原来的数大（大 1 也行），就算一个好位置
+  now: 新的数要比原来的数至少大 `k`，才算一个好位置
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maximizeGreatnessByK(self, nums: List[int], k: int) -> int:
+            ordered = sorted(nums)
+            wins = 0
+            for number in ordered:
+                if number >= ordered[wins] + k:
+                    wins += 1
+            return wins
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 排好序的伟大值
+  ask: 给你一串已经从小到大排好的数 `nums`。把它重新排列成新的一串，数一数有几个位置上新的数比原来的数大，交出这个最多能有几个。内存很小：不能再排序，也不能另外抄一份，只能用几个变量。
+  hint: 排序这一步省掉：`ordered` 直接指着 `nums` 本身，后面田忌赛马的那几行一行不改。
+  was: 给的数是乱的，要先用 `sorted` 排好，另外抄一份 `ordered`
+  now: 给的 `nums` 已经从小到大排好了，而且内存很小，不许再排序，也不许另抄一份
+  q: 如果给你的数已经排好序了，而且内存很紧，不许再复制一份，你怎么改？
+  talk: 可以这样说：排好序后田忌赛马只要两根指针，同一个数组既当我方又当对手，省掉排序和复制。时间 O(n)，额外空间 O(1)。面试官再问没排好序也不想排序时，可以说答案就是总个数减去出现最多的那个数的次数，用计数表 O(n) 求出。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maximizeGreatness(self, nums: List[int]) -> int:
+            ordered = nums
+            wins = 0
+            for number in ordered:
+                if number > ordered[wins]:
+                    wins += 1
+            return wins
+
+=== ID: zt-minimum-operations-to-make-array-non-decreasing
+原题：大厂真题 · Minimum Operations to Make Array Non Decreasing（使数组非递减需要的最小累计值）
+[🍼 宝宝题 → "baby"]
+  title: 两块砖之间的坑
+  ask: 路上并排两块砖，左边那块高 `left`，右边这块高 `me`。右边比左边矮，就有一个坑，坑深是「左边减右边」；不比左边矮，就没坑，坑深算 0。交出坑深。
+  hint: `left - me` 是坑深，可能是负数；用 `max(0, left - me)` 把负数变成 0。
+  code（只给你看，不用翻译）:
+    def pit(left: int, me: int) -> int:
+        return max(0, left - me)
+[🧩 热身小题 → "mini"]
+  title: 每个坑有多深
+  ask: 给你一排数 nums。从第 2 个数开始，每个数和左边邻居比：比左边小，就是一个坑，坑深是「左边 - 自己」；不比左边小，坑深算 0。按顺序交出每个位置的坑深（从第 2 个数算起）。
+  hint: i 从 1 走到最后，坑深就是 max(0, nums[i - 1] - nums[i])，放进列表。
+  code（只给你看，不用翻译）:
+    def pit_depths(nums: list[int]) -> list[int]:
+        depths = []
+        for i in range(1, len(nums)):
+            depths.append(max(0, nums[i - 1] - nums[i]))
+        return depths
+[🔀 变式 1 → "vary"[0]]
+  title: 变成不上升要加多少
+  ask: 给你一串正整数 `nums`。每次可以挑连在一起的一段，每个数都加上同一个正整数 x。要让数组变成不上升的（后面的数都不比前面的大），交出所有 x 加起来最少是多少。
+  hint: 坑变成了「台阶」：后一个比前一个大的地方才要补。把 `<` 换成 `>`，补的高度换成后减前。
+  was: 要让数组非递减：后面的数不能比前面的小
+  now: 反过来，要让数组非递增：后面的数不能比前面的大
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minOperationsDown(self, nums: list[int]) -> int:
+            total = 0
+            for i in range(1, len(nums)):
+                if nums[i] > nums[i - 1]:
+                    total += nums[i] - nums[i - 1]
+            return total
+[🔀 变式 2 → "vary"[1]]
+  title: 变成严格上升要加多少
+  ask: 给你一串正整数 `nums`。每次可以挑连在一起的一段，每个数都加上同一个正整数 x。要让数组严格上升（后面的数都比前面的大，一样大也不行），交出所有 x 加起来最少是多少。
+  hint: 一样大也算坑了：`<` 换成 `<=`；填坑时还要多填 1，让后面的比前面的高出一点。
+  was: 要让数组非递减：后面的数可以和前面的一样大
+  now: 要让数组严格递增：后面的数一定要比前面的大，一样大也不行
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minOperationsStrict(self, nums: list[int]) -> int:
+            total = 0
+            for i in range(1, len(nums)):
+                if nums[i] <= nums[i - 1]:
+                    total += nums[i - 1] - nums[i] + 1
+            return total
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最少做几次加法
+  ask: 给你一串正整数 `nums`。每次操作可以挑连在一起的一段，给这段的每个数都加上同一个正整数（每次加多少随便挑）。最少做几次操作，才能让整串数非递减（后面的数不比前面的小）？交出次数。
+  hint: 坑还是那些坑；不管坑多深，挑的 x 等于坑深，一次就能填平。所以 `total` 每个坑只加 1。
+  was: 要交出所有 x 加起来最少是多少
+  now: 不管 x 加起来多少，改成问最少要做几次操作（每次的 x 随便挑）
+  q: 如果不问加的数一共多少，而是问最少要做几次操作呢？
+  talk: 可以这样说：看相邻差，每次区间加只会让区间左端那一处的差变大，所以每个下降处至少要一次，给后面整段加正好一次填一个。答案就是下降处的个数，时间 O(n)，空间 O(1)。面试官再问每次只能加 1 时，答案就回到原题的坑深之和。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minOperations(self, nums: list[int]) -> int:
+            total = 0
+            for i in range(1, len(nums)):
+                if nums[i] < nums[i - 1]:
+                    total += 1
+            return total
+
+=== ID: zt-divide-array-into-arrays-with-max-difference
+原题：大厂真题 · Divide Array Into Arrays With Max Difference（划分数组并满足最大差限制）
+[🍼 宝宝题 → "baby"]
+  title: 从这里拿 3 个
+  ask: 一排排好队的数 `nums`，再给你一个开头位置 `start`（从 0 开始数）。从 `start` 这个位置开始，连着拿 3 个数，组成一个小列表交出来。
+  hint: 切片 `nums[start:start + 3]` 会拿出位置 start、start+1、start+2 这 3 个数。
+  code（只给你看，不用翻译）:
+    def take_three(nums: list[int], start: int) -> list[int]:
+        return nums[start:start + 3]
+[🧩 热身小题 → "mini"]
+  title: 每 3 个切一组
+  ask: 给你一排数 nums（个数是 3 的倍数）。先从小到大排好，再从头开始每 3 个切成一组，交出所有的组。试试用 range(0, len(nums), 3) 每次跳 3 格，再用切片拿出 3 个。
+  hint: nums.sort() 排好，start 每次跳 3，nums[start:start + 3] 就是一组。
+  code（只给你看，不用翻译）:
+    def chunks(nums: list[int]) -> list[list[int]]:
+        nums.sort()
+        groups = []
+        for start in range(0, len(nums), 3):
+            groups.append(nums[start:start + 3])
+        return groups
+[🔀 变式 1 → "vary"[0]]
+  title: 每组 size 个的分组
+  ask: 给你一串数 `nums`、每组的个数 `size` 和最大差 `k`（`nums` 的个数是 `size` 的倍数）。把数分成每组 `size` 个，每组里最大的减最小的不能超过 `k`。分不了就交出空列表；有好几种分法时，交出最小的那种：每组里从小到大排，组按第一个数从小到大排，从第一组开始比，越小越好。
+  hint: 把写死的 3 都换成 `size`：每次跳 `size` 格、切 `size` 个；组里最大的那个不再是 `group[2]`，要用最后一个 `group[-1]`。
+  was: 每组正好 3 个数
+  now: 每组的个数由 `size` 决定，不一定是 3 个
+  code（只给你看，不用翻译）:
+    class Solution:
+        def divideArrayBySize(self, nums: List[int], size: int, k: int) -> List[List[int]]:
+            nums.sort()
+            groups = []
+            for start in range(0, len(nums), size):
+                group = nums[start:start + size]
+                if group[-1] - group[0] > k:
+                    return []
+                groups.append(group)
+            return groups
+[🔀 变式 2 → "vary"[1]]
+  title: 最小的允许差
+  ask: 给你一串数 `nums`（个数是 3 的倍数）。要把它们分成每组 3 个，每组里最大的减最小的都不超过 `k`。交出最小的 `k`，让它一定分得成。
+  hint: 还是排好每 3 个切一组；`k` 不再是给的，而是自己记：哪组的差比 `k` 大，就把 `k` 换成它。
+  was: 给了最大差 `k`，问能不能分成每组 3 个、组里差都不超过 `k`
+  now: 不给 `k` 了，交出最小的 `k`，让一定分得成
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minLimit(self, nums: List[int]) -> int:
+            nums.sort()
+            k = 0
+            for start in range(0, len(nums), 3):
+                group = nums[start:start + 3]
+                if group[2] - group[0] > k:
+                    k = group[2] - group[0]
+            return k
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 扔掉一些，最多几组
+  ask: 给你一串数 `nums`（个数随便）和数 `k`。从里面挑出一些组，每组正好 3 个数，组里任意两个数相差都不超过 `k`；每个数最多用一次，没挑上的就扔掉。最多能分出几组？交出组数。
+  hint: 还是先排好再从小到大切；只是碰到不合格的不放弃，扔掉最小的那个、往右挪一格再试，合格了才跳 3 格。
+  was: 数一定要全部用上，有一组不合格就交出空列表
+  now: 有的数可以扔掉不用，交出最多能分出几组合格的（每组 3 个，组里差不超过 `k`）
+  q: 如果分不完也没关系，有的数可以扔掉不用，最多能分出几组呢？
+  talk: 可以这样说：先排序，再从最小的数开始，能和后面两个组队就组队，不能就扔掉它，因为它和最近的两个都差太多，跟谁都组不成。时间 O(n log n)，空间 O(n)（装分好的组）。面试官再问要交出具体怎么分时，把 `groups` 交出来就是一种分法。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maxGroups(self, nums: List[int], k: int) -> int:
+            nums.sort()
+            groups = []
+            start = 0
+            while start + 3 <= len(nums):
+                group = nums[start:start + 3]
+                if group[2] - group[0] > k:
+                    start += 1
+                    continue
+                groups.append(group)
+                start += 3
+            return len(groups)
+
+=== ID: zt-break-a-palindrome
+原题：大厂真题 · Break a Palindrome（破坏回文串）
+[🍼 宝宝题 → "baby"]
+  title: 前半边有几个字
+  ask: 给你一个字符串 `s`。把它从中间分成两半，正中间如果剩一个字（字数是单数），它不算前半边。前半边一共有几个字？交出这个数。
+  hint: `len(s)` 数出一共几个字，再用 `// 2` 整除 2，余下的那一个正好不要。
+  code（只给你看，不用翻译）:
+    def front_size(s: str) -> int:
+        return len(s) // 2
+[🧩 热身小题 → "mini"]
+  title: 前半边哪个不是 a
+  ask: 给你一个字符串 s。只看它的前半边（下标 0 到 len(s) // 2 - 1），找出第一个不是 'a' 的字母在哪个位置，交出这个下标；前半边全是 'a'（或者前半边是空的），就交出 -1。
+  hint: 用 for i in range(len(s) // 2) 只走前半边，碰到 s[i] != 'a' 就交出 i。
+  code（只给你看，不用翻译）:
+    def first_not_a(s: str) -> int:
+        for i in range(len(s) // 2):
+            if s[i] != 'a':
+                return i
+        return -1
+[🔀 变式 1 → "vary"[0]]
+  title: 破坏回文，越大越好
+  ask: 给你一个回文串 `palindrome`（正着读、倒着读都一样，只有小写字母）。只换掉其中一个字母（要换成别的字母），让它不再是回文，并且结果在字典里排得最靠后（最大）。做不到就交出空字符串。
+  hint: 把「最小」全换成「最大」：前半边找第一个不是 z 的改成 z；全是 z 就把最后一个改成只小一点的 y。
+  was: 改完以后字典序（像字典里排的先后）要最小
+  now: 改完以后字典序要最大
+  code（只给你看，不用翻译）:
+    class Solution:
+        def breakPalindromeMax(self, palindrome: str) -> str:
+            n = len(palindrome)
+            if n == 1:
+                return ""
+            letters = list(palindrome)
+            for i in range(n // 2):
+                if letters[i] != "z":
+                    letters[i] = "z"
+                    return "".join(letters)
+            letters[-1] = "y"
+            return "".join(letters)
+[🔀 变式 2 → "vary"[1]]
+  title: 只能改大的破坏回文
+  ask: 给你一个回文串 `palindrome`（正着读、倒着读都一样，只有小写字母）。只换掉其中一个字母，换成的字母一定要比原来的大（在字母表里更靠后），让它不再是回文，并且结果在字典里排得最靠前（最小）。做不到就交出空字符串。
+  hint: 改大会让结果变大，那就改得越靠后越好：从右往左看后半边（跳过正中间），第一个不是 z 的字母改成下一个字母。
+  was: 换成的字母随便选，结果的字典序最小
+  now: 换成的字母一定要比原来的大，结果的字典序还是要最小
+  code（只给你看，不用翻译）:
+    class Solution:
+        def breakPalindromeUp(self, palindrome: str) -> str:
+            n = len(palindrome)
+            if n == 1:
+                return ""
+            letters = list(palindrome)
+            for i in range(n - 1, (n - 1) // 2, -1):
+                if letters[i] != "z":
+                    letters[i] = chr(ord(letters[i]) + 1)
+                    return "".join(letters)
+            return ""
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 破坏回文数字
+  ask: 给你一串数字 `palindrome`（像 12321，正读反读都一样，开头不是 0）。只换掉其中一位数字（换成别的数字），让它不再是回文，而且改完开头不能是 0。交出改完以后最小的那个数（还是写成字符串）；做不到就交出空字符串。
+  hint: 还是在前半边找第一个能改小的位置；只是最小的不再是 a：第一位最小只能是 1，别的位是 0。全都改不小，就把最后一位改成 0。
+  was: 字符串里是小写字母，能改成最小的字母 a
+  now: 字符串里是数字（像 12321，开头不是 0），改完开头也不能是 0，要让这个数最小
+  q: 如果给的不是字母而是一串数字，改完不能以 0 开头，要让这个数最小呢？
+  talk: 可以这样说：还是贪心，从左往右找前半边第一个能变小的位置，第一位最小是 1、其他位最小是 0；都改不小就把末位的 1 改成 0。只扫一遍前半边，时间 O(n)，空间 O(n)（拆成列表）。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def breakPalindrome(self, palindrome: str) -> str:
+            n = len(palindrome)
+            if n == 1:
+                return ""
+            letters = list(palindrome)
+            for i in range(n // 2):
+                smallest = "1" if i == 0 else "0"
+                if letters[i] != smallest:
+                    letters[i] = smallest
+                    return "".join(letters)
+            letters[-1] = "0"
+            return "".join(letters)
+
+=== ID: zt-minimum-replacements-to-sort-the-array
+原题：大厂真题 · Minimum Replacements to Sort the Array（将数组排序的最少替换次数）
+[🍼 宝宝题 → "baby"]
+  title: 要几个袋子
+  ask: 一共有 `value` 颗糖，每个袋子最多装 `limit` 颗。最少要几个袋子才装得下？最后一袋不满也要算一个袋子。交出袋子个数。
+  hint: 向上取整的小窍门：先加上 `limit - 1` 再整除，就是 `(value + limit - 1) // limit`。
+  code（只给你看，不用翻译）:
+    def bags(value: int, limit: int) -> int:
+        return (value + limit - 1) // limit
+[🧩 热身小题 → "mini"]
+  title: 拆成不超过上限的块
+  ask: 给你一个数 value 和上限 limit。要把 value 拆成几块（加起来还是 value），每块都不能超过 limit。最少拆成几块？拆得尽量平均时，最小那块是几？交出 [拆的次数, 最小那块]，拆的次数 = 块数 - 1。
+  hint: 块数用向上取整：(value + limit - 1) // limit；最小那块是 value // 块数。
+  code（只给你看，不用翻译）:
+    def split(value: int, limit: int) -> list[int]:
+        pieces = (value + limit - 1) // limit
+        return [pieces - 1, value // pieces]
+[🔀 变式 1 → "vary"[0]]
+  title: 拆成不上升的一串
+  ask: 给你一串正整数 `nums`。每次可以把一个数拆成两个正整数（加起来等于它），放在它原来的位置。交出最少拆几次，才能让整串数变成不上升的（后面的数都不比前面的大）。
+  hint: 方向倒过来：这次最左边的数永远不用动，拿 `nums[0]` 当上限，从左往右看，其他照旧。
+  was: 拆完要让整串数非递减（后面的不比前面的小）
+  now: 拆完要让整串数非递增（后面的不比前面的大）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minimumReplacementDown(self, nums: List[int]) -> int:
+            limit = nums[0]
+            operations = 0
+            for value in nums:
+                pieces = (value + limit - 1) // limit
+                operations += pieces - 1
+                limit = value // pieces
+            return operations
+[🔀 变式 2 → "vary"[1]]
+  title: 拆完最左边最大多少
+  ask: 给你一串正整数 `nums`。每次可以把一个数拆成两个正整数（加起来等于它）。要让整串数变成不下降的，先让拆的次数最少；在次数最少的分法里，再让最左边的那个数尽量大。交出 [最少次数, 这时最左边的数]。
+  hint: 原题最后的 `limit` 就是最左边那块：每次都拆得尽量平均，最小那块已经是最大的了。只要最后把它和次数一起交出。
+  was: 只交出最少要拆几次
+  now: 交出两个数：最少拆几次，和在拆得最少的时候，最左边的数最大能是多少
+  code（只给你看，不用翻译）:
+    class Solution:
+        def replacementAndLeft(self, nums: List[int]) -> List[int]:
+            limit = nums[-1]
+            operations = 0
+            for value in reversed(nums):
+                pieces = (value + limit - 1) // limit
+                operations += pieces - 1
+                limit = value // pieces
+            return [operations, limit]
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 每个数只能拆一次
+  ask: 给你一串正整数 `nums`。每次可以把一个数拆成两个正整数（加起来等于它），放回原来的位置；但每个数最多只能拆一次，拆出来的数也不能再拆。最少拆几次，才能让整串数非递减（后面的不比前面的小）？做不到就交出 -1。
+  hint: 还是从右往左，算出最少要拆成几块 `pieces`；超过 2 块就是一次拆不完，直接交出 -1。
+  was: 一个数可以拆好多次，拆成好几块都行
+  now: 每个数最多只能拆一次（一分为二），拆出来的也不能再拆；做不到就交出 -1
+  q: 如果每个数最多只能拆一次，也就是只能一分为二，还能做到吗？做不到就交出 -1 呢？
+  talk: 可以这样说：还是从右往左贪心，先算出最少块数；块数超过 2 说明一次拆不下，直接交出 -1，否则照旧拆得最平均。时间 O(n)，空间 O(1)。面试官再问每个数最多拆 m 次时，把 2 换成 m + 1 就行。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minimumReplacement(self, nums: List[int]) -> int:
+            limit = nums[-1]
+            operations = 0
+            for value in reversed(nums):
+                pieces = (value + limit - 1) // limit
+                if pieces > 2:
+                    return -1
+                operations += pieces - 1
+                limit = value // pieces
+            return operations
+
+=== ID: zt-minimize-maximum-pair-sum-in-array
+原题：大厂真题 · Minimize Maximum Pair Sum in Array（数组中最大数对和的最小值）
+[🍼 宝宝题 → "baby"]
+  title: 头尾两个加一加
+  ask: 一排从小到大排好的数 `nums`（至少 2 个）。让左手指 `left` 指最前面那个，右手指 `right` 指最后面那个，把两个手指指着的数加起来，交出这个和。
+  hint: 最前面的位置是 0，最后面的位置是 `len(nums) - 1`，两个数加起来就行。
+  code（只给你看，不用翻译）:
+    def first_pair(nums: list[int]) -> int:
+        left, right = 0, len(nums) - 1
+        return nums[left] + nums[right]
+[🧩 热身小题 → "mini"]
+  title: 大配小，算每对的和
+  ask: 给你偶数个数 nums。先从小到大排好，再让最小的配最大的、第二小的配第二大的……按配对顺序交出每一对的和。试试用两个手指 left、right 从两头往中间走。
+  hint: 排好后 left = 0、right = 最后，没碰头就记下 nums[left] + nums[right]，再一起往中间走。
+  code（只给你看，不用翻译）:
+    def pair_sums(nums: list[int]) -> list[int]:
+        nums.sort()
+        sums = []
+        left, right = 0, len(nums) - 1
+        while left < right:
+            sums.append(nums[left] + nums[right])
+            left += 1
+            right -= 1
+        return sums
+[🔀 变式 1 → "vary"[0]]
+  title: 最大数对积的最小值
+  ask: 给你偶数个正整数 `nums`。把它们两两配对，每对的分数是两个数乘起来。要让分数最大的那一对尽量小，交出这个最小值。
+  hint: 正数相乘时，还是最大的配最小的最划算，只把 `+` 换成 `*`。
+  was: 一对的分数是两个数加起来
+  now: 一对的分数改成两个数乘起来（数都是正整数）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minPairProduct(self, nums: List[int]) -> int:
+            nums.sort()
+            best = 0
+            left = 0
+            right = len(nums) - 1
+            while left < right:
+                best = max(best, nums[left] * nums[right])
+                left += 1
+                right -= 1
+            return best
+[🔀 变式 2 → "vary"[1]]
+  title: 最小数对和的最大值
+  ask: 给你偶数个正整数 `nums`。把它们两两配对，每对的分数是两个数加起来。这次要让分数最小的那一对尽量大，交出这个最大值。
+  hint: 配法不变，还是大配小；只是这回要记的是最小的一对：`max` 换成 `min`，`best` 一开始要很大。
+  was: 要让和最大的那一对尽量小
+  now: 反过来，要让和最小的那一对尽量大
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maxMinPairSum(self, nums: List[int]) -> int:
+            nums.sort()
+            best = float('inf')
+            left = 0
+            right = len(nums) - 1
+            while left < right:
+                best = min(best, nums[left] + nums[right])
+                left += 1
+                right -= 1
+            return best
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最大和与最小和的差
+  ask: 给你偶数个正整数 `nums`，把它们两两配对，每对算出两个数的和。在所有配法里，让「最大的和减最小的和」尽量小，交出这个最小的差。
+  hint: 配法完全不用改，还是大配小；多记一个最小的和 `worst`，最后交出 `best - worst`。
+  was: 只看和最大的那一对，要让它的和尽量小
+  now: 看和最大的那一对减和最小的那一对，要让这个差尽量小
+  q: 如果要让和最大的那一对和最小的那一对差得最少呢？
+  talk: 可以这样说：还是排序加双指针大配小，同时记下最大和最小的那一对。这种配法让最大的和不能再小、最小的和不能再大，所以差也不能再小。时间 O(n log n)，空间 O(1)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minPairSumGap(self, nums: List[int]) -> int:
+            nums.sort()
+            best = 0
+            worst = float('inf')
+            left = 0
+            right = len(nums) - 1
+            while left < right:
+                best = max(best, nums[left] + nums[right])
+                worst = min(worst, nums[left] + nums[right])
+                left += 1
+                right -= 1
+            return best - worst

@@ -1,0 +1,512 @@
+=== ID: ext-stock-price-fluctuation
+LeetCode #2034 · Stock Price Fluctuation （股票价格波动）· Medium · 分类：二分查找
+题意：股票价格一条条送来（时间可能是乱的，同一时间的新记录会改掉旧的）。随时回答：最新价格、最高价、最低价。
+整体思路：用一本记事本 `price_at` 记每个时间点现在正确的价格，再记住最晚的时间点 `latest`，问最新价格一翻就有。最高价和最低价各用一个「会自动把最小的放最上面的盒子」（堆），每次更新都把「价格和时间」放进去。问最高价时看最上面那条：价格和记事本对得上，就是答案；对不上说明是被改掉的旧记录，扔掉再看下一条。
+代码：
+  1| import heapq
+  2| 
+  3| class StockPrice:
+  4| 
+  5|     def __init__(self):
+  6|         # price_at: timestamp -> its correct price
+  7|         self.price_at = {}
+  8|         self.latest = 0
+  9|         # two heaps: lowest price on top / highest price on top
+ 10|         self.low_heap = []
+ 11|         self.high_heap = []
+ 12| 
+ 13|     def update(self, timestamp: int, price: int) -> None:
+ 14|         self.price_at[timestamp] = price
+ 15|         if timestamp > self.latest:
+ 16|             self.latest = timestamp
+ 17|         heapq.heappush(self.low_heap, (price, timestamp))
+ 18|         heapq.heappush(self.high_heap, (-price, timestamp))
+ 19| 
+ 20|     def current(self) -> int:
+ 21|         return self.price_at[self.latest]
+ 22| 
+ 23|     def maximum(self) -> int:
+ 24|         while True:
+ 25|             top = self.high_heap[0]
+ 26|             price = -top[0]
+ 27|             timestamp = top[1]
+ 28|             if self.price_at[timestamp] == price:
+ 29|                 return price
+ 30|             # an old wrong record: throw it away
+ 31|             heapq.heappop(self.high_heap)
+ 32| 
+ 33|     def minimum(self) -> int:
+ 34|         while True:
+ 35|             top = self.low_heap[0]
+ 36|             price = top[0]
+ 37|             timestamp = top[1]
+ 38|             if self.price_at[timestamp] == price:
+ 39|                 return price
+ 40|             # an old wrong record: throw it away
+ 41|             heapq.heappop(self.low_heap)
+
+=== ID: ext-difference-between-maximum-and-minimum-price-sum
+LeetCode #2538 · Difference Between Maximum and Minimum Price Sum（最大价值和与最小价值和的差值）· Hard · 分类：二叉树
+题意：一棵树（点用路连起来、没有圈）上每个点有价钱，任选一个点当起点：从它出发的路里，价钱和最大的减去最小的，最大能是多少？
+整体思路：价钱都是正数，所以最便宜的路就是站在起点不动；开销 = 最贵的路 − 起点的价钱，也就是一条路「一头不算、另一头算」的总和。像家谱一样，从点 0 一层层排好，再从最下面往上算：每个点记两个数，往下走到叶子（最末端的点）的最大和，一个算上叶子，一个不算。在每个点把两条不同的分支拼起来，一条算末端、一条不算，就能刷新最大开销。
+代码：
+  1| class Solution:
+  2|     def maxOutput(self, n: int, edges: List[List[int]], price: List[int]) -> int:
+  3|         neighbors = []
+  4|         for i in range(n):
+  5|             neighbors.append([])
+  6|         for a, b in edges:
+  7|             neighbors[a].append(b)
+  8|             neighbors[b].append(a)
+  9|         # visit the tree from node 0, level by level, and remember each parent
+ 10|         parent = [-1] * n
+ 11|         order = []
+ 12|         queue = deque([0])
+ 13|         while queue:
+ 14|             x = queue.popleft()
+ 15|             order.append(x)
+ 16|             for y in neighbors[x]:
+ 17|                 if y != parent[x]:
+ 18|                     parent[y] = x
+ 19|                     queue.append(y)
+ 20|         # with_end[x]: biggest sum walking down from x to a leaf, leaf counted
+ 21|         with_end = [0] * n
+ 22|         # without_end[x]: the same kind of walk, but the leaf is not counted
+ 23|         without_end = [0] * n
+ 24|         best = 0
+ 25|         # children are handled before their parent
+ 26|         for x in reversed(order):
+ 27|             with_end[x] = price[x]
+ 28|             without_end[x] = 0
+ 29|             for y in neighbors[x]:
+ 30|                 if y == parent[x]:
+ 31|                     continue
+ 32|                 # join an earlier branch of x with the branch through y
+ 33|                 best = max(best, with_end[x] + without_end[y])
+ 34|                 best = max(best, without_end[x] + with_end[y])
+ 35|                 with_end[x] = max(with_end[x], price[x] + with_end[y])
+ 36|                 without_end[x] = max(without_end[x], price[x] + without_end[y])
+ 37|         return best
+
+=== ID: ext-count-the-number-of-complete-components
+LeetCode #2685 · Count the Number of Complete Components（统计完全连通分量的数量）· Medium · 分类：图
+题意：一张图有 n 个点和一些线；数一数有几个连在一起的圈子，满足圈子里任意两个点之间都直接有线相连。
+整体思路：把点想成小朋友，线想成「两人是好朋友」。能通过「朋友的朋友」连在一起的一群人，就是一个朋友圈。从每个还没找过的人出发，用一摞盘子（栈）把他所在的整个朋友圈找出来。然后检查：圈里有 m 个人，如果每个人都正好有 m-1 个好朋友，说明每两个人都直接是朋友，这个圈就是「完全」的，数一个。
+代码：
+  1| class Solution:
+  2|     def countCompleteComponents(self, n: int, edges: List[List[int]]) -> int:
+  3|         friends = []
+  4|         for i in range(n):
+  5|             friends.append([])
+  6|         for a, b in edges:
+  7|             friends[a].append(b)
+  8|             friends[b].append(a)
+  9|         visited = [False] * n
+ 10|         count = 0
+ 11|         for start in range(n):
+ 12|             if visited[start]:
+ 13|                 continue
+ 14|             # find everyone in the same circle as start
+ 15|             group = []
+ 16|             stack = [start]
+ 17|             visited[start] = True
+ 18|             while stack:
+ 19|                 person = stack.pop()
+ 20|                 group.append(person)
+ 21|                 for friend in friends[person]:
+ 22|                     if not visited[friend]:
+ 23|                         visited[friend] = True
+ 24|                         stack.append(friend)
+ 25|             # complete: everyone is a direct friend of all the others in the circle
+ 26|             complete = True
+ 27|             for person in group:
+ 28|                 if len(friends[person]) != len(group) - 1:
+ 29|                     complete = False
+ 30|             if complete:
+ 31|                 count += 1
+ 32|         return count
+
+=== ID: ext-shortest-cycle-in-a-graph
+LeetCode #2608 · Shortest Cycle in a Graph（图中的最短环）· Hard · 分类：图
+题意：地图上有 n 座城市和一些双向的路：找出最短的一个「圈」（绕一圈回到起点，每条路只走一次）要走几条路，没有圈就返回 -1。
+整体思路：每座城市都轮流当起点，像往水里丢一颗石子：波纹一圈一圈往外扩（排队一层一层地走，这叫宽度优先搜索）。`dist` 记每座城市离起点几步，`came_from` 记它是从哪座城市走来的。如果顺着一条路看到的城市早被波纹碰到过，又不是我刚刚来的地方，说明两股波纹撞上了，出现一个圈，长度是两边的步数再加上这条路。所有起点都试一遍，留下最短的。
+代码：
+  1| from collections import deque
+  2| 
+  3| 
+  4| class Solution:
+  5|     def findShortestCycle(self, n: int, edges: List[List[int]]) -> int:
+  6|         roads = []
+  7|         for i in range(n):
+  8|             roads.append([])
+  9|         for a, b in edges:
+ 10|             roads[a].append(b)
+ 11|             roads[b].append(a)
+ 12|         shortest = float('inf')
+ 13|         for start in range(n):
+ 14|             dist = [-1] * n
+ 15|             came_from = [-1] * n
+ 16|             dist[start] = 0
+ 17|             queue = deque([start])
+ 18|             while queue:
+ 19|                 city = queue.popleft()
+ 20|                 for nxt in roads[city]:
+ 21|                     if dist[nxt] == -1:
+ 22|                         dist[nxt] = dist[city] + 1
+ 23|                         came_from[nxt] = city
+ 24|                         queue.append(nxt)
+ 25|                     elif came_from[city] != nxt:
+ 26|                         shortest = min(shortest, dist[city] + dist[nxt] + 1)
+ 27|         if shortest == float('inf'):
+ 28|             return -1
+ 29|         return shortest
+
+=== ID: ext-minimum-white-tiles-after-covering-with-carpets
+LeetCode #2209 · Minimum White Tiles After Covering With Carpets（用地毯覆盖后的最少白色砖块）· Hard · 分类：动态规划（二维）
+题意：一排黑白砖（1 是白砖），有几条一样长的黑地毯可以盖上去，地毯能重叠。怎么铺，露出来的白砖最少？
+整体思路：把小问题的答案记在表格里。`dp[k][i]` 表示：只看前 i 块砖、有 k 条地毯时，最少还露出几块白砖。填第 i 块砖时只有两种选择：一是不在这儿铺新地毯，第 i 块是白砖就多露 1 块；二是让一条地毯正好盖到第 i 块为止，它盖住最后 `carpetLen` 块，更前面的砖交给 k-1 条地毯。两种选择取露得少的。
+代码：
+  1| class Solution:
+  2|     def minimumWhiteTiles(self, floor: str, numCarpets: int, carpetLen: int) -> int:
+  3|         n = len(floor)
+  4|         # enough carpets to cover the whole floor
+  5|         if numCarpets * carpetLen >= n:
+  6|             return 0
+  7|         # dp[k][i]: fewest white tiles left in the first i tiles, using k carpets
+  8|         dp = []
+  9|         for k in range(numCarpets + 1):
+ 10|             dp.append([0] * (n + 1))
+ 11|         # no carpet: just count the white tiles
+ 12|         for i in range(1, n + 1):
+ 13|             dp[0][i] = dp[0][i - 1]
+ 14|             if floor[i - 1] == '1':
+ 15|                 dp[0][i] += 1
+ 16|         for k in range(1, numCarpets + 1):
+ 17|             for i in range(1, n + 1):
+ 18|                 # choice 1: no new carpet on tile i
+ 19|                 skip = dp[k][i - 1]
+ 20|                 if floor[i - 1] == '1':
+ 21|                     skip += 1
+ 22|                 # choice 2: one carpet ends exactly at tile i
+ 23|                 start = max(0, i - carpetLen)
+ 24|                 cover = dp[k - 1][start]
+ 25|                 dp[k][i] = min(skip, cover)
+ 26|         return dp[numCarpets][n]
+
+=== ID: ext-split-message-based-on-limit
+LeetCode #2468 · Split Message Based on Limit（根据限制分割消息）· Hard · 分类：二分查找
+题意：把一句话切成几段，每段末尾贴上「<第几段/共几段>」小标签；除最后一段外，每段连标签正好 limit 个字。段数要最少，做不到就交出空列表。
+整体思路：像把一封长信抄到一张张便条上：每张便条写满 limit 个字（最后一张可以少），末尾还要写上小标签「<第几张/一共几张>」，标签也占地方。从 1 张开始试：够不够写下整封信？不够就试 2 张、3 张……第一次够用时就是最少的张数。然后从头一张张写满，最后一张写剩下的。如果标签自己就把便条占满了，再多试也没用，交出空列表。
+代码：
+  1| class Solution:
+  2|     def splitMessage(self, message: str, limit: int) -> List[str]:
+  3|         n = len(message)
+  4|         parts = 0
+  5|         a_digits_total = 0
+  6|         while True:
+  7|             parts += 1
+  8|             b_digits = len(str(parts))
+  9|             a_digits_total += b_digits
+ 10|             # the last tag <b/b> is the longest; it must leave room for 1 letter
+ 11|             if 3 + b_digits * 2 >= limit:
+ 12|                 return []
+ 13|             room = parts * (limit - 3 - b_digits) - a_digits_total
+ 14|             if room >= n:
+ 15|                 break
+ 16|         answer = []
+ 17|         start = 0
+ 18|         for a in range(1, parts + 1):
+ 19|             tag = '<' + str(a) + '/' + str(parts) + '>'
+ 20|             take = limit - len(tag)
+ 21|             answer.append(message[start:start + take] + tag)
+ 22|             start += take
+ 23|         return answer
+
+=== ID: ext-move-pieces-to-obtain-a-string
+LeetCode #2337 · Move Pieces to Obtain a String（移动片段得到字符串）· Medium · 分类：栈
+题意：一排格子里有只能往左走的 L、只能往右走的 R 和空位 _，棋子只能走进相邻空位：能不能把 start 摆成 target？
+整体思路：棋子只能走进空位，不能跳过别的棋子，所以不管怎么走，L 和 R 从左到右的先后顺序永远不变。于是用两根手指，分别在 `start` 和 `target` 里跳过空位、找到下一个棋子，一对一对地比：字母必须一样；L 只能往左走，所以它在 `start` 里不能比在 `target` 里更靠左；R 只能往右走，正好反过来。每一对都合格，两边的棋子又同时用完，就能摆成。
+代码：
+  1| class Solution:
+  2|     def canChange(self, start: str, target: str) -> bool:
+  3|         n = len(start)
+  4|         i = 0
+  5|         j = 0
+  6|         while i < n or j < n:
+  7|             while i < n and start[i] == '_':
+  8|                 i += 1
+  9|             while j < n and target[j] == '_':
+ 10|                 j += 1
+ 11|             if i == n or j == n:
+ 12|                 return i == n and j == n
+ 13|             if start[i] != target[j]:
+ 14|                 return False
+ 15|             if start[i] == 'L' and i < j:
+ 16|                 return False
+ 17|             if start[i] == 'R' and i > j:
+ 18|                 return False
+ 19|             i += 1
+ 20|             j += 1
+ 21|         return True
+
+=== ID: ext-populating-next-right-pointers-in-each-node-ii
+LeetCode #117 · Populating Next Right Pointers in Each Node II（填充每个节点的下一个右侧节点指针 II）· Medium · 分类：二叉树
+题意：给你一棵二叉树，把同一层的点从左到右用 next 连起来，每层最后一个点的 next 指向空。
+整体思路：像操场上按层排队：树像一本家谱，从上到下一层一层地排，同一层里从左到右。排队用 `deque`（两头都能进出的队伍）。每一轮先数一数队伍里有几个人，这些人正好是同一层的；然后一个一个请出来，让前一个人的 `next` 手指指向现在这个人。每个人出队时，把他的左、右孩子排到队尾，等下一轮处理。每层最后一个人没人可指，`next` 保持空的。
+代码：
+  1| from collections import deque
+  2| 
+  3| class Solution:
+  4|     def connect(self, root: 'Node') -> 'Node':
+  5|         if root is None:
+  6|             return None
+  7|         queue = deque([root])
+  8|         while queue:
+  9|             level_size = len(queue)
+ 10|             previous = None
+ 11|             for _ in range(level_size):
+ 12|                 node = queue.popleft()
+ 13|                 if previous is not None:
+ 14|                     previous.next = node
+ 15|                 previous = node
+ 16|                 if node.left is not None:
+ 17|                     queue.append(node.left)
+ 18|                 if node.right is not None:
+ 19|                     queue.append(node.right)
+ 20|         return root
+
+=== ID: ext-palindrome-partitioning-iv
+LeetCode #1745 · Palindrome Partitioning IV（分割回文串 IV）· Hard · 分类：回溯
+题意：给你一个字符串：能不能把它切成三段，每段都不空，而且每段正着读和反着读都一样（回文）？
+整体思路：像切蛋糕：切两刀分成三块，每块都得是回文（正着读反着读一样）。先做一张「回文表」：一段字母两头一样，而且去掉两头后中间那段也是回文（或者它很短），它就是回文。有了这张表，每段是不是回文一查就知道。然后把第一刀、第二刀所有可能的位置都试一遍，只要有一种切法三块都是回文，就能做到。
+代码：
+  1| class Solution:
+  2|     def checkPartitioning(self, s: str) -> bool:
+  3|         n = len(s)
+  4|         # is_pal[i][j] is True when s[i..j] reads the same both ways
+  5|         is_pal = []
+  6|         for i in range(n):
+  7|             is_pal.append([False] * n)
+  8|         for i in range(n - 1, -1, -1):
+  9|             for j in range(i, n):
+ 10|                 if s[i] == s[j]:
+ 11|                     if j - i < 2 or is_pal[i + 1][j - 1]:
+ 12|                         is_pal[i][j] = True
+ 13|         # cut after i and after j: s[0..i], s[i+1..j], s[j+1..n-1]
+ 14|         for i in range(n - 2):
+ 15|             if is_pal[0][i]:
+ 16|                 for j in range(i + 1, n - 1):
+ 17|                     if is_pal[i + 1][j] and is_pal[j + 1][n - 1]:
+ 18|                         return True
+ 19|         return False
+
+=== ID: ext-count-number-of-maximum-bitwise-or-subsets
+LeetCode #2044 · Count Number of Maximum Bitwise-OR Subsets（统计按位或能得到最大值的子集数目）· Medium · 分类：回溯
+题意：给你一排数字：挑出一些数（至少一个）做「按位或」，结果最大时，一共有几种不同的挑法？
+整体思路：像走岔路口：每个数字都要决定「要」还是「不要」，一路分下去，所有挑法都会被走到。「按位或」只会让结果变大或不变，所以把全部数字或起来就是最大值 `best`。走到路的尽头时，如果挑出来的数或起来正好等于 `best`，就数 1 种。最多 16 个数，最多 65536 种挑法，全部试一遍也很快。
+代码：
+  1| class Solution:
+  2|     def countMaxOrSubsets(self, nums: List[int]) -> int:
+  3|         # the biggest OR comes from taking every number
+  4|         best = 0
+  5|         for num in nums:
+  6|             best = best | num
+  7| 
+  8|         # count the ways to choose from nums[index:] so that the OR ends up as best
+  9|         def count_ways(index, current):
+ 10|             if index == len(nums):
+ 11|                 if current == best:
+ 12|                     return 1
+ 13|                 return 0
+ 14|             take = count_ways(index + 1, current | nums[index])
+ 15|             skip = count_ways(index + 1, current)
+ 16|             return take + skip
+ 17| 
+ 18|         return count_ways(0, 0)
+
+=== ID: ext-minimized-maximum-of-products-distributed-to-any-store
+LeetCode #2064 · Minimized Maximum of Products Distributed to Any Store（分配给商店的最多商品的最小值）· Medium · 分类：二分查找
+题意：把几种商品全部分给 n 家店，一家店最多只能放一种商品：怎么分，才能让放得最多的那家店尽量少？交出这个最少的数。
+整体思路：玩猜数字游戏（二分查找，每次猜正中间）：猜「每家店最多放 `middle` 件」行不行。比如 11 件商品、每家最多放 3 件，要 4 家店（3、3、3、2）。把每种商品要的店数加起来，不超过 `n` 家就说明够用，答案可能更小，往小里猜；超过了就说明太小，往大里猜。答案一定在 1 到件数最多的那种商品之间，范围缩到只剩一个数时，它就是答案。
+代码：
+  1| class Solution:
+  2|     def minimizedMaximum(self, n: int, quantities: List[int]) -> int:
+  3|         low = 1
+  4|         high = max(quantities)
+  5|         while low < high:
+  6|             middle = (low + high) // 2
+  7|             # how many stores we need if no store gets more than middle items
+  8|             stores_needed = 0
+  9|             for amount in quantities:
+ 10|                 stores_needed += amount // middle
+ 11|                 if amount % middle > 0:
+ 12|                     stores_needed += 1
+ 13|             if stores_needed <= n:
+ 14|                 high = middle
+ 15|             else:
+ 16|                 low = middle + 1
+ 17|         return low
+
+=== ID: ext-delete-node-in-a-linked-list
+LeetCode #237 · Delete Node in a Linked List（删除链表中的节点）· Medium · 分类：链表
+题意：只给你链表里要删掉的那一个节点（拿不到链表开头），把它从链表里删掉。
+整体思路：链表像一节一节的火车车厢。我们拿不到火车头，只摸得到要删的这节车厢 `node`，没法让前一节车厢跳过它。那就来个「冒名顶替」：把后面那节车厢的数字抄到自己身上，再把后面那节车厢摘掉（自己直接挂到后后面那节）。看起来就像自己被删掉了。例子 1：4→5→1→9 删 5，先抄成 4→1→1→9，再跳过后面的 1，变成 4→1→9。
+代码：
+  1| # Definition for singly-linked list.
+  2| # class ListNode:
+  3| #     def __init__(self, x):
+  4| #         self.val = x
+  5| #         self.next = None
+  6| 
+  7| class Solution:
+  8|     def deleteNode(self, node):
+  9|         """
+ 10|         :type node: ListNode
+ 11|         :rtype: void Do not return anything, modify node in-place instead.
+ 12|         """
+ 13|         # copy the next car's number into this car
+ 14|         node.val = node.next.val
+ 15|         # skip the next car
+ 16|         node.next = node.next.next
+
+=== ID: ext-maximum-size-of-a-set-after-removals
+LeetCode #3002 · Maximum Size of a Set After Removals（移除后集合的最多元素数）· Medium · 分类：数组与哈希
+题意：两排数字各删掉一半，把剩下的数都放进一个袋子（一样的只算一个）：袋子里最多能有几种不同的数？
+整体思路：两排数字各留一半，留下的全倒进一个袋子，一样的数只算一个。想让不同的数最多：只在一排里出现的数（独有的），只能靠那一排留下，所以每排先留自己独有的数，但最多只能留一半那么多种。两排都有的数（共有的），哪一排留都行，就用两排剩下的空位来装。独有的加上装得下的共有的，就是答案。
+代码：
+  1| class Solution:
+  2|     def maximumSetSize(self, nums1: List[int], nums2: List[int]) -> int:
+  3|         half = len(nums1) // 2
+  4|         set1 = set(nums1)
+  5|         set2 = set(nums2)
+  6|         common = set1 & set2
+  7|         only1 = len(set1) - len(common)
+  8|         only2 = len(set2) - len(common)
+  9|         # each side keeps half of its numbers: first keep the kinds only it has
+ 10|         keep1 = min(only1, half)
+ 11|         keep2 = min(only2, half)
+ 12|         # the spots left over can hold kinds that both sides have
+ 13|         free_spots = (half - keep1) + (half - keep2)
+ 14|         shared = min(len(common), free_spots)
+ 15|         return keep1 + keep2 + shared
+
+=== ID: ext-minimum-sum-of-mountain-triplets-i
+LeetCode #2908 · Minimum Sum of Mountain Triplets I（元素和最小的山形三元组 I）· Easy · 分类：双指针
+题意：在数组里挑三个位置 i<j<k，要求中间的数比两边的都大（像一座小山），三个数的和最小是多少？没有就返回 -1。
+整体思路：山形三元组就像一座小山：中间高，左右两边都比它矮。我们让每个数轮流当山顶，想让三个数的和最小，左边就挑最小的那个数，右边也挑最小的那个数。如果左边最小的数都不比山顶矮，那左边就没有能用的数了（右边也一样）。所有能成立的山里，和最小的就是答案；一座山都没有就返回 -1。
+代码：
+  1| class Solution:
+  2|     def minimumSum(self, nums: List[int]) -> int:
+  3|         n = len(nums)
+  4|         best = float('inf')
+  5|         # let every position j take a turn as the mountain top
+  6|         for j in range(1, n - 1):
+  7|             left_smallest = min(nums[:j])
+  8|             right_smallest = min(nums[j + 1:])
+  9|             if left_smallest < nums[j] and right_smallest < nums[j]:
+ 10|                 total = left_smallest + nums[j] + right_smallest
+ 11|                 best = min(best, total)
+ 12|         if best == float('inf'):
+ 13|             return -1
+ 14|         return best
+
+=== ID: ext-words-within-two-edits-of-dictionary
+LeetCode #2452 · Words Within Two Edits of Dictionary（距离字典两次编辑以内的单词）· Medium · 分类：图
+题意：给你两组一样长的单词：第一组里哪些单词最多改两个字母，就能变成第二组里的某个单词？按原来的顺序把它们交出来。
+整体思路：像玩「找不同」：把 `queries` 里的一个单词和 `dictionary` 里的一个单词上下对齐，一个位置一个位置地比，数一数有几个字母不一样，不一样的地方就是要改的地方。只要它和字典里某一个单词最多差 2 个字母，就合格，放进答案，不用再比别的字典单词。`queries` 里的单词按原来的顺序一个一个这样检查。
+代码：
+  1| class Solution:
+  2|     def twoEditWords(self, queries: List[str], dictionary: List[str]) -> List[str]:
+  3|         answer = []
+  4|         for query in queries:
+  5|             for word in dictionary:
+  6|                 # count the places where the two words have different letters
+  7|                 differences = 0
+  8|                 for i in range(len(query)):
+  9|                     if query[i] != word[i]:
+ 10|                         differences += 1
+ 11|                 if differences <= 2:
+ 12|                     answer.append(query)
+ 13|                     break
+ 14|         return answer
+
+=== ID: ext-find-minimum-in-rotated-sorted-array-ii
+LeetCode #154 · Find Minimum in Rotated Sorted Array II（寻找旋转排序数组中的最小值 II）· Hard · 分类：二分查找
+题意：一串从小到大排好的数（可能有重复），被人把末尾的一段整个搬到了最前面，找出里面最小的数。
+整体思路：这串数像「先上坡、突然掉下去、再上坡」的山路，最小的数就在掉下去的地方。玩猜数字游戏，每次看正中间 `mid`，拿它和最右边比：中间更小，说明从中间到右边一路上坡，最小值在中间或它左边；中间更大，说明掉下去的地方在中间右边；一样大时分不清，就把右边往里挪一格，反正还有一个一样大的中间数留着。范围越缩越小，最后剩下的就是最小值。
+代码：
+  1| class Solution:
+  2|     def findMin(self, nums: list[int]) -> int:
+  3|         left = 0
+  4|         right = len(nums) - 1
+  5|         while left < right:
+  6|             mid = (left + right) // 2
+  7|             if nums[mid] < nums[right]:
+  8|                 right = mid
+  9|             elif nums[mid] > nums[right]:
+ 10|                 left = mid + 1
+ 11|             else:
+ 12|                 right -= 1
+ 13|         return nums[left]
+
+=== ID: ext-extra-characters-in-a-string
+LeetCode #2707 · Extra Characters in a String（字符串中的额外字符）· Medium · 分类：动态规划
+题意：把字符串切出一些字典里的单词（不能重叠），没被用上的字母算「多余的」：怎么切，多余的字母最少？
+整体思路：这是动态规划：把小问题的答案记在表格里。`best[i]` 表示「只看前 i 个字母时，最少有几个多余的」。填 `best[i]` 有两种办法：第 i 个字母当多余的，就是 `best[i-1]` 再加 1；或者最后一段 `s[j:i]` 正好是字典里的单词，那就等于 `best[j]`。两种办法取最小的。从短到长一格一格填，最后一格 `best[n]` 就是答案。
+代码：
+  1| class Solution:
+  2|     def minExtraChar(self, s: str, dictionary: List[str]) -> int:
+  3|         words = set(dictionary)
+  4|         n = len(s)
+  5|         # best[i] = the fewest extra letters in the first i letters of s
+  6|         best = [0] * (n + 1)
+  7|         for i in range(1, n + 1):
+  8|             best[i] = best[i - 1] + 1
+  9|             for j in range(i):
+ 10|                 if s[j:i] in words:
+ 11|                     best[i] = min(best[i], best[j])
+ 12|         return best[n]
+
+=== ID: ext-find-the-k-or-of-an-array
+LeetCode #2917 · Find the K-or of an Array（找出数组中的 K-or 值）· Easy · 分类：位运算
+题意：把每个数写成二进制，某一位上至少有 k 个数是 1，结果的这一位就是 1，否则是 0：算出这个结果。
+整体思路：把每个数写成二进制，就像一排开关（0 关、1 开），从右往左是第 0 位、第 1 位……这些数都小于 2 的 31 次方，所以最多看 31 位。一位一位检查：数一数有多少个数在这一位上是 1，至少 k 个的话，答案的这一位就打开，也就是加上这一位代表的大小（2 的 bit 次方）。比如例 1：第 0 位有 4 个 1，第 3 位有 5 个 1，都够 4 个，答案 = 1 + 8 = 9。
+代码：
+  1| class Solution:
+  2|     def findKOr(self, nums: List[int], k: int) -> int:
+  3|         answer = 0
+  4|         for bit in range(31):
+  5|             count = 0
+  6|             for number in nums:
+  7|                 if (number >> bit) & 1 == 1:
+  8|                     count += 1
+  9|             if count >= k:
+ 10|                 answer += 2 ** bit
+ 11|         return answer
+
+=== ID: ext-removing-stars-from-a-string
+LeetCode #2390 · Removing Stars From a String（从字符串中移除星号）· Medium · 分类：栈
+题意：字符串里每个星号 * 会把自己和它左边最近的一个字母一起删掉；删完所有星号后，剩下的字符串是什么？
+整体思路：像一摞盘子（栈）：从左到右读，读到字母就放一个写着它的盘子在最上面；读到星号，就把最上面的盘子拿走，它正好是星号左边最近、还没被删掉的字母。全部读完，把盘子从下到上连起来，就是答案。
+代码：
+  1| class Solution:
+  2|     def removeStars(self, s: str) -> str:
+  3|         stack = []
+  4|         for ch in s:
+  5|             if ch == '*':
+  6|                 stack.pop()
+  7|             else:
+  8|                 stack.append(ch)
+  9|         return ''.join(stack)
+
+=== ID: ext-n-th-tribonacci-number
+LeetCode #1137 · N-th Tribonacci Number（第 N 个泰波那契数）· Easy · 分类：动态规划
+题意：有一串数，开头是 0、1、1，之后每个数都是它前面三个数的和。求第 n 个数（从第 0 个开始数）。
+整体思路：泰波那契数就像接龙：先写好 0、1、1 这三个数，之后每个数都等于它前面三个数加起来。我们把算出来的数一个一个排进一排格子 `t` 里（把小问题的答案记在表格里），一直算到第 n 个，再把它交出去。比如 0、1、1、2、4……第 4 个（从 0 开始数）就是 4。
+代码：
+  1| class Solution:
+  2|     def tribonacci(self, n: int) -> int:
+  3|         t = [0, 1, 1]
+  4|         for i in range(3, n + 1):
+  5|             t.append(t[i - 1] + t[i - 2] + t[i - 3])
+  6|         return t[n]

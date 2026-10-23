@@ -1,0 +1,1331 @@
+=== ID: cheapest-flight-path
+原题：NeetCode 150 · Cheapest Flights Within K Stops（K 站中转内最便宜的航班）
+[🍼 宝宝题 → "baby"]
+  title: 价签换不换
+  ask: 商品上的价签 `old` 是现在的价钱，None 表示还没有价签。又找到一个新价钱 `new`：还没有价签，或者新价钱更便宜，就换成新价钱。交出最后的价钱。
+  hint: 先用 `old is None` 看有没有价签；`or` 后面再比 `new < old`。
+  code（只给你看，不用翻译）:
+    def better(old: int | None, new: int) -> int:
+        if old is None or new < old:
+            return new
+        return old
+[🧩 热身小题 → "mini"]
+  title: 再多坐一趟
+  ask: prices[i] 是现在飞到城市 i 最便宜的价钱，None 表示还到不了。航班 [s, d, p] 是从 s 飞到 d 要 p 元。让大家再多坐一趟：只看旧的 prices 算，更便宜的价写在复印件上，交出复印件。
+  hint: 先 tmp = prices.copy()。prices[s] 是 None 就跳过；prices[s] + p 更便宜（或 tmp[d] 还是 None）就改 tmp[d]。
+  code（只给你看，不用翻译）:
+    def one_round(prices: list[int | None], flights: list[list[int]]) -> list[int | None]:
+        tmp = prices.copy()
+        for s, d, p in flights:
+            if prices[s] is None:
+                continue
+            if tmp[d] is None or prices[s] + p < tmp[d]:
+                tmp[d] = prices[s] + p
+        return tmp
+[🔀 变式 1 → "vary"[0]]
+  title: 正好坐 k+1 趟
+  ask: 有 `n` 个城市，`flights` 里每项 [出发, 到达, 票价] 是一趟航班。从 `src` 飞到 `dst`，这次必须正好坐 `k` + 1 趟飞机，可以重复经过同一个城市。交出最便宜要花多少钱；做不到就交出 -1。
+  hint: 原题每轮复印旧表，是因为少坐几趟也行；现在必须正好坐满，新的一轮要从一张全是无穷大的新表开始。
+  was: 最多中转 k 次，也就是最多坐 k+1 趟飞机
+  now: 必须正好坐 k+1 趟飞机（多一趟少一趟都不行，可以重复经过同一个城市）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def findCheapestPrice(self, n: int, flights: List[List[int]], src: int, dst: int, k: int) -> int:
+            prices = [float("inf")] * n
+            prices[src] = 0
+    
+            for i in range(k + 1):
+                tmpPrices = [float("inf")] * n
+    
+                for s, d, p in flights:  # s=source, d=dest, p=price
+                    if prices[s] == float("inf"):
+                        continue
+                    if prices[s] + p < tmpPrices[d]:
+                        tmpPrices[d] = prices[s] + p
+                prices = tmpPrices
+            return -1 if prices[dst] == float("inf") else prices[dst]
+[🔀 变式 2 → "vary"[1]]
+  title: 钱够的话最少坐几趟
+  ask: 有 `n` 个城市，`flights` 里每项 [出发, 到达, 票价] 是一趟航班，票价都大于 0。从 `src` 飞到 `dst`（两个城市不一样），总票价不能超过 `budget` 元。交出最少要坐几趟飞机；怎么都做不到就交出 -1。
+  hint: 原题做完第几轮，表上就是坐几趟以内的最低价。那就一轮一轮做下去，每轮做完看一眼终点的价格，第一次不超过 `budget` 时，轮数就是答案。
+  was: 最多中转 k 次，问最少要花多少钱
+  now: 反过来问：钱最多花 `budget` 元，最少要坐几趟飞机
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minFlights(self, n: int, flights: List[List[int]], src: int, dst: int, budget: int) -> int:
+            prices = [float("inf")] * n
+            prices[src] = 0
+    
+            for i in range(n):
+                tmpPrices = prices.copy()
+    
+                for s, d, p in flights:  # s=source, d=dest, p=price
+                    if prices[s] == float("inf"):
+                        continue
+                    if prices[s] + p < tmpPrices[d]:
+                        tmpPrices[d] = prices[s] + p
+                prices = tmpPrices
+                if prices[dst] <= budget:
+                    return i + 1
+            return -1
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 交出最便宜的路线
+  ask: 有 `n` 个城市，`flights` 里每项 [出发, 到达, 票价] 是一趟航班，票价都大于 0。从 `src` 飞到 `dst`，最多中转 `k` 次。保证最便宜的路线最多只有一条。交出这条路线按顺序经过的城市（包括起点和终点）；飞不到就交出空列表 []。
+  hint: 多一张路线表 `routes`，和价格表一起复印、一起改：价格变便宜时，路线换成到出发地的路线再加上目的地。
+  was: 交出最便宜要花多少钱
+  now: 交出最便宜的那条路线按顺序经过的城市（保证最便宜的路线最多只有一条）
+  q: 如果不光要最低的价格，还要交出具体坐哪几趟、经过哪些城市呢？
+  talk: 可以这样说：在贝尔曼-福特的每一轮里，价格和路线一起更新、一起复印，路线就和价格对得上，也不会超过 k+1 趟。时间 O(k×(n+k×E))，因为每次要抄一条最长 k+2 的路线，空间 O(n×k)。也可以只记上一站，但要每一轮分开记，不然会串到别的轮。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def findCheapestRoute(self, n: int, flights: List[List[int]], src: int, dst: int, k: int) -> List[int]:
+            prices = [float("inf")] * n
+            prices[src] = 0
+            routes = [[] for _ in range(n)]
+            routes[src] = [src]
+    
+            for i in range(k + 1):
+                tmpPrices = prices.copy()
+                tmpRoutes = routes.copy()
+    
+                for s, d, p in flights:  # s=source, d=dest, p=price
+                    if prices[s] == float("inf"):
+                        continue
+                    if prices[s] + p < tmpPrices[d]:
+                        tmpPrices[d] = prices[s] + p
+                        tmpRoutes[d] = routes[s] + [d]
+                prices = tmpPrices
+                routes = tmpRoutes
+            return routes[dst]
+
+=== ID: climbing-stairs
+原题：NeetCode 150 · Climbing Stairs（爬楼梯）
+[🍼 宝宝题 → "baby"]
+  title: 接上下一个数
+  ask: 一串数 `dp` 里，每个数都等于它前面两个数相加（像 1、1、2、3、5）。在最后面再接一个数，就是现在最后两个数相加。交出接好的这一串。
+  hint: 新的一格是第 `i` 格（`i = len(dp)`），它等于 `dp[i - 1] + dp[i - 2]`，用 `append` 接到最后。
+  code（只给你看，不用翻译）:
+    def grow(dp: list[int]) -> list[int]:
+        i = len(dp)
+        dp.append(dp[i - 1] + dp[i - 2])
+        return dp
+[🧩 热身小题 → "mini"]
+  title: 前两个数加起来
+  ask: 有一串数 1, 1, 2, 3, 5, 8, …：第 0 个和第 1 个都是 1，后面每个数都等于它前面两个数相加。交出第 n 个数。试试用一张表 dp 从前往后一格格填。
+  hint: 先放好开头两格 dp = [1, 1]，再让 i 从 2 走到 n，每一格都等于它前面两格相加，最后交出 dp[n]。
+  code（只给你看，不用翻译）:
+    def fib(n: int) -> int:
+        dp = [1, 1]
+        for i in range(2, n + 1):
+            dp.append(dp[i - 1] + dp[i - 2])
+        return dp[n]
+[🔀 变式 1 → "vary"[0]]
+  title: 有坏台阶的楼梯
+  ask: 楼梯有 `n` 级，每次爬 1 级或 2 级。`broken` 里写着几级坏掉的台阶，坏台阶不能踩（楼顶第 `n` 级不会坏）。交出从地面爬到楼顶一共有几种爬法。
+  hint: 坏台阶上去不了，所以到它的爬法是 0。填表时碰到坏台阶，就把那一格改成 0，后面的格子照样加。
+  was: 每一级台阶都能踩
+  now: 有几级台阶坏了（写在 `broken` 里），不能踩上去
+  code（只给你看，不用翻译）:
+    class Solution:
+        def climbStairs(self, n: int, broken: List[int]) -> int:
+            if n <= 1:
+                return n
+    
+            dp = [0] * (n + 1)
+            dp[0] = 1
+            dp[1] = 0 if 1 in broken else 1
+    
+            for i in range(2, n + 1):
+                dp[i] = dp[i - 1] + dp[i - 2]
+                if i in broken:
+                    dp[i] = 0
+    
+            return dp[n]
+[🔀 变式 2 → "vary"[1]]
+  title: 必须踩第 m 级
+  ask: 楼梯有 `n` 级，每次爬 1 级或 2 级。这次中间必须踩到第 `m` 级（0 ≤ m ≤ n，第 0 级就是地面）。交出从地面爬到楼顶、并且踩到第 `m` 级的爬法有几种。
+  hint: 把楼梯分成两段：先爬到第 m 级，再从第 m 级爬到楼顶，第二段就像爬一个 n-m 级的楼梯。两段的爬法随便搭配，所以相乘。
+  was: 随便怎么爬都算，不用管中间踩到哪几级
+  now: 中间必须踩到第 `m` 级台阶
+  code（只给你看，不用翻译）:
+    class Solution:
+        def climbStairs(self, n: int, m: int) -> int:
+            if n <= 1:
+                return n
+    
+            dp = [0] * (n + 1)
+            dp[0] = 1
+            dp[1] = 1
+    
+            for i in range(2, n + 1):
+                dp[i] = dp[i - 1] + dp[i - 2]
+    
+            return dp[m] * dp[n - m]
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 每次最多爬 k 级
+  ask: 楼梯有 `n` 级（n ≥ 1），每次可以爬 1 级、2 级……最多 `k` 级（k ≥ 1）。交出从地面爬到第 `n` 级一共有几种不同的爬法（每一步跨几级，只要先后顺序不一样，就算不同的爬法）。
+  hint: 最后一步能跨 1 到 k 级，所以 `dp[i]` 是前面 k 格加起来：`sum(dp[max(0, i - k):i])`。
+  was: 每次只能爬 1 级或 2 级
+  now: 每次可以爬 1 级、2 级……一直到 `k` 级
+  q: 如果每次不是只能爬 1 级或 2 级，而是 1 到 k 级都可以，一共有几种爬法？
+  talk: 可以这样说：还是动态规划，dp[i] 等于前 k 项之和。直接加是 O(n×k)；用滑动窗口记住前 k 项的和，每次加进新的一项、减掉最老的一项，时间就是 O(n)，空间 O(n)，只留最近 k 个数时空间是 O(k)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def climbStairs(self, n: int, k: int) -> int:
+            if n <= 1:
+                return n
+    
+            dp = [0] * (n + 1)
+            dp[0] = 1
+            dp[1] = 1
+    
+            for i in range(2, n + 1):
+                dp[i] = sum(dp[max(0, i - k):i])
+    
+            return dp[n]
+
+=== ID: min-cost-climbing-stairs
+原题：NeetCode 150 · Min Cost Climbing Stairs（使用最小花费爬楼梯）
+[🍼 宝宝题 → "baby"]
+  title: 两条路挑便宜的
+  ask: 去公园有两条路。第一条：先坐公交花 `a1` 元，再坐小船花 `a2` 元；第二条：先坐地铁花 `b1` 元，再租自行车花 `b2` 元。交出便宜的那条路一共花几元。
+  hint: 两条路各自加起来：`a1 + a2` 和 `b1 + b2`，再用 `min` 挑小的。
+  code（只给你看，不用翻译）:
+    def cheaper(a1: int, a2: int, b1: int, b2: int) -> int:
+        return min(a1 + a2, b1 + b2)
+[🧩 热身小题 → "mini"]
+  title: 下一级最少花多少
+  ask: cost[i] 是第 i 级的过路费：站在第 i 级付 cost[i]，就能往上跨 1 级或 2 级。dp 已经算好到前几级最少花多少（第 0、1 级免费，都是 0）。交出到下一级（第 len(dp) 级）最少花多少。
+  hint: 到第 i 级只有两种来法：从第 i - 1 级付 cost[i - 1] 跨 1 级，或从第 i - 2 级付 cost[i - 2] 跨 2 级，用 min 挑便宜的。
+  code（只给你看，不用翻译）:
+    def next_cell(dp: list[int], cost: list[int]) -> int:
+        i = len(dp)
+        return min(dp[i - 1] + cost[i - 1], dp[i - 2] + cost[i - 2])
+[🔀 变式 1 → "vary"[0]]
+  title: 能跨三级的楼梯
+  ask: `cost` 里第 i 个数是踩第 i 级台阶要付的钱，付了钱就能往上爬 1 级、2 级或 3 级。可以从第 0 级或第 1 级出发（出发不花钱）。楼顶在最后一级台阶的上面一级。交出爬到楼顶最少要花多少钱。
+  hint: 多了一种走法，就多比一种：先到第 i-3 级、付那一级的钱、跨 3 步上来。注意前面要至少有 3 级才行。
+  was: 付钱后能往上爬 1 级或 2 级
+  now: 付钱后能往上爬 1 级、2 级或 3 级
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minCostClimbingStairs(self, cost: List[int]) -> int:
+            n = len(cost)
+            dp = [0] * (n + 1)
+    
+            for i in range(2, n + 1):
+                dp[i] = min(dp[i - 1] + cost[i - 1],
+                            dp[i - 2] + cost[i - 2])
+                if i >= 3:
+                    dp[i] = min(dp[i], dp[i - 3] + cost[i - 3])
+    
+            return dp[n]
+[🔀 变式 2 → "vary"[1]]
+  title: 有一张免费券
+  ask: `cost` 里第 i 个数是踩第 i 级台阶要付的钱，付了钱就能往上爬 1 级或 2 级，可以从第 0 级或第 1 级出发。这次你有一张免费券，可以挑一级踩到的台阶不付钱，最多用一次。交出爬到楼顶最少要花多少钱。
+  hint: 多准备一张表 `coupon`，记「券已经用掉了」时到每一级最少花多少：可以是券早就用掉、这次照常付钱，也可以是这次刚把券用在起跳的那级上。
+  was: 踩到的每一级台阶都要付钱
+  now: 有一张免费券，可以让某一级台阶不用付钱（最多用一次）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minCostClimbingStairs(self, cost: List[int]) -> int:
+            n = len(cost)
+            dp = [0] * (n + 1)
+            coupon = [0] * (n + 1)
+    
+            for i in range(2, n + 1):
+                dp[i] = min(dp[i - 1] + cost[i - 1],
+                            dp[i - 2] + cost[i - 2])
+                coupon[i] = min(coupon[i - 1] + cost[i - 1], dp[i - 1],
+                                coupon[i - 2] + cost[i - 2], dp[i - 2])
+    
+            return coupon[n]
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 要踩哪几级台阶
+  ask: `cost` 里第 i 个数是踩第 i 级台阶要付的钱，付了钱就能往上爬 1 级或 2 级。可以从第 0 级或第 1 级出发，楼顶在最后一级台阶的上面一级。保证最省钱的走法只有一种。交出这种走法踩过的台阶编号（包括出发的那一级），从小到大排好。
+  hint: 表 `dp` 照样填，再从楼顶倒着找：`dp[i]` 正好等于从第 i-1 级上来的花费，就退 1 级，否则退 2 级，退到的台阶都记下来。
+  was: 交出爬到楼顶最少要花多少钱
+  now: 交出最省钱的走法踩了哪几级台阶（从小到大；保证最省钱的走法只有一种）
+  q: 能不能把最省钱的走法也交出来：具体要踩哪几级台阶？
+  talk: 可以这样说：先照常做动态规划，再从终点倒着回溯：看 dp[i] 是由哪一个前一项算出来的，就退回到那里。填表和回溯都是 O(n)，时间 O(n)，空间 O(n)。如果有好几种一样省钱的走法，要先和面试官说好挑哪一种，比如一样时优先退 1 级。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minCostSteps(self, cost: List[int]) -> List[int]:
+            n = len(cost)
+            dp = [0] * (n + 1)
+    
+            for i in range(2, n + 1):
+                dp[i] = min(dp[i - 1] + cost[i - 1],
+                            dp[i - 2] + cost[i - 2])
+    
+            steps = []
+            i = n
+            while i > 1:
+                if dp[i] == dp[i - 1] + cost[i - 1]:
+                    i -= 1
+                else:
+                    i -= 2
+                steps.append(i)
+            return steps[::-1]
+
+=== ID: house-robber
+原题：NeetCode 150 · House Robber（打家劫舍）
+[🍼 宝宝题 → "baby"]
+  title: 最后一个和倒数第二
+  ask: 一排存钱罐里的钱写在 `jars` 里（至少两个罐子）。交出最后一个罐子和倒数第二个罐子里的钱：[最后一个, 倒数第二个]。
+  hint: `jars[-1]` 是倒数第 1 个（最后一个），`jars[-2]` 是倒数第 2 个。
+  code（只给你看，不用翻译）:
+    def last_two(jars: list[int]) -> list[int]:
+        return [jars[-1], jars[-2]]
+[🧩 热身小题 → "mini"]
+  title: 这间拿不拿
+  ask: dp[i] 是前 i 间房最多能拿多少钱（dp[0] = 0），已经算好了几格。现在往后多看一间房，里面有 money 元，挨着的两间不能都拿。交出算上这间以后最多能拿多少。
+  hint: 只有两种选法：不拿这间，钱和 dp[-1] 一样；拿这间，它前面那间就不能拿，是 dp[-2] + money。挑大的。
+  code（只给你看，不用翻译）:
+    def rob_next(dp: list[int], money: int) -> int:
+        skip = dp[-1]
+        take = dp[-2] + money
+        return max(skip, take)
+[🔀 变式 1 → "vary"[0]]
+  title: 隔两家才能偷
+  ask: 沿街一排房子，`nums` 里是每间房子里的钱。这次警察盯得更紧：偷了一家，它左边两家和右边两家都不能再偷，也就是偷的任意两家之间至少隔着两家。交出最多能偷多少钱。
+  hint: 拿这一间，就不能拿前面挨着的两间，所以要接在「前 i-3 间」的最好结果后面，不再是前 i-2 间。
+  was: 不能偷挨着的两家（偷的两家之间至少隔一家）
+  now: 偷的两家之间至少要隔两家（偷了一家，左右各两家都不能偷）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def rob(self, nums: List[int]) -> int:
+            n = len(nums)
+            if n == 0:
+                return 0
+            dp = [0] * (n + 1)
+            dp[0] = 0
+            dp[1] = nums[0]
+            for i in range(2, n + 1):
+                dp[i] = max(dp[i - 1], dp[max(i - 3, 0)] + nums[i - 1])
+            return dp[n]
+[🔀 变式 2 → "vary"[1]]
+  title: 偷哪几家
+  ask: 沿街一排房子，`nums` 里是每间房子里的钱，每间至少 1 元，不能偷挨着的两家。这次不问最多偷多少，而是交出偷得最多时要偷哪几家：交出它们的位置（从 0 开始数），从小到大排。保证偷得最多的偷法只有一种。
+  hint: 表 `dp` 照样填好，再从最后一间倒着看：`dp[i]` 和 `dp[i - 1]` 一样，说明第 i 间没偷；不一样就是偷了，再跳过它前面那间。
+  was: 交出最多能偷多少钱
+  now: 交出偷得最多时要偷哪几家（房子的位置，从小到大排）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def robHouses(self, nums: List[int]) -> List[int]:
+            n = len(nums)
+            if n == 0:
+                return []
+            dp = [0] * (n + 1)
+            dp[0] = 0
+            dp[1] = nums[0]
+            for i in range(2, n + 1):
+                dp[i] = max(dp[i - 1], dp[i - 2] + nums[i - 1])
+            res = []
+            i = n
+            while i > 0:
+                if dp[i] == dp[i - 1]:
+                    i -= 1
+                else:
+                    res.append(i - 1)
+                    i -= 2
+            return res[::-1]
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 房子里有欠条
+  ask: 沿街一排房子，`nums` 里是每间房子里的钱，有的是负数（那是欠条，偷了反而要倒贴钱）。不能偷挨着的两家，也可以一家都不偷（算 0 元）。交出最多能拿到多少钱。
+  hint: 填表那一句不用改；只有开头 `dp[1] = nums[0]` 要想一想：第 1 间是负数时，不偷更好。
+  was: 每间房子里的钱都不是负数
+  now: 有的房子里是欠条：钱数可能是负数，偷了反而亏钱；一家都不偷算 0 元
+  q: 如果有的房子里不是钱而是欠条（数是负数），你的代码还对吗？
+  talk: 可以这样说：状态转移不用变，因为「不拿」这一项一直在里面；只有初始值要改成 max(0, nums[0])，表示可以一间都不拿。时间 O(n)，空间 O(n)，只留两个变量可以做到 O(1)。写完要拿全是负数的例子再检查一遍。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def rob(self, nums: List[int]) -> int:
+            n = len(nums)
+            if n == 0:
+                return 0
+            dp = [0] * (n + 1)
+            dp[0] = 0
+            dp[1] = max(0, nums[0])
+            for i in range(2, n + 1):
+                dp[i] = max(dp[i - 1], dp[i - 2] + nums[i - 1])
+            return dp[n]
+
+=== ID: house-robber-ii
+原题：NeetCode 150 · House Robber II（打家劫舍 II）
+[🍼 宝宝题 → "baby"]
+  title: 一圈拆成两排
+  ask: 一圈小朋友手拉手，手里的号码写在 `nums` 里（第一个和最后一个也拉着手）。把这一圈拆成两排：一排不要最后一个，一排不要第一个。交出这两排。
+  hint: `nums[:-1]` 是从头剪到最后一个的前面，`nums[1:]` 是从第 1 个剪到最后。
+  code（只给你看，不用翻译）:
+    def two_lines(nums: list[int]) -> list[list[int]]:
+        return [nums[:-1], nums[1:]]
+[🧩 热身小题 → "mini"]
+  title: 首尾不能都拿
+  ask: 一圈数 nums 首尾挨着（都是正数）。规矩只有一条：第一个和最后一个不能同时拿，其他随便拿。交出最多能拿多少。试试拆成两条线：不要最后一个、或不要第一个，各算一遍取大的。
+  hint: 两段切片 nums[:-1] 和 nums[1:] 各用 sum 算，挑大的。想一想：只有 1 个数时，两段都是空的，会出什么问题？
+  code（只给你看，不用翻译）:
+    def circle_sum(nums: list[int]) -> int:
+        if len(nums) == 1:
+            return nums[0]
+        return max(sum(nums[:-1]), sum(nums[1:]))
+[🔀 变式 1 → "vary"[0]]
+  title: 第一家一定要偷
+  ask: 房子围成一圈，`nums` 里是每家有多少钱，挨着的两家不能都偷（第一家和最后一家也挨着）。这次多一个规定：第 0 家一定要偷。交出最多能偷多少钱。保证至少有 1 家。
+  hint: 偷了第 0 家，它左右两个邻居（第 1 家和最后一家）都不能偷，剩下的 `nums[2:-1]` 正好排成一条直线，交给 `_robLinear` 算。
+  was: 没有哪一家是非偷不可的，每家偷不偷都由你挑（只要不偷挨着的两家）
+  now: 多一个规定：第 0 家（门口第一家）一定要偷
+  code（只给你看，不用翻译）:
+    from typing import List
+    
+    class Solution:
+        def rob(self, nums: List[int]) -> int:
+            n = len(nums)
+            if n == 0:
+                return 0
+            if n == 1:
+                return nums[0]
+            return nums[0] + self._robLinear(nums[2:-1])
+    
+        def _robLinear(self, nums: List[int]) -> int:
+            # 线性房子偷窃，O(n) 时间，O(n) 空间（可改成滚动变量优化到 O(1) 空间）
+            if not nums:
+                return 0
+            if len(nums) == 1:
+                return nums[0]
+    
+            dp = [0] * (len(nums) + 1)
+            dp[0] = 0
+            dp[1] = nums[0]
+    
+            for i in range(2, len(nums) + 1):
+                dp[i] = max(dp[i - 2] + nums[i - 1], dp[i - 1])
+    
+            return dp[len(nums)]
+[🔀 变式 2 → "vary"[1]]
+  title: 警察家不能偷
+  ask: 房子围成一圈，`nums` 里是每家有多少钱，挨着的两家不能都偷（第一家和最后一家也挨着）。第 `k` 家住着警察，这一家不能偷（`k` 从 0 开始数）。交出最多能偷多少钱。
+  hint: 警察家像在圈上剪了一刀：从它后面一家 `nums[k + 1:]` 走到最后，再接上开头那几家 `nums[:k]`，就是一条直线。
+  was: 圈上每一家都能偷，只要不偷挨着的两家
+  now: 第 `k` 家住着警察，这一家不能偷
+  code（只给你看，不用翻译）:
+    from typing import List
+    
+    class Solution:
+        def rob(self, nums: List[int], k: int) -> int:
+            n = len(nums)
+            if n == 0:
+                return 0
+            if n == 1:
+                return 0
+            return self._robLinear(nums[k + 1:] + nums[:k])
+    
+        def _robLinear(self, nums: List[int]) -> int:
+            # 线性房子偷窃，O(n) 时间，O(n) 空间（可改成滚动变量优化到 O(1) 空间）
+            if not nums:
+                return 0
+            if len(nums) == 1:
+                return nums[0]
+    
+            dp = [0] * (len(nums) + 1)
+            dp[0] = 0
+            dp[1] = nums[0]
+    
+            for i in range(2, len(nums) + 1):
+                dp[i] = max(dp[i - 2] + nums[i - 1], dp[i - 1])
+    
+            return dp[len(nums)]
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 说出偷了哪几家
+  ask: 房子围成一圈，`nums` 里是每家有多少钱，挨着的两家不能都偷（第一家和最后一家也挨着）。这次不光要钱最多，还要说出偷了哪几家：把这些房子的编号（从 0 开始数）从小到大排好交出来。保证至少有 1 家，而且钱最多的偷法只有一种。
+  hint: 表 `dp` 照原样填好，再从最后一家往前倒推：`dp[i] == dp[i - 1]` 说明第 i 家没偷，否则就是偷了它，再跳过它前面那家。
+  was: 只要交出最多能偷多少钱
+  now: 要交出钱最多的那种偷法：偷了哪几家（编号从小到大排好）
+  q: 如果不光要最多能偷多少钱，还要你说出具体偷了哪几家，怎么写？
+  talk: 可以这样说：还是拆成两条直线各做一遍打家劫舍。表填好以后从后往前倒推：`dp[i]` 和 `dp[i - 1]` 一样就说明第 i 家没偷，否则偷了它再跳过前一家。时间 O(n)，空间 O(n)。要倒推名单就得留着整张表，不能只用两个滚动变量。
+  code（只给你看，不用翻译）:
+    from typing import List
+    
+    class Solution:
+        def robPlan(self, nums: List[int]) -> List[int]:
+            n = len(nums)
+            if n == 0:
+                return []
+            if n == 1:
+                return [0]
+            return max(self._robLinear(nums[:-1], 0), self._robLinear(nums[1:], 1))[1]
+    
+        def _robLinear(self, nums: List[int], start: int):
+            # 线性房子偷窃，O(n) 时间，O(n) 空间（可改成滚动变量优化到 O(1) 空间）
+            if not nums:
+                return (0, [])
+            if len(nums) == 1:
+                return (nums[0], [start])
+    
+            dp = [0] * (len(nums) + 1)
+            dp[0] = 0
+            dp[1] = nums[0]
+    
+            for i in range(2, len(nums) + 1):
+                dp[i] = max(dp[i - 2] + nums[i - 1], dp[i - 1])
+    
+            plan = []
+            i = len(nums)
+            while i >= 1:
+                if dp[i] == dp[i - 1]:
+                    i -= 1
+                else:
+                    plan.append(start + i - 1)
+                    i -= 2
+            return (dp[len(nums)], plan[::-1])
+
+=== ID: longest-palindromic-substring
+原题：NeetCode 150 · Longest Palindromic Substring（最长回文子串）
+[🍼 宝宝题 → "baby"]
+  title: 剥掉两头
+  ask: 像剥洋葱一样：把字符串 `s`（一串字母）最外面的两头，也就是第一个和最后一个字母剥掉，交出中间剩下的。
+  hint: `s[1:-1]` 从第 1 个剪起，停在最后一个（`-1`）的前面。
+  code（只给你看，不用翻译）:
+    def peel(s: str) -> str:
+        return s[1:-1]
+[🧩 热身小题 → "mini"]
+  title: 剥洋葱查回文
+  ask: 给你一个字符串 s，判断它是不是回文（正着读、倒着读都一样）。不许用 s[::-1]，要像剥洋葱一样：两头的字母一样，就剥掉两头，再看中间剩下的是不是回文。
+  hint: 0 个或 1 个字母一定是回文；否则先比 s[0] 和 s[-1]，一样再去查中间的 s[1:-1]。
+  code（只给你看，不用翻译）:
+    def is_pal(s: str) -> bool:
+        if len(s) <= 1:
+            return True
+        return s[0] == s[-1] and is_pal(s[1:-1])
+[🔀 变式 1 → "vary"[0]]
+  title: 最长的双数回文
+  ask: 给你一串字母 `s`，找出最长的一段回文（连在一起，正着读、倒着读都一样），但它的长度必须是双数，比如 「abba」、「cc」。有好几段一样长时，交出最左边那段；一段也没有就交出空字符串 ""。
+  hint: 双数长的回文剥掉两头还是双数长，所以长度只查 2、4、6……：把 `range(2, n + 1)` 改成每次跳 2；`res` 一开始是空的。
+  was: 回文的长度单数、双数都可以，像 「aba」 也算
+  now: 回文的长度必须是双数（2、4、6……个字母）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def longestEvenPalindrome(self, s: str) -> str:
+            n = len(s)
+            dp = [[False] * n for _ in range(n)]
+    
+            res = ""
+    
+            for i in range(n):
+                dp[i][i] = True
+    
+            for length in range(2, n + 1, 2):
+                for i in range(n - length + 1):
+                    j = i + length - 1
+    
+                    if s[i] == s[j]:
+                        if length <= 3 or dp[i + 1][j - 1]:
+                            dp[i][j] = True
+                            if length > len(res):
+                                res = s[i:j + 1]
+    
+            return res
+[🔀 变式 2 → "vary"[1]]
+  title: 最多改一个字母
+  ask: 给你一串字母 `s`（至少 1 个字母）。一段连在一起的字母，如果最多改掉 1 个字母就能变成回文（正着读、倒着读都一样），就叫它「差一点的回文」，比如 「abca」 把 c 改成 b 就是 「abba」。交出最长的「差一点的回文」；一样长的交出最左边那段。
+  hint: 表格 `dp` 不再记「是不是回文」，改记「最少要改几个字母」：两头不一样要改 1 个，再加上中间那段要改的。不超过 1 就算数。
+  was: 要正着读、倒着读完全一样，才算回文
+  now: 最多改掉 1 个字母就能变成回文的，也算数
+  code（只给你看，不用翻译）:
+    class Solution:
+        def longestAlmostPalindrome(self, s: str) -> str:
+            n = len(s)
+            dp = [[0] * n for _ in range(n)]
+    
+            res = s[0]
+    
+            for i in range(n):
+                dp[i][i] = 0
+    
+            for length in range(2, n + 1):
+                for i in range(n - length + 1):
+                    j = i + length - 1
+    
+                    if s[i] != s[j]:
+                        dp[i][j] = 1
+                    if length > 3:
+                        dp[i][j] += dp[i + 1][j - 1]
+                    if dp[i][j] <= 1:
+                        if length > len(res):
+                            res = s[i:j + 1]
+    
+            return res
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 跳着挑的最长回文
+  ask: 给你一串字母 `s`（至少 1 个字母）。按原来的顺序跳着挑一些字母（不用连在一起），挑出来的字母要是回文（正着读、倒着读都一样）。交出最长能挑出几个字母。
+  hint: 表格 `dp[i][j]` 改记第 i 到第 j 个字母里最长能挑几个：两头一样就是中间的加 2，不一样就去掉左头或右头，挑大的。
+  was: 回文要是连在一起的一段，交出这一段
+  now: 回文可以跳着挑字母（不用连在一起），交出最长能挑几个字母
+  q: 如果回文不用连在一起，可以跳着挑字母，最长能挑出几个？
+  talk: 可以这样说：子序列不要求连着，所以两头不一样时不作废，而是去掉一头取大的；两头一样就是中间的加 2。还是按长度从短到长填 n×n 的表，时间 O(n²)，空间 O(n²)。再追问要交出回文本身，就从整串那格倒着推回去。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def longestPalindromeSubseq(self, s: str) -> int:
+            n = len(s)
+            dp = [[0] * n for _ in range(n)]
+    
+            res = 1
+    
+            for i in range(n):
+                dp[i][i] = 1
+    
+            for length in range(2, n + 1):
+                for i in range(n - length + 1):
+                    j = i + length - 1
+    
+                    if s[i] == s[j]:
+                        dp[i][j] = dp[i + 1][j - 1] + 2
+                    else:
+                        dp[i][j] = max(dp[i + 1][j], dp[i][j - 1])
+                    res = max(res, dp[i][j])
+    
+            return res
+
+=== ID: palindromic-substrings
+原题：NeetCode 150 · Palindromic Substrings（回文子串）
+[🍼 宝宝题 → "baby"]
+  title: 一样长的段剪一剪
+  ask: 一条彩带 `s` 上写着字母。每次剪下连着的 `k` 个字母：从最左边开始剪，剪完往右挪一格再剪，一直剪到最右边。按顺序交出剪下的所有段。
+  hint: 开头 `i` 最多走到 `len(s) - k`，所以写 `range(len(s) - k + 1)`；每段是 `s[i:i + k]`。
+  code（只给你看，不用翻译）:
+    def cut_k(s: str, k: int) -> list[str]:
+        res = []
+        for i in range(len(s) - k + 1):
+            res.append(s[i:i + k])
+        return res
+[🧩 热身小题 → "mini"]
+  title: 按长度排队剪段
+  ask: 给你一个字符串 s，把所有连在一起的段都剪下来：先剪长度是 1 的，再剪长度是 2 的……一样长的从左往右剪。按这个顺序交出列表。
+  hint: 外层 length 从 1 到 n，里层开头 i 从 0 走到 n - length，结尾 j = i + length - 1，剪下 s[i:j + 1]。
+  code（只给你看，不用翻译）:
+    def by_length(s: str) -> list[str]:
+        n = len(s)
+        res = []
+        for length in range(1, n + 1):
+            for i in range(n - length + 1):
+                j = i + length - 1
+                res.append(s[i:j + 1])
+        return res
+[🔀 变式 1 → "vary"[0]]
+  title: 够长的回文才数
+  ask: 给你一串字母 `s` 和一个数 `k`（`k` 至少是 1）。数一数 `s` 里有几段回文（连在一起的一段，正着读、倒着读都一样），但只数长度至少是 `k` 的段。位置不同的段，就算长得一样也分开数。
+  hint: 表格照原样填，只是数的时候多看一眼长度：单个字母要 `k <= 1` 才加，其他段要 `length >= k` 才加 1。
+  was: 每一段回文都要数，一个字母也算一段
+  now: 只数长度至少是 `k` 的回文段
+  code（只给你看，不用翻译）:
+    class Solution:
+        def countSubstrings(self, s: str, k: int) -> int:
+            n = len(s)
+            if n == 0:
+                return 0
+    
+            dp = [[False] * n for _ in range(n)]
+            result = 0
+    
+            # All length-1 substrings are palindromes
+            for i in range(n):
+                dp[i][i] = True
+            if k <= 1:
+                result += n
+    
+            # Consider substrings of length >= 2
+            for length in range(2, n + 1):
+                for i in range(n - length + 1):
+                    j = i + length - 1
+                    if length == 2:
+                        dp[i][j] = (s[i] == s[j])
+                    else:
+                        dp[i][j] = (s[i] == s[j]) and dp[i + 1][j - 1]
+    
+                    if dp[i][j] and length >= k:
+                        result += 1
+    
+            return result
+[🔀 变式 2 → "vary"[1]]
+  title: 不一样的回文有几种
+  ask: 给你一串字母 `s`，数一数里面有几种不一样的回文段（连在一起的一段，正着读、倒着读都一样）。长得一样的段只算一次，比如 「aaa」 里的两个 「aa」 只算 1 种。
+  hint: 把计数器换成集合（不装重复东西的袋子）`set()`：找到回文就放进袋子，一样的放不进第二个，最后数袋子里有几个。
+  was: 位置不同的回文段分开数，长得一样也算好几段
+  now: 长得一样的回文段只算一次，数有几种不一样的
+  code（只给你看，不用翻译）:
+    class Solution:
+        def countDistinct(self, s: str) -> int:
+            n = len(s)
+            if n == 0:
+                return 0
+    
+            dp = [[False] * n for _ in range(n)]
+            result = set()
+    
+            # All length-1 substrings are palindromes
+            for i in range(n):
+                dp[i][i] = True
+                result.add(s[i])
+    
+            # Consider substrings of length >= 2
+            for length in range(2, n + 1):
+                for i in range(n - length + 1):
+                    j = i + length - 1
+                    if length == 2:
+                        dp[i][j] = (s[i] == s[j])
+                    else:
+                        dp[i][j] = (s[i] == s[j]) and dp[i + 1][j - 1]
+    
+                    if dp[i][j]:
+                        result.add(s[i:j + 1])
+    
+            return len(result)
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最少切成几段回文
+  ask: 给你一串字母 `s`。把它切成连在一起的几段，要求每一段都是回文（正着读、倒着读都一样，一个字母也算）。最少能切成几段？`s` 是空的就交出 0。
+  hint: 回文表 `dp` 照原样填好；再做一排 `parts`，`parts[e]` 记前 e 个字母最少几段：试最后一段从 `b` 开始，它是回文就用 `parts[b] + 1`。
+  was: 数一数一共有几段回文
+  now: 把整串切成连着的几段、每段都是回文，交出最少切成几段
+  q: 如果要把整串切成几段，每段都是回文，最少能切成几段？
+  talk: 可以这样说：先用原来的区间表花 O(n²) 算好每一段是不是回文，再做一维的 `parts`：每个结尾试所有开头，最后一段是回文就用 `parts[b] + 1`，取最小。总共时间 O(n²)，空间 O(n²)。面试官问「最少切几刀」时，刀数就是段数减 1。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minPalindromePieces(self, s: str) -> int:
+            n = len(s)
+            if n == 0:
+                return 0
+    
+            dp = [[False] * n for _ in range(n)]
+            parts = [0] * (n + 1)
+    
+            # All length-1 substrings are palindromes
+            for i in range(n):
+                dp[i][i] = True
+    
+            # Consider substrings of length >= 2
+            for length in range(2, n + 1):
+                for i in range(n - length + 1):
+                    j = i + length - 1
+                    if length == 2:
+                        dp[i][j] = (s[i] == s[j])
+                    else:
+                        dp[i][j] = (s[i] == s[j]) and dp[i + 1][j - 1]
+    
+            for e in range(1, n + 1):
+                parts[e] = e
+                for b in range(e):
+                    if dp[b][e - 1]:
+                        parts[e] = min(parts[e], parts[b] + 1)
+    
+            return parts[n]
+
+=== ID: decode-ways
+原题：NeetCode 150 · Decode Ways（解码方法）
+[🍼 宝宝题 → "baby"]
+  title: 楼梯表再填一格
+  ask: 楼梯表 `dp` 写着爬到第 0 级、第 1 级……各有几种爬法，第 `i` 级还空着（写着 0）。它等于前 1 级的爬法加上前 2 级的爬法。填好这一格，交出整张表。
+  hint: 前 1 级是 `dp[i - 1]`，前 2 级是 `dp[i - 2]`，加起来写进 `dp[i]`。
+  code（只给你看，不用翻译）:
+    def fill_one(dp: list[int], i: int) -> list[int]:
+        dp[i] = dp[i - 1] + dp[i - 2]
+        return dp
+[🧩 热身小题 → "mini"]
+  title: 爬楼梯有几种爬法
+  ask: 楼梯有 n 级，每次可以爬 1 级或 2 级。爬到第 n 级，一共有几种不同的爬法？用表 dp 来记，dp[i] 是爬到第 i 级的爬法数。
+  hint: 看最后一步：从第 i-1 级爬 1 级，或从第 i-2 级爬 2 级，两种加起来。dp[0] 是 1：一步不爬也算 1 种。
+  code（只给你看，不用翻译）:
+    def climb(n: int) -> int:
+        dp = [0] * (n + 1)
+        dp[0] = 1
+        for i in range(1, n + 1):
+            dp[i] = dp[i - 1]
+            if i >= 2:
+                dp[i] += dp[i - 2]
+        return dp[n]
+[🔀 变式 1 → "vary"[0]]
+  title: 只有 k 个符号的暗号
+  ask: 外星人的暗号本有 `k` 个符号，编号是 1 到 `k`（`k` 在 10 到 99 之间）。一串数字 `s` 是用它编出来的：一位数或两位数对应一个符号，0 不能单独翻，两位数也不能用 0 开头。数一数有几种翻法。
+  hint: 单独翻一位的规则没变；两位数合起来翻时，能翻的范围从 10 到 26 变成 10 到 `k`。
+  was: 暗号本有 26 个字母：1→A、2→B……26→Z
+  now: 暗号本只有 `k` 个符号：1 到 `k` 号（`k` 在 10 到 99 之间）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def numDecodings(self, s: str, k: int) -> int:
+            n = len(s)
+            dp = [0] * (n + 1)
+            dp[0] = 1
+    
+            # 初始化 i = 1 对应的情况
+            if n >= 1:
+                dp[1] = 1 if s[0] != '0' else 0
+    
+            # 从 i = 2 开始更新
+            for i in range(2, n + 1):
+                # 选择1：解码一位
+                if s[i-1] != '0':
+                    dp[i] += dp[i-1]
+    
+                # 选择2：解码两位
+                num = int(s[i-2:i])
+                if 10 <= num <= k:
+                    dp[i] += dp[i-2]
+    
+            return dp[n]
+[🔀 变式 2 → "vary"[1]]
+  title: 最少翻成几个字母
+  ask: 一串数字 `s` 是用 1→A、2→B……26→Z 编出来的暗号（0 不能单独翻，两位数不能用 0 开头）。同一串数字可能有好几种翻法，翻出来的字母个数不一样。交出最少能翻成几个字母；怎么都翻不出来就交出 -1。
+  hint: 表 `dp[i]` 改记前 i 个数字最少翻成几个字母：两种翻法都是多翻 1 个字母，用 `min` 留少的，不再把翻法数加起来。
+  was: 数一数一共有几种翻法
+  now: 翻出来的字母最少有几个（怎么都翻不出来就交出 -1）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minLetters(self, s: str) -> int:
+            n = len(s)
+            dp = [float('inf')] * (n + 1)
+            dp[0] = 0
+    
+            # 初始化 i = 1 对应的情况
+            if n >= 1:
+                dp[1] = 1 if s[0] != '0' else float('inf')
+    
+            # 从 i = 2 开始更新
+            for i in range(2, n + 1):
+                # 选择1：解码一位
+                if s[i-1] != '0':
+                    dp[i] = min(dp[i], dp[i-1] + 1)
+    
+                # 选择2：解码两位
+                num = int(s[i-2:i])
+                if 10 <= num <= 26:
+                    dp[i] = min(dp[i], dp[i-2] + 1)
+    
+            return -1 if dp[n] == float('inf') else dp[n]
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 列出每一种翻法
+  ask: 一串数字 `s` 是用 1→A、2→B……26→Z 编出来的暗号（0 不能单独翻，两位数不能用 0 开头）。这次不光数有几种翻法，还要把每一种翻法翻出来的字母串都交出来，顺序随意；一种都翻不出来就交出 []。保证 `s` 至少有 1 个数字。
+  hint: 表 `dp` 的每一格不再记几种，而是记一张清单：前 i 个数字的每一种翻法。原来加种数的地方，改成给前面每种翻法后面接上一个字母。
+  was: 数一数一共有几种翻法
+  now: 把每一种翻法翻出来的字母串都列出来（顺序随意）
+  q: 如果不光要数有几种翻法，还要把每一种翻法都写出来呢？
+  talk: 可以这样说：还是原来的一维 DP，只是每格从「个数」换成「翻法清单」，转移时给每个旧翻法接上一个字母。翻法可能很多（最多大约 1.6 的 n 次方种），所以时间和空间都是 O(答案个数 × n)。如果只要个数，就回到原题的 O(n)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def allDecodings(self, s: str) -> List[str]:
+            n = len(s)
+            dp = [[] for _ in range(n + 1)]
+            dp[0] = [""]
+            letters = " ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    
+            # 初始化 i = 1 对应的情况
+            if n >= 1:
+                dp[1] = [letters[int(s[0])]] if s[0] != '0' else []
+    
+            # 从 i = 2 开始更新
+            for i in range(2, n + 1):
+                # 选择1：解码一位
+                if s[i-1] != '0':
+                    dp[i] += [w + letters[int(s[i-1])] for w in dp[i-1]]
+    
+                # 选择2：解码两位
+                num = int(s[i-2:i])
+                if 10 <= num <= 26:
+                    dp[i] += [w + letters[num] for w in dp[i-2]]
+    
+            return dp[n]
+
+=== ID: coin-change
+原题：NeetCode 150 · Coin Change（零钱兑换）
+[🍼 宝宝题 → "baby"]
+  title: 最后放一枚硬币
+  ask: 表 `dp` 写着凑出 0 元、1 元、2 元……最少要几枚硬币（第 k 格就是 k 元）。要凑 `i` 元，最后放一枚 `c` 元的硬币：剩下的钱去表里查，再加上这 1 枚，交出一共几枚。
+  hint: 放下 `c` 元后还剩 `i - c` 元，去查 `dp[i - c]`，再 `+ 1`。
+  code（只给你看，不用翻译）:
+    def with_last(dp: list[int], i: int, c: int) -> int:
+        return dp[i - c] + 1
+[🧩 热身小题 → "mini"]
+  title: 1、3、4 元最少几枚
+  ask: 只有 1 元、3 元、4 元三种硬币，每种想用几枚都行。凑出 n 元最少要几枚？小心：先拿大的不一定最好，6 = 4+1+1 要 3 枚，6 = 3+3 只要 2 枚。
+  hint: 表 dp[i] 记凑 i 元最少几枚。最后一枚可能是 1、3 或 4 元，就看 dp[i-1]、dp[i-3]、dp[i-4] 谁最小，再加 1。
+  code（只给你看，不用翻译）:
+    def min_coins(n: int) -> int:
+        dp = [0] * (n + 1)
+        for i in range(1, n + 1):
+            dp[i] = dp[i - 1] + 1
+            for c in (3, 4):
+                if i >= c:
+                    dp[i] = min(dp[i], dp[i - c] + 1)
+        return dp[n]
+[🔀 变式 1 → "vary"[0]]
+  title: 最多用几枚硬币
+  ask: 给你几种面值的硬币 `coins`（每种想用几枚都行）和要凑的钱数 `amount`。要正好凑出 `amount` 元，最多能用几枚硬币？凑不出来就交出 -1。
+  hint: 「最少」换成「最多」：`min` 都改成 `max`；表里先写的「凑不出」要换成比谁都小的 `float('-inf')`，才不会被 `max` 挑中。
+  was: 凑出 `amount` 元，最少要几枚硬币
+  now: 凑出 `amount` 元，最多能用几枚硬币
+  code（只给你看，不用翻译）:
+    class Solution:
+        def coinChangeMax(self, coins: list[int], amount: int) -> int:
+            dp = [float('-inf')] * (amount + 1)
+            dp[0] = 0
+    
+            # handle i = 1 (if amount >= 1)
+            if amount >= 1:
+                for coin in coins:
+                    if 1 - coin >= 0:
+                        dp[1] = max(dp[1], dp[1 - coin] + 1)
+    
+            # start from i = 2
+            for i in range(2, amount + 1):
+                for coin in coins:
+                    if i >= coin:
+                        dp[i] = max(dp[i], dp[i - coin] + 1)
+    
+            return -1 if dp[amount] == float('-inf') else dp[amount]
+[🔀 变式 2 → "vary"[1]]
+  title: 最轻的凑法
+  ask: 给你几种面值的硬币 `coins`（每种想用几枚都行），第 k 种硬币一枚重 `weights[k]` 克。要正好凑出 `amount` 元，硬币加起来最轻是几克？凑不出来就交出 -1。
+  hint: 原来放一枚硬币就加 1（枚数），现在放一枚要加它的重量 `weights[k]`；用 `enumerate` 拿硬币时顺便知道它是第几种。
+  was: 每枚硬币都算 1 枚，比的是枚数最少
+  now: 每种硬币有自己的重量，比的是加起来最轻
+  code（只给你看，不用翻译）:
+    class Solution:
+        def lightestCoins(self, coins: list[int], weights: list[int], amount: int) -> int:
+            dp = [float('inf')] * (amount + 1)
+            dp[0] = 0
+    
+            # handle i = 1 (if amount >= 1)
+            if amount >= 1:
+                for k, coin in enumerate(coins):
+                    if 1 - coin >= 0:
+                        dp[1] = min(dp[1], dp[1 - coin] + weights[k])
+    
+            # start from i = 2
+            for i in range(2, amount + 1):
+                for k, coin in enumerate(coins):
+                    if i >= coin:
+                        dp[i] = min(dp[i], dp[i - coin] + weights[k])
+    
+            return -1 if dp[amount] == float('inf') else dp[amount]
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 交出用了哪几枚
+  ask: 给你几种面值的硬币 `coins`（面值都不一样，每种想用几枚都行）和要凑的钱数 `amount`（至少 1 元）。用最少枚数的硬币正好凑出 `amount` 元，把用到的每一枚硬币的面值从小到大排好交出来；凑不出来就交出 []。保证能凑出来时，枚数最少的凑法只有一种。
+  hint: 表 `dp` 照原样填，再加一排 `last`：用某枚硬币让枚数变少时，就记下这枚。最后从 `amount` 开始，减去记下的那枚，一路减到 0。
+  was: 只要交出最少要几枚硬币
+  now: 要交出枚数最少的凑法里，具体是哪几枚硬币（面值从小到大）
+  q: 如果不光要最少几枚，还要交出具体用了哪几枚硬币呢？
+  talk: 可以这样说：在原来的完全背包上多开一个数组，记「凑这么多钱时最后一枚是谁」，只在枚数变少时更新；最后从 amount 一路往回减，就拼出方案。时间 O(amount × 硬币种数)，空间 O(amount)。这种「记下从哪来，再倒着走回去」的办法，要交出方案的动态规划都能用。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def coinChangePlan(self, coins: list[int], amount: int) -> list[int]:
+            dp = [float('inf')] * (amount + 1)
+            dp[0] = 0
+            last = [0] * (amount + 1)
+    
+            # handle i = 1 (if amount >= 1)
+            if amount >= 1:
+                for coin in coins:
+                    if 1 - coin >= 0:
+                        dp[1] = min(dp[1], dp[1 - coin] + 1)
+                        last[1] = coin
+    
+            # start from i = 2
+            for i in range(2, amount + 1):
+                for coin in coins:
+                    if i >= coin:
+                        if dp[i - coin] + 1 < dp[i]:
+                            last[i] = coin
+                        dp[i] = min(dp[i], dp[i - coin] + 1)
+    
+            if dp[amount] == float('inf'):
+                return []
+            plan = []
+            while amount > 0:
+                plan.append(last[amount])
+                amount -= last[amount]
+            return sorted(plan)
+
+=== ID: maximum-product-subarray
+原题：NeetCode 150 · Maximum Product Subarray（乘积最大子数组）
+[🍼 宝宝题 → "baby"]
+  title: 最高温和最低温
+  ask: 一天里量了几次温度，记在 `temps` 里（零下的温度是负数）。交出 [最高温, 最低温]，最高的放前面。
+  hint: `max` 挑最大的，`min` 挑最小的，再用方括号把两个装进一个列表交出。
+  code（只给你看，不用翻译）:
+    def hot_cold(temps: list[int]) -> list[int]:
+        return [max(temps), min(temps)]
+[🧩 热身小题 → "mini"]
+  title: 最大最小一起记
+  ask: hi 和 lo 是「以上一个数结尾」的连乘里，最大和最小的乘积。又来一个数 x：可以接在后面，也可以从 x 自己重新开始。交出以 x 结尾的 [最大乘积, 最小乘积]。
+  hint: 候选只有三个：hi * x、lo * x、x 自己。负数乘负数会翻身变大，所以最小的 lo 也要试。
+  code（只给你看，不用翻译）:
+    def max_min(hi: int, lo: int, x: int) -> list[int]:
+        cands = [hi * x, lo * x, x]
+        return [max(cands), min(cands)]
+[🔀 变式 1 → "vary"[0]]
+  title: 乘积最小的一段
+  ask: 给你一排整数 `nums`（至少 1 个数，可能有负数和 0）。找一段连在一起的数（至少 1 个），让它们乘起来最小，交出这个乘积。
+  hint: 最大和最小还是一起记，因为负数乘最大的正数会变成最小；只是总记录改成 `min_res`，每次和 `cur_min` 比、留下小的。
+  was: 找一段连在一起的数，让它们乘起来最大
+  now: 找一段连在一起的数，让它们乘起来最小
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minProduct(self, nums: list[int]) -> int:
+            if not nums:
+                return 0
+    
+            min_res = nums[0]
+            cur_max = nums[0]
+            cur_min = nums[0]
+    
+            for i in range(2, len(nums) + 1):
+                num = nums[i - 1]
+                prev_max = cur_max
+    
+                cur_max = max(prev_max * num, cur_min * num, num)
+                cur_min = min(prev_max * num, cur_min * num, num)
+    
+                min_res = min(min_res, cur_min)
+    
+            return min_res
+[🔀 变式 2 → "vary"[1]]
+  title: 随便挑的最大乘积
+  ask: 给你一排整数 `nums`（至少 1 个数，可能有负数和 0）。从里面挑出一些数（至少 1 个，不用连在一起，每个数最多挑一次），让它们乘起来最大，交出这个乘积。
+  hint: 每来一个数，多了一种选法：不挑它。最大乘积就多一个候选 `prev_max`，最小乘积多一个候选 `cur_min`。
+  was: 挑的数要连在一起，是一段
+  now: 挑的数不用连在一起，想挑哪几个都行（至少 1 个）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maxProductPick(self, nums: list[int]) -> int:
+            if not nums:
+                return 0
+    
+            max_res = nums[0]
+            cur_max = nums[0]
+            cur_min = nums[0]
+    
+            for i in range(2, len(nums) + 1):
+                num = nums[i - 1]
+                prev_max = cur_max
+    
+                cur_max = max(prev_max * num, cur_min * num, num, prev_max)
+                cur_min = min(prev_max * num, cur_min * num, num, cur_min)
+    
+                max_res = max(max_res, cur_max)
+    
+            return max_res
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 乘积为正的最长一段
+  ask: 给你一排整数 `nums`（至少 1 个数，可能有负数和 0）。找一段连在一起的数，让它们乘起来是正数（大于 0），交出这样的一段最长有几个数；一段也找不到就交出 0。
+  hint: 还是一边走一边记两个数，不过记的是长度：`cur_max` 记乘积为正的最长一段，`cur_min` 记乘积为负的最长一段；碰到负数两个对调，碰到 0 一起清零。
+  was: 找乘积最大的一段，交出这个乘积
+  now: 找乘积是正数（大于 0）的一段，交出它最长有几个数
+  q: 如果不问乘积多大，而是问乘积是正数的一段最长有几个数呢？
+  talk: 可以这样说：还是原题同时记最大和最小的思路，只是改记两个长度：以当前数结尾、乘积为正和为负的最长长度。正数时两个都加 1，负数时两个对调再加 1，0 就清零。一遍扫完，时间 O(n)，空间 O(1)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def getMaxLen(self, nums: list[int]) -> int:
+            if not nums:
+                return 0
+    
+            max_res = 1 if nums[0] > 0 else 0
+            cur_max = 1 if nums[0] > 0 else 0
+            cur_min = 1 if nums[0] < 0 else 0
+    
+            for i in range(2, len(nums) + 1):
+                num = nums[i - 1]
+                prev_max = cur_max
+    
+                if num > 0:
+                    cur_max = prev_max + 1
+                    cur_min = cur_min + 1 if cur_min > 0 else 0
+                elif num < 0:
+                    cur_max = cur_min + 1 if cur_min > 0 else 0
+                    cur_min = prev_max + 1
+                else:
+                    cur_max, cur_min = 0, 0
+    
+                max_res = max(max_res, cur_max)
+    
+            return max_res
+
+=== ID: word-break
+原题：NeetCode 150 · Word Break（单词拆分）
+[🍼 宝宝题 → "baby"]
+  title: 面包切一刀
+  ask: 一串字母 `s` 像一根长面包。在前 `j` 个字母后面切一刀，交出 [左边一块, 右边一块]。
+  hint: `s[:j]` 是前 `j` 个字母，`s[j:]` 是去掉前 `j` 个以后剩下的。
+  code（只给你看，不用翻译）:
+    def cut(s: str, j: int) -> list[str]:
+        return [s[:j], s[j:]]
+[🧩 热身小题 → "mini"]
+  title: 切成两个单词
+  ask: 给你字符串 s 和单词表 words。能不能在某个地方切一刀，让左右两块都是表里的单词？一个个试切点 j：左块是 s[:j]，右块是 s[j:]。
+  hint: j 从 1 试到 len(s) - 1，两块都在 words 里就交出 True；都试完还不行就交出 False。
+  code（只给你看，不用翻译）:
+    def two_words(s: str, words: list[str]) -> bool:
+        for j in range(1, len(s)):
+            if s[:j] in words and s[j:] in words:
+                return True
+        return False
+[🔀 变式 1 → "vary"[0]]
+  title: 一共有几种拆法
+  ask: 给你一串字母 `s` 和单词表 `wordDict`（单词可以用好几次）。把 `s` 切成几块，每块都是单词表里的单词，就是一种拆法；切的地方不一样就算不同的拆法。数一数一共有几种拆法，拆不了就交出 0。
+  hint: 表 `dp[i]` 改记前 i 个字母有几种拆法：最后一块 `s[j:i]` 是单词，就把 `dp[j]` 种拆法都加进来；要数全部，不能 `break`。
+  was: 只问能不能拆成单词，交出 True 或 False
+  now: 数一数一共有几种不同的拆法
+  code（只给你看，不用翻译）:
+    class Solution:
+        def wordBreakCount(self, s: str, wordDict: list[str]) -> int:
+            n = len(s)
+            dp = [0] * (n + 1)
+            dp[0] = 1   # 空字符串算 1 种拆法
+    
+            for i in range(1, n + 1):
+                for j in range(i):
+                    if dp[j] and s[j:i] in wordDict:
+                        dp[i] += dp[j]
+    
+            return dp[n]
+[🔀 变式 2 → "vary"[1]]
+  title: 最少拆成几个单词
+  ask: 给你一串字母 `s` 和单词表 `wordDict`（单词可以用好几次）。把 `s` 切成几块，每块都要是单词表里的单词。最少能切成几块？拆不了就交出 -1。
+  hint: `dp` 照旧记能不能拆，再加一张表 `cnt` 记最少几个单词：最后一块是单词，就试试 `cnt[j] + 1`，留小的；每个切点都要试。
+  was: 只问能不能拆成单词
+  now: 能拆的话，最少拆成几个单词（拆不了交出 -1）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minWords(self, s: str, wordDict: list[str]) -> int:
+            n = len(s)
+            dp = [False] * (n + 1)
+            dp[0] = True   # 空字符串可以被拆分
+            cnt = [float('inf')] * (n + 1)
+            cnt[0] = 0
+    
+            for i in range(1, n + 1):
+                for j in range(i):
+                    if dp[j] and s[j:i] in wordDict:
+                        dp[i] = True
+                        cnt[i] = min(cnt[i], cnt[j] + 1)
+    
+            return cnt[n] if dp[n] else -1
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 交出所有拆法
+  ask: 给你一串字母 `s` 和单词表 `wordDict`（单词可以用好几次）。把 `s` 切成几块，每块都是单词表里的单词，块和块之间用一个空格隔开，写成一句话。把所有能切出来的句子都交出来，顺序随意；一种都切不出来就交出 []。
+  hint: 表 `dp` 的每一格不再记能不能，而是记一张清单：前 i 个字母的所有切法句子。找到能接的单词时不再停下，而是给前面每一句后面接上这个单词。
+  was: 只问能不能切成单词，交出 `True` 或 `False`
+  now: 把每一种切法都写成句子（单词之间加空格），全部交出来
+  q: 如果能拆的话，要你把所有拆法都写成句子交出来呢？
+  talk: 可以这样说：还是原来的一维 DP，但每格从布尔值换成句子清单，转移时把前一段的每一句接上新单词。句子可能有指数多个，最坏时间和空间是 O(2^n × n)。常见的优化是先跑一遍原题判断能不能拆，不能拆就直接交出空清单。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def wordBreakAll(self, s: str, wordDict: list[str]) -> list[str]:
+            n = len(s)
+            dp = [[] for _ in range(n + 1)]
+            dp[0] = [""]   # 空字符串可以被拆分
+    
+            for i in range(1, n + 1):
+                for j in range(i):
+                    if dp[j] and s[j:i] in wordDict:
+                        for front in dp[j]:
+                            dp[i].append(s[j:i] if front == "" else front + " " + s[j:i])
+    
+            return dp[n]
+
+=== ID: longest-increasing-subsequence
+原题：NeetCode 150 · Longest Increasing Subsequence（最长递增子序列）
+[🍼 宝宝题 → "baby"]
+  title: 新来的能接上龙吗
+  ask: 排队接龙：一条龙最后一个人的号码是 `tail`，这条龙有 `length` 个人。新来的号码 `x` 只能接在号码比它小的人后面（一样大也不行）。接得上，交出接好后龙有几个人；接不上，他只能自己站，交出 1。
+  hint: 先用 `if tail < x:` 看接不接得上，接上龙就多 1 个人：`length + 1`。
+  code（只给你看，不用翻译）:
+    def join(tail: int, length: int, x: int) -> int:
+        if tail < x:
+            return length + 1
+        return 1
+[🧩 热身小题 → "mini"]
+  title: 新来的数接在谁后面
+  ask: nums 是前面的数，lens[k] 是以 nums[k] 结尾的递增接龙最长有几个数。新来一个数 x，它只能接在比它小的数后面（一样大不行）。交出以 x 结尾的接龙最长几个数。
+  hint: 先算 1（只有 x 自己）。每个比 x 小的 nums[k]，都试试 lens[k] + 1，留下最大的。
+  code（只给你看，不用翻译）:
+    def tail_len(nums: list[int], lens: list[int], x: int) -> int:
+        best = 1
+        for k in range(len(nums)):
+            if nums[k] < x:
+                best = max(best, lens[k] + 1)
+        return best
+[🔀 变式 1 → "vary"[0]]
+  title: 最长不下降子序列
+  ask: 给你一串数字 `nums`。按原来的顺序跳着挑一些数，挑出来的数不能变小：后一个要大于或等于前一个（一样大也行）。最多能挑几个？一个数也没有就交出 0。
+  hint: 一样大的数现在也能接在后面，只要把比较的 `>` 改成 `>=`（大于或等于）。
+  was: 挑出的数要越来越大，后一个一定比前一个大（一样大不行）
+  now: 挑出的数不能变小：后一个大于或等于前一个就行（一样大也可以）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def longestNonDecreasing(self, nums: list[int]) -> int:
+            if len(nums) == 0:
+                return 0
+    
+            n = len(nums)
+            dp = [1] * n
+    
+            for i in range(n):
+                for j in range(i):
+                    if nums[i] >= nums[j]:
+                        dp[i] = max(dp[i], dp[j] + 1)
+    
+            return max(dp)
+[🔀 变式 2 → "vary"[1]]
+  title: 和最大的递增挑法
+  ask: 给你一串正整数 `nums`。按原来的顺序跳着挑一些数（至少 1 个），挑出来的数要越来越大（后一个一定比前一个大）。挑出来的数加起来最大是多少？
+  hint: 表 `dp[i]` 改记「最后一个挑第 i 个数时，最多能加到多少」：只挑自己是 `nums[i]`，接上去是 `dp[j] + nums[i]`。
+  was: 挑出越来越大的数，比的是挑得最多（个数）
+  now: 挑出越来越大的数，比的是加起来最大（和）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maxSumIncreasing(self, nums: list[int]) -> int:
+            if len(nums) == 0:
+                return 0
+    
+            n = len(nums)
+            dp = nums[:]
+    
+            for i in range(n):
+                for j in range(i):
+                    if nums[i] > nums[j]:
+                        dp[i] = max(dp[i], dp[j] + nums[i])
+    
+            return max(dp)
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最长的有几条
+  ask: 给你一串数字 `nums`（至少 1 个数）。按原来的顺序跳着挑数，挑出来的数要越来越大（后一个一定比前一个大）。最长的挑法可能不止一种，数一数最长的挑法一共有几种（挑的位置不同就算不同）。
+  hint: 再加一排 `cnt`：`cnt[i]` 记以第 i 个数结尾、最长的挑法有几种。接上后变得更长就照抄 `cnt[j]`，一样长就加上 `cnt[j]`。
+  was: 交出最长的递增挑法能挑几个数
+  now: 数一数最长的递增挑法一共有几种（挑的位置不同就算不同）
+  q: 最长的递增子序列可能不止一条，你能数出一共有几条吗？
+  talk: 可以这样说：在原来 O(n²) 的 DP 上再开一个数组，记以 i 结尾的最长子序列有几条：更长就覆盖，一样长就累加，最后把长度等于最大值的条数加起来。时间 O(n²)，空间 O(n)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def findNumberOfLIS(self, nums: list[int]) -> int:
+            if len(nums) == 0:
+                return 0
+    
+            n = len(nums)
+            dp = [1] * n
+            cnt = [1] * n
+    
+            for i in range(n):
+                for j in range(i):
+                    if nums[i] > nums[j]:
+                        if dp[j] + 1 > dp[i]:
+                            dp[i] = dp[j] + 1
+                            cnt[i] = cnt[j]
+                        elif dp[j] + 1 == dp[i]:
+                            cnt[i] += cnt[j]
+    
+            longest = max(dp)
+            res = 0
+            for i in range(n):
+                if dp[i] == longest:
+                    res += cnt[i]
+            return res
+
+=== ID: partition-equal-subset-sum
+原题：NeetCode 150 · Partition Equal Subset Sum（分割等和子集）
+[🍼 宝宝题 → "baby"]
+  title: 倒着报数
+  ask: 从 `top` 开始倒着报数，每次少 1，一直报到 `low`（`top` 和 `low` 都要报）。把报的数按顺序装进一个列表（一排数）交出来。
+  hint: `range(top, low - 1, -1)` 从 `top` 起每次减 1，停在 `low - 1` 前面，所以 `low` 也能报到。
+  code（只给你看，不用翻译）:
+    def count_down(top: int, low: int) -> list[int]:
+        return list(range(top, low - 1, -1))
+[🧩 热身小题 → "mini"]
+  title: 倒着放进一个数
+  ask: 书包表 dp[j] 记：书包最多装 j 时，挑出的数加起来最多是多少。又来一个数 num，它只能放一次。把 dp 更新好再交出来。
+  hint: j 从大往小走：不放是 dp[j]，放进去是 dp[j - num] + num，挑大的。要是从小往大走，num 会被放两次。
+  code（只给你看，不用翻译）:
+    def add_num(dp: list[int], num: int) -> list[int]:
+        for j in range(len(dp) - 1, num - 1, -1):
+            dp[j] = max(dp[j], dp[j - num] + num)
+        return dp
+[🔀 变式 1 → "vary"[0]]
+  title: 一堆是另一堆的两倍
+  ask: 给你一堆正整数 `nums`。把每个数都放进两堆中的一堆，能不能让一堆的和正好是另一堆的 2 倍？能就交出 True，不能就交出 False。
+  hint: 小的那堆是 1 份、大的是 2 份，一共 3 份：总和要能被 3 整除，小堆要正好凑出 `total // 3`。
+  was: 分成和一样大的两堆
+  now: 分成两堆，一堆的和正好是另一堆的 2 倍
+  code（只给你看，不用翻译）:
+    from typing import List
+    
+    class Solution:
+        def canPartitionDouble(self, nums: List[int]) -> bool:
+            total = sum(nums)
+    
+            # 总和不是 3 的倍数，分不成一份和两份
+            if total % 3 != 0:
+                return False
+    
+            target = total // 3
+    
+            # dp[j] 表示容量为 j 的背包，最多能装多少和
+            dp = [0] * (target + 1)
+    
+            for num in nums:
+                # 0-1 背包必须倒序遍历，保证每个 num 只用一次
+                for j in range(target, num - 1, -1):
+                    dp[j] = max(dp[j], dp[j - num] + num)
+    
+            return dp[target] == target
+[🔀 变式 2 → "vary"[1]]
+  title: 平分时最少几个数
+  ask: 给你一堆正整数 `nums`，要把它们分成和一样大的两堆。如果能分，交出数比较少的那一堆最少有几个数；怎么都分不成，就交出 -1。
+  hint: 还是看能不能凑出总和的一半 `target`，但书包表改记「凑出这个和最少用几个数」：放进 `num` 就多 1 个数，用 `min` 留少的。
+  was: 只问能不能平分成和一样的两堆
+  now: 能平分的话，数少的那一堆最少有几个数（不能平分交出 -1）
+  code（只给你看，不用翻译）:
+    from typing import List
+    
+    class Solution:
+        def minPartition(self, nums: List[int]) -> int:
+            total = sum(nums)
+    
+            # 总和是奇数，不能平分
+            if total % 2 != 0:
+                return -1
+    
+            target = total // 2
+    
+            # dp[j] 表示凑出和 j 最少要几个数
+            dp = [float('inf')] * (target + 1)
+            dp[0] = 0
+    
+            for num in nums:
+                # 0-1 背包必须倒序遍历，保证每个 num 只用一次
+                for j in range(target, num - 1, -1):
+                    dp[j] = min(dp[j], dp[j - num] + 1)
+    
+            return -1 if dp[target] == float('inf') else dp[target]
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 两堆最少差多少
+  ask: 给你一堆正整数 `nums`（至少 1 个数）。把每个数都放进两堆中的一堆（一堆可以是空的），让两堆的和尽量接近。交出两堆的和最少差多少。
+  hint: 去掉「总和是单数就不行」那一句：单数也能分。书包照样装到最多 `target`，装得最多的一堆是 `dp[target]`，另一堆是剩下的。
+  was: 只问能不能分成和一样大的两堆
+  now: 分不平也要分，交出两堆的和最少差多少
+  q: 如果分不成一样大的两堆，那两堆的和最少能差多少？
+  talk: 可以这样说：这就是 0-1 背包求「不超过总和一半的最大子集和」，原题的表一点不用改，只改最后一句：答案是总和减两倍的 `dp[target]`。时间 O(n × total)，空间 O(total)。它和「一堆石头两两相撞，最后最少剩多重」其实是同一道题。
+  code（只给你看，不用翻译）:
+    from typing import List
+    
+    class Solution:
+        def minPartitionDiff(self, nums: List[int]) -> int:
+            total = sum(nums)
+    
+            target = total // 2
+    
+            # dp[j] 表示容量为 j 的背包，最多能装多少和
+            dp = [0] * (target + 1)
+    
+            for num in nums:
+                # 0-1 背包必须倒序遍历，保证每个 num 只用一次
+                for j in range(target, num - 1, -1):
+                    dp[j] = max(dp[j], dp[j - num] + num)
+    
+            return total - 2 * dp[target]

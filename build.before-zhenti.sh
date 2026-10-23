@@ -1,0 +1,13 @@
+#!/bin/bash
+# The whole build: template.before-vivid.html + every patch in order → template.html, then build.rb → neetcode150.html.
+# Stops at the first patch that fails (so a half-patched page is never built), then checks the page script's syntax.
+cd "$(dirname "$0")"
+PY=$(ls -d ~/.local/share/uv/python/cpython-3.12*/bin/python3.12 | head -1)
+cp template.before-vivid.html template.html || exit 1
+for p in patch_vivid patch_vivid_play patch_videos patch_tiyi patch_say patch_lineanim patch_tyanim patch_fit patch_exhl patch_sticker \
+         patch_summary patch_askfold patch_histback patch_mini patch_minianim patch_miniex patch_evo patch_baby patch_vary patch_b2m patch_en patch_kp patch_mobile patch_tidy patch_pyonly patch_animex patch_steadybar patch_pyrun patch_freq patch_kpuse patch_sigfix patch_zip; do
+  "$PY" $p.py > /dev/null || { echo "FAIL: $p.py — nothing built"; exit 1; }
+done
+ruby -Eutf-8 -rjson build.rb | grep -iE "baby|variant|english|knowledge|frequency|compress|warn|error" || exit 1
+"$PY" testkit/appjs.py neetcode150.html && osascript -l JavaScript testkit/check.js /tmp/claude-501/app.js || exit 1
+ls -la neetcode150.html | awk '{print "page:", $5, "bytes"}'

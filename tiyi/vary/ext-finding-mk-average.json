@@ -1,0 +1,470 @@
+{
+ "id": "ext-finding-mk-average",
+ "vars": [
+  {
+   "was": "最后 m 个数里，去掉最小的 k 个和最大的 k 个，再求平均",
+   "now": "只去掉最小的 k 个，最大的数都留着，再求平均",
+   "title": "只去掉最小的 k 个",
+   "ask": "数字一个个加进来，每个都在 1 到 100000 之间。`MKAverage` 先收下两个数 m 和 k（保证 1 ≤ k < m）。`addElement` 加进一个数；`calculateMKAverage` 问：最后加进来的 m 个数里，只去掉最小的 k 个，剩下的 m - k 个数平均是多少（除完只要整数部分）？加进来的数还不到 m 个，就交出 -1。",
+   "fn": "MKAverage",
+   "tests": [
+    {
+     "ops": [
+      "MKAverage",
+      "addElement",
+      "addElement",
+      "addElement",
+      "calculateMKAverage"
+     ],
+     "args": [
+      [
+       3,
+       1
+      ],
+      [
+       3
+      ],
+      [
+       1
+      ],
+      [
+       10
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      6
+     ]
+    },
+    {
+     "ops": [
+      "MKAverage",
+      "addElement",
+      "calculateMKAverage",
+      "addElement",
+      "calculateMKAverage",
+      "addElement",
+      "calculateMKAverage"
+     ],
+     "args": [
+      [
+       2,
+       1
+      ],
+      [
+       4
+      ],
+      [],
+      [
+       7
+      ],
+      [],
+      [
+       1
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      -1,
+      null,
+      7,
+      null,
+      7
+     ]
+    },
+    {
+     "ops": [
+      "MKAverage",
+      "addElement",
+      "addElement",
+      "addElement",
+      "addElement",
+      "calculateMKAverage",
+      "addElement",
+      "calculateMKAverage"
+     ],
+     "args": [
+      [
+       4,
+       2
+      ],
+      [
+       5
+      ],
+      [
+       5
+      ],
+      [
+       2
+      ],
+      [
+       9
+      ],
+      [],
+      [
+       100000
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      7,
+      null,
+      50004
+     ]
+    },
+    {
+     "ops": [
+      "MKAverage",
+      "addElement",
+      "addElement",
+      "addElement",
+      "calculateMKAverage",
+      "addElement",
+      "calculateMKAverage"
+     ],
+     "args": [
+      [
+       3,
+       2
+      ],
+      [
+       8
+      ],
+      [
+       2
+      ],
+      [
+       6
+      ],
+      [],
+      [
+       1
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      8,
+      null,
+      6
+     ]
+    }
+   ],
+   "hint": "还是用 `smallest_sum` 算「最小的几个数之和」：中间的和改成最小 m 个之和（就是全部）减去最小 k 个之和，再除以 m - k。",
+   "code": "from collections import deque\n\n\nclass MKAverage:\n\n    def __init__(self, m: int, k: int):\n        self.m = m\n        self.k = k\n        self.window = deque()\n        self.top = 100000\n        # a tree of boxes over the values 1..100000\n        self.count = [0] * (4 * self.top)\n        self.total = [0] * (4 * self.top)\n\n    def change(self, num, amount):\n        box = 1\n        lo = 1\n        hi = self.top\n        while True:\n            self.count[box] += amount\n            self.total[box] += amount * num\n            if lo == hi:\n                break\n            mid = (lo + hi) // 2\n            if num <= mid:\n                box = box * 2\n                hi = mid\n            else:\n                box = box * 2 + 1\n                lo = mid + 1\n\n    def smallest_sum(self, need):\n        # add up the `need` smallest numbers in the window\n        box = 1\n        lo = 1\n        hi = self.top\n        result = 0\n        while lo < hi:\n            mid = (lo + hi) // 2\n            left_box = box * 2\n            if self.count[left_box] >= need:\n                box = left_box\n                hi = mid\n            else:\n                result += self.total[left_box]\n                need -= self.count[left_box]\n                box = left_box + 1\n                lo = mid + 1\n        result += need * lo\n        return result\n\n    def addElement(self, num: int) -> None:\n        self.window.append(num)\n        self.change(num, 1)\n        if len(self.window) > self.m:\n            oldest = self.window.popleft()\n            self.change(oldest, -1)\n\n    def calculateMKAverage(self) -> int:\n        if len(self.window) < self.m:\n            return -1\n        middle = self.smallest_sum(self.m) - self.smallest_sum(self.k)\n        return middle // (self.m - self.k)",
+   "bridge": "只改了最后两行：原题 `middle = self.smallest_sum(self.m - self.k) - self.smallest_sum(self.k)` 两头都去掉；现在大的不去掉，改成 `self.smallest_sum(self.m)`（全部 m 个之和）减去最小 k 个之和，除数也从 `self.m - 2 * self.k` 变成 `self.m - self.k`。箱子树、队伍、`change` 一行都没动。",
+   "idea": "还是原题的箱子树：每个数值一个抽屉，箱子记着个数和总和，`smallest_sum` 能很快算出最小的几个数加起来是多少。不同的是这次只去掉小的：全部 m 个数之和减去最小 k 个之和，就是剩下的和，再除以 m - k。例子里最后 3 个数是 3、1、10，去掉最小的 1，剩下 3 和 10，13 // 2 = 6，所以交出 [None, None, None, None, 6]。",
+   "ex": [
+    "和原题一样：从工具箱 `collections` 里拿出 `deque`（排队用的队伍，两头进出都很快）。",
+    "",
+    "",
+    "和原题一样：`MKAverage` 是题目规定的盒子名字，照着写就行。",
+    "",
+    "和原题一样：`__init__` 是盒子刚造好时做的准备，收下两个数 `m` 和 `k`。",
+    "和原题一样：记住只看最近的 m 个数。例子里 m = 3。",
+    "和原题一样：记住 k。这题里它表示只去掉最小的 k 个，例子里 k = 1。",
+    "和原题一样：空队伍 `window`，按先来后到排着最近的数，最老的在最前面。",
+    "和原题一样：数最大是 100000，`top` 记住它。",
+    "和原题一样：说明：下面是一棵管着 1 到 100000 这些数值的箱子树。",
+    "和原题一样：本子 `count` 记每个箱子里有几个数，先准备 40 万个格子，全写 0。",
+    "和原题一样：本子 `total` 记每个箱子里的数加起来是多少，也全写 0。",
+    "",
+    "和原题一样：小帮手 `change`：数 `num` 进来（`amount` 是 1）或离开（是 -1）时，改一路经过的箱子。",
+    "和原题一样：从 1 号大箱子出发，它管全部数值。",
+    "和原题一样：`lo` 是当前箱子管的最小数值……",
+    "和原题一样：……`hi` 是最大数值。",
+    "和原题一样：`while True` 是一直往下走，直到 `break` 喊停。",
+    "和原题一样：这个箱子里的个数加 1（或减 1）。",
+    "和原题一样：总和也加上（或减去）`num`。",
+    "和原题一样：如果这个箱子只管一个数值了（走到最底下）……",
+    "……就跳出循环，改完了。",
+    "和原题一样：`mid` 是中间值，左小箱子管 `lo` 到 `mid`，右小箱子管后面的。",
+    "和原题一样：如果 `num` 在左边（小的那一半）……",
+    "……就走进左小箱子：b 号箱子的左小箱子是 2b 号。",
+    "和原题一样：左小箱子最大只管到 `mid`。",
+    "和原题一样：否则 `num` 在右边……",
+    "……就走进右小箱子 2b+1 号。",
+    "和原题一样：右小箱子从 `mid + 1` 管起。",
+    "",
+    "和原题一样：小帮手 `smallest_sum`：算出队伍里最小的 `need` 个数加起来是多少。",
+    "和原题一样：说明：把最小的 `need` 个数加起来。",
+    "和原题一样：还是从 1 号大箱子出发。",
+    "和原题一样：它管的最小数值是 1……",
+    "和原题一样：……最大数值是 100000。",
+    "和原题一样：`result` 用来累加拿到的数，先是 0。",
+    "和原题一样：箱子还管着不止一个数值，就继续往下走。",
+    "和原题一样：找到中间值 `mid`，分出左右两个小箱子。",
+    "和原题一样：左小箱子的编号，里面是比较小的那些数。",
+    "和原题一样：如果左小箱子里的数已经够 `need` 个……",
+    "……最小的那几个全在左边，走进左小箱子。",
+    "和原题一样：范围缩小成 `lo` 到 `mid`。",
+    "和原题一样：否则左边的数不够……",
+    "……左小箱子里的数全都要，把它们的总和整个加上。",
+    "和原题一样：还差的个数，减去刚拿走的那么多。",
+    "和原题一样：剩下的去右小箱子里找，编号是左小箱子的下一个。",
+    "和原题一样：范围缩小成 `mid + 1` 到 `hi`。",
+    "和原题一样：只剩一个数值 `lo` 了，还差的 `need` 个数都等于它，加上 `need * lo`。",
+    "和原题一样：交出最小 `need` 个数的和。",
+    "",
+    "和原题一样：`addElement` 往数据流里加一个新数 `num`，不用交答案。",
+    "和原题一样：新数排到队伍末尾。例子里依次排进 3、1、10。",
+    "和原题一样：在箱子树里登记：多了一个 `num`。",
+    "和原题一样：如果队伍里超过了 m 个数……",
+    "……最老的那个从队伍最前面离开。",
+    "和原题一样：在箱子树里也把它去掉，箱子树里永远只有最近的 m 个数。",
+    "",
+    "和原题一样：`calculateMKAverage` 算平均值，交出一个整数。",
+    "和原题一样：如果数还不到 m 个……",
+    "……按题目规定交出 -1。",
+    "改了：最小的 m 个数之和就是全部 m 个数的和，再减去最小 k 个之和，剩下的就是去掉小的以后的和。例子里全部是 3 + 1 + 10 = 14，最小 1 个是 1，14 - 1 = 13。",
+    "改了：剩下的是 m - k 个数（大的没去掉），除数改成 `self.m - self.k`，`//` 是除完只要整数部分。例子里 13 // 2 = 6。"
+   ]
+  },
+  {
+   "was": "去掉最小的 k 个和最大的 k 个，求剩下数的平均值",
+   "now": "不求平均了，交出最后 m 个数里第 k 小的那个数",
+   "title": "最后 m 个里第 k 小",
+   "ask": "数字一个个加进来，每个都在 1 到 100000 之间。`MKAverage` 先收下两个数 m 和 k（保证 1 ≤ k ≤ m）。`addElement` 加进一个数；`kthSmallest` 问：最后加进来的 m 个数从小到大排好，第 k 个是几（一样的数各算一个）？加进来的数还不到 m 个，就交出 -1。",
+   "fn": "MKAverage",
+   "tests": [
+    {
+     "ops": [
+      "MKAverage",
+      "addElement",
+      "addElement",
+      "addElement",
+      "kthSmallest"
+     ],
+     "args": [
+      [
+       3,
+       2
+      ],
+      [
+       5
+      ],
+      [
+       1
+      ],
+      [
+       4
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      4
+     ]
+    },
+    {
+     "ops": [
+      "MKAverage",
+      "addElement",
+      "kthSmallest",
+      "addElement",
+      "addElement",
+      "kthSmallest",
+      "addElement",
+      "kthSmallest"
+     ],
+     "args": [
+      [
+       3,
+       2
+      ],
+      [
+       5
+      ],
+      [],
+      [
+       1
+      ],
+      [
+       4
+      ],
+      [],
+      [
+       2
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      -1,
+      null,
+      null,
+      4,
+      null,
+      2
+     ]
+    },
+    {
+     "ops": [
+      "MKAverage",
+      "addElement",
+      "addElement",
+      "kthSmallest",
+      "addElement",
+      "kthSmallest"
+     ],
+     "args": [
+      [
+       2,
+       1
+      ],
+      [
+       7
+      ],
+      [
+       7
+      ],
+      [],
+      [
+       3
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      7,
+      null,
+      3
+     ]
+    },
+    {
+     "ops": [
+      "MKAverage",
+      "addElement",
+      "addElement",
+      "addElement",
+      "addElement",
+      "kthSmallest",
+      "addElement",
+      "kthSmallest"
+     ],
+     "args": [
+      [
+       4,
+       4
+      ],
+      [
+       9
+      ],
+      [
+       100000
+      ],
+      [
+       2
+      ],
+      [
+       50
+      ],
+      [],
+      [
+       1
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      100000,
+      null,
+      100000
+     ]
+    }
+   ],
+   "hint": "第 k 小的数 = 最小 k 个数之和 − 最小 k-1 个数之和。用两次 `smallest_sum` 一减就出来了，箱子树一点不用改。",
+   "code": "from collections import deque\n\n\nclass MKAverage:\n\n    def __init__(self, m: int, k: int):\n        self.m = m\n        self.k = k\n        self.window = deque()\n        self.top = 100000\n        # a tree of boxes over the values 1..100000\n        self.count = [0] * (4 * self.top)\n        self.total = [0] * (4 * self.top)\n\n    def change(self, num, amount):\n        box = 1\n        lo = 1\n        hi = self.top\n        while True:\n            self.count[box] += amount\n            self.total[box] += amount * num\n            if lo == hi:\n                break\n            mid = (lo + hi) // 2\n            if num <= mid:\n                box = box * 2\n                hi = mid\n            else:\n                box = box * 2 + 1\n                lo = mid + 1\n\n    def smallest_sum(self, need):\n        # add up the `need` smallest numbers in the window\n        box = 1\n        lo = 1\n        hi = self.top\n        result = 0\n        while lo < hi:\n            mid = (lo + hi) // 2\n            left_box = box * 2\n            if self.count[left_box] >= need:\n                box = left_box\n                hi = mid\n            else:\n                result += self.total[left_box]\n                need -= self.count[left_box]\n                box = left_box + 1\n                lo = mid + 1\n        result += need * lo\n        return result\n\n    def addElement(self, num: int) -> None:\n        self.window.append(num)\n        self.change(num, 1)\n        if len(self.window) > self.m:\n            oldest = self.window.popleft()\n            self.change(oldest, -1)\n\n    def kthSmallest(self) -> int:\n        if len(self.window) < self.m:\n            return -1\n        return self.smallest_sum(self.k) - self.smallest_sum(self.k - 1)",
+   "bridge": "只改了最后一个方法：名字从 `calculateMKAverage` 改成 `kthSmallest`，最后两行换成一行 `return self.smallest_sum(self.k) - self.smallest_sum(self.k - 1)`。原题用两个「最小几个之和」相减得到中间一段的和；这里让两段只差一个数，减出来就正好是第 k 小的那个数。箱子树、队伍都没动。",
+   "idea": "还是原题的「两个前缀相减」：`smallest_sum` 能算出最小的几个数加起来是多少。最小的 k 个之和，减去最小的 k-1 个之和，多出来的正好是排第 k 的那一个数。例子里最后 3 个数是 5、1、4，最小 2 个之和是 1 + 4 = 5，最小 1 个之和是 1，5 - 1 = 4，所以交出 [None, None, None, None, 4]。",
+   "ex": [
+    "和原题一样：从工具箱 `collections` 里拿出 `deque`（排队用的队伍，两头进出都很快）。",
+    "",
+    "",
+    "和原题一样：`MKAverage` 是题目规定的盒子名字，照着写就行。",
+    "",
+    "和原题一样：`__init__` 是盒子刚造好时做的准备，收下两个数 `m` 和 `k`。",
+    "和原题一样：记住只看最近的 m 个数。例子里 m = 3。",
+    "和原题一样：记住 k。这题里它表示要找第 k 小，例子里 k = 2。",
+    "和原题一样：空队伍 `window`，按先来后到排着最近的数，最老的在最前面。",
+    "和原题一样：数最大是 100000，`top` 记住它。",
+    "和原题一样：说明：下面是一棵管着 1 到 100000 这些数值的箱子树。",
+    "和原题一样：本子 `count` 记每个箱子里有几个数，先准备 40 万个格子，全写 0。",
+    "和原题一样：本子 `total` 记每个箱子里的数加起来是多少，也全写 0。",
+    "",
+    "和原题一样：小帮手 `change`：数 `num` 进来（`amount` 是 1）或离开（是 -1）时，改一路经过的箱子。",
+    "和原题一样：从 1 号大箱子出发，它管全部数值。",
+    "和原题一样：`lo` 是当前箱子管的最小数值……",
+    "和原题一样：……`hi` 是最大数值。",
+    "和原题一样：`while True` 是一直往下走，直到 `break` 喊停。",
+    "和原题一样：这个箱子里的个数加 1（或减 1）。",
+    "和原题一样：总和也加上（或减去）`num`。",
+    "和原题一样：如果这个箱子只管一个数值了（走到最底下）……",
+    "……就跳出循环，改完了。",
+    "和原题一样：`mid` 是中间值，左小箱子管 `lo` 到 `mid`，右小箱子管后面的。",
+    "和原题一样：如果 `num` 在左边（小的那一半）……",
+    "……就走进左小箱子：b 号箱子的左小箱子是 2b 号。",
+    "和原题一样：左小箱子最大只管到 `mid`。",
+    "和原题一样：否则 `num` 在右边……",
+    "……就走进右小箱子 2b+1 号。",
+    "和原题一样：右小箱子从 `mid + 1` 管起。",
+    "",
+    "和原题一样：小帮手 `smallest_sum`：算出队伍里最小的 `need` 个数加起来是多少。",
+    "和原题一样：说明：把最小的 `need` 个数加起来。",
+    "和原题一样：还是从 1 号大箱子出发。",
+    "和原题一样：它管的最小数值是 1……",
+    "和原题一样：……最大数值是 100000。",
+    "和原题一样：`result` 用来累加拿到的数，先是 0。",
+    "和原题一样：箱子还管着不止一个数值，就继续往下走。",
+    "和原题一样：找到中间值 `mid`，分出左右两个小箱子。",
+    "和原题一样：左小箱子的编号，里面是比较小的那些数。",
+    "和原题一样：如果左小箱子里的数已经够 `need` 个……",
+    "……最小的那几个全在左边，走进左小箱子。",
+    "和原题一样：范围缩小成 `lo` 到 `mid`。",
+    "和原题一样：否则左边的数不够……",
+    "……左小箱子里的数全都要，把它们的总和整个加上。",
+    "和原题一样：还差的个数，减去刚拿走的那么多。",
+    "和原题一样：剩下的去右小箱子里找，编号是左小箱子的下一个。",
+    "和原题一样：范围缩小成 `mid + 1` 到 `hi`。",
+    "和原题一样：只剩一个数值 `lo` 了，还差的 `need` 个数都等于它，加上 `need * lo`。",
+    "和原题一样：交出最小 `need` 个数的和。",
+    "",
+    "和原题一样：`addElement` 往数据流里加一个新数 `num`，不用交答案。",
+    "和原题一样：新数排到队伍末尾。例子里依次排进 5、1、4。",
+    "和原题一样：在箱子树里登记：多了一个 `num`。",
+    "和原题一样：如果队伍里超过了 m 个数……",
+    "……最老的那个从队伍最前面离开。",
+    "和原题一样：在箱子树里也把它去掉，箱子树里永远只有最近的 m 个数。",
+    "",
+    "改了：方法改名叫 `kthSmallest`（第 k 小），还是交出一个整数。",
+    "和原题一样：如果数还不到 m 个……",
+    "……按题目规定交出 -1。",
+    "改了：最小 k 个数之和，减去最小 k-1 个数之和，多出来的正好是排第 k 的那一个数。例子里最小 2 个之和是 1 + 4 = 5，最小 1 个之和是 1，5 - 1 = 4。"
+   ]
+  }
+ ]
+}

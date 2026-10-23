@@ -1,0 +1,486 @@
+{
+ "id": "time-based-key-value-store",
+ "vars": [
+  {
+   "dir": 6,
+   "was": "按「时间点」记，时间一直往后走，查某个 `timestamp` 为止最新的一条",
+   "now": "不用时间点，改成「快照编号」：每拍一次快照编号加 1，查某张快照里某个名字的内容",
+   "title": "快照记事本",
+   "ask": "设计一个按版本记东西的 `SnapshotMap`。`set` 把名字 `key` 的内容改成 `value`；`snap` 拍一张快照并交出它的编号（第一张是 0，然后 1、2……）；`get` 交出拍第 `snap_id` 张快照时名字 `key` 的内容，那时还没设过就交出空字符串。拍快照不能把所有名字都复制一遍。",
+   "fn": "SnapshotMap",
+   "tests": [
+    {
+     "ops": [
+      "SnapshotMap",
+      "set",
+      "snap",
+      "set",
+      "snap",
+      "get",
+      "get"
+     ],
+     "args": [
+      [],
+      [
+       "a",
+       "x"
+      ],
+      [],
+      [
+       "a",
+       "y"
+      ],
+      [],
+      [
+       "a",
+       0
+      ],
+      [
+       "a",
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      0,
+      null,
+      1,
+      "x",
+      "y"
+     ]
+    },
+    {
+     "ops": [
+      "SnapshotMap",
+      "set",
+      "set",
+      "set",
+      "snap",
+      "snap",
+      "set",
+      "get",
+      "get",
+      "snap",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [],
+      [
+       "a",
+       "x"
+      ],
+      [
+       "a",
+       "z"
+      ],
+      [
+       "b",
+       "1"
+      ],
+      [],
+      [],
+      [
+       "a",
+       "q"
+      ],
+      [
+       "a",
+       1
+      ],
+      [
+       "b",
+       0
+      ],
+      [],
+      [
+       "a",
+       2
+      ],
+      [
+       "c",
+       0
+      ],
+      [
+       "a",
+       0
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      0,
+      1,
+      null,
+      "z",
+      "1",
+      2,
+      "q",
+      "",
+      "z"
+     ]
+    },
+    {
+     "ops": [
+      "SnapshotMap",
+      "snap",
+      "set",
+      "snap",
+      "set",
+      "snap",
+      "get",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [],
+      [],
+      [
+       "a",
+       "p"
+      ],
+      [],
+      [
+       "b",
+       "q"
+      ],
+      [],
+      [
+       "a",
+       0
+      ],
+      [
+       "b",
+       1
+      ],
+      [
+       "b",
+       2
+      ],
+      [
+       "a",
+       2
+      ]
+     ],
+     "out": [
+      null,
+      0,
+      null,
+      1,
+      null,
+      2,
+      "",
+      "",
+      "q",
+      "p"
+     ]
+    }
+   ],
+   "hint": "每个名字只记「改过的那个版本, 内容」，没改的不存；`get` 还是原题那样二分，把 `timestamp` 换成快照编号 `snap_id`。",
+   "code": "class SnapshotMap:\n\n    def __init__(self):\n        self.map = {}\n        self.snap_id = 0\n\n    def set(self, key: str, value: str) -> None:\n        if key not in self.map:\n            self.map[key] = []\n        if self.map[key] and self.map[key][-1][0] == self.snap_id:\n            self.map[key].pop()\n        self.map[key].append((self.snap_id, value))\n\n    def snap(self) -> int:\n        self.snap_id += 1\n        return self.snap_id - 1\n\n    def get(self, key: str, snap_id: int) -> str:\n        if key not in self.map:\n            return \"\"\n\n        arr = self.map[key]\n\n        left = 0\n        right = len(arr) - 1\n\n        res = \"\"\n\n        while left <= right:\n\n            mid = left + (right - left) // 2\n\n            mid_snap = arr[mid][0]\n            mid_value = arr[mid][1]\n\n            if mid_snap == snap_id:\n                return mid_value\n\n            elif mid_snap < snap_id:\n                res = mid_value\n                left = mid + 1\n\n            else:\n                right = mid - 1\n\n        return res",
+   "bridge": "`self.map` 里的记录从「(时间, 内容)」变成「(版本, 内容)」；`get` 里的二分一行没动，只是把 `timestamp` 换成 `snap_id`、`mid_time` 换成 `mid_snap`。新加的是 `self.snap_id` 和 `snap` 方法，以及 `set` 里「同一个版本再改，就把最后一条换掉」。",
+   "idea": "还是原题的招：记录按顺序排好，二分找最后一个不晚于要查的那条。只是时间换成了快照编号（版本）：`set` 只记「当前版本, 内容」，没改的名字不存；`snap` 让版本加 1。例子里 a 记着 (0, x)、(1, y)，查快照 0 得 x，查快照 1 得 y，所以交出 [None, None, 0, None, 1, \"x\", \"y\"]。",
+   "ex": [
+    "改了：设计图改名叫 `SnapshotMap`（快照记事本）。`set` 改内容，`snap` 拍快照，`get` 查某张快照里的内容。",
+    "",
+    "和原题一样：造出这个东西时自动做的准备工作。`self` 就是这个盒子自己。",
+    "和原题一样：给自己准备一本空记事本（字典）：名字 → 一排「(版本, 内容)」记录。",
+    "新加的：`snap_id` 是「现在是第几个版本」，还没拍过快照时是 0。每拍一次快照，版本加 1。",
+    "",
+    "改了：`set` 不再有时间，只有名字 `key` 和内容 `value`：把名字的内容改成 `value`，记在当前版本里。",
+    "和原题一样：如果记事本里还没有这个名字……",
+    "和原题一样：……就先给它准备一排空格子。",
+    "新加的：如果这个名字已经有记录，而且最后一条记的就是当前版本（`[-1]` 是最后一条，`[0]` 是它的版本）……",
+    "新加的：……说明同一个版本里又改了一次，就把旧的那条拿掉（`pop` 是取走最后一个），只留最新的。",
+    "改了：把「(当前版本, 内容)」放到最后面。版本只会越来越大，所以一直按版本排好。例子里第一次 set 放进 (0, x)，第二次放进 (1, y)。",
+    "",
+    "新加的：`snap` 拍一张快照，什么都不用给，交出快照的编号（整数）。",
+    "新加的：版本加 1，以后再改的内容属于下一个版本（`+=` 是加上去）。例子里第一次拍完，`snap_id` 从 0 变成 1。",
+    "新加的：交出刚拍的这张快照的编号，也就是加 1 之前的数。第一张是 0，第二张是 1。",
+    "",
+    "改了：`get` 查名字 `key` 在第 `snap_id` 张快照里的内容。原来的 timestamp 换成了快照编号 `snap_id`。",
+    "和原题一样：如果记事本里根本没有这个名字……",
+    "和原题一样：……交出空字符串（一个字都没有），马上结束。",
+    "",
+    "和原题一样：把这个名字的那一排记录拿出来，叫 `arr`。例子里查 a 时是 [(0, x), (1, y)]。",
+    "",
+    "和原题一样：`left` 是左手指，指着第 0 格（最左边）。",
+    "和原题一样：`right` 是右手指，指着最后一格。`len` 数一数有几个，减 1 就是最后一格。例子里是 1。",
+    "",
+    "和原题一样：`res` 记「目前找到的备选内容」，先放空字符串，表示还没有。",
+    "",
+    "和原题一样：只要两根手指之间还有记录没查，就一直二分。",
+    "",
+    "和原题一样：找出正中间的位置 `mid`。`//` 是除完只要整数部分。例子查 get(a, 1)，第一次 mid 是 0。",
+    "",
+    "改了：取出中间那条记录的版本（第 0 项）。原来叫 mid_time，现在存的是版本，不是时间。例子里是 0。",
+    "和原题一样：再取出中间那条记录的内容（第 1 项）。例子里是 x。",
+    "",
+    "改了：如果中间这条的版本正好等于要查的快照编号……（同一个版本最多一条，因为 `set` 里把旧的拿掉了）",
+    "和原题一样：……就直接交出这条内容。例子 get(a, 1) 的第二次，mid 是 1，版本 1，交出 y。",
+    "",
+    "改了：否则如果中间这条的版本比要查的快照早，这条能用……",
+    "和原题一样：……先记进 `res` 当备选。例子里 get(a, 1) 第一次，版本 0 比 1 早，`res` 是 x。",
+    "和原题一样：再往右边找找有没有更接近的版本：左手指挪到 `mid + 1`。",
+    "",
+    "和原题一样：`else` 是「否则」：中间这条的版本比要查的还新，不能用。",
+    "和原题一样：往左边找：右手指挪到 `mid - 1`。",
+    "",
+    "和原题一样：交出最后记下的备选内容；这个名字在那张快照之前从没设过，就是空字符串。"
+   ],
+   "q": "如果不是按时间戳，而是有一个 snap 来拍快照，之后查某张快照里某个名字的值，而且不能每次都复制整个记事本，怎么办？",
+   "talk": "每拍一次快照就复制整本会很费空间。改成每个名字只记「改动发生在哪个版本、新值是什么」，拍快照只是版本加 1，O(1)。查询时在这个名字自己的记录里二分，找最后一个版本不大于快照编号的，O(log m)（m 是这个名字被改的次数）。总空间只和 set 的次数有关。",
+   "why": [
+    "按顺序做每一步：\n1. set(a, x)：当前版本是 0，a 记下 (0, x)。\n2. snap：交出 0，版本变成 1。\n3. set(a, y)：当前版本是 1，a 记下 (1, y)，现在 a 的记录是 [(0, x), (1, y)]。\n4. snap：交出 1，版本变成 2。\n5. get(a, 0)：二分第一次就看到版本 0 正好等于 0，交出 x。\n6. get(a, 1)：先看版本 0，比 1 早，备选是 x，往右；再看版本 1，正好等于 1，交出 y。\n所以答案是 [None, None, 0, None, 1, \"x\", \"y\"]",
+    "按顺序做每一步：\n1. set(a, x)：版本 0，a 记下 (0, x)。\n2. set(a, z)：版本还是 0，最后一条就是版本 0，把旧的 x 拿掉，a 的记录是 [(0, z)]。\n3. set(b, 1)：b 记下 (0, 1)。\n4. snap 交出 0，再 snap 交出 1，版本变成 2。\n5. set(a, q)：版本 2，a 的记录是 [(0, z), (2, q)]。\n6. get(a, 1)：版本 0 比 1 早，备选是 z；版本 2 比 1 晚，不能用。交出 z。\n7. get(b, 0)：b 只有 (0, 1)，版本正好是 0，交出 1。\n8. snap 交出 2，版本变成 3。get(a, 2)：版本 2 正好等于 2，交出 q。get(c, 0)：没有 c，交出空字符串。get(a, 0)：交出 z。\n所以答案是 [None, None, None, None, 0, 1, None, \"z\", \"1\", 2, \"q\", \"\", \"z\"]"
+   ],
+   "s2": "原题是按时间点记、查「到某个时间为止最新的一条」。现在换成快照：时间点换成快照编号（版本），`snap` 让版本加 1。每个名字仍然只存一排「(版本, 内容)」，没改的版本不存，同一个版本里改两次就换掉最后一条。`get` 的二分一点没变，找最后一个版本不大于快照编号的记录。",
+   "en": {
+    "title": "Snapshot Notebook",
+    "ask": "Design a versioned store `SnapshotMap`. `set` changes the content of a name `key` to `value`; `snap` takes a snapshot and returns its number (the first is 0, then 1, 2, ...); `get` returns the content of `key` at the moment snapshot `snap_id` was taken, or an empty string if it had not been set by then. Taking a snapshot must not copy every name.",
+    "hint": "Store for each name only (the version where it changed, content); `get` is still the original binary search with `timestamp` replaced by the snapshot number `snap_id`.",
+    "was": "Records are kept by time point, and `get` finds the newest one up to a `timestamp`",
+    "now": "No time points: every snapshot adds 1 to the snapshot number, and a query asks for a name's content in one snapshot",
+    "q": "What if instead of timestamps there is a snap operation that takes snapshots, and later we read a name from a snapshot, without copying the whole notebook each time?",
+    "talk": "Copying everything for each snapshot wastes space. Instead each name stores only (the version of each change, the new value), and a snapshot just adds 1 to the version in O(1). A query binary searches that name's own records for the last version not above the snapshot number, O(log m) where m is the number of changes of that name. Total space depends only on the number of set calls."
+   },
+   "nick": {
+    "key": "名字",
+    "value": "内容",
+    "snap_id": "快照编号",
+    "arr": "这一排记录",
+    "left": "左手指",
+    "right": "右手指",
+    "res": "备选内容",
+    "mid": "正中间",
+    "mid_snap": "中间的版本",
+    "mid_value": "中间的内容"
+   }
+  },
+  {
+   "dir": 8,
+   "was": "记的是一个时间点，查的是这个点之前最新的一条",
+   "now": "记的不是一个时间点，而是一段「从 start 到 end」的时间，要预订不重叠的时间段",
+   "title": "不重叠的预订本",
+   "ask": "设计一个房间预订本 `RoomCalendar`。`book` 想预订房间 `key` 从 `start` 到 `end` 的一段时间（含 `start`，不含 `end`，保证 `start` 小于 `end`）。如果和这个房间已经订出去的时间有重叠，就订不成，交出 False，什么也不记；否则记下来，交出 True。不同房间互不影响。",
+   "fn": "RoomCalendar",
+   "tests": [
+    {
+     "ops": [
+      "RoomCalendar",
+      "book",
+      "book",
+      "book"
+     ],
+     "args": [
+      [],
+      [
+       "a",
+       10,
+       20
+      ],
+      [
+       "a",
+       15,
+       25
+      ],
+      [
+       "a",
+       20,
+       30
+      ]
+     ],
+     "out": [
+      null,
+      true,
+      false,
+      true
+     ]
+    },
+    {
+     "ops": [
+      "RoomCalendar",
+      "book",
+      "book",
+      "book",
+      "book",
+      "book",
+      "book"
+     ],
+     "args": [
+      [],
+      [
+       "a",
+       10,
+       20
+      ],
+      [
+       "b",
+       15,
+       25
+      ],
+      [
+       "a",
+       5,
+       10
+      ],
+      [
+       "a",
+       0,
+       6
+      ],
+      [
+       "a",
+       20,
+       21
+      ],
+      [
+       "a",
+       12,
+       13
+      ]
+     ],
+     "out": [
+      null,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false
+     ]
+    },
+    {
+     "ops": [
+      "RoomCalendar",
+      "book",
+      "book",
+      "book",
+      "book",
+      "book",
+      "book"
+     ],
+     "args": [
+      [],
+      [
+       "a",
+       3,
+       4
+      ],
+      [
+       "a",
+       3,
+       9
+      ],
+      [
+       "a",
+       1,
+       3
+      ],
+      [
+       "a",
+       4,
+       6
+      ],
+      [
+       "a",
+       8,
+       12
+      ],
+      [
+       "a",
+       6,
+       8
+      ]
+     ],
+     "out": [
+      null,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true
+     ]
+    }
+   ],
+   "hint": "每个房间的预订按开始时间排好；用原题的二分找到「开始得比新的早的最后一条」，只要看它和后面一条会不会挤到新的。",
+   "code": "class RoomCalendar:\n\n    def __init__(self):\n        self.map = {}\n\n    def book(self, key: str, start: int, end: int) -> bool:\n        if key not in self.map:\n            self.map[key] = []\n\n        arr = self.map[key]\n\n        left = 0\n        right = len(arr) - 1\n\n        res = -1\n\n        while left <= right:\n\n            mid = left + (right - left) // 2\n\n            mid_start = arr[mid][0]\n\n            if mid_start == start:\n                return False\n\n            elif mid_start < start:\n                res = mid\n                left = mid + 1\n\n            else:\n                right = mid - 1\n\n        if res >= 0 and arr[res][1] > start:\n            return False\n        if res + 1 < len(arr) and arr[res + 1][0] < end:\n            return False\n\n        arr.insert(res + 1, (start, end))\n        return True",
+   "bridge": "原题的二分框架（`left`、`right`、`mid`、`res`、`while left <= right`）还在，用来找「开始得比新预订早的最后一条」`res`。变的是：不再取内容，只取开始时间 `mid_start`；二分之后新加两次检查，看 `arr[res]` 和后面一条会不会挤到新预订，不挤就 `insert`。",
+   "idea": "记录是一段时间，要保证不重叠。预订按开始时间排好，用原题的二分找到开始得比新预订早的最后一条；只要这一条不盖住新预订的开始、紧跟着的下一条也不在新预订结束前开始，就不重叠，插进去。例子里 (10, 20) 已订，book(a, 15, 25) 被 (10, 20) 挤到，交出 False，所以交出 [None, True, False, True]。",
+   "ex": [
+    "改了：设计图改名叫 `RoomCalendar`（房间预订本）：`book` 想订一段时间，订得成交出 True，订不成交出 False。",
+    "",
+    "和原题一样：造出这个东西时自动做的准备工作。`self` 就是这个盒子自己。",
+    "和原题一样：给自己准备一本空记事本（字典）：房间名 → 一排「(开始, 结束)」预订，按开始时间排好。",
+    "",
+    "改了：`book` 想订房间 `key` 从 `start` 到 `end` 的一段时间（含 `start`、不含 `end`），交出 True 或 False。",
+    "和原题一样：如果记事本里还没有这个房间……",
+    "和原题一样：……就先给它准备一排空格子。",
+    "",
+    "和原题一样：把这个房间已经订出去的一排预订拿出来，叫 `arr`。例子 book(a, 15, 25) 时是 [(10, 20)]。",
+    "",
+    "和原题一样：`left` 是左手指，指着第 0 格（最左边）。",
+    "和原题一样：`right` 是右手指，指着最后一格。`len` 数一数有几个，减 1 就是最后一格。例子里是 0。",
+    "",
+    "改了：`res` 记「开始得比新预订早的最后一条」的位置，先放 -1，表示还没有这样的一条（原来放的是空字符串）。",
+    "",
+    "和原题一样：只要两根手指之间还有预订没查，就一直二分。",
+    "",
+    "和原题一样：找出正中间的位置 `mid`。`//` 是除完只要整数部分。例子里 left=0、right=0，mid 是 0。",
+    "",
+    "改了：取出中间那条预订的开始时间（第 0 项）。这里用不着内容，所以原来取内容的那一行也删了。例子里是 10。",
+    "",
+    "改了：如果中间那条的开始时间正好和新预订的一样……",
+    "改了：……两个都从同一刻开始，一定重叠，订不成，交出 False。",
+    "",
+    "改了：否则如果中间那条开始得比新预订早……",
+    "改了：……先把它的位置记进 `res` 当备选。例子里 10 比 15 早，`res` 是 0。",
+    "和原题一样：再往右边找找有没有开始得更晚、更接近的：左手指挪到 `mid + 1`。",
+    "",
+    "和原题一样：`else` 是「否则」：中间那条开始得比新预订还晚。",
+    "和原题一样：往左边找：右手指挪到 `mid - 1`。",
+    "",
+    "新加的：二分结束后，`res` 是开始得比新预订早的最后一条。如果有这一条，而且它的结束时间 `arr[res][1]` 比新预订的开始还晚，它就占着新预订开始的那一刻……",
+    "新加的：……订不成，交出 False。例子 book(a, 15, 25)：前面的 (10, 20) 到 20 才结束，20 比 15 晚，所以交出 False。",
+    "新加的：再看开始得比新预订晚的第一条（位置 `res + 1`，要先确认有这一条）。如果它在新预订结束以前就开始了……",
+    "新加的：……也会挤到，订不成，交出 False。",
+    "",
+    "新加的：两边都不挤，就把新预订插到 `res + 1` 的位置（`insert` 是插到指定位置），保持按开始时间排好。例子 book(a, 20, 30) 插到 (10, 20) 后面。",
+    "新加的：订成了，交出 True。"
+   ],
+   "q": "如果记下的不是一个时间点，而是一段从 start 到 end 的时间，要保证订的时间段互相不重叠，查重要怎么做才快？",
+   "talk": "按开始时间排好，新预订只可能和它前一条、后一条重叠，所以不用全部查一遍：二分找到开始得比它早的最后一条，只比较这一条和后面紧跟的一条，O(log n)。但是用普通列表 insert 要搬动后面的元素，最坏 O(n)；想让插入也快，要换成有序容器或平衡树。空间 O(n)。",
+   "why": [
+    "按顺序订：\n1. book(a, 10, 20)：a 还没有预订，没有谁会挤到，订成，记下 (10, 20)。\n2. book(a, 15, 25)：二分找开始得比 15 早的最后一条，是 (10, 20)；它 20 才结束，比 15 晚，已经占着 15 这一刻，订不成。\n3. book(a, 20, 30)：开始得比 20 早的最后一条还是 (10, 20)，它 20 结束，不比 20 晚，不挤；后面没有预订了，订成，记下 (20, 30)。\n所以答案是 [None, True, False, True]",
+    "按顺序订：\n1. book(a, 10, 20)：订成。\n2. book(b, 15, 25)：b 是另一个房间，还没有预订，订成。\n3. book(a, 5, 10)：开始得比 5 早的没有，后面一条是 (10, 20)，它从 10 开始，不早于新预订的结束 10，不挤，订成，a 现在是 [(5, 10), (10, 20)]。\n4. book(a, 0, 6)：后面一条是 (5, 10)，它 5 就开始了，早于新预订的结束 6，挤到了，订不成。\n5. book(a, 20, 21)：开始得比 20 早的最后一条是 (10, 20)，20 结束，不挤，订成。\n6. book(a, 12, 13)：开始得比 12 早的最后一条是 (10, 20)，20 才结束，比 12 晚，订不成。\n所以答案是 [None, True, True, True, False, True, False]"
+   ],
+   "s2": "原题记的是一个时间点，查「到某个时间为止最新的一条」。现在记的是一段「从 start 到 end」的时间，要保证互相不重叠。预订仍按开始时间排好，原题的二分用来找「开始得比新预订早的最后一条」`res`；新预订只可能和 `res` 和它后面一条重叠，检查这两条，都不挤就插进去。",
+   "en": {
+    "title": "Non-Overlapping Booking Book",
+    "ask": "Design a room booking book `RoomCalendar`. `book` tries to reserve room `key` from `start` to `end` (`start` included, `end` excluded, `start` is smaller than `end`). If it overlaps a time already booked in that room, it fails: return False and record nothing; otherwise record it and return True. Different rooms do not affect each other.",
+    "hint": "Keep each room's bookings sorted by start time; use the original binary search to find the last booking that starts earlier, then check only it and the one after it.",
+    "was": "A record is a single time point, and a query looks at the newest one before it",
+    "now": "A record is a range from start to end, and we must book ranges that never overlap",
+    "q": "What if a record is not a time point but a range from start to end, and booked ranges must never overlap: how do we check for overlap quickly?",
+    "talk": "Keep bookings sorted by start. A new booking can only overlap the one just before it or the one just after it, so we do not scan everything: binary search the last booking starting earlier and compare only it and its next neighbour, O(log n). A plain list insert shifts elements and costs O(n) in the worst case; use a sorted container or a balanced tree to make inserts fast too. Space is O(n)."
+   },
+   "nick": {
+    "key": "房间名",
+    "start": "开始时间",
+    "end": "结束时间",
+    "arr": "已订的预订",
+    "left": "左手指",
+    "right": "右手指",
+    "res": "较早最后一条",
+    "mid": "正中间",
+    "mid_start": "中间的开始"
+   }
+  }
+ ]
+}

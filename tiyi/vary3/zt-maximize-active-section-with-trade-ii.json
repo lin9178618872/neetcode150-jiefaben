@@ -1,0 +1,139 @@
+{
+ "id": "zt-maximize-active-section-with-trade-ii",
+ "var": {
+  "q": "如果中间要先关掉的那块 1 最长只能有 limit 个，答案怎么变？",
+  "was": "夹在两块 0 中间的那块 1，多长都可以先关掉",
+  "now": "先关掉的那块 1 最多只能有 `limit` 个，比它长的那块 1 不能关",
+  "title": "关掉的 1 有长度限制",
+  "ask": "`s` 是 0 和 1 组成的字符串，每个问题 [左, 右] 和原题一样：只在这一段里最多做一次「先把一块被 0 夹着的 1 全变成 0，再把一块被 1 夹着的 0 全变成 1」，问整串最多有几个 1。新的条件：先关掉的那块 1 最多只能有 `limit` 个（`limit` 至少是 1）。交出每个问题的答案。",
+  "fn": "maxActiveSectionsWithLimit",
+  "tests": [
+   {
+    "in": {
+     "s": "01001100",
+     "queries": [
+      [
+       0,
+       7
+      ]
+     ],
+     "limit": 1
+    },
+    "out": [
+     6
+    ]
+   },
+   {
+    "in": {
+     "s": "01001100",
+     "queries": [
+      [
+       0,
+       7
+      ],
+      [
+       2,
+       7
+      ],
+      [
+       0,
+       3
+      ]
+     ],
+     "limit": 2
+    },
+    "out": [
+     7,
+     7,
+     6
+    ]
+   },
+   {
+    "in": {
+     "s": "0110",
+     "queries": [
+      [
+       0,
+       3
+      ],
+      [
+       1,
+       2
+      ]
+     ],
+     "limit": 1
+    },
+    "out": [
+     2,
+     2
+    ]
+   },
+   {
+    "in": {
+     "s": "1010101",
+     "queries": [
+      [
+       0,
+       6
+      ],
+      [
+       1,
+       5
+      ]
+     ],
+     "limit": 3
+    },
+    "out": [
+     6,
+     6
+    ]
+   }
+  ],
+  "hint": "先给每两块相邻的 0 看一看中间那块 1 有多长，记在 `ok` 里；合不了的两块，在 `pair` 里和两头的算法里都当成多出 0 个。",
+  "code": "from bisect import bisect_left, bisect_right\nclass Solution:\n    def maxActiveSectionsWithLimit(self, s: str, queries: List[List[int]], limit: int) -> List[int]:\n        ones = s.count('1')\n        starts = []\n        sizes = []\n        for i, ch in enumerate(s):\n            if ch == '0':\n                if i > 0 and s[i - 1] == '0':\n                    sizes[-1] += 1\n                else:\n                    starts.append(i)\n                    sizes.append(1)\n        ends = [starts[k] + sizes[k] - 1 for k in range(len(starts))]\n        ok = [starts[k + 1] - ends[k] - 1 <= limit for k in range(len(sizes) - 1)]\n        pair = [sizes[k] + sizes[k + 1] if ok[k] else 0 for k in range(len(sizes) - 1)]\n        table = [pair]\n        step = 1\n        while step * 2 <= len(pair):\n            prev = table[-1]\n            table.append([max(prev[k], prev[k + step]) for k in range(len(prev) - step)])\n            step *= 2\n        answer = []\n        for left, right in queries:\n            first = bisect_left(ends, left)\n            last = bisect_right(starts, right) - 1\n            best = 0\n            if last > first:\n                head = ends[first] - max(starts[first], left) + 1\n                tail = min(ends[last], right) - starts[last] + 1\n                if last == first + 1:\n                    best = head + tail if ok[first] else 0\n                else:\n                    best = max(head + sizes[first + 1] if ok[first] else 0, sizes[last - 1] + tail if ok[last - 1] else 0)\n                if last - first >= 3:\n                    level = (last - first - 2).bit_length() - 1\n                    best = max(best, table[level][first + 1], table[level][last - 1 - (1 << level)])\n            answer.append(ones + best)\n        return answer",
+  "bridge": "找 0 块、倍增表、二分找 `first` 和 `last` 都没改。新加 `ok` 记每两块相邻的 0 能不能合：中间 1 的个数 `starts[k + 1] - ends[k] - 1` 不超过 `limit` 才行。`pair` 里合不了的记 0；原来一行算两头的 `best`，拆成两种情况，每种都先看 `ok`。",
+  "idea": "还是原题的转换：做一次操作多出来的 1，就是相邻两块 0 的长度加起来，前提是中间那块 1 能关掉。现在那块 1 不能超过 `limit` 个，所以先用 `ok` 标出哪两块能合，合不了的当作多出 0 个，其他照原题查最大。例子里三块 0 长 1、2、2，中间的 1 分别有 1 个和 2 个，只有前两块能合，多出 3 个，所以交出 [6]。",
+  "talk": "可以这样说：还是「多出的 1 等于相邻两块 0 的长度之和」，只是把中间那块 1 太长的相邻对的值设成 0，再建稀疏表（倍增表）。预处理 O(n log n)，每个询问 O(log n)，空间 O(n log n)。如果再追问最多做两次操作，就要换更复杂的做法了。",
+  "ex": [
+   "和原题一样：从 `bisect` 工具箱拿两个二分查找的小工具。",
+   "和原题一样：`Solution` 是装解法的盒子，照着写就行。",
+   "改了：方法改名叫 `maxActiveSectionsWithLimit`，多了一个参数 `limit`：先关掉的那块 1 最多有几个。",
+   "和原题一样：数一数整串原来有几个 1。例子 \"01001100\" 有 3 个。",
+   "和原题一样：`starts` 记每块 0 从哪开始。",
+   "和原题一样：`sizes` 记每块 0 有多长。",
+   "和原题一样：一边数位置 `i` 一边拿字符 `ch`。",
+   "和原题一样：只关心 0。",
+   "和原题一样：前一个也是 0，还在同一块里……",
+   "和原题一样：……这块 0 长 1。",
+   "和原题一样：否则是新的一块 0……",
+   "和原题一样：……记下起点。",
+   "和原题一样：……它现在长 1。例子里三块 0 起点是 0、2、6，长 1、2、2。",
+   "和原题一样：算每块 0 的最后一个位置。例子里是 0、3、7。",
+   "新加的：相邻两块 0 中间那块 1 有「后一块的起点 - 前一块的结尾 - 1」个，不超过 `limit` 才能关掉，记成真或假。例子里分别是 1 个和 2 个，`limit` 是 1，所以是 [True, False]。",
+   "改了：相邻两块 0 加起来多长；中间那块 1 关不掉（`ok[k]` 是假）就记 0，表示这样合不出来。例子里是 [3, 0]。",
+   "和原题一样：倍增表第 0 层就是 `pair`。",
+   "和原题一样：`step` 先是 1。",
+   "和原题一样：还能翻一倍就再做一层。",
+   "和原题一样：`prev` 是最上面那一层。",
+   "和原题一样：新一层每格取两格里大的那个。",
+   "和原题一样：一格管的个数翻倍。",
+   "和原题一样：`answer` 收集每个问题的答案。",
+   "和原题一样：一个一个问题来。例子里只问 [0, 7]。",
+   "和原题一样：找这段里的第一块 0，编号 `first`。例子里是 0。",
+   "和原题一样：找这段里的最后一块 0，编号 `last`。例子里是 2。",
+   "和原题一样：`best` 先当 0（不操作）。",
+   "和原题一样：至少两块 0 才能操作。",
+   "和原题一样：第一块 0 露在这段里的长度。例子里是 1。",
+   "和原题一样：最后一块 0 露在这段里的长度。例子里是 2。",
+   "新加的：原来一行写完的两头算法拆开写：如果这段里正好两块 0……",
+   "新加的：……中间那块 1 能关（`ok[first]` 是真）就多出 `head + tail` 个，否则多出 0 个。",
+   "新加的：否则至少有三块 0……",
+   "改了：还是看两头：第一块配第二块、倒数第二块配最后一块，但每一对都先看能不能合，合不了算 0。例子里前一对多出 1 + 2 = 3；后一对中间有 2 个 1，算 0，所以是 3。",
+   "和原题一样：中间还有完整的相邻两块……",
+   "和原题一样：……算出该用倍增表的哪一层。",
+   "和原题一样：……两格盖住整段取最大。合不了的对在表里是 0，不会被挑上。",
+   "和原题一样：原来的 1 加上多出的。例子里 3 + 3 = 6。",
+   "和原题一样：交出所有答案。例子里交出 [6]。"
+  ]
+ }
+}

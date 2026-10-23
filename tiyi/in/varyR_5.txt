@@ -1,0 +1,503 @@
+=== ID: ext-number-of-ways-to-separate-numbers
+原题：接着刷 · Number of Ways to Separate Numbers（划分数字的方案数）
+原题题意：一串数字是几个正整数连着写成的，逗号忘加了。这些数后一个不比前一个小、都不以 0 开头，有几种分法？
+原题例子：numberOfCombinations(num="327") → 2 
+解题总结：从后往前填表：`at_least[i][length]` 是从第 i 位切、第一个数至少 length 位的切法；下一个数更长就直接查表，一样长就用 `same` 比大小，以 0 开头的不要。
+技巧：动态规划（把小问题的答案记在表格里）：从后往前填，用到的后面格子都算好了 / 「至少」表：至少 length 位 = 正好 length 位 + 至少多一位，一减就得正好 / 开头相同几位 `same`：比两个一样长的数，跳过相同的开头，只比第一个不同的
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「开头几位一样」；🧩 热身小题「不用 int 比大小」
+原题的解法（变式的 code 就在它上面改；33 行，其中 33 行不是空行）：
+  1 | class Solution:
+  2 |     def numberOfCombinations(self, num: str) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         n = len(num)
+  5 |         # at_least[i][length]: ways to cut num[i:] if its first number has >= length digits
+  6 |         at_least = [None] * n
+  7 |         # same[b]: how many digits in a row match, reading from i and from b
+  8 |         same = [0] * (n + 1)
+  9 |         for i in range(n - 1, -1, -1):
+ 10 |             new_same = [0] * (n + 1)
+ 11 |             for b in range(i + 1, n):
+ 12 |                 if num[i] == num[b]:
+ 13 |                     new_same[b] = same[b + 1] + 1
+ 14 |             same = new_same
+ 15 |             size = n - i
+ 16 |             row = [0] * (size + 2)
+ 17 |             if num[i] != "0":
+ 18 |                 half = size // 2
+ 19 |                 # first number longer than half: the only way is to take everything
+ 20 |                 for length in range(half + 1, size + 1):
+ 21 |                     row[length] = 1
+ 22 |                 for length in range(half, 0, -1):
+ 23 |                     next_start = i + length
+ 24 |                     # a longer next number is always bigger
+ 25 |                     ways = at_least[next_start][length + 1]
+ 26 |                     common = same[next_start]
+ 27 |                     if common >= length or num[i + common] < num[next_start + common]:
+ 28 |                         # a next number with exactly `length` digits is not smaller either
+ 29 |                         exact = at_least[next_start][length] - at_least[next_start][length + 1]
+ 30 |                         ways = ways + exact
+ 31 |                     row[length] = (row[length + 1] + ways) % MOD
+ 32 |             at_least[i] = row
+ 33 |         return at_least[0][1]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | Solution 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法，收到一串数字 `num`（它是文字）。`str`、`-> int` 只是说明书，不影响运行。
+  3 | 答案可能特别大，题目要交出除以 `MOD` 的余数。`10**9` 是 10 的 9 次方，所以 MOD 是 1000000007。
+  4 | `len()` 是数一数有几个：`n` 是一共有几位数字。
+  5 | 这是写给人看的说明：`at_least[i][length]` 是从第 i 位切到最后、第一个数至少有 length 位的切法数。
+  6 | `at_least` 是一排格子，每个位置一格，以后每格放一整排数（表格的一行）。`None` 表示「还没放东西」。
+  7 | 这是写给人看的说明：`same[b]` 是从第 i 位和从第 b 位往后读，开头连着几位一样。
+  8 | `same` 先放 n+1 个 0。比如 num=「1212」，从第 0 位读「1212」、从第 2 位读「12」，开头 2 位一样。
+  9 | `for … in` 是一个一个拿出来；`range(n - 1, -1, -1)` 是 n-1, n-2 … 0。所以是从最后一位往前，一个位置一个位置地填表。
+ 10 | 准备新的一排 `new_same`，算「从第 i 位读」和「从后面各个位置读」开头一样几位。
+ 11 | `b` 走过 i 后面的每个位置。
+ 12 | `if` 是「如果……就……」：如果第 i 位和第 b 位的数字一样……
+ 13 | ……一样的长度 = 往后挪一位（从 i+1 和 b+1 读）时一样的长度再加 1。那个数上一轮刚算好，就在 `same` 里。
+ 14 | 把 `same` 换成新算好的这一排，下面就用它。
+ 15 | `size` 是从第 i 位到最后还剩几位数字。
+ 16 | `row` 就是 `at_least[i]` 这一行，先都放 0。多留两格，查「更长」的时候不会找不到格子。
+ 17 | `!=` 是「不等于」。数不能以 0 开头，所以第 i 位不是 0 才有切法；是 0 的话，这一行全是 0。
+ 18 | `half` 是剩下位数的一半，`//` 是除完只要整数部分。比如剩 3 位，half=1。
+ 19 | 这是写给人看的说明：第一个数比一半还长时，只剩「全部拿走当一个数」这 1 种切法。
+ 20 | `length` 从 half+1 数到 size。第一个数这么长时，后面剩的位数比它少，下一个数只会更小，接不上。
+ 21 | 所以只能把剩下的全部当成这一个数：「至少这么长」的切法都只有 1 种。
+ 22 | 再让 `length` 从 half 往下数到 1。从长往短算，是因为「至少 length 位」要用到刚算好的「至少 length+1 位」。
+ 23 | 下一个数从 `next_start` 开始。例子 1「327」：i=0、length=1 时，第一个数是 3，下一个数从第 1 位开始。
+ 24 | 这是写给人看的说明：下一个数比第一个数长，就一定更大。
+ 25 | `ways` 先记：下一个数至少有 length+1 位的切法，全都可以，直接查表拿来。例子 1：3 后面接 27，有 1 种。
+ 26 | `common` 是第一个数和下一个数，开头连着几位一样。
+ 27 | `or` 是「或者」：两个数整整 length 位全一样（相等），或者第一个不同的数字是前面的小，那就不比后面的大。例子 1：3 比 2 大，不行。
+ 28 | 这是写给人看的说明：这时下一个数正好也是 length 位，也可以。
+ 29 | 下一个数「正好 length 位」的切法 = 它至少 length 位的 − 它至少 length+1 位的。
+ 30 | 把这些切法也加进 `ways`。比如 i=1、length=1 时，2 后面接 7 可以，加 1 种。
+ 31 | 现在 `ways` 是第一个数正好 length 位的切法数。「至少 length 位」=「至少 length+1 位」+ `ways`。`%` 取余数，相减出现的负数也会被拉回 0 到 MOD-1。
+ 32 | 这一行填好了，放进 `at_least` 的第 i 格。
+ 33 | `return` 交出答案，函数马上结束：从第 0 位切到最后、第一个数至少 1 位，就是全部切法。例子 1 是 2。
+
+=== ID: ext-minimum-cost-for-tickets
+原题：接着刷 · Minimum Cost For Tickets（最低票价）
+原题题意：一年里有些日子要坐火车，票有 1 天、7 天、30 天三种。怎么买才能让每个出行日都有票，又花钱最少？
+原题例子：mincostTickets(days=[1, 4, 6, 7, 8, 20], costs=[2, 7, 15]) → 11 
+解题总结：表格 `cost[d]` 记到第 d 天为止最少花多少钱：不出门就和前一天一样；出门就试 1 天、7 天、30 天三种票，挑最便宜的，最后一天那格就是答案。
+技巧：动态规划（把小问题的答案记在表格里）：每天的最少花费靠前面的天算出来 / 倒着想票：今天到期的票管住最后几天，前面的花费查表就行
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「电梯往下三层」；🧩 热身小题「买 1 天票还是 3 天票」
+原题的解法（变式的 code 就在它上面改；15 行，其中 15 行不是空行）：
+  1 | class Solution:
+  2 |     def mincostTickets(self, days: List[int], costs: List[int]) -> int:
+  3 |         last_day = days[-1]
+  4 |         travel_days = set(days)
+  5 |         # cost[d] = the least money to cover every trip from day 1 to day d
+  6 |         cost = [0] * (last_day + 1)
+  7 |         for d in range(1, last_day + 1):
+  8 |             if d not in travel_days:
+  9 |                 cost[d] = cost[d - 1]
+ 10 |             else:
+ 11 |                 one_day = cost[d - 1] + costs[0]
+ 12 |                 seven_days = cost[max(0, d - 7)] + costs[1]
+ 13 |                 thirty_days = cost[max(0, d - 30)] + costs[2]
+ 14 |                 cost[d] = min(one_day, seven_days, thirty_days)
+ 15 |         return cost[last_day]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `mincostTickets`：`days` 是要坐火车的日子，`costs` 是 1 天、7 天、30 天票的价钱。`self` 是这个盒子自己；类型说明不影响运行。
+  3 | `[-1]` 是最后一个：最后一个出行日。示例 1 是第 20 天。
+  4 | 把出行日装进集合（不装重复东西的袋子），查某一天要不要出门特别快。
+  5 | 这是写给人看的说明：`cost[d]` 记下「第 1 天到第 d 天的出行都有票」最少要花多少钱。
+  6 | 做一排格子，第 0 格到第 `last_day` 格，每格先写 0。第 0 天什么都不用买，就是 0。
+  7 | `for … in range(…)` 一个一个拿出来：`d` 从第 1 天一天一天算到最后一天。
+  8 | `if` 是如果：如果第 d 天不用出门（`not in` 是「不在里面」）……
+  9 | ……今天不用买票，花的钱和昨天一样。
+ 10 | `else` 是否则：今天要出门，三种票都试一试。
+ 11 | 今天买一张 1 天票：昨天为止最少的花费，再加 `costs[0]`。
+ 12 | 买一张正好今天到期的 7 天票：它管第 d-6 到第 d 天，前面只要算到第 d-7 天。`max(0, …)` 取大的，防止算到第 0 天之前。
+ 13 | 30 天票也一样：加上第 d-30 天为止的花费（最早就从第 0 天算）。
+ 14 | `min` 是取最小的：三种办法里最省钱的，就是今天这格的答案。
+ 15 | `return` 交出最后一天那格：所有出行都有票的最少花费。示例 1 是 11。
+
+=== ID: ext-maximum-value-of-k-coins-from-piles
+原题：接着刷 · Maximum Value of K Coins From Piles（从栈中取出 K 个硬币的最大面值和）
+原题题意：桌上有好几摞硬币，每次只能从某一摞的最上面拿 1 枚。正好拿 k 次，拿到的面值加起来最多是多少？
+原题例子：maxValueOfCoins(piles=[[1, 100, 3], [7, 8, 9]], k=2) → 101 
+解题总结：表格 `best[j]` 记从看过的几摞里拿 j 个最多多少钱；每来一摞，试着从顶上拿 t 个，剩下 j-t 个交给旧表，钱更多就记进 `new_best`。
+技巧：分组背包（每组只能挑一种拿法）：每一摞是一组，拿 0 个、1 个……挑一种 / 边拿边加：从顶上往下拿，`total` 就是拿 t 个的钱 / 新旧两张表：用旧表算、写进新表，同一摞不会被拿两次
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「从顶上拿硬币」；🧩 热身小题「两摞硬币拿 k 枚」
+原题的解法（变式的 code 就在它上面改；15 行，其中 15 行不是空行）：
+  1 | class Solution:
+  2 |     def maxValueOfCoins(self, piles: list[list[int]], k: int) -> int:
+  3 |         # best[j] = most money from j coins, using the piles seen so far
+  4 |         best = [0] * (k + 1)
+  5 |         for pile in piles:
+  6 |             new_best = best[:]
+  7 |             for j in range(1, k + 1):
+  8 |                 total = 0
+  9 |                 # take t coins from the top of this pile
+ 10 |                 for t in range(1, min(len(pile), j) + 1):
+ 11 |                     total += pile[t - 1]
+ 12 |                     if best[j - t] + total > new_best[j]:
+ 13 |                         new_best[j] = best[j - t] + total
+ 14 |             best = new_best
+ 15 |         return best[k]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`piles` 是好几摞硬币，每摞从上到下写着面值；`k` 是一共要拿几个。`self` 是这个盒子自己；`list[list[int]]` 只是说明书。
+  3 | 这是写给人看的说明：`best[j]` 表示用看过的几摞拿 j 个硬币，最多能拿多少钱。
+  4 | 准备一排 k+1 个格子（第 0 格到第 k 格），先都写 0。`[0] * (k + 1)` 就是把 0 复制 k+1 份。
+  5 | `for … in` 是一个一个拿出来：把每一摞硬币轮流拿来看。例子 1 里先看 [1,100,3]。
+  6 | `best[:]` 是把整排格子抄一份，叫 `new_best`，用来写「加上这一摞以后」的新答案。
+  7 | `range(1, k + 1)` 是 1, 2, …, k：对每个「一共拿 j 个」都算一遍。
+  8 | `total` 记从这一摞顶上拿走的钱，一开始还没拿，是 0。
+  9 | 这是写给人看的说明：试试从这一摞顶上拿 t 个。
+ 10 | `t` 从 1 开始试。`min` 挑小的：最多试到这一摞的个数和 `j` 里小的那个，不能拿得比这摞有的还多，也不能超过 j。
+ 11 | 把第 t 个硬币的钱加进 `total`。第 t 个在位置 t-1（位置从 0 开始数）。例子里拿 2 个：1 + 100 = 101。
+ 12 | `if` 是「如果」：剩下 j-t 个从以前的几摞拿，最多是 `best[j - t]` 钱；再加上 `total`，如果比现在记的还多……
+ 13 | ……就把更多的钱写进 `new_best[j]`。
+ 14 | 这一摞看完了，新表格变成正式的表格，接着看下一摞。
+ 15 | `return` 是交出答案，函数马上结束：一共拿 k 个时最多的钱。例子 1 交出 101。
+
+=== ID: ext-minimum-number-of-operations-to-convert-time
+原题：接着刷 · Minimum Number of Operations to Convert Time（转化时间需要的最少操作数）
+原题题意：每次可以把时间 current 往后调 1、5、15 或 60 分钟，最少调几次能变成 correct？
+原题例子：convertTime(current="02:30", correct="04:35") → 3 
+解题总结：先把两个时间都换成从 0 点起的分钟，相减得到 `gap`；再像付钱先用大面额，60、15、5、1 分钟依次能用几次就用几次，加起来就是 `steps`。
+技巧：贪心（先挑最大的）：像付钱先用大面额，次数最少 / 整除和余数：`//` 算能用几次，`%` 算还剩几分钟
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「一种硬币用几枚」；🧩 热身小题「先用大硬币」
+原题的解法（变式的 code 就在它上面改；12 行，其中 12 行不是空行）：
+  1 | class Solution:
+  2 |     def convertTime(self, current: str, correct: str) -> int:
+  3 |         # turn "HH:MM" into minutes after midnight
+  4 |         start = int(current[:2]) * 60 + int(current[3:])
+  5 |         end = int(correct[:2]) * 60 + int(correct[3:])
+  6 |         gap = end - start
+  7 |         steps = 0
+  8 |         # use the biggest step first, like paying with the biggest coins first
+  9 |         for size in [60, 15, 5, 1]:
+ 10 |             steps += gap // size
+ 11 |             gap = gap % size
+ 12 |         return steps
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | Solution 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：收到现在的时间 `current` 和正确的时间 `correct`（都是「时:分」的文字）。`str`、`-> int` 只是说明书。
+  3 | 这是写给人看的说明：把「时:分」换成从 0 点开始过了几分钟。
+  4 | `current[:2]` 是前两个字符（小时），`current[3:]` 是冒号后面的（分钟），`int()` 把文字变成数字。例子 1：2×60+30=150。
+  5 | 正确的时间也这样换算。例子 1：「04:35」是 4×60+35=275 分钟。
+  6 | `gap` 是还差几分钟。例子 1：275-150=125。
+  7 | `steps` 数一共调了几次，先设好为 0。
+  8 | 这是写给人看的说明：先用最大的一步，就像付钱时先用大面额。
+  9 | `for … in` 是一个一个拿出来：依次试 60、15、5、1 分钟这几种步子 `size`。
+ 10 | `//` 是除完只要整数部分：这种步子最多能用几次，全用上。例子 1：125//60=2。
+ 11 | `%` 是余数：用完以后还剩几分钟，交给更小的步子。例子 1：125%60=5，后面正好用一次 5 分钟。
+ 12 | `return` 交出答案，函数马上结束。例子 1：2+0+1+0=3。
+
+=== ID: ext-minimum-cost-to-split-an-array
+原题：接着刷 · Minimum Cost to Split an Array（拆分数组的最小代价）
+原题题意：把 nums 切成几段连着的小段，每段花费是 k 加上「去掉只出现一次的数后还剩几个数」，总花费最少多少？
+原题例子：minCost(nums=[1, 2, 1, 2, 1, 3, 3], k=2) → 8 
+解题总结：表格 `best` 记前几个数切好的最少花费：最后一段从右往左一格格变长，边数重复的个数 `trimmed`，前面的花费加 `k` 加 `trimmed`，取最小。
+技巧：动态规划（把小问题的答案记在表格里）：想最后一段从哪开始，前面的直接查表 / 边扩边数：最后一段往左变长时，重复个数接着上次数，不用从头数
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「唱票数次数」；🧩 热身小题「边加边数重复的数」
+原题的解法（变式的 code 就在它上面改；20 行，其中 20 行不是空行）：
+  1 | class Solution:
+  2 |     def minCost(self, nums: List[int], k: int) -> int:
+  3 |         n = len(nums)
+  4 |         best = [float('inf')] * (n + 1)
+  5 |         best[0] = 0
+  6 |         for end in range(1, n + 1):
+  7 |             count = [0] * n
+  8 |             trimmed = 0
+  9 |             # the last piece is nums[start:end]; grow it to the left
+ 10 |             for start in range(end - 1, -1, -1):
+ 11 |                 x = nums[start]
+ 12 |                 count[x] += 1
+ 13 |                 if count[x] == 2:
+ 14 |                     trimmed += 2
+ 15 |                 elif count[x] > 2:
+ 16 |                     trimmed += 1
+ 17 |                 cost = best[start] + k + trimmed
+ 18 |                 if cost < best[end]:
+ 19 |                     best[end] = cost
+ 20 |         return best[n]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `minCost`：`nums` 是一排数字，`k` 是每一段都要付的固定花费。交出最少的总花费。
+  3 | `len()` 是数一数有几个：`n` 是一共几个数字。
+  4 | 做一排 n+1 个格子 `best`，`best[i]` 是前 i 个数切好的最少花费。`float('inf')` 是比任何数都大的数，表示「还没算」。
+  5 | 前 0 个数（什么都没有）不用切，花费是 0。
+  6 | `for … in` 是一个一个拿出来：依次算前 1 个、前 2 个……前 n 个数的答案，`end` 是这次看前几个数。
+  7 | `count` 是一排计数格子，`count[x]` 记数字 x 在最后一段里出现了几次。题目说数字都比 n 小，正好放得下。
+  8 | `trimmed` 记最后一段里「出现不止一次的数」一共几个，先是 0。
+  9 | 这是写给人看的说明：最后一段是 `nums[start:end]`，让它往左一格一格变长。
+ 10 | `range(end - 1, -1, -1)` 是倒着数：end-1, end-2, …, 0。`start` 是最后一段的开头位置。
+ 11 | 把新加入最后一段的数字拿出来，叫它 `x`。
+ 12 | `x` 的出现次数加 1。`+=` 就是在原来的基础上加上。
+ 13 | 如果 `x` 刚好出现第 2 次……
+ 14 | ……原来那个 x 和新来的 x 现在都算重复的，一下加 2。
+ 15 | `elif` 是「否则如果」：如果 `x` 已经出现 3 次或更多……
+ 16 | ……只有新来的这一个要算上，加 1。
+ 17 | 这样切的花费 = 前 start 个数的最少花费 + 最后一段的 k + trimmed。
+ 18 | 如果比目前记下的更便宜……
+ 19 | ……就更新 `best[end]`。
+ 20 | `return` 是交出答案：整排数字的最少花费。例子 1 是 8：[1,2] 花 2，[1,2,1,3,3] 花 2+4=6。
+
+=== ID: ext-count-of-sub-multisets-with-bounded-sum
+原题：接着刷 · Count of Sub-Multisets With Bounded Sum（和带限制的子多重集合的数目）
+原题题意：从 nums 里挑一些数（每种数最多挑它出现的次数），只看每种挑了几个。和在 l 到 r 之间的挑法有几种？
+原题例子：countSubMultisets(nums=[1, 2, 2, 3], l=6, r=6) → 1 
+解题总结：像用硬币凑钱：`ways[s]` 记凑出 s 有几种办法；一种数一种数加进来，借前一格的结果，补上新的一项、减掉超了的一项；0 最后单独乘上。
+技巧：多重背包（每种东西有好几个）：每种数能挑 0 到 times 个 / 滑动窗口（往前滑的框）：借前一格的和，补上新的一项、减掉最远的一项 / 0 单独算：0 不改变和，能挑 0 个到全部，共个数加 1 种，最后相乘
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「抄一份再改」；🧩 热身小题「加进一种有限的硬币」
+原题的解法（变式的 code 就在它上面改；25 行，其中 25 行不是空行）：
+  1 | class Solution:
+  2 |     def countSubMultisets(self, nums: List[int], l: int, r: int) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         count = Counter(nums)
+  5 |         ways = [0] * (r + 1)
+  6 |         ways[0] = 1
+  7 |         reach = 0
+  8 |         for value in sorted(count):
+  9 |             if value == 0:
+ 10 |                 continue
+ 11 |             times = count[value]
+ 12 |             reach = min(r, reach + value * times)
+ 13 |             new_ways = ways[:]
+ 14 |             for s in range(value, reach + 1):
+ 15 |                 new_ways[s] = new_ways[s - value] + ways[s]
+ 16 |                 too_far = s - (times + 1) * value
+ 17 |                 if too_far >= 0:
+ 18 |                     new_ways[s] -= ways[too_far]
+ 19 |                 new_ways[s] %= MOD
+ 20 |             ways = new_ways
+ 21 |         total = 0
+ 22 |         for s in range(l, r + 1):
+ 23 |             total += ways[s]
+ 24 |         total = total * (count[0] + 1)
+ 25 |         return total % MOD
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `countSubMultisets`：`nums` 是一串数，`l` 和 `r` 是和的最小值和最大值。`List[int]`、`-> int` 只是说明书。
+  3 | `MOD` 是 10 亿零 7（`**` 是乘方，10**9 就是 10 亿）。办法会多到数不过来，所以只留除以它的余数。
+  4 | `Counter` 是 Python 自带的数数工具，LeetCode 已经准备好了：数出每种数各有几个。例子 1 里 2 有 2 个，1 和 3 各 1 个。
+  5 | `ways` 是一排格子（列表），`ways[s]` 记「凑出和 s 有几种办法」。`[0] * (r + 1)` 就是 r+1 个 0，对应和 0 到 r。
+  6 | 什么都不挑，和就是 0，这算 1 种办法，所以 `ways[0]` 设成 1。
+  7 | `reach` 记目前最多能凑到多大的和，一开始是 0。比它大的格子一定是 0，不用算。
+  8 | 把每种数从小到大拿出来（`sorted` 是排好队），一种一种加进表格。
+  9 | `if` 是「如果」：如果这种数是 0……
+ 10 | ……先跳过（`continue` 是跳过这一轮，直接看下一个）。0 不改变和，最后再单独算。
+ 11 | `times` 是这种数有几个，也就是最多能挑几个。
+ 12 | 这种数全挑上，最多能凑到多大；超过 `r` 的和用不着，所以用 `min` 取两个里小的那个。
+ 13 | `ways[:]` 是从头到尾复印一份表格，叫 `new_ways`，用来写加进这种数以后的新答案。
+ 14 | 和从 `value` 开始往大算。比 `value` 小的和用不上这种数，照抄旧表就对了。
+ 15 | 先借前一格：凑出 s−value 的每种办法再添一个 `value` 就凑成了 s；再补上一个都不用的 `ways[s]`。
+ 16 | 可是借来的办法里，有的会用到 times+1 个 `value`，超了！`too_far` 算出这种超了的办法在旧表的哪一格。
+ 17 | 如果这一格存在（位置不小于 0）……
+ 18 | ……就把它减掉（`-=` 是减去）。前面补一项、后面去一项，就像一个往前滑的框。
+ 19 | 只留除以 `MOD` 的余数（`%` 是余数，`%=` 就是变成余数）。减完是负数也不怕，`%` 会变回正确的余数。
+ 20 | 这种数加完了，新表格换上来，成为下一轮的旧表格。
+ 21 | `total` 用来把符合要求的办法加起来，先设成 0。
+ 22 | 把和从 `l` 到 `r` 一个一个看：`range(l, r + 1)` 就是 l, l+1 … r。
+ 23 | 把凑出这个和的办法数加进 `total`（`+=` 是加上）。
+ 24 | 每个 0 都不改变和：有 z 个 0，就能挑 0 个、1 个……z 个，共 z+1 种，所以乘上 `count[0] + 1`。没有 0 时乘 1。
+ 25 | 交出除以 `MOD` 的余数（`return` 是交出答案）。例子 1 只有 {1,2,3} 的和是 6，交出 1。
+
+=== ID: ext-length-of-the-longest-subsequence-that-sums-to-target
+原题：接着刷 · Length of the Longest Subsequence That Sums to Target（和为目标值的最长子序列的长度）
+原题题意：从 nums 里挑出一些数（不改变先后顺序），让它们的和正好等于 target，最多能挑几个？挑不出就交 -1。
+原题例子：lengthOfLongestSubsequence(nums=[1, 2, 3, 4, 5], target=9) → 3 
+解题总结：背包问题（每个数要么放进去、要么不放）：`best[s]` 记凑出和 s 最多用几个数；每来一个 `num`，和从大往小看，能凑出 `s - num` 就放进它，个数加 1。
+技巧：0/1 背包（每个东西只能放一次）：每个数要么放进去，要么不放 / 倒着更新：和从大往小算，看到的 `best[s - num]` 还没用过这个数
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「用上新钞票」；🧩 热身小题「凑不凑得出」
+原题的解法（变式的 code 就在它上面改；12 行，其中 12 行不是空行）：
+  1 | class Solution:
+  2 |     def lengthOfLongestSubsequence(self, nums: List[int], target: int) -> int:
+  3 |         # best[s]：凑出和 s，最多能用几个数；-1 表示凑不出来
+  4 |         best = [-1] * (target + 1)
+  5 |         best[0] = 0
+  6 |         for num in nums:
+  7 |             # 从大往小算，保证每个数最多用一次
+  8 |             for s in range(target, num - 1, -1):
+  9 |                 if best[s - num] != -1:
+ 10 |                     if best[s - num] + 1 > best[s]:
+ 11 |                         best[s] = best[s - num] + 1
+ 12 |         return best[target]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `lengthOfLongestSubsequence`，`nums` 是一排数，`target` 是要凑的和。类型标注只是说明书。
+  3 | 这是写给人看的说明：`best[s]` 表示凑出和 s 最多能用几个数，-1 表示凑不出来。
+  4 | 准备 target+1 个格子（和 0 到 target），先都写 -1，表示还凑不出来。
+  5 | 和为 0 不用挑任何数就能凑出来，用 0 个数。
+  6 | `for … in` 是一个一个拿出来：每个数都来决定放不放进背包。
+  7 | 这是写给人看的说明：从大往小算，这样看到的 `best[s - num]` 还没用过这个数，每个数最多用一次。
+  8 | `range(target, num - 1, -1)` 是从 target 倒着数到 num。比 num 小的和装不下它，不用看。
+  9 | `if` 是「如果」，`!=` 是「不等于」：如果「和 s-num」凑得出来……
+ 10 | ……而且再放进 `num` 以后，个数比 `best[s]` 现在记的还多……
+ 11 | ……就更新：凑出 s 最多能用 `best[s - num] + 1` 个数。例子 1 里 1+3+5 用 3 个数凑出 9。
+ 12 | `return` 交出凑出 target 最多用几个数；凑不出来就还是 -1。例子 1 交出 3。
+
+=== ID: ext-minimum-number-of-coins-to-be-added
+原题：接着刷 · Minimum Number of Coins to be Added（需要添加的硬币的最小数量）
+原题题意：手里有一些硬币，要让 1 到 target 的每个金额都能挑几枚凑出来，最少还要补几枚硬币（面值随便选）？
+原题例子：minimumAddedCoins(coins=[1, 4, 10], target=19) → 2 
+解题总结：硬币从小到大排好，`reach` 表示 1 到 reach 都能凑出来：下一枚不超过 reach+1 就用上，接不上就补一枚 reach+1 的硬币，`added` 加 1。
+技巧：贪心（每次挑最划算的）：补就补能用上的最大一枚 reach+1 / 能凑范围：1 到 reach 都能凑，加一枚不超过 reach+1 的 x，就能凑到 reach+x
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「有没有缺口」；🧩 热身小题「能凑到多少钱」
+原题的解法（变式的 code 就在它上面改；14 行，其中 14 行不是空行）：
+  1 | class Solution:
+  2 |     def minimumAddedCoins(self, coins: List[int], target: int) -> int:
+  3 |         coins.sort()
+  4 |         reach = 0
+  5 |         added = 0
+  6 |         i = 0
+  7 |         while reach < target:
+  8 |             if i < len(coins) and coins[i] <= reach + 1:
+  9 |                 reach += coins[i]
+ 10 |                 i += 1
+ 11 |             else:
+ 12 |                 reach += reach + 1
+ 13 |                 added += 1
+ 14 |         return added
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `minimumAddedCoins`：`coins` 是手里的硬币面值，`target` 是要凑到的最大金额。`List[int]` 这些只是说明书。
+  3 | `sort` 是排队：把硬币从小到大排好，比如 [1,4,10]。
+  4 | `reach` 表示 1 到 `reach` 的金额都能凑出来。一枚都还没用，所以是 0。
+  5 | `added` 数一数补了几枚硬币，一开始是 0。
+  6 | `i` 像一根手指，指着下一枚还没用上的硬币。
+  7 | `while` 是「只要…就一直做」：只要还有金额凑不出来（`reach` 还没到 `target`），就继续。
+  8 | `if` 是「如果」：如果还有硬币（`len()` 是数一数有几个），而且它不超过 `reach` + 1（`<=` 是小于或等于）……
+  9 | ……就用上它（`+=` 就是加上）：原来能凑 0 到 `reach`，每个再加上这枚，就能凑到 `reach` + 这枚的面值。
+ 10 | 手指挪到下一枚硬币。
+ 11 | `else` 是「否则」：没硬币了，或者下一枚太大，`reach` + 1 这个金额凑不出来……
+ 12 | ……只好补一枚面值 `reach` + 1 的硬币，范围扩大到 2 × `reach` + 1。比如能凑到 1 时补 2，就能凑到 3。
+ 13 | 补的硬币数加 1。
+ 14 | `return` 就是交出答案，函数马上结束。比如例子 1 补了 2 和 8，交出 2。
+
+=== ID: ext-maximum-length-of-pair-chain
+原题：接着刷 · Maximum Length of Pair Chain（最长数对链）
+原题题意：一些数对 [左,右]，前一对的右数小于后一对的左数才能接上，最长能接成几对？
+原题例子：findLongestChain(pairs=[[1, 2], [2, 3], [3, 4]]) → 2 
+解题总结：像安排看电影：把数对存成 `(right, left)`，按结束早晚排好队，一对一对看，左边比链子末尾 `chain_end` 大就接上，`count` 加 1。
+技巧：贪心（每一步都挑眼前最好的）：每次挑能接上、结束最早的那对，给后面留的空间最多 / 调换顺序再排队：存成 `(right, left)`，`sort()` 就会先比右边的数
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「一共玩了几小时」；🧩 热身小题「最多参加几个活动」
+原题的解法（变式的 code 就在它上面改；14 行，其中 14 行不是空行）：
+  1 | class Solution:
+  2 |     def findLongestChain(self, pairs: list[list[int]]) -> int:
+  3 |         # line the pairs up by how early they end (the right number)
+  4 |         by_end = []
+  5 |         for left, right in pairs:
+  6 |             by_end.append((right, left))
+  7 |         by_end.sort()
+  8 |         count = 0
+  9 |         chain_end = float('-inf')
+ 10 |         for right, left in by_end:
+ 11 |             if left > chain_end:
+ 12 |                 count += 1
+ 13 |                 chain_end = right
+ 14 |         return count
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `findLongestChain`：`pairs` 里每一对是 [左, 右]，左比右小。`self` 是这个盒子自己；类型说明只是说明书。
+  3 | 这是写给人看的说明：按每一对「结束得早不早」（右边的数）排队。
+  4 | `by_end` 是一个空列表，用来装调换过顺序的数对。
+  5 | `for … in` 把每一对一个一个拿出来，拆成 `left` 和 `right`。
+  6 | 存成 `(right, left)`：右边的数放前面，这样排队时先比右边的数。
+  7 | `sort()` 从小到大排队，结束得早的在前面。例子 2 排好是 (2,1)、(5,4)、(8,7)。
+  8 | `count` 是链子有几节，先设成 0。
+  9 | `chain_end` 是链子最后一节的右边数。`float('-inf')` 是比任何数都小的数，表示链子还空着，谁都能接。
+ 10 | 按排好的顺序一对一对拿出来，拆成 `right` 和 `left`。
+ 11 | `if` 是「如果」：这一对的左边比链子末尾大，就能接在后面……
+ 12 | ……接上，链子多一节（`+= 1` 就是加 1）……
+ 13 | ……链子的末尾变成这一对的右边数。
+ 14 | `return` 交出答案，函数马上结束。例子 1 接成 [1,2] → [3,4]，答案是 2。
+
+=== ID: ext-minimum-ascii-delete-sum-for-two-strings
+原题：接着刷 · Minimum ASCII Delete Sum for Two Strings（两个字符串的最小ASCII删除和）
+原题题意：从两个字符串里删掉一些字母让它们变得一样，删掉的字母 ASCII 值加起来最少是多少？
+原题例子：minimumDeleteSum(s1="sea", s2="eat") → 231 
+解题总结：动态规划（把小问题的答案记在表格里）：`cost[i][j]` 记两串前几个字母变一样的最少花费，末尾一样就留着，不一样就删一个，挑便宜的。
+技巧：动态规划：每格只用上面、左边、左上角已经填好的格子 / ASCII 编号：`ord` 把字母变成编号，删一个字母就要付它的编号
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「做一张空座位表」；🧩 热身小题「最少删几个变一样」
+原题的解法（变式的 code 就在它上面改；19 行，其中 19 行不是空行）：
+  1 | class Solution:
+  2 |     def minimumDeleteSum(self, s1: str, s2: str) -> int:
+  3 |         n1 = len(s1)
+  4 |         n2 = len(s2)
+  5 |         # cost[i][j]: cheapest way to make s1[:i] and s2[:j] the same
+  6 |         cost = [[0] * (n2 + 1) for _ in range(n1 + 1)]
+  7 |         for i in range(1, n1 + 1):
+  8 |             cost[i][0] = cost[i - 1][0] + ord(s1[i - 1])
+  9 |         for j in range(1, n2 + 1):
+ 10 |             cost[0][j] = cost[0][j - 1] + ord(s2[j - 1])
+ 11 |         for i in range(1, n1 + 1):
+ 12 |             for j in range(1, n2 + 1):
+ 13 |                 if s1[i - 1] == s2[j - 1]:
+ 14 |                     cost[i][j] = cost[i - 1][j - 1]
+ 15 |                 else:
+ 16 |                     delete_from_s1 = cost[i - 1][j] + ord(s1[i - 1])
+ 17 |                     delete_from_s2 = cost[i][j - 1] + ord(s2[j - 1])
+ 18 |                     cost[i][j] = min(delete_from_s1, delete_from_s2)
+ 19 |         return cost[n1][n2]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `minimumDeleteSum`：`s1`、`s2` 是两个字符串。`str`、`int` 只是说明书，不影响运行。
+  3 | `n1` 是 s1 有几个字母。`len()` 是数一数有几个。
+  4 | `n2` 是 s2 有几个字母。
+  5 | 这是写给人看的说明：`cost[i][j]` 是让 s1 的前 i 个字母和 s2 的前 j 个字母变一样的最少花费。
+  6 | 做一张 n1+1 行、n2+1 列的表格，每格先填 0。`for _ in range(...)` 是照样做这么多行，`_` 表示不关心是第几行。
+  7 | 先填第 0 列：s2 一个字母都没有，那 s1 的前 i 个字母只能全删掉。
+  8 | `ord()` 是字母的 ASCII 编号，比如 `ord('s')` 是 115。全删前 i 个 = 全删前 i-1 个，再加上第 i 个的编号。
+  9 | 再填第 0 行：s1 是空的，s2 的前 j 个字母只能全删掉。
+ 10 | 花费 = 全删前 j-1 个的花费 + 第 j 个字母的编号。
+ 11 | 开始填其他格子：一行一行来……
+ 12 | ……每行从左往右一格一格填。
+ 13 | 如果 s1 的第 i 个字母和 s2 的第 j 个字母一样（位置从 0 开始数，所以写 i-1、j-1）……
+ 14 | ……就留下它们，不用花钱：花费和两边都少这个字母时一样。
+ 15 | `else` 是「否则」：两个字母不一样，至少要删掉其中一个。
+ 16 | 删掉 s1 的这个字母：付它的编号，再加上剩下部分的最少花费。
+ 17 | 或者删掉 s2 的这个字母：同样算一下。
+ 18 | `min` 是挑小的：选便宜的那种。
+ 19 | `return` 交出表格右下角：两整个字符串变一样的最少花费。比如 sea 和 eat 是 115+116=231。
+
+=== ID: ext-minimum-number-of-removals-to-make-mountain-array
+原题：接着刷 · Minimum Number of Removals to Make Mountain Array（得到山形数组的最少删除次数）
+原题题意：从一排数里删掉一些，让剩下的先一路变大、再一路变小（像座山），最少删几个？
+原题例子：minimumMountainRemovals(nums=[1, 3, 1]) → 0 
+解题总结：删得最少就是留下的山最长：`up[i]` 记到 `nums[i]` 的最长上坡，`down[i]` 记往右的最长下坡，山长 `up[i] + down[i] - 1`。
+技巧：动态规划（把小问题的答案记在表格里）：每格借前面算好的格子再加 1 / 换个角度：「最少删几个」变成「最多留几个」，再用总数减掉
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「前面有几个比我矮」；🧩 热身小题「每个数的最长上坡」
+原题的解法（变式的 code 就在它上面改；18 行，其中 18 行不是空行）：
+  1 | class Solution:
+  2 |     def minimumMountainRemovals(self, nums: list[int]) -> int:
+  3 |         n = len(nums)
+  4 |         up = [1] * n
+  5 |         for i in range(n):
+  6 |             for j in range(i):
+  7 |                 if nums[j] < nums[i]:
+  8 |                     up[i] = max(up[i], up[j] + 1)
+  9 |         down = [1] * n
+ 10 |         for i in range(n - 1, -1, -1):
+ 11 |             for j in range(i + 1, n):
+ 12 |                 if nums[j] < nums[i]:
+ 13 |                     down[i] = max(down[i], down[j] + 1)
+ 14 |         longest = 0
+ 15 |         for i in range(n):
+ 16 |             if up[i] >= 2 and down[i] >= 2:
+ 17 |                 longest = max(longest, up[i] + down[i] - 1)
+ 18 |         return n - longest
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `minimumMountainRemovals`：`nums` 是一串数字，比如 [2,1,1,5,6,2,3,1]。`list[int]` 只是说明书，不影响运行。
+  3 | `len()` 是数一数有几个：`n` 是数字的个数。
+  4 | `up` 是一排格子（列表），`up[i]` 记下「一路往上爬、停在 `nums[i]`」最多几个数。先都写 1（只有自己）。
+  5 | `for … in` 就是一个一个拿出来，`range(n)` 就是 0,1,2…n-1：把每个位置 `i` 轮流当爬坡的终点。
+  6 | 再看 `i` 左边的每个位置 `j`。
+  7 | `if` 是「如果」：如果 `nums[j]` 比 `nums[i]` 小，就能从 `nums[j]` 再往上爬一步到 `nums[i]`……
+  8 | ……那么停在 `nums[j]` 的最长坡再加 1，可能更长。`max()` 取两个里大的那个。
+  9 | `down` 也是一排格子，`down[i]` 记下「从 `nums[i]` 开始一路往下走」最多几个数。先都写 1。
+ 10 | `range(n - 1, -1, -1)` 是从最后一个位置倒着数到 0，因为要先算好右边的。
+ 11 | 再看 `i` 右边的每个位置 `j`。
+ 12 | 如果 `nums[j]` 比 `nums[i]` 小，就能从 `nums[i]` 往下走一步到 `nums[j]`……
+ 13 | ……那么从 `nums[j]` 开始的下坡再加 1，可能更长。
+ 14 | `longest` 记下最长的山有几个数，一开始是 0。
+ 15 | 把每个位置 `i` 轮流当山顶试一试。
+ 16 | 山顶左边要有上坡、右边要有下坡，所以两边都至少 2 个数（算上山顶自己）。`and` 是「而且」。
+ 17 | 山的长度是上坡加下坡再减 1（山顶算了两次），留下最长的。比如 [1,5,6,3,1] 长 5。
+ 18 | `return` 就是交出答案，函数马上结束：没留在山里的都要删掉。比如 8 - 5 = 3。

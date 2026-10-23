@@ -1,0 +1,399 @@
+=== ID: zt-minimum-cost-good-caption
+大厂真题 · Minimum Cost Good Caption（变成好标题的最少代价）
+题意：把一串小写字母改成「每个字母都在至少 3 个相同字母连成的一组里」，改的次数要最少。
+解题总结：倒着填表 `cost[i][letter]`：每个字母要么跟下一个同字母，要么三个一组结束开新组，`start_new` 记走法，最后从头拼答案。
+步骤：不到 3 个字母交出空串；字母变成编号放进 `numbers` / `i` 倒着走，每个 `letter`：走法一是 `change` 加 `cost[i + 1][letter]` / `i <= n - 6` 时试走法二：三个都改成 `letter`，后面接 `best_letter[i + 3]` 的新组 / 走法二更省，或一样省但 `next_best` 更小，就换上并记 `start_new` / `best_letter[i]` 记最省里最小的字母 / 从 0 开始按 `start_new` 拼：走法二拼 3 个跳 3 格，否则拼 1 个
+技巧：动态规划（把大问题拆成小格子，一格一格往后填）：倒着填，后面先算好 / 字典序最小：一样省时挑第一个不同位置更小的字母
+关键行：第 13 行 走法一：下一个字母接着用同一个字母，花的次数往后累加；第 17 行 走法二：连着三个都改成它，后面接最省的新组；第 18 行 新组更省，或者一样省但下一组字母更小，就选它
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minCostGoodCaption(self, caption: str) -> str:
+  3 |         n = len(caption)
+  4 |         if n < 3:
+  5 |             return ""
+  6 |         numbers = [ord(ch) - ord("a") for ch in caption]
+  7 |         cost = [[0] * 26 for _ in range(n + 1)]
+  8 |         best_letter = [0] * n
+  9 |         start_new = [[False] * 26 for _ in range(n)]
+ 10 |         for i in range(n - 1, -1, -1):
+ 11 |             for letter in range(26):
+ 12 |                 change = abs(numbers[i] - letter)
+ 13 |                 cost[i][letter] = change + cost[i + 1][letter]
+ 14 |                 if i <= n - 6:
+ 15 |                     next_best = best_letter[i + 3]
+ 16 |                     three = change + abs(numbers[i + 1] - letter) + abs(numbers[i + 2] - letter)
+ 17 |                     cost_new = three + cost[i + 3][next_best]
+ 18 |                     if cost_new < cost[i][letter] or (cost_new == cost[i][letter] and next_best < letter):
+ 19 |                         cost[i][letter] = cost_new
+ 20 |                         start_new[i][letter] = True
+ 21 |             best_letter[i] = cost[i].index(min(cost[i]))
+ 22 |         pieces = []
+ 23 |         i = 0
+ 24 |         letter = best_letter[0]
+ 25 |         while i < n:
+ 26 |             if start_new[i][letter]:
+ 27 |                 pieces.append(chr(ord("a") + letter) * 3)
+ 28 |                 i += 3
+ 29 |                 letter = best_letter[i]
+ 30 |             else:
+ 31 |                 pieces.append(chr(ord("a") + letter))
+ 32 |                 i += 1
+ 33 |         return "".join(pieces)
+
+=== ID: zt-strange-printer
+大厂真题 · Strange Printer（奇怪的打印机）
+题意：一台怪打印机每次只能印一段连着的同一个字母，问最少印几次能打出字符串 s。
+解题总结：表 `turns` 记每段最少印几次：两头字母一样就顺手刷，和去掉右头一样；不一样就试每个切口，左块加右块挑最少。
+步骤：做一张 n 行 n 列的表 `turns`，先全填 0 / 左端 `left` 从最后往前挪，一个字母的段 `turns[left][left]` 记 1 / 右端 `right` 往右挪：两头 `s[left] == s[right]`，就抄 `turns[left][right - 1]` / 两头不一样：`best` 先当 `n`，用 `cut` 试每个切口，左块加右块用 `min` 留最少 / 最后交出整串的答案 `turns[0][n - 1]`
+技巧：区间动态规划（把大段的答案拆成小段的答案来算）：短段先算，长段直接查表 / 顺手刷：印左头时一路刷到右头，右头不用另印
+关键行：第 5 行 左端从后往前，保证要用的短段已经算好；第 9 行 两头字母一样，印左头时顺手刷到右头，次数不变；第 13 行 两头不一样，每个切口都试，左块加右块挑最少
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def strangePrinter(self, s: str) -> int:
+  3 |         n = len(s)
+  4 |         turns = [[0] * n for _ in range(n)]
+  5 |         for left in range(n - 1, -1, -1):
+  6 |             turns[left][left] = 1
+  7 |             for right in range(left + 1, n):
+  8 |                 if s[left] == s[right]:
+  9 |                     turns[left][right] = turns[left][right - 1]
+ 10 |                 else:
+ 11 |                     best = n
+ 12 |                     for cut in range(left, right):
+ 13 |                         best = min(best, turns[left][cut] + turns[cut + 1][right])
+ 14 |                     turns[left][right] = best
+ 15 |         return turns[0][n - 1]
+
+=== ID: zt-count-the-number-of-inversions
+大厂真题 · Count the Number of Inversions（统计逆序对的数目）
+题意：把 0 到 n-1 排成一排，要满足每条「前面几个数里有几对前大后小」的要求，数一数有几种排法。
+解题总结：一个位置一个位置放数，`ways[j]` 记正好 j 个逆序对的排法数；新数前面比它大的有 0 到 `i` 个，用累加和 `running` 一减算出新的 `ways`。
+步骤：把要求记进 `need`（没要求是 -1），`top` 是最大的要求 / `ways` 一开始是 1 后面接 `top` 个 0：还没放数，0 个逆序对 1 种 / 每放一个位置 `i`，先把 `ways` 一路加成累加和 `running` / 新的 `ways[j]` = `running[j + 1] - running[max(0, j - i)]`，记得取余 `MOD` / 这个位置有要求，就只留 `ways[need[i]]`，别的格子清零 / 最后交出 `ways[need[n - 1]]`
+技巧：逆序对（前面的数比后面的大，就算一对）：新数只看它前面有几个比它大 / 累加和（前缀和：从头加到这里的总数）：一段的和用两个累加和一减就有
+关键行：第 12 行 先把上一行的排法数一路加起来，做成累加和；第 14 行 新的 j 个逆序对 = 旧的 j-i 到 j 个的排法加起来，累加和一减就有；第 18 行 有要求的位置只留要求的个数，别的全部清零
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def numberOfPermutations(self, n: int, requirements: List[List[int]]) -> int:
+  3 |         MOD = 10 ** 9 + 7
+  4 |         need = [-1] * n
+  5 |         for end, count in requirements:
+  6 |             need[end] = count
+  7 |         top = max(need)
+  8 |         ways = [1] + [0] * top
+  9 |         for i in range(n):
+ 10 |             running = [0] * (top + 2)
+ 11 |             for j in range(top + 1):
+ 12 |                 running[j + 1] = (running[j] + ways[j]) % MOD
+ 13 |             for j in range(top + 1):
+ 14 |                 ways[j] = (running[j + 1] - running[max(0, j - i)]) % MOD
+ 15 |             if need[i] >= 0:
+ 16 |                 keep = ways[need[i]]
+ 17 |                 ways = [0] * (top + 1)
+ 18 |                 ways[need[i]] = keep
+ 19 |         return ways[need[n - 1]]
+
+=== ID: zt-scramble-string
+大厂真题 · Scramble String（扰乱字符串）
+题意：一个字符串可以一刀切两半、选择换不换位置，再对每半继续这么做，问 s1 能不能变成 s2。
+解题总结：帮手 `can(i, j, size)` 问两段能不能互变：一样就能，字母个数不同就不能，否则每个切口试不换和交换两种对法，`@cache` 记住答案。
+步骤：用 `@cache` 给帮手 `can` 配记事本，同样的问题不算第二遍 / 切出 `part1` 和 `part2`，一模一样就交出 `True` / 用 `Counter` 数字母，个数对不上就交出 `False` / `cut` 从 1 试到 size - 1：没交换时左块对开头、右块对后面 / 交换过时左块对 `part2` 的最后 `cut` 个，右块对开头；都不行就 `False`
+技巧：记忆化搜索（算过的答案记在本子上）：`@cache` 帮你记 / 剪枝（提前停掉没希望的路）：字母个数对不上马上不算了
+关键行：第 12 行 字母个数都对不上，肯定变不出来；第 15 行 没交换：左块对开头，右块对后面；第 17 行 交换过：左块对结尾，右块对开头
+主解法代码（Python）：
+  1 | from functools import cache
+  4 | class Solution:
+  5 |     def isScramble(self, s1: str, s2: str) -> bool:
+  6 |         @cache
+  7 |         def can(i, j, size):
+  8 |             part1 = s1[i:i + size]
+  9 |             part2 = s2[j:j + size]
+ 10 |             if part1 == part2:
+ 11 |                 return True
+ 12 |             if Counter(part1) != Counter(part2):
+ 13 |                 return False
+ 14 |             for cut in range(1, size):
+ 15 |                 if can(i, j, cut) and can(i + cut, j + cut, size - cut):
+ 16 |                     return True
+ 17 |                 if can(i, j + size - cut, cut) and can(i + cut, j, size - cut):
+ 18 |                     return True
+ 19 |             return False
+ 21 |         return can(0, 0, len(s1))
+
+=== ID: zt-knight-probability-in-chessboard
+大厂真题 · Knight Probability in Chessboard（骑士在棋盘上的概率）
+题意：骑士在 n×n 棋盘上随机跳 k 步，跳出棋盘就停，求最后还留在棋盘上的可能性。
+解题总结：表 `chance` 每格写骑士在那里的可能性，每走一步把每格平分 8 份分给跳到的格子，跳出去的丢掉，最后全加起来。
+步骤：`moves` 列好骑士的 8 种走法，`chance` 全写 0.0，出发格写 1.0 / 走 `k` 步，每步先准备一张新表 `after` / 每个可能性不是 0 的格子，试 8 种走法算出 `nr`、`nc` / 没走出棋盘就 `after[nr][nc] += chance[r][c] / 8`，出界的那份丢掉 / `chance = after` 换成新表，最后把整张表加起来交出
+技巧：概率动态规划（一步一步更新每格的可能性）：每步只看上一步的表 / 平分 8 份：每种走法被挑中的机会都是八分之一
+关键行：第 5 行 一开始骑士一定在出发格，可能性是 1；第 15 行 跳出棋盘的那份直接丢掉，只留在棋盘里的；第 16 行 这一格的可能性平分 8 份，分给跳到的格子
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def knightProbability(self, n: int, k: int, row: int, column: int) -> float:
+  3 |         moves = ((1, 2), (2, 1), (2, -1), (1, -2), (-1, -2), (-2, -1), (-2, 1), (-1, 2))
+  4 |         chance = [[0.0] * n for _ in range(n)]
+  5 |         chance[row][column] = 1.0
+  6 |         for _ in range(k):
+  7 |             after = [[0.0] * n for _ in range(n)]
+  8 |             for r in range(n):
+  9 |                 for c in range(n):
+ 10 |                     if chance[r][c] == 0:
+ 11 |                         continue
+ 12 |                     for dr, dc in moves:
+ 13 |                         nr = r + dr
+ 14 |                         nc = c + dc
+ 15 |                         if 0 <= nr < n and 0 <= nc < n:
+ 16 |                             after[nr][nc] += chance[r][c] / 8
+ 17 |             chance = after
+ 18 |         return sum(sum(line) for line in chance)
+
+=== ID: zt-remove-boxes
+大厂真题 · Remove Boxes（移除盒子）
+题意：一排彩色盒子，每次拿走连在一起的同色盒子 k 个得 k×k 分，拿完最多得几分。
+解题总结：`best(left, right, extra)` 算一段盒子最多得几分，`extra` 是最右盒子后面粘着的同色个数；要么马上拿走，要么找同色盒子先清中间攒大堆。
+步骤：用 `lru_cache` 给 `best` 记答案，空段交出 0 / 最右盒子的左邻居同色，就并进粘着的一堆：`right -= 1`、`extra += 1` / 办法一：马上拿走这堆，得 `(extra + 1) ** 2` 加上左边剩下的分 / 办法二：在左边找同色的 `middle`，先清空中间，再算 `best(left, middle, extra + 1)` / 两种办法用 `max` 留大的，交出 `score`
+技巧：记忆化搜索（算过的答案记在本子上）：同样的三个数再来直接查 / 多记一个状态：光知道段落不够，还要记后面粘着几个同色盒子
+关键行：第 12 行 办法一：最右这堆连同粘着的马上拿走，得 (extra+1)² 分；第 15 行 办法二：先清空中间，让同色盒子贴在一起攒成大堆；第 16 行 两种办法取分数大的
+主解法代码（Python）：
+  1 | from functools import lru_cache
+  3 | class Solution:
+  4 |     def removeBoxes(self, boxes: list[int]) -> int:
+  5 |         @lru_cache(maxsize=None)
+  6 |         def best(left, right, extra):
+  7 |             if left > right:
+  8 |                 return 0
+  9 |             while right > left and boxes[right - 1] == boxes[right]:
+ 10 |                 right -= 1
+ 11 |                 extra += 1
+ 12 |             score = best(left, right - 1, 0) + (extra + 1) ** 2
+ 13 |             for middle in range(left, right):
+ 14 |                 if boxes[middle] == boxes[right]:
+ 15 |                     merged = best(left, middle, extra + 1) + best(middle + 1, right - 1, 0)
+ 16 |                     score = max(score, merged)
+ 17 |             return score
+ 19 |         return best(0, len(boxes) - 1, 0)
+
+=== ID: zt-maximize-cyclic-partition-score
+大厂真题 · Maximize Cyclic Partition Score（循环划分的最大得分）
+题意：一圈首尾相连的数，切成最多 k 段，每段得分是最大减最小，总分最多是多少。
+解题总结：把「最大减最小」看成挑一个加一个减，用 `best_line` 从左往右记三种状态挑最多 `pieces` 对；从最大数处剪开圈，放头或放尾各算一次取大的。
+步骤：`best_line` 里准备 `done`、`low_open`、`high_open` 三排分数，做不到的写 `no_way` / 每个数 `x` 来了，`j` 从大往小：可以在这里做完第 j 对，更新 `done[j]` / 也可以拿 `x` 开新的一对：当要减的更新 `low_open[j]`，当要加的更新 `high_open[j]` / `pieces` 取 `k` 和 `len(nums) // 2` 里小的 / 找到最大数位置 `top`，剪成 `start_at_top` 和 `end_at_top` 两种排法，各算一遍取大的
+技巧：状态机动态规划（把每一步分成几种情况各记最高分）：做完、等大数、等小数 / 破环成链（把一圈剪成一排）：从最大的数那里剪开 / 倒着更新 `j`：用到的 `done[j - 1]` 还是老分数
+关键行：第 10 行 这一对凑齐了：在要加或要减的那头补上当前数；第 11 行 开新的一对，先挑当前数当要减的那头；第 16 行 最大的数一定能当一对的一头，从它这里把圈剪开
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maximumScore(self, nums: List[int], k: int) -> int:
+  3 |         def best_line(values, pieces):
+  4 |             no_way = float("-inf")
+  5 |             done = [0] + [no_way] * pieces
+  6 |             low_open = [no_way] * (pieces + 1)
+  7 |             high_open = [no_way] * (pieces + 1)
+  8 |             for x in values:
+  9 |                 for j in range(pieces, 0, -1):
+ 10 |                     done[j] = max(done[j], low_open[j] + x, high_open[j] - x)
+ 11 |                     low_open[j] = max(low_open[j], done[j - 1] - x)
+ 12 |                     high_open[j] = max(high_open[j], done[j - 1] + x)
+ 13 |             return max(done)
+ 15 |         pieces = min(k, len(nums) // 2)
+ 16 |         top = nums.index(max(nums))
+ 17 |         start_at_top = nums[top:] + nums[:top]
+ 18 |         end_at_top = nums[top + 1:] + nums[:top + 1]
+ 19 |         return max(best_line(start_at_top, pieces), best_line(end_at_top, pieces))
+
+=== ID: zt-allocate-mailboxes
+大厂真题 · Allocate Mailboxes（安排邮筒）
+题意：一条街上有几栋房子，放 k 个邮筒，让每栋房子到最近邮筒的距离加起来最小。
+解题总结：排好房子，先算 `cost[left][right]`（一个邮筒放正中管这段要走多少路），再放 `k` 轮邮筒，每轮让新邮筒管最后一段，挑最省的。
+步骤：`houses.sort()` 排好房子，做 n×n 的表 `cost` / `left` 倒着走：`cost[left][right]` = 里面那段的路程 + 两头的距离 / `best` 先是 `[0] + [INF] * n`：没有邮筒只有 0 栋能做到 / 放 `k` 轮邮筒，每轮对每个 `end` 试每个 `start`：前 `start` 栋用旧邮筒，后面给新邮筒 / `candidate` 更小就记进 `new_best`，一轮完换掉 `best`，最后交出 `best[n]`
+技巧：中位数（排好后正中间那个）：邮筒放正中间，大家走的路加起来最少 / 分段动态规划（一段一段分，记每种分法的最少值）：新邮筒只管最后一段
+关键行：第 8 行 一段房子的路程 = 去掉两头后里面那段的路程 + 两头的距离；第 15 行 前 start 栋用之前的邮筒，start 到最后一栋交给新邮筒；第 17 行 比现在记的更省就更新
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minDistance(self, houses: list[int], k: int) -> int:
+  3 |         houses.sort()
+  4 |         n = len(houses)
+  5 |         cost = [[0] * n for _ in range(n)]
+  6 |         for left in range(n - 1, -1, -1):
+  7 |             for right in range(left + 1, n):
+  8 |                 cost[left][right] = cost[left + 1][right - 1] + houses[right] - houses[left]
+  9 |         INF = float('inf')
+ 10 |         best = [0] + [INF] * n
+ 11 |         for _ in range(k):
+ 12 |             new_best = [0] + [INF] * n
+ 13 |             for end in range(1, n + 1):
+ 14 |                 for start in range(end):
+ 15 |                     candidate = best[start] + cost[start][end - 1]
+ 16 |                     if candidate < new_best[end]:
+ 17 |                         new_best[end] = candidate
+ 18 |             best = new_best
+ 19 |         return best[n]
+
+=== ID: zt-guess-number-higher-or-lower-ii
+大厂真题 · Guess Number Higher or Lower II（猜数字大小 II）
+题意：从 1 到 n 里猜对方想的数，猜错 x 就付 x 元，问最少带多少钱才能保证一定猜中。
+解题总结：表 `cost[low][high]` 记这段最少带多少钱；每个 `guess` 都试一遍，付 `guess` 元再加左右两段更贵的那段，用 `min` 挑最省。
+步骤：做一张 (n+2)×(n+2) 的表 `cost`，先全填 0 / `low` 从 n-1 倒着走，`high` 从 `low + 1` 往右走 / `best` 先设成无穷大，`guess` 把范围里每个数试一遍 / `worst` = `guess` + 左右两段里更贵的那段（`max`） / `min` 留下最省的写进 `cost[low][high]`，最后交出 `cost[1][n]`
+技巧：区间动态规划（大范围的答案靠小范围拼出来）：小范围先算好 / 最小化最坏情况：每次按更贵的那边准备，再挑最省的猜法
+关键行：第 4 行 范围起点从大往小算，小范围先算好，大范围直接查；第 8 行 猜错付 guess 元，再按左右两段里更贵的准备，才能保证赢；第 9 行 所有猜法里挑最省的那个
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def getMoneyAmount(self, n: int) -> int:
+  3 |         cost = [[0] * (n + 2) for _ in range(n + 2)]
+  4 |         for low in range(n - 1, 0, -1):
+  5 |             for high in range(low + 1, n + 1):
+  6 |                 best = float("inf")
+  7 |                 for guess in range(low, high + 1):
+  8 |                     worst = guess + max(cost[low][guess - 1], cost[guess + 1][high])
+  9 |                     best = min(best, worst)
+ 10 |                 cost[low][high] = best
+ 11 |         return cost[1][n]
+
+=== ID: zt-profitable-schemes
+大厂真题 · Profitable Schemes（盈利计划）
+题意：n 个员工挑几份工作来做，人数够用、赚的钱至少 minProfit 的挑法有几种。
+解题总结：表 `ways[people][target]` 记最多用这么多人、至少赚这么多钱的计划数；每份工作做或不做，把两种计划数加起来。
+步骤：做 (n+1)×(minProfit+1) 的表 `ways`，每行第 0 格写 1（什么都不做） / 用 `zip` 一份一份拿出工作的 `need` 和 `gain` / `people` 从 `n` 倒着走到 `need`，`target` 从 0 走到 `minProfit` / `rest_target` = `target - gain`，小于 0 就算 0，查出 `with_this_job` / 原来的数加上 `with_this_job` 再 `% MOD`，最后交出 `ways[n][minProfit]`
+技巧：0-1 背包（每样东西只能选一次，选或不选）：人数倒着走保证只用一次 / 「至少」用 0 封底：钱超过要求也算满足，所以减到负数就当 0
+关键行：第 6 行 什么都不做也算一种计划，填进每个至少赚 0 块的格子；第 8 行 人数倒着走，保证每份工作只用一次；第 12 行 新的方法数等于不做这份工作的加上做这份工作的
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def profitableSchemes(self, n: int, minProfit: int, group: list[int], profit: list[int]) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         ways = [[0] * (minProfit + 1) for _ in range(n + 1)]
+  5 |         for people in range(n + 1):
+  6 |             ways[people][0] = 1
+  7 |         for need, gain in zip(group, profit):
+  8 |             for people in range(n, need - 1, -1):
+  9 |                 for target in range(minProfit + 1):
+ 10 |                     rest_target = max(0, target - gain)
+ 11 |                     with_this_job = ways[people - need][rest_target]
+ 12 |                     ways[people][target] = (ways[people][target] + with_this_job) % MOD
+ 13 |         return ways[n][minProfit]
+
+=== ID: zt-count-submatrices-with-top-left-element-and-sum-less-than-k
+大厂真题 · Count Submatrices with Top-Left Element and Sum Less Than k（元素和小于等于 k 的子矩阵的数目）
+题意：一个数字表格里，数一数有几个从左上角开始的长方形，里面的数加起来不超过 k。
+解题总结：每个格子当右下角，`corner_sum[col]` 接着上一行加上这一行的 `row_sum`，就是左上角长方形的和，不超过 `k` 就数一个。
+步骤：`corner_sum` 先做一排 0，`count` 是 0 / 一行一行看，每行 `row_sum` 从 0 重新开始 / 每一格 `row_sum += value`，算这一行从最左到这里的和 / `corner_sum[col] += row_sum` 得到长方形的和 / 不超过 `k` 就 `count += 1`，最后交出 `count`
+技巧：二维前缀和（从左上角加到这里的总数）：上一行的长方形加上这一行这段 / 只留一排：`corner_sum` 一行一行往下更新，不用整张表
+关键行：第 8 行 这一行从最左边加到这一格的和；第 9 行 上一行同一列的长方形和，加上这一行这段，就是新长方形的和；第 10 行 长方形的和不超过 k，就数上这一个
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def countSubmatrices(self, grid: List[List[int]], k: int) -> int:
+  3 |         corner_sum = [0] * len(grid[0])
+  4 |         count = 0
+  5 |         for row in grid:
+  6 |             row_sum = 0
+  7 |             for col, value in enumerate(row):
+  8 |                 row_sum += value
+  9 |                 corner_sum[col] += row_sum
+ 10 |                 if corner_sum[col] <= k:
+ 11 |                     count += 1
+ 12 |         return count
+
+=== ID: zt-find-all-possible-stable-binary-arrays-ii
+大厂真题 · Find All Possible Stable Binary Arrays II（找出所有稳定的二进制数组 II）
+题意：用正好 zero 个 0 和 one 个 1 排成一排，同一个数字连着不能超过 limit 个，有几种排法。
+解题总结：表 `last_zero`、`last_one` 记以 0 或 1 结尾的好排法数；最后放 0 就拿少一个 0 的全部排法，再减掉连着 0 太多的坏情况，1 也一样。
+步骤：做两张表 `last_zero`、`last_one`，先全填 0 / 只有 0（或只有 1）且个数不超过 `limit` 时，记 1 种 / 以 0 结尾：`ways` 是少一个 0 的两种结尾加起来 / `zeros > limit` 时减掉 `last_one[zeros - limit - 1][ones]`，取余写进表 / 以 1 结尾同理，减掉连着 1 太多的；最后两表加起来取余交出
+技巧：动态规划（用小问题的答案拼出大问题）：按最后一个数字分两张表 / 减掉坏情况：坏排法正好是好排法后面接 limit+1 个同样数字
+关键行：第 12 行 在最后放一个 0：少一个 0 的所有好排法都能接上；第 14 行 减掉接完后连着 0 超过 limit 个的坏情况；第 18 行 放 1 也一样，减掉连着 1 太多的坏情况
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def numberOfStableArrays(self, zero: int, one: int, limit: int) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         last_zero = [[0] * (one + 1) for _ in range(zero + 1)]
+  5 |         last_one = [[0] * (one + 1) for _ in range(zero + 1)]
+  6 |         for zeros in range(1, min(zero, limit) + 1):
+  7 |             last_zero[zeros][0] = 1
+  8 |         for ones in range(1, min(one, limit) + 1):
+  9 |             last_one[0][ones] = 1
+ 10 |         for zeros in range(1, zero + 1):
+ 11 |             for ones in range(1, one + 1):
+ 12 |                 ways = last_zero[zeros - 1][ones] + last_one[zeros - 1][ones]
+ 13 |                 if zeros > limit:
+ 14 |                     ways -= last_one[zeros - limit - 1][ones]
+ 15 |                 last_zero[zeros][ones] = ways % MOD
+ 16 |                 ways = last_zero[zeros][ones - 1] + last_one[zeros][ones - 1]
+ 17 |                 if ones > limit:
+ 18 |                     ways -= last_zero[zeros][ones - limit - 1]
+ 19 |                 last_one[zeros][ones] = ways % MOD
+ 20 |         return (last_zero[zero][one] + last_one[zero][one]) % MOD
+
+=== ID: zt-length-of-longest-v-shaped-diagonal-segment
+大厂真题 · Length of Longest V-Shaped Diagonal Segment（最长 V 形对角线段的长度）
+题意：格子里是 0、1、2，从 1 出发斜着走，后面要按 2、0、2、0 排，最多顺时针拐一次弯，求最长几格。
+解题总结：用 `sweep` 先算 4 个方向直走的表 `straight`，再算最多拐一次的表 `bend`；最后从每个 1 出发，后面是 2 就用 1 加 `bend` 的数。
+步骤：`directions` 按顺时针排好 4 个斜方向 / `sweep` 按方向决定行的顺序，让下一格先算好；是 1 的格子跳过 / 每格先定 `best`：不许拐就是 1，许拐就查 `turn` 表在这里拐弯 / 下一格数字接得上（`2 - grid[i][j]`），就用 `1 + table[ni][nj]` 比一比 / 先算 `straight`，再用顺时针下一个方向的直走表算 `bend` / 看每个 1：后面第一格是 2，就用 `1 + bend[d][ni][nj]` 更新 `answer`
+技巧：动态规划（从下一格的答案算这一格）：按方向安排算的顺序 / 分两层表：先算直走，再算最多拐一次 / `(d + 1) % 4`：顺时针下一个方向，转一圈回到 0
+关键行：第 14 行 要么就在这里顺时针拐弯，直接用拐弯后直走的长度；第 17 行 下一格的数字刚好接得上，就先往前走一格，用下一格的答案 + 1；第 32 行 1 后面第一格是 2，长度就是 1 加上那格最多拐一次的表里的数
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def lenOfVDiagonal(self, grid: List[List[int]]) -> int:
+  3 |         rows, cols = len(grid), len(grid[0])
+  4 |         directions = [(1, 1), (1, -1), (-1, -1), (-1, 1)]
+  6 |         def sweep(d, turn):
+  7 |             di, dj = directions[d]
+  8 |             table = [[0] * cols for _ in range(rows)]
+  9 |             order = range(rows - 1, -1, -1) if di == 1 else range(rows)
+ 10 |             for i in order:
+ 11 |                 for j in range(cols):
+ 12 |                     if grid[i][j] == 1:
+ 13 |                         continue
+ 14 |                     best = turn[i][j] if turn else 1
+ 15 |                     ni, nj = i + di, j + dj
+ 16 |                     if 0 <= ni < rows and 0 <= nj < cols and grid[ni][nj] == 2 - grid[i][j]:
+ 17 |                         best = max(best, 1 + table[ni][nj])
+ 18 |                     table[i][j] = best
+ 19 |             return table
+ 21 |         straight = [sweep(d, None) for d in range(4)]
+ 22 |         bend = [sweep(d, straight[(d + 1) % 4]) for d in range(4)]
+ 23 |         answer = 0
+ 24 |         for i in range(rows):
+ 25 |             for j in range(cols):
+ 26 |                 if grid[i][j] != 1:
+ 27 |                     continue
+ 28 |                 answer = max(answer, 1)
+ 29 |                 for d in range(4):
+ 30 |                     ni, nj = i + directions[d][0], j + directions[d][1]
+ 31 |                     if 0 <= ni < rows and 0 <= nj < cols and grid[ni][nj] == 2:
+ 32 |                         answer = max(answer, 1 + bend[d][ni][nj])
+ 33 |         return answer
+
+=== ID: zt-minimum-score-triangulation-of-polygon
+大厂真题 · Minimum Score Triangulation of Polygon（多边形三角剖分的最低得分）
+题意：凸多边形每个顶点有个数，把它切成一个个三角形，每个三角形三个顶点的数相乘再全加起来，求最小总分。
+解题总结：表 `best[left][right]` 记一块的最低分，从小块算到大块；每块把第三个顶点 `middle` 都试一遍，左块加三角形加右块，`min` 留最低。
+步骤：做 n×n 的表 `best`，相邻两个顶点是 0 分 / `gap` 从 2 开始变大，`left` 往右挪，`right = left + gap` / 先把 `best[left][right]` 写成无穷大 / `middle` 试两端中间每个顶点，`triangle` 是三个数相乘 / `score` = 左块 + `triangle` + 右块，`min` 留低的，最后交出 `best[0][n - 1]`
+技巧：区间动态规划（大块的答案靠小块拼出来）：按块的大小 `gap` 从小算到大 / 底边一定在某个三角形里：只要试第三个顶点
+关键行：第 5 行 从小块算到大块，大块用到的小块都已经算好了；第 9 行 第三个顶点 middle 可以是中间任何一个，挨个试；第 11 行 左边一小块 + 这个三角形 + 右边一小块，就是这种切法的分数
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minScoreTriangulation(self, values: list[int]) -> int:
+  3 |         n = len(values)
+  4 |         best = [[0] * n for _ in range(n)]
+  5 |         for gap in range(2, n):
+  6 |             for left in range(n - gap):
+  7 |                 right = left + gap
+  8 |                 best[left][right] = float('inf')
+  9 |                 for middle in range(left + 1, right):
+ 10 |                     triangle = values[left] * values[middle] * values[right]
+ 11 |                     score = best[left][middle] + triangle + best[middle][right]
+ 12 |                     best[left][right] = min(best[left][right], score)
+ 13 |         return best[0][n - 1]
+
+=== ID: zt-maximize-greatness-of-an-array
+大厂真题 · Maximize Greatness of an Array（最大化数组的伟大值）
+题意：把一串数重新排列，让尽量多的位置上新数比原来那个位置的数大，最多几个？
+解题总结：像田忌赛马：排好 `ordered`，我方从小到大出场，比还没被打败的最小对手 `ordered[wins]` 大就赢一次，交出 `wins`。
+步骤：`sorted` 把数排好放进 `ordered`，它既是我方也是对手 / `wins` 从 0 开始，`ordered[wins]` 是还没被打败的最小对手 / `number` 从小到大出场，比 `ordered[wins]` 大就 `wins += 1` / 比不过就去垫底，什么都不做；最后交出 `wins`
+技巧：田忌赛马（贪心：每次用刚好够用的去赢）：小马赢小马，赢不了去垫底 / 双指针（两根手指一前一后）：`wins` 就是对手那根手指
+关键行：第 3 行 从小到大排好，我方和对手都按顺序出场；第 6 行 比还没被打败的最小对手大，就赢一次；第 7 行 赢了就换下一个对手，赢的次数就是答案
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maximizeGreatness(self, nums: List[int]) -> int:
+  3 |         ordered = sorted(nums)
+  4 |         wins = 0
+  5 |         for number in ordered:
+  6 |             if number > ordered[wins]:
+  7 |                 wins += 1
+  8 |         return wins

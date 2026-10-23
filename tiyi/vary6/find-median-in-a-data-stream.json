@@ -1,0 +1,544 @@
+{
+ "id": "find-median-in-a-data-stream",
+ "vars": [
+  {
+   "dir": 4,
+   "skip": "用 101 格的计数数组换掉两个堆，存数、找中位数的代码全是新写的，原题的行几乎一行也留不下来，没法在原题解法上改出这道题"
+  },
+  {
+   "dir": 7,
+   "was": "数据流里加进来的每个数都一直算数",
+   "now": "只看最近的 `k` 个数（滑动窗口），旧的数滑出窗口，随时说出窗口里的中位数",
+   "title": "滑动窗口中位数",
+   "ask": "做一个能随时说出中位数的 `MedianFinder`，创建时给一个窗口大小 `k`。`addNum` 收一个新数，如果这时已经有 `k` 个数了，最早加进来的那个就滑出窗口、不再算。`findMedian` 交出窗口里现有数的中位数：个数是单数就是正中间的数，双数就是中间两个数的平均，一个数都没有交出 0.0。",
+   "fn": "MedianFinder",
+   "tests": [
+    {
+     "ops": [
+      "MedianFinder",
+      "addNum",
+      "findMedian",
+      "addNum",
+      "findMedian",
+      "addNum",
+      "findMedian"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1
+      ],
+      [],
+      [
+       3
+      ],
+      [],
+      [
+       10
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      1.0,
+      null,
+      2.0,
+      null,
+      6.5
+     ]
+    },
+    {
+     "ops": [
+      "MedianFinder",
+      "addNum",
+      "findMedian",
+      "addNum",
+      "findMedian",
+      "addNum",
+      "findMedian",
+      "addNum",
+      "findMedian",
+      "addNum",
+      "findMedian",
+      "addNum",
+      "findMedian"
+     ],
+     "args": [
+      [
+       3
+      ],
+      [
+       5
+      ],
+      [],
+      [
+       2
+      ],
+      [],
+      [
+       8
+      ],
+      [],
+      [
+       2
+      ],
+      [],
+      [
+       9
+      ],
+      [],
+      [
+       1
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      5.0,
+      null,
+      3.5,
+      null,
+      5.0,
+      null,
+      2.0,
+      null,
+      8.0,
+      null,
+      2.0
+     ]
+    },
+    {
+     "ops": [
+      "MedianFinder",
+      "addNum",
+      "findMedian",
+      "addNum",
+      "findMedian",
+      "addNum",
+      "findMedian"
+     ],
+     "args": [
+      [
+       1
+      ],
+      [
+       4
+      ],
+      [],
+      [
+       7
+      ],
+      [],
+      [
+       7
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      4.0,
+      null,
+      7.0,
+      null,
+      7.0
+     ]
+    },
+    {
+     "ops": [
+      "MedianFinder",
+      "addNum",
+      "addNum",
+      "addNum",
+      "addNum",
+      "addNum",
+      "findMedian",
+      "addNum",
+      "findMedian",
+      "addNum",
+      "findMedian",
+      "addNum",
+      "findMedian"
+     ],
+     "args": [
+      [
+       4
+      ],
+      [
+       3
+      ],
+      [
+       3
+      ],
+      [
+       3
+      ],
+      [
+       1
+      ],
+      [
+       3
+      ],
+      [],
+      [
+       3
+      ],
+      [],
+      [
+       1
+      ],
+      [],
+      [
+       9
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      3.0,
+      null,
+      3.0,
+      null,
+      2.0,
+      null,
+      3.0
+     ]
+    }
+   ],
+   "hint": "旧数要从堆里删，堆却删不了中间的数：先在 `dead_small` 或 `dead_large` 里记一笔（懒删除），等它到堆顶再弹出；两边的个数改用 `small_n`、`large_n` 记。",
+   "code": "import heapq\nfrom collections import deque, defaultdict\n\nclass MedianFinder:\n    def __init__(self, k: int):\n        self.k = k\n\n        self.window = deque()\n\n        self.m_small = []\n\n        self.m_large = []\n\n        self.small_n, self.large_n = 0, 0\n\n        self.dead_small, self.dead_large = defaultdict(int), defaultdict(int)\n\n    def clean(self) -> None:\n        for heap, dead in [(self.m_small, self.dead_small), (self.m_large, self.dead_large)]:\n            while heap and dead[heap[0]] > 0:\n                dead[heap[0]] -= 1\n                heapq.heappop(heap)\n\n    def addNum(self, num: int) -> None:\n        self.window.append(num)\n\n        if self.m_large and num > self.m_large[0]:\n            heapq.heappush(self.m_large, num)\n            self.large_n += 1\n        else:\n            heapq.heappush(self.m_small, -num)\n            self.small_n += 1\n\n        if len(self.window) > self.k:\n            old = self.window.popleft()\n            if old <= -self.m_small[0]:\n                self.dead_small[-old] += 1\n                self.small_n -= 1\n            else:\n                self.dead_large[old] += 1\n                self.large_n -= 1\n            self.clean()\n\n        if self.small_n > self.large_n + 1:\n            moved = -heapq.heappop(self.m_small)\n            heapq.heappush(self.m_large, moved)\n            self.small_n -= 1\n            self.large_n += 1\n\n        if self.large_n > self.small_n:\n            moved = heapq.heappop(self.m_large)\n            heapq.heappush(self.m_small, -moved)\n            self.large_n -= 1\n            self.small_n += 1\n\n        self.clean()\n\n    def findMedian(self) -> float:\n        total = self.small_n + self.large_n\n\n        if total == 0:\n            return 0.0\n\n        if self.small_n > self.large_n:\n            return float(-self.m_small[0])\n\n        return (-self.m_small[0] + self.m_large[0]) / 2",
+   "bridge": "左右两个堆装一半一半、`total`、`if total == 0:` 都是原题的。变的是：新加队伍 `window` 记谁最老；滑出的旧数先记进 `dead_small` 或 `dead_large`，由 `clean` 在它到堆顶时弹出；个数改用 `small_n`、`large_n`。",
+   "idea": "原题的两个堆装一半一半，但堆不能直接删中间的数，所以用懒删除：旧数滑出窗口时，只记一笔「它该删了」，并把那一边的有效个数减 1；等它跑到堆顶才真的弹出。再按有效个数让两边平衡。例子里 `k` 是 2，窗口变成 [3, 10]，中位数是 (3 + 10) / 2，所以交出 [None, None, 1.0, None, 2.0, None, 6.5]。",
+   "ex": [
+    "和原题一样：`heapq` 是堆工具，两个堆都靠它。",
+    "新加的：从 `collections` 里拿 `deque`（两头都能进出的队伍）和 `defaultdict`（查不到就自动是 0 的字典）。",
+    "",
+    "和原题一样：`MedianFinder` 是能一边收数、一边随时说中位数的东西。",
+    "改了：创建时多收一个窗口大小 `k`：只看最近的 `k` 个数。",
+    "新加的：记下 `k`，加数的时候要用。例子里是 2。",
+    "",
+    "新加的：`window` 是一支队伍，按顺序记着窗口里的数，最老的在最前面。",
+    "",
+    "和原题一样：`m_small` 是左边的盒子，装小的一半，存成负数，最大的在最上面。",
+    "",
+    "和原题一样：`m_large` 是右边的盒子，装大的一半，最小的在最上面。",
+    "",
+    "新加的：`small_n`、`large_n` 记两边「有效」的数各有几个。滑出去的数还躺在堆里没弹出，所以不能再数 `len`。",
+    "",
+    "新加的：两本「该删了」的记事本：`dead_small`、`dead_large`，记着每个数还欠几次删除。这就是懒删除：先记一笔，等它到堆顶再真的弹出。",
+    "",
+    "新加的：新方法 `clean`：把堆顶已经「该删了」的数真的弹出去。",
+    "新加的：把两个堆各配上自己的记事本，一个一个来……",
+    "新加的：……只要堆顶那个数还欠着删除……",
+    "新加的：……就把欠的次数减 1……",
+    "新加的：……再把它弹出。弹完新的堆顶如果还欠，接着弹。",
+    "",
+    "和原题一样：`addNum` 收一个新数 `num`。",
+    "新加的：新数先排进队伍最后面。",
+    "",
+    "新加的：新数放哪边：右边盒子有数，而且新数比右边最小的还大，就放右边……",
+    "新加的：……放进右边的盒子（右边存原数，不变号）……",
+    "新加的：……右边有效个数加 1。",
+    "新加的：否则（右边没有数，或者新数不比右边最小的大）……",
+    "和原题一样：……放进左边的盒子，存成负数。",
+    "改了：左边有效个数加 1。",
+    "",
+    "新加的：窗口里的数超过 `k` 个了，最老的要滑出去。",
+    "新加的：从队伍最前面拿出最老的数，叫 `old`。",
+    "改了：如果它不比左边最大的大，它就在左边盒子里……",
+    "新加的：……不真的删，只在左边的记事本里记一笔（存的是负数 `-old`）……",
+    "新加的：……左边有效个数减 1。",
+    "新加的：否则它在右边盒子里……",
+    "新加的：……在右边的记事本里记一笔……",
+    "新加的：……右边有效个数减 1。",
+    "新加的：调用 `clean`：如果 `old` 正好在堆顶，就马上弹出去，保证堆顶永远是有效的数。",
+    "",
+    "改了：左边的有效个数多出 2 个或更多，就挪一个到右边。",
+    "和原题一样：从左边拿出最大的数，加负号变回原数。",
+    "和原题一样：放进右边的盒子。",
+    "新加的：左边有效个数减 1。",
+    "改了：右边有效个数加 1。",
+    "",
+    "改了：右边的有效个数比左边多，就挪一个回左边。",
+    "和原题一样：从右边拿出最小的数。",
+    "和原题一样：加负号放进左边的盒子。",
+    "新加的：右边有效个数减 1。",
+    "新加的：左边有效个数加 1。",
+    "",
+    "新加的：挪完之后再 `clean` 一次，把可能露出来的死数弹掉，堆顶就都是有效的了。",
+    "",
+    "和原题一样：`findMedian` 说出窗口里的中位数。",
+    "改了：一共有几个有效的数：两边的有效个数加起来，不再数 `len`。",
+    "",
+    "和原题一样：一个数都没有，就交出 0.0。",
+    "和原题一样：交出 0.0。",
+    "",
+    "改了：左边的有效个数多（单数个）……",
+    "和原题一样：……中位数就是左边最大的，变回原数。",
+    "",
+    "和原题一样：否则两边一样多，取左边最大的和右边最小的平均。例子里窗口 [3, 10] 是 (3 + 10) / 2 = 6.5。"
+   ],
+   "q": "如果只想要最近 k 个数的中位数，旧的数要滑出去，可是堆又删不了中间的数，你怎么办？",
+   "talk": "堆不能直接删中间的数，所以用懒删除：旧数滑出窗口时，先记一笔「该删了」，并把那一边的有效个数减 1，等它浮到堆顶才真的弹出；两边按有效个数保持平衡。每个数进出堆各一次，每次加数平摊 O(log k)。埋在深处的死数要等浮上来才删，空间最坏 O(n)。",
+   "why": [
+    "窗口大小 `k` 是 2，依次加入 1、3、10，每次都问中位数：\n1. 加入 1：窗口 [1]，只有一个数，中位数 1.0。\n2. 加入 3：窗口 [1, 3]，两个数，(1 + 3) / 2 = 2.0。\n3. 加入 10：窗口里已经有 2 个数，最老的 1 滑出去，窗口变成 [3, 10]。1 在左边盒子里，只记一笔「该删了」，左边有效个数减 1，因为它正好在堆顶，马上被弹出。\n4. 窗口 [3, 10]，中位数 (3 + 10) / 2 = 6.5。\n所以答案是 [None, None, 1.0, None, 2.0, None, 6.5]",
+    "窗口大小 `k` 是 3，依次加入 5、2、8、2、9、1，每次都问中位数：\n1. 窗口 [5]，中位数 5.0。\n2. 窗口 [5, 2]，排好是 2、5，(2 + 5) / 2 = 3.5。\n3. 窗口 [5, 2, 8]，排好是 2、5、8，正中间 5.0。\n4. 加入第二个 2，5 滑出去，窗口 [2, 8, 2]，排好是 2、2、8，正中间 2.0。\n5. 加入 9，2 滑出去，窗口 [8, 2, 9]，排好是 2、8、9，正中间 8.0。\n6. 加入 1，8 滑出去，窗口 [2, 9, 1]，排好是 1、2、9，正中间 2.0。\n所以答案是 [None, None, 5.0, None, 3.5, None, 5.0, None, 2.0, None, 8.0, None, 2.0]"
+   ],
+   "s2": "原题收下所有的数，用左右两个堆装一半一半。现在只看最近 `k` 个数：新加一支队伍 `window` 记谁最老，超过 `k` 个时最老的滑出去。堆不能直接删中间的数，所以用懒删除：先在 `dead_small` 或 `dead_large` 里记一笔，等它到堆顶再弹出，两边个数改用 `small_n`、`large_n` 记，其余和原题一样。",
+   "en": {
+    "title": "Sliding Window Median",
+    "ask": "Build a `MedianFinder` that can tell the median at any time, with a window size `k` given at creation. `addNum` takes a new number, and if there are already `k` numbers, the earliest added one slides out of the window and no longer counts. `findMedian` returns the median of the numbers now in the window: the middle number if the count is odd, the average of the two middle numbers if even, and 0.0 if there are none.",
+    "hint": "An old number must leave the heaps but a heap cannot delete from the middle: first note it in `dead_small` or `dead_large` (lazy deletion), pop it when it reaches the top, and count each side with `small_n` and `large_n`.",
+    "was": "Every number added to the stream counts forever",
+    "now": "Only the latest `k` numbers (a sliding window) count; old numbers slide out and the median of the window is always available",
+    "q": "What if you only want the median of the latest k numbers, so old ones must slide out, but a heap cannot delete from the middle: what do you do?",
+    "talk": "A heap cannot delete from the middle, so I use lazy deletion: when an old number slides out of the window I only note that it is due for deletion and lower the valid count of its side, and I really pop it when it floats to the top; the two sides stay balanced by valid counts. Each number enters and leaves a heap once, so adding is O(log k) amortized. Dead numbers buried deep wait until they surface, so space is O(n) in the worst case."
+   },
+   "nick": {
+    "k": "窗口大小",
+    "num": "新数",
+    "heap": "某个堆",
+    "dead": "欠删本",
+    "old": "最老的数",
+    "moved": "搬的数",
+    "total": "总数"
+   }
+  },
+  {
+   "dir": 8,
+   "was": "数是一个一个流进来的，用左右两个堆装一半一半",
+   "now": "数分别在两个已经排好序的数组里，不许合并，用二分很快找出中位数",
+   "title": "两个有序数组的中位数",
+   "ask": "有两条流水线，各自送来的数都是一个比一个不小（从小到大）。`addNum` 把数 `num` 放进第 `line` 条线（0 或 1）的数组。`findMedian` 交出两条线所有数合起来的中位数：单数个是正中间的数，双数个是中间两个的平均，一个数都没有交出 0.0。不许把两个数组合并，要在 O(log(m + n)) 里找到，m、n 是两个数组的长度。",
+   "fn": "MedianFinder",
+   "tests": [
+    {
+     "ops": [
+      "MedianFinder",
+      "addNum",
+      "addNum",
+      "addNum",
+      "findMedian"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       2,
+       1
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      2.0
+     ]
+    },
+    {
+     "ops": [
+      "MedianFinder",
+      "addNum",
+      "addNum",
+      "addNum",
+      "addNum",
+      "addNum",
+      "addNum",
+      "findMedian"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       8,
+       0
+      ],
+      [
+       9,
+       0
+      ],
+      [
+       2,
+       1
+      ],
+      [
+       4,
+       1
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      3.5
+     ]
+    },
+    {
+     "ops": [
+      "MedianFinder",
+      "findMedian"
+     ],
+     "args": [
+      [],
+      []
+     ],
+     "out": [
+      null,
+      0.0
+     ]
+    },
+    {
+     "ops": [
+      "MedianFinder",
+      "addNum",
+      "findMedian",
+      "addNum",
+      "findMedian",
+      "addNum",
+      "findMedian"
+     ],
+     "args": [
+      [],
+      [
+       5,
+       1
+      ],
+      [],
+      [
+       1,
+       0
+      ],
+      [],
+      [
+       7,
+       1
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      5.0,
+      null,
+      3.0,
+      null,
+      5.0
+     ]
+    }
+   ],
+   "hint": "对较短的数组二分：猜它的切口 `i`，另一个数组的切口 `j` 就定了；看切口两边整不整齐，不整齐就把 `i` 往左或往右挪。",
+   "code": "import math\n\nclass MedianFinder:\n    def __init__(self):\n        self.m_small = []\n\n        self.m_large = []\n\n    def addNum(self, num: int, line: int) -> None:\n        if line == 0:\n            self.m_small.append(num)\n        else:\n            self.m_large.append(num)\n\n    def findMedian(self) -> float:\n        total = len(self.m_small) + len(self.m_large)\n\n        if total == 0:\n            return 0.0\n\n        short, long = self.m_small, self.m_large\n        if len(self.m_small) > len(self.m_large):\n            short, long = long, short\n\n        low, high = 0, len(short)\n        half = (total + 1) // 2\n        while low <= high:\n            i = (low + high) // 2\n            j = half - i\n            short_left = short[i - 1] if i > 0 else -math.inf\n            short_right = short[i] if i < len(short) else math.inf\n            long_left = long[j - 1] if j > 0 else -math.inf\n            long_right = long[j] if j < len(long) else math.inf\n            if short_left > long_right:\n                high = i - 1\n            elif long_left > short_right:\n                low = i + 1\n            else:\n                left_max = max(short_left, long_left)\n                if total % 2 == 1:\n                    return float(left_max)\n                right_min = min(short_right, long_right)\n                return (left_max + right_min) / 2",
+   "bridge": "`m_small`、`m_large` 的名字沿用原题，现在是两条流水线送来的有序数组。`total`、`if total == 0:`、`return 0.0` 和 `if len(self.m_small) > len(self.m_large):` 都是原题的。变的是：不再用堆，`findMedian` 用二分找切口，`addNum` 多收 `line`。",
+   "idea": "两个数组都排好了，合并要 O(m + n)。改成对较短的数组二分：猜它的切口 `i`，另一个数组的切口 `j = half - i` 就定了，左边正好占一半。看切口两边：左边最大的不比右边最小的大，就找对了，否则 `i` 往左或往右挪。例子里数是 1、3 和 2，切好后左边最大的是 2，个数是单数，所以交出 [None, None, None, None, 2.0]。",
+   "ex": [
+    "改了：拿出 `math` 工具箱：下面要用 `math.inf`（无穷大）当「切口外面什么也没有」的占位。",
+    "",
+    "和原题一样：`MedianFinder` 是能随时说出中位数的东西。",
+    "和原题一样：准备工作：造好两个盒子。",
+    "和原题一样：`m_small` 是第 0 条流水线的数，现在是一个从小到大排好的数组（名字沿用原题，不是「小的一半」）。",
+    "",
+    "和原题一样：`m_large` 是第 1 条流水线的数，也是一个排好的数组。",
+    "",
+    "改了：`addNum` 现在多收一个 `line`：这个数 `num` 是哪条流水线送来的（0 或 1）。",
+    "新加的：如果是第 0 条送来的……",
+    "改了：……放到 `m_small` 最后面。每条线送来的数一个比一个不小，所以放完仍然是排好的。",
+    "新加的：否则是第 1 条送来的……",
+    "改了：……放到 `m_large` 最后面。",
+    "",
+    "和原题一样：`findMedian` 说出两个数组合起来的中位数。",
+    "和原题一样：一共有几个数：两个数组的个数加起来。",
+    "",
+    "和原题一样：一个数都没有……",
+    "和原题一样：……就交出 0.0。",
+    "",
+    "新加的：`short`、`long` 先分别叫两个数组。例子 [1, 3] 和 [2] 里，`short` 要变成 [2]。",
+    "和原题一样：如果 `m_small` 比 `m_large` 长……",
+    "新加的：……就把两个名字对调，保证 `short` 是短的那个数组。",
+    "",
+    "新加的：`low`、`high` 是二分的范围：`short` 的切口 `i` 只能在 0 到 `len(short)` 之间。",
+    "新加的：`half` 是左边要占的个数：总数加 1 再整除 2。总数是单数时，左边多放一个。例子里是 2。",
+    "新加的：只要范围还没缩没，就接着二分。",
+    "新加的：猜 `short` 的切口 `i`，取范围的中间。`short` 的前 `i` 个数放左边。",
+    "新加的：`long` 的切口 `j` 就定了：左边一共要 `half` 个，所以 `long` 要放 `half - i` 个。",
+    "新加的：`short` 切口左边的数；`i` 是 0 时左边没有数，用负无穷表示。",
+    "新加的：`short` 切口右边的数；右边没有数时用正无穷。",
+    "新加的：`long` 切口左边的数，没有就用负无穷。",
+    "新加的：`long` 切口右边的数，没有就用正无穷。",
+    "新加的：如果 `short` 左边的数比 `long` 右边的数还大，说明 `short` 放左边的放太多了……",
+    "新加的：……`high` 缩到 `i - 1`，切口往左挪。",
+    "新加的：否则如果 `long` 左边的数比 `short` 右边的数还大，说明 `short` 放左边的放太少了……",
+    "新加的：……`low` 提到 `i + 1`，切口往右挪。",
+    "新加的：否则切口两边整齐了：左边的数都不比右边的大。",
+    "新加的：左边最大的数，就是 `short`、`long` 左边那两个里大的。",
+    "新加的：总数是单数，中位数就是左边最大的……",
+    "改了：……交出它，变成带小数点的数。例子里是 2.0。",
+    "新加的：总数是双数，右边最小的数是两个右边里小的……",
+    "改了：……中位数是左边最大的和右边最小的平均。"
+   ],
+   "q": "如果数不是流进来的，而是已经在两个排好序的数组里，不让你合并，怎样在 O(log(m + n)) 里找到中位数？",
+   "talk": "两个数组各自有序，合并要 O(m + n)，不行。对较短的数组二分：猜它切在 i，另一个数组的切口 j = half - i 就定了，左边正好占一半。比较切口两边四个数：左边最大的不超过右边最小的，就找到了，否则 i 往左或往右挪。时间 O(log(min(m, n)))，空间 O(1)。",
+   "why": [
+    "第 0 条线送来 1、3，第 1 条线送来 2，一共 3 个数：\n1. `m_small` 是 [1, 3]，`m_large` 是 [2]，`m_small` 更长，对调后 `short` 是 [2]，`long` 是 [1, 3]。`half` 是 (3 + 1) // 2 = 2。\n2. 第一次猜 `i` = 0，`j` = 2：`short_left` 是负无穷，`short_right` 是 2，`long_left` 是 3，`long_right` 是正无穷。`long_left` 3 比 `short_right` 2 大，`short` 放左边太少，`low` 变成 1。\n3. 第二次猜 `i` = 1，`j` = 1：`short_left` 是 2，`short_right` 是正无穷，`long_left` 是 1，`long_right` 是 3。两边整齐了。\n4. 左边最大的是 2 和 1 里大的 2，总数是单数，中位数就是 2.0。\n所以答案是 [None, None, None, None, 2.0]",
+    "第 0 条线送来 1、3、8、9，第 1 条线送来 2、4，一共 6 个数：\n1. `m_small` 更长，对调后 `short` 是 [2, 4]，`long` 是 [1, 3, 8, 9]，`half` 是 (6 + 1) // 2 = 3。\n2. 猜 `i` = 1，`j` = 2：`short_left` 是 2，`short_right` 是 4，`long_left` 是 3，`long_right` 是 8。\n3. `short_left` 2 不比 `long_right` 8 大，`long_left` 3 也不比 `short_right` 4 大，两边整齐了。\n4. 左边最大的是 2 和 3 里大的 3，右边最小的是 4 和 8 里小的 4，总数是双数，中位数 (3 + 4) / 2 = 3.5。\n所以答案是 [None, None, None, None, None, None, None, 3.5]"
+   ],
+   "s2": "原题是数一个一个流进来，用左右两个堆装一半一半。现在数分别放在两个已经排好序的数组里，不许合并（合并要 O(m + n)）：对较短的数组二分，猜它的切口，另一个数组的切口也就定了，看切口两边整不整齐，不整齐就把切口往左或往右挪。`total`、空数组交出 0.0 这些照原题。",
+   "en": {
+    "title": "Median of Two Sorted Lines",
+    "ask": "Two production lines each send numbers that never go down (sorted from small to large). `addNum` puts the number `num` into the array of line `line` (0 or 1). `findMedian` returns the median of all numbers from both lines together: the middle number if the count is odd, the average of the two middle numbers if even, and 0.0 if there are none. You may not merge the two arrays; find it in O(log(m + n)), where m and n are the array lengths.",
+    "hint": "Binary search on the shorter array: guess its cut `i`, which fixes the other array's cut `j`; check whether the numbers around the cuts are in order, and move `i` left or right if not.",
+    "was": "Numbers flow in one by one and two heaps hold the two halves",
+    "now": "The numbers sit in two sorted arrays that may not be merged, and binary search finds the median fast",
+    "q": "What if the numbers are not a stream but already sit in two sorted arrays, and you may not merge them: how do you find the median in O(log(m + n))?",
+    "talk": "Both arrays are sorted, and merging costs O(m + n), which is too slow. I binary search on the shorter array: guess its cut i, which fixes the other array's cut j = half - i so that the left side holds half of the numbers. If the biggest number on the left is not above the smallest number on the right, I am done; otherwise I move i left or right. Time is O(log(min(m, n))) and space is O(1)."
+   },
+   "nick": {
+    "num": "新数",
+    "line": "哪条线",
+    "total": "总数",
+    "short": "短数组",
+    "long": "长数组",
+    "low": "左界",
+    "high": "右界",
+    "half": "左边个数",
+    "i": "短的切口",
+    "j": "长的切口",
+    "short_left": "短左",
+    "short_right": "短右",
+    "long_left": "长左",
+    "long_right": "长右",
+    "left_max": "左最大",
+    "right_min": "右最小"
+   }
+  }
+ ]
+}

@@ -1,0 +1,838 @@
+{
+ "id": "lru-cache",
+ "vars": [
+  {
+   "dir": 5,
+   "was": "东西放进去以后一直有效，只会因为被挤出去才没有",
+   "now": "每样东西放进去时带一个寿命 `ttl`，过了时间再 `get` 就当它不存在，同时还要限制容量",
+   "title": "会过期的柜子",
+   "ask": "设计一个会过期的小柜子 `LRUCache`，`capacity` 是最多放几样。`put` 要多给两样：现在的时刻 `now` 和寿命 `ttl`，放进的东西到 `now + ttl` 这一刻就过期；同一个 `key` 再放就换成新的。`get` 也要多给 `now`，没有或已过期就交出 -1，取到算刚用过。过期的不占地方；放不下时扔最久没用的。`now` 不会变小。",
+   "fn": "LRUCache",
+   "tests": [
+    {
+     "ops": [
+      "LRUCache",
+      "put",
+      "put",
+      "get",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       10,
+       0,
+       5
+      ],
+      [
+       2,
+       20,
+       1,
+       2
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       1,
+       4
+      ],
+      [
+       1,
+       5
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      20,
+      -1,
+      10,
+      -1
+     ]
+    },
+    {
+     "ops": [
+      "LRUCache",
+      "put",
+      "put",
+      "put",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       10,
+       0,
+       9
+      ],
+      [
+       2,
+       20,
+       0,
+       2
+      ],
+      [
+       3,
+       30,
+       3,
+       9
+      ],
+      [
+       1,
+       4
+      ],
+      [
+       2,
+       4
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      10,
+      -1,
+      30
+     ]
+    },
+    {
+     "ops": [
+      "LRUCache",
+      "put",
+      "put",
+      "put",
+      "get",
+      "put",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       1,
+       0,
+       3
+      ],
+      [
+       2,
+       2,
+       1,
+       10
+      ],
+      [
+       1,
+       5,
+       2,
+       10
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       3,
+       3,
+       4,
+       2
+      ],
+      [
+       2,
+       5
+      ],
+      [
+       3,
+       5
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      5,
+      null,
+      -1,
+      3
+     ]
+    }
+   ],
+   "hint": "每样东西多记一个过期时刻 `expire`，再配一个小根堆 `heap` 按过期时刻排队；`get`、`put` 开头先 `clean` 掉到点的。",
+   "code": "class Node:\n    def __init__(self, key, val, expire):\n        self.key = key\n        self.val = val\n        self.expire = expire\n        self.prev = None\n        self.next = None\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.cap = capacity\n        self.cache = {}\n        self.heap = []\n        self.left = Node(0, 0, 0)\n        self.right = Node(0, 0, 0)\n        self.left.next = self.right\n        self.right.prev = self.left\n\n    def remove(self, node):\n        prev_node = node.prev\n        next_node = node.next\n        prev_node.next = next_node\n        next_node.prev = prev_node\n\n    def insert(self, node):\n        prev_node = self.right.prev\n        next_node = self.right\n        prev_node.next = node\n        node.prev = prev_node\n        node.next = next_node\n        next_node.prev = node\n\n    def clean(self, now):\n        while self.heap and self.heap[0][0] <= now:\n            expire, key = heapq.heappop(self.heap)\n            if key in self.cache and self.cache[key].expire == expire:\n                self.remove(self.cache[key])\n                del self.cache[key]\n\n    def get(self, key: int, now: int) -> int:\n        self.clean(now)\n        if key in self.cache:\n            node = self.cache[key]\n            self.remove(node)\n            self.insert(node)\n            return node.val\n        return -1\n\n    def put(self, key: int, value: int, now: int, ttl: int) -> None:\n        self.clean(now)\n        if key in self.cache:\n            old_node = self.cache[key]\n            self.remove(old_node)\n\n        new_node = Node(key, value, now + ttl)\n        self.cache[key] = new_node\n        self.insert(new_node)\n        heapq.heappush(self.heap, (now + ttl, key))\n\n        if len(self.cache) > self.cap:\n            lru_node = self.left.next\n            self.remove(lru_node)\n            del self.cache[lru_node.key]",
+   "bridge": "`Node` 多存一个 `expire`；新加帮手 `clean`，用小根堆 `heap` 把到点的车厢拆掉；`get` 和 `put` 多收一个时刻 `now`，开头先 `self.clean(now)`。`remove`、`insert` 和扔最久没用的那几句都没变。",
+   "idea": "原题的火车加记事本管「最久没用的先扔」。再加一个小根堆：每放进一样东西，就把（过期时刻, 编号）放进去，最早过期的总在最前面。每次 `get`、`put` 开头，先把堆里到点的一个个拿出来，拆掉对应的车厢。例子里 2 号东西在时刻 3 过期，所以 get(2, 3) 是 -1，这一串交出 [None, None, None, 20, -1, 10, -1]。",
+   "ex": [
+    "和原题一样：`Node` 是小火车上的一节车厢（节点），每节装一条数据。",
+    "改了：造车厢多填一样 `expire`，也就是这样东西「到哪个时刻过期」。",
+    "和原题一样：把编号 `key` 写在车厢上，以后扔掉这节车厢时，靠它去记事本里划掉。",
+    "和原题一样：把值 `val` 放进车厢。",
+    "新加的：把过期的时刻写在车厢上。例子里 put(1, 10, 0, 5) 在时刻 0 放进 1 号、寿命 5，所以它的 `expire` 是 5。",
+    "和原题一样：`prev` 是往前连的钩子，刚造好时还没挂上，先空着（`None`）。",
+    "和原题一样：`next` 是往后连的钩子，也先空着。",
+    "",
+    "和原题一样：`LRUCache` 就是要做的小柜子。",
+    "和原题一样：造柜子时自动运行的准备工作，`capacity` 是柜子最多放几样东西。",
+    "和原题一样：把容量记在柜子身上，叫 `self.cap`。",
+    "和原题一样：一本空记事本（字典）`cache`，写上编号 `key`，就能马上查到它的车厢。",
+    "新加的：准备一个空的小根堆 `heap`（最小的总在最前面）。里面放（过期时刻, 编号）这样一包一包的东西，最早过期的永远在最前面，一眼就能看到。",
+    "改了：车厢现在要填三样（编号、值、过期时刻），门卫也跟着填三个 0。",
+    "改了：右边的门卫也跟着填三个 0。",
+    "和原题一样：把 `left` 往后的钩子挂到 `right` 上。",
+    "和原题一样：把 `right` 往前的钩子挂到 `left` 上。两个门卫手拉手，火车现在是空的。",
+    "",
+    "和原题一样：帮手方法 `remove`，把车厢 `node` 从火车里拆出来。",
+    "和原题一样：先记住 `node` 前面那节车厢，叫 `prev_node`。",
+    "和原题一样：再记住它后面那节车厢，叫 `next_node`。",
+    "和原题一样：让前面那节直接连到后面那节，跳过 `node`。",
+    "和原题一样：让后面那节往前连回前面那节，`node` 就被拆下来了。",
+    "",
+    "和原题一样：帮手方法 `insert`，把车厢 `node` 挂到最右边，表示它刚刚用过。",
+    "和原题一样：`prev_node` 是现在最右边的真车厢（`right` 前面那节）。",
+    "和原题一样：`next_node` 就是右门卫 `right`，新车厢插在这两节中间。",
+    "和原题一样：让 `prev_node` 往后连到新车厢 `node`。",
+    "和原题一样：新车厢往前连回 `prev_node`。",
+    "和原题一样：新车厢往后连到右门卫 `right`。",
+    "和原题一样：右门卫往前连到新车厢，四个钩子挂好了。",
+    "",
+    "新加的：帮手方法 `clean`：把到了时刻 `now` 已经过期的东西全部扔掉。每次 `get` 和 `put` 一开头都先调用它。",
+    "新加的：只要堆里还有东西，并且最前面那包（最早过期的）过期时刻 `<= now`（到点了），就一直处理。`heap[0][0]` 是最前面那包的过期时刻。例子里时刻 3 时，2 号的过期时刻 3 到点了。",
+    "新加的：`heappop` 把最早过期的那包拿出来，拆成过期时刻 `expire` 和编号 `key`。",
+    "新加的：要小心，堆里的包可能是旧的：那个编号早被扔掉，或者重新放过、有了新的过期时刻。只有记事本里还有它，并且车厢上的过期时刻正好是这包的时刻，才是真的过期。",
+    "新加的：把过期的车厢从火车上拆下来。",
+    "新加的：也把它从记事本里划掉。",
+    "",
+    "改了：`get` 多收一个 `now`，也就是现在的时刻。",
+    "新加的：先把到点的东西清掉，再查。过期的东西查不到，直接落到最后交出 -1。",
+    "和原题一样：`in` 是查记事本里有没有这个 `key`。",
+    "和原题一样：有的话，从记事本里查出它的车厢，叫 `node`。",
+    "和原题一样：先把这节车厢从原来的位置拆下来……",
+    "和原题一样：……再挂到最右边，表示它刚刚被用过。",
+    "和原题一样：交出车厢里的值。`return` 就是交出答案，这个方法马上结束。",
+    "和原题一样：记事本里没有这个编号，交出 -1，表示「没找到」。",
+    "",
+    "改了：`put` 多收两个：`now` 是现在的时刻，`ttl` 是这样东西的寿命，能活多久。",
+    "新加的：放新东西之前也先清一遍。过期的不能再占柜子的地方，更不能把还活着的东西挤走。",
+    "和原题一样：`in` 是查记事本里有没有这个 `key`。",
+    "和原题一样：从记事本里查出旧车厢 `old_node`……",
+    "和原题一样：……把旧车厢拆掉，等一下换一节装新值的车厢。",
+    "",
+    "改了：新车厢多填一样过期的时刻 `now + ttl`。例子里 put(1, 10, 0, 5) 是 0 + 5 = 5。",
+    "和原题一样：在记事本里写上：这个 `key` 对应新车厢。",
+    "和原题一样：把新车厢挂到最右边，因为它刚刚用过。",
+    "新加的：把（过期时刻, 编号）这一包放进小根堆，以后到了点，`clean` 才找得到它。`heappush` 是往堆里放。",
+    "",
+    "和原题一样：`len` 是数一数有几个。东西比容量还多，就要扔一样。",
+    "和原题一样：左门卫后面那节，就是最久没用的车厢 `lru_node`。",
+    "和原题一样：把它从火车上拆下来。",
+    "和原题一样：`del` 是删掉：用车厢上写的编号，把它从记事本里也划掉。"
+   ],
+   "q": "如果每样东西放进去时带一个寿命，过了时间再 `get` 就当它不存在，同时还要限制容量，怎么改？",
+   "talk": "原来的火车只管「最久没用」，不知道谁过期了。我再配一个按过期时刻排序的小根堆，每次操作开头把到点的东西全部清掉，过期的就不会占位，也不会把活着的挤走。每样东西最多进堆、出堆各一次，摊下来每个操作 O(log n)，字典、火车和堆一共 O(n) 空间。",
+   "why": [
+    "容量是 2，一步一步看：\n1. put(1, 10, 0, 5)：1 号在时刻 0 放进，5 过期。柜子 {1}。\n2. put(2, 20, 1, 2)：2 号在时刻 1 放进，1 + 2 = 3 过期。柜子 {1, 2}。\n3. get(2, 2)：时刻 2，最早过期的是 3，还没到点，查到 20。\n4. get(2, 3)：时刻 3，2 号到点了，被清掉，交出 -1。\n5. get(1, 4)：时刻 4，1 号要到 5 才过期，查到 10。\n6. get(1, 5)：时刻 5，1 号到点了，被清掉，交出 -1。\n七个操作里造柜子和两个 put 不交出东西。\n所以答案是 [None, None, None, 20, -1, 10, -1]",
+    "容量是 2，一步一步看：\n1. put(1, 10, 0, 9)：1 号在时刻 0 放进，9 过期。柜子 {1}。\n2. put(2, 20, 0, 2)：2 号在时刻 0 放进，2 过期。柜子 {1, 2}，最久没用的是 1。\n3. put(3, 30, 3, 9)：时刻 3，先清：2 号过期时刻 2 <= 3，被清掉，柜子只剩 {1}。再放 3 号，柜子 {1, 3}，没超过容量，不用扔。要是不先清，2 号还占着位置，就会把活着的 1 号挤走。\n4. get(1, 4)：查到 10。get(2, 4)：没有，交出 -1。get(3, 4)：查到 30。\n所以答案是 [None, None, None, None, 10, -1, 30]"
+   ],
+   "s2": "原题只靠「最久没用」来扔，容量满了才扔。现在每样东西还有寿命：`Node` 多存过期时刻 `expire`，再用一个小根堆 `heap` 按过期时刻排队；每次 `get`、`put` 开头先 `clean` 清掉到点的，过期的东西不再占地方，其余的写法和原题一样。",
+   "en": {
+    "title": "Cabinet With Expiry",
+    "ask": "Design a small cabinet `LRUCache` that holds at most `capacity` things. `put(key, value, now, ttl)` stores `key` with `value` at time `now`, and it expires at time `now + ttl`; putting the same `key` again replaces it. `get(key, now)` returns the value at time `now`, or -1 if it is missing or expired, and a hit counts as just used. Expired things take no room; when full, throw out the least recently used. `now` never goes down.",
+    "hint": "Store an expiry time `expire` in each node and keep a min-heap `heap` ordered by expiry; at the start of `get` and `put`, `clean` everything that is due.",
+    "was": "Things stay valid after being put in and only disappear when pushed out",
+    "now": "Every item has a lifetime `ttl` when put in; `get` after it has expired acts as if it is gone, and the capacity still applies",
+    "q": "If every item has a lifetime when put in, and `get` after expiry must act as if it is gone while the capacity still applies, how do you change the design?",
+    "talk": "The old list only knows who was least recently used, not who has expired. I add a min-heap ordered by expiry time and clean out everything that is due at the start of each operation, so expired items take no room and never push out live ones. Each item enters and leaves the heap at most once, so each operation is O(log n) amortized, and the dictionary, list and heap use O(n) space."
+   },
+   "nick": {
+    "key": "编号",
+    "val": "值",
+    "expire": "过期时刻",
+    "capacity": "容量",
+    "node": "车厢",
+    "prev_node": "前一节",
+    "next_node": "后一节",
+    "now": "现在时刻",
+    "value": "新值",
+    "ttl": "寿命",
+    "new_node": "新车厢",
+    "old_node": "旧车厢",
+    "lru_node": "最久没用"
+   }
+  },
+  {
+   "dir": 6,
+   "was": "柜子只有 `get` 和 `put` 两个操作",
+   "now": "多一个 O(1) 的操作 `pick`：按给定的数 `r` 从柜子里取一个东西的编号（随机取一个）",
+   "title": "随机抽一个编号",
+   "ask": "在原题的小柜子上再加一个操作 pick(r)：交出柜子里某一样东西的编号，要 O(1)。柜子里的东西另外按「搬进来的先后」排在一排格子里（0 号格、1 号格……）：新编号放进最后一格；重新 `put` 已有的编号，格子不动；一样东西被扔掉时，最后一格的编号搬过去补空位。pick(r) 交出第 r 除以东西个数的余数号格里的编号，柜子空就交出 -1，不算用过。",
+   "fn": "LRUCache",
+   "tests": [
+    {
+     "ops": [
+      "LRUCache",
+      "put",
+      "put",
+      "put",
+      "pick",
+      "pick",
+      "put",
+      "pick",
+      "pick",
+      "pick"
+     ],
+     "args": [
+      [
+       3
+      ],
+      [
+       1,
+       10
+      ],
+      [
+       2,
+       20
+      ],
+      [
+       3,
+       30
+      ],
+      [
+       0
+      ],
+      [
+       4
+      ],
+      [
+       4,
+       40
+      ],
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       5
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      1,
+      2,
+      null,
+      4,
+      2,
+      3
+     ]
+    },
+    {
+     "ops": [
+      "LRUCache",
+      "pick",
+      "put",
+      "put",
+      "get",
+      "put",
+      "pick",
+      "pick"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       7
+      ],
+      [
+       5,
+       1
+      ],
+      [
+       6,
+       2
+      ],
+      [
+       5
+      ],
+      [
+       7,
+       3
+      ],
+      [
+       0
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      -1,
+      null,
+      null,
+      1,
+      null,
+      5,
+      7
+     ]
+    },
+    {
+     "ops": [
+      "LRUCache",
+      "put",
+      "put",
+      "put",
+      "put",
+      "pick",
+      "pick",
+      "pick"
+     ],
+     "args": [
+      [
+       3
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       1,
+       9
+      ],
+      [
+       3,
+       3
+      ],
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      1,
+      2,
+      3
+     ]
+    }
+   ],
+   "hint": "格子用数组 `keys`，再用记事本 `slot` 记编号住在第几格；扔掉一个时，把最后一格搬过去补空位，再 `pop` 掉最后一格。",
+   "code": "class Node:\n    def __init__(self, key, val):\n        self.key = key\n        self.val = val\n        self.prev = None\n        self.next = None\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.cap = capacity\n        self.cache = {}\n        self.keys = []\n        self.slot = {}\n        self.left = Node(0, 0)\n        self.right = Node(0, 0)\n        self.left.next = self.right\n        self.right.prev = self.left\n\n    def remove(self, node):\n        prev_node = node.prev\n        next_node = node.next\n        prev_node.next = next_node\n        next_node.prev = prev_node\n\n    def insert(self, node):\n        prev_node = self.right.prev\n        next_node = self.right\n        prev_node.next = node\n        node.prev = prev_node\n        node.next = next_node\n        next_node.prev = node\n\n    def drop(self, key):\n        i = self.slot[key]\n        last = self.keys[-1]\n        self.keys[i] = last\n        self.slot[last] = i\n        self.keys.pop()\n        del self.slot[key]\n\n    def pick(self, r: int) -> int:\n        if not self.keys:\n            return -1\n        return self.keys[r % len(self.keys)]\n\n    def get(self, key: int) -> int:\n        if key in self.cache:\n            node = self.cache[key]\n            self.remove(node)\n            self.insert(node)\n            return node.val\n        return -1\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.cache:\n            old_node = self.cache[key]\n            self.remove(old_node)\n        else:\n            self.slot[key] = len(self.keys)\n            self.keys.append(key)\n\n        new_node = Node(key, value)\n        self.cache[key] = new_node\n        self.insert(new_node)\n\n        if len(self.cache) > self.cap:\n            lru_node = self.left.next\n            self.remove(lru_node)\n            del self.cache[lru_node.key]\n            self.drop(lru_node.key)",
+   "bridge": "火车、记事本 `cache`、`get`、`remove`、`insert` 都没变。新加的是 `keys`（一排格子）、`slot`（编号住在第几格）、`drop`（补空位）和 `pick`；`put` 里放新编号时登记格子，扔最久没用的时调用 `drop`。",
+   "idea": "O(1) 的随机取要两样东西配合：数组 `keys` 能按号码直接取，记事本 `slot` 能直接查到编号住在第几格。扔掉一样东西时，在数组中间挖个洞要挪很多个，所以把最后一格搬过来补洞，再去掉最后一格，也是 O(1)。例子里先放 1、2、3，再放 4 时扔掉 1，4 补到 0 号格，格子变成 [4, 2, 3]，这一串交出 [None, None, None, None, 1, 2, None, 4, 2, 3]。",
+   "ex": [
+    "和原题一样：`Node` 是小火车上的一节车厢（节点），每节装一条数据。",
+    "和原题一样：造新车厢时自动运行；`key` 是编号，`val` 是值。",
+    "和原题一样：把编号 `key` 写在车厢上，以后扔掉这节车厢时，靠它去记事本里划掉。",
+    "和原题一样：把值 `val` 放进车厢。",
+    "和原题一样：`prev` 是往前连的钩子，刚造好时还没挂上，先空着（`None`）。",
+    "和原题一样：`next` 是往后连的钩子，也先空着。",
+    "",
+    "和原题一样：`LRUCache` 就是要做的小柜子。",
+    "和原题一样：造柜子时自动运行的准备工作，`capacity` 是柜子最多放几样东西。",
+    "和原题一样：把容量记在柜子身上，叫 `self.cap`。",
+    "和原题一样：一本空记事本（字典）`cache`，写上编号 `key`，就能马上查到它的车厢。",
+    "新加的：一排格子 `keys`，按搬进来的先后放着柜子里所有东西的编号，0 号格最先搬进来。",
+    "新加的：记事本 `slot`：写上编号 `key`，就能马上查到它住在第几格。",
+    "和原题一样：造一节假车厢 `left` 放在火车最左边当门卫，紧挨着它右边的就是最久没用的东西。",
+    "和原题一样：再造一节假车厢 `right` 放在最右边当门卫，紧挨着它左边的就是刚刚用过的东西。",
+    "和原题一样：把 `left` 往后的钩子挂到 `right` 上。",
+    "和原题一样：把 `right` 往前的钩子挂到 `left` 上。两个门卫手拉手，火车现在是空的。",
+    "",
+    "和原题一样：帮手方法 `remove`，把车厢 `node` 从火车里拆出来。",
+    "和原题一样：先记住 `node` 前面那节车厢，叫 `prev_node`。",
+    "和原题一样：再记住它后面那节车厢，叫 `next_node`。",
+    "和原题一样：让前面那节直接连到后面那节，跳过 `node`。",
+    "和原题一样：让后面那节往前连回前面那节，`node` 就被拆下来了。",
+    "",
+    "和原题一样：帮手方法 `insert`，把车厢 `node` 挂到最右边，表示它刚刚用过。",
+    "和原题一样：`prev_node` 是现在最右边的真车厢（`right` 前面那节）。",
+    "和原题一样：`next_node` 就是右门卫 `right`，新车厢插在这两节中间。",
+    "和原题一样：让 `prev_node` 往后连到新车厢 `node`。",
+    "和原题一样：新车厢往前连回 `prev_node`。",
+    "和原题一样：新车厢往后连到右门卫 `right`。",
+    "和原题一样：右门卫往前连到新车厢，四个钩子挂好了。",
+    "",
+    "新加的：帮手方法 `drop`：一样东西被扔掉时，把它的格子补上，保证格子里没有空位。",
+    "新加的：先查出要扔的东西住在第几格，叫 `i`。例子里扔 1 号，它住在 0 号格，`i` 是 0。",
+    "新加的：`keys[-1]` 是最后一格。取出最后一格里的编号，叫 `last`。例子里最后一格是 4。",
+    "新加的：把 `last` 搬到第 `i` 格，盖掉要扔的那个。例子里 4 搬到 0 号格，格子变成 [4, 2, 3, 4]。",
+    "新加的：记事本里更新：`last` 现在住在第 `i` 格。",
+    "新加的：`pop` 把最后一格去掉（它已经搬走了），格子变成 [4, 2, 3]。",
+    "新加的：把被扔掉的编号从记事本 `slot` 里划掉。",
+    "",
+    "新加的：新操作 `pick`：按给定的数 `r` 取一个编号，代替「随机取」。为了让答案能判对错，随机数由题目给。",
+    "新加的：`not self.keys` 是「格子里一个都没有」，就是柜子空了。",
+    "新加的：柜子空的，交出 -1。",
+    "新加的：`r % len(self.keys)` 是 `r` 除以东西个数的余数，落在 0 到「个数 - 1」之间，正好是某一格的号码。交出那一格的编号。不算用过，所以不挪火车。例子里 `r` 是 4，有 3 样，4 % 3 = 1，交出 1 号格里的 2。",
+    "",
+    "和原题一样：`get` 按编号 `key` 取东西。",
+    "和原题一样：`in` 是查记事本里有没有这个 `key`。",
+    "和原题一样：有的话，从记事本里查出它的车厢，叫 `node`。",
+    "和原题一样：先把这节车厢从原来的位置拆下来……",
+    "和原题一样：……再挂到最右边，表示它刚刚被用过。",
+    "和原题一样：交出车厢里的值。`return` 就是交出答案，这个方法马上结束。",
+    "和原题一样：记事本里没有这个编号，交出 -1，表示「没找到」。",
+    "",
+    "和原题一样：`put` 把编号 `key` 和值 `value` 放进柜子，不交出答案。",
+    "和原题一样：`in` 是查记事本里有没有这个 `key`。",
+    "和原题一样：从记事本里查出旧车厢 `old_node`……",
+    "和原题一样：……把旧车厢拆掉，等一下换一节装新值的车厢。",
+    "新加的：如果记事本里没有这个编号，是第一次放它……",
+    "新加的：……它要住进下一个空格，号码就是现在格子的个数 `len(self.keys)`。重新放已有的编号，格子不动。",
+    "新加的：把编号放进最后一格。`append` 是放到列表末尾。",
+    "",
+    "和原题一样：造一节新车厢，装上这次的 `key` 和 `value`。",
+    "和原题一样：在记事本里写上：这个 `key` 对应新车厢。",
+    "和原题一样：把新车厢挂到最右边，因为它刚刚用过。",
+    "",
+    "和原题一样：`len` 是数一数有几个。东西比容量还多，就要扔一样。",
+    "和原题一样：左门卫后面那节，就是最久没用的车厢 `lru_node`。",
+    "和原题一样：把它从火车上拆下来。",
+    "和原题一样：`del` 是删掉：用车厢上写的编号，把它从记事本里也划掉。",
+    "新加的：被扔掉的东西，别忘了把它的格子补上。"
+   ],
+   "q": "除了 `get` 和 `put`，还要支持「随机取一个」，而且每个操作都要 O(1)，怎么做？",
+   "talk": "随机取要能按号码直接拿，所以用数组存编号，再用记事本记每个编号在数组里的位置。删除时不在中间挖洞，而是把最后一个搬过来补空位，再去掉最后一个，都是 O(1)。`get`、`put`、`pick` 每个操作都是 O(1)，多用的空间是 O(n)。",
+   "why": [
+    "容量是 3，一步一步看（括号里是格子）：\n1. 放 1、2、3：格子 [1, 2, 3]。\n2. pick(0)：0 % 3 = 0，交出 0 号格的 1。pick(4)：4 % 3 = 1，交出 1 号格的 2。\n3. put(4, 40)：4 放进最后一格，格子 [1, 2, 3, 4]，一共 4 样，超过 3。最久没用的是 1，扔掉：它住在 0 号格，把最后一格的 4 搬过去，再去掉最后一格，格子 [4, 2, 3]。\n4. pick(0) 交出 4；pick(1) 交出 2；pick(5)：5 % 3 = 2，交出 3。\n所以答案是 [None, None, None, None, 1, 2, None, 4, 2, 3]",
+    "容量是 2，一步一步看：\n1. pick(7)：柜子是空的，交出 -1。\n2. put(5, 1)：格子 [5]。put(6, 2)：格子 [5, 6]。\n3. get(5) 交出 1，5 变成刚用过的，最久没用的是 6。\n4. put(7, 3)：格子 [5, 6, 7]，3 样超过 2，扔掉最久没用的 6：它住在 1 号格，把最后一格的 7 搬过去，格子 [5, 7]。\n5. pick(0) 交出 5；pick(1) 交出 7。\n所以答案是 [None, -1, None, None, 1, None, 5, 7]"
+   ],
+   "s2": "原题只有 `get` 和 `put`，用火车加记事本。现在再加一个 O(1) 的 `pick`：另外用数组 `keys` 按搬进来的先后放编号，用记事本 `slot` 记每个编号住在第几格；扔掉东西时，把最后一格搬过来补空位，再去掉最后一格，数组里就一直没有洞，`pick` 直接按号码取。",
+   "en": {
+    "title": "Pick A Random Key",
+    "ask": "Add one more O(1) operation `pick(r)` to the small cabinet: return the key of some thing in it. The keys are also kept in a row of slots (slot 0, slot 1, ...) in the order they came in: a new key goes into the last slot; putting an existing key again leaves its slot alone; when a thing is thrown out, the key in the last slot moves over to fill its place. `pick(r)` returns the key in slot r mod the number of things, or -1 if the cabinet is empty, and does not count as use.",
+    "hint": "Keep the slots in an array `keys` and a dictionary `slot` for which slot each key lives in; when something is thrown out, move the last slot into its place and then `pop` the last slot.",
+    "was": "The cabinet only has the two operations `get` and `put`",
+    "now": "One more O(1) operation `pick` that returns the key of some thing in the cabinet chosen by the given number `r` (a random pick)",
+    "q": "Besides `get` and `put`, what if we must also support picking a random one, with every operation still O(1)?",
+    "talk": "A random pick needs direct access by index, so I keep the keys in an array and a dictionary of where each key sits in it. A delete does not leave a hole: the last element moves into the freed slot and the last slot is removed, all O(1). So `get`, `put` and `pick` are each O(1), with O(n) extra space."
+   },
+   "nick": {
+    "key": "编号",
+    "val": "值",
+    "capacity": "容量",
+    "node": "车厢",
+    "prev_node": "前一节",
+    "next_node": "后一节",
+    "i": "格号",
+    "last": "最后一格",
+    "r": "抽签数",
+    "value": "新值",
+    "new_node": "新车厢",
+    "old_node": "旧车厢",
+    "lru_node": "最久没用"
+   }
+  },
+  {
+   "dir": 7,
+   "was": "只有一个柜子，所有人都用同一个，不管有没有人同时在用",
+   "now": "为了让很多人同时用，把柜子分成 `shards` 个小柜子，编号 `key` 决定去哪个，各管各的",
+   "title": "分块的柜子",
+   "ask": "很多人同时用一个柜子，大家抢同一把锁会很慢。办法是分块：分成 `shards` 个小柜子，编号 `key` 放进第 key % shards 号小柜子，每个小柜子都是原题的 `LRUCache`，容量都是 `capacity`，各扔各的，各配一把锁。实现 ShardedCache(capacity, shards)：`get`、`put` 的规矩和原题一样，只是只在这个小柜子里找、扔。",
+   "fn": "ShardedCache",
+   "tests": [
+    {
+     "ops": [
+      "ShardedCache",
+      "put",
+      "put",
+      "put",
+      "put",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       2,
+       2
+      ],
+      [
+       1,
+       10
+      ],
+      [
+       3,
+       30
+      ],
+      [
+       2,
+       20
+      ],
+      [
+       5,
+       50
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       3
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      -1,
+      20,
+      30
+     ]
+    },
+    {
+     "ops": [
+      "ShardedCache",
+      "put",
+      "put",
+      "get",
+      "put",
+      "get",
+      "get",
+      "put",
+      "get"
+     ],
+     "args": [
+      [
+       1,
+       3
+      ],
+      [
+       3,
+       1
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       3
+      ],
+      [
+       6,
+       3
+      ],
+      [
+       3
+      ],
+      [
+       4
+      ],
+      [
+       7,
+       4
+      ],
+      [
+       4
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      1,
+      null,
+      -1,
+      2,
+      null,
+      -1
+     ]
+    },
+    {
+     "ops": [
+      "ShardedCache",
+      "put",
+      "put",
+      "get",
+      "put",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       2,
+       2
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       3,
+       3
+      ],
+      [
+       1
+      ],
+      [
+       5,
+       5
+      ],
+      [
+       3
+      ],
+      [
+       1
+      ],
+      [
+       5
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      1,
+      null,
+      -1,
+      1,
+      5
+     ]
+    }
+   ],
+   "hint": "原来的 `LRUCache` 整个留着当小柜子；新类里造 `shards` 个放进列表 `parts`，用 `key % self.shards` 找小柜子。",
+   "code": "class Node:\n    def __init__(self, key, val):\n        self.key = key\n        self.val = val\n        self.prev = None\n        self.next = None\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.cap = capacity\n        self.cache = {}\n        self.left = Node(0, 0)\n        self.right = Node(0, 0)\n        self.left.next = self.right\n        self.right.prev = self.left\n\n    def remove(self, node):\n        prev_node = node.prev\n        next_node = node.next\n        prev_node.next = next_node\n        next_node.prev = prev_node\n\n    def insert(self, node):\n        prev_node = self.right.prev\n        next_node = self.right\n        prev_node.next = node\n        node.prev = prev_node\n        node.next = next_node\n        next_node.prev = node\n\n    def get(self, key: int) -> int:\n        if key in self.cache:\n            node = self.cache[key]\n            self.remove(node)\n            self.insert(node)\n            return node.val\n        return -1\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.cache:\n            old_node = self.cache[key]\n            self.remove(old_node)\n\n        new_node = Node(key, value)\n        self.cache[key] = new_node\n        self.insert(new_node)\n\n        if len(self.cache) > self.cap:\n            lru_node = self.left.next\n            self.remove(lru_node)\n            del self.cache[lru_node.key]\n\nclass ShardedCache:\n    def __init__(self, capacity: int, shards: int):\n        self.shards = shards\n        self.parts = [LRUCache(capacity) for _ in range(shards)]\n\n    def get(self, key: int) -> int:\n        return self.parts[key % self.shards].get(key)\n\n    def put(self, key: int, value: int) -> None:\n        self.parts[key % self.shards].put(key, value)",
+   "bridge": "`Node` 和 `LRUCache` 一行没改。新加的类 `ShardedCache`：`parts` 里放 `shards` 个小柜子，`get`、`put` 先用 `key % self.shards` 算出该找哪个，再交给它。",
+   "idea": "很多人同时用时，最怕大家抢同一把锁。分块后，小柜子互不相干，各配一把锁，编号不同的人多半去不同的小柜子，就不用排队。写法很简单：每个小柜子就是原题的 `LRUCache`，`key % self.shards` 决定去哪个。注意每块各扔各的。例子里放 1、3、2、5，1、3、5 都去 1 号小柜子，1 被挤走，交出 [None, None, None, None, None, -1, 20, 30]。",
+   "ex": [
+    "和原题一样：`Node` 是小火车上的一节车厢（节点），每节装一条数据。",
+    "和原题一样：造新车厢时自动运行；`key` 是编号，`val` 是值。",
+    "和原题一样：把编号 `key` 写在车厢上，以后扔掉这节车厢时，靠它去记事本里划掉。",
+    "和原题一样：把值 `val` 放进车厢。",
+    "和原题一样：`prev` 是往前连的钩子，刚造好时还没挂上，先空着（`None`）。",
+    "和原题一样：`next` 是往后连的钩子，也先空着。",
+    "",
+    "和原题一样：`LRUCache` 就是要做的小柜子。",
+    "和原题一样：造柜子时自动运行的准备工作，`capacity` 是柜子最多放几样东西。",
+    "和原题一样：把容量记在柜子身上，叫 `self.cap`。",
+    "和原题一样：一本空记事本（字典）`cache`，写上编号 `key`，就能马上查到它的车厢。",
+    "和原题一样：造一节假车厢 `left` 放在火车最左边当门卫，紧挨着它右边的就是最久没用的东西。",
+    "和原题一样：再造一节假车厢 `right` 放在最右边当门卫，紧挨着它左边的就是刚刚用过的东西。",
+    "和原题一样：把 `left` 往后的钩子挂到 `right` 上。",
+    "和原题一样：把 `right` 往前的钩子挂到 `left` 上。两个门卫手拉手，火车现在是空的。",
+    "",
+    "和原题一样：帮手方法 `remove`，把车厢 `node` 从火车里拆出来。",
+    "和原题一样：先记住 `node` 前面那节车厢，叫 `prev_node`。",
+    "和原题一样：再记住它后面那节车厢，叫 `next_node`。",
+    "和原题一样：让前面那节直接连到后面那节，跳过 `node`。",
+    "和原题一样：让后面那节往前连回前面那节，`node` 就被拆下来了。",
+    "",
+    "和原题一样：帮手方法 `insert`，把车厢 `node` 挂到最右边，表示它刚刚用过。",
+    "和原题一样：`prev_node` 是现在最右边的真车厢（`right` 前面那节）。",
+    "和原题一样：`next_node` 就是右门卫 `right`，新车厢插在这两节中间。",
+    "和原题一样：让 `prev_node` 往后连到新车厢 `node`。",
+    "和原题一样：新车厢往前连回 `prev_node`。",
+    "和原题一样：新车厢往后连到右门卫 `right`。",
+    "和原题一样：右门卫往前连到新车厢，四个钩子挂好了。",
+    "",
+    "和原题一样：`get` 按编号 `key` 取东西。",
+    "和原题一样：`in` 是查记事本里有没有这个 `key`。",
+    "和原题一样：有的话，从记事本里查出它的车厢，叫 `node`。",
+    "和原题一样：先把这节车厢从原来的位置拆下来……",
+    "和原题一样：……再挂到最右边，表示它刚刚被用过。",
+    "和原题一样：交出车厢里的值。`return` 就是交出答案，这个方法马上结束。",
+    "和原题一样：记事本里没有这个编号，交出 -1，表示「没找到」。",
+    "",
+    "和原题一样：`put` 把编号 `key` 和值 `value` 放进柜子，不交出答案。",
+    "和原题一样：`in` 是查记事本里有没有这个 `key`。",
+    "和原题一样：从记事本里查出旧车厢 `old_node`……",
+    "和原题一样：……把旧车厢拆掉，等一下换一节装新值的车厢。",
+    "",
+    "和原题一样：造一节新车厢，装上这次的 `key` 和 `value`。",
+    "和原题一样：在记事本里写上：这个 `key` 对应新车厢。",
+    "和原题一样：把新车厢挂到最右边，因为它刚刚用过。",
+    "",
+    "和原题一样：`len` 是数一数有几个。东西比容量还多，就要扔一样。",
+    "和原题一样：左门卫后面那节，就是最久没用的车厢 `lru_node`。",
+    "和原题一样：把它从火车上拆下来。",
+    "和原题一样：`del` 是删掉：用车厢上写的编号，把它从记事本里也划掉。",
+    "",
+    "新加的：新设计一个「分块的大柜子」`ShardedCache`，里面放好几个小柜子，每个小柜子就是上面的 `LRUCache`。",
+    "新加的：多收一个 `shards`，也就是分成几个小柜子；`capacity` 变成每个小柜子最多放几样。",
+    "新加的：记下一共有几个小柜子。例子里是 2 个。",
+    "新加的：造出 `shards` 个小柜子放进一排 `parts`：`range(shards)` 数 `shards` 次，每次造一个新的 `LRUCache(capacity)`；`_` 表示这个数用不上。",
+    "",
+    "新加的：`get` 先算出这个编号该去哪个小柜子。",
+    "新加的：`key % self.shards` 是除以小柜子个数的余数，正好是 0 到「个数 - 1」之间的一个号码。只问那一个小柜子，别的小柜子的人不用等。真实的程序里每个小柜子配一把锁。例子里 1 号去 1 号小柜子。",
+    "",
+    "新加的：`put` 也一样，先算该去哪个小柜子。",
+    "新加的：交给那个小柜子去放，装不下时它自己扔自己的最久没用的。例子里放进 5 时，1 号小柜子已有 1、3，装不下，扔掉 1。"
+   ],
+   "q": "很多人会同时调用 `get` 和 `put`，怎么让缓存不被改乱，还要尽量快？",
+   "talk": "最简单是给整个缓存加一把大锁，但所有人都得排队。更快的做法是分块：按 `key % self.shards` 把缓存分成很多小缓存，每块自己一把锁，不同块的操作可以同时进行。每块里还是字典加双向链表，`get`、`put` 都是 O(1)，总空间是 O(shards × capacity)。",
+   "why": [
+    "2 个小柜子，每个最多放 2 样；编号 `key % 2` 是几，就去几号小柜子：\n1. put(1, 10)：1 % 2 = 1，去 1 号小柜子，它里面 {1}。\n2. put(3, 30)：3 % 2 = 1，也去 1 号，里面 {1, 3}。\n3. put(2, 20)：2 % 2 = 0，去 0 号小柜子，里面 {2}。\n4. put(5, 50)：5 % 2 = 1，去 1 号，里面有 3 样超过 2，扔掉最久没用的 1，剩 {3, 5}。\n5. get(1)：去 1 号找，已经被扔了，交出 -1。get(2) 交出 20，get(3) 交出 30。\n所以答案是 [None, None, None, None, None, -1, 20, 30]",
+    "3 个小柜子，每个最多放 1 样；编号 `key % 3` 是几，就去几号小柜子：\n1. put(3, 1)：3 % 3 = 0，去 0 号小柜子，里面 {3}。\n2. put(4, 2)：4 % 3 = 1，去 1 号小柜子，里面 {4}。\n3. get(3)：去 0 号找，交出 1。\n4. put(6, 3)：6 % 3 = 0，去 0 号，里面有 2 样超过 1，扔掉 3，剩 {6}。\n5. get(3)：已经被扔了，交出 -1。get(4)：去 1 号找，交出 2。\n6. put(7, 4)：7 % 3 = 1，去 1 号，里面有 2 样超过 1，扔掉 4。get(4)：交出 -1。\n所以答案是 [None, None, None, 1, None, -1, 2, None, -1]"
+   ],
+   "s2": "原题是一个柜子，所有操作都在一个火车上做。很多人同时用时，最怕大家抢同一把锁，所以分块：新类 `ShardedCache` 里放 `shards` 个原题的 `LRUCache`，编号 `key` 用 `key % self.shards` 决定去哪个小柜子，各管各的。原来的 `Node` 和 `LRUCache` 一行都不用改。",
+   "en": {
+    "title": "Sharded Cabinet",
+    "ask": "Many people use one cabinet at once and fighting for a single lock is slow. So split it into `shards` small cabinets: a `key` goes into small cabinet number `key % shards`, each one is the original `LRUCache` with the same `capacity`, throws out its own items, and has its own lock. Implement `ShardedCache(capacity, shards)`: `get` and `put` follow the original rules, but only look at and throw out within that small cabinet.",
+    "hint": "Keep the original `LRUCache` as the small cabinet; the new class builds `shards` of them in a list `parts` and finds the right one with `key % self.shards`.",
+    "was": "There is one cabinet used by everybody, no matter how many people use it at the same time",
+    "now": "So that many people can use it at once, split it into `shards` small cabinets and let the `key` decide which one, each on its own",
+    "q": "If many people call `get` and `put` at the same time, how do you keep the cache from being corrupted and still make it fast?",
+    "talk": "The simplest is one big lock around the whole cache, but then everybody waits in line. A faster way is to split the cache by `key % shards` into many small caches, each with its own lock, so operations on different parts can run at the same time. Inside each part it is still a dictionary plus a doubly linked list, so `get` and `put` are O(1), and the total space is O(shards x capacity)."
+   },
+   "nick": {
+    "key": "编号",
+    "val": "值",
+    "capacity": "容量",
+    "node": "车厢",
+    "prev_node": "前一节",
+    "next_node": "后一节",
+    "value": "新值",
+    "new_node": "新车厢",
+    "shards": "小柜子数",
+    "old_node": "旧车厢",
+    "lru_node": "最久没用"
+   }
+  }
+ ]
+}

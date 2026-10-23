@@ -1,0 +1,563 @@
+=== ID: zt-shortest-uncommon-substring-in-an-array
+大厂真题 · Shortest Uncommon Substring in an Array（数组中的最短非公共子字符串）
+题意：给每个单词找一小段连着的字母，这段在别的单词里都找不到，要最短的；一样短就挑字母顺序最前的。
+整体思路：先数一数每一小段（子串）出现在几个单词里，同一个单词里重复出现只算一次。只有 1 个单词拥有的小段，就是别的单词都没有的。然后给每个单词从长度 1 开始往长试，同样长的里挑字母顺序最靠前的，找到就停；一直找不到就交空字符串。例子 ["cab","ad","bad","c"]：cab 里 ca、ab 都只有它有，挑 ab；bad 里 ba 只有它有；答 ["ab","","ba",""]。
+复杂度（页面上标的）：时间 O(n·L³) · 空间 O(n·L³)（n 是单词个数，L 是单词长度，最多 20）
+这题的关键：先数每一小段属于几个单词，只属于一个单词的就是别人没有的，从短到长挑
+  ★ 第 9 行：一个单词的小段先放进集合去掉重复，再记进账本，同一单词里重复只算一次
+  ★ 第 16 行：只有 1 个单词有这一段，就是别人都没有的；一样长就挑字母顺序更前的
+  ★ 第 18 行：这个长度已经找到了就马上停，因为越短越好
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def shortestSubstrings(self, arr: List[str]) -> List[str]:    ← 定义方法：`arr` 是一串单词，交出每个单词的答案：别的单词里都没有的、最短的一小段。类型标注只是说明书。
+  3 |         owners = Counter()    ← `Counter` 是会自动从 0 开始数的字典。`owners` 记每一小段（子串）被几个单词拥有。
+  4 |         for word in arr:    ← 一个一个单词看。
+  5 |             pieces = set()    ← `pieces` 是一个集合（`set`），装这个单词所有不同的小段；集合会自动去掉重复的，同一个单词里出现两次也只算一次。
+  6 |             for start in range(len(word)):    ← `start` 是小段开头的位置，从 0 开始数。
+  7 |                 for end in range(start + 1, len(word) + 1):    ← `end` 是小段结尾后面那一格，从 `start + 1` 到单词长度，所以小段至少有 1 个字母。
+  8 |                     pieces.add(word[start:end])    ← `word[start:end]` 是切片，切出从 `start` 到 `end` 前一格的那段，放进集合。例子 "cab" 切出 c、ca、cab、a、ab、b。
+  9 |             owners.update(pieces)    ← `update` 让集合里每一小段的拥有者数量都加 1。
+ 10 |         answer = []    ← `answer` 用来装每个单词的答案。
+ 11 |         for word in arr:    ← 再一个一个单词地找答案。
+ 12 |             best = ""    ← `best` 记目前找到的最好的一段，空字符串 `""` 表示还没找到。
+ 13 |             for size in range(1, len(word) + 1):    ← `size` 是小段的长度，从 1 开始往长试，先找到的一定最短。
+ 14 |                 for start in range(len(word) - size + 1):    ← `start` 是小段开头，最后一个开头是 `len(word) - size`，所以 `range` 要写到它再加 1。
+ 15 |                     piece = word[start:start + size]    ← 切出这一小段 `piece`。
+ 16 |                     if owners[piece] == 1 and (best == "" or piece < best):    ← 只有 1 个单词拥有它（就是自己），说明别的单词都没有；再看它是不是比 `best` 字母顺序更靠前（字符串用 `<` 比字典序）。
+ 17 |                         best = piece    ← 都满足就换成它。例子 "cab" 长度 2 时，ca 和 ab 都只有它有，ab 更靠前，留下 ab。
+ 18 |                 if best != "":    ← 这个长度已经找到了，
+ 19 |                     break    ← `break` 跳出试长度的循环，不用再试更长的。
+ 20 |             answer.append(best)    ← 把这个单词的答案放进 `answer`；一直没找到就放空字符串。
+ 21 |         return answer    ← 交出全部答案。例子 1 交出 ["ab","","ba",""]。
+
+=== ID: zt-design-underground-system
+大厂真题 · Design Underground System（设计地铁系统）
+题意：做一个地铁记录系统：记下乘客几点从哪站进、几点从哪站出，能算出两站之间平均要坐多久。
+整体思路：用两本字典。第一本记还没出站的乘客：卡号 →（从哪站进，几点进）。乘客出站时，从第一本里拿出他的进站记录，算出这一趟花了多久，加进第二本：路线（进站的站，出站的站）→（总时间，趟数）。要平均时间时查第二本，总时间除以趟数。例子 1：Leyton 到 Waterloo 先有 12 和 10 两趟，平均 11；后来又多一趟 14，平均变成 12。
+复杂度（页面上标的）：时间 每次操作 O(1) · 空间 O(P + R)（P 是还没出站的人数，R 是路线条数）
+这题的关键：两本字典：一本记谁从哪站几点进，一本记每条路线的总时间和趟数
+  ★ 第 11 行：出站时把这人的进站记录拿出来，才知道他从哪站、几点上的车
+  ★ 第 14 行：这一趟花的时间加进路线总时间，趟数加 1，平均数就靠这两个
+  ★ 第 18 行：平均时间 = 总时间 ÷ 趟数，一除就出来
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class UndergroundSystem:    ← `class` 是一张设计图，照着它能造出地铁系统。LeetCode 规定要叫 `UndergroundSystem`，照着写就行。
+  3 |     def __init__(self):    ← `__init__` 是造一个新地铁系统时自动做的事。`self` 是这个系统自己。
+  4 |         self.check_ins = {}    ← `self.check_ins` 是一本空字典：乘客的卡号 → 他从哪个站、在哪个时刻进站。只记还没出站的人。
+  5 |         self.route_totals = {}    ← `self.route_totals` 是另一本空字典：路线（从哪站到哪站）→（这条路线一共花了多少时间，一共走了几趟）。
+  7 |     def checkIn(self, id: int, stationName: str, t: int) -> None:    ← `checkIn`：卡号 `id` 的乘客在时刻 `t` 从 `stationName` 站进站，什么都不用交出（`None` 是「没有」）。
+  8 |         self.check_ins[id] = (stationName, t)    ← 把站名和时刻装成一对（小括号括起来的一组叫元组），记在他的卡号下面。例子 1：45 号在时刻 3 从 Leyton 进站。
+ 10 |     def checkOut(self, id: int, stationName: str, t: int) -> None:    ← `checkOut`：卡号 `id` 的乘客在时刻 `t` 从 `stationName` 站出站。
+ 11 |         start_station, start_time = self.check_ins.pop(id)    ← `pop` 拿出并删掉他的进站记录（他出站了，不用再记），拆成进站的站名 `start_station` 和时刻 `start_time`。
+ 12 |         route = (start_station, stationName)    ← 这一趟的路线是（进站的站，出站的站）。注意 A 到 B 和 B 到 A 是两条不同的路线。
+ 13 |         total_time, trips = self.route_totals.get(route, (0, 0))    ← `get` 查这条路线以前的总时间和趟数，还没有记录就当成 (0, 0)。
+ 14 |         self.route_totals[route] = (total_time + t - start_time, trips + 1)    ← 总时间加上这一趟花的 `t - start_time`，趟数加 1，再记回去。例子 1：45 号花了 15 - 3 = 12。
+ 16 |     def getAverageTime(self, startStation: str, endStation: str) -> float:    ← `getAverageTime`：交出从 `startStation` 到 `endStation` 的平均时间（可以是小数）。
+ 17 |         total_time, trips = self.route_totals[(startStation, endStation)]    ← 查出这条路线的总时间和趟数。题目保证至少有人走过这条路线。
+ 18 |         return total_time / trips    ← 平均时间 = 总时间 ÷ 趟数，`/` 会算出小数。例子 1：Leyton 到 Waterloo 有 12 和 10 两趟，(12 + 10) ÷ 2 = 11。
+
+=== ID: zt-find-winner-on-a-tic-tac-toe-game
+大厂真题 · Find Winner on a Tic Tac Toe Game（找出井字棋的获胜者）
+题意：井字棋两人轮流下，A 先下。给出所有落子位置，判断是 A 赢、B 赢、平局，还是还没下完。
+整体思路：不用画整个棋盘，给每一行、每一列、两条斜线各准备一个计数器。A 下一步就在那一行、那一列（在斜线上的话还有斜线）加 1，B 下一步就减 1。如果某个计数器变成 3，说明那条线全是 A；变成 -3 就全是 B。每下一步只检查刚改过的那几条线。全部下完没人赢：下满 9 步是平局，没满就是还没结束。例子 1：A 下在 (0,0)、(1,1)、(2,2)，主斜线计数到 3，A 赢。
+复杂度（页面上标的）：时间 O(m) · 空间 O(1)（m 是下了几步，最多 9）
+这题的关键：每行、每列、两条斜线各一个计数器，A 加 1、B 减 1，谁凑到 3 谁赢
+  ★ 第 9 行：A 下就加 1、B 下就减 1，一个数就记住这一行被谁占了几格
+  ★ 第 15 行：刚改过的几条线里有一条到了 3 或 -3，说明整条线都是同一个人的
+  ★ 第 17 行：下完一步就换人，1 变 -1，-1 变 1
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def tictactoe(self, moves: list[list[int]]) -> str:    ← 定义方法：`moves` 是按顺序下的每一步 [行, 列]，交出结果文字。类型标注只是说明书。
+  3 |         rows = [0] * 3    ← 三行各一个计数器，`[0] * 3` 就是 [0, 0, 0]。
+  4 |         cols = [0] * 3    ← 三列各一个计数器。
+  5 |         diagonal = 0    ← 主斜线（左上到右下）的计数器。
+  6 |         anti_diagonal = 0    ← 副斜线（右上到左下）的计数器。
+  7 |         player = 1    ← `player` 是 1 代表 A 在下，-1 代表 B 在下，A 先下。
+  8 |         for row, col in moves:    ← 一步一步看，拆出这一步的行 `row` 和列 `col`。
+  9 |             rows[row] += player    ← 这一行的计数器加上 `player`（A 加 1，B 减 1）。
+ 10 |             cols[col] += player    ← 这一列的计数器也一样。
+ 11 |             if row == col:    ← 行号等于列号的格子在主斜线上，比如 (1,1)。
+ 12 |                 diagonal += player    ← 主斜线计数器也要加。
+ 13 |             if row + col == 2:    ← 行号加列号等于 2 的格子在副斜线上，比如 (0,2)、(2,0)。
+ 14 |                 anti_diagonal += player    ← 副斜线计数器也要加。
+ 15 |             if 3 in (abs(rows[row]), abs(cols[col]), abs(diagonal), abs(anti_diagonal)):    ← `abs` 去掉负号，看刚改过的这几条线里有没有一条到了 3，`in` 问「里面有没有」。有就说明一条线全是同一个人的棋。
+ 16 |                 return "A" if player == 1 else "B"    ← 是 1 就是 A 赢，否则 B 赢，交出名字。例子 1 第 5 步主斜线到 3，交出 "A"。
+ 17 |             player = -player    ← 换人下：1 变 -1，-1 变 1。
+ 18 |         return "Draw" if len(moves) == 9 else "Pending"    ← 没人赢：下满 9 步就是平局 "Draw"，不满就是还没结束 "Pending"。
+
+=== ID: zt-calculate-score-after-performing-instructions
+大厂真题 · Calculate Score After Performing Instructions（执行指令后的得分）
+题意：从第 0 条指令开始照着做：add 就加分再往下走，jump 就跳格子；出界或回到做过的指令就停，交出得分。
+整体思路：照着规则一步一步走，用一排格子 `visited` 记下哪些指令执行过。站在一条指令上：是 add 就把它的数加进得分，往下走一格；是 jump 就跳它的数那么远（负数往回跳）。走出界了，或者走到执行过的指令，就停下。每条指令最多执行一次，很快就走完。例子 1：0 → 2（+3）→ 3 → 4（-2）→ 5 → 2 已经执行过，停下，答 1。
+复杂度（页面上标的）：时间 O(n) · 空间 O(n)
+这题的关键：照着指令一步步走，用一排格子记下走过哪条，走出界或走回老地方就停
+  ★ 第 7 行：停下的条件：走出界了，或者这条指令以前执行过，再走就会转圈
+  ★ 第 8 行：执行前先在格子里打个勾，下次再走到这里就知道该停了
+  ★ 第 13 行：jump 指令按数字跳过去，负数就往回跳
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def calculateScore(self, instructions: List[str], values: List[int]) -> int:    ← 定义方法：`instructions` 是一串指令（"add" 或 "jump"），`values` 是每条指令带的数，交出最后的得分。类型标注只是说明书。
+  3 |         n = len(instructions)    ← `len` 数一数一共有几条指令，记作 `n`。
+  4 |         visited = [False] * n    ← `visited` 是一排小格子，记每条指令执行过没有。`[False] * n` 是 n 个 `False`：一开始都还没执行过。
+  5 |         score = 0    ← `score` 是得分，从 0 开始。
+  6 |         i = 0    ← `i` 是现在站在第几条指令，从第 0 条开始。
+  7 |         while 0 <= i < n and not visited[i]:    ← `while` 是「只要……就一直做」：只要 `i` 还在 0 到 n-1 之间（`0 <= i < n`，没有出界），并且（`and`）这条指令没执行过（`not` 是「不」），就接着走。
+  8 |             visited[i] = True    ← 先在格子上记下：这条指令执行过了，以后再走到这里就停。
+  9 |             if instructions[i] == "add":    ← 如果这条指令是 "add"（`==` 是问「是不是一样」）……
+ 10 |                 score += values[i]    ← ……把这一格的数加进得分（`+=` 是在原来的数上加）。例子 1 的第 2 条：得分加 3。
+ 11 |                 i += 1    ← ……然后往下走一格。
+ 12 |             else:    ← `else` 是「不然」：这条指令是 "jump"……
+ 13 |                 i += values[i]    ← ……跳 `values[i]` 那么远，得分不变。数是负的就往回跳。例子 1 的第 5 条：5 + (-3) = 2，跳回第 2 条。
+ 14 |         return score    ← 走出界了，或者走到执行过的指令，就停下，交出得分。例子 1 交出 1。
+
+=== ID: zt-simple-bank-system
+大厂真题 · Simple Bank System（简易银行系统）
+题意：设计一个小银行：记着每个账户的钱，能转账、存钱、取钱；账户号不对或钱不够就办不成。
+整体思路：用一个列表 `balance` 记每个账户的钱。第 1 号账户的钱放在第 0 格，所以账户号减 1 才是格子号。每次办事先检查：账户号在 1 到账户个数之间吗？取钱、转账时钱够不够？有一样不行就答 `False`，什么都不改；都没问题就改钱数，答 `True`。例子：账户 3 有 20 元，取 10 元可以，答 `True`；后来它只剩 10 元，转出 15 元不够，答 `False`；账户 10 不存在，取钱也答 `False`。
+复杂度（页面上标的）：时间 O(1)（每次操作） · 空间 O(n)（n 是账户个数）
+这题的关键：先检查账户号在不在范围里、钱够不够，都没问题才改钱数
+  ★ 第 8 行：账户号必须在 1 到账户个数之间，不在就是不存在的账户
+  ★ 第 13 行：转出的钱比账户里的钱多就办不成，直接答不行，什么都不改
+  ★ 第 15 行：账户号减 1 才是格子号，从转出账户扣钱，下一行再给对方加上
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Bank:    ← `class Bank` 是 LeetCode 规定的盒子名字，银行的本领都写在这里面。
+  3 |     def __init__(self, balance: List[int]):    ← `__init__` 是开银行时自动做的准备。`self` 是这家银行自己，`balance` 是每个账户一开始有多少钱。类型标注只是说明书。
+  4 |         self.balance = balance    ← 把钱数列表存进银行，叫 `self.balance`。第 1 号账户的钱在第 0 格，第 2 号在第 1 格……
+  5 |         self.account_count = len(balance)    ← `len` 数一数有几个账户，存成 `account_count`。账户号最大就到这么多。
+  7 |     def is_valid(self, account):    ← 自己加的小帮手 `is_valid`：看看账户号 `account` 存不存在。
+  8 |         return 1 <= account <= self.account_count    ← 账户号在 1 到账户个数之间（`<=` 是「小于或等于」）就存在，交出 `True`，否则交出 `False`。例子里只有 5 个账户，账户 10 不存在。
+ 10 |     def transfer(self, account1: int, account2: int, money: int) -> bool:    ← `transfer`：从账户 `account1` 转 `money` 元给账户 `account2`，办成了交出 `True`。
+ 11 |         if not self.is_valid(account1) or not self.is_valid(account2):    ← `not` 是「不」，`or` 是「或者」：两个账户只要有一个不存在……
+ 12 |             return False    ← ……就办不成，交出 `False`，钱一点都不动。
+ 13 |         if self.balance[account1 - 1] < money:    ← 账户号减 1 才是格子号。如果转出的账户钱不够（比 `money` 少）……
+ 14 |             return False    ← ……也办不成，交出 `False`。例子：账户 3 只剩 10 元，转不出 15 元。
+ 15 |         self.balance[account1 - 1] -= money    ← 都没问题：转出的账户少 `money` 元（`-=` 是在原来的数上减）。
+ 16 |         self.balance[account2 - 1] += money    ← 收钱的账户多 `money` 元（`+=` 是在原来的数上加）。例子：账户 5 转 20 元给账户 1，账户 1 从 10 元变成 30 元。
+ 17 |         return True    ← 办成了，交出 `True`。
+ 19 |     def deposit(self, account: int, money: int) -> bool:    ← `deposit`：往账户 `account` 里存 `money` 元。
+ 20 |         if not self.is_valid(account):    ← 如果这个账户不存在……
+ 21 |             return False    ← ……钱存不进去，交出 `False`。
+ 22 |         self.balance[account - 1] += money    ← 账户存在就把钱加进去。存钱不用看钱够不够。例子：账户 5 有 10 元，存 20 元变成 30 元。
+ 23 |         return True    ← 存好了，交出 `True`。
+ 25 |     def withdraw(self, account: int, money: int) -> bool:    ← `withdraw`：从账户 `account` 里取 `money` 元。
+ 26 |         if not self.is_valid(account):    ← 如果这个账户不存在……
+ 27 |             return False    ← ……取不了，交出 `False`。例子：账户 10 不存在。
+ 28 |         if self.balance[account - 1] < money:    ← 如果账户里的钱比要取的少……
+ 29 |             return False    ← ……钱不够，也交出 `False`。
+ 30 |         self.balance[account - 1] -= money    ← 钱够：把钱从账户里扣掉。例子：账户 3 有 20 元，取 10 元后剩 10 元。
+ 31 |         return True    ← 取好了，交出 `True`。
+
+=== ID: zt-maximize-subarrays-after-removing-one-conflicting-pair
+大厂真题 · Maximize Subarrays After Removing One Conflicting Pair（删除一个冲突对后最大子数组数目）
+题意：1 到 n 排成一排，删掉恰好一个冲突对后，数不含任何冲突对的连续段有几个，求最多能有几个。
+整体思路：一段数只要把某个吵架对的两个数都装进去就不合格。固定右端 `right`，看大数不超过 `right` 的吵架对，其中小数最大的叫 `first`：左端必须在它右边，以 `right` 结尾的合格段有 `right - first` 段。要是删掉 `first` 那一对，挡路的变成第二大的 `second`，多出 `first - second` 段。把多出的段记在那一对名下，最后删多得最多的。例子 1：本来 6 段，删掉 [2,3] 多 3 段，答案 9。
+复杂度（页面上标的）：时间 O(n + m) · 空间 O(n + m)（m 是吵架对的个数）
+这题的关键：固定右端，最挡路的吵架对决定能有几段；删掉它能多出的段记在它名下，最后挑多得最多的
+  ★ 第 12 行：新来的小数比第一名还大，它成了最挡路的，原来的第一名退成第二名
+  ★ 第 17 行：左端只能在 first 右边，所以以 right 结尾的合格段有 right - first 段
+  ★ 第 18 行：要是删掉 first 那一对，挡路的变成 second，多出的段记在那一对名下
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def maxSubarrays(self, n: int, conflictingPairs: List[List[int]]) -> int:    ← 定义方法：`n` 说的是 1 到 n 排成一排，`conflictingPairs` 是一个个吵架对 [a, b]，交出删掉一对以后最多有几段合格的段。类型标注只是说明书。
+  3 |         lefts_by_right = [[] for _ in range(n + 1)]    ← `lefts_by_right` 是 n + 1 张空名单（0 号不用，`_` 表示这个数用不到）：第 b 张记下「大数是 b」的吵架对里，小数都是几。
+  4 |         for a, b in conflictingPairs:    ← 一对一对拿出吵架对，`a` 和 `b` 是吵架的两个数，谁大谁小不一定。
+  5 |             lefts_by_right[max(a, b)].append(min(a, b))    ← `max` 挑出大的、`min` 挑出小的：把小数写进大数那张名单（`append` 是加到最后）。例子 1：[2,3] 写进 3 号，[1,4] 写进 4 号。
+  6 |         total = 0    ← `total` 数一对都不删时有几段合格，先是 0。
+  7 |         bonus = [0] * (n + 1)    ← `bonus[x]` 记「删掉小数是 x 的那一对」能多出几段，一开始都是 0。
+  8 |         first = 0    ← `first` 是挡路最厉害的数：已经拿出来的小数里最大的那个。0 表示还没有谁挡路。
+  9 |         second = 0    ← `second` 是第二厉害的挡路数（来自另一对），也先是 0。
+ 10 |         for right in range(1, n + 1):    ← 一个一个试段的右端 `right`：1、2、……、n（`range(1, n + 1)` 不包括 n + 1）。
+ 11 |             for left in lefts_by_right[right]:    ← 右端到了 `right`，大数是 `right` 的吵架对就可能被整对装进段里了，把它们的小数 `left` 一个一个拿出来。
+ 12 |                 if left > first:    ← 如果它比 `first` 还大……
+ 13 |                     second = first    ← ……原来的第一名降成第二名……
+ 14 |                     first = left    ← ……它当新的第一名。
+ 15 |                 elif left > second:    ← `elif` 是「否则如果」：没超过第一名，但比第二名大……
+ 16 |                     second = left    ← ……它当第二名。和第一名一样大也算：两对的小数一样，删掉一对，另一对照样挡路，多出 0 段。
+ 17 |             total += right - first    ← 以 `right` 结尾的段，左端必须在 `first` 右边，不然会把那一整对装进去，所以有 `right - first` 段。例子 1：右端是 3 时 `first` 是 2，只有 [3] 一段。
+ 18 |             bonus[first] += first - second    ← 要是删掉 `first` 那一对，左端只要在 `second` 右边就行，多出 `first - second` 段，记在它名下。例子 1：右端是 4 时多出 2 - 1 = 1 段。
+ 19 |         return total + max(bonus)    ← 一对都不删时的段数，加上删掉最划算的那一对多出的段数（`max` 挑最大的），交出去。例子 1：6 + 3 = 9。
+
+=== ID: zt-minimum-operations-to-write-the-letter-y-on-a-grid
+大厂真题 · Minimum Operations to Write the Letter Y on a Grid（在矩阵上写出字母 Y 所需的最少操作次数）
+题意：一个边长是单数的方格表，每格是 0、1 或 2，最少改几格，能在表上写出一个字母 Y？
+整体思路：先分两堆数一数：在 Y 上的格子里 0、1、2 各有几个，不在 Y 上的格子里 0、1、2 各有几个。然后试所有「Y 写成哪个数、其余写成哪个不同的数」的组合，一共只有 6 种。每种要改的格数 = Y 上不是那个数的格子 + 外面不是那个数的格子。挑最少的就是答案。例子 1：Y 写 1、外面写 0，要改 3 格。
+复杂度（页面上标的）：时间 O(n²) · 空间 O(1)
+这题的关键：先数清 Y 上和 Y 外 0、1、2 各几个，再试 6 种配色挑改得最少的
+  ★ 第 9 行：判断这格在不在 Y 的两条斜臂上：上半部分、在两条对角线上
+  ★ 第 12 行：Y 上的格子按数字分堆计数，后面就不用再看表格了
+  ★ 第 21 行：要改的格数 = Y 上不是 y_value 的 + 外面不是 other_value 的
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def minimumOperationsToWriteY(self, grid: List[List[int]]) -> int:    ← 定义方法：`grid` 是方格表，交出最少要改几格。类型标注只是说明书。
+  3 |         n = len(grid)    ← `n` 是表格有几行（也是几列）。
+  4 |         middle = n // 2    ← `middle` 是中心那一行（列）的号码，`//` 是除完只留整数，3 // 2 = 1。
+  5 |         in_y = [0, 0, 0]    ← `in_y` 数 Y 上的格子里 0、1、2 各有几个，三个位置分别对应 0、1、2。
+  6 |         out_y = [0, 0, 0]    ← `out_y` 数不在 Y 上的格子里 0、1、2 各有几个。
+  7 |         for r in range(n):    ← 一行一行看，`r` 是行号。
+  8 |             for c in range(n):    ← 这一行里一格一格看，`c` 是列号。
+  9 |                 on_arm = r <= middle and (c == r or c == n - 1 - r)    ← Y 的两条斜臂：在上半边（包括中心），并且在左上到中心的斜线上（`c == r`）或右上到中心的斜线上（`c == n - 1 - r`）。
+ 10 |                 on_leg = r > middle and c == middle    ← Y 的竖腿：在中心下面那几行，并且正好在中间那一列。
+ 11 |                 if on_arm or on_leg:    ← 这一格在 Y 上（`or` 是「只要有一个成立」）。
+ 12 |                     in_y[grid[r][c]] += 1    ← 给 Y 那堆里这个数的个数加 1，格子里的数正好当位置用。
+ 13 |                 else:    ← 否则这一格不在 Y 上。
+ 14 |                     out_y[grid[r][c]] += 1    ← 给外面那堆里这个数的个数加 1。
+ 15 |         y_total = sum(in_y)    ← `y_total` 是 Y 上一共有几格，`sum` 是全部加起来。
+ 16 |         out_total = sum(out_y)    ← `out_total` 是 Y 外面一共有几格。
+ 17 |         best = n * n    ← `best` 记最少改几格，先设成全部格子数，不会比它更多了。
+ 18 |         for y_value in range(3):    ← 试 Y 上写 0、1、2 中的哪一个。
+ 19 |             for other_value in range(3):    ← 再试外面写哪一个。
+ 20 |                 if y_value != other_value:    ← 两个数必须不一样（`!=` 是「不等于」）。
+ 21 |                     changes = (y_total - in_y[y_value]) + (out_total - out_y[other_value])    ← 要改的格数：Y 上不是这个数的格子，加上外面不是那个数的格子。
+ 22 |                     best = min(best, changes)    ← 比一比，留下更少的（`min` 取小的）。
+ 23 |         return best    ← 交出最少的改动格数。例子 1 是 3。
+
+=== ID: zt-count-nice-pairs-in-an-array
+大厂真题 · Count Nice Pairs in an Array（统计一个数组中好对子的数目）
+题意：一串数里，有多少对数满足「甲 + 乙倒过来 = 乙 + 甲倒过来」？答案太大就对 10^9 + 7 取余。
+整体思路：把式子挪一挪：甲 - 甲倒过来 = 乙 - 乙倒过来。所以每个数字算出「自己减去自己倒过来」，这个差一样的两个数就是一对好对子。用一本记事本记下每种差出现过几次，从左往右看每个数字：前面有几个数和它的差一样，就多了几对。例子 1 [42,11,1,97]：42 和 97 的差都是 18，11 和 1 的差都是 0，一共 2 对。
+复杂度（页面上标的）：时间 O(n · L) · 空间 O(n)
+这题的关键：把每个数变成「自己减倒过来」，差一样的就配成好对子，记事本数一数
+  ★ 第 6 行：把式子挪一挪，每个数只要算出自己减去倒过来的差，差一样就是一对
+  ★ 第 7 行：前面已经有几个数和它差一样，就多出几对好对子
+  ★ 第 8 行：把自己的差也记进记事本，留给后面的数来配对
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def countNicePairs(self, nums: List[int]) -> int:    ← 定义方法：`nums` 是一串数字，交出好对子的数量。类型标注只是说明书。
+  3 |         seen_count = {}    ← 一本空记事本（字典 `{}`）：`seen_count` 记下每种「差」已经出现过几次。
+  4 |         pairs = 0    ← `pairs` 数好对子，从 0 开始。
+  5 |         for number in nums:    ← 从左往右一个个看数字 `number`。
+  6 |             key = number - int(str(number)[::-1])    ← `str(number)` 把数字变成文字，`[::-1]` 是切片倒着读，`int` 再变回数字。用自己减去倒过来的数，得到 `key`。例子 42：42 - 24 = 18。
+  7 |             pairs += seen_count.get(key, 0)    ← `get(key, 0)` 查前面有几个数的差也是 `key`（没记过就算 0），它们都能和现在这个数配成一对。
+  8 |             seen_count[key] = seen_count.get(key, 0) + 1    ← 把这个差的次数加 1，让后面的数字能和它配对。
+  9 |         return pairs % (10**9 + 7)    ← `%` 是取余数，`10**9` 是 10 的 9 次方。题目要求把答案除以 1000000007 取余数再交出。
+
+=== ID: zt-number-of-adjacent-elements-with-the-same-color
+大厂真题 · Number of Adjacent Elements With the Same Color（有相同颜色的相邻元素数目）
+题意：一排格子一开始都没涂色，每次给一个格子涂上颜色，涂完后数一数有几对挨着的格子颜色一样。
+整体思路：每次只改一个格子，所以只有它和左右两个邻居的关系会变，不用把整排重新数一遍。涂色前，先把它和邻居原来同色的对数减掉；涂色后，再把它和邻居现在同色的对数加上。例子 1：第 2 次把位置 1 涂成 2，和位置 0 同色，变成 1 对；第 4 次把位置 1 改成 1，原来那对拆了，变成 0 对；第 5 次位置 2 涂成 1，左右都是 1，变成 2 对。
+复杂度（页面上标的）：时间 O(n + q) · 空间 O(n)
+这题的关键：每次只改一个格子，只看它和左右邻居：先减掉旧的同色对，再加上新的
+  ★ 第 9 行：涂色前，原来和邻居同色的那对要拆掉，先从总数里减 1
+  ★ 第 10 行：真正给这个格子换上新颜色
+  ★ 第 13 行：涂好后，和邻居颜色一样就多了一对，总数加 1
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def colorTheArray(self, n: int, queries: List[List[int]]) -> List[int]:    ← 定义方法：`n` 是格子数，`queries` 是一次次的涂色命令 [位置, 颜色]，交出每次涂完后的对数。类型标注只是说明书。
+  3 |         colors = [0] * n    ← `colors` 记每个格子的颜色，`[0] * n` 是 n 个 0，0 表示还没涂。
+  4 |         same_pairs = 0    ← `same_pairs` 是现在有几对挨着的同色格子，一开始是 0。
+  5 |         answer = []    ← `answer` 是交出去的答案列表，先空着。
+  6 |         for index, color in queries:    ← 一条一条看命令：`index` 是要涂的位置，`color` 是新颜色。
+  7 |             for neighbor in (index - 1, index + 1):    ← 看它的左邻居和右邻居。
+  8 |                 if 0 <= neighbor < n and colors[index] != 0 and colors[neighbor] == colors[index]:    ← 邻居在格子范围里，这个格子原来涂过色，而且和邻居同色——这一对马上要被拆散了……
+  9 |                     same_pairs -= 1    ← ……先从总数里减掉 1。
+ 10 |             colors[index] = color    ← 把这个格子涂成新颜色。
+ 11 |             for neighbor in (index - 1, index + 1):    ← 再看一遍左右邻居。
+ 12 |                 if 0 <= neighbor < n and colors[neighbor] == color:    ← 邻居在范围里，而且和新颜色一样（新颜色不会是 0，所以没涂的邻居不算）……
+ 13 |                     same_pairs += 1    ← ……多了一对，总数加 1。
+ 14 |             answer.append(same_pairs)    ← 把这次涂完的对数放进答案（`append` 是放到最后）。
+ 15 |         return answer    ← 交出答案。例子 1 是 [0,1,1,0,2]。
+
+=== ID: zt-split-the-array
+大厂真题 · Split the Array（分割数组）
+题意：一串偶数个数字，能不能平分成一样多的两半，让每一半里的数字都各不相同？
+整体思路：每一半里同一个数字最多放一个，两半加起来同一个数字最多只能有 2 个。反过来，只要每个数字都不超过 2 个，就能把一对相同的拆到两边，其余的随便补齐。所以只要数一数每个数字出现几次，最多的那个不超过 2 就行。例子 [1,1,2,2,3,4]：最多出现 2 次，答「能」；[1,1,1,1]：1 出现 4 次，答「不能」。
+复杂度（页面上标的）：时间 O(n) · 空间 O(n)
+这题的关键：数一数每个数字出现几次，最多的不超过 2 次就能平分
+  ★ 第 3 行：用计数器数出每个数字出现了几次
+  ★ 第 4 行：两半各放一个，同一个数最多 2 个，最多的那个不超过 2 就行
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def isPossibleToSplit(self, nums: List[int]) -> bool:    ← 定义方法：`nums` 是一串数字，交出 `True`（能分）或 `False`（不能）。类型标注只是说明书。
+  3 |         counts = Counter(nums)    ← `Counter` 是会数数的字典：数出每个数字出现了几次，例子 [1,1,2,2,3,4] 里 1 出现 2 次。
+  4 |         return max(counts.values()) <= 2    ← `values()` 拿出所有次数，`max` 找最大的；不超过 2（`<=`）就能分，交出比较的结果。
+
+=== ID: zt-distance-between-bus-stops
+大厂真题 · Distance Between Bus Stops（公交站间的距离）
+题意：公交车站围成一个圈，已知相邻两站的距离，车能顺着开也能倒着开，求两站之间最短要走多远。
+整体思路：圈上两站之间只有两条路：顺着开和倒着开。先让编号小的站在前面，顺着开的距离就是从小站到大站中间那几段加起来；整圈的长度减去它，就是倒着开的距离。两个里取小的。例子 [1,2,3,4]、从 0 到 3：顺着开 1+2+3=6，倒着开 10-6=4，答案 4。
+复杂度（页面上标的）：时间 O(n) · 空间 O(n)
+这题的关键：圈上只有两条路：顺着走的和整圈减去它的，取短的那条
+  ★ 第 5 行：把小站到大站中间几段加起来，就是顺着开的距离
+  ★ 第 6 行：整圈长度减去顺着的，就是倒着开的距离，不用再一段段加
+  ★ 第 7 行：两条路里挑短的那条交出去
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def distanceBetweenBusStops(self, distance: List[int], start: int, destination: int) -> int:    ← 定义方法：`distance` 是相邻两站的距离，`start` 是出发站，`destination` 是目的站，交出最短距离。类型标注只是说明书。
+  3 |         if start > destination:    ← 如果出发站编号比目的站大，
+  4 |             start, destination = destination, start    ← 就把两个交换一下（来回的距离是一样的），这样 `start` 一定是小的那个。
+  5 |         clockwise = sum(distance[start:destination])    ← 切片 `distance[start:destination]` 是从小站到大站中间的几段路，`sum` 把它们加起来，就是顺着开的距离。例子 3 是 1+2+3=6。
+  6 |         counter_clockwise = sum(distance) - clockwise    ← 整圈的长度减去顺着开的距离，就是倒着开的距离。例子 3 是 10-6=4。
+  7 |         return min(clockwise, counter_clockwise)    ← `min` 取两条路里短的那条交出去。例子 3 得 4。
+
+=== ID: zt-count-the-number-of-special-characters-ii
+大厂真题 · Count the Number of Special Characters II（统计特殊字母的数量 II）
+题意：一串大小写字母里，某个字母大小写都有，而且所有小写都在第一个大写前面，就算特殊。数有几个特殊字母。
+整体思路：「所有小写都在第一个大写前面」就等于「最后一个小写的位置 < 第一个大写的位置」。所以准备两本字典：一本记每个小写字母最后出现在哪，一本记每个大写字母第一次出现在哪。走一遍字符串填好，再一个个字母比较位置。例子 "aaAbcBC"：a 最后在 1、A 第一次在 2；b 在 3、B 在 5；c 在 4、C 在 6，三个都满足，答 3。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：记下每个小写最后在哪、每个大写第一次在哪，小写更靠前就算特殊
+  ★ 第 7 行：小写字母每次出现都覆盖，最后留下的就是它最后一次的位置
+  ★ 第 9 行：大写字母只在第一次见到时记位置，后面再来不改
+  ★ 第 13 行：核心判断：大写出现过，而且最后一个小写在第一个大写前面
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def numberOfSpecialChars(self, word: str) -> int:    ← 定义方法：`word` 是字符串，交出特殊字母的个数。类型标注只是说明书。
+  3 |         last_lower = {}    ← 空字典 `last_lower`：每个小写字母最后一次出现的位置。
+  4 |         first_upper = {}    ← 空字典 `first_upper`：每个大写字母第一次出现的位置。
+  5 |         for i, ch in enumerate(word):    ← `enumerate` 一边数位置 `i` 一边拿字母 `ch`。
+  6 |             if ch.islower():    ← `islower()` 问「是不是小写字母」。
+  7 |                 last_lower[ch] = i    ← 是小写就一直覆盖，最后留下的就是它最后一次的位置。
+  8 |             elif ch not in first_upper:    ← 否则是大写；`not in` 问「还没记过吗」，只有第一次见到才记。
+  9 |                 first_upper[ch] = i    ← 记下这个大写字母第一次出现的位置。
+ 10 |         count = 0    ← 计数器 `count` 从 0 开始。
+ 11 |         for ch, position in last_lower.items():    ← `items()` 把字典里每一对（小写字母，最后位置）拿出来看。
+ 12 |             upper = ch.upper()    ← `upper()` 把小写字母变成对应的大写，比如 'a' 变 'A'。
+ 13 |             if upper in first_upper and position < first_upper[upper]:    ← 大写也出现过，而且最后一个小写在第一个大写前面（`<`），这个字母就特殊。例子 "AbBCab" 里 a 在 4，A 在 0，不行。
+ 14 |                 count += 1    ← 特殊字母多一个，`+= 1` 就是加 1。
+ 15 |         return count    ← 交出数到的个数。例子 "aaAbcBC" 交出 3。
+
+=== ID: zt-number-of-pairs-of-strings-with-concatenation-equal-to-target
+大厂真题 · Number of Pairs of Strings With Concatenation Equal to Target（连接后等于目标字符串的字符串对）
+题意：一堆数字字符串，挑两个不同位置的串前后接起来正好等于 target，有多少种挑法？
+整体思路：先数一数每个字符串出现了几次。然后把目标串切成前后两段，试遍每一个切的位置：前一段有几个，后一段有几个，两数相乘就是这一刀能凑出的对数。如果前后两段一模一样，就不能和自己配对，要用「个数 ×（个数 − 1）」。把每一刀的对数加起来。例子 ["777","7","77","77"]、"7777"：切成 777|7 有 1 对，77|77 有 2×1=2 对，7|777 有 1 对，共 4 对。
+复杂度（页面上标的）：时间 O(n·m + m²) · 空间 O(n·m)
+这题的关键：先数每个串有几个，把目标串在每个位置切一刀，前后两段的个数相乘再加起来
+  ★ 第 8 行：前后两段一样时，不能自己和自己配，所以是「个数 ×（个数 − 1）」
+  ★ 第 11 行：前后两段不一样，前一段有几个乘后一段有几个，就是这一刀能凑的对数
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def numOfPairs(self, nums: List[str], target: str) -> int:    ← 定义方法：`nums` 是一堆数字字符串，`target` 是目标串，交出能凑成目标的对数。类型标注只是说明书。
+  3 |         count = Counter(nums)    ← `Counter` 是一本自动数数的记事本，记下每个字符串出现了几次。例子 1 里 "77" 出现 2 次。
+  4 |         pairs = 0    ← `pairs` 记一共找到几对，先是 0。
+  5 |         for cut in range(1, len(target)):    ← `cut` 是在目标串里切一刀的位置，从 1 到长度减 1，保证前后两段都不是空的。
+  6 |             front = target[:cut]    ← 切片 `target[:cut]` 是前 `cut` 个字符，作为前一段。
+  7 |             back = target[cut:]    ← `target[cut:]` 是从第 `cut` 个开始到最后，作为后一段。
+  8 |             if front == back:    ← 如果前后两段一模一样，
+  9 |                 pairs += count[front] * (count[front] - 1)    ← 同一个位置不能自己配自己：有几个就乘「几减 1」。例子 "77" 有 2 个，得到 2×1=2 对。
+ 10 |             else:    ← 前后两段不一样时，
+ 11 |                 pairs += count[front] * count[back]    ← 前段的个数乘后段的个数，就是能配出的对数（记事本里没有的串算 0 个）。
+ 12 |         return pairs    ← 交出总对数。例子 1 是 4。
+
+=== ID: zt-number-of-subarrays-that-match-a-pattern-i
+大厂真题 · Number of Subarrays That Match a Pattern I（匹配模式数组的子数组数目 I）
+题意：一串数字和一个由 1、0、-1 组成的涨跌模式，数一数有几段连续的数字，一步步的涨跌正好和模式一样。
+整体思路：数字最多才 100 个，可以一个一个起点慢慢试。从每个起点开始，看后面相邻两个数是涨（1）、平（0）还是跌（-1），一步一步和模式比：有一步不一样就换下一个起点；全部一样就数 1 段。例子 2：[1,4,4,1] 和 [3,5,5,3] 都是先涨、再平、再跌，答案 2。
+复杂度（页面上标的）：时间 O(n·m) · 空间 O(1)
+这题的关键：每个起点都试一遍，把相邻两数的涨跌一步步和模式对比
+  ★ 第 10 行：把两个数比一比：涨是 1、平是 0、跌是 -1，变成和模式一样的样子
+  ★ 第 11 行：有一步和模式不一样，这个起点就不行了，赶紧换下一个
+  ★ 第 15 行：每一步都对上了，这一段就算数，数 1 段
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def countMatchingSubarrays(self, nums: List[int], pattern: List[int]) -> int:    ← 定义方法：`nums` 是一串数字，`pattern` 是涨跌模式，交出能对上的段数。类型标注只是说明书。
+  3 |         count = 0    ← `count` 是对上的段数，从 0 开始数。
+  4 |         steps = len(pattern)    ← `steps` 是模式有几步（`len` 是数一数）。一段要有 `steps + 1` 个数。
+  5 |         for start in range(len(nums) - steps):    ← 起点 `start` 从 0 试到 `len(nums) - steps - 1`，再往后就装不下整段了。`range` 就是一个一个往上数。
+  6 |             matched = True    ← 先假设这一段对得上，`matched` 记成 `True`（是）。
+  7 |             for k in range(steps):    ← 一步一步比，`k` 是第几步。
+  8 |                 left = nums[start + k]    ← `left` 是这一步左边的数。
+  9 |                 right = nums[start + k + 1]    ← `right` 是这一步右边的数。
+ 10 |                 trend = (right > left) - (right < left)    ← 算出涨跌：`True` 当 1，`False` 当 0。右边大就是 1-0=1（涨），右边小就是 0-1=-1（跌），一样大就是 0（平）。
+ 11 |                 if trend != pattern[k]:    ← 如果这一步的涨跌和模式里这一步（`pattern[k]`）不一样……
+ 12 |                     matched = False    ← ……说明这一段对不上，记成 `False`。
+ 13 |                     break    ← `break` 是「不用再比了，跳出这个小循环」。
+ 14 |             if matched:    ← 一整段都比完还对得上……
+ 15 |                 count += 1    ← ……段数加 1。例子 1 里 [1,2,3] 一路都涨，对上了。
+ 16 |         return count    ← 所有起点都试完，交出段数。例子 1 答 4。
+
+=== ID: zt-height-checker
+大厂真题 · Height Checker（高度检查器）
+题意：同学们站成一排，如果按身高从矮到高重新排好，有几个位置上的身高和现在不一样？
+整体思路：先照着身高从矮到高排出一排「应该的样子」，再把现在这排和它一个位置一个位置对比，数一数有几个位置的身高不一样。例子 [1,1,4,2,1,3]：排好是 [1,1,1,2,3,4]，第 3、5、6 个位置不一样，答 3。
+复杂度（页面上标的）：时间 O(n·log n) · 空间 O(n)
+这题的关键：先排出应该的样子，再一个位置一个位置对比，数不一样的
+  ★ 第 3 行：把身高从矮到高排一遍，得到大家应该站的样子
+  ★ 第 6 行：现在的人和应该站的人不一样，这个位置就站错了
+  ★ 第 7 行：站错一个就数一个，最后数到几就是答案
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def heightChecker(self, heights: list[int]) -> int:    ← 定义方法：`heights` 是现在一排人的身高，交出不对的位置有几个。类型标注只是说明书。
+  3 |         expected = sorted(heights)    ← `sorted` 排出一份从矮到高的新列表 `expected`，原来的 `heights` 不变。例子：[1,1,1,2,3,4]。
+  4 |         wrong = 0    ← `wrong` 数不对的位置，先是 0。
+  5 |         for now, should_be in zip(heights, expected):    ← `zip` 把两排同一个位置的人配成一对：`now` 是现在站这里的，`should_be` 是应该站这里的。
+  6 |             if now != should_be:    ← 如果不一样（`!=` 是「不等于」）……
+  7 |                 wrong += 1    ← ……不对的位置多 1 个。
+  8 |         return wrong    ← 交出不对的位置个数。例子 [5,1,2,3,4] 每个位置都不对，答 5。
+
+=== ID: zt-average-waiting-time
+大厂真题 · Average Waiting Time（平均等待时间）
+题意：只有一位厨师，顾客按顺序来点菜，算出每位顾客从到店到拿到菜平均等了多久。
+整体思路：照着真实情况演一遍：记住厨师几点有空。每来一位顾客，厨师要等他到了、而且自己也忙完了才能开始做，所以开始时间是这两个时间里晚的那个。做完的时间 = 开始时间 + 做菜时间，这位顾客等了「做完时间 - 到达时间」。把每个人等的时间加起来，再除以人数。例子 1：三人分别等 2、6、7，平均是 5。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：厨师得等顾客来了、自己也忙完了才开工，演一遍把每人等的时间加起来
+  ★ 第 6 行：开工时间取「厨师有空」和「顾客到达」里晚的那个，两样都齐了才能做
+  ★ 第 7 行：做完的时间就是厨师下次有空的时间，留给下一位顾客用
+  ★ 第 8 行：这位顾客从到达一直等到菜做好，把这段时间加进总等待
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def averageWaitingTime(self, customers: List[List[int]]) -> float:    ← 定义方法：`customers` 里每一项是 [到达时间, 做菜要多久]，交出平均等待时间（可以带小数，`float`）。类型标注只是说明书。
+  3 |         chef_free_at = 0    ← `chef_free_at` 记厨师几点有空，一开始随时有空，写 0。
+  4 |         total_wait = 0    ← `total_wait` 把每个人等的时间加起来，先是 0。
+  5 |         for arrival, cook_time in customers:    ← 按顺序一位一位看顾客，`arrival` 是他几点到，`cook_time` 是他的菜要做多久。
+  6 |             start = max(chef_free_at, arrival)    ← 开始做菜的时间：顾客到了、厨师也有空才能做，所以取两者里晚的（`max` 取大的）。例子 1 第二位：厨师 3 点才有空，他 2 点到，从 3 点开始。
+  7 |             chef_free_at = start + cook_time    ← 做完的时间 = 开始时间 + 做菜时间，厨师在这时候又有空了。例子 1 第二位：3 + 5 = 8。
+  8 |             total_wait += chef_free_at - arrival    ← 这位顾客等了「做完的时间 - 到达时间」，加进总数。例子 1 第二位：8 - 2 = 6。
+  9 |         return total_wait / len(customers)    ← 总等待时间除以人数就是平均值，`/` 除法会得到小数。例子 1：(2 + 6 + 7) / 3 = 5。
+
+=== ID: zt-check-whether-two-strings-are-almost-equivalent
+大厂真题 · Check Whether Two Strings are Almost Equivalent（检查两个字符串是否几乎相等）
+题意：两个一样长的单词，看看每个字母在两边出现的次数，相差是不是都不超过 3。
+整体思路：用一本记事本记「每个字母在第一个单词里比第二个单词多几次」。先数第一个单词，每个字母出现一次就加 1；再看第二个单词，每个字母出现一次就减 1。最后翻一遍记事本，只要有一个字母相差超过 3（多或少都算），就不算几乎相等。例子 1：aaaa 和 bccb，字母 a 相差 4，答「不是」。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：记事本先数第一个单词，再给第二个单词的字母减掉，看差有没有超过 3
+  ★ 第 3 行：先用记事本数好第一个单词里每个字母出现几次
+  ★ 第 5 行：第二个单词里出现一次就减 1，剩下的就是两边相差几次
+  ★ 第 7 行：差不管是多还是少，只要超过 3 就不算几乎相等
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def checkAlmostEquivalent(self, word1: str, word2: str) -> bool:    ← 定义方法：`word1`、`word2` 是两个单词，交出 `True`（是）或 `False`（不是）。类型标注只是说明书。
+  3 |         difference = Counter(word1)    ← `Counter` 是会自己数数的记事本：数一数 `word1` 里每个字母出现了几次，记在 `difference` 里。
+  4 |         for letter in word2:    ← 再把 `word2` 的字母一个一个拿出来……
+  5 |             difference[letter] -= 1    ← ……这个字母的次数减 1。记事本里没有的字母当作 0，减完变成 -1。
+  6 |         for gap in difference.values():    ← `values` 拿出记事本里每个字母的差 `gap`。
+  7 |             if abs(gap) > 3:    ← `abs` 去掉负号，看相差有没有超过 3……
+  8 |                 return False    ← ……超过了就交出「不是」。例子 1 里 a 相差 4。
+  9 |         return True    ← 都没超过，交出「是」。例子 2 里 a 相差 3，正好不超过。
+
+=== ID: zt-find-the-minimum-area-to-cover-all-ones-i
+大厂真题 · Find the Minimum Area to Cover All Ones I（包含所有 1 的最小矩形面积 I）
+题意：一张只有 0 和 1 的方格表，用一个横平竖直的长方形把所有 1 框住，求最小面积。
+整体思路：长方形要框住所有的 1：上边不能比最上面的 1 更低，下边不能比最下面的 1 更高，左边、右边也一样。所以只要找出所有 1 里最上、最下、最左、最右的位置，贴着它们画长方形就是最小的。高是「最下 - 最上 + 1」，宽是「最右 - 最左 + 1」，相乘就是面积。例子 1：1 在第 0、1 行和第 0、1、2 列，高 2、宽 3，面积 6。
+复杂度（页面上标的）：时间 O(mn) · 空间 O(1)
+这题的关键：找出所有 1 里最上、最下、最左、最右的位置，贴着它们画长方形
+  ★ 第 10 行：看到一个 1，就把最上边往上推到它这一行（取更小的行号）
+  ★ 第 13 行：最右边往右推到这个 1 的列，左边同理，四条边都贴住所有的 1
+  ★ 第 14 行：高 = 最下 - 最上 + 1，宽 = 最右 - 最左 + 1，相乘就是面积
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def minimumArea(self, grid: List[List[int]]) -> int:    ← 定义方法：`grid` 是一张方格表，每格是 0 或 1，交出能框住所有 1 的最小长方形面积。类型标注只是说明书。
+  3 |         top = len(grid)    ← `top` 记最上面的 1 在第几行。先写一个比所有行号都大的数（行数），找到 1 再改小。
+  4 |         bottom = -1    ← `bottom` 记最下面的 1 在第几行。先写 -1（比所有行号都小），找到 1 再改大。
+  5 |         left = len(grid[0])    ← `left` 记最左边的 1 在第几列，先写列数（比所有列号都大）。
+  6 |         right = -1    ← `right` 记最右边的 1 在第几列，先写 -1。
+  7 |         for row, cells in enumerate(grid):    ← `enumerate` 一边数行号一边拿这一行：`row` 是第几行（从 0 开始数），`cells` 是这一行的格子。
+  8 |             for col, cell in enumerate(cells):    ← 再一格一格看这一行：`col` 是第几列，`cell` 是这格里的数。
+  9 |                 if cell == 1:    ← 如果这格是 1……
+ 10 |                     top = min(top, row)    ← ……`min` 留下更小的行号，也就是更靠上的。
+ 11 |                     bottom = max(bottom, row)    ← ……`max` 留下更大的行号，也就是更靠下的。
+ 12 |                     left = min(left, col)    ← ……留下更小的列号，也就是更靠左的。
+ 13 |                     right = max(right, col)    ← ……留下更大的列号，也就是更靠右的。例子 1 看完：最上 0、最下 1、最左 0、最右 2。
+ 14 |         return (bottom - top + 1) * (right - left + 1)    ← 高是 `bottom - top + 1` 行，宽是 `right - left + 1` 列（要加 1，因为两头的行和列都算），相乘就是面积。例子 1：2 × 3 = 6。
+
+=== ID: zt-find-the-minimum-area-to-cover-all-ones-ii
+大厂真题 · Find the Minimum Area to Cover All Ones II（包含所有 1 的最小矩形面积 II）
+题意：一张 0 和 1 的方格表，用 3 个不重叠的长方形框住所有 1，求面积加起来最少是多少。
+整体思路：三个不重叠的长方形，总能先用一刀（横的或竖的）把其中一个和另外两个分开，再用一刀把那两个分开。所以把表格切成三块、每块放一个框就行，每块里最省的框就是正好框住这块里所有 1 的框。横着下第一刀有三种切法：上整块加下面左右两块、上面左右两块加下整块、横切成三条；把表格转个身（行变列）再试一遍，就是竖着下刀的切法。每种切法三个面积相加，取最小。例子 1 竖切成三列：2+1+2=5。
+复杂度（页面上标的）：时间 O(m·n·(m+n)²) · 空间 O(m·n)（m、n 是行数和列数，最多 30；每种切法都要把整张表看一遍）
+这题的关键：两刀把表格切成三块，每块正好框住里面的 1，试遍所有切法取最小
+  ★ 第 4 行：横着切试一遍，转个身再试一遍就是竖着切，两种取小的
+  ★ 第 18 行：框的高度：这块里最下面的 1 减最上面的 1 再加 1
+  ★ 第 25 行：上面一整块，下面再竖着分左右两块，三个框的面积加起来
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def minimumSum(self, grid: List[List[int]]) -> int:    ← 定义方法：`grid` 是一张只有 0 和 1 的方格表，交出 3 个长方形面积加起来最少是多少。类型标注只是说明书。
+  3 |         flipped = [list(column) for column in zip(*grid)]    ← `zip(*grid)` 把每一行同一个位置的数凑到一起，就是一列一列地拿出来；`list(...)` 把每一列变成新的一行。表格转了个身，叫它 `flipped`：原来竖着切，在它身上就是横着切。
+  4 |         return min(self.best_cut(grid), self.best_cut(flipped))    ← 原来的表试一遍「先横着切」的办法，转身后的表再试一遍（等于原表先竖着切），`min` 挑两个结果里小的交出去。
+  6 |     def best_cut(self, grid: List[List[int]]) -> int:    ← 自己写的帮手方法 `best_cut`：只试「第一刀横着切」的各种切法，交出最小的面积和。
+  7 |         rows, cols = len(grid), len(grid[0])    ← `rows` 是有几行，`cols` 是有几列（看第一行有几格）。
+  9 |         def box(top, bottom, left, right):    ← 小帮手 `box`：量一块区域里的 1 要多大的框。区域是第 `top` 到 `bottom` 行、第 `left` 到 `right` 列，`bottom` 和 `right` 那条线不算在内，和 `range` 一样。
+ 10 |             found_rows, found_cols = [], []    ← 两个空列表：`found_rows` 记下找到的 1 在第几行，`found_cols` 记下在第几列。
+ 11 |             for r in range(top, bottom):    ← 一行一行看这块区域，`r` 是行号。
+ 12 |                 for c in range(left, right):    ← 这一行里一格一格看，`c` 是列号。
+ 13 |                     if grid[r][c] == 1:    ← 如果这一格是 1……
+ 14 |                         found_rows.append(r)    ← ……记下它的行号……
+ 15 |                         found_cols.append(c)    ← ……也记下它的列号。
+ 16 |             if not found_rows:    ← 如果一个 1 都没找到（空列表算「假」）……
+ 17 |                 return 10 ** 9    ← ……这块没有 1，放在这里的框白白浪费，交出一个超级大的数（`**` 是几次方，10 的 9 次方），这种切法就不会被选中。
+ 18 |             height = max(found_rows) - min(found_rows) + 1    ← 框的高：最下面那个 1 的行号减最上面那个 1 的行号，再加 1（两头那两行都要算上）。
+ 19 |             width = max(found_cols) - min(found_cols) + 1    ← 框的宽：最右边的列号减最左边的列号，再加 1。
+ 20 |             return height * width    ← 高乘宽就是框的面积。例子 1 最左边一列：两个 1 在第 0、1 行，高 2、宽 1，面积 2。
+ 22 |         best = 10 ** 9    ← `best` 记目前找到的最小面积和，先放一个超级大的数，谁都比它小。
+ 23 |         for i in range(1, rows):    ← 第一刀横着切在第 `i` 行的上面：上半是第 0 到 `i-1` 行，下半是第 `i` 行到最后一行。
+ 24 |             for j in range(1, cols):    ← 第二刀竖着切在第 `j` 列的左边，把上半或者下半分成左、右两块。
+ 25 |                 top_whole = box(0, i, 0, cols) + box(i, rows, 0, j) + box(i, rows, j, cols)    ← 第一种：上半整块放一个框，下半分成左、右两块各放一个框，三个面积加起来。
+ 26 |                 bottom_whole = box(0, i, 0, j) + box(0, i, j, cols) + box(i, rows, 0, cols)    ← 第二种：上半分成左、右两块各放一个框，下半整块放一个框，三个面积加起来。
+ 27 |                 best = min(best, top_whole, bottom_whole)    ← `min` 挑最小的：这两种切法更省，就记下来。
+ 28 |             for k in range(i + 1, rows):    ← 第三种：第二刀也横着切，切在第 `k` 行上面（`k` 在 `i` 下面），表格变成上、中、下三条。
+ 29 |                 three_bands = box(0, i, 0, cols) + box(i, k, 0, cols) + box(k, rows, 0, cols)    ← 三条各放一个框，面积加起来。例子 1 转身以后，三条正好是原来的三列：2 + 1 + 2 = 5。
+ 30 |                 best = min(best, three_bands)    ← 更省就记下来。
+ 31 |         return best    ← 所有切法都试完，交出最小的面积和。例子 1 交出 5。
+
+=== ID: zt-maximum-square-area-by-removing-fences-from-a-field
+大厂真题 · Maximum Square Area by Removing Fences From a Field（移除栅栏得到的正方形田地的最大面积）
+题意：一块田里有横竖栅栏，可以拆掉里面一些，求能围出的最大正方形面积，围不出就交 -1。
+整体思路：外圈拆不掉的栅栏也算进去。随便挑两道横栅栏，把它们中间的全拆掉，就得到一块田的高度；把所有能拼出的高度放进一个集合。再随便挑两道竖栅栏，得到一个宽度：如果这个宽度也在高度的集合里，就能拼出这么大的正方形。在能拼成的里挑最大的边长，面积是边长乘边长（再取余数）；一个都拼不出就是 -1。例子 1：边长 2，面积 4。
+复杂度（页面上标的）：时间 O(h² + v²) · 空间 O(h²)（h、v 是横、竖栅栏的道数）
+这题的关键：把能拼出的高度都放进集合，再找一个同样能拼出的最大宽度
+  ★ 第 8 行：任挑两道横栅栏，中间全拆掉就是一个能拼出的高度，记进集合
+  ★ 第 13 行：这个宽度也是能拼出的高度，就能围成正方形，挑最大的边长
+  ★ 第 17 行：正方形面积是边长乘边长，数太大要取余数
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def maximizeSquareArea(self, m: int, n: int, hFences: List[int], vFences: List[int]) -> int:    ← 定义方法：田地上下从 1 到 `m`、左右从 1 到 `n`，`hFences` 是横栅栏的位置，`vFences` 是竖栅栏的位置。交出拆掉一些栅栏后最大正方形的面积。
+  3 |         rows = sorted(hFences + [1, m])    ← 外圈的两道横栅栏（在 1 和 `m`）拆不掉，也算进去。`+` 把两个列表接起来，`sorted` 从小到大排好，放进 `rows`。例子 1：[1,2,3,4]。
+  4 |         cols = sorted(vFences + [1, n])    ← 竖栅栏也一样，加上 1 和 `n`，排好放进 `cols`。例子 1：[1,2,3]。
+  5 |         heights = set()    ← `heights` 是一个空集合（`set`，里面的东西不重复，问「在不在」很快），用来记所有能拼出来的高度。
+  6 |         for i in range(len(rows)):    ← `i` 挑一道横栅栏当田的一条边……
+  7 |             for j in range(i + 1, len(rows)):    ← ……`j` 挑排在它后面的另一道当对边（`range(i + 1, …)` 从 `i` 的下一个开始，所以 `rows[j]` 更大）。
+  8 |                 heights.add(rows[j] - rows[i])    ← 把这两道中间的栅栏全拆掉，它们之间的距离就是一块田的高度，`add` 放进集合。例子 1：能拼出 1、2、3。
+  9 |         best_side = 0    ← `best_side` 记找到的最大正方形边长，先是 0，表示还没找到。
+ 10 |         for i in range(len(cols)):    ← 再挑两道竖栅栏，一左一右……
+ 11 |             for j in range(i + 1, len(cols)):    ← ……同样只挑排在后面、位置更大的那道。
+ 12 |                 side = cols[j] - cols[i]    ← 它们之间的距离就是田的宽度 `side`。
+ 13 |                 if side in heights and side > best_side:    ← 如果这个宽度也能拼成高度（`in` 是问「在不在集合里」），宽和高一样就是正方形；再看它是不是比目前的更大……
+ 14 |                     best_side = side    ← ……是就记下这个更大的边长。例子 1：宽 2 也能当高，边长 2。
+ 15 |         if best_side == 0:    ← 如果一个正方形都拼不出来……
+ 16 |             return -1    ← ……交出 -1。例子 2：高只能是 1、4、5，宽只能是 3、6，没有一样的。
+ 17 |         return best_side * best_side % (10 ** 9 + 7)    ← 面积是边长乘边长；`**` 是乘方，`10 ** 9 + 7` 就是 1000000007，`%` 取除以它的余数（题目要求）。例子 1 交出 4。
+
+=== ID: zt-row-with-maximum-ones
+大厂真题 · Row With Maximum Ones（一最多的行）
+题意：一张只有 0 和 1 的表格，找出 1 最多的那一行，交出它的行号和 1 的个数。
+整体思路：一行一行地看，数这一行有几个 1：表格里只有 0 和 1，把这一行加起来就是 1 的个数。比目前最多的还多，就记下这一行的行号和个数；一样多不换，这样留下的就是行号最小的那一行。一开始先记第 0 行、0 个，全是 0 时答案 [0,0] 也对。例子 2：第 0 行 0 个，第 1 行 2 个，答案 [1,2]。
+复杂度（页面上标的）：时间 O(m·n) · 空间 O(1)
+这题的关键：一行行数 1 的个数，严格更多才换，留下的就是行号最小的
+  ★ 第 6 行：表格里只有 0 和 1，整行加起来就是 1 的个数
+  ★ 第 7 行：比目前最多的还多才换，一样多不换，所以留下行号最小的
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def rowAndMaximumOnes(self, mat: List[List[int]]) -> List[int]:    ← 定义方法：`mat` 是只有 0 和 1 的表格（每一行是一个列表），交出 [行号, 这一行 1 的个数]。类型标注只是说明书。
+  3 |         best_row = 0    ← `best_row` 记目前 1 最多的那一行的行号，先当是第 0 行。
+  4 |         best_count = 0    ← `best_count` 记那一行有几个 1，先是 0。要是表格里全是 0，答案就是 [0, 0]。
+  5 |         for row_index, row in enumerate(mat):    ← `enumerate` 一边数行号 `row_index`（从 0 开始）一边拿出这一行 `row`。
+  6 |             ones = sum(row)    ← `sum` 把这一行加起来：里面只有 0 和 1，加起来正好是 1 的个数。例子 2 第 1 行：0 + 1 + 1 = 2。
+  7 |             if ones > best_count:    ← 比目前最多的还多才换（`>` 是严格大于）。一样多不换，这样留下的就是行号最小的那一行。
+  8 |                 best_row = row_index    ← 记下这一行的行号……
+  9 |                 best_count = ones    ← ……和它有几个 1。
+ 10 |         return [best_row, best_count]    ← 交出 [行号, 个数]。例子 1：两行都是 1 个，留下第 0 行，交出 [0, 1]。
+
+=== ID: zt-first-completely-painted-row-or-column
+大厂真题 · First Completely Painted Row or Column（找出叠涂元素）
+题意：按 arr 的顺序给表格里对应数字的格子涂色，问第几步第一次涂满一整行或一整列。
+整体思路：先做一本记事本，记下每个数字在表格的第几行第几列，涂色时一查就知道涂哪格，不用满表找。再给每行、每列各准备一个计数器，记已经涂了几格。按 `arr` 的顺序涂：找到格子，它那一行和那一列的计数都加 1。一行有 `cols` 格，一列有 `rows` 格，哪个计数先涨满，就交出现在的步数。例子 1：依次涂 1、3、4，第 2 步涂完 4 时，第一行 [1,4] 全涂满，答 2。
+复杂度（页面上标的）：时间 O(m·n) · 空间 O(m·n)（m 行 n 列）
+这题的关键：先记好每个数在哪格，涂一格就给它的行和列各加 1，谁先满就交出步数
+  ★ 第 8 行：提前记下每个数字在第几行第几列，涂色时一查就到，不用满表找
+  ★ 第 13 行：这一行又多涂了一格，行计数加 1
+  ★ 第 15 行：行涂满了 cols 格或列涂满了 rows 格，就是第一次涂满，交出步数
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def firstCompleteIndex(self, arr: List[int], mat: List[List[int]]) -> int:    ← 定义方法：`arr` 是涂色的顺序，`mat` 是一张写满数字的表格。交出第一次涂满一整行或一整列时的步数（从 0 数）。类型标注只是说明书。
+  3 |         rows = len(mat)    ← `rows` 是表格有几行。
+  4 |         cols = len(mat[0])    ← `cols` 是表格有几列（数一数第一行有几个数）。
+  5 |         where = {}    ← 一本空记事本（字典 `{}`）：`where` 记每个数字住在第几行第几列。
+  6 |         for r in range(rows):    ← 一行一行看，`r` 是行号（从 0 开始数）。
+  7 |             for c in range(cols):    ← 在这一行里一列一列看，`c` 是列号。
+  8 |                 where[mat[r][c]] = (r, c)    ← 把格子里的数字记进记事本：它住在 `(r, c)`。例子 1：数字 4 住在第 0 行第 1 列。
+  9 |         painted_in_row = [0] * rows    ← 每行一个计数器，记这一行已经涂了几格，先都是 0（`[0] * rows` 是 `rows` 个 0）。
+ 10 |         painted_in_col = [0] * cols    ← 每列也一个计数器，记这一列涂了几格。
+ 11 |         for i, number in enumerate(arr):    ← `enumerate` 一边数步数一边拿数字：`i` 是第几步（从 0 开始），`number` 是这一步要涂的数字。
+ 12 |             r, c = where[number]    ← 翻记事本，马上知道这个数字在第 `r` 行第 `c` 列。
+ 13 |             painted_in_row[r] += 1    ← 这一行涂了的格数加 1（`+=` 是在原来的数上加）。
+ 14 |             painted_in_col[c] += 1    ← 这一列涂了的格数也加 1。
+ 15 |             if painted_in_row[r] == cols or painted_in_col[c] == rows:    ← 一行有 `cols` 格，一列有 `rows` 格。如果这一行涂满了，或者（`or`）这一列涂满了……
+ 16 |                 return i    ← ……就是第一次涂满，交出步数 `i`。例子 1：第 2 步涂 4，第 0 行 [1,4] 涂满，交出 2。
+ 17 |         return -1    ← 保险起见：全部涂完一定会涂满，前面早就交出答案了，这一行其实走不到。

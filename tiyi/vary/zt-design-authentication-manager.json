@@ -1,0 +1,311 @@
+{
+ "id": "zt-design-authentication-manager",
+ "vars": [
+  {
+   "was": "过期时刻正好等于现在，就算已经过期了",
+   "now": "过期时刻正好等于现在，还算没过期（那一秒还能用）；比现在早才算过期",
+   "title": "最后一秒还能用",
+   "ask": "做一个验证码管理器：每个验证码能活 `timeToLive` 秒，在时刻 t 生成的在 t + `timeToLive` 过期。这次到了过期那一刻还能用，过了才不能用。没过期的能续命，还要能数出某个时刻有几个没过期。时刻只会越来越大。",
+   "fn": "AuthenticationManager",
+   "tests": [
+    {
+     "ops": [
+      "AuthenticationManager",
+      "generate",
+      "countUnexpiredTokens"
+     ],
+     "args": [
+      [
+       5
+      ],
+      [
+       "aaa",
+       1
+      ],
+      [
+       6
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      1
+     ]
+    },
+    {
+     "ops": [
+      "AuthenticationManager",
+      "generate",
+      "renew",
+      "countUnexpiredTokens",
+      "countUnexpiredTokens"
+     ],
+     "args": [
+      [
+       5
+      ],
+      [
+       "aaa",
+       1
+      ],
+      [
+       "aaa",
+       6
+      ],
+      [
+       11
+      ],
+      [
+       12
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      1,
+      0
+     ]
+    },
+    {
+     "ops": [
+      "AuthenticationManager",
+      "renew",
+      "generate",
+      "countUnexpiredTokens",
+      "generate",
+      "renew",
+      "renew",
+      "countUnexpiredTokens"
+     ],
+     "args": [
+      [
+       5
+      ],
+      [
+       "aaa",
+       1
+      ],
+      [
+       "aaa",
+       2
+      ],
+      [
+       6
+      ],
+      [
+       "bbb",
+       7
+      ],
+      [
+       "aaa",
+       8
+      ],
+      [
+       "bbb",
+       10
+      ],
+      [
+       15
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      1
+     ]
+    }
+   ],
+   "hint": "只改删过期的那个比较：原来过期时刻 `>` 现在才留着，现在 `>=` 也留着。",
+   "code": "from collections import OrderedDict\n\n\nclass AuthenticationManager:\n\n    def __init__(self, timeToLive: int):\n        self.time_to_live = timeToLive\n        self.expire_at = OrderedDict()\n\n    def generate(self, tokenId: str, currentTime: int) -> None:\n        self.expire_at[tokenId] = currentTime + self.time_to_live\n\n    def renew(self, tokenId: str, currentTime: int) -> None:\n        self.remove_expired(currentTime)\n        if tokenId in self.expire_at:\n            self.expire_at[tokenId] = currentTime + self.time_to_live\n            self.expire_at.move_to_end(tokenId)\n\n    def countUnexpiredTokens(self, currentTime: int) -> int:\n        self.remove_expired(currentTime)\n        return len(self.expire_at)\n\n    def remove_expired(self, currentTime: int) -> None:\n        while self.expire_at:\n            oldest = next(iter(self.expire_at))\n            if self.expire_at[oldest] >= currentTime:\n                break\n            self.expire_at.popitem(last=False)",
+   "bridge": "只改了一个符号：`if self.expire_at[oldest] > currentTime:` 变成 `>=`。原来过期时刻等于现在就删，现在等于时留着、比现在早才删。按先后排的字典、续命、数数都没变。",
+   "idea": "还是原题的办法：按先后顺序的字典，最前面的最早过期；续命、数数之前从最前面删掉过期的。不同的只是「过期」的意思：过期时刻比现在早才算过期，等于现在还能用。例子里 aaa 在 6 过期，时刻 6 正好还能用，所以交出 [None, None, 1]。",
+   "ex": [
+    "和原题一样：拿出 `OrderedDict`：会记住先后顺序的字典（记事本）。",
+    "",
+    "",
+    "和原题一样：`AuthenticationManager` 是题目要的盒子，照着写。",
+    "",
+    "和原题一样：做新管理器时，`timeToLive` 是每个验证码能活几秒。",
+    "和原题一样：记下能活几秒。例子里是 5 秒。",
+    "和原题一样：`self.expire_at` 记每个验证码几点过期，按先后排着。",
+    "",
+    "和原题一样：`generate`：在 `currentTime` 生成新验证码 `tokenId`。",
+    "和原题一样：过期时刻是现在加上能活的秒数。例子里时刻 1 生成 aaa，6 过期。",
+    "",
+    "和原题一样：`renew`：给 `tokenId` 续命。",
+    "和原题一样：先把过期的都删掉。",
+    "和原题一样：还在字典里，说明它存在而且没过期……",
+    "和原题一样：……过期时刻改成现在再加 `time_to_live` 秒。",
+    "和原题一样：`move_to_end` 把它挪到最后，它现在过期得最晚。",
+    "",
+    "和原题一样：`countUnexpiredTokens`：数一数还没过期的有几个。",
+    "和原题一样：先把过期的都删掉。",
+    "和原题一样：剩下的都没过期，`len` 数一数。例子里时刻 6 还剩 aaa，交出 1。",
+    "",
+    "和原题一样：小帮手 `remove_expired`：删掉已经过期的验证码。",
+    "和原题一样：只要字典里还有验证码，就一直检查。",
+    "和原题一样：拿出排在最前面、最早过期的那个，叫它 `oldest`。",
+    "改了：`>` 换成 `>=`：过期时刻正好等于现在，也还能用，留着不删。例子里 aaa 在 6 过期，时刻 6 时 6 >= 6，不删。",
+    "和原题一样：最前面的都没过期，后面的更晚，`break` 不用再看了。",
+    "和原题一样：否则它过期了，删掉最前面这个。"
+   ]
+  },
+  {
+   "was": "`countUnexpiredTokens` 数出某个时刻有几个没过期",
+   "now": "改成问：某个时刻没过期的验证码里，最早过期的是谁？一个都没有就交空字符串",
+   "title": "最快过期的是谁",
+   "ask": "做一个验证码管理器：每个验证码能活 `timeToLive` 秒，可以生成、可以在没过期时续命（过期时刻正好等于现在就算过期）。时刻只会越来越大。新方法 `oldestToken`：交出现在还没过期的验证码里，最早过期的那个的名字；一个都没有就交出 \"\"。",
+   "fn": "AuthenticationManager",
+   "tests": [
+    {
+     "ops": [
+      "AuthenticationManager",
+      "generate",
+      "generate",
+      "renew",
+      "oldestToken"
+     ],
+     "args": [
+      [
+       5
+      ],
+      [
+       "aaa",
+       1
+      ],
+      [
+       "bbb",
+       2
+      ],
+      [
+       "aaa",
+       3
+      ],
+      [
+       4
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      "bbb"
+     ]
+    },
+    {
+     "ops": [
+      "AuthenticationManager",
+      "generate",
+      "oldestToken",
+      "oldestToken"
+     ],
+     "args": [
+      [
+       3
+      ],
+      [
+       "x",
+       1
+      ],
+      [
+       2
+      ],
+      [
+       4
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      "x",
+      ""
+     ]
+    },
+    {
+     "ops": [
+      "AuthenticationManager",
+      "generate",
+      "generate",
+      "oldestToken",
+      "renew",
+      "oldestToken"
+     ],
+     "args": [
+      [
+       5
+      ],
+      [
+       "aaa",
+       1
+      ],
+      [
+       "bbb",
+       2
+      ],
+      [
+       6
+      ],
+      [
+       "bbb",
+       6
+      ],
+      [
+       7
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      "bbb",
+      null,
+      "bbb"
+     ]
+    }
+   ],
+   "hint": "字典本来就按过期时刻从早到晚排着，删完过期的以后，排在最前面的就是答案：用 `next(iter(self.expire_at))` 拿出来。",
+   "code": "from collections import OrderedDict\n\n\nclass AuthenticationManager:\n\n    def __init__(self, timeToLive: int):\n        self.time_to_live = timeToLive\n        self.expire_at = OrderedDict()\n\n    def generate(self, tokenId: str, currentTime: int) -> None:\n        self.expire_at[tokenId] = currentTime + self.time_to_live\n\n    def renew(self, tokenId: str, currentTime: int) -> None:\n        self.remove_expired(currentTime)\n        if tokenId in self.expire_at:\n            self.expire_at[tokenId] = currentTime + self.time_to_live\n            self.expire_at.move_to_end(tokenId)\n\n    def oldestToken(self, currentTime: int) -> str:\n        self.remove_expired(currentTime)\n        if not self.expire_at:\n            return \"\"\n        return next(iter(self.expire_at))\n\n    def remove_expired(self, currentTime: int) -> None:\n        while self.expire_at:\n            oldest = next(iter(self.expire_at))\n            if self.expire_at[oldest] > currentTime:\n                break\n            self.expire_at.popitem(last=False)",
+   "bridge": "`countUnexpiredTokens` 换成了 `oldestToken`：删过期的那句 `self.remove_expired(currentTime)` 照旧，`return len(self.expire_at)` 换成 `return next(iter(self.expire_at))`，前面多了空字典时交 \"\" 的两句。生成、续命、小帮手都没变。",
+   "idea": "还是原题的有序字典：刚生成、刚续命的排在最后，所以字典从前到后正好是从早过期到晚过期。删掉过期的以后，排在最前面的就是最早过期的。例子里 aaa 在时刻 3 续命到 8，挪到了 bbb 后面，所以交出 [None, None, None, None, \"bbb\"]。",
+   "ex": [
+    "和原题一样：拿出 `OrderedDict`：会记住先后顺序的字典（记事本）。",
+    "",
+    "",
+    "和原题一样：`AuthenticationManager` 是题目要的盒子，照着写。",
+    "",
+    "和原题一样：做新管理器时，`timeToLive` 是每个验证码能活几秒。",
+    "和原题一样：记下能活几秒。例子里是 5 秒。",
+    "和原题一样：`self.expire_at` 记每个验证码几点过期，按先后排着。",
+    "",
+    "和原题一样：`generate`：在 `currentTime` 生成新验证码 `tokenId`。",
+    "和原题一样：过期时刻是现在加上能活的秒数。例子里 aaa 在 6 过期，bbb 在 7 过期。",
+    "",
+    "和原题一样：`renew`：给 `tokenId` 续命。",
+    "和原题一样：先把过期的都删掉。",
+    "和原题一样：还在字典里，说明它存在而且没过期……",
+    "和原题一样：……过期时刻改成现在再加 `time_to_live` 秒。",
+    "和原题一样：`move_to_end` 把它挪到最后，它现在过期得最晚。",
+    "",
+    "改了：不再数个数，换成新方法 `oldestToken`，交出一个名字（`str` 是字符串）。",
+    "和原题一样：先把过期的都删掉。",
+    "新加的：`not` 是「没有」：删完以后字典空了……",
+    "新加的：……一个没过期的都没有，交出空字符串 \"\"。",
+    "改了：原来数个数；现在字典最前面那个最早过期，`iter` 让字典一个一个往外拿，`next` 拿出第一个名字。例子里 aaa 续命到 8 挪到了最后，最前面是 bbb。",
+    "",
+    "和原题一样：小帮手 `remove_expired`：删掉已经过期的验证码。",
+    "和原题一样：只要字典里还有验证码，就一直检查。",
+    "和原题一样：拿出排在最前面、最早过期的那个，叫它 `oldest`。",
+    "和原题一样：如果它还没过期……",
+    "和原题一样：……后面的更晚，`break` 不用再看了。",
+    "和原题一样：否则它过期了，删掉最前面这个。"
+   ]
+  }
+ ]
+}

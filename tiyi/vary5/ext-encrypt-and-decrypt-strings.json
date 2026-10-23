@@ -1,0 +1,249 @@
+{
+ "id": "ext-encrypt-and-decrypt-strings",
+ "var": {
+  "was": "密文正好是一个字典里的词，数有几个词加密后是它",
+  "now": "密文可以是好几个字典里的词一个接一个加密后拼起来的，数有几种读法",
+  "title": "密文能读成几句话",
+  "ask": "做一个加密器：`keys` 里每个字母换成 `values` 里对应的两个字母，`dictionary` 是互不相同的原词。`encrypt` 把一个词加密（有字母查不到就交出空的 ''）。`countSentences` 问：密文 `word2`（不空）有几种读法，每种读法是把字典里的词（至少一个，可重复用）一个接一个加密后正好拼成 `word2`；不同的词序列算不同的读法。",
+  "fn": "Encrypter",
+  "tests": [
+   {
+    "ops": [
+     "Encrypter",
+     "countSentences"
+    ],
+    "args": [
+     [
+      [
+       "a",
+       "b",
+       "c"
+      ],
+      [
+       "ei",
+       "zf",
+       "ei"
+      ],
+      [
+       "ab",
+       "cb",
+       "a",
+       "c"
+      ]
+     ],
+     [
+      "eizfei"
+     ]
+    ],
+    "out": [
+     null,
+     4
+    ]
+   },
+   {
+    "ops": [
+     "Encrypter",
+     "countSentences",
+     "countSentences"
+    ],
+    "args": [
+     [
+      [
+       "a"
+      ],
+      [
+       "xy"
+      ],
+      [
+       "a",
+       "aa"
+      ]
+     ],
+     [
+      "xyxyxy"
+     ],
+     [
+      "xyxyxyxy"
+     ]
+    ],
+    "out": [
+     null,
+     3,
+     5
+    ]
+   },
+   {
+    "ops": [
+     "Encrypter",
+     "countSentences",
+     "countSentences"
+    ],
+    "args": [
+     [
+      [
+       "a",
+       "b"
+      ],
+      [
+       "ab",
+       "cd"
+      ],
+      [
+       "a",
+       "b",
+       "ab",
+       "ba"
+      ]
+     ],
+     [
+      "abcdab"
+     ],
+     [
+      "abcdabcd"
+     ]
+    ],
+    "out": [
+     null,
+     3,
+     5
+    ]
+   },
+   {
+    "ops": [
+     "Encrypter",
+     "countSentences"
+    ],
+    "args": [
+     [
+      [
+       "a",
+       "b"
+      ],
+      [
+       "xy",
+       "zz"
+      ],
+      [
+       "ab",
+       "d"
+      ]
+     ],
+     [
+      "xyzzx"
+     ]
+    ],
+    "out": [
+     null,
+     0
+    ]
+   },
+   {
+    "ops": [
+     "Encrypter",
+     "countSentences",
+     "countSentences"
+    ],
+    "args": [
+     [
+      [
+       "a",
+       "b",
+       "c"
+      ],
+      [
+       "xy",
+       "xy",
+       "zw"
+      ],
+      [
+       "ab",
+       "ba",
+       "c",
+       "ac",
+       "ca"
+      ]
+     ],
+     [
+      "xyxyzw"
+     ],
+     [
+      "zwxyxy"
+     ]
+    ],
+    "out": [
+     null,
+     2,
+     2
+    ]
+   }
+  ],
+  "hint": "`code_of`、`count`、`encrypt` 原样留着；密文要从头一段一段拆，`ways` 一格一格往后推，最后一段只试字典里出现过的密文长度。",
+  "code": "class Encrypter:\n\n    def __init__(self, keys: list[str], values: list[str], dictionary: list[str]):\n\n        self.code_of = {}\n        for i in range(len(keys)):\n            self.code_of[keys[i]] = values[i]\n\n        self.count = {}\n        self.lengths = set()\n        for word in dictionary:\n            secret = self.encrypt(word)\n            if secret != '':\n                self.count[secret] = self.count.get(secret, 0) + 1\n                self.lengths.add(len(secret))\n\n    def encrypt(self, word1: str) -> str:\n        pieces = []\n        for ch in word1:\n            if ch not in self.code_of:\n                return ''\n            pieces.append(self.code_of[ch])\n        return ''.join(pieces)\n\n    def countSentences(self, word2: str) -> int:\n        ways = [1] + [0] * len(word2)\n        for end in range(1, len(word2) + 1):\n            for size in self.lengths:\n                if size <= end:\n                    ways[end] += ways[end - size] * self.count.get(word2[end - size:end], 0)\n        return ways[len(word2)]",
+  "bridge": "`code_of`、`count`、`encrypt` 都是原题的，`count` 记着「每串密文是几个词变来的」也还要用。变的是 `decrypt`：原题直接翻 `count` 一次，现在改成 `countSentences`，用 `ways` 一格一格往后算，最后一段切下来翻 `count`，乘上前面那段的读法数。另外 `lengths` 记下密文有哪几种长度。",
+  "idea": "还是原题「把词加密，翻记事本数有几个词」的招，但现在密文可能是好几个词接起来的，不能只翻一次。办法是 `ways` 记「前 `end` 个字母有几种读法」：最后一段切下来，翻 `count` 看它是几个词的密文，乘上前面那段的读法数，所有长度加起来。例子里 eizfei 的最后一段 ei 对应 2 个词，前面 eizf 有 2 种读法，所以交出 [None, 4]。",
+  "ex": [
+   "和原题一样：`Encrypter` 是装加密器的盒子，下面的方法都装在里面。",
+   "",
+   "和原题一样：造盒子时自动做的准备。`keys` 是字母，`values` 是它们各自换成的两个字母，`dictionary` 是允许的原词（互不相同）。",
+   "",
+   "和原题一样：`self.code_of` 是密码本（字典），记着每个字母要换成哪两个字母。",
+   "和原题一样：`i` 依次是 0,1,2…，指着每个字母的位置。",
+   "和原题一样：写下：字母 `keys[i]` 要换成 `values[i]`。例子里 a→ei、b→zf、c→ei。",
+   "",
+   "和原题一样：`self.count` 是第二本记事本，记着每串密文是由几个字典里的词变来的。",
+   "新加的：`self.lengths` 是不装重复东西的袋子（`set`），装「密文有哪几种长度」。后面拆密文时，只要试这几种长度。",
+   "和原题一样：字典里的词一个一个拿出来。",
+   "和原题一样：用 `encrypt` 把这个词加密。例子里 ab 变成 eizf，cb 也变成 eizf，a 变成 ei，c 也变成 ei。",
+   "和原题一样：加密成功（不是空的）才记下来。",
+   "和原题一样：翻记事本找 `secret`，没写过就当 0，再加 1 写回去。例子里 eizf 记 2，ei 记 2。",
+   "新加的：把这串密文的长度放进袋子。例子里放进 4 和 2。",
+   "",
+   "和原题一样：加密方法，把 `word1` 变成密文。",
+   "和原题一样：空列表，一块一块收集换好的两个字母。",
+   "和原题一样：把 `word1` 里的字母一个一个拿出来。",
+   "和原题一样：密码本里查不到这个字母……",
+   "和原题一样：……没法加密，交出空的 `''`。",
+   "和原题一样：把这个字母换成的两个字母放进 `pieces`。",
+   "和原题一样：把所有小块首尾接成一整串交出去。",
+   "",
+   "改了：原题的 decrypt 方法只问「密文正好是一个词」；现在 `countSentences` 问密文 `word2` 能读成几种由字典里的词一个接一个排成的句子（至少一个词）。",
+   "新加的：`ways` 的第 `end` 格记「密文前 `end` 个字母有几种读法」。前 0 个字母（什么都没读）有 1 种读法，其余先是 0。例子里密文 eizfei 有 6 个字母，先是 [1, 0, 0, 0, 0, 0, 0]。",
+   "新加的：`end` 依次是 1 到密文长度，一格一格往后推。",
+   "新加的：最后一个词的密文有 `size` 个字母，只试袋子里有的长度（例子里 4 和 2）。",
+   "新加的：前面的字母要够这么长才行，否则跳过。",
+   "改了：切下最后 `size` 个字母，翻记事本看它是几个词的密文（没有就是 0），乘上前面那段的读法数，加进 `ways[end]`。例子里 `end` 是 6、`size` 是 2：切下 ei 是 2 个词的密文，前面 eizf 有 2 种读法，加 2 × 2 = 4。",
+   "新加的：交出整串密文的读法数。例子里交出 4。"
+  ],
+  "q": "如果密文是好几个字典里的词加密后一个接一个拼起来的，要数有几种读法，该怎么数？",
+  "talk": "枚举所有词序列再加密对比会爆炸，指数级。关键一招是动态规划：ways[end] 表示密文前 end 个字母的读法数，最后一段是某个词的密文（长度只有字典里出现过的几种），就用 count 查出这段对应几个词，乘上 ways[end - size] 累加。预处理加密字典 O(总字母数)，每次查询 O(L·t·size)，L 是密文长度，t 是不同密文长度的种数，切片比较算 size，空间 O(L)。",
+  "why": [
+   "密码本是 a→ei、b→zf、c→ei，字典有 ab、cb、a、c。\n1. 加密后：ab→eizf，cb→eizf，a→ei，c→ei。所以 eizf 对应 2 个词，ei 对应 2 个词。密文的长度只有 4 和 2 两种。\n2. 密文 eizfei 有 6 个字母，`ways` 一开始是 [1, 0, 0, 0, 0, 0, 0]。\n3. 前 2 个字母 ei 是 2 个词的密文，前面 0 个字母 1 种读法，`ways` 的第 2 格是 2。前 4 个字母：最后一段是 eizf（2 个词），前面 0 个字母 1 种，得 2；最后一段是 zf，没有词，得 0。第 4 格是 2。\n4. 前 6 个字母：最后一段是 ei（2 个词），前面 eizf 有 2 种读法，得 2 × 2 = 4；最后一段 zfei 没有词。第 6 格是 4。\n所以答案是 `[None, 4]`。",
+   "密码本只有 a→xy，字典有 a 和 aa。\n1. 加密后：a→xy，aa→xyxy。xy 对应 1 个词，xyxy 对应 1 个词。密文长度有 2 和 4 两种。\n2. 密文 xyxyxy 有 6 个字母：前 2 个字母有 1 种读法（a）；前 4 个字母有 2 种（a、a 或者 aa）；前 6 个字母：最后一段是 xy，前面 4 个字母有 2 种读法，得 2；最后一段是 xyxy，前面 2 个字母有 1 种，得 1。共 3 种。\n3. 密文 xyxyxyxy 有 8 个字母：最后一段 xy，前面 6 个字母有 3 种；最后一段 xyxy，前面 4 个字母有 2 种。共 3 + 2 = 5 种。\n所以答案是 `[None, 3, 5]`。"
+  ],
+  "s2": "原题的 `decrypt` 只翻一次记事本：密文正好是一个字典里的词。现在密文可能是好几个词加密后接起来的。造盒子的几行和 `encrypt` 都不变，多记一个 `lengths`，密文有哪几种长度。新写的 `countSentences` 用 `ways` 一格一格往后推：最后一段切下来翻 `count`，乘上前面那段的读法数。",
+  "en": {
+   "title": "Ciphertext as Sentences",
+   "ask": "Build an encrypter: every letter in `keys` becomes the two letters at the same place in `values`, and `dictionary` holds different original words. `encrypt` encrypts one word (it returns '' if some letter is missing). `countSentences(word2)` asks: in how many ways can the non-empty ciphertext `word2` be read, where one way means gluing the encryptions of dictionary words (at least one word, words may be reused) end to end into exactly `word2`; different sequences of words count as different ways.",
+   "hint": "Keep `code_of`, `count` and `encrypt`; read the ciphertext from the front piece by piece with `ways` filled step by step, and for the last piece try only the ciphertext lengths that occur in the dictionary.",
+   "was": "The ciphertext must be exactly one dictionary word; count the words that encrypt to it",
+   "now": "The ciphertext may be several dictionary words encrypted and glued together; count the ways to read it",
+   "q": "If the ciphertext is several dictionary words encrypted and glued one after another, how do you count the ways to read it?",
+   "talk": "Enumerating every sequence of words and encrypting it blows up exponentially. The key idea is dynamic programming: ways[end] is the number of readings of the first end letters; the last piece must be the ciphertext of some words (only a few lengths occur in the dictionary), so look it up in count to get how many words it stands for and multiply by ways[end - size], then add up. Preprocessing the dictionary is O(total letters); each query is O(L * t * size), L is the ciphertext length, t the number of distinct ciphertext lengths, slicing cost counted by size; space O(L)."
+  },
+  "nick": {
+   "keys": "字母表",
+   "values": "换成的字",
+   "dictionary": "原词表",
+   "i": "位置",
+   "word": "原词",
+   "secret": "密文",
+   "word1": "要加密的词",
+   "pieces": "小块",
+   "ch": "字母",
+   "word2": "整串密文",
+   "ways": "读法数",
+   "end": "推到第几个",
+   "size": "最后一段长"
+  }
+ }
+}

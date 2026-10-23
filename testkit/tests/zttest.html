@@ -1,0 +1,77 @@
+<style>*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important}</style>
+<script>
+/* 🏢 大厂真题: the page opens (#/zhenti), all 15 together over 近两年 by default; a company and a window change the list and its
+   counts (Google 近两年 = what freq/zhenti.json says); 网站里有 / 还没收录 / 难度 / 会员 / search keep the right rows; 再显示 adds 100;
+   a 网站里有 link opens the problem; #/zhenti/Meta opens Meta; the 考频 table's company link opens that company; '/' focuses
+   the search; nothing wider than the page (?mob=1 手机版) */
+(async function(){
+  const out = {errs: []};
+  window.addEventListener('error', e => out.errs.push(e.message + ' @' + e.lineno));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const T = window.__T, Q = new URLSearchParams(location.search), $1 = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : null;
+  const ready = async () => { for (let k = 0; k < 300 && !$1('#ztList'); k++) await wait(20); await wait(30); };
+  const wide = el => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > document.documentElement.clientWidth + 1;
+  const rows = () => $$('#ztList .zt-row');
+  const chip = (k, v) => $1('#zt .chip[data-zt="' + k + '"][data-v="' + v + '"]');
+  try {
+    ['ztCo', 'ztWin', 'ztPaid'].forEach(k => localStorage.removeItem('nc150.' + k));
+    if (Q.get('mob')) { $1('#mobSw').click(); await wait(50); }
+    location.hash = '#/two-integer-sum'; await wait(100);
+    location.hash = '#/zhenti'; await ready();
+    out.view = $1('#app').dataset.view;
+    out.start = {co: txt($1('.zt-cos .chip[aria-pressed="true"]')), win: txt($1('.chip[data-zt="win"][aria-pressed="true"]')), sum: txt($1('#ztSum')), rows: rows().length,
+      first: txt(rows()[0] && rows()[0].querySelector('.zt-nm b')), more: txt($1('#ztMore')), moreShown: !$1('#ztMore').hidden};
+    out.overStart = wide($1('#zt .zt-wrap')) || rows().some(wide);
+    $1('#ztMore').click(); await wait(30);
+    out.afterMore = rows().length;
+    // Google, 近两年
+    $1('.zt-cos .chip[data-co="Google"]').click(); await wait(30);
+    out.google = {chip: txt($1('.zt-cos .chip[data-co="Google"]')), sum: txt($1('#ztSum')), first: txt(rows()[0].querySelector('.zt-nm')), go: rows()[0].querySelector('.zt-in') && rows()[0].querySelector('.zt-in').getAttribute('href'),
+      heat: txt(rows()[0].querySelector('.zt-heat'))};
+    // windows
+    out.wins = {};
+    for (const w of ['30', '3m', '6m', 'all', '2y']) { chip('win', w).click(); await ready(); out.wins[w] = txt($1('#ztSum')).replace(/^.*? · /, '').slice(0, 60); }
+    // filters
+    chip('have', 'out').click(); await wait(30);
+    out.outOnly = {rows: rows().length, allLinkOut: rows().every(r => !r.querySelector('.zt-in') && r.querySelector('a[href^="https://leetcode.com/problems/"]') && r.querySelector('a[href^="https://leetcode.cn/problems/"]'))};
+    chip('have', 'in').click(); await wait(30);
+    out.inOnly = {rows: rows().length, allIn: rows().every(r => r.querySelector('.zt-in'))};
+    chip('have', 'all').click(); chip('diff', 'Hard').click(); await wait(30);
+    out.hard = rows().every(r => txt(r.querySelector('.zt-d')) === '困难');
+    chip('diff', 'all').click(); await wait(30);
+    const paidBefore = rows().filter(r => r.querySelector('.zt-lock')).length;
+    $1('#ztPaid').click(); await wait(30);
+    out.paid = {before: paidBefore, after: $$('#ztList .zt-lock').length, saved: localStorage.getItem('nc150.ztPaid')};
+    $1('#ztPaid').click(); await wait(30);
+    const qi = $1('#ztQ');
+    qi.value = '200'; qi.dispatchEvent(new Event('input', {bubbles: true})); await wait(250);
+    out.search200 = rows().map(r => txt(r.querySelector('.zt-nm b')));
+    qi.value = '岛屿'; qi.dispatchEvent(new Event('input', {bubbles: true})); await wait(250);
+    out.searchCn = rows().length;
+    qi.value = ''; qi.dispatchEvent(new Event('input', {bubbles: true})); await wait(250);
+    out.overFiltered = rows().some(wide);
+    // a 网站里有 link opens the problem
+    const a = $1('#ztList .zt-in'), to = a.getAttribute('href').slice(2);
+    a.click(); for (let k = 0; k < 100 && (!T.curP() || T.curP().id !== to || $1('#app').dataset.view !== 'detail'); k++) await wait(10);
+    out.opens = {to: to, view: $1('#app').dataset.view, cur: T.curP().id};
+    // deep link, and the 考频 table's company link
+    location.hash = '#/zhenti/Meta'; await ready();
+    out.deepMeta = txt($1('.zt-cos .chip[aria-pressed="true"]'));
+    location.hash = '#/lru-cache'; for (let k = 0; k < 100 && T.curP().id !== 'lru-cache'; k++) await wait(10); await wait(50);
+    const more = $1('#detail .fq .fq-more'); if (more && more.getAttribute('aria-expanded') === 'false') { more.click(); await wait(30); }
+    const link = $1('#detail .fq-t a.fq-zt');
+    out.fqLink = link && link.getAttribute('href');
+    link.click(); await ready();
+    out.fromFq = {view: $1('#app').dataset.view, co: txt($1('.zt-cos .chip[aria-pressed="true"]')), saved: localStorage.getItem('nc150.ztCo')};
+    // '/' focuses the search
+    document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: '/', bubbles: true})); await wait(20);
+    out.slash = document.activeElement === $1('#ztQ');
+    out.header = !!$1('#ztLink');
+    out.over = wide($1('#zt .zt-wrap'));
+    $1('#detail .fq .fq-more') && localStorage.removeItem('nc150.fqOpen');
+  } catch (e) { out.errs.push('test: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); }
+  const pre = document.createElement('pre'); pre.id = 'testout'; pre.textContent = 'TESTOUT' + JSON.stringify(out) + 'TESTEND'; document.body.appendChild(pre);
+})();
+</script>

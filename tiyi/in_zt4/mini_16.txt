@@ -1,0 +1,464 @@
+=== ID: zt-shortest-path-with-alternating-colors
+大厂真题 · Shortest Path with Alternating Colors（颜色交替的最短路径）
+题意：图里的边有红有蓝，从点 0 出发、红蓝边轮流走，求到每个点最少走几条边，到不了写 -1。
+解题总结：用广度优先搜索一圈圈往外走，队伍里记点、上一条边的颜色 `last_color` 和步数 `steps`，下一步只走另一种颜色，第一次走到某点就记进 `answer`。
+步骤：用 `graph` 记下每个点出发的边和颜色（"red" 或 "blue"） / `answer` 全写 -1，`answer[0] = 0`，队伍先放 `(0, "none", 0)` / 从队头拿出 `node`、`last_color`、`steps`，看每条边 `nxt`、`color` / 颜色和 `last_color` 不同且 `(nxt, color)` 不在 `seen` 里，才记下并排队 / `answer[nxt]` 还是 -1 就写成 `steps + 1`，最后交出 `answer`
+技巧：广度优先搜索（BFS）：像水波一样一圈圈扩，先到的就是最少步 / 状态带颜色：同一个点“红边到的”和“蓝边到的”算两种情况
+关键行：第 11 行 队伍里记着点、上一条边的颜色和步数，起点哪种颜色都能走；第 15 行 颜色要和上一步不同，同一个点同一种颜色只排一次队；第 18 行 第一次走到这个点时步数最少，记成答案
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def shortestAlternatingPaths(self, n: int, redEdges: list[list[int]], blueEdges: list[list[int]]) -> list[int]:
+  3 |         graph = [[] for _ in range(n)]
+  4 |         for a, b in redEdges:
+  5 |             graph[a].append((b, "red"))
+  6 |         for a, b in blueEdges:
+  7 |             graph[a].append((b, "blue"))
+  8 |         answer = [-1] * n
+  9 |         answer[0] = 0
+ 10 |         seen = set()
+ 11 |         queue = deque([(0, "none", 0)])
+ 12 |         while queue:
+ 13 |             node, last_color, steps = queue.popleft()
+ 14 |             for nxt, color in graph[node]:
+ 15 |                 if color != last_color and (nxt, color) not in seen:
+ 16 |                     seen.add((nxt, color))
+ 17 |                     if answer[nxt] == -1:
+ 18 |                         answer[nxt] = steps + 1
+ 19 |                     queue.append((nxt, color, steps + 1))
+ 20 |         return answer
+
+=== ID: zt-check-if-there-is-a-valid-path-in-a-grid
+大厂真题 · Check if There is a Valid Path in a Grid（检查网格中是否存在有效路径）
+题意：格子里每格是一段街道，只能顺着街道走，问能不能从左上角走到右下角。
+解题总结：用 `exits` 记每种街道通向哪两边，从左上角用一摞 `stack` 往外走，隔壁在表内、没去过、而且有口通回来才走过去，到右下角就交出 `True`。
+步骤：定好 `left`、`right`、`up`、`down` 四个方向，用 `exits` 记 6 种街道的出口 / `seen` 和 `stack` 都先放起点 `(0, 0)` / 从 `stack` 拿出 `r, c`，是右下角就交出 `True` / 按这格的出口算出隔壁 `nr, nc`，要在表内且不在 `seen` 里 / 隔壁的出口里有反方向 `(-dr, -dc)` 才连通，记进 `seen` 并放进 `stack`；走完没到就交出 `False`
+技巧：深度优先搜索（DFS）：用一摞盘子一样的 `stack` 一路往深处找 / 双向检查：我通向你，你也要有口通向我，`(-dr, -dc)` 就是反方向
+关键行：第 14 行 走到右下角了，答案就是能；第 19 行 隔壁在表格里面而且没走过，才考虑走过去；第 20 行 隔壁的街道也有口通回来，才算真的连通
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def hasValidPath(self, grid: List[List[int]]) -> bool:
+  3 |         rows = len(grid)
+  4 |         cols = len(grid[0])
+  5 |         left = (0, -1)
+  6 |         right = (0, 1)
+  7 |         up = (-1, 0)
+  8 |         down = (1, 0)
+  9 |         exits = [[], [left, right], [up, down], [left, down], [right, down], [left, up], [right, up]]
+ 10 |         seen = {(0, 0)}
+ 11 |         stack = [(0, 0)]
+ 12 |         while stack:
+ 13 |             r, c = stack.pop()
+ 14 |             if r == rows - 1 and c == cols - 1:
+ 15 |                 return True
+ 16 |             for dr, dc in exits[grid[r][c]]:
+ 17 |                 nr = r + dr
+ 18 |                 nc = c + dc
+ 19 |                 if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+ 20 |                     if (-dr, -dc) in exits[grid[nr][nc]]:
+ 21 |                         seen.add((nr, nc))
+ 22 |                         stack.append((nr, nc))
+ 23 |         return False
+
+=== ID: zt-cat-and-mouse-ii
+大厂真题 · Cat and Mouse II（猫和老鼠 II）
+题意：猫和老鼠在有墙的格子地图上轮流跳，老鼠先跳，双方都用最好的走法，问老鼠能不能赢。
+解题总结：把（老鼠位置, 猫位置, 轮到谁）当成局面，先在 `winner` 里记下一眼知道输赢的局面，再用队伍 `queue` 往回推：能跳到自己赢就赢，所有跳法都输就输。
+步骤：把不是墙的格子装进 `spots`，用 `where` 找到老鼠、猫、食物的位置 / 用 `reach` 提前算好每格跳一次能落在哪，存进 `jumps`（0 是老鼠，1 是猫） / 过一遍所有局面 `state`：`choices_left` 记还有几种跳法没查清；同格或猫到食物记猫赢，老鼠到食物记老鼠赢 / 已知输赢的局面进 `queue`，拿出一个就找出上一步的局面 `before` / 能跳到自己赢就定为赢；`choices_left[before]` 减到 0 就定为输，定了再进队 / 最后看开始局面，赢家是 0（老鼠）就交出真，推不出的算猫赢
+技巧：博弈往回推：从已知结局倒着推，谁有一步能赢谁就赢 / 数剩余跳法：所有跳法都查清还全是对手赢，才确定输
+关键行：第 24 行 猫和老鼠在同一格，或猫先到食物，这个局面猫赢；第 39 行 上一步的局面又有一种跳法被确定结果了，剩下没定的跳法少一种；第 40 行 能跳到自己赢的局面就赢；所有跳法都是对手赢，就只能输
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def canMouseWin(self, grid: list[str], catJump: int, mouseJump: int) -> bool:
+  3 |         spots = {(r, c) for r, row in enumerate(grid) for c, ch in enumerate(row) if ch != '#'}
+  4 |         where = {grid[r][c]: (r, c) for r, c in spots}
+  6 |         def reach(spot, jump):
+  7 |             places = [spot]
+  8 |             for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+  9 |                 r, c = spot
+ 10 |                 for _ in range(jump):
+ 11 |                     r, c = r + dr, c + dc
+ 12 |                     if (r, c) not in spots:
+ 13 |                         break
+ 14 |                     places.append((r, c))
+ 15 |             return places
+ 17 |         jumps = [{p: reach(p, mouseJump) for p in spots}, {p: reach(p, catJump) for p in spots}]
+ 18 |         winner, choices_left = {}, {}
+ 19 |         for mouse in spots:
+ 20 |             for cat in spots:
+ 21 |                 for turn in (0, 1):
+ 22 |                     state = (mouse, cat, turn)
+ 23 |                     choices_left[state] = len(jumps[turn][mouse if turn == 0 else cat])
+ 24 |                     if mouse == cat or cat == where['F']:
+ 25 |                         winner[state] = 1
+ 26 |                     elif mouse == where['F']:
+ 27 |                         winner[state] = 0
+ 28 |         queue = deque(winner)
+ 29 |         while queue:
+ 30 |             state = queue.popleft()
+ 31 |             mouse, cat, turn = state
+ 32 |             if turn == 0:
+ 33 |                 earlier = [(mouse, old, 1) for old in jumps[1][cat]]
+ 34 |             else:
+ 35 |                 earlier = [(old, cat, 0) for old in jumps[0][mouse]]
+ 36 |             for before in earlier:
+ 37 |                 if before in winner:
+ 38 |                     continue
+ 39 |                 choices_left[before] -= 1
+ 40 |                 if winner[state] == before[2] or choices_left[before] == 0:
+ 41 |                     winner[before] = winner[state]
+ 42 |                     queue.append(before)
+ 43 |         return winner.get((where['M'], where['C'], 0)) == 0
+
+=== ID: zt-find-minimum-diameter-after-merging-two-trees
+大厂真题 · Find Minimum Diameter After Merging Two Trees（合并两棵树后的最小直径）
+题意：两棵树各选一个点，用一条新边连起来，让合起来的树的直径尽量小，求这个最小直径。
+解题总结：用 `diameter` 两次排队走找出两棵树的直径 `first`、`second`，从两条直径正中间连起来得 `through_bridge`，三个数取最大就是答案。
+步骤：用 `diameter` 算出两棵树的直径 `first` 和 `second` / `diameter` 里先建邻居表 `graph`，从 0 号点用 `farthest` 找到最远点 `far_node` / 再从 `far_node` 出发用 `farthest` 走一遍，最远距离 `length` 就是直径 / `farthest` 用队伍 `queue` 一圈圈往外走，最后拿出的 `node` 就是最远点 / `through_bridge` 是两边直径各取一半（往上凑整）再加 1，和两条直径一起取 `max`
+技巧：两次 BFS 找直径（直径：树上最远两点的距离）：先走到最远点，再从它走到最远 / 从正中间连：从中点往外最远只要走直径的一半
+关键行：第 5 行 穿过新边最长：两边各走直径的一半，再加新边 1 步；第 6 行 原来的两条直径也还在，三个里取最大；第 14 行 从最远点 A 再走到最远的地方，这段就是直径
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minimumDiameterAfterMerge(self, edges1: List[List[int]], edges2: List[List[int]]) -> int:
+  3 |         first = self.diameter(edges1)
+  4 |         second = self.diameter(edges2)
+  5 |         through_bridge = (first + 1) // 2 + (second + 1) // 2 + 1
+  6 |         return max(first, second, through_bridge)
+  8 |     def diameter(self, edges: List[List[int]]) -> int:
+  9 |         graph = [[] for _ in range(len(edges) + 1)]
+ 10 |         for a, b in edges:
+ 11 |             graph[a].append(b)
+ 12 |             graph[b].append(a)
+ 13 |         far_node, _ = self.farthest(graph, 0)
+ 14 |         _, length = self.farthest(graph, far_node)
+ 15 |         return length
+ 17 |     def farthest(self, graph: List[List[int]], start: int) -> tuple:
+ 18 |         dist = [-1] * len(graph)
+ 19 |         dist[start] = 0
+ 20 |         queue = deque([start])
+ 21 |         node = start
+ 22 |         while queue:
+ 23 |             node = queue.popleft()
+ 24 |             for neighbor in graph[node]:
+ 25 |                 if dist[neighbor] == -1:
+ 26 |                     dist[neighbor] = dist[node] + 1
+ 27 |                     queue.append(neighbor)
+ 28 |         return node, dist[node]
+
+=== ID: zt-array-nesting
+大厂真题 · Array Nesting（数组嵌套）
+题意：从某个位置出发，一直「跳到当前数字指着的位置」，直到遇到重复的数，最多能收集几个数？
+解题总结：每个位置当起点，跟着数字跳到下一个位置，走过的打勾 `visited`；同一个圈只走一次，每圈的长度 `length` 里留下最长的 `longest`。
+步骤：做一排全是 `False` 的勾 `visited`，`longest` 从 0 开始 / 每个 `start` 当起点，`length` 归零，`current` 站在起点 / 只要 `current` 没打勾，就打勾、跳到 `nums[current]`、`length` 加 1 / 这趟走完用 `max` 更新 `longest`，全部试完交出它
+技巧：找圈：每个数字只出现一次，跟着走一定会绕回起点 / 打勾去重：走过的房间不再出发，每个房间只走一次
+关键行：第 8 行 没打过勾的房间才继续走，走回打勾的地方说明圈走完了；第 9 行 走过就打勾，同一个圈不用再从别处出发；第 12 行 每个圈的长度比一比，留下最长的
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def arrayNesting(self, nums: list[int]) -> int:
+  3 |         visited = [False] * len(nums)
+  4 |         longest = 0
+  5 |         for start in range(len(nums)):
+  6 |             length = 0
+  7 |             current = start
+  8 |             while not visited[current]:
+  9 |                 visited[current] = True
+ 10 |                 current = nums[current]
+ 11 |                 length += 1
+ 12 |             longest = max(longest, length)
+ 13 |         return longest
+
+=== ID: zt-k-similar-strings
+大厂真题 · K-Similar Strings（相似度为 K 的字符串）
+题意：每次交换字符串里两个字母的位置，最少换几次能把 s1 变成 s2？
+解题总结：用广度优先搜索一层层换：`queue` 里装字符串的样子，每次修第一个对不上的位置 `i`，只和有用的 `j` 交换，第一次碰到 `s2` 时的层数 `swaps` 就是答案。
+步骤：队伍 `queue` 和集合 `seen` 先放 `s1`，`swaps` 记第几层 / 每层处理 `len(queue)` 个样子，拿出 `word`，等于 `s2` 就交出 `swaps` / 从 0 开始找到第一个对不上的位置 `i` / 看后面的 `j`：`word[j]` 正是 `s2[i]` 且 `j` 自己没放对，就交换得到 `swapped` / 没见过的 `swapped` 记进 `seen` 并排队，这一层完 `swaps` 加 1
+技巧：广度优先搜索（BFS）：一层代表多换一次，最先碰到目标就是最少 / 剪枝（去掉没用的走法）：只修第一个错位，只和“正好需要、自己又错”的位置换
+关键行：第 14 行 找到第一个对不上的位置，只修这一个；第 17 行 只和正好是需要的字母、自己又没放对的位置交换；第 19 行 没走过的样子才放进队伍，走过的不再走
+主解法代码（Python）：
+  1 | from collections import deque
+  3 | class Solution:
+  4 |     def kSimilarity(self, s1: str, s2: str) -> int:
+  5 |         queue = deque([s1])
+  6 |         seen = {s1}
+  7 |         swaps = 0
+  8 |         while queue:
+  9 |             for _ in range(len(queue)):
+ 10 |                 word = queue.popleft()
+ 11 |                 if word == s2:
+ 12 |                     return swaps
+ 13 |                 i = 0
+ 14 |                 while word[i] == s2[i]:
+ 15 |                     i += 1
+ 16 |                 for j in range(i + 1, len(word)):
+ 17 |                     if word[j] == s2[i] and word[j] != s2[j]:
+ 18 |                         swapped = word[:i] + word[j] + word[i + 1:j] + word[i] + word[j + 1:]
+ 19 |                         if swapped not in seen:
+ 20 |                             seen.add(swapped)
+ 21 |                             queue.append(swapped)
+ 22 |             swaps += 1
+ 23 |         return swaps
+
+=== ID: zt-as-far-from-land-as-possible
+大厂真题 · As Far from Land as Possible（地图分析）
+题意：地图上 1 是陆地、0 是海洋，找一块离最近陆地最远的海洋，交出这个距离。
+解题总结：所有陆地一起排进 `queue` 当起点，像水波一样往外扩，每块海洋第一次被写到的步数就是离陆地的距离，写过最大的 `farthest` 就是答案。
+步骤：`distance` 全写 -1，把每块陆地写成 0 并排进 `queue` / 队伍空（没陆地）或满 `n * n`（全是陆地）就交出 -1 / 从队头拿出 `r, c`，看上下左右的邻居 `nr, nc` / 邻居没出界又是 -1，就写成它的步数加 1，更新 `farthest` 并排队 / 队伍走空后交出 `farthest`
+技巧：多源 BFS（好几个起点一起出发的广度优先搜索）：所有陆地同时往外扩 / 第一次写到就是最近：水波一圈一圈扩，先到的步数最少
+关键行：第 10 行 所有陆地一起排进队伍，当作起点；第 17 行 没出界、还没写过步数的格子才去走；第 18 行 第一次被写到时的步数，就是离最近陆地的距离
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxDistance(self, grid: list[list[int]]) -> int:
+  3 |         n = len(grid)
+  4 |         distance = [[-1] * n for _ in range(n)]
+  5 |         queue = deque()
+  6 |         for r in range(n):
+  7 |             for c in range(n):
+  8 |                 if grid[r][c] == 1:
+  9 |                     distance[r][c] = 0
+ 10 |                     queue.append((r, c))
+ 11 |         if len(queue) == 0 or len(queue) == n * n:
+ 12 |             return -1
+ 13 |         farthest = 0
+ 14 |         while queue:
+ 15 |             r, c = queue.popleft()
+ 16 |             for nr, nc in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
+ 17 |                 if 0 <= nr < n and 0 <= nc < n and distance[nr][nc] == -1:
+ 18 |                     distance[nr][nc] = distance[r][c] + 1
+ 19 |                     farthest = max(farthest, distance[nr][nc])
+ 20 |                     queue.append((nr, nc))
+ 21 |         return farthest
+
+=== ID: zt-get-watched-videos-by-your-friends
+大厂真题 · Get Watched Videos by Your Friends（获取你好友已观看的视频）
+题意：找出离你正好 level 层的朋友看过的所有视频，按被看次数从少到多排好交出来。
+解题总结：从你自己 `id` 开始一层一层找好友，用 `seen` 去掉找过的人，走 `level` 层得到 `circle`，再用 `counts` 数视频次数，按（次数, 名字）排好交出。
+步骤：`seen` 和 `circle` 先只放你自己 `id` / 走 `level` 次：把 `circle` 里每个人没找过的好友放进 `next_circle`，再换成新的一层 / 用 `counts` 把这一层每个人看过的视频 `update` 数进去 / 用 `sorted` 按（次数, 名字）排好，交出视频名
+技巧：广度优先搜索（BFS）：一层一层往外找，第几层就是离你几步 / 计数器（Counter）：会自己数每样东西出现几次的字典
+关键行：第 9 行 已经找到过的人离你更近，不再算到这一层；第 15 行 把这一层每个人看过的视频都数进次数里；第 16 行 先按次数从少到多，次数一样再按名字排
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def watchedVideosByFriends(self, watchedVideos: list[list[str]], friends: list[list[int]], id: int, level: int) -> list[str]:
+  3 |         seen = {id}
+  4 |         circle = [id]
+  5 |         for _ in range(level):
+  6 |             next_circle = []
+  7 |             for person in circle:
+  8 |                 for friend in friends[person]:
+  9 |                     if friend not in seen:
+ 10 |                         seen.add(friend)
+ 11 |                         next_circle.append(friend)
+ 12 |             circle = next_circle
+ 13 |         counts = Counter()
+ 14 |         for person in circle:
+ 15 |             counts.update(watchedVideos[person])
+ 16 |         return sorted(counts, key=lambda video: (counts[video], video))
+
+=== ID: zt-course-schedule-iv
+大厂真题 · Course Schedule IV（课程表 IV）
+题意：给出很多「先上这门课才能上那门课」的规定，回答一串问题：某门课是不是另一门课的先修课？
+解题总结：做一张表 `reach` 记「a 是不是 b 的先修课」，先填直接关系，再让每门课轮流当中转站 `middle` 把间接关系补全，最后按 `queries` 查表。
+步骤：`reach` 做成 `numCourses` 行列、全是 `False` 的表 / 把 `prerequisites` 里的 `before`、`after` 直接填成 `True` / 最外层让 `middle` 轮流当中转站，看每个 `start` / `start` 到得了 `middle`，`middle` 又到得了 `end`，就把 `reach[start][end]` 填上 / 按 `queries` 一个个查表，交出答案列表
+技巧：传递闭包（把间接能到的也全找出来）：a 到 c、c 到 b，就是 a 到 b / 中转站法：每个点轮流当中间站，一层层把关系补全
+关键行：第 5 行 先把直接给出的先修关系填进表里；第 6 行 一门一门课轮流当中转站，最外层必须是中转站；第 11 行 a 到中转站、中转站到 b 都通，那 a 就是 b 的先修课
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def checkIfPrerequisite(self, numCourses: int, prerequisites: list[list[int]], queries: list[list[int]]) -> list[bool]:
+  3 |         reach = [[False] * numCourses for _ in range(numCourses)]
+  4 |         for before, after in prerequisites:
+  5 |             reach[before][after] = True
+  6 |         for middle in range(numCourses):
+  7 |             for start in range(numCourses):
+  8 |                 if reach[start][middle]:
+  9 |                     for end in range(numCourses):
+ 10 |                         if reach[middle][end]:
+ 11 |                             reach[start][end] = True
+ 12 |         return [reach[u][v] for u, v in queries]
+
+=== ID: zt-largest-color-value-in-a-directed-graph
+大厂真题 · Largest Color Value in a Directed Graph（有向图中最大颜色值）
+题意：图里每个点有一种颜色，沿箭头走一条路，路上最多的那种颜色有几个点？求所有路里最大的；有圈就交出 -1。
+解题总结：按拓扑排序（前面的点办完才轮到它）一个个办点，每个点用 `most` 记 26 种颜色最多几个，自己颜色加 1 后传给 `child` 留大的；`finished` 不够 `n` 就是有圈。
+步骤：用 `children` 记箭头指向谁，`arrows_in` 数有几条箭头指进来 / `most` 给每个点 26 格；没有箭头指进来的点先排进 `queue` / 拿出 `node`，`finished` 加 1，把它自己的颜色 `color` 加 1，更新 `best` / 把 26 种颜色的数传给每个 `child` 留大的，`arrows_in[child]` 减到 0 就排队 / `finished < n` 说明有圈，交出 -1；不然交出 `best`
+技巧：拓扑排序（按先后顺序办事）：指进来的箭头都办完，才轮到这个点 / 按颜色记数：每个点带 26 个数往下传，每种颜色留大的
+关键行：第 17 行 轮到这个点，把它自己的颜色加 1；第 22 行 把这种颜色的最多个数传给下一个点，留大的；第 26 行 有点一直没轮到，说明它们在圈里，交出 -1
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def largestPathValue(self, colors: str, edges: list[list[int]]) -> int:
+  3 |         n = len(colors)
+  4 |         children = [[] for _ in range(n)]
+  5 |         arrows_in = [0] * n
+  6 |         for start, end in edges:
+  7 |             children[start].append(end)
+  8 |             arrows_in[end] += 1
+  9 |         most = [[0] * 26 for _ in range(n)]
+ 10 |         queue = deque(node for node in range(n) if arrows_in[node] == 0)
+ 11 |         finished = 0
+ 12 |         best = 0
+ 13 |         while queue:
+ 14 |             node = queue.popleft()
+ 15 |             finished += 1
+ 16 |             color = ord(colors[node]) - ord('a')
+ 17 |             most[node][color] += 1
+ 18 |             best = max(best, most[node][color])
+ 19 |             for child in children[node]:
+ 20 |                 for c in range(26):
+ 21 |                     if most[node][c] > most[child][c]:
+ 22 |                         most[child][c] = most[node][c]
+ 23 |                 arrows_in[child] -= 1
+ 24 |                 if arrows_in[child] == 0:
+ 25 |                     queue.append(child)
+ 26 |         if finished < n:
+ 27 |             return -1
+ 28 |         return best
+
+=== ID: zt-number-of-operations-to-make-network-connected
+大厂真题 · Number of Operations to Make Network Connected（连通网络的操作次数）
+题意：把多余的网线拔下来换个地方插，最少操作几次能让所有电脑连在一起？做不到就交出 -1。
+解题总结：线比 `n - 1` 根少就交出 -1；否则用并查集（找老大分伙的方法）数出几伙 `groups`，答案就是 `groups - 1`。
+步骤：`len(connections)` 比 `n - 1` 少，直接交出 -1 / `parent` 让每台电脑先自己当老大，`find` 顺着上级找老大，顺手把路变短 / `groups` 从 `n` 开始，每根线找两头的老大 `root_a`、`root_b` / 老大不同就让 `root_a` 认 `root_b` 当上级，`groups` 减 1 / 最后交出 `groups - 1`
+技巧：并查集（找老大）：每伙认一个老大，老大一样就是一伙 / 路径压缩：找老大时顺手把上级改成爷爷，下次更快
+关键行：第 3 行 线比 n−1 根少，怎么挪都连不起来，直接答 −1；第 18 行 两头老大不同，就让一个认另一个当老大，两伙合成一伙；第 20 行 剩几伙就要几减 1 根线把它们串起来
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def makeConnected(self, n: int, connections: list[list[int]]) -> int:
+  3 |         if len(connections) < n - 1:
+  4 |             return -1
+  5 |         parent = list(range(n))
+  7 |         def find(x):
+  8 |             while parent[x] != x:
+  9 |                 parent[x] = parent[parent[x]]
+ 10 |                 x = parent[x]
+ 11 |             return x
+ 13 |         groups = n
+ 14 |         for a, b in connections:
+ 15 |             root_a = find(a)
+ 16 |             root_b = find(b)
+ 17 |             if root_a != root_b:
+ 18 |                 parent[root_a] = root_b
+ 19 |                 groups -= 1
+ 20 |         return groups - 1
+
+=== ID: zt-path-existence-queries-in-a-graph-ii
+大厂真题 · Path Existence Queries in a Graph II（针对图的路径存在性查询 II）
+题意：每个点有一个数，两个点的数相差不超过 maxDiff 就连着。对每个问题，求两点之间最少走几步。
+解题总结：把点按数排好队，用一根手指 `right` 算出每位一步最远跳到 `far`，再提前造好跳 1、2、4……步的表 `jumps`，回答时从大跳试到小跳，最后差一步就加 1。
+步骤：用 `order` 按数排队，`place_of` 记每个点排第几，`values` 是排好的数 / 手指 `right` 只往右走，数差不超过 `maxDiff` 就挪，得到 `far` / `jumps` 先放 `far`，用 `last[last[place]]` 一张张造出跳两倍步数的表 / 每个询问取 `start`、`end`，一样就答 0；从大 `level` 往小试，落点小于 `end` 就跳 / 每跳一次，`steps` 加上 2 的 `level` 次方 / 最后 `far[start] >= end` 就答 `steps + 1`，否则答 -1
+技巧：贪心（每次挑眼前最好的）：每步都跳到最远，步数最少 / 倍增（跳 1、2、4、8 步的表）：像凑钱一样先用大面额 / 双指针：手指只往右走不回头
+关键行：第 11 行 数差不超过 maxDiff 就往右扩，找到一步能到的最远位置；第 17 行 跳两次「跳 2 的 L 次方步」，就是跳 2 的 L+1 次方步；第 27 行 先试大跳，只要还没跳过终点就跳，步数最少
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def pathExistenceQueries(self, n: int, nums: List[int], maxDiff: int, queries: List[List[int]]) -> List[int]:
+  3 |         order = sorted(range(n), key=lambda node: nums[node])
+  4 |         place_of = [0] * n
+  5 |         for place, node in enumerate(order):
+  6 |             place_of[node] = place
+  7 |         values = [nums[node] for node in order]
+  8 |         far = [0] * n
+  9 |         right = 0
+ 10 |         for place in range(n):
+ 11 |             while right + 1 < n and values[right + 1] - values[place] <= maxDiff:
+ 12 |                 right += 1
+ 13 |             far[place] = right
+ 14 |         jumps = [far]
+ 15 |         while 2 ** len(jumps) < n:
+ 16 |             last = jumps[-1]
+ 17 |             jumps.append([last[last[place]] for place in range(n)])
+ 18 |         answer = []
+ 19 |         for u, v in queries:
+ 20 |             start = min(place_of[u], place_of[v])
+ 21 |             end = max(place_of[u], place_of[v])
+ 22 |             if start == end:
+ 23 |                 answer.append(0)
+ 24 |                 continue
+ 25 |             steps = 0
+ 26 |             for level in reversed(range(len(jumps))):
+ 27 |                 if jumps[level][start] < end:
+ 28 |                     start = jumps[level][start]
+ 29 |                     steps += 2 ** level
+ 30 |             if far[start] >= end:
+ 31 |                 answer.append(steps + 1)
+ 32 |             else:
+ 33 |                 answer.append(-1)
+ 34 |         return answer
+
+=== ID: zt-find-a-safe-walk-through-a-grid
+大厂真题 · Find a Safe Walk Through a Grid（穿越网格图的安全路径）
+题意：从方格左上角走到右下角，踩到危险格子会掉 1 点血，问能不能一路保持血量大于 0 走到终点。
+解题总结：每步掉 0 或 1 点血，用两头都能进出的队列 `queue` 算走到每格最少掉多少血 `lost`：安全格放队头、危险格放队尾，最后看终点掉的血比 `health` 少没有。
+步骤：`lost` 全写无穷大，起点写 `grid[0][0]`，队列先放起点 / 从队头拿出 `r, c`，看上下左右没越界的邻居 `nr, nc` / 算 `new_lost`：当前掉的血加上邻居的值，比原来少就更新 / 邻居是安全格用 `appendleft` 放队头，危险格用 `append` 放队尾 / 交出终点的 `lost` 是否小于 `health`
+技巧：0-1 BFS（每步花 0 或 1 的最短路）：花 0 的插队到前面，花 1 的排到后面 / 松弛（找到更省的路就改小）：新路掉血更少才更新
+关键行：第 13 行 从这格走过去掉的血比原来记的少，就更新成更少的；第 16 行 走进安全格子不掉血，放到队头先处理；第 19 行 最少掉的血比血量少，血就还是正数，能走到
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def findSafeWalk(self, grid: List[List[int]], health: int) -> bool:
+  3 |         rows = len(grid)
+  4 |         cols = len(grid[0])
+  5 |         lost = [[float("inf")] * cols for _ in range(rows)]
+  6 |         lost[0][0] = grid[0][0]
+  7 |         queue = deque([(0, 0)])
+  8 |         while queue:
+  9 |             r, c = queue.popleft()
+ 10 |             for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+ 11 |                 if 0 <= nr < rows and 0 <= nc < cols:
+ 12 |                     new_lost = lost[r][c] + grid[nr][nc]
+ 13 |                     if new_lost < lost[nr][nc]:
+ 14 |                         lost[nr][nc] = new_lost
+ 15 |                         if grid[nr][nc] == 0:
+ 16 |                             queue.appendleft((nr, nc))
+ 17 |                         else:
+ 18 |                             queue.append((nr, nc))
+ 19 |         return lost[rows - 1][cols - 1] < health
+
+=== ID: zt-satisfiability-of-equality-equations
+大厂真题 · Satisfiability of Equality Equations（等式方程的可满足性）
+题意：有一些「a==b」「a!=b」这样的式子，问能不能给每个字母填一个整数，让所有式子同时成立。
+解题总结：用 `boss` 记每个字母的老大，第一遍把「==」两边拉进一伙，第二遍看「!=」两边，`find` 出来老大一样就矛盾，交出 `False`。
+步骤：`boss` 里 26 个字母先都自己当老大 / `find` 顺着 `boss` 一路往上找，找到总老大 / 第一遍：`equation[1]` 是 '=' 就让左边的总老大认右边的总老大 / 第二遍：`equation[1]` 是 '!' 且两边总老大一样，交出 `False` / 全部没矛盾，交出 `True`
+技巧：并查集（找老大分伙）：相等的字母认同一个总老大 / 先合并再检查：等全部「==」都拉好，再看「!=」
+关键行：第 7 行 一路找上去，直到找到这伙的总老大；第 12 行 等号两边的字母拉进同一伙：一个老大认另一个老大；第 14 行 说不相等的两个字母却是同一伙，就矛盾了
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def equationsPossible(self, equations: List[str]) -> bool:
+  3 |         boss = {letter: letter for letter in 'abcdefghijklmnopqrstuvwxyz'}
+  5 |         def find(letter):
+  6 |             while boss[letter] != letter:
+  7 |                 letter = boss[letter]
+  8 |             return letter
+ 10 |         for equation in equations:
+ 11 |             if equation[1] == '=':
+ 12 |                 boss[find(equation[0])] = find(equation[3])
+ 13 |         for equation in equations:
+ 14 |             if equation[1] == '!' and find(equation[0]) == find(equation[3]):
+ 15 |                 return False
+ 16 |         return True
+
+=== ID: zt-minimize-the-maximum-edge-weight-of-graph
+大厂真题 · Minimize the Maximum Edge Weight of Graph（图的最大边权的最小值）
+题意：在单行道图里删掉一些路，让所有点都能走到点 0，每个点出去的路不超过 threshold 条，剩下最长的路最短能多短？
+解题总结：把路倒过来存进 `incoming`，从点 0 出发用小顶堆 `waiting` 每次挑最短的路接上一个新点，记下用过的最长路 `answer`，接不全就交出 -1。
+步骤：把每条路按终点记进 `incoming`：（长度, 起点） / `waiting` 先放 `(0, 0)`，`reached` 全是 `False` / 用 `heappop` 拿出最短的候选，已接上就跳过，否则标记、`reached_count` 加 1、更新 `answer` / 把通到 `node` 而且还没接上的点用 `heappush` 放进候选堆 / `reached_count < n` 交出 -1，否则交出 `answer`
+技巧：反着走：把单行道倒过来，从终点 0 找谁能走到它 / 小顶堆（每次能拿最小的盒子）：总挑最短的路去接新点 / 只留一条出路：每个点只用接上它的那条路，所以 `threshold` 不用管
+关键行：第 8 行 把路倒过来存，从点 0 出发就能找到谁能走到它；第 14 行 每次从小顶堆里拿出最短的那条路，去接新点；第 19 行 接上的路里最长的那条，就是答案
+主解法代码（Python）：
+  1 | import heapq
+  4 | class Solution:
+  5 |     def minMaxWeight(self, n: int, edges: List[List[int]], threshold: int) -> int:
+  6 |         incoming = [[] for _ in range(n)]
+  7 |         for start, end, weight in edges:
+  8 |             incoming[end].append((weight, start))
+  9 |         reached = [False] * n
+ 10 |         waiting = [(0, 0)]
+ 11 |         answer = 0
+ 12 |         reached_count = 0
+ 13 |         while waiting:
+ 14 |             weight, node = heapq.heappop(waiting)
+ 15 |             if reached[node]:
+ 16 |                 continue
+ 17 |             reached[node] = True
+ 18 |             reached_count += 1
+ 19 |             answer = max(answer, weight)
+ 20 |             for next_weight, next_node in incoming[node]:
+ 21 |                 if not reached[next_node]:
+ 22 |                     heapq.heappush(waiting, (next_weight, next_node))
+ 23 |         if reached_count < n:
+ 24 |             return -1
+ 25 |         return answer

@@ -1,0 +1,1197 @@
+=== ID: ext-range-module
+原题：接着刷 · Range Module（Range 模块）
+[🍼 宝宝题 → "baby"]
+  title: 排队换人
+  ask: 队伍 `line` 里第 `i` 个到第 `j` 个前面那个（从 0 开始数，不含第 `j` 个）一起离开，原来的地方站进一个新人 `who`。`i` 和 `j` 一样时没人离开，新人直接插在第 `i` 个。交出新队伍。
+  hint: 切片 `line[i:j]` 是第 `i` 个到第 `j` 个前面那个；让它等于 `[who]` 就换掉了。
+  code（只给你看，不用翻译）:
+    def swap_in(line: list[str], i: int, j: int, who: str) -> list[str]:
+        line[i:j] = [who]
+        return line
+[🧩 热身小题 → "mini"]
+  title: 新胶带合并进来
+  ask: starts、ends 一格对一格记着几段 [起点, 终点)，从左到右排好、不重叠也不挨着。再加一段 [left, right)：碰到（重叠或挨着）的段都和它合成一大段。交出新的 [starts, ends]。
+  hint: bisect_left(ends, left) 得 i，bisect_right(starts, right) 得 j，第 i 到 j-1 段就是碰到的；合好后用切片一次换掉。
+  code（只给你看，不用翻译）:
+    import bisect
+    def add_range(starts: list[int], ends: list[int], left: int, right: int) -> list[list[int]]:
+        i = bisect.bisect_left(ends, left)
+        j = bisect.bisect_right(starts, right)
+        if i < j:
+            left = min(left, starts[i])
+            right = max(right, ends[j - 1])
+        starts[i:j] = [left]
+        ends[i:j] = [right]
+        return [starts, ends]
+[🔀 变式 1 → "vary"[0]]
+  title: 碰到一点就算
+  ask: 做一个记数字范围的盒子 `RangeModule`：`addRange` 加入 [left, right) 这一段，`removeRange` 删掉这一段，这两个和原题一样。`queryRange` 改成问：[left, right) 里是不是至少有一个数被记着，是就交出 True，一个都没有就交出 False。
+  hint: 不用找「起点不超过 `left` 的最后一段」了，改找第一段终点比 `left` 大的段：它的起点比 `right` 小，就碰到了。
+  was: `queryRange` 问 [left, right) 是不是整段都被记着
+  now: `queryRange` 问 [left, right) 里是不是至少有一个数被记着（碰到一点就算）
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    
+    class RangeModule:
+    
+        def __init__(self):
+            # tracked pieces [starts[i], ends[i]), sorted, never overlapping or touching
+            self.starts = []
+            self.ends = []
+    
+        def addRange(self, left: int, right: int) -> None:
+            # pieces i ... j-1 overlap or touch [left, right)
+            i = bisect.bisect_left(self.ends, left)
+            j = bisect.bisect_right(self.starts, right)
+            if i < j:
+                left = min(left, self.starts[i])
+                right = max(right, self.ends[j - 1])
+            # swap those pieces for one big piece
+            self.starts[i:j] = [left]
+            self.ends[i:j] = [right]
+    
+        def queryRange(self, left: int, right: int) -> bool:
+            # the first piece that ends after left
+            i = bisect.bisect_right(self.ends, left)
+            if i == len(self.ends):
+                return False
+            return self.starts[i] < right
+    
+        def removeRange(self, left: int, right: int) -> None:
+            # pieces i ... j-1 overlap [left, right)
+            i = bisect.bisect_right(self.ends, left)
+            j = bisect.bisect_left(self.starts, right)
+            if i >= j:
+                return
+            new_starts = []
+            new_ends = []
+            # the first piece may stick out on the left: keep that part
+            if self.starts[i] < left:
+                new_starts.append(self.starts[i])
+                new_ends.append(left)
+            # the last piece may stick out on the right: keep that part
+            if self.ends[j - 1] > right:
+                new_starts.append(right)
+                new_ends.append(self.ends[j - 1])
+            self.starts[i:j] = new_starts
+            self.ends[i:j] = new_ends
+[🔀 变式 2 → "vary"[1]]
+  title: 记着几个数
+  ask: 做一个记数字范围的盒子 `RangeModule`：`addRange` 加入 [left, right) 这一段，`removeRange` 删掉这一段，都和原题一样。原来的查询换成 `countRange`：交出 [left, right) 里一共有几个整数被记着。
+  hint: 像 `removeRange` 那样，先找出和 [left, right) 重叠的第 i 到 j-1 段，再把每段落在里面的那一截长度加起来。
+  was: `queryRange` 问 [left, right) 是不是整段都被记着，交出 True 或 False
+  now: 换成 `countRange`：数一数 [left, right) 里有几个整数被记着，交出个数
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    
+    class RangeModule:
+    
+        def __init__(self):
+            # tracked pieces [starts[i], ends[i]), sorted, never overlapping or touching
+            self.starts = []
+            self.ends = []
+    
+        def addRange(self, left: int, right: int) -> None:
+            # pieces i ... j-1 overlap or touch [left, right)
+            i = bisect.bisect_left(self.ends, left)
+            j = bisect.bisect_right(self.starts, right)
+            if i < j:
+                left = min(left, self.starts[i])
+                right = max(right, self.ends[j - 1])
+            # swap those pieces for one big piece
+            self.starts[i:j] = [left]
+            self.ends[i:j] = [right]
+    
+        def countRange(self, left: int, right: int) -> int:
+            # pieces i ... j-1 overlap [left, right)
+            i = bisect.bisect_right(self.ends, left)
+            j = bisect.bisect_left(self.starts, right)
+            count = 0
+            for k in range(i, j):
+                count += min(self.ends[k], right) - max(self.starts[k], left)
+            return count
+    
+        def removeRange(self, left: int, right: int) -> None:
+            # pieces i ... j-1 overlap [left, right)
+            i = bisect.bisect_right(self.ends, left)
+            j = bisect.bisect_left(self.starts, right)
+            if i >= j:
+                return
+            new_starts = []
+            new_ends = []
+            # the first piece may stick out on the left: keep that part
+            if self.starts[i] < left:
+                new_starts.append(self.starts[i])
+                new_ends.append(left)
+            # the last piece may stick out on the right: keep that part
+            if self.ends[j - 1] > right:
+                new_starts.append(right)
+                new_ends.append(self.ends[j - 1])
+            self.starts[i:j] = new_starts
+            self.ends[i:j] = new_ends
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 第一个没记着的数
+  ask: 做一个和原题一样的记数字范围的盒子 `RangeModule`：`addRange` 记下 [left, right) 这一段，`removeRange` 删掉这一段。原题问「整段记着没有」的本领换成 `firstMissing`：给一个整数 `left`，交出从 `left` 开始往右数（包括它自己），第一个没被记着的整数。
+  hint: 还是找「起点不超过 `left` 的最后一段」：它盖住了 `left`，答案就是它的终点 `self.ends[i]`；没盖住，`left` 自己就没被记着。
+  was: `queryRange` 问 [left, right) 是不是整段都被记着
+  now: 把 `queryRange` 换成 `firstMissing`：给一个数 `left`，交出从它开始往右数，第一个没被记着的整数
+  q: 如果要问从某个数开始往右数，第一个没被记着的数是几呢？
+  talk: 可以这样说：区间保持有序、不重叠也不相邻，查询时二分找到起点不超过 left 的最后一段；它盖住 left 就返回它的右端点（相邻的段早已合并，右端点一定空着），否则返回 left 本身。查询 O(log n)；加入和删除因为切片要挪动，最坏 O(n)；空间 O(n)。
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    
+    class RangeModule:
+    
+        def __init__(self):
+            # tracked pieces [starts[i], ends[i]), sorted, never overlapping or touching
+            self.starts = []
+            self.ends = []
+    
+        def addRange(self, left: int, right: int) -> None:
+            # pieces i ... j-1 overlap or touch [left, right)
+            i = bisect.bisect_left(self.ends, left)
+            j = bisect.bisect_right(self.starts, right)
+            if i < j:
+                left = min(left, self.starts[i])
+                right = max(right, self.ends[j - 1])
+            # swap those pieces for one big piece
+            self.starts[i:j] = [left]
+            self.ends[i:j] = [right]
+    
+        def firstMissing(self, left: int) -> int:
+            # the last piece that starts at or before left
+            i = bisect.bisect_right(self.starts, left) - 1
+            if i < 0 or self.ends[i] <= left:
+                return left
+            return self.ends[i]
+    
+        def removeRange(self, left: int, right: int) -> None:
+            # pieces i ... j-1 overlap [left, right)
+            i = bisect.bisect_right(self.ends, left)
+            j = bisect.bisect_left(self.starts, right)
+            if i >= j:
+                return
+            new_starts = []
+            new_ends = []
+            # the first piece may stick out on the left: keep that part
+            if self.starts[i] < left:
+                new_starts.append(self.starts[i])
+                new_ends.append(left)
+            # the last piece may stick out on the right: keep that part
+            if self.ends[j - 1] > right:
+                new_starts.append(right)
+                new_ends.append(self.ends[j - 1])
+            self.starts[i:j] = new_starts
+            self.ends[i:j] = new_ends
+
+=== ID: ext-count-integers-in-intervals
+原题：接着刷 · Count Integers in Intervals（统计区间中的整数数目）
+[🍼 宝宝题 → "baby"]
+  title: 胶带盖住几个数
+  ask: 尺子上贴着几段胶带 `pieces`，每段是 [起点, 终点]，两头的整数都算盖住了，几段胶带互不重叠。一共盖住几个整数？
+  hint: 从 `s` 到 `e` 两头都算，一共 `e - s + 1` 个；用 `for s, e in pieces` 一段段拿出来。
+  code（只给你看，不用翻译）:
+    def total_covered(pieces: list[list[int]]) -> int:
+        total = 0
+        for s, e in pieces:
+            total += e - s + 1
+        return total
+[🧩 热身小题 → "mini"]
+  title: 撕旧胶带贴新的
+  ask: pieces 是几段排好、不重叠的胶带 [起点, 终点]（两头都算）。再贴一段 [left, right]，碰到的旧胶带都撕下来，和它合成一段贴回去。盖住的整数一共多了几个？
+  hint: 每撕下一段 [s, e]，先减掉它盖住的 e - s + 1 个，再把 left、right 往外扩；最后加上合好那段的 right - left + 1。
+  code（只给你看，不用翻译）:
+    def newly_covered(pieces: list[list[int]], left: int, right: int) -> int:
+        change = 0
+        for s, e in pieces:
+            if s <= right and e >= left:
+                left = min(left, s)
+                right = max(right, e)
+                change -= e - s + 1
+        return change + right - left + 1
+[🔀 变式 1 → "vary"[0]]
+  title: 会议室订了几小时
+  ask: 做一个记会议室预订的盒子 `CountIntervals`：add(left, right) 是从 left 点订到 right 点（保证 left 比 right 小），一共 right - left 个小时，right 点一到就不算了。count() 交出一共有几个小时被订了，同一个小时被订好几次也只算一次。
+  hint: 从 a 点到 b 点有几个小时？是 b - a，不是 b - a + 1。把算个数的两句里的 `+ 1` 去掉就行。
+  was: 加进来的一段两头都算：从 `left` 到 `right` 一共有 `right - left + 1` 个整数
+  now: 右边那头不算：像订会议室，从 `left` 点订到 `right` 点，一共是 `right - left` 个小时
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    
+    class CountIntervals:
+    
+        def __init__(self):
+            self.starts = []
+            self.ends = []
+            self.covered = 0
+    
+        def add(self, left: int, right: int) -> None:
+            # the first saved piece that ends at or after `left`
+            i = bisect.bisect_left(self.ends, left)
+            j = i
+            while j < len(self.starts) and self.starts[j] <= right:
+                left = min(left, self.starts[j])
+                right = max(right, self.ends[j])
+                self.covered -= self.ends[j] - self.starts[j]
+                j += 1
+            del self.starts[i:j]
+            del self.ends[i:j]
+            self.starts.insert(i, left)
+            self.ends.insert(i, right)
+            self.covered += right - left
+    
+        def count(self) -> int:
+            return self.covered
+[🔀 变式 2 → "vary"[1]]
+  title: 最长的一段胶带
+  ask: 盒子 `CountIntervals` 记尺子上贴的胶带：add(left, right) 盖住从 left 到 right 的整数，两头都算。有共同整数的胶带合成一段；像 [2, 3] 和 [4, 5] 没有共同的整数，还是两段。longest() 交出最长的一段盖住几个整数，还没贴就交出 0。
+  hint: 撕下的旧段都合进了新段，新段一定比它们长，所以不用减；每次贴回新段时，用 `max` 和最长纪录比一比就行。
+  was: `count` 问被胶带盖住的整数一共有几个
+  now: 改成 `longest`：问最长的那一段胶带盖住几个整数（碰到的胶带会合成一段）
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    
+    class CountIntervals:
+    
+        def __init__(self):
+            self.starts = []
+            self.ends = []
+            self.best = 0
+    
+        def add(self, left: int, right: int) -> None:
+            # the first saved piece that ends at or after `left`
+            i = bisect.bisect_left(self.ends, left)
+            j = i
+            while j < len(self.starts) and self.starts[j] <= right:
+                left = min(left, self.starts[j])
+                right = max(right, self.ends[j])
+                j += 1
+            del self.starts[i:j]
+            del self.ends[i:j]
+            self.starts.insert(i, left)
+            self.ends.insert(i, right)
+            self.best = max(self.best, right - left + 1)
+    
+        def longest(self) -> int:
+            return self.best
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 这个数被盖住没
+  ask: 和原题一样的盒子 `CountIntervals`：`add` 贴上一段胶带 [left, right]（两头都算），`count` 交出一共盖住了几个整数。再多一个本领 `covers`：给一个整数 `x`，它被至少一段胶带盖住就交出 True，否则交出 False。
+  hint: 胶带已经排好、不重叠，用 `bisect` 找到第一段终点不在 `x` 左边的胶带，再看它的起点是不是不超过 `x`。
+  was: 只问一共盖住了几个整数（`count`）
+  now: 再多一个本领 `covers`：随时问一个整数 `x` 有没有被胶带盖住
+  q: 如果除了数一共盖住几个，还要随时回答某个数有没有被盖住呢？
+  talk: 可以这样说：区间一直保持有序且不重叠，查询点 x 时二分找第一个右端点不小于 x 的区间，再看它的左端点是不是不超过 x。查询 O(log n)；加入时合并加上列表的删除和插入，最坏 O(n)；空间 O(n)。如果还要支持撕掉一段胶带，可以改用动态开点的线段树。
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    
+    class CountIntervals:
+    
+        def __init__(self):
+            self.starts = []
+            self.ends = []
+            self.covered = 0
+    
+        def add(self, left: int, right: int) -> None:
+            # the first saved piece that ends at or after `left`
+            i = bisect.bisect_left(self.ends, left)
+            j = i
+            while j < len(self.starts) and self.starts[j] <= right:
+                left = min(left, self.starts[j])
+                right = max(right, self.ends[j])
+                self.covered -= self.ends[j] - self.starts[j] + 1
+                j += 1
+            del self.starts[i:j]
+            del self.ends[i:j]
+            self.starts.insert(i, left)
+            self.ends.insert(i, right)
+            self.covered += right - left + 1
+    
+        def count(self) -> int:
+            return self.covered
+    
+        def covers(self, x: int) -> bool:
+            # the first saved piece that ends at or after `x`
+            i = bisect.bisect_left(self.ends, x)
+            return i < len(self.starts) and self.starts[i] <= x
+
+=== ID: ext-teemo-attacking
+原题：接着刷 · Teemo Attacking（提莫攻击）
+[🍼 宝宝题 → "baby"]
+  title: 薄荷糖凉几秒
+  ask: 吃一颗薄荷糖，嘴里会凉 `d` 秒。`times` 是从小到大排好的吃糖时间（秒）。第 `i` 颗到下一颗隔了几秒？凉最多只有 `d` 秒，隔得再久也只算 `d`，交出这个数。
+  hint: 后一颗的时间 `times[i + 1]` 减这一颗的 `times[i]`，再用 `min` 和 `d` 比一比。
+  code（只给你看，不用翻译）:
+    def one_gap(times: list[int], i: int, d: int) -> int:
+        gap = times[i + 1] - times[i]
+        return min(gap, d)
+[🧩 热身小题 → "mini"]
+  title: 间隔太长就截短
+  ask: times 是从小到大排好的攻击时间，d 是中毒秒数。算出每两次相邻攻击隔了几秒，比 d 长就只算 d，按顺序交出这些数。
+  hint: 第 i 次和第 i + 1 次隔了 times[i + 1] - times[i] 秒，再和 d 用 min 比一比，取小的。
+  code（只给你看，不用翻译）:
+    def capped_gaps(times: list[int], d: int) -> list[int]:
+        answer = []
+        for i in range(len(times) - 1):
+            answer.append(min(times[i + 1] - times[i], d))
+        return answer
+[🔀 变式 1 → "vary"[0]]
+  title: 每次的毒不一样长
+  ask: 提莫在 `timeSeries` 这些秒攻击艾希（从小到大排好，至少一次），第 i 次攻击让艾希中毒 durations[i] 秒。毒没结束又被打，就按新的这次重新计时，原来剩下的不算了。交出艾希一共中毒几秒。
+  hint: 每次的毒秒数不一样了：和间隔比的时候，用这一次自己的 `durations[i]`；最后一次加上 `durations[-1]`。
+  was: 每次攻击都让艾希中毒一样长：都是 `duration` 秒
+  now: 每次攻击的毒不一样长：第 i 次攻击让艾希中毒 `durations[i]` 秒
+  code（只给你看，不用翻译）:
+    class Solution:
+        def findPoisonedDuration(self, timeSeries: list[int], durations: list[int]) -> int:
+            total = 0
+            for i in range(len(timeSeries) - 1):
+                gap = timeSeries[i + 1] - timeSeries[i]
+                total += min(gap, durations[i])
+            total += durations[-1]   # the last attack always lasts the full time
+            return total
+[🔀 变式 2 → "vary"[1]]
+  title: 最长的一次中毒
+  ask: 提莫在 `timeSeries` 这些秒攻击艾希（从小到大排好，至少一次）。第 t 秒被打，第 t 秒到第 t + duration - 1 秒都中毒；毒没结束又被打，就重新计时。中间只要有一秒没中毒，就算断开了。交出最长的一次连续中毒有几秒。
+  hint: 隔的秒数比 `duration` 长，毒就断了：这时拿 `total` 和最长纪录比一比，再让 `total` 从 0 开始数。最后一段也别忘了比。
+  was: 交出艾希一共中毒几秒
+  now: 交出最长的一次连续中毒有几秒（中间有一秒没中毒就算断开）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def longestPoison(self, timeSeries: list[int], duration: int) -> int:
+            total = 0
+            best = 0
+            for i in range(len(timeSeries) - 1):
+                gap = timeSeries[i + 1] - timeSeries[i]
+                total += min(gap, duration)
+                if gap > duration:
+                    best = max(best, total)
+                    total = 0
+            total += duration   # the last attack always lasts the full time
+            return max(best, total)
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 毒最少要几秒
+  ask: 提莫在 `timeSeries` 这些时刻攻击（从小到大排好），每次攻击让艾希中毒 `duration` 秒，毒没结束又被打就重新计时（和原题一样）。现在 `duration` 由你来定：要让艾希一共至少中毒 `need` 秒，`duration` 最少是几？保证 `need` 至少是 1。
+  hint: `duration` 越大，一共中毒的时间只会越长，所以可以猜数字（二分）：猜一个 `duration`，用原题的办法算总时间，够了往小猜，不够往大猜。
+  was: 给你每次中毒几秒 `duration`，算艾希一共中毒几秒
+  now: 反过来：给你想要的总中毒秒数 `need`，问 `duration` 最小是几，才能让艾希一共至少中毒 `need` 秒
+  q: 如果反过来，告诉你想让艾希一共中毒多少秒，每次的毒最少要持续几秒才够？
+  talk: 可以这样说：总中毒时间随 duration 单调不减，所以对答案二分，每次用原题 O(n) 的方法检查够不够 need。答案在 1 到 need 之间，时间 O(n log need)，空间 O(1)。如果攻击时刻没排好序，先排一次序就行。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minDuration(self, timeSeries: list[int], need: int) -> int:
+            low, high = 1, need
+            while low < high:
+                duration = (low + high) // 2
+                total = 0
+                for i in range(len(timeSeries) - 1):
+                    gap = timeSeries[i + 1] - timeSeries[i]
+                    total += min(gap, duration)
+                total += duration   # the last attack always lasts the full time
+                if total >= need:
+                    high = duration
+                else:
+                    low = duration + 1
+            return low
+
+=== ID: ext-interval-list-intersections
+原题：接着刷 · Interval List Intersections（区间列表的交集）
+[🍼 宝宝题 → "baby"]
+  title: 约好几点开玩
+  ask: 小明的空闲时间是 `x`，小红的是 `y`，都写成 [开始, 结束]（几点到几点）。两个人要一起玩，得等两个人都有空才能开始：最早几点能开始？先不管结束。
+  hint: 要等两个人都有空，开始时间是两个开始里大的：`max(x[0], y[0])`。
+  code（只给你看，不用翻译）:
+    def play_start(x: list[int], y: list[int]) -> int:
+        return max(x[0], y[0])
+[🧩 热身小题 → "mini"]
+  title: 两段的重叠部分
+  ask: 给你两个区间 x 和 y（像 [1, 5]，两头都算）。交出它们重叠的那一段 [开头, 结尾]；没有重叠就交出空列表 []。
+  hint: 重叠的开头是两个开头里大的，结尾是两个结尾里小的；开头不超过结尾，才是真的重叠。
+  code（只给你看，不用翻译）:
+    def overlap(x: list[int], y: list[int]) -> list[int]:
+        start = max(x[0], y[0])
+        end = min(x[1], y[1])
+        if start <= end:
+            return [start, end]
+        return []
+[🔀 变式 1 → "vary"[0]]
+  title: 碰一下不算重叠
+  ask: 两份清单 `firstList`、`secondList` 里各有一些排好序、互不重叠的区间 [开头, 结尾]。找出两份之间所有重叠的部分，从小到大交出。这次只碰在一个点上的不算重叠，像 [0, 2] 和 [2, 6] 只碰在 2 上，不要记。
+  hint: 只要改判断「真的重叠」的那一句：开头等于结尾就是只碰在一个点上，把 `start <= end` 改成 `start < end`。
+  was: 开头不超过结尾就算重叠（`start <= end`），只碰在一个点上也算
+  now: 只碰在一个点上不算重叠：重叠的部分要有长度（`start < end`）才记下
+  code（只给你看，不用翻译）:
+    class Solution:
+        def intervalIntersection(self, firstList: List[List[int]], secondList: List[List[int]]) -> List[List[int]]:
+            result = []
+            i = 0
+            j = 0
+            while i < len(firstList) and j < len(secondList):
+                start = max(firstList[i][0], secondList[j][0])
+                end = min(firstList[i][1], secondList[j][1])
+                if start < end:
+                    result.append([start, end])
+                if firstList[i][1] < secondList[j][1]:
+                    i += 1
+                else:
+                    j += 1
+            return result
+[🔀 变式 2 → "vary"[1]]
+  title: 约个时间开会
+  ask: 小明和小红的空闲时间清单 `firstList`、`secondList` 都排好序、互不重叠，每段是 [开始, 结束]。要约一个开 `duration` 分钟（至少 1 分钟）的会，两个人都要有空。交出最早能开的会 [开始, 开始 + duration]；约不成就交出 []。
+  hint: 不用把重叠部分全记下来：重叠的那段够 `duration` 长，就马上交出 [开始, 开始 + duration]；全部看完都没有，交出 []。
+  was: 交出两份清单之间所有重叠的部分
+  now: 要约一个开 `duration` 分钟的会：只交出最早的、两个人都有空的那一段
+  code（只给你看，不用翻译）:
+    class Solution:
+        def meetingSlot(self, firstList: List[List[int]], secondList: List[List[int]], duration: int) -> List[int]:
+            i = 0
+            j = 0
+            while i < len(firstList) and j < len(secondList):
+                start = max(firstList[i][0], secondList[j][0])
+                end = min(firstList[i][1], secondList[j][1])
+                if end - start >= duration:
+                    return [start, start + duration]
+                if firstList[i][1] < secondList[j][1]:
+                    i += 1
+                else:
+                    j += 1
+            return []
+[🏢 大厂面试追问 → "vary"[2]]
+  title: k 份清单的交集
+  ask: 给你 `lists`，里面有 k 份清单（至少 1 份），每份都是排好序、互不重叠的区间 [开头, 结尾]（两头都算）。找出被每一份清单都盖住的部分，按从小到大交出这些区间；一段也没有就交出 []。
+  hint: 两份两份地做：先用原题的办法求前两份的交集，再拿结果和第三份求交集……一直做到最后一份。
+  was: 只有两份清单 `firstList` 和 `secondList`，找它们重叠的部分
+  now: 有 k 份清单放在 `lists` 里，要找出被每一份清单都盖住的部分
+  q: 如果不是两份清单，而是 k 个人各有一份空闲时间表，要找大家都有空的时间呢？
+  talk: 可以这样说：求交集可以一份一份叠着做，所以把 k 份清单依次两两求交，每一轮都用原题的双指针。每轮的时间不超过两份长度之和，总时间 O(k×N)（N 是区间总数），空间 O(N)。也可以把所有端点排序后扫描，找出同时被 k 份盖住的段。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def intervalIntersectionAll(self, lists: List[List[List[int]]]) -> List[List[int]]:
+            result = lists[0]
+            for secondList in lists[1:]:
+                firstList = result
+                result = []
+                i = 0
+                j = 0
+                while i < len(firstList) and j < len(secondList):
+                    start = max(firstList[i][0], secondList[j][0])
+                    end = min(firstList[i][1], secondList[j][1])
+                    if start <= end:
+                        result.append([start, end])
+                    if firstList[i][1] < secondList[j][1]:
+                        i += 1
+                    else:
+                        j += 1
+            return result
+
+=== ID: ext-determine-if-two-events-have-conflict
+原题：接着刷 · Determine if Two Events Have Conflict（判断两个事件是否存在冲突）
+[🍼 宝宝题 → "baby"]
+  title: 谁先到公园
+  ask: 你在时间 `a` 到公园，朋友在时间 `b` 到，时间都写成「两位:两位」，像 09:59。你不比朋友晚（早到或一起到）就交出 True，不然交出 False。直接比文字就行。
+  hint: 格式一样的文字可以直接比，像查字典一样一个字一个字比：`a <= b` 就是 `a` 不比 `b` 晚。
+  code（只给你看，不用翻译）:
+    def not_later(a: str, b: str) -> bool:
+        return a <= b
+[🧩 热身小题 → "mini"]
+  title: 这个时刻碰上没
+  ask: event 是一件事的 [开始, 结束]，时间都写成「两位:两位」，像 10:05，两头都算。问时刻 t 在不在这件事的时间里。不用换成数字，直接比文字就行。
+  hint: 格式一样的时间，像查字典那样一个字一个字比，就是比早晚：'09:59' < '10:00'。开始 <= t、t <= 结束都要对。
+  code（只给你看，不用翻译）:
+    def inside(event: list[str], t: str) -> bool:
+        return event[0] <= t <= event[1]
+[🔀 变式 1 → "vary"[0]]
+  title: 刚好接上不算冲突
+  ask: 同一天的两件事 `event1`、`event2` 各有 [开始, 结束] 时间，写成「两位:两位」像 01:15，开始都比结束早。这次一件事结束的那一刻另一件正好开始，不算冲突（像接力，前一个刚走后一个就来）。有冲突交出 True，没有交出 False。
+  hint: 两个 `<=` 都换成 `<`：开始时间要比对方的结束时间早；正好相等就是刚好接上，不算冲突。
+  was: 两件事正好碰上（一件结束的那一刻另一件开始）也算冲突
+  now: 正好碰上不算冲突：一件刚结束另一件就开始，没关系
+  code（只给你看，不用翻译）:
+    class Solution:
+        def haveConflict(self, event1: List[str], event2: List[str]) -> bool:
+            start1 = event1[0]
+            end1 = event1[1]
+            start2 = event2[0]
+            end2 = event2[1]
+            # times look like 01:15, so comparing them as text is the same as comparing the clock
+            if start1 < end2 and start2 < end1:
+                return True
+            return False
+[🔀 变式 2 → "vary"[1]]
+  title: 重叠的那段时间
+  ask: 同一天的两件事 `event1`、`event2` 各有 [开始, 结束] 时间，写成「两位:两位」像 01:15，两头都算。交出两件事都在进行的那段时间 [开始, 结束]，也写成「两位:两位」；正好碰上一刻，就交出 [那一刻, 那一刻]；没有重叠就交出 []。
+  hint: 重叠的那段：开始是两个开始里晚的，结束是两个结束里早的。时间是一样格式的文字，可以直接用 `max`、`min` 比。
+  was: 只问两件事有没有冲突，交出 True 或 False
+  now: 交出两件事重叠的那段时间 [开始, 结束]，没有重叠就交出 []
+  code（只给你看，不用翻译）:
+    class Solution:
+        def overlapTime(self, event1: List[str], event2: List[str]) -> List[str]:
+            start1 = event1[0]
+            end1 = event1[1]
+            start2 = event2[0]
+            end2 = event2[1]
+            # times look like 01:15, so comparing them as text is the same as comparing the clock
+            if start1 <= end2 and start2 <= end1:
+                return [max(start1, start2), min(end1, end2)]
+            return []
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 很多件事有冲突吗
+  ask: 给你同一天的很多件事 `events`，每件事是 [开始, 结束]，时间写成 01:15 这样（两头都算，正好碰上也算冲突）。只要有任意两件事时间重叠，就交出 True，否则交出 False。至少有 1 件事。
+  hint: 先按开始时间排好；要是有两件事冲突，挨着的两件里就一定有一对冲突，所以只要用原题的判断检查每一对挨着的事。
+  was: 只有两件事 `event1` 和 `event2`，问它们冲不冲突
+  now: 有很多件事放在 `events` 里，问其中有没有任意两件事时间重叠
+  q: 如果不是两件事，而是一天里有很多件事，问有没有任意两件冲突呢？
+  talk: 可以这样说：按开始时间排序后，只要有两个区间相交，就一定有相邻的一对相交，所以只检查相邻的两件。排序 O(n log n)，扫描 O(n)，除了排序只用 O(1) 的空间。如果还要问最多有几件事同时进行，就用最小堆或者扫描线数重叠数。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def anyConflict(self, events: List[List[str]]) -> bool:
+            events.sort()
+            for k in range(1, len(events)):
+                event1 = events[k - 1]
+                event2 = events[k]
+                start1 = event1[0]
+                end1 = event1[1]
+                start2 = event2[0]
+                end2 = event2[1]
+                # times look like 01:15, so comparing them as text is the same as comparing the clock
+                if start1 <= end2 and start2 <= end1:
+                    return True
+            return False
+
+=== ID: ext-meeting-rooms-iii
+原题：接着刷 · Meeting Rooms III（会议室 III）
+[🍼 宝宝题 → "baby"]
+  title: 前台拿最小号
+  ask: 宾馆前台有一摞空房号 `free_rooms`，它是一个堆（号最小的总在最上面）。刚有人退房，空出了 `room` 号房。先把它放回这摞里，再拿出号最小的那间给下一位客人，交出这个号。
+  hint: 先 `heapq.heappush` 把空房放回去，再 `heapq.heappop` 拿出号最小的。
+  code（只给你看，不用翻译）:
+    import heapq
+    def next_room(free_rooms: list[int], room: int) -> int:
+        heapq.heappush(free_rooms, room)
+        return heapq.heappop(free_rooms)
+[🧩 热身小题 → "mini"]
+  title: 空房先给小号
+  ask: n 间房编号 0 到 n-1，会议 [开始, 结束) 已按开始时间排好，保证每场开始时都有空房。每场用空房里编号最小的那间，按顺序交出每场用的房间号。
+  hint: 两个堆：free_rooms 放空房号，busy_rooms 放（空出时间, 房号）。每场开始前，先把空出时间 <= 开始时间的房间挪回空房堆。
+  code（只给你看，不用翻译）:
+    import heapq
+    def rooms_used(n: int, meetings: list[list[int]]) -> list[int]:
+        free_rooms = list(range(n))
+        busy_rooms = []
+        answer = []
+        for start, end in meetings:
+            while busy_rooms and busy_rooms[0][0] <= start:
+                free_time, room = heapq.heappop(busy_rooms)
+                heapq.heappush(free_rooms, room)
+            room = heapq.heappop(free_rooms)
+            heapq.heappush(busy_rooms, (end, room))
+            answer.append(room)
+        return answer
+[🔀 变式 1 → "vary"[0]]
+  title: 一样多交出大号房
+  ask: 有 `n` 间会议室，编号 0 到 n-1。会议 `meetings` 的开始时间都不一样，每场是 [开始, 结束)，结束那一刻房间就空了。照原来的规则排：按开始时间一场场排，有空房就用编号最小的；没空房就等最早空出的那间，会议往后推，时长不变。交出开会最多的房间；一样多时交出编号大的。
+  hint: 排会议的部分一点不用改。只改最后挑房间那句：把 `count[room] > count[best_room]` 的 `>` 换成 `>=`，一样多也换成后面的大号。
+  was: 两间房开会一样多时，交出编号小的那间
+  now: 两间房开会一样多时，交出编号大的那间
+  code（只给你看，不用翻译）:
+    class Solution:
+        def mostBooked(self, n: int, meetings: List[List[int]]) -> int:
+            meetings.sort()
+            free_rooms = list(range(n))   # free room numbers, the smallest on top
+            busy_rooms = []               # (time the room becomes free, room number)
+            count = [0] * n
+            for start, end in meetings:
+                while busy_rooms and busy_rooms[0][0] <= start:
+                    free_time, room = heapq.heappop(busy_rooms)
+                    heapq.heappush(free_rooms, room)
+                if free_rooms:
+                    room = heapq.heappop(free_rooms)
+                    heapq.heappush(busy_rooms, (end, room))
+                else:
+                    free_time, room = heapq.heappop(busy_rooms)
+                    new_end = free_time + (end - start)
+                    heapq.heappush(busy_rooms, (new_end, room))
+                count[room] += 1
+            best_room = 0
+            for room in range(n):
+                if count[room] >= count[best_room]:
+                    best_room = room
+            return best_room
+[🔀 变式 2 → "vary"[1]]
+  title: 开完会要打扫
+  ask: 有 `n` 间会议室（编号 0 到 n-1），会议 `meetings` 的开始时间都不一样，每场是 [开始, 结束)。每场会开完，房间还要打扫 `clean` 个时间单位才空出来。照原来的规则排：有空房就用编号最小的；没空房就等最早空出的那间，会议往后推，时长不变。交出开会最多的房间，一样多交出编号小的。
+  hint: 房间「空出来」的时间要晚一点：放进忙房间堆时，结束时间都加上 `clean`。推迟的会也一样。
+  was: 会议一结束，房间马上就能给下一场用
+  now: 每场会开完，房间要打扫 `clean` 个时间单位，打扫完才能再用
+  code（只给你看，不用翻译）:
+    class Solution:
+        def mostBooked(self, n: int, meetings: List[List[int]], clean: int) -> int:
+            meetings.sort()
+            free_rooms = list(range(n))   # free room numbers, the smallest on top
+            busy_rooms = []               # (time the room becomes free, room number)
+            count = [0] * n
+            for start, end in meetings:
+                while busy_rooms and busy_rooms[0][0] <= start:
+                    free_time, room = heapq.heappop(busy_rooms)
+                    heapq.heappush(free_rooms, room)
+                if free_rooms:
+                    room = heapq.heappop(free_rooms)
+                    heapq.heappush(busy_rooms, (end + clean, room))
+                else:
+                    free_time, room = heapq.heappop(busy_rooms)
+                    new_end = free_time + (end - start)
+                    heapq.heappush(busy_rooms, (new_end + clean, room))
+                count[room] += 1
+            best_room = 0
+            for room in range(n):
+                if count[room] > count[best_room]:
+                    best_room = room
+            return best_room
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 每场会排进哪间房
+  ask: 有 `n` 间会议室（编号 0 到 n-1），会议 `meetings` 按原题的规则安排：有空房就用编号最小的，没有就等最早空出来的那间，会议往后推、时长不变。会议的开始时间都不一样。按开始时间从早到晚，交出每场会议用的房间号。
+  hint: 排会议的过程一点不用改，只是不再给房间记数，而是每排好一场，就把它用的房间号 `room` 放进列表 `used`。
+  was: 只交出开会最多的那间房的编号
+  now: 交出具体安排：按开始时间从早到晚，交出每场会议最后用的是哪间房
+  q: 如果不只要开会最多的房间，还要交出每场会议具体排进了哪间房呢？
+  talk: 可以这样说：模拟过程完全不变，只是把计数数组换成记录每场会议分到的房间。m 场会议排序 O(m log m)，每场的堆操作 O(log n)，总时间 O(m log m + m log n)，空间 O(n + m)。如果还要交出每场会议实际几点开、几点结束，在同一个地方顺便记下来就行。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def roomOfEachMeeting(self, n: int, meetings: List[List[int]]) -> List[int]:
+            meetings.sort()
+            free_rooms = list(range(n))   # free room numbers, the smallest on top
+            busy_rooms = []               # (time the room becomes free, room number)
+            used = []
+            for start, end in meetings:
+                while busy_rooms and busy_rooms[0][0] <= start:
+                    free_time, room = heapq.heappop(busy_rooms)
+                    heapq.heappush(free_rooms, room)
+                if free_rooms:
+                    room = heapq.heappop(free_rooms)
+                    heapq.heappush(busy_rooms, (end, room))
+                else:
+                    free_time, room = heapq.heappop(busy_rooms)
+                    new_end = free_time + (end - start)
+                    heapq.heappush(busy_rooms, (new_end, room))
+                used.append(room)
+            return used
+
+=== ID: ext-points-that-intersect-with-cars
+原题：接着刷 · Points That Intersect With Cars（与车相交的点）
+[🍼 宝宝题 → "baby"]
+  title: 贴纸有几种
+  ask: 你有一排贴纸 `stickers`，有的贴纸一模一样。一共有几种不同的贴纸？试试用集合（只装不重复东西的袋子）。
+  hint: 用 `set()` 做袋子，每张都 `add` 进去，重复的只留一张；最后 `len(seen)`。
+  code（只给你看，不用翻译）:
+    def kinds(stickers: list[str]) -> int:
+        seen = set()
+        for s in stickers:
+            seen.add(s)
+        return len(seen)
+[🧩 热身小题 → "mini"]
+  title: 不重复数一数
+  ask: groups 里有好几组点，同一个点可能出现好几次。一共有几个不同的点？试试把所有点都丢进一个集合（set），重复的只算一个。
+  hint: seen = set()，每个点都 add 进去，同一个点 add 几次也只留一个；最后数一数 len(seen)。
+  code（只给你看，不用翻译）:
+    def count_points(groups: list[list[int]]) -> int:
+        seen = set()
+        for group in groups:
+            for p in group:
+                seen.add(p)
+        return len(seen)
+[🔀 变式 1 → "vary"[0]]
+  title: 空着的点有几个
+  ask: 数轴上从 1 到 `limit` 一共有 limit 个整数点。`nums` 里每辆车是 [起点, 终点]，盖住从起点到终点的每个整数点（两头都算），车都停在 1 到 limit 之间。数一数没被任何车盖住的点有几个。
+  hint: 袋子 `covered` 照样装被盖住的点；最后不交出 `len(covered)`，而是用总点数 `limit` 减掉它。
+  was: 数被车盖住的整数点有几个
+  now: 数轴只看 1 到 `limit`：数没被任何车盖住的点有几个
+  code（只给你看，不用翻译）:
+    class Solution:
+        def emptyPoints(self, nums: List[List[int]], limit: int) -> int:
+            covered = set()
+            for car in nums:
+                start = car[0]
+                end = car[1]
+                for point in range(start, end + 1):
+                    covered.add(point)
+            return limit - len(covered)
+[🔀 变式 2 → "vary"[1]]
+  title: 被两辆车盖住的点
+  ask: 数轴上停着几辆车，`nums` 里每辆车是 [起点, 终点]，盖住从起点到终点的每个整数点（两头都算）。有的地方好几辆车叠在一起。数一数至少被两辆车同时盖住的点有几个。
+  hint: 再准备一个袋子 `twice`。把点丢进 `covered` 之前先看一眼：已经在里面了，说明被盖过一次了，就放进 `twice`。
+  was: 至少被一辆车盖住的点都要数
+  now: 只数至少被两辆车同时盖住的点（两辆车叠在一起的地方）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def overlapPoints(self, nums: List[List[int]]) -> int:
+            covered = set()
+            twice = set()
+            for car in nums:
+                start = car[0]
+                end = car[1]
+                for point in range(start, end + 1):
+                    if point in covered:
+                        twice.add(point)
+                    covered.add(point)
+            return len(twice)
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 坐标很大怎么数
+  ask: 数轴上停着几辆车，`nums` 里每一项是一辆车的 [起点, 终点]（两头都算，1 ≤ 起点 ≤ 终点 ≤ 1000000000）。数一数至少被一辆车盖住的整数点一共有几个。坐标很大，不能把每个点都放进袋子里数。
+  hint: 先把车按起点排好，记住已经数到的最右边的点 `last`：每辆车只数 `last` 右边新盖住的那一截。
+  was: 坐标最多到 100，可以把每个点都丢进袋子里
+  now: 坐标最大到 10 亿，一辆车可能盖住好几亿个点，不能一个一个点去数
+  q: 如果坐标很大（到 10 亿），没法把每个点都丢进袋子里，该怎么数？
+  talk: 可以这样说：这是区间合并的思路，按起点排序后记住已经覆盖到的最右端 last，每个区间只加上超出 last 的那部分，不用枚举每个点。时间 O(n log n)，除了排序只用 O(1) 的空间。如果车是一辆一辆来、要随时报总数，就要用有序结构动态合并区间。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def numberOfPoints(self, nums: List[List[int]]) -> int:
+            nums.sort()
+            total = 0
+            last = 0          # the rightmost point counted so far
+            for car in nums:
+                start = car[0]
+                end = car[1]
+                start = max(start, last + 1)
+                if start <= end:
+                    total += end - start + 1
+                    last = end
+            return total
+
+=== ID: ext-car-pooling
+原题：接着刷 · Car Pooling（拼车）
+[🍼 宝宝题 → "baby"]
+  title: 公交车上几人
+  ask: 公交车每到一站，车上人数的变化是 `change` 里的一个数（上车多几人是正数，下车走几人是负数）。车出发时是空的，按顺序交出每站开走时车上有几人。
+  hint: `in_car` 从 0 开始，每站加上变化 `c`，再 `append` 进 `answer`。
+  code（只给你看，不用翻译）:
+    def on_bus(change: list[int]) -> list[int]:
+        answer = []
+        in_car = 0
+        for c in change:
+            in_car += c
+            answer.append(in_car)
+        return answer
+[🧩 热身小题 → "mini"]
+  title: 每站车上几人
+  ask: 地点 0 到 n-1。trips 里每趟是 [人数, 上车点, 下车点]，到下车点就下车了、不算在车上。交出每个地点车上有几人。试试只在上车点、下车点立牌子记变化。
+  hint: change[上车点] 加人数、change[下车点] 减人数；再从 0 走到 n-1，把牌子一路加起来，就是车上现在几人。
+  code（只给你看，不用翻译）:
+    def riders(n: int, trips: list[list[int]]) -> list[int]:
+        change = [0] * (n + 1)
+        for people, start, end in trips:
+            change[start] += people
+            change[end] -= people
+        answer = []
+        in_car = 0
+        for spot in range(n):
+            in_car += change[spot]
+            answer.append(in_car)
+        return answer
+[🔀 变式 1 → "vary"[0]]
+  title: 哪里第一次坐不下
+  ask: 一辆车只往东开，`trips` 里每趟是 [人数, 上车地点, 下车地点]，到了下车地点就下车。车有 `capacity` 个座位，地点从 0 到 1000。交出第一个「车上人数比座位还多」的地点；一路都坐得下，就交出 -1。
+  hint: 车从地点 0 开始一个一个往东走，第一次 `in_car > capacity` 时，交出这时的 `spot`，不是 `False`；走完都没超就交出 -1。
+  was: 问能不能把所有人都接送完，交出 True 或 False
+  now: 交出第一个坐不下的地点；一路都坐得下，就交出 -1
+  code（只给你看，不用翻译）:
+    class Solution:
+        def firstOverload(self, trips: list[list[int]], capacity: int) -> int:
+            change = [0] * 1001   # change[x] = people getting on (+) or off (-) at spot x
+            for people, start, end in trips:
+                change[start] += people
+                change[end] -= people
+            in_car = 0
+            for spot in range(1001):
+                in_car += change[spot]
+                if in_car > capacity:
+                    return spot
+            return -1
+[🔀 变式 2 → "vary"[1]]
+  title: 最少要几个座位
+  ask: 一辆车只往东开，`trips` 里每趟是 [人数, 上车地点, 下车地点]（地点在 0 到 1000 之间），到了下车地点就下车。这辆车最少要有几个座位，才能把所有人都接送完？也就是车上最多同时有几个人。
+  hint: 座位够不够，只看车上人最多的时候。一路用 `max` 记下 `in_car` 最大是几，最后交出它。
+  was: 车有 `capacity` 个座位，问坐不坐得下
+  now: 不给座位数，问这辆车最少要几个座位，才能把所有人都接送完
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minSeats(self, trips: list[list[int]]) -> int:
+            change = [0] * 1001   # change[x] = people getting on (+) or off (-) at spot x
+            for people, start, end in trips:
+                change[start] += people
+                change[end] -= people
+            in_car = 0
+            most = 0
+            for spot in range(1001):
+                in_car += change[spot]
+                most = max(most, in_car)
+            return most
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 地点很远怎么办
+  ask: 车只往东开，`trips` 里每趟行程是 [人数, 上车地点, 下车地点]，车有 `capacity` 个座位（和原题一样）。不同的是地点编号很大：0 ≤ 上车地点 < 下车地点 ≤ 1000000000。能把所有人都接送完就交出 True，否则交出 False。
+  hint: 只有上车、下车的地方人数才会变，别的地点不用立牌子：用字典只记这些地点，再按地点从小到大走一遍。
+  was: 地点编号最多到 1000，可以开 1001 块牌子
+  now: 地点编号最大到 10 亿，不能给每个地点都立一块牌子
+  q: 如果地点的编号很大（到 10 亿），开不了那么长的一排牌子，该怎么办？
+  talk: 可以这样说：差分的思路不变，只是把定长数组换成哈希表，只记有变化的地点，再按地点排序算前缀和。n 趟行程最多 2n 个地点，时间 O(n log n)，空间 O(n)，和地点有多大无关。也可以把上下车事件排好序，用一个指针扫一遍。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def carPooling(self, trips: list[list[int]], capacity: int) -> bool:
+            change = defaultdict(int)   # change[x] = people getting on (+) or off (-) at spot x
+            for people, start, end in trips:
+                change[start] += people
+                change[end] -= people
+            in_car = 0
+            for spot in sorted(change):
+                in_car += change[spot]
+                if in_car > capacity:
+                    return False
+            return True
+
+=== ID: ext-number-of-flowers-in-full-bloom
+原题：接着刷 · Number of Flowers in Full Bloom（花期内花的数目）
+[🍼 宝宝题 → "baby"]
+  title: 开过几朵花
+  ask: 花园门口贴着一排开花日 `days`，已经从小到大排好。到第 `t` 天，已经开过花的（开花日不超过 `t`）有几朵？试试用 `bisect.bisect_right`。
+  hint: `bisect.bisect_right` 交出 `t` 插在所有不超过它的数后面的位置，这个位置号就是个数。
+  code（只给你看，不用翻译）:
+    import bisect
+    def opened_count(days: list[int], t: int) -> int:
+        return bisect.bisect_right(days, t)
+[🧩 热身小题 → "mini"]
+  title: 这天开着几朵
+  ask: starts 是排好的开花日，ends 是排好的最后一天（这天还开着）。第 t 天有几朵花正开着？试试：开过的（开花日 ≤ t）减去谢了的（最后一天 < t）。
+  hint: bisect_right(starts, t) 数出开花日 ≤ t 的有几朵；bisect_left(ends, t) 数出最后一天 < t 的有几朵。
+  code（只给你看，不用翻译）:
+    import bisect
+    def blooming(starts: list[int], ends: list[int], t: int) -> int:
+        opened = bisect.bisect_right(starts, t)
+        finished = bisect.bisect_left(ends, t)
+        return opened - finished
+[🔀 变式 1 → "vary"[0]]
+  title: 谢花日就不开了
+  ask: `flowers` 里每朵花是 [开花日, 谢花日]：从开花日那天开始开，到谢花日那天就谢了，那天不算开着（开花日比谢花日早）。`people` 是每个人来看花的日子。按顺序交出每个人来的那天有几朵花正开着。
+  hint: 谢了的花：原来数最后一天 < t 的，现在谢花日 ≤ t 就谢了。数「≤ t 的有几个」要用 `bisect_right`。
+  was: 花期两头都算：最后一天花还开着
+  now: 谢花日那天花就谢了：花只在开花日到谢花日的前一天开着
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    
+    class Solution:
+        def fullBloomFlowers(self, flowers: List[List[int]], people: List[int]) -> List[int]:
+            starts = []
+            ends = []
+            for flower in flowers:
+                starts.append(flower[0])
+                ends.append(flower[1])
+            starts.sort()
+            ends.sort()
+            answer = []
+            for t in people:
+                # flowers opened by day t, minus flowers already gone by day t
+                opened = bisect.bisect_right(starts, t)
+                finished = bisect.bisect_right(ends, t)
+                answer.append(opened - finished)
+            return answer
+[🔀 变式 2 → "vary"[1]]
+  title: 待几天能看几朵
+  ask: `flowers` 里每朵花是 [开花日, 最后一天]，两头都算开着。`people` 里每个人是 [来的那天, 走的那天]，这几天他天天来看花。只要有一天碰上花开着，就算看到了这朵。按顺序交出每个人能看到几朵花。
+  hint: 开过的花看他走的那天：开花日 ≤ `leave`；谢了的花看他来的那天：最后一天 < `come`。两个一减就行。
+  was: 每个人只在某一天来看花
+  now: 每个人待一段日子 [来的那天, 走的那天]，数他能看到几朵花（有一天开着就算）
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    
+    class Solution:
+        def flowersSeen(self, flowers: List[List[int]], people: List[List[int]]) -> List[int]:
+            starts = []
+            ends = []
+            for flower in flowers:
+                starts.append(flower[0])
+                ends.append(flower[1])
+            starts.sort()
+            ends.sort()
+            answer = []
+            for come, leave in people:
+                # flowers opened by the day he leaves, minus flowers gone before the day he comes
+                opened = bisect.bisect_right(starts, leave)
+                finished = bisect.bisect_left(ends, come)
+                answer.append(opened - finished)
+            return answer
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最多同时开几朵
+  ask: 给你每朵花的花期 `flowers`，每一项是 [开花日, 最后一天]（两头都算，最后一天花还开着）。在所有的日子里，同时开着的花最多是几朵？交出这个数。至少有 1 朵花。
+  hint: 最热闹的那天一定是某朵花开花的那天，所以把每个开花日都当成「有人来看花」，用原题的办法数一数，取最大的。
+  was: 每个人在某一天来看花，交出每个人来时开着几朵
+  now: 不再给来看花的人，只问：所有日子里，同时开着的花最多是几朵
+  q: 如果不问每个人看到几朵，只问花园里最热闹的那天，最多同时开着几朵花？
+  talk: 可以这样说：开着的花只会在开花日变多，最大值一定出现在某个开花日，所以只在开花日上用两次二分算「已开 − 已谢」，取最大值。排序 O(n log n)，每个开花日查询 O(log n)，总时间 O(n log n)，空间 O(n)。也可以把开花、谢花事件排好序扫一遍，就是扫描线。
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    
+    class Solution:
+        def mostFlowersInBloom(self, flowers: List[List[int]]) -> int:
+            starts = []
+            ends = []
+            for flower in flowers:
+                starts.append(flower[0])
+                ends.append(flower[1])
+            starts.sort()
+            ends.sort()
+            most = 0
+            for t in starts:
+                # flowers opened by day t, minus flowers already gone before day t
+                opened = bisect.bisect_right(starts, t)
+                finished = bisect.bisect_left(ends, t)
+                most = max(most, opened - finished)
+            return most
+
+=== ID: ext-total-cost-to-hire-k-workers
+原题：接着刷 · Total Cost to Hire K Workers（雇佣 K 位工人的总代价）
+[🍼 宝宝题 → "baby"]
+  title: 队伍两头挑一个
+  ask: 一排工人排好队，`costs` 是每人要的工钱。只能从队伍最左边或最右边挑一个人：挑工钱少的那个，一样少就挑左边的。交出要付的工钱。
+  hint: 最右边的位置是 `len(costs) - 1`；用 `costs[left] <= costs[right]` 比一比。
+  code（只给你看，不用翻译）:
+    def cheaper_end(costs: list[int]) -> int:
+        left = 0
+        right = len(costs) - 1
+        if costs[left] <= costs[right]:
+            return costs[left]
+        return costs[right]
+[🧩 热身小题 → "mini"]
+  title: 两头挑便宜的
+  ask: 一排工人的工钱 costs，雇 k 轮。每轮只看最左和最右两个还没雇的人，雇更便宜的；一样便宜就雇左边的。交出一共花多少钱。
+  hint: left、right 两根手指从两头开始；costs[left] <= costs[right] 就雇左边、left 右移，不然雇右边、right 左移。
+  code（只给你看，不用翻译）:
+    def hire_ends(costs: list[int], k: int) -> int:
+        left = 0
+        right = len(costs) - 1
+        total = 0
+        for _ in range(k):
+            if costs[left] <= costs[right]:
+                total += costs[left]
+                left += 1
+            else:
+                total += costs[right]
+                right -= 1
+        return total
+[🔀 变式 1 → "vary"[0]]
+  title: 一样贵雇后面的
+  ask: 一排工人的工钱 `costs`，要雇 `k` 轮，每轮雇一个人。每轮只从前面 `candidates` 个和后面 `candidates` 个还没雇的人里挑（不够就从剩下的全部人里挑），雇工钱最少的。这次一样便宜时，雇排得靠后的那个。交出一共花多少钱。
+  hint: 只改比较两个堆顶的那句：`front[0] <= back[0]` 换成 `front[0] < back[0]`，一样贵时就轮到 `else`，雇后面组的。
+  was: 两组最便宜的一样贵时，雇前面那组的
+  now: 两组最便宜的一样贵时，雇后面那组的
+  code（只给你看，不用翻译）:
+    import heapq
+    
+    
+    class Solution:
+        def totalCost(self, costs: List[int], k: int, candidates: int) -> int:
+            front = []
+            back = []
+            left = 0
+            right = len(costs) - 1
+            # fill the front group and the back group; nobody may be in both
+            while len(front) < candidates and left <= right:
+                heapq.heappush(front, costs[left])
+                left += 1
+            while len(back) < candidates and left <= right:
+                heapq.heappush(back, costs[right])
+                right -= 1
+            total = 0
+            for _ in range(k):
+                # on a tie the back group wins now
+                if len(front) > 0 and (len(back) == 0 or front[0] < back[0]):
+                    total += heapq.heappop(front)
+                    if left <= right:
+                        heapq.heappush(front, costs[left])
+                        left += 1
+                else:
+                    total += heapq.heappop(back)
+                    if left <= right:
+                        heapq.heappush(back, costs[right])
+                        right -= 1
+            return total
+[🔀 变式 2 → "vary"[1]]
+  title: 每轮雇最贵的
+  ask: 一排工人的工钱 `costs`，要雇 `k` 轮，每轮雇一个人。每轮只从前面 `candidates` 个和后面 `candidates` 个还没雇的人里挑（不够就从剩下的全部人里挑）。这次老板想要最有经验的，每轮雇工钱最多的；一样多时雇排得靠前的那个。交出一共花多少钱。
+  hint: 堆只会把最小的放最上面。放进堆时存工钱的相反数（像 `-costs[left]`），最贵的人就到最上面了；加进 `total` 时再用减号变回来。
+  was: 每轮雇两组里工钱最少的人
+  now: 每轮雇两组里工钱最多的人（两组最贵的一样多时，雇前面那组的）
+  code（只给你看，不用翻译）:
+    import heapq
+    
+    
+    class Solution:
+        def totalCost(self, costs: List[int], k: int, candidates: int) -> int:
+            front = []
+            back = []
+            left = 0
+            right = len(costs) - 1
+            # fill the front group and the back group; nobody may be in both
+            while len(front) < candidates and left <= right:
+                heapq.heappush(front, -costs[left])
+                left += 1
+            while len(back) < candidates and left <= right:
+                heapq.heappush(back, -costs[right])
+                right -= 1
+            total = 0
+            for _ in range(k):
+                # on a tie the front group wins, because its workers stand further forward
+                if len(front) > 0 and (len(back) == 0 or front[0] <= back[0]):
+                    total -= heapq.heappop(front)
+                    if left <= right:
+                        heapq.heappush(front, -costs[left])
+                        left += 1
+                else:
+                    total -= heapq.heappop(back)
+                    if left <= right:
+                        heapq.heappush(back, -costs[right])
+                        right -= 1
+            return total
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 雇了哪几位工人
+  ask: 和原题一样：一排工人的工钱是 `costs`，要雇 `k` 轮，每轮只从剩下的人里最前面 `candidates` 个和最后面 `candidates` 个中，雇工钱最少的；一样少就雇站得靠前的。按雇的先后，交出每一轮雇的工人原来的位置（从 0 开始数）。
+  hint: 堆里不只放工钱，改成放（工钱, 位置）这一对：先比工钱，一样再比位置，正好是「一样少雇靠前的」；雇人时把位置记下来。
+  was: 只交出雇 `k` 个人一共要花多少钱
+  now: 交出具体方案：按雇的先后，交出每一轮雇的工人原来站在第几个（从 0 开始数）
+  q: 如果不只要总价钱，还要交出每一轮雇的是哪位工人呢？
+  talk: 可以这样说：堆里存（价钱, 下标），比较时先比价钱再比下标，自然满足平局取小下标；弹出时记下下标就行。c 是 candidates，建堆 O(c log c)，每轮弹出和补人 O(log c)，总时间 O((c + k) log c)，空间 O(c + k)。如果还要总价，把弹出的价钱顺便加起来就行。
+  code（只给你看，不用翻译）:
+    import heapq
+    
+    
+    class Solution:
+        def hiredWorkers(self, costs: List[int], k: int, candidates: int) -> List[int]:
+            front = []
+            back = []
+            left = 0
+            right = len(costs) - 1
+            # fill the front group and the back group; nobody may be in both
+            while len(front) < candidates and left <= right:
+                heapq.heappush(front, (costs[left], left))
+                left += 1
+            while len(back) < candidates and left <= right:
+                heapq.heappush(back, (costs[right], right))
+                right -= 1
+            hired = []
+            for _ in range(k):
+                # on a tie the front group wins, because its workers stand further forward
+                if len(front) > 0 and (len(back) == 0 or front[0] <= back[0]):
+                    hired.append(heapq.heappop(front)[1])
+                    if left <= right:
+                        heapq.heappush(front, (costs[left], left))
+                        left += 1
+                else:
+                    hired.append(heapq.heappop(back)[1])
+                    if left <= right:
+                        heapq.heappush(back, (costs[right], right))
+                        right -= 1
+            return hired
+
+=== ID: ext-determine-whether-matrix-can-be-obtained-by-rotation
+原题：接着刷 · Determine Whether Matrix Can Be Obtained By Rotation（判断矩阵经轮转后是否一致）
+[🍼 宝宝题 → "baby"]
+  title: 一列从下往上读
+  ask: 方格表 `mat` 有 n 行 n 列，第 0 行在最上面。把第 `r` 列从最下面一格往上读到最上面一格，读到的数按顺序放进列表交出。
+  hint: 最下面一行的行号是 `n - 1`，从下往上第 `c` 次读第 `n - 1 - c` 行。
+  code（只给你看，不用翻译）:
+    def column_up(mat: list[list[int]], r: int) -> list[int]:
+        n = len(mat)
+        answer = []
+        for c in range(n):
+            answer.append(mat[n - 1 - c][r])
+        return answer
+[🧩 热身小题 → "mini"]
+  title: 顺时针转一下
+  ask: 给你一个方格表 mat（几行就有几列）。把它顺时针转 90 度，交出转好的新表。
+  hint: 新表的第 r 行，就是旧表的第 r 列从下往上读：新的第 r 行第 c 个是 mat[n - 1 - c][r]。
+  code（只给你看，不用翻译）:
+    def turn(mat: list[list[int]]) -> list[list[int]]:
+        n = len(mat)
+        turned = []
+        for r in range(n):
+            new_row = []
+            for c in range(n):
+                new_row.append(mat[n - 1 - c][r])
+            turned.append(new_row)
+        return turned
+[🔀 变式 1 → "vary"[0]]
+  title: 最少转几次
+  ask: 给你两个 n 行 n 列的方格表 `mat` 和 `target`。每次可以把 `mat` 顺时针转 90 度。最少转几次，能变得和 `target` 一模一样？一开始就一样，交出 0；怎么转都不行，交出 -1。
+  hint: `times` 正好是已经转了几次：一样了就交出 `times`，不是 `True`；4 种样子都不行，交出 -1。
+  was: 问能不能转成 `target`，交出 True 或 False
+  now: 交出最少要顺时针转几次才能变成 `target`，怎么转都不行就交出 -1
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minRotations(self, mat: List[List[int]], target: List[List[int]]) -> int:
+            n = len(mat)
+            for times in range(4):
+                if mat == target:
+                    return times
+                # turn mat 90 degrees clockwise
+                turned = []
+                for r in range(n):
+                    new_row = []
+                    for c in range(n):
+                        new_row.append(mat[n - 1 - c][r])
+                    turned.append(new_row)
+                mat = turned
+            return -1
+[🔀 变式 2 → "vary"[1]]
+  title: 照镜子能变成吗
+  ask: 给你两个 n 行 n 列的方格表 `mat` 和 `target`。每次可以把 `mat` 左右翻过来，像照镜子：每一行都倒过来，最左边一列和最右边一列换位置。翻几次都行，能不能变得和 `target` 一模一样？能交出 True，不能交出 False。
+  hint: 照镜子是每一行左右倒过来：新的第 c 个是 `mat[r][n - 1 - c]`。翻两次就回原样，所以 `range(4)` 改成 `range(2)`。
+  was: 每次把 `mat` 顺时针转 90 度，转几次都行
+  now: 每次把 `mat` 左右翻过来（像照镜子），翻几次都行
+  code（只给你看，不用翻译）:
+    class Solution:
+        def canMirror(self, mat: List[List[int]], target: List[List[int]]) -> bool:
+            n = len(mat)
+            for times in range(2):
+                if mat == target:
+                    return True
+                # flip mat left to right, like a mirror
+                turned = []
+                for r in range(n):
+                    new_row = []
+                    for c in range(n):
+                        new_row.append(mat[r][n - 1 - c])
+                    turned.append(new_row)
+                mat = turned
+            return False
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 长方形也能转
+  ask: 给你两个方格表 `mat` 和 `target`，它们可以是长方形（行数和列数不一样，两个表的大小也可以不一样）。每次把 `mat` 顺时针转 90 度，转几次都行，能不能变得和 `target` 一模一样？能就交出 True，不能就交出 False。
+  hint: 长方形转一次，行数和列数会对调，所以每转一次都要重新量一量 `mat` 有几行 `n`、几列 `m`，新表有 `m` 行、每行 `n` 个。
+  was: `mat` 和 `target` 都是 n×n 的正方形
+  now: `mat` 和 `target` 可以是长方形（行数和列数不一样），转一次行数和列数会对调
+  q: 如果方格表不是正方形，而是长方形（行数和列数不一样）呢？
+  talk: 可以这样说：思路不变，最多试 4 种旋转；只是 n×m 的矩阵顺时针转完是 m×n，所以每次旋转前重新取行数和列数，新矩阵第 r 行第 c 列来自旧矩阵第 n−1−c 行第 r 列。每次旋转 O(n×m)，一共 4 次，时间 O(n×m)，空间 O(n×m)。也可以先比形状，形状对不上的就不用比数字了。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def findRotation(self, mat: List[List[int]], target: List[List[int]]) -> bool:
+            for times in range(4):
+                if mat == target:
+                    return True
+                # turn mat 90 degrees clockwise
+                n = len(mat)
+                m = len(mat[0])
+                turned = []
+                for r in range(m):
+                    new_row = []
+                    for c in range(n):
+                        new_row.append(mat[n - 1 - c][r])
+                    turned.append(new_row)
+                mat = turned
+            return False

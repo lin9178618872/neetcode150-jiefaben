@@ -1,0 +1,106 @@
+{
+ "id": "ext-apply-discount-to-prices",
+ "ups": [
+  {
+   "from": "v6",
+   "was": "只有 $ 加整数数字才是价格，每个价格都按折扣降价，想省多少就省多少",
+   "now": "价格可以带小数点和千分位逗号，打折要四舍五入到分，每个价格最多只能省 `cap` 分钱（封顶）",
+   "title": "封顶的折扣",
+   "ask": "给你句子 `sentence`（词之间一个空格）、折扣 `discount`（0 到 100 的整数）和封顶 `cap`（整数，单位是分）。一个词是价格就打折：它以 $ 开头，整数部分要么全是数字，要么每三位一个逗号（如 1,299），后面可以跟小数点和 1 到 2 位小数，其他词不动。每个价格省的钱 = 价格的 `discount`% 四舍五入到分（正好一半进位），但最多省 `cap` 分。新价格写成不带逗号的两位小数，交出新句子。",
+   "fn": "discountPrices",
+   "tests": [
+    {
+     "in": {
+      "sentence": "buy $1,299 and $12.5 now",
+      "discount": 50,
+      "cap": 10000
+     },
+     "out": "buy $1199.00 and $6.25 now"
+    },
+    {
+     "in": {
+      "sentence": "$0.05 or $0.99 and $7",
+      "discount": 50,
+      "cap": 40
+     },
+     "out": "$0.02 or $0.59 and $6.60"
+    },
+    {
+     "in": {
+      "sentence": "$1,29 $12.345 $.5 5 $5. $,500 $1,2345 $0,500 $20",
+      "discount": 10,
+      "cap": 1000
+     },
+     "out": "$1,29 $12.345 $.5 5 $5. $,500 $1,2345 $490.00 $18.00"
+    },
+    {
+     "in": {
+      "sentence": "total $1,000,000.99 ok",
+      "discount": 100,
+      "cap": 99999999
+     },
+     "out": "total $1.00 ok"
+    },
+    {
+     "in": {
+      "sentence": "$3 $4.4 $5.55",
+      "discount": 0,
+      "cap": 0
+     },
+     "out": "$3.00 $4.40 $5.55"
+    }
+   ],
+   "hint": "多一个参数 `cap`：先算出省的钱 `saved`，再用 `min` 和封顶比，取小的，新价格就是价格减去 `saved`。",
+   "code": "import re\n\nclass Solution:\n    def discountPrices(self, sentence: str, discount: int, cap: int) -> str:\n        words = sentence.split(' ')\n        for i in range(len(words)):\n            word = words[i]\n            if re.fullmatch(r'\\$(\\d+|\\d{1,3}(,\\d{3})+)(\\.\\d{1,2})?', word):\n                price = word[1:].replace(',', '')\n                whole, _, frac = price.partition('.')\n                cents = int(whole) * 100 + int((frac + '00')[:2])\n                saved = min((cents * discount + 50) // 100, cap)\n                new_cents = cents - saved\n                words[i] = f'${new_cents // 100}.{new_cents % 100:02d}'\n        return ' '.join(words)",
+   "bridge": "找价格的 `re.fullmatch`、把价格换成分的 `cents`、最后放回 `words[i]` 都是上一张卡的。新加的是 `cap`，以及 `saved = min((cents * discount + 50) // 100, cap)`：省的钱先算出来，再和封顶比小；`new_cents = cents - saved` 用价格减去省的钱。",
+   "idea": "先认出价格，再把价格换成分，全用整数算，一分钱都不差。和上一张卡不一样的是省钱有上限：省的钱 = 折扣算出来的钱和 `cap` 里小的那个。例子里 $1,299 是 129900 分，50% 能省 64950 分，但封顶只能省 10000 分，变成 119900 分，也就是 $1199.00；$12.5 省 625 分变 $6.25，交出「buy $1199.00 and $6.25 now」。",
+   "ex": [
+    "新加的：把 `re`（正则表达式，专门检查一个词长得对不对的小工具）请进来，下面认价格要用它。",
+    "",
+    "和原题一样：`Solution` 是装解法的盒子，照着写就行。",
+    "改了：方法还叫 `discountPrices`，多了一个参数 `cap`：每个价格最多能省多少钱，单位是分。",
+    "和原题一样：`split(' ')` 按空格把句子切成一个个词。例子 1 得到 ['buy', '$1,299', 'and', '$12.5', 'now']。",
+    "和原题一样：`i` 依次是 0、1、2……，一个词一个词地看。",
+    "和原题一样：`word` 是第 `i` 个词。",
+    "新加的：用 `re.fullmatch` 检查整个词是不是价格：$ 开头，整数部分是一串数字或每三位一个逗号，后面可以跟小数点和 1～2 位小数。",
+    "改了：去掉 $ 和所有逗号：`replace(',', '')` 把逗号换成空。例子里 '$1,299' 得到 '1299'。",
+    "新加的：`partition('.')` 在小数点处切成三块：点前面、点、点后面。'12.5' 得到 whole 是 '12'，frac 是 '5'；没有小数点时 frac 是空的。",
+    "改了：全换成「分」，一分钱都不差。`(frac + '00')[:2]` 把小数补成两位：'5' 补成 '500'，取前两位 '50'。例子里 12.5 是 12 * 100 + 50 = 1250 分。",
+    "新加的：先算折扣能省的钱：`+ 50) // 100` 是四舍五入（正好一半进位），再用 `min` 和封顶 `cap` 比，取小的。例子里 $1,299 想省 64950 分，只省 10000 分。",
+    "新加的：新价格 = 原来的分数减去省的钱。例子里 129900 - 10000 = 119900 分；12.5 是 1250 - 625 = 625 分。",
+    "改了：把分换回「元.分」：`new_cents // 100` 是元，`new_cents % 100:02d` 是两位的分。119900 分写成 $1199.00，625 分写成 $6.25，放回原来的位置。",
+    "和原题一样：`' '.join(words)` 用空格把所有词连回一句话，`return` 交出去。"
+   ],
+   "q": "刚才的折扣是直接按比例减，如果规定每个价格最多只能省 `cap` 分钱（封顶），你怎么改？",
+   "talk": "先把每个价格换成「分」，全程用整数算，不会差一分钱。省的钱是折扣算出来的钱，用 `min` 和 `cap` 比，取小的，再用价格减去它。每个词只看一遍，句子长 n 的话，时间 O(n)，空间 O(n)（装切开的词）。",
+   "why": [
+    "`sentence`='buy $1,299 and $12.5 now'，`discount`=50，`cap`=10000。\n1. 切成 ['buy', '$1,299', 'and', '$12.5', 'now']，只有 '$1,299' 和 '$12.5' 是价格。\n2. '$1,299'：去掉 $ 和逗号得 1299，是 129900 分；想省 (129900 * 50 + 50) // 100 = 64950 分，但封顶只能省 10000 分，新价格 119900 分，写成 $1199.00。\n3. '$12.5'：小数补成两位 50，是 1250 分；想省 (1250 * 50 + 50) // 100 = 625 分，没超过封顶，新价格 625 分，写成 $6.25。\n4. 其他词不动，用空格连回去。\n所以答案是 「buy $1199.00 and $6.25 now」",
+    "`sentence`='$0.05 or $0.99 and $7'，`discount`=50，`cap`=40。\n1. 价格有三个：'$0.05'、'$0.99'、'$7'。\n2. '$0.05' 是 5 分，想省 (5 * 50 + 50) // 100 = 3 分（2.5 正好一半，进位成 3），没超过 40，新价格 2 分，写成 $0.02。\n3. '$0.99' 是 99 分，想省 (99 * 50 + 50) // 100 = 50 分，超过封顶 40，只省 40 分，新价格 59 分，写成 $0.59。\n4. '$7' 是 700 分，想省 (700 * 50 + 50) // 100 = 350 分，超过封顶 40，只省 40 分，新价格 660 分，写成 $6.60。\n所以答案是 「$0.02 or $0.59 and $6.60」"
+   ],
+   "s2": "上一张卡是价格带小数和逗号，全部换成分用整数算。这次再加一条规矩：每个价格最多省 `cap` 分，所以在算省钱的地方多一步 `min` 和封顶比小，新价格就是原来的分数减去省的钱。",
+   "en": {
+    "title": "Capped Discount",
+    "ask": "You get a sentence `sentence` (exactly one space between words), a discount `discount` (an integer from 0 to 100) and a cap `cap` (an integer, in cents). A word is a price if it starts with $, its whole part is either all digits or digits with a comma every three places (like 1,299), and it may be followed by a point and 1 or 2 decimal digits; other words stay. The money saved on a price is `discount`% of it rounded to cents (exactly half rounds up), but at most `cap` cents. Write each new price as two decimals without commas and return the new sentence.",
+    "hint": "Add a parameter `cap`: compute the money saved as `saved`, take the smaller of it and the cap with `min`, and the new price is the price minus `saved`.",
+    "was": "Only $ plus whole digits is a price, every price gets the discount, and you may save as much as you like",
+    "now": "Prices may have a decimal point and thousands commas, the discount is rounded to cents, and each price may save at most `cap` cents",
+    "q": "The discount was a plain percentage. If each price may save at most `cap` cents (a cap), how do you change it?",
+    "talk": "Turn every price into cents and work with integers only, so no cent is lost. The money saved is the discounted amount; compare it with `cap` using `min`, take the smaller one and subtract it from the price. Each word is read once, so with a sentence of length n the time is O(n) and the space is O(n)."
+   },
+   "nick": {
+    "sentence": "整句话",
+    "discount": "折扣",
+    "cap": "封顶",
+    "words": "词列表",
+    "i": "序号",
+    "word": "当前词",
+    "price": "价格文字",
+    "whole": "整数部分",
+    "frac": "小数部分",
+    "cents": "分数",
+    "saved": "省的钱",
+    "new_cents": "新分数"
+   }
+  }
+ ]
+}

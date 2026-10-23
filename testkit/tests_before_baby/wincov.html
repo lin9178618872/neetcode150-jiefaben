@@ -1,0 +1,63 @@
+<script>
+/* every problem: 运行动画 (#anim), 播放讲解 (?play=1) and 题意动画 keep one height at every step, with no scrolling inside
+   (?card=1: with 显示说明; ?ta=0 / ?anim=0 to skip; ?only=ids). Run with --force-prefers-reduced-motion. */
+(async function(){
+  const out = {errs: []};
+  window.addEventListener('error', e => out.errs.push(e.message + ' @' + e.lineno));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const T = window.__T, Q = new URLSearchParams(location.search), card = !!Q.get('card'), only = Q.get('only');
+  const go = async id => { for (let r = 0; r < 3 && T.curP().id !== id; r++) { location.hash = '#/' + id; for (let k = 0; k < 100 && T.curP().id !== id; k++) await wait(10); } await wait(10); return T.curP().id === id; };
+  const H = el => el.getBoundingClientRect().height;
+  if (window.speechSynthesis) { speechSynthesis.speak = u => { setTimeout(() => u.onend && u.onend(), 5); }; speechSynthesis.cancel = () => {}; }
+  localStorage.setItem('nc150.animCard', JSON.stringify(card));
+  try {
+    const data = JSON.parse(document.getElementById('nc-data').textContent);
+    const list = data.filter(p => !only || only.split(',').includes(p.id));
+    const r = {anim: 0, ta: 0, play: 0, skipped: [], animJump: [], animInner: [], taJump: [], taOver: [], playJump: [], playInner: []};
+    for (const p of list) {
+      if (!(await go(p.id))) { r.skipped.push(p.id); continue; }
+      if (Q.get('anim') !== '0' && document.getElementById('animBtn')) {
+        T.ANIM.card = card; document.getElementById('animBtn').click();
+        for (let k = 0; k < 1500 && !(T.AF.key === T.ANIM.tr && T.AF.done); k++) await wait(10);
+        const el = document.getElementById('anim'), n = T.ANIM.tr.steps.length;
+        let mn = 1e9, mx = 0, inner = 0, bmn = 1e9, bmx = 0;
+        for (let i = 0; i < n; i++) {
+          T.animGo(i); const h = H(el); mn = Math.min(mn, h); mx = Math.max(mx, h); if (el.scrollHeight > el.clientHeight + 1) inner++;
+          const lb = el.lastElementChild.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop;   // where its content ends
+          bmn = Math.min(bmn, lb); bmx = Math.max(bmx, lb);
+        }
+        if (mx - mn > 0.6 || bmx - bmn > 0.6) r.animJump.push(p.id + ' ' + Math.max(mx - mn, bmx - bmn).toFixed(1));
+        if (inner) r.animInner.push(p.id + ' z' + T.AF.z);
+        r.anim++; T.stopAnim();
+      }
+      if (Q.get('play') && document.getElementById('playBtn')) {
+        document.getElementById('playBtn').click(); await wait(30); T.pausePlay();
+        for (let k = 0; k < 1500 && !(T.PF && T.PF.key === T.PLAY.steps && T.PF.done); k++) await wait(10);
+        const el = document.getElementById('anim'), n = T.PLAY.steps.length;
+        let mn = 1e9, mx = 0, inner = 0, shown = 0;
+        for (let i = 0; i < n; i++) { T.playStep(i); T.pausePlay(); if (el.hidden) continue; shown++; const h = H(el); mn = Math.min(mn, h); mx = Math.max(mx, h); if (el.scrollHeight > el.clientHeight + 1) inner++; }
+        if (shown && mx - mn > 0.6) r.playJump.push(p.id + ' ' + (mx - mn).toFixed(1));
+        if (inner) r.playInner.push(p.id + ' z' + T.PF.z);
+        if (shown) r.play++;
+        T.stopPlay();
+      }
+      if (Q.get('ta') !== '0') {
+        const a = document.querySelector('#detail .ty-anim');
+        if (a) {
+          if (a.getAttribute('aria-expanded') !== 'true') a.click();
+          for (let k = 0; k < 500 && !T.TAF.done; k++) await wait(10);
+          const bx = document.getElementById('taBox'), n = T.curP().ti.anim.length;
+          let mn = 1e9, mx = 0;
+          for (let i = 0; i < n; i++) { T.TA.i = i; T.taRender(false); const h = H(bx); mn = Math.min(mn, h); mx = Math.max(mx, h); }
+          if (mx - mn > 0.6) r.taJump.push(p.id + ' ' + (mx - mn).toFixed(1));
+          if (mx > T.fitRoom(bx) + 1) r.taOver.push(p.id + ' z' + T.TAF.z);
+          r.ta++; T.taStop(); a.click();
+        }
+      }
+    }
+    for (const k of ['animJump', 'animInner', 'taJump', 'taOver', 'playJump', 'playInner']) { out[k + 'Count'] = r[k].length; out[k] = r[k].slice(0, 10); }
+    Object.assign(out, {pages: list.length, anim: r.anim, ta: r.ta, play: r.play, skipped: r.skipped});
+  } catch (e) { out.errs.push('test: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); }
+  const pre = document.createElement('pre'); pre.id = 'testout'; pre.textContent = 'TESTOUT' + JSON.stringify(out) + 'TESTEND'; document.body.appendChild(pre);
+})();
+</script>

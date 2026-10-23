@@ -1,0 +1,987 @@
+=== ID: design-twitter-feed
+LeetCode #355 · Design Twitter · 分类：Heap / Priority Queue
+例子（动画用的 Example 1）：["Twitter", "postTweet", [1, 10], "postTweet", [2, 20], "getNewsFeed", [1], "getNewsFeed", [2], "follow", [1, 2], "getNewsFeed", [1], "getNewsFeed", [2], "unfollow", [1, 2], "getNewsFeed", [1]]
+原来的整体思路：哈希表存数据 + 最小堆做多路归并：`tweets` 记录每个用户按时间顺序发的推，`follows` 记录关注关系。全局时间 `self.time` 每发一条推就减 1，越新越小，所以最小堆堆顶就是最新的推。取动态时先把每个关注对象的最新一条放进堆，然后每弹出一条，就把同一个人更旧的一条补进堆，最多取 10 条。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| from collections import defaultdict
+     原：从 `collections` 导入 `defaultdict`：访问不存在的键时会自动创建默认值的字典。
+  2| import heapq
+     原：导入 `heapq` 模块，提供最小堆操作。
+  3| from typing import List
+     原：从 `typing` 导入 `List`，用于类型提示（只是说明，不影响运行）。
+  4| 
+  5| class Twitter:
+     原：定义 `Twitter` 类，题目要求实现这个类的各个方法。
+  6|     def __init__(self):
+     原：构造函数 `__init__`：创建对象时初始化数据。
+  7|         # time 越小表示越新（我们用 0, -1, -2... 这样最小的就是最新）
+     原：注释：time 越小表示越新（用 0、-1、-2…，最小的就是最新）。
+  8|         self.time = 0
+     原：全局时间 `self.time` 从 0 开始。
+  9| 
+ 10|         # 发推记录：
+     原：注释：发推记录。
+ 11|         # tweets[userId] = [[time, tweetId], [time, tweetId], ...]
+     原：注释：tweets[userId] 是由 [time, tweetId] 组成的列表。
+ 12|         self.tweets = defaultdict(list)
+     原：`defaultdict(list)`：新用户第一次被访问时自动得到一个空列表。
+ 13| 
+ 14|         # 关注关系：
+     原：注释：关注关系。
+ 15|         # follows[userId] = set(这个用户关注了谁)
+     原：注释：follows[userId] 是这个用户关注了谁的集合。
+ 16|         self.follows = defaultdict(set)
+     原：`defaultdict(set)`：新用户第一次被访问时自动得到一个空集合。
+ 17| 
+ 18|     def postTweet(self, userId: int, tweetId: int) -> None:
+     原：定义方法 `postTweet`：用户 `userId` 发推 `tweetId`，`-> None` 表示不返回值。
+ 19|         # 1) 把这条推存到 userId 的推文列表里
+     原：注释：第 1 步，把这条推存到该用户的推文列表里。
+ 20|         self.tweets[userId].append([self.time, tweetId])
+     原：把 [当前时间, 推文id] 加到列表末尾，末尾就是最新的。
+ 21| 
+ 22|         # 2) 更新全局时间（下一条推会更“新”）
+     原：注释：第 2 步，更新全局时间，下一条推会更“新”。
+ 23|         self.time -= 1
+     原：时间减 1，让下一条推的 time 更小。
+ 24| 
+ 25|     def getNewsFeed(self, userId: int) -> List[int]:
+     原：定义方法 `getNewsFeed`：返回用户能看到的最新 10 条推文 id。
+ 26|         # 目标：返回 userId 看到的最新 10 条 tweetId
+     原：注释：目标是返回 userId 能看到的最新 10 条 tweetId。
+ 27|         result = []
+     原：`result` 存放结果。
+ 28| 
+ 29|         # 小根堆：堆顶是 “最小的 time” => 也就是 “最新的推”
+     原：注释：小根堆的堆顶是最小的 time，也就是最新的推。
+ 30|         heap = []
+     原：`heap` 用作最小堆。
+ 31| 
+ 32|         # 0) 自己必须能看到自己的推，所以把自己也加进关注集合
+     原：注释：自己必须能看到自己的推，所以把自己也加进关注集合。
+ 33|         self.follows[userId].add(userId)
+     原：把自己加入自己的关注集合（副作用：之后会一直保留）。
+ 34| 
+ 35|         # 1) 先把：每个关注的人 的 “最后一条推（最新那条）” 放进堆里
+     原：注释：第 1 步，先把每个关注对象的最后一条（最新）推放进堆。
+ 36|         for who in self.follows[userId]:
+     原：遍历用户关注的每个人 `who`（包括自己）。
+ 37|             # 如果这个人从来没发过推，跳过
+     原：注释：如果这个人从来没发过推，就跳过。
+ 38|             if len(self.tweets[who]) == 0:
+     原：他的推文列表长度为 0。注意访问 `self.tweets[who]` 时 `defaultdict` 会顺便为他建一个空列表。
+ 39|                 continue
+     原：`continue` 跳过本次循环剩下的代码，直接处理下一个人。
+ 40| 
+ 41|             # 这个人的最新推在列表最后
+     原：注释：这个人的最新推在列表最后。
+ 42|             last_index = len(self.tweets[who]) - 1
+     原：最后一条的下标是长度减 1。
+ 43|             t, tid = self.tweets[who][last_index]
+     原：取出这条推，拆包成时间 `t` 和推文id `tid`。
+ 44| 
+ 45|             # 堆里放： [time, tweetId, 这个人是谁, 下一条要取的索引]
+     原：注释：堆里放 [time, tweetId, 作者, 下一条要取的下标]。
+ 46|             # next_index = last_index - 1 表示下一次从他那里取更旧的一条
+     原：注释：next_index = last_index - 1 表示下次从他那里取更旧的一条。
+ 47|             heapq.heappush(heap, [t, tid, who, last_index - 1])
+     原：`heapq.heappush` 把这四个信息作为一个列表放进堆，堆按第一个元素 time 排序。
+ 48| 
+ 49|         # 2) 不断从堆里弹出“当前全局最新的一条推”
+     原：注释：第 2 步，不断从堆里弹出当前全局最新的一条推。
+ 50|         #    每弹出一条，就把这个人的下一条（更旧的）再塞回堆
+     原：注释：每弹出一条，就把这个人的下一条（更旧的）再放回堆。
+ 51|         while heap and len(result) < 10:
+     原：堆不空且结果不足 10 条时继续。
+ 52|             t, tid, who, next_index = heapq.heappop(heap)
+     原：`heapq.heappop` 弹出最新的一条，拆包成四个变量。
+ 53|             result.append(tid)
+     原：把推文 id 加入结果。
+ 54| 
+ 55|             # 如果这个人还有更旧的推，就继续加入堆
+     原：注释：如果这个人还有更旧的推，就继续加入堆。
+ 56|             if next_index >= 0:
+     原：下标 ≥ 0 说明他还有更早的推。
+ 57|                 t2, tid2 = self.tweets[who][next_index]
+     原：取出那条更旧的推。
+ 58|                 heapq.heappush(heap, [t2, tid2, who, next_index - 1])
+     原：放进堆，下标再往前挪一位。
+ 59| 
+ 60|         return result
+     原：返回最多 10 条最新推文 id。
+ 61| 
+ 62|     def follow(self, followerId: int, followeeId: int) -> None:
+     原：定义方法 `follow`：`followerId` 关注 `followeeId`。
+ 63|         # followerId 关注 followeeId
+     原：注释：followerId 关注 followeeId。
+ 64|         self.follows[followerId].add(followeeId)
+     原：把被关注者加入集合，集合会自动去重。
+ 65| 
+ 66|     def unfollow(self, followerId: int, followeeId: int) -> None:
+     原：定义方法 `unfollow`：`followerId` 取消关注 `followeeId`。
+ 67|         # followerId 取关 followeeId
+     原：注释：followerId 取关 followeeId。
+ 68|         # （不需要先判断也行，用 discard 更傻瓜：不在也不会报错）
+     原：注释：不需要先判断，用 discard 更省心，元素不在也不会报错。
+ 69|         self.follows[followerId].discard(followeeId)
+     原：`set.discard` 删除元素，元素不存在时什么也不做（`remove` 则会报错）。
+
+=== ID: largest-rectangle-in-histogram
+LeetCode #84 · Largest Rectangle In Histogram · 分类：Stack
+例子（动画用的 Example 1）：heights=[7,1,7,2,2,4]
+原来的整体思路：单调栈求左右边界（展开写的版本）。每根柱子作为矩形的高时，矩形能延伸到左右两边第一根比它矮的柱子之前。用两次单调栈分别求出 `left[i]`（左边最近更矮柱子）和 `right[i]`（右边最近更矮柱子），再逐根计算面积 = 高 × (right[i] - left[i] - 1)，取最大值。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类，NeetCode/LeetCode 要求把解法写成这个类里的方法。
+  2|     def largestRectangleArea(self, heights: List[int]) -> int:
+     原：定义方法 `largestRectangleArea`：`heights` 是每根柱子高度的整数列表，`-> int` 表示返回最大面积（类型提示只是说明，不影响运行）。
+  3| 
+  4|         n = len(heights)
+     原：`n` 是柱子数量。
+  5| 
+  6|         left = []
+     原：`left[i]` 将存放第 i 根柱子左边最近的更矮柱子下标。
+  7|         for i in range(n):
+     原：循环 n 次。
+  8|             left.append(-1)
+     原：先全部填 -1，表示“左边没有更矮的柱子”。
+  9| 
+ 10|         stack = []
+     原：栈里存下标，保持对应高度递增。
+ 11| 
+ 12|         for i in range(n):
+     原：第一遍：从左往右遍历。
+ 13|             while stack and heights[stack[-1]] >= heights[i]:
+     原：栈顶柱子高度大于等于当前柱子，就不可能是当前柱子左边的“更矮者”……
+ 14|                 stack.pop()
+     原：……弹出。
+ 15| 
+ 16|             if stack:
+     原：弹完后栈不空……
+ 17|                 left[i] = stack[-1]
+     原：……栈顶就是左边最近的更矮柱子。
+ 18| 
+ 19|             stack.append(i)
+     原：当前下标入栈。
+ 20| 
+ 21|         right = []
+     原：`right[i]` 将存放右边最近的更矮柱子下标。
+ 22|         for i in range(n):
+     原：循环 n 次。
+ 23|             right.append(n)
+     原：先全部填 n，表示“右边没有更矮的柱子”。
+ 24| 
+ 25|         stack = []
+     原：清空栈，准备第二遍。
+ 26| 
+ 27|         for i in range(n - 1, -1, -1):
+     原：`range(n-1, -1, -1)` 从 n-1 倒数到 0，从右往左遍历。
+ 28|             while stack and heights[stack[-1]] >= heights[i]:
+     原：栈顶柱子不比当前矮就弹掉……
+ 29|                 stack.pop()
+     原：……弹出。
+ 30| 
+ 31|             if stack:
+     原：弹完后栈不空……
+ 32|                 right[i] = stack[-1]
+     原：……栈顶就是右边最近的更矮柱子。
+ 33| 
+ 34|             stack.append(i)
+     原：当前下标入栈。
+ 35| 
+ 36|         max_area = 0
+     原：`max_area` 记录最大面积。
+ 37| 
+ 38|         for i in range(n):
+     原：以每根柱子为高计算面积。
+ 39|             left_bound = left[i] + 1
+     原：矩形最左端：左边更矮柱子的下一个位置。
+ 40|             right_bound = right[i] - 1
+     原：矩形最右端：右边更矮柱子的前一个位置。
+ 41|             width = right_bound - left_bound + 1
+     原：宽度 = 右端 - 左端 + 1。
+ 42|             area = heights[i] * width
+     原：面积 = 高 × 宽。
+ 43| 
+ 44|             if area > max_area:
+     原：如果比记录的更大……
+ 45|                 max_area = area
+     原：……更新最大面积。
+ 46| 
+ 47|         return max_area
+     原：返回最大面积。
+
+=== ID: design-word-search-data-structure
+LeetCode #211 · Design Add and Search Word Data Structure · 分类：Tries
+例子（动画用的 Example 1）：["WordDictionary","addWord","addWord","addWord","search","search","search","search"], [[],["day"],["bay"],["may"],["say"],["day"],[".ay"],["b.."]]
+原来的整体思路：前缀树 + 递归 DFS。添加单词是标准 Trie 插入。搜索时用递归函数 `backtrack(i, node)` 表示“从 `node` 出发匹配 `word` 第 i 位及之后的部分”：普通字母只能走对应孩子；遇到 `.` 就逐个尝试所有孩子，只要一条分支成功就返回 True。匹配到单词末尾时，检查当前节点是否标记为单词结尾。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class TrieNode:
+     原：定义 `TrieNode` 类，表示前缀树的一个节点。
+  2|     def __init__(self):
+     原：构造方法 `__init__`：创建节点时自动执行，`self` 指节点本身。
+  3|         self.children = {}
+     原：`self.children` 是字典：字符 → 子节点。
+  4|         self.isEnd = False
+     原：`self.isEnd` 标记是否有单词在此结束，默认 False。
+  5| 
+  6| class WordDictionary:
+     原：定义 `WordDictionary` 类，题目要求实现的数据结构。
+  7| 
+  8|     def __init__(self):
+     原：构造方法：创建对象时执行。
+  9|         self.root = TrieNode()
+     原：`self.root` 保存根节点。
+ 10| 
+ 11|     def addWord(self, word: str) -> None:
+     原：定义 `addWord`：添加单词 `word`；`-> None` 表示不返回值（类型提示）。
+ 12|         node = self.root
+     原：从根节点出发。
+ 13|         for char in word:
+     原：逐个取出单词里的字符 `char`。
+ 14|             if char not in node.children:
+     原：当前节点还没有这个字符的孩子（字典 `in` 查键，平均 O(1)）……
+ 15|                 node.children[char] = TrieNode()
+     原：……就新建一个子节点。
+ 16|             node = node.children[char]
+     原：走到该字符对应的子节点。
+ 17|         node.isEnd = True
+     原：单词写完，把终点标记为 `isEnd = True`。
+ 18| 
+ 19|     def search(self, word: str) -> bool:
+     原：定义 `search`：判断能否匹配 `word`（`.` 可代表任意字母）。
+ 20|         def backtrack(i: int, node: TrieNode) -> bool:
+     原：定义内部递归函数 `backtrack`：`i` 是当前字符下标，`node` 是当前节点，返回能否从这里匹配成功。它能直接使用外层的 `word`。
+ 21|             if i == len(word):
+     原：如果 `i == len(word)`，所有字符都已匹配。
+ 22|                 return node.isEnd
+     原：返回 `node.isEnd`：终点必须是某个单词的结尾才算成功。
+ 23| 
+ 24|             char = word[i]
+     原：取出当前字符 `char`。
+ 25| 
+ 26|             if char != '.':
+     原：如果不是通配符 `.`：
+ 27|                 if char not in node.children:
+     原：当前节点没有这个字符的孩子……
+ 28|                     return False
+     原：……就匹配失败，返回 False。
+ 29|                 return backtrack(i + 1, node.children[char])
+     原：否则走到该孩子，递归匹配下一个字符，结果直接返回。
+ 30| 
+ 31|             for next_ch in node.children:
+     原：到这里说明当前字符是 `.`：遍历字典得到每个子字符 `next_ch`，逐个尝试。
+ 32|                 if backtrack(i + 1, node.children[next_ch]):
+     原：让 `.` 代表 `next_ch`，从那个孩子节点继续递归匹配 `i + 1`。
+ 33|                     return True
+     原：有一条分支成功就返回 True。
+ 34| 
+ 35|             return False
+     原：所有分支都失败，返回 False。
+ 36| 
+ 37|         return backtrack(0, self.root)
+     原：从下标 0、根节点开始递归，返回结果。
+
+=== ID: carl-making-a-large-island
+LeetCode #827 · Making A Large Island（最大人工岛） · 分类：数组
+例子（动画用的 Example 1）：grid=[[1, 0], [0, 1]]
+原来的整体思路：深度优先搜索染色 + 哈希表。第一遍用 DFS 把每座岛染上独一无二的编号（从 2 开始），同时把编号对应的面积记进字典。第二遍枚举每个水格，看它四周有哪些不同编号的岛，把这些岛的面积加起来再加 1（自己变成陆地），取所有情况的最大值。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类。
+  2|     def largestIsland(self, grid: List[List[int]]) -> int:
+     原：定义方法 `largestIsland`，网格是 `n × n`，1 是陆地、0 是水。
+  3|         n = len(grid)
+     原：`n` 是边长，行数和列数相同。
+  4|         size = {}
+     原：`size` 是字典（哈希表），键是岛的编号，值是这座岛的格子数。
+  5|         def dfs(i, j, idx):
+     原：在方法内部定义辅助函数 `dfs`，它能直接使用外层的 `grid` 和 `n`。
+  6|             if i < 0 or i >= n or j < 0 or j >= n or grid[i][j] != 1:
+     原：边界与终止判断：越界或者当前格不是待访问的陆地 1，就不能继续。
+  7|                 return 0
+     原：这种情况贡献 0 个格子。
+  8|             grid[i][j] = idx
+     原：把这个格子改成岛的编号 `idx`，既做了染色也起到标记已访问的作用。
+  9|             return 1 + dfs(i + 1, j, idx) + dfs(i - 1, j, idx) + dfs(i, j + 1, idx) + dfs(i, j - 1, idx)
+     原：自己算 1 个格子，再递归加上上下左右四个方向的格子数。
+ 10|         idx = 2
+     原：编号从 2 开始，避免和原来的 0、1 混淆。
+ 11|         for i in range(n):
+     原：遍历所有行号，寻找还没染色的岛。
+ 12|             for j in range(n):
+     原：遍历所有列号。
+ 13|                 if grid[i][j] == 1:
+     原：值仍然是 1 说明遇到一座新岛的起点。
+ 14|                     size[idx] = dfs(i, j, idx)
+     原：从这里出发染色整座岛，并把返回的面积记到字典里。
+ 15|                     idx += 1
+     原：编号加一，下一座岛用新编号。
+ 16|         res = max(size.values(), default=0)
+     原：`size.values()` 取出所有岛的面积；`default=0` 让全是水时也不会报错。
+ 17|         for i in range(n):
+     原：第二遍扫描，遍历行号。
+ 18|             for j in range(n):
+     原：遍历列号。
+ 19|                 if grid[i][j] == 0:
+     原：只考虑值为 0 的水格，把它假设变成陆地。
+ 20|                     near = set()
+     原：`set()` 是集合，能自动去重，避免同一座岛被重复统计两次。
+ 21|                     for x, y in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+     原：把四个邻居坐标放进元组依次取出，`x, y` 是元组解包。
+ 22|                         if 0 <= x < n and 0 <= y < n and grid[x][y] > 1:
+     原：`0 <= x < n` 是连写的比较，确认不越界；大于 1 说明是某座岛的编号。
+ 23|                             near.add(grid[x][y])
+     原：把邻居所属岛的编号加入集合。
+ 24|                     res = max(res, 1 + sum(size[k] for k in near))
+     原：用生成器表达式求出相邻各岛面积之和，加 1 表示这个水格本身，再更新最大值。
+ 25|         return res
+     原：返回能得到的最大岛屿面积。
+
+=== ID: carl-n-queens-ii
+LeetCode #52 · N-Queens II（N皇后II） · 分类：回溯算法
+例子（动画用的 Example 1）：n=4
+原来的整体思路：回溯算法。一行一行放皇后，行方向天然不冲突，只需检查列和两条对角线。用三个集合分别记录被占用的列、`行-列`（主对角线）、`行+列`（副对角线），判断冲突就变成 O(1) 的查表。放下皇后后递归到下一行，回来时把三个集合里的记录删掉（回溯）。这题只要方案数，所以不用保存棋盘。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类，解法写在里面。
+  2|     def totalNQueens(self, n: int) -> int:
+     原：定义方法，返回 `n` 皇后问题有多少种摆法。
+  3|         cols = set()
+     原：`cols` 用集合记录哪些列已经放了皇后；集合查找很快。
+  4|         diag1 = set()
+     原：`diag1` 记录已占用的“左上到右下”斜线，同一条斜线上 `行 - 列` 相同。
+  5|         diag2 = set()
+     原：`diag2` 记录“右上到左下”斜线，同一条斜线上 `行 + 列` 相同。
+  6|         count = 0
+     原：`count` 统计可行方案数。
+  7|         def backtrack(row):
+     原：回溯函数：`row` 表示现在要在第几行放皇后。每行只放一个，行方向自然不会冲突。
+  8|             nonlocal count
+     原：`nonlocal` 声明 `count` 是外层的变量，这样里面才能修改它。
+  9|             if row == n:
+     原：行号等于 `n`，说明每一行都放好了。
+ 10|                 count += 1
+     原：找到一种摆法，计数加一。
+ 11|                 return
+     原：返回上一层继续搜索。
+ 12|             for col in range(n):
+     原：在这一行里从左到右试每一列。
+ 13|                 if col in cols or (row - col) in diag1 or (row + col) in diag2:
+     原：只要列或两条斜线已被占用，这个位置就会被别的皇后攻击。
+ 14|                     continue
+     原：`continue` 跳过，试下一列。
+ 15|                 cols.add(col)
+     原：放下皇后：占住这一列。
+ 16|                 diag1.add(row - col)
+     原：占住这条主对角线。
+ 17|                 diag2.add(row + col)
+     原：占住这条副对角线。
+ 18|                 backtrack(row + 1)
+     原：递归去放下一行的皇后。
+ 19|                 cols.remove(col)
+     原：递归回来后把列的占用取消，这是回溯。
+ 20|                 diag1.remove(row - col)
+     原：取消主对角线的占用。
+ 21|                 diag2.remove(row + col)
+     原：取消副对角线的占用，棋盘恢复原样。
+ 22|         backtrack(0)
+     原：从第 0 行开始摆。
+ 23|         return count
+     原：返回方案总数。
+
+=== ID: edit-distance
+LeetCode #72 · Edit Distance · 分类：2-D Dynamic Programming
+例子（动画用的 Example 1）：word1="monkeys", word2="money"
+原来的整体思路：二维动态规划（从前往后）：`dp[i][j]` 表示把 word1 前 i 个字符变成 word2 前 j 个字符的最少操作数。边界：变成空串要删 i 次，从空串变来要插 j 次。当前末尾字符相同就继承左上角；不同就在删除（上方）、插入（左方）、替换（左上角）中取最小加 1。答案是 `dp[m][n]`。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类，NeetCode/LeetCode 要求把解法写成这个类里的方法。
+  2|     def minDistance(self, word1: str, word2: str) -> int:
+     原：定义方法 `minDistance`：`word1`、`word2` 是两个单词（类型提示不影响运行）；`-> int` 表示返回最少操作数。
+  3| 
+  4|         m, n = len(word1), len(word2)
+     原：元组解包：一行同时得到两个单词的长度 `m`、`n`。
+  5| 
+  6|         dp = [[0] * (n + 1) for _ in range(m + 1)]
+     原：列表推导式建 (m+1)×(n+1) 的全 0 表；`_` 表示用不到的循环变量。
+  7| 
+  8|         # 初始化
+     原：注释：初始化边界。
+  9|         for i in range(m + 1):
+     原：遍历第 0 列的每一行 i。
+ 10|             dp[i][0] = i
+     原：word1 前 i 个字符变成空串，要删除 i 次。
+ 11| 
+ 12|         for j in range(n + 1):
+     原：遍历第 0 行的每一列 j。
+ 13|             dp[0][j] = j
+     原：空串变成 word2 前 j 个字符，要插入 j 次。
+ 14| 
+ 15|         # 正向枚举
+     原：注释：从小到大正向枚举。
+ 16|         for i in range(1, m + 1):
+     原：i 从 1 到 m。
+ 17|             for j in range(1, n + 1):
+     原：j 从 1 到 n。
+ 18| 
+ 19|                 if word1[i - 1] == word2[j - 1]:
+     原：比较两个当前末尾字符（字符串下标从 0 开始，所以减 1）。
+ 20|                     dp[i][j] = dp[i - 1][j - 1]
+     原：相同就不用操作，等于左上角 `dp[i - 1][j - 1]`。
+ 21| 
+ 22|                 else:
+     原：否则（字符不同）：
+ 23|                     dp[i][j] = 1 + min(
+     原：结果是 1 加上下面三者中的最小值；`min(` 的参数分在后面几行写。
+ 24|                         dp[i - 1][j],     # 删除
+     原：接上一行：`dp[i - 1][j]`，删掉 word1 的当前字符（行尾注释：删除）。
+ 25|                         dp[i][j - 1],     # 插入
+     原：接上一行：`dp[i][j - 1]`，插入 word2 的当前字符（行尾注释：插入）。
+ 26|                         dp[i - 1][j - 1]  # 替换
+     原：接上一行：`dp[i - 1][j - 1]`，把当前字符替换成对方的（行尾注释：替换）。
+ 27|                     )
+     原：接上一行：括号结束，`min` 调用完成。
+ 28| 
+ 29|         return dp[m][n]
+     原：返回 `dp[m][n]`：整个 word1 变成整个 word2 的最少步数。
+
+=== ID: regular-expression-matching
+LeetCode #10 · Regular Expression Matching · 分类：2-D Dynamic Programming
+例子（动画用的 Example 1）：s="aa", p=".b"
+原来的整体思路：记忆化 DFS（自顶向下的动态规划）。`dfs(i, j)` 判断 `s[i:]` 能否被模式 `p[j:]` 完整匹配。先看当前字符是否匹配（相等或模式是点号）。如果模式下一个字符是星号，有两种选择：把“字符+星号”当作出现 0 次直接跳过（j + 2），或者在当前字符匹配时吃掉 s 的一个字符、模式不动（i + 1）。否则只能一对一匹配。结果存进 `cache` 避免重复计算。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类，NeetCode/LeetCode 要求把解法写成这个类里的方法。
+  2|     def isMatch(self, s: str, p: str) -> bool:
+     原：定义方法 `isMatch`：`s` 是要匹配的字符串，`p` 是模式串（类型提示不影响运行）；`-> bool` 表示返回是否完全匹配。
+  3|         m, n = len(s), len(p)
+     原：元组解包：同时得到 s 的长度 `m` 和 p 的长度 `n`。
+  4|         cache = {}
+     原：创建空字典 `cache` 做缓存，键是 `(i, j)`。
+  5| 
+  6|         def dfs(i, j):
+     原：定义内部函数 `dfs(i, j)`：i 是 s 的当前位置，j 是 p 的当前位置。
+  7|             if j == n:
+     原：如果模式已经用完……
+  8|                 return i == m
+     原：……只有 s 也正好用完才算匹配成功；`i == m` 本身就是 True/False。
+  9|             if (i, j) in cache:
+     原：如果这个状态之前算过……
+ 10|                 return cache[(i, j)]
+     原：……直接返回缓存结果。
+ 11| 
+ 12|             match = i < m and (s[i] == p[j] or p[j] == ".")
+     原：`match` 表示当前一个字符能否对上：s 还有字符（`i < m`），并且字符相同或模式是点号（点号能匹配任意字符）。`and` 保证 s 用完时不会越界访问。
+ 13|             if (j + 1) < n and p[j + 1] == "*":
+     原：如果模式的下一个字符存在且是星号（表示前一个字符可以出现 0 次或多次）：
+ 14|                 cache[(i, j)] = (dfs(i, j + 2) or
+     原：选择一：星号让前一个字符出现 0 次，模式直接跳过这两个字符（j + 2）；`or` 表示两种选择有一个成功就行……
+ 15|                                 (match and dfs(i + 1, j)))
+     原：接上一行：……选择二：当前字符匹配，就吃掉 s 的一个字符（i + 1），模式留在原处，还能继续匹配更多。
+ 16|                 return cache[(i, j)]
+     原：返回缓存下来的结果。
+ 17| 
+ 18|             if match:
+     原：没有星号时，如果当前字符匹配……
+ 19|                 cache[(i, j)] = dfs(i + 1, j + 1)
+     原：……两边各前进一格继续判断。
+ 20|                 return cache[(i, j)]
+     原：返回结果。
+ 21| 
+ 22|             cache[(i, j)] = False
+     原：既没有星号、当前字符也不匹配，匹配失败，记为 False。
+ 23|             return False
+     原：返回 False。
+ 24| 
+ 25|         return dfs(0, 0)
+     原：从两个字符串的开头开始匹配，返回最终结果。
+
+=== ID: binary-tree-diameter
+LeetCode #543 · Diameter of Binary Tree · 分类：Trees
+例子（动画用的 Example 1）：root=[1,null,2,3,4,5]
+原来的整体思路：递归 DFS（后序）求高度，顺便更新答案。经过某节点的最长路径 = 左高度 + 右高度；`dfs` 返回子树高度，同时更新最大值。这一版不用 `nonlocal`，而是把答案放在列表 `res = [0]` 里，内部函数修改 `res[0]` 即可。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| # Definition for a binary tree node.
+     原：注释：下面是二叉树节点的定义（LeetCode 已提供，这里只是注释展示）。
+  2| # class TreeNode:
+     原：注释：`class TreeNode:` 定义二叉树节点类。
+  3| #     def __init__(self, val=0, left=None, right=None):
+     原：注释：构造方法，`val` 默认 0，`left`、`right` 默认 `None`。
+  4| #         self.val = val
+     原：注释：`self.val` 保存节点的值。
+  5| #         self.left = left
+     原：注释：`self.left` 指向左孩子。
+  6| #         self.right = right
+     原：注释：`self.right` 指向右孩子。
+  7| 
+  8| class Solution:
+     原：定义 `Solution` 类，NeetCode/LeetCode 要求把解法写成这个类里的方法。
+  9|     def diameterOfBinaryTree(self, root):
+     原：定义方法 `diameterOfBinaryTree`：`root` 是树根。这一版没写类型提示，功能完全一样。
+ 10|         res = [0]   # 用列表包一层
+     原：用只有一个元素的列表存答案（行尾注释：用列表包一层）。内部函数改 `res[0]` 只是修改列表内容，不是给 `res` 重新赋值，所以不需要 `nonlocal`。
+ 11| 
+ 12|         def dfs(root):
+     原：定义内部辅助函数 `dfs`，返回以 `root` 为根的子树高度。
+ 13|             if not root:
+     原：如果节点为空……
+ 14|                 return 0
+     原：……高度为 0。
+ 15|             left = dfs(root.left)
+     原：递归求左子树高度。
+ 16|             right = dfs(root.right)
+     原：递归求右子树高度。
+ 17|             res[0] = max(res[0], left + right)
+     原：经过当前节点的路径长度是 `left + right`，用 `max` 更新 `res[0]`。
+ 18|             return 1 + max(left, right)
+     原：返回当前子树高度：1 加上较高的一边。
+ 19| 
+ 20|         dfs(root)
+     原：从根开始调用 `dfs`，过程中更新 `res[0]`。
+ 21|         return res[0]
+     原：返回列表里存的最大直径。
+
+=== ID: three-integer-sum
+LeetCode #15 · 3Sum · 分类：Two Pointers
+例子（动画用的 Example 1）：nums=[-1,0,1,2,-1,-4]
+原来的整体思路：排序 + 哈希表（两数之和思路）+ 集合去重。先排序，固定第一个数 `nums[i]`，在它右边做一遍“两数之和”：对每个 `nums[j]` 算出还需要的 `diff`，若 `diff` 已在 `seen` 里出现过就凑成一组。因为数组已排序，三元组总是按从小到大排列，同一组数得到的元组相同，于是用集合 `used` 就能去掉重复答案。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| from typing import List
+     原：从 `typing` 导入 `List`，用于类型提示。
+  2| 
+  3| class Solution:
+     原：定义 `Solution` 类，NeetCode/LeetCode 要求把解法写成这个类里的方法。
+  4|     def threeSum(self, nums: List[int]) -> List[List[int]]:
+     原：定义方法 `threeSum`：`nums` 是整数列表；`-> List[List[int]]` 表示返回三元组列表（类型提示不影响运行）。
+  5|         nums.sort()
+     原：`nums.sort()` 原地从小到大排序。这样找到的三元组天然有序，相同组合会得到相同的元组，便于去重。
+  6|         ans = []
+     原：创建空列表 `ans` 存放答案。
+  7|         used = set()
+     原：创建空集合 `used`，记录已经加入过答案的三元组，防止重复。
+  8| 
+  9|         for i in range(len(nums)):
+     原：`i` 遍历每个位置，`nums[i]` 作为三元组的第一个数。
+ 10|             seen = {}
+     原：每换一个 `i` 就新建空字典 `seen`，记录 `i` 右边已经扫过的数。
+ 11| 
+ 12|             for j in range(i + 1, len(nums)):
+     原：`range(i + 1, len(nums))` 让 `j` 从 `i` 的下一位走到末尾，`nums[j]` 作为第三个数。
+ 13|                 diff = -nums[i] - nums[j]
+     原：三数和要为 0，所以中间那个数必须是 `-nums[i] - nums[j]`，记为 `diff`。
+ 14| 
+ 15|                 if diff in seen:
+     原：如果 `diff` 之前（在 `i` 和 `j` 之间）出现过……
+ 16|                     triplet = (nums[i], diff, nums[j])
+     原：……组成三元组，用元组 `( )` 保存。元组不可变，可以放进集合；由于已排序，顺序固定为从小到大。
+ 17| 
+ 18|                     if triplet not in used:
+     原：如果这个三元组还没被记录过……
+ 19|                         used.add(triplet)
+     原：……先加入 `used` 集合做标记，
+ 20|                         ans.append(list(triplet))
+     原：……再用 `list()` 转成列表加入答案。
+ 21| 
+ 22|                 seen[nums[j]] = j
+     原：把当前数 `nums[j]` 记进 `seen`，供后面的 `j` 配对。这里存的下标 `j` 其实没用到，只用到了键，用集合也可以。
+ 23| 
+ 24|         return ans
+     原：返回所有不重复的三元组。
+
+=== ID: longest-palindromic-substring
+LeetCode #5 · Longest Palindromic Substring · 分类：1-D Dynamic Programming
+例子（动画用的 Example 1）：s="ababd"
+原来的整体思路：二维动态规划，按长度从短到长枚举子串。dp[i][j] 表示 s[i..j] 是否回文：单字符都是回文；更长的子串要两端相同，且长度 ≤ 3 或内部 dp[i+1][j-1] 为回文。内部子串更短，一定已经算好。找到更长的回文就更新结果字符串 res。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类，NeetCode/LeetCode 要求把解法写成这个类里的方法。
+  2|     def longestPalindrome(self, s: str) -> str:
+     原：定义方法 `longestPalindrome`：`s` 是字符串，返回最长回文子串；类型提示不影响运行。
+  3|         n = len(s)
+     原：`n` 是字符串长度。
+  4|         dp = [[False] * n for _ in range(n)]
+     原：列表推导式建 n×n 全 False 表格，`dp[i][j]` 表示 `s[i..j]` 是否回文。
+  5| 
+  6|         res = s[0]
+     原：结果 `res` 先设为第一个字符（单字符就是回文）。
+  7| 
+  8|         for i in range(n):
+     原：遍历每个下标。
+  9|             dp[i][i] = True
+     原：长度 1 的子串都是回文，对角线设为 True。
+ 10| 
+ 11|         for length in range(2, n + 1):
+     原：子串长度从 2 到 n 递增。
+ 12|             for i in range(n - length + 1):
+     原：起点 i 的范围保证终点不越界。
+ 13|                 j = i + length - 1
+     原：算出终点 j。
+ 14| 
+ 15|                 if s[i] == s[j]:
+     原：两端字符相同才继续判断。
+ 16|                     if length <= 3 or dp[i + 1][j - 1]:
+     原：长度 ≤ 3 直接是回文；否则看内部 `dp[i + 1][j - 1]`。
+ 17|                         dp[i][j] = True
+     原：标记为回文。
+ 18|                         if length > len(res):
+     原：比当前结果更长……
+ 19|                             res = s[i:j + 1]
+     原：……用切片 `s[i:j + 1]` 更新结果（包含下标 j）。
+ 20| 
+ 21|         return res
+     原：返回最长回文子串。
+
+=== ID: valid-parenthesis-string
+LeetCode #678 · Valid Parenthesis String · 分类：Greedy
+例子（动画用的 Example 1）：s="((**)"
+原来的整体思路：贪心，维护“还没配对的左括号数量”的一个范围 [leftMin, leftMax]。`*` 可以当左括号、右括号或空，所以它让最小值减 1、最大值加 1。若最大值都小于 0，说明右括号太多，必定无效；最小值不能低于 0，低于就归零。最后只要最小值能是 0，就存在一种让括号全部配对的方案。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类，NeetCode/LeetCode 要求把解法写成这个类里的方法。
+  2|     def checkValidString(self, s: str) -> bool:
+     原：定义方法 `checkValidString`：参数 `s` 是只含 `(`、`)`、`*` 的字符串；`-> bool` 表示返回 True 或 False（类型提示只是说明，不影响运行）。
+  3|         leftMin, leftMax = 0, 0
+     原：元组解包同时赋值：`leftMin`、`leftMax` 分别表示未配对左括号数可能的最小值和最大值，初始都是 0。
+  4| 
+  5|         for c in s:
+     原：逐个取出字符串里的字符 `c`。
+  6|             if c == "(":
+     原：如果是左括号 `(`……
+  7|                 leftMin, leftMax = leftMin + 1, leftMax + 1
+     原：未配对的左括号一定多一个，最小值和最大值都加 1。
+  8|             elif c == ")":
+     原：`elif` 意思是“否则如果”：如果是右括号 `)`……
+  9|                 leftMin, leftMax = leftMin - 1, leftMax - 1
+     原：它会配掉一个左括号，最小值和最大值都减 1。
+ 10|             else:
+     原：否则（剩下的情况就是 `*`）……
+ 11|                 leftMin, leftMax = leftMin - 1, leftMax + 1
+     原：`*` 当右括号时最少值减 1，当左括号时最多值加 1，所以范围向两边各扩 1。
+ 12|             if leftMax < 0:
+     原：如果连最大可能值都小于 0，说明右括号多到无论如何都配不上……
+ 13|                 return False
+     原：……直接返回 False。
+ 14|             if leftMin < 0:
+     原：如果最小值变成负数（说明某些 `*` 被当成了多余的右括号）……
+ 15|                 leftMin = 0
+     原：……把它拉回 0，因为未配对左括号数不可能是负数，相当于把那个 `*` 改当空字符。
+ 16|         return leftMin == 0
+     原：扫完后，如果最小值能为 0，说明存在一种方案让左括号全部配对，返回 True，否则 False。
+
+=== ID: eating-bananas
+LeetCode #875 · Koko Eating Bananas · 分类：Binary Search
+例子（动画用的 Example 1）：piles=[1,4,3,2], h=9
+原来的整体思路：在速度的取值范围 [1, max(piles)] 上二分查找。对中间速度 `mid`，用 `math.ceil(p / mid)` 算出每堆的用时并求和：超过 h 就去更快的一半找，否则去更慢的一半找。循环结束时 `l` 是最小的可行速度。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类，NeetCode/LeetCode 要求把解法写成这个类里的方法。
+  2|     def minEatingSpeed(self, piles: List[int], h: int) -> int:
+     原：定义方法 `minEatingSpeed`：`piles` 是每堆香蕉数的列表，`h` 是可用小时数，`-> int` 表示返回最小速度（类型提示只是说明，不影响运行）。
+  3|         l = 1
+     原：速度下界 `l` 为 1。
+  4|         r = max(piles)
+     原：速度上界 `r` 为最大一堆的数量。
+  5| 
+  6|         while l <= r:
+     原：闭区间 [l, r] 里还有候选速度就继续。
+  7|             mid = (l + r) // 2
+     原：`//` 整除，取中间速度 `mid`。
+  8| 
+  9|             total_hour = 0
+     原：`total_hour` 累计总用时。
+ 10|             for p in piles:
+     原：遍历每一堆 `p`。
+ 11|                 total_hour += math.ceil(p / mid)#(p - 1) // mid + 1
+     原：`math.ceil(p / mid)` 把小数除法结果向上取整（`math` 在 NeetCode 环境已预先导入）。行尾注释是等价的整数写法 `(p - 1) // mid + 1`。
+ 12| 
+ 13|             if total_hour > h:
+     原：总用时超过 h，速度太慢……
+ 14|                 l = mid + 1
+     原：……左边界移到 `mid + 1`。
+ 15|             else:
+     原：否则（能按时吃完）：
+ 16|                 r = mid - 1
+     原：右边界移到 `mid - 1`，试更小的速度。
+ 17| 
+ 18|         return l
+     原：返回 `l`，即最小可行速度。
+
+=== ID: maximum-product-subarray
+LeetCode #152 · Maximum Product Subarray · 分类：1-D Dynamic Programming
+例子（动画用的 Example 1）：nums=[2,4,-3,5]
+原来的整体思路：动态规划，同时维护以当前位置结尾的最大乘积和最小乘积（负数会让最小变最大）。每一步新的最大/最小值都从“旧最大 × 当前数”“旧最小 × 当前数”“当前数自己”三者中选，并更新全局最大值。这个版本循环变量 i 从 2 到 n，用 nums[i - 1] 取数，模仿“第 i 个数”的写法，实际遍历的还是下标 1 到 n-1，和从 1 开始的写法完全等价。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类，NeetCode/LeetCode 要求把解法写成这个类里的方法。
+  2|     def maxProduct(self, nums: list[int]) -> int:
+     原：定义方法 `maxProduct`：`nums` 是整数列表，返回最大连续子数组乘积；类型提示不影响运行。
+  3|         if not nums:
+     原：`not nums` 在列表为空时成立。
+  4|             return 0
+     原：空列表返回 0（保险起见）。
+  5| 
+  6|         max_res = nums[0]
+     原：`max_res` 记录全局最大乘积，先设为第一个数。
+  7|         cur_max = nums[0]
+     原：`cur_max`：以当前位置结尾的最大乘积。
+  8|         cur_min = nums[0]
+     原：`cur_min`：以当前位置结尾的最小乘积。
+  9| 
+ 10|         for i in range(2, len(nums) + 1):
+     原：i 从 2 到 `len(nums)`，表示处理“第 i 个数”（第 1 个数已用于初始化）。
+ 11|             num = nums[i - 1]
+     原：第 i 个数的下标是 i-1，取出它。
+ 12|             prev_max = cur_max
+     原：保存旧的 `cur_max`，因为下一行会覆盖它，而计算 `cur_min` 时还要用旧值。
+ 13| 
+ 14|             cur_max = max(prev_max * num, cur_min * num, num)
+     原：新的最大乘积：三个候选（旧最大 × num、旧最小 × num、num 自己）中取最大。
+ 15|             cur_min = min(prev_max * num, cur_min * num, num)
+     原：新的最小乘积：同样三个候选中取最小。
+ 16| 
+ 17|             max_res = max(max_res, cur_max)
+     原：用当前最大乘积更新全局答案。
+ 18| 
+ 19|         return max_res
+     原：返回全局最大乘积。
+
+=== ID: max-water-container
+LeetCode #11 · Container With Most Water · 分类：Two Pointers
+例子（动画用的 Example 1）：height=[1,7,2,5,4,7,3,6]
+原来的整体思路：对撞双指针 + 贪心。面积 = 两根柱子中较矮的高度 × 它们的距离。从最宽的状态（两端）开始，每一步都计算面积、更新最大值，再把较矮的那根柱子向内移动，因为保留矮柱子时宽度变小、面积只会更小。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类，NeetCode/LeetCode 要求把解法写成这个类里的方法。
+  2|     def maxArea(self, heights: List[int]) -> int:
+     原：定义方法 `maxArea`：`heights` 是柱子高度列表；`-> int` 表示返回最大面积（类型提示不影响运行）。
+  3|         left=0
+     原：左指针 `left` 从最左边（下标 0）开始。
+  4|         right=len(heights) - 1
+     原：右指针 `right` 从最右边（下标 len-1）开始。
+  5|         res = 0
+     原：`res` 记录最大面积，初始为 0。
+  6| 
+  7|         while left < right:
+     原：两指针没有相遇时继续。
+  8|             area = min(heights[left], heights[right]) * (right - left)
+     原：用 `min` 取两柱中较矮的高度，乘以距离 `right - left`，得到当前容器的面积。
+  9|             res = max(res, area)
+     原：用 `max` 更新最大面积。
+ 10|             if heights[left] <= heights[right]:
+     原：如果左边柱子不比右边高……
+ 11|                 left += 1
+     原：……左指针右移，尝试找更高的左柱。
+ 12|             else:
+     原：否则（右边柱子更矮）……
+ 13|                 right -= 1
+     原：……右指针左移。
+ 14|         return res
+     原：返回最大面积。
+
+=== ID: find-minimum-in-rotated-sorted-array
+LeetCode #153 · Find Minimum in Rotated Sorted Array · 分类：Binary Search
+例子（动画用的 Example 1）：nums=[3,4,5,6,1,2]
+原来的整体思路：二分查找，拿中间值和最右边的值比较。如果 `nums[mid] > nums[right]`，说明旋转的“断点”在 mid 右边，最小值一定在 mid 右侧；否则 mid 到 right 是递增的，最小值在 mid 或它左边。区间不断缩小，直到 left 和 right 重合，那个位置就是最小值。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| from typing import List
+     原：从 `typing` 导入 `List`，用来写 `List[int]` 这种类型提示。
+  2| 
+  3| class Solution:
+     原：定义 `Solution` 类，NeetCode/LeetCode 要求把解法写成这个类里的方法。
+  4|     def findMin(self, nums: List[int]) -> int:
+     原：定义方法 `findMin`：`nums` 是旋转过的升序整数列表（元素互不相同），`-> int` 表示返回最小值（类型提示只是说明，不影响运行）。
+  5|         left = 0
+     原：左边界从下标 0 开始。
+  6|         right = len(nums) - 1
+     原：右边界是最后一个下标。
+  7| 
+  8|         while left < right:
+     原：用 `<` 而不是 `<=`：两者相遇时就只剩一个候选，它就是答案，循环结束。
+  9|             mid = left + (right - left) // 2
+     原：`//` 是整除，计算中间下标；这样写和 `(left + right) // 2` 结果相同。
+ 10| 
+ 11|             if nums[mid] > nums[right]:#走反方向
+     原：中间值比最右边还大，说明这一段不是正常递增的（有断点），最小值在右半边。行尾注释：走反方向。
+ 12|                 left = mid + 1
+     原：mid 本身比右端大，不可能是最小值，所以左边界移到 `mid + 1`。
+ 13|             else:
+     原：否则（中间值小于右端，mid 到 right 是递增的）：
+ 14|                 right = mid
+     原：最小值在 mid 或它左边；mid 可能就是最小值，所以写 `right = mid`，不能减 1。
+ 15| 
+ 16|         return nums[left]
+     原：循环结束时 left == right，指向最小值，返回它。
+
+=== ID: carl-maximum-binary-tree
+LeetCode #654 · Maximum Binary Tree（最大二叉树） · 分类：二叉树
+例子（动画用的 Example 1）：nums=[3, 2, 1, 6, 0, 5]
+原来的整体思路：递归分治。每一层先找出数组里的最大值当根节点，最大值把数组切成左右两半，左半段递归造左子树、右半段递归造右子树。这就是「前序」的构造顺序：先造根，再造左右孩子。数组为空时返回 `None`，递归自然结束。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类。
+  2|     def constructMaximumBinaryTree(self, nums: List[int]) -> Optional[TreeNode]:
+     原：方法接收数组 `nums`，返回构造出的最大二叉树的根。
+  3|         if not nums:
+     原：`not nums` 表示列表为空（空列表在判断里算“假”）。
+  4|             return None
+     原：空数组对应空树，返回 `None`，这是递归的终止条件。
+  5|         best = 0
+     原：`best` 记录当前最大值的下标，先假设是第 0 个。
+  6|         for i in range(1, len(nums)):
+     原：`range(1, len(nums))` 从下标 1 扫到末尾，逐个和当前最大值比较。
+  7|             if nums[i] > nums[best]:
+     原：如果这个元素比目前记录的最大值更大……
+  8|                 best = i
+     原：……就更新最大值的下标。
+  9|         root = TreeNode(nums[best])
+     原：用最大值新建根节点。`TreeNode` 运行环境已经定义好了。
+ 10|         root.left = self.constructMaximumBinaryTree(nums[:best])
+     原：切片 `nums[:best]` 取出最大值左边的所有元素，递归造左子树。
+ 11|         root.right = self.constructMaximumBinaryTree(nums[best + 1:])
+     原：切片 `nums[best + 1:]` 取出最大值右边的所有元素，递归造右子树。
+ 12|         return root
+     原：返回这一层的根节点，交给上一层挂接。
+
+=== ID: carl-valid-mountain-array
+LeetCode #941 · Valid Mountain Array（有效的山脉数组） · 分类：数组
+例子（动画用的 Example 1）：arr=[2, 1]
+原来的整体思路：一次遍历模拟爬山。先从左边一直往上爬，直到不再严格上升；此时停下的位置就是山顶。山顶不能在两端（否则只有上坡或只有下坡），然后继续严格下降，如果能一路走到最后一个下标，就是有效山脉数组。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类。
+  2|     def validMountainArray(self, arr: List[int]) -> bool:
+     原：定义方法 `validMountainArray`，返回布尔值。
+  3|         n = len(arr)
+     原：`n` 是数组长度。
+  4|         i = 0
+     原：`i` 是当前走到的下标，从最左边出发。
+  5|         while i + 1 < n and arr[i] < arr[i + 1]:
+     原：`i + 1 < n` 防止访问越界；严格小于说明还在上坡，可以继续走。
+  6|             i += 1
+     原：往右走一格。
+  7|         if i == 0 or i == n - 1:
+     原：`i == 0` 说明一开始就没上坡，`i == n - 1` 说明一路上坡没有下坡。
+  8|             return False
+     原：这两种情况都不是山脉，返回 `False`。
+  9|         while i + 1 < n and arr[i] > arr[i + 1]:
+     原：从山顶开始严格下降，同样要防越界。
+ 10|             i += 1
+     原：继续往右走。
+ 11|         return i == n - 1
+     原：只有正好走到最后一个下标才说明整段都在下降，返回比较结果。
+
+=== ID: carl-delete-operation-for-two-strings
+LeetCode #583 · Delete Operation for Two Strings（两个字符串的删除操作） · 分类：动态规划
+例子（动画用的 Example 1）：word1="sea", word2="eat"
+原来的整体思路：动态规划求最长公共子序列。只允许删除字符，所以最后两个串都会变成它们的公共子序列，公共子序列越长删得越少。先用 `dp[i][j]` 求出最长公共子序列长度 `L`，答案就是 `m + n - 2 * L`（两串各自把不属于 `L` 的字符删掉）。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类。
+  2|     def minDistance(self, word1: str, word2: str) -> int:
+     原：定义方法，`word1`、`word2` 是两个待处理的字符串。
+  3|         m, n = len(word1), len(word2)
+     原：元组解包，一行取出两个串的长度。
+  4|         dp = [[0] * (n + 1) for _ in range(m + 1)]
+     原：列表推导式建 `(m+1)×(n+1)` 的表；第 0 行第 0 列表示空串，公共长度为 0。
+  5|         for i in range(1, m + 1):
+     原：外层遍历 `word1` 的前 `i` 个字符。
+  6|             for j in range(1, n + 1):
+     原：内层遍历 `word2` 的前 `j` 个字符。
+  7|                 if word1[i - 1] == word2[j - 1]:
+     原：下标减 1 是因为 `dp` 的行列比字符串多一位。
+  8|                     dp[i][j] = dp[i - 1][j - 1] + 1
+     原：字符相同，公共子序列可以变长，在左上角的结果上加 1。
+  9|                 else:
+     原：字符不同，这一对没法同时留下。
+ 10|                     dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+     原：取「不要 `word1` 这个字符」和「不要 `word2` 这个字符」中较大的结果。
+ 11|         return m + n - 2 * dp[m][n]
+     原：两串长度之和减去两倍公共长度，就是要删除的字符总数。
+
+=== ID: carl-minimum-depth-of-binary-tree
+LeetCode #111 · Minimum Depth of Binary Tree（二叉树的最小深度） · 分类：二叉树
+例子（动画用的 Example 1）：root={"__t": "obj", "v": "TreeNode"}
+原来的整体思路：用递归求最小深度，但要小心一个坑：最小深度指根到「叶子」的最短路径，只有一个孩子的节点不是叶子，不能把空的那一边当成 0。所以先单独处理只有一个孩子的情况，只往有孩子的那边走；左右都有孩子时才取两边的较小值再加 1。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类，LeetCode 要求解法写在它里面。
+  2|     def minDepth(self, root: Optional[TreeNode]) -> int:
+     原：方法名和参数名与题目一致，返回最小深度。
+  3|         if root is None:
+     原：递归终止条件：节点为空。
+  4|             return 0
+     原：空树深度是 0。
+  5|         if root.left is None:
+     原：左孩子为空，说明当前节点不是叶子，答案只能从右边走。
+  6|             return 1 + self.minDepth(root.right)
+     原：加 1 是算上当前节点这一层；`self.minDepth` 表示调用自己（递归）。
+  7|         if root.right is None:
+     原：同理，右孩子为空时只能往左边走。
+  8|             return 1 + self.minDepth(root.left)
+     原：加上当前这一层，继续递归左子树。
+  9|         return 1 + min(self.minDepth(root.left), self.minDepth(root.right))
+     原：左右都有孩子时，用 `min` 取两边较小的深度，再加上当前这一层。
+
+=== ID: duplicate-integer
+LeetCode #217 · Contains Duplicate · 分类：Arrays & Hashing
+例子（动画用的 Example 1）：nums=[1,2,3,3]
+原来的整体思路：哈希集合查重：边遍历边把数字放进集合。每拿到一个新数字，先查它是否已在集合里——在就说明重复，马上返回 True；遍历结束都没撞上就返回 False。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类，NeetCode/LeetCode 要求把解法写成这个类里的方法。
+  2|     def hasDuplicate(self, nums: list[int]) -> bool:
+     原：定义方法 `hasDuplicate`：`nums` 是整数列表，`list[int]` 是 Python 3.9+ 的类型提示写法，不用 import，也不影响运行；`-> bool` 表示返回 True/False。
+  3|         seen = set()
+     原：创建空集合 `seen` 保存见过的数字。集合查找“在不在”平均 O(1)，比在列表里找（O(n)）快得多。
+  4| 
+  5|         for num in nums:
+     原：用 `for` 循环依次取出 `nums` 中的每个数字 `num`。
+  6|             if num in seen:
+     原：判断 `num` 是否已经出现在 `seen` 中。
+  7|                 return True
+     原：已经见过，说明存在重复，立即返回 True 结束函数。
+  8| 
+  9|             seen.add(num)
+     原：没见过，就用 `add` 把它加入集合，供后面的数字检查。
+ 10| 
+ 11|         return False
+     原：整个列表都检查完也没重复，返回 False。
+
+=== ID: carl-how-many-numbers-are-smaller-than-the-current-number
+LeetCode #1365 · How Many Numbers Are Smaller Than the Current Number（有多少小于当前数字的数字） · 分类：哈希表
+例子（动画用的 Example 1）：nums=[8, 1, 2, 2, 3]
+原来的整体思路：排序 + 哈希表记录下标。排序后，一个数字第一次出现的下标正好等于比它小的数字个数。用字典记住每个数字首次出现的位置（重复数字只记第一次），再按原数组顺序查表即可。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类。
+  2|     def smallerNumbersThanCurrent(self, nums: List[int]) -> List[int]:
+     原：定义方法，返回每个位置上“比它小的数字个数”。
+  3|         order = sorted(nums)
+     原：`sorted` 返回排好序的新列表，不改动原数组。
+  4|         rank = {}
+     原：字典 `rank` 用来存每个数字第一次出现的下标。
+  5|         for i, v in enumerate(order):
+     原：`enumerate` 同时给出下标 `i` 和元素 `v`，省得自己维护计数器。
+  6|             if v not in rank:
+     原：只在这个数字还没记录过时才写入，保证记的是首次出现的位置。
+  7|                 rank[v] = i
+     原：首次出现的下标就等于比它小的数字个数，存进字典。
+  8|         return [rank[v] for v in nums]
+     原：列表推导式：按原数组顺序把每个数字换成查表得到的答案。
+
+=== ID: carl-count-complete-tree-nodes
+LeetCode #222 · Count Complete Tree Nodes（完全二叉树的节点个数） · 分类：二叉树
+例子（动画用的 Example 1）：root={"__t": "obj", "v": "TreeNode"}
+原来的整体思路：先掌握最通用的递归写法：一棵树的节点数 = 左子树节点数 + 右子树节点数 + 自己这 1 个，空树是 0。这个思路对任何二叉树都成立，写起来只有三行。利用完全二叉树的性质还能优化到 O(log n 的平方)，可以等熟练后再学。
+代码（行号| 代码），下面一行是原来的解释，只用来核对意思：
+  1| class Solution:
+     原：定义 `Solution` 类，LeetCode 要求解法写在它里面。
+  2|     def countNodes(self, root: Optional[TreeNode]) -> int:
+     原：方法名和参数名与题目一致，返回节点总数。
+  3|         if root is None:
+     原：递归终止条件：走到空节点。
+  4|             return 0
+     原：空树的节点数是 0。
+  5|         return 1 + self.countNodes(root.left) + self.countNodes(root.right)
+     原：`self.countNodes` 是调用自己（递归）：左右子树各数一遍，再加上当前这个节点。

@@ -1,0 +1,261 @@
+=== ID: zt-design-browser-history
+大厂真题 · Design Browser History（设计浏览器历史记录）
+题意：做一个只有一个标签页的浏览器：能打开新网址、后退几步、前进几步，后退或前进完要说出停在哪个网址。
+解题总结：网址排成一排 `self.pages`，`self.current` 指着现在这页，`self.last` 记最远能前进到哪；后退、前进只挪 `current`，挪过头就停在边上。
+步骤：开始时 `self.pages` 只有主页，`current` 和 `last` 都是 0 / `visit`：`current` 往后挪一格；正好到末尾就 `append`，否则直接盖掉那格的旧网址 / 打开新网址后 `self.last = self.current`：后面的前进记录作废，不用真删 / `back`：`max(0, self.current - steps)`，最多退到第 0 格主页 / `forward`：`min(self.last, self.current + steps)`，最多前进到 `last` / 后退、前进完都交出 `self.pages[self.current]`
+技巧：列表加指针（记位置的小手指）：`current` 指现在，`last` 指最远能去的地方 / 盖掉代替删除：旧的前进记录不用删，改 `last` 就再也走不到 / 夹在边界里：`max` 不让小于 0，`min` 不让超过 `last`
+关键行：第 13 行 下一格已经有以前的网址，直接盖掉就行，不用先删；第 14 行 打开新网址后，后面的前进记录都作废：不用真删，把最远能前进到的地方改成这一格；第 21 行 前进往右挪 steps 格，但最多到 last；后退那行也一样，最多退到第 0 格
+主解法代码（Python）：
+  1 | class BrowserHistory:
+  3 |     def __init__(self, homepage: str):
+  4 |         self.pages = [homepage]
+  5 |         self.current = 0
+  6 |         self.last = 0
+  8 |     def visit(self, url: str) -> None:
+  9 |         self.current += 1
+ 10 |         if self.current == len(self.pages):
+ 11 |             self.pages.append(url)
+ 12 |         else:
+ 13 |             self.pages[self.current] = url
+ 14 |         self.last = self.current
+ 16 |     def back(self, steps: int) -> str:
+ 17 |         self.current = max(0, self.current - steps)
+ 18 |         return self.pages[self.current]
+ 20 |     def forward(self, steps: int) -> str:
+ 21 |         self.current = min(self.last, self.current + steps)
+ 22 |         return self.pages[self.current]
+
+=== ID: zt-corporate-flight-bookings
+大厂真题 · Corporate Flight Bookings（航班预订统计）
+题意：n 个航班编号 1 到 n，每条预订给连着的一段航班各订几个座位，算出每个航班一共被订了几个座位。
+解题总结：差分（只在两头做记号）：每条预订在 `change[first - 1]` 记多 `seats` 个、`change[last]` 记少 `seats` 个，最后一路加起来就是每个航班的座位数。
+步骤：`change` 做 n+1 个 0：多的一格留给最后一个航班的后面 / 每条预订拆成 `first, last, seats` 三样 / `change[first - 1] += seats`：从第 `first` 个航班起多 `seats` 个（格子从 0 数） / `change[last] -= seats`：过了第 `last` 个就不再多了，在它后面那格抵消掉 / `running` 从 0 开始，从左往右加上每格记号，加到第几个就是它的座位数，放进 `answer`
+技巧：差分（只在两头做记号）：一段都加 x，开头记 +x，结尾后面记 -x / 前缀和（从头加到这里的总和）：把记号一路加起来，就还原出每个航班的数
+关键行：第 5 行 从第 first 个航班起每个都多 seats 个座位，只在开头这格记一笔（航班从 1 数，所以减 1）；第 6 行 过了第 last 个航班就不再多了，在它后面那格记一笔「少 seats 个」，把多的抵消掉；第 10 行 从左往右把记号一路加起来，加到哪个航班，得到的就是它被订的座位总数
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def corpFlightBookings(self, bookings: list[list[int]], n: int) -> list[int]:
+  3 |         change = [0] * (n + 1)
+  4 |         for first, last, seats in bookings:
+  5 |             change[first - 1] += seats
+  6 |             change[last] -= seats
+  7 |         answer = []
+  8 |         running = 0
+  9 |         for flight in range(n):
+ 10 |             running += change[flight]
+ 11 |             answer.append(running)
+ 12 |         return answer
+
+=== ID: zt-shift-2d-grid
+大厂真题 · Shift 2D Grid（二维网格迁移）
+题意：一张数字表，每次把所有数按顺序往后挪一格，最后一个绕回最前面。挪 k 次后表变成什么样？
+解题总结：把表一行接一行排成一长串：第 `r` 行第 `c` 列是第 `r * cols + c` 个，加 `k` 再 `% total` 绕回开头，换回行列放进新表 `shifted`。
+步骤：`rows`、`cols` 是行数和列数，`total` 是一共几个数 / 做一张一样大、全是 0 的新表 `shifted`，每行单独做一个新列表 / 一格一格看：这个数在长串里是第 `r * cols + c` 个 / 往后挪 `k` 格，`% total` 让走过末尾的绕回开头，得到新号码 `spot` / `spot // cols` 是第几行，`spot % cols` 是第几列，把 `grid[r][c]` 放过去 / 全部放好，交出 `shifted`
+技巧：拉成一长串（二维变一维）：第几行第几列换成一个号码，挪动就只是加 `k` / 取余数 `%`（除完剩下的数）绕圈：走过末尾就回到开头 / 号码换回位置：除以列数，整数部分是行，余数是列
+关键行：第 9 行 第 r 行第 c 列在长串里是第 r×列数+c 个，往后挪 k 格；超过末尾就用 % 绕回开头；第 10 行 号码除以列数：整数部分是第几行，余数是第几列，把数放进新表的这个位置
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def shiftGrid(self, grid: list[list[int]], k: int) -> list[list[int]]:
+  3 |         rows = len(grid)
+  4 |         cols = len(grid[0])
+  5 |         total = rows * cols
+  6 |         shifted = [[0] * cols for _ in range(rows)]
+  7 |         for r in range(rows):
+  8 |             for c in range(cols):
+  9 |                 spot = (r * cols + c + k) % total
+ 10 |                 shifted[spot // cols][spot % cols] = grid[r][c]
+ 11 |         return shifted
+
+=== ID: zt-check-if-array-is-good
+大厂真题 · Check if Array is Good（检查数组是否是好的）
+题意：判断一串数是不是「好数组」：正好是 1 到 n-1 各一个，再加两个 n，顺序随便。
+解题总结：好数组有 n+1 个数，所以 `n = len(nums) - 1`；用 `Counter` 数每个数出现几次：1 到 n−1 各正好 1 次、`n` 正好 2 次，才是好数组。
+步骤：`n = len(nums) - 1`：好数组一共 n+1 个数，n 只能是长度减 1 / `counts = Counter(nums)`：记事本数清每个数出现了几次 / `number` 从 1 数到 n−1：只要有一个 `counts[number] != 1`，就交出 `False` / 都对了，最后交出 `counts[n] == 2`：n 要正好出现 2 次
+技巧：计数记事本 `Counter`（会数数的字典，没出现过就是 0）：一查就知道几次 / 正好占满：n−1 个数各 1 次，再加 2 个 n，正好 n+1 个，没地方放别的数
+关键行：第 3 行 好数组一共有 n+1 个数，所以 n 只能是数组长度减 1；第 6 行 1 到 n−1 里只要有一个不是正好出现 1 次，就不是好数组；第 8 行 n 要正好 2 次；这样加起来正好 n+1 个，把数组占满，不会再混进别的数
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def isGood(self, nums: List[int]) -> bool:
+  3 |         n = len(nums) - 1
+  4 |         counts = Counter(nums)
+  5 |         for number in range(1, n):
+  6 |             if counts[number] != 1:
+  7 |                 return False
+  8 |         return counts[n] == 2
+
+=== ID: zt-shuffle-an-array
+大厂真题 · Shuffle an Array（打乱数组）
+题意：设计一个盒子：存着一组互不相同的数，能随机打乱后交出来，也能变回原来的顺序交出来。
+解题总结：盒子里存一份原样 `self.original`，`reset` 交出它的复印件；`shuffle` 在复印件上洗牌：从最后一格往前，每格和自己或前面随便一格互换。
+步骤：造盒子时 `self.original = nums[:]`：复印一份原样存好 / `reset` 交出 `self.original[:]`，又是一份复印件，原样不会被改 / `shuffle` 先复印一份叫 `shuffled`，只在它上面打乱 / `i` 从最后一格倒着走到第 1 格，`random.randint(0, i)` 抽一个位置 `j` / 第 `i` 格和第 `j` 格对调，这格就定好了；走完交出 `shuffled`
+技巧：洗牌法（从后往前，每格和自己或前面随便一格换）：每种排法机会一样大 / 复印 `[:]`（从头切到尾，做一份新的）：怎么打乱都不会弄坏原样 / 一行对调：Python 一行就能把两格的数互换
+关键行：第 14 行 从第 0 格到第 i 格（包括自己）随便挑一格；n、n-1、n-2……种选法乘起来，每种排法机会一样；第 15 行 把挑中的数换到第 i 格，这一格就定好了，以后只在前面的格子里挑；第 12 行 在复印件上打乱，原来的数组一点没动，reset 才能交回原样
+主解法代码（Python）：
+  1 | import random
+  3 | class Solution:
+  5 |     def __init__(self, nums: list[int]):
+  6 |         self.original = nums[:]
+  8 |     def reset(self) -> list[int]:
+  9 |         return self.original[:]
+ 11 |     def shuffle(self) -> list[int]:
+ 12 |         shuffled = self.original[:]
+ 13 |         for i in range(len(shuffled) - 1, 0, -1):
+ 14 |             j = random.randint(0, i)
+ 15 |             shuffled[i], shuffled[j] = shuffled[j], shuffled[i]
+ 16 |         return shuffled
+
+=== ID: zt-transformed-array
+大厂真题 · Transformed Array（转换数组）
+题意：一圈数字，每个位置按自己的数走几步（正数往右、负数往左、0 不动），把落脚处的数记下来，组成新数组。
+解题总结：把一圈数字当钟面：从位置 `i` 走 `step` 步，落在 `(i + step) % n`，走过头就绕回来；把落脚处的 `nums[landing]` 放进 `result`。
+步骤：`n` 是一共几个数，`result` 先是空列表 / `enumerate` 一边数位置 `i`，一边拿这里写的步数 `step` / `landing = (i + step) % n`：位置加步数再取余数，走过头就绕回开头 / 往左走是加负数，Python 的 `%` 也会绕到对的位置；走 0 步就落在自己身上 / 把落脚那格的数 `nums[landing]` 放进 `result`，最后交出 `result`
+技巧：取余数 `%`（除完剩下的数）绕圈：走过头就回到开头，像钟面一样 / Python 负数取余：结果不会小于 0，往左绕也不用特别处理
+关键行：第 6 行 位置加步数再除以总个数取余数，走过头就绕回开头；往左走是加负数，Python 的余数也会绕对；第 7 行 答案要的是落脚那格里的数，不是步数，也不是位置
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def constructTransformedArray(self, nums: List[int]) -> List[int]:
+  3 |         n = len(nums)
+  4 |         result = []
+  5 |         for i, step in enumerate(nums):
+  6 |             landing = (i + step) % n
+  7 |             result.append(nums[landing])
+  8 |         return result
+
+=== ID: zt-brick-wall
+大厂真题 · Brick Wall（砖墙）
+题意：一面砖墙，从上到下画一条竖线（不能贴着左右两边），从砖缝经过不算穿砖，最少要穿过几块砖？
+解题总结：每行把砖宽一块块加到 `edge` 上，加到的数就是缝的位置，记事本 `edges_at` 数每个位置有几条缝；线画在缝最多处，答案是行数减 `most_edges`。
+步骤：准备记事本 `edges_at`（`defaultdict(int)`：没记过的位置自动当 0） / 一行一行看墙，每行都从 `edge = 0` 开始，从左边往右走 / 只走 `row[:-1]`：每行最后一块砖不走，它的右边是墙边，不能画线 / 走过一块砖就 `edge += brick`，正好站在缝上，`edges_at[edge] += 1` / `max(edges_at.values(), default=0)` 找出最多的缝数 `most_edges` / 交出 `len(wall) - most_edges`：从缝里过的行不穿砖，别的行各穿一块
+技巧：前缀和（从头一路加起来的和）：砖宽一路加，每个和就是一条缝的位置 / 计数字典（记「谁出现几次」的记事本）：每碰到一条缝，那个位置加 1 / 反着想：穿的砖最少 = 行数 − 最多有几行在同一处有缝
+关键行：第 8 行 在记事本里给这个位置的缝数加 1，最后看哪个位置的缝最多；第 10 行 在缝最多的地方画线，这些行正好从缝里过，其余每行都要穿过一块砖；第 6 行 每行最后一块砖不加：它的右边是墙边，线不能贴着墙边画
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def leastBricks(self, wall: List[List[int]]) -> int:
+  3 |         edges_at = defaultdict(int)
+  4 |         for row in wall:
+  5 |             edge = 0
+  6 |             for brick in row[:-1]:
+  7 |                 edge += brick
+  8 |                 edges_at[edge] += 1
+  9 |         most_edges = max(edges_at.values(), default=0)
+ 10 |         return len(wall) - most_edges
+
+=== ID: zt-build-array-from-permutation
+大厂真题 · Build Array from Permutation（基于排列构建数组）
+题意：nums 里正好是 0 到 n-1 各一个。造一个一样长的新数组，位置 i 放 nums[nums[i]]（查两次）。
+解题总结：准备空列表 `answer`，`i` 从 0 数到最后：先看 `nums[i]` 是几，再把它当位置拿出 `nums[nums[i]]`，用 `append` 接到最后，造完交出。
+步骤：准备一个空列表 `answer`，用来装新造的数组 / `for i in range(len(nums))`：`i` 从 0 一格一格数到最后一个位置 / 第一次查：看 `nums[i]` 是几 / 第二次查：把这个数当成位置，拿出 `nums[nums[i]]`，`append` 接到 `answer` 最后 / 每个位置都放好了，交出 `answer`
+技巧：下标套下标（格子里的数又当位置用）：`nums[nums[i]]` 要查两次 / 边走边造：从头走一遍，每一格查两次就放进新列表
+关键行：第 5 行 查两次：先拿到 nums[i]，再把这个数当成位置，拿出 nums[nums[i]] 放进新列表
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def buildArray(self, nums: List[int]) -> List[int]:
+  3 |         answer = []
+  4 |         for i in range(len(nums)):
+  5 |             answer.append(nums[nums[i]])
+  6 |         return answer
+
+=== ID: zt-sort-array-by-increasing-frequency
+大厂真题 · Sort Array by Increasing Frequency（按照频率将数组升序排序）
+题意：把一串数按出现次数从少到多排；次数一样的，数值大的排前面。交出排好的数组。
+解题总结：先用 `Counter` 数出每个数出现几次放进 `times_seen`；再用 `sorted` 排：先比次数，少的在前；次数一样比 `-number`，大数就排前面。
+步骤：`times_seen = Counter(nums)`：会数数的记事本，数出每个数出现几次 / `sorted` 来排序，`key` 告诉它每个数按什么比 / 先比 `times_seen[number]`：出现次数少的排前面 / 次数一样再比 `-number`：加了负号，原来大的数变小，就排到前面 / 排好的新列表直接交出去，重复的数一个不少
+技巧：计数器 `Counter`（会数数的记事本）：一下数出每个数出现几次 / 一组一组比（元组：几个数捆成一组）：先比第一个，一样再比第二个 / 负号翻大小：给数加负号，「大的在前」就变成「从小到大」
+关键行：第 3 行 用记事本数出每个数出现了几次；第 4 行 先比出现次数，少的在前；一样多再比负号后的数，原来越大就越靠前
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def frequencySort(self, nums: list[int]) -> list[int]:
+  3 |         times_seen = Counter(nums)
+  4 |         return sorted(nums, key=lambda number: (times_seen[number], -number))
+
+=== ID: zt-shortest-distance-to-target-string-in-a-circular-array
+大厂真题 · Shortest Distance to Target String in a Circular Array（到目标字符串的最短距离）
+题意：一圈首尾相连的单词，从 startIndex 出发，每步往左或往右走一格，最少几步走到 target？没有就交 -1。
+解题总结：`step` 从 0 往上试：往右走到 `right`、往左走到 `left`，用 `% n` 绕回圈里；有一边是 `target` 就交出 `step`，一圈都没有交 -1。
+步骤：`n` 是一共几个单词，`step` 从 0 一步步试到 n-1 / 往右走：`right = (startIndex + step) % n`，走过最后一个就绕回开头 / 往左走：`left = (startIndex - step) % n`，变成负数也会被 `%` 绕到最后面 / `words[right]` 或 `words[left]` 是 `target`，马上交出 `step`，这就是最少的 / 一圈都看完还没碰到，交出 -1
+技巧：取余绕圈（`%`：除以 n 剩下的数）：走过头的位置变回 0 到 n-1 / 由近到远找（先试 0 步，再试 1 步）：第一次碰到就是最近的 / 左右一起看：同一个 `step` 两边都查，哪边先碰到都算
+关键行：第 7 行 走 step 步能到右边和左边两个地方，只要有一边是 target 就找到了；第 6 行 往左走会走到 0 前面变成负数，% n 把它绕回到最后面，因为单词是首尾相连的一圈；第 8 行 步数是从小到大试的，第一次碰到 target 时走的步数一定最少
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def closestTarget(self, words: list[str], target: str, startIndex: int) -> int:
+  3 |         n = len(words)
+  4 |         for step in range(n):
+  5 |             right = (startIndex + step) % n
+  6 |             left = (startIndex - step) % n
+  7 |             if words[right] == target or words[left] == target:
+  8 |                 return step
+  9 |         return -1
+
+=== ID: zt-count-unhappy-friends
+大厂真题 · Count Unhappy Friends（统计不开心的朋友）
+题意：n 个朋友两两配对。如果 x 和另一个人 u 都觉得对方比自己的搭档更亲，x 就不开心。数有几个不开心的人。
+解题总结：先做名次表 `rank` 和搭档表 `partner`；每人从最喜欢的朋友往下看到搭档为止，有朋友也觉得他比自己的搭档亲，`unhappy` 就加 1。
+步骤：做名次表 `rank`：`rank[person][friend] = place`，名次数越小越亲 / 做搭档表 `partner`：每一对 `first`、`second` 两边都记上对方 / 一个一个查 `person`：拿出搭档 `mate`，从榜首往下看朋友 `friend` / 看到 `friend == mate` 就 `break`：后面的朋友都没搭档亲，他是开心的 / 否则查对方：在 `friend` 心里，他也比 `friend` 的搭档排得靠前，`unhappy` 加 1 再停 / 全部查完，交出 `unhappy`
+技巧：名次表（先把排第几记成一张表）：比谁更亲只要比两个数，不用从头找 / 提前停（`break`）：看到搭档就停，找到一个让他不开心的也停
+关键行：第 6 行 名次表：friend 在 person 心里排第几，以后比谁更亲，只要比两个数；第 15 行 看到自己的搭档就停：后面的朋友都没搭档亲，不可能让他不开心；第 17 行 这个朋友心里，我也比他自己的搭档排得靠前：两人都觉得对方更亲，我就不开心
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def unhappyFriends(self, n: int, preferences: list[list[int]], pairs: list[list[int]]) -> int:
+  3 |         rank = [[0] * n for _ in range(n)]
+  4 |         for person in range(n):
+  5 |             for place, friend in enumerate(preferences[person]):
+  6 |                 rank[person][friend] = place
+  7 |         partner = [0] * n
+  8 |         for first, second in pairs:
+  9 |             partner[first] = second
+ 10 |             partner[second] = first
+ 11 |         unhappy = 0
+ 12 |         for person in range(n):
+ 13 |             mate = partner[person]
+ 14 |             for friend in preferences[person]:
+ 15 |                 if friend == mate:
+ 16 |                     break
+ 17 |                 if rank[friend][person] < rank[friend][partner[friend]]:
+ 18 |                     unhappy += 1
+ 19 |                     break
+ 20 |         return unhappy
+
+=== ID: zt-equal-sum-grid-partition-i
+大厂真题 · Equal Sum Grid Partition I（等和矩阵分割 I）
+题意：一张全是正整数的表，能不能横着或竖着切一刀，分成两块都不空、数字和一样大的部分？
+解题总结：先算每行的和 `row_sums`、每列的和 `column_sums`；横竖各试一遍，从头一个个加进 `first_part`，正好是 `total` 的一半就能切，交出 `True`。
+步骤：`row_sums` 是每行的和；`zip(*grid)` 把每一列拿出来加，得到 `column_sums` / `total = sum(row_sums)` 是整张表的总和 / `line_sums` 先拿 `row_sums` 试横着切，再拿 `column_sums` 试竖着切 / `first_part` 从 0 开始，把 `line_sums[:-1]` 一个个加进去：最后一个留给第二块 / 每加一个就看 `first_part * 2 == total`：成立说明两块一样多，交出 `True` / 横竖都试过还不行，交出 `False`
+技巧：先按行、按列求和：切一刀后，上面那块就是前几整行的和加起来 / 前缀和（从头一路加起来的和）：切口每往下挪一行，只要多加一个数 / 乘 2 来比：不用除以 2，总和是单数也不会算错
+关键行：第 10 行 上面那块正好是总和的一半，下面那块就是另一半，两块一样多；乘 2 来比就不用除；第 9 行 切口往下挪一行，上面那块只要再加上一行的和；上一行去掉了最后一行，下面才不会空；第 4 行 zip(*grid) 把每一列拿出来当成一行，加一加就是每一列的和，竖着切就用它
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def canPartitionGrid(self, grid: List[List[int]]) -> bool:
+  3 |         row_sums = [sum(row) for row in grid]
+  4 |         column_sums = [sum(column) for column in zip(*grid)]
+  5 |         total = sum(row_sums)
+  6 |         for line_sums in (row_sums, column_sums):
+  7 |             first_part = 0
+  8 |             for value in line_sums[:-1]:
+  9 |                 first_part += value
+ 10 |                 if first_part * 2 == total:
+ 11 |                     return True
+ 12 |         return False
+
+=== ID: zt-maximize-area-of-square-hole-in-grid
+大厂真题 · Maximize Area of Square Hole in Grid（最大化网格图中正方形空洞的面积）
+题意：网格里有些横线、竖线可以拿掉。拿掉一些线以后，能空出来的最大正方形空洞面积是多少？
+解题总结：帮手 `widest_gap` 排好序，找最长一串连号的线 `longest`，拿掉后空洞宽 `longest + 1` 格；横竖取小的当边长 `side`，交出 `side * side`。
+步骤：帮手 `widest_gap` 只看一个方向：先 `sorted` 把线的编号从小到大排好 / `longest` 和 `run` 都从 1 开始，从第 2 条线往后看 / 编号比前一条正好大 1，两条挨着，`run += 1`；断开了就 `run = 1` 重新数 / 每看一条都用 `max` 把最长的一串记进 `longest` / 拿掉连着的 `longest` 条线，空洞宽 `longest + 1` 格 / `side` 取横竖两个宽度里小的那个，交出 `side * side`
+技巧：排序找连号（编号一个挨一个）：排好序后，挨着的线就站在一起 / 数连续段：`run` 数现在这一串，断了从 1 重来，`longest` 记最长 / 正方形取短边：两个方向的宽度用 `min` 取小的
+关键行：第 8 行 和前一条线的编号正好差 1，说明它俩挨着，这一串连着的线又多了一条；第 13 行 拿掉连着的 k 条线，k+1 个格子并成一个，空洞就宽 k+1 格；第 15 行 正方形横竖一样长，边长只能取两个方向里小的那个
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maximizeSquareHoleArea(self, n: int, m: int, hBars: List[int], vBars: List[int]) -> int:
+  3 |         def widest_gap(bars):
+  4 |             ordered = sorted(bars)
+  5 |             longest = 1
+  6 |             run = 1
+  7 |             for i in range(1, len(ordered)):
+  8 |                 if ordered[i] == ordered[i - 1] + 1:
+  9 |                     run += 1
+ 10 |                 else:
+ 11 |                     run = 1
+ 12 |                 longest = max(longest, run)
+ 13 |             return longest + 1
+ 15 |         side = min(widest_gap(hBars), widest_gap(vBars))
+ 16 |         return side * side

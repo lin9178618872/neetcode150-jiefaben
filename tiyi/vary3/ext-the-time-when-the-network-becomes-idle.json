@@ -1,0 +1,203 @@
+{
+ "id": "ext-the-time-when-the-network-becomes-idle",
+ "var": {
+  "q": "如果主服务器不止一台，每台数据服务器都找离它最近的主服务器通信，网络什么时候空闲？",
+  "was": "只有一台主服务器（0 号），大家都和它通信",
+  "now": "有好几台主服务器（编号在 `masters` 里），每台数据服务器只和离它最近的主服务器来回传信",
+  "title": "好几台主服务器",
+  "ask": "有 n 台服务器，`edges` 说哪两台之间有线（每条线传信要 1 秒），网络是连通的。`masters` 里是主服务器的编号（至少一台）。其他的都是数据服务器：第 0 秒给离自己最近的主服务器发信，信走最短的线路，回信也一样走回来；回信没到时，每隔 `patience[i]` 秒重发一次（主服务器的 `patience` 写 0）。交出网络最早从第几秒起空闲。",
+  "fn": "networkBecomesIdleMasters",
+  "tests": [
+   {
+    "in": {
+     "edges": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ]
+     ],
+     "patience": [
+      0,
+      2,
+      1,
+      0
+     ],
+     "masters": [
+      0,
+      3
+     ]
+    },
+    "out": 4
+   },
+   {
+    "in": {
+     "edges": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ]
+     ],
+     "patience": [
+      0,
+      2,
+      1
+     ],
+     "masters": [
+      0
+     ]
+    },
+    "out": 8
+   },
+   {
+    "in": {
+     "edges": [
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       2
+      ],
+      [
+       1,
+       2
+      ]
+     ],
+     "patience": [
+      0,
+      10,
+      10
+     ],
+     "masters": [
+      0
+     ]
+    },
+    "out": 3
+   },
+   {
+    "in": {
+     "edges": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       1,
+       5
+      ]
+     ],
+     "patience": [
+      3,
+      0,
+      2,
+      1,
+      0,
+      5
+     ],
+     "masters": [
+      4,
+      1
+     ]
+    },
+    "out": 4
+   },
+   {
+    "in": {
+     "edges": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "patience": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "masters": [
+      0
+     ]
+    },
+    "out": 13
+   }
+  ],
+  "hint": "一圈圈往外走时，让所有主服务器一起先站进队伍、距离都记 0，就能一次算出每台离最近的主服务器有多远；后面算时间时跳过主服务器。",
+  "code": "from collections import deque\n\nclass Solution:\n    def networkBecomesIdleMasters(self, edges: List[List[int]], patience: List[int], masters: List[int]) -> int:\n        n = len(patience)\n        neighbors = []\n        for i in range(n):\n            neighbors.append([])\n        for a, b in edges:\n            neighbors[a].append(b)\n            neighbors[b].append(a)\n        # walk out from all masters together: distance[i] = fewest lines from i to its nearest master\n        distance = [-1] * n\n        for m in masters:\n            distance[m] = 0\n        queue = deque(masters)\n        while queue:\n            server = queue.popleft()\n            for nxt in neighbors[server]:\n                if distance[nxt] == -1:\n                    distance[nxt] = distance[server] + 1\n                    queue.append(nxt)\n        answer = 0\n        for i in range(n):\n            if distance[i] == 0:\n                continue\n            round_trip = 2 * distance[i]\n            # it keeps resending until the first reply comes back\n            last_send = (round_trip - 1) // patience[i] * patience[i]\n            finish = last_send + round_trip\n            answer = max(answer, finish + 1)\n        return answer",
+  "bridge": "原题只让 0 号站进队伍：`distance[0] = 0`、`queue = deque([0])`；现在用 `for m in masters:` 把每台主服务器的距离都记 0，`queue = deque(masters)` 让它们一起出发。最后从 `range(n)` 看起，`if distance[i] == 0:` 是主服务器就 `continue` 跳过。算时间的三句没变。",
+  "idea": "还是原题的「从起点一圈圈往外走」，只是起点变成好几个：所有主服务器一起站进队伍，谁先走到一台数据服务器，谁就是离它最近的主服务器。算出距离以后，来回时间、最后一次重发、最后的回信都和原题一样算。例子里 1 号离 0 号 1 条线，2 号离 3 号 1 条线，来回都是 2 秒；最晚的是 2 号，第 3 秒收到最后的回信，所以交出 4。",
+  "talk": "可以这样说：这是多起点的 BFS（一圈圈往外找）：一开始把所有主服务器都放进队列、距离记 0，一圈圈往外扩，第一次走到就是离最近主服务器的距离。每台服务器和每条线只处理一次，时间 O(n + e)，空间 O(n + e)（e 是线的条数）。",
+  "ex": [
+   "和原题一样：从工具箱拿出排队用的 `deque`。",
+   "",
+   "和原题一样：`Solution` 是装解法的盒子，照着写就行。",
+   "改了：方法改名叫 `networkBecomesIdleMasters`，多给一个 `masters`：主服务器的编号。例子里是 [0, 3]。",
+   "和原题一样：`n` 是服务器有几台。例子里 4 台。",
+   "和原题一样：`neighbors` 是一张邻居地图，先是空的。",
+   "和原题一样：做 n 次……",
+   "和原题一样：……每台先放一个空名单。",
+   "和原题一样：把每条线拿出来，两头叫 `a` 和 `b`。",
+   "和原题一样：`b` 是 `a` 的邻居。",
+   "和原题一样：线是双向的，`a` 也是 `b` 的邻居。",
+   "改了：说明也跟着改：从所有主服务器一起往外走，`distance[i]` 是 i 号离最近的主服务器有几条线。",
+   "和原题一样：每台先记 -1，表示还没走到。",
+   "新加的：把主服务器一台一台拿出来，叫 `m`。",
+   "改了：原题只有 0 号的距离是 0；现在每台主服务器到自己的距离都是 0。例子里 0 号和 3 号都记 0。",
+   "改了：原题队伍里只有 0 号；现在所有主服务器一起站进队伍，同时往外走。例子里队伍是 0、3。",
+   "和原题一样：只要队伍里还有服务器，就继续。",
+   "和原题一样：让最前面的服务器出队。",
+   "和原题一样：看它的每一个邻居 `nxt`。",
+   "和原题一样：邻居还没走到过……",
+   "和原题一样：……它的距离就是现在这台再多 1 条线。谁先走到它，谁就是离它最近的主服务器。例子里 1 号和 2 号都是 1。",
+   "和原题一样：让它排到队尾。",
+   "和原题一样：`answer` 记最晚安静的时刻，先是 0。",
+   "改了：原题从 1 号看起（0 号是主服务器）；现在主服务器不一定是 0 号，所以每一台都看。",
+   "新加的：距离是 0 的就是主服务器……",
+   "新加的：……它不用发信，`continue` 跳过它，去看下一台。",
+   "和原题一样：来回要 `round_trip` 秒。例子里 1 号和 2 号都是 2 秒。",
+   "和原题一样：写给人看的说明：回信到之前它会一直按时重发。",
+   "和原题一样：最后一次发信的时刻。例子里 1 号是 1//2*2=0，2 号是 1//1*1=1。",
+   "和原题一样：最后那封信的回信到达的时刻。例子里 1 号是 0+2=2，2 号是 1+2=3。",
+   "和原题一样：再下一秒才彻底安静，`max` 留下最晚的。例子里是 4。",
+   "和原题一样：交出答案。例子里交出 4。"
+  ]
+ }
+}

@@ -1,0 +1,411 @@
+{
+ "id": "ext-stock-price-fluctuation",
+ "vars": [
+  {
+   "dir": 4,
+   "was": "只能问最新价、最高价和最低价，问不了过去某个时间点的价格",
+   "now": "多一个 `priceAt`：问时间点 `t` 或之前最近一次记录的价格，没有就交出 -1",
+   "title": "查某个时间的价格",
+   "ask": "做一个股票价格记录本 `StockPrice`：`update` 记下（或改正）某个时间点的价格，`current`、`maximum`、`minimum` 和原来一样。新增 `priceAt`：给一个时间点 `t`，交出时间点 `t` 或者 `t` 之前最近有记录的那个时间点的价格，`t` 之前一条记录也没有就交出 -1。`update` 的时间点保证从小到大送来（同一个时间点可以再来一次，用来改正）。",
+   "fn": "StockPrice",
+   "tests": [
+    {
+     "ops": [
+      "StockPrice",
+      "update",
+      "update",
+      "priceAt",
+      "priceAt",
+      "priceAt"
+     ],
+     "args": [
+      [],
+      [
+       2,
+       10
+      ],
+      [
+       5,
+       7
+      ],
+      [
+       1
+      ],
+      [
+       3
+      ],
+      [
+       9
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      -1,
+      10,
+      7
+     ]
+    },
+    {
+     "ops": [
+      "StockPrice",
+      "update",
+      "update",
+      "update",
+      "priceAt",
+      "maximum",
+      "priceAt",
+      "current",
+      "minimum"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       4
+      ],
+      [
+       3,
+       9
+      ],
+      [
+       3,
+       2
+      ],
+      [
+       3
+      ],
+      [],
+      [
+       4
+      ],
+      [],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      2,
+      4,
+      2,
+      2,
+      2
+     ]
+    },
+    {
+     "ops": [
+      "StockPrice",
+      "update",
+      "priceAt",
+      "priceAt"
+     ],
+     "args": [
+      [],
+      [
+       5,
+       8
+      ],
+      [
+       4
+      ],
+      [
+       5
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      -1,
+      8
+     ]
+    }
+   ],
+   "hint": "多存一个按时间顺序排好的列表 `times`，查询时用 `bisect_right` 二分找最后一个不晚于 `t` 的时间点。",
+   "code": "import heapq\nimport bisect\n\nclass StockPrice:\n\n    def __init__(self):\n\n        self.price_at = {}\n        self.times = []\n        self.latest = 0\n\n        self.low_heap = []\n        self.high_heap = []\n\n    def update(self, timestamp: int, price: int) -> None:\n        if timestamp not in self.price_at:\n            self.times.append(timestamp)\n        self.price_at[timestamp] = price\n        if timestamp > self.latest:\n            self.latest = timestamp\n        heapq.heappush(self.low_heap, (price, timestamp))\n        heapq.heappush(self.high_heap, (-price, timestamp))\n\n    def current(self) -> int:\n        return self.price_at[self.latest]\n\n    def priceAt(self, t: int) -> int:\n        i = bisect.bisect_right(self.times, t) - 1\n        if i < 0:\n            return -1\n        return self.price_at[self.times[i]]\n\n    def maximum(self) -> int:\n        while True:\n            top = self.high_heap[0]\n            price = -top[0]\n            timestamp = top[1]\n            if self.price_at[timestamp] == price:\n                return price\n\n            heapq.heappop(self.high_heap)\n\n    def minimum(self) -> int:\n        while True:\n            top = self.low_heap[0]\n            price = top[0]\n            timestamp = top[1]\n            if self.price_at[timestamp] == price:\n                return price\n\n            heapq.heappop(self.low_heap)",
+   "bridge": "`price_at`、两个堆、`current`、`maximum`、`minimum` 都没动。新加的是一个按顺序存时间点的列表 `times`：`update` 遇到新的时间点才 `append`；`priceAt` 用 `bisect.bisect_right` 二分找到最后一个不晚于 `t` 的时间点，再去 `price_at` 里读它现在的价格。",
+   "idea": "时间点是从小到大送来的，所以列表 `times` 天然是排好序的。查 `t` 时，`bisect_right` 会告诉我们有几个时间点不晚于 `t`，减 1 就是最后一个的位置；它小于 0，说明一个也没有，交出 -1。例子里时间点是 2、5，查 1 得 -1，查 3 得 10，查 9 得 7，结果是 [None, None, None, -1, 10, 7]。",
+   "ex": [
+    "和原题一样：把 Python 自带的堆工具拿来用。堆 = 会自动把最小的放最上面的盒子。",
+    "新加的：`bisect` 是 Python 自带的二分工具，能在排好序的列表里很快找到位置。",
+    "",
+    "和原题一样：`StockPrice` 是装股票记录的盒子，下面几个方法都装在里面。",
+    "",
+    "和原题一样：造盒子时自动做的准备。",
+    "",
+    "和原题一样：一本空记事本 `{}`（字典）：时间点 → 现在正确的价格。",
+    "新加的：`times` 是一个空列表，按顺序装见过的每一个时间点（每个只装一次）。时间点从小到大送来，所以它自己就是排好序的。",
+    "和原题一样：记着见过的最晚的时间点，先写 0。",
+    "",
+    "和原题一样：最低价堆，先是空的。",
+    "和原题一样：最高价堆，放负的价格。",
+    "",
+    "和原题一样：在时间点 `timestamp` 记下价格 `price`。",
+    "新加的：先看这个时间点是不是第一次出现（`not in` 是「不在里面」）。再来一次的是改正，不用再记。",
+    "新加的：第一次出现，就把它放到 `times` 的最后面（`append`）。例子里记下 2、5 以后，`times` 是 [2, 5]。",
+    "和原题一样：在记事本里写上（或改掉）这个时间点的价格。例子里写下 2→10、5→7。",
+    "和原题一样：如果这个时间点比记住的最晚时间还晚……",
+    "和原题一样：……就更新 `latest`。",
+    "和原题一样：把（价格, 时间点）绑成一对放进最低价堆。",
+    "和原题一样：把（负的价格, 时间点）放进最高价堆。",
+    "",
+    "和原题一样：问最新价格。",
+    "和原题一样：翻记事本看最晚那个时间点的价格。",
+    "",
+    "新加的：新方法 `priceAt`：问时间点 `t` 或者它之前最近一次记录的价格。",
+    "新加的：`bisect_right` 在 `times` 里二分，告诉我们有几个时间点不晚于 `t`；减 1 就是最后一个不晚于 `t` 的位置 `i`。例子里 `t` 是 3，不晚于 3 的有 1 个，`i` 是 0。",
+    "新加的：如果 `i` 小于 0，说明 `t` 之前一条记录也没有……",
+    "新加的：……交出 -1。例子里查时间点 1 就是这样。",
+    "新加的：`self.times[i]` 是那个时间点，再去记事本里读它现在的价格。例子里查 3 得到时间点 2 的 10，查 9 得到时间点 5 的 7。",
+    "",
+    "和原题一样：问最高价格。",
+    "和原题一样：`while True` 是一直做下去，直到遇到 `return` 才停。",
+    "和原题一样：最高价堆最上面的那一对，只看不拿，叫它 `top`。",
+    "和原题一样：`top[0]` 是负的价格，加个负号变回真正的价格。",
+    "和原题一样：`top[1]` 是这条记录的时间点。",
+    "和原题一样：翻记事本核对：这个时间点现在的价格还是它吗？",
+    "和原题一样：对得上，它就是真正的最高价，交出去。",
+    "",
+    "和原题一样：对不上，说明是被改掉的旧记录，拿走它，回到 `while` 看下一条。",
+    "",
+    "和原题一样：问最低价格，做法和 `maximum` 一样。",
+    "和原题一样：一直做下去，直到遇到 `return` 才停。",
+    "和原题一样：最低价堆最上面的那一对，叫它 `top`。",
+    "和原题一样：这个堆里放的是正的价格。",
+    "和原题一样：这条记录的时间点。",
+    "和原题一样：翻记事本核对：这个时间点现在的价格还是它吗？",
+    "和原题一样：对得上就是最低价，交出去。",
+    "",
+    "和原题一样：对不上就拿走这条旧记录，再回到 `while` 看下一条。"
+   ],
+   "q": "如果还要查某个时间点 t 或者它之前最近一次的价格，而且要很快，记录应该怎么存？",
+   "talk": "原来的做法只管最新价、最高价、最低价，问过去某一刻只能从头翻记录，O(n)。因为时间点是从小到大送来的，用一个列表 `times` 按顺序存时间点，查询时 `bisect_right` 二分，O(log n)；`update` 依然是 O(log n)，空间 O(n)。",
+   "why": [
+    "记下 2→10、5→7，`times` 是 [2, 5]。\n1. `priceAt(1)`：不晚于 1 的时间点一个也没有，`bisect_right` 得 0，减 1 得 -1，交出 -1。\n2. `priceAt(3)`：不晚于 3 的有 1 个（时间点 2），位置是 0，价格 10。\n3. `priceAt(9)`：不晚于 9 的有 2 个，位置是 1，是时间点 5，价格 7。\n所以答案是 [None, None, None, -1, 10, 7]",
+    "记下 1→4、3→9，`times` 是 [1, 3]。\n1. 又来 3→2：时间点 3 已经有了，只改价格，`times` 不变。\n2. `priceAt(3)`：不晚于 3 的有 2 个，最后一个是时间点 3，现在的价格是 2。\n3. `maximum`：最高价堆最上面是（-9, 3），记事本上时间点 3 现在是 2，对不上，扔掉；下一条（-4, 1）对得上，交出 4。\n4. `priceAt(4)`：不晚于 4 的还是那 2 个，最后一个是时间点 3，价格 2。\n5. `current` 是最晚时间点 3 的价格 2；`minimum` 最低价堆最上面是（2, 3），对得上，交出 2。\n所以答案是 [None, None, None, None, 2, 4, 2, 2, 2]"
+   ],
+   "s2": "原题的记事本 `price_at` 能回答每个时间点的价格，但回答不了「`t` 之前最近的一次」。因为时间点按从小到大送来，只要再用一个列表 `times` 按顺序装下每个新时间点，就可以用 `bisect_right` 二分找到最后一个不晚于 `t` 的时间点，再去记事本读价格。别的方法都没动。",
+   "en": {
+    "title": "Price At Any Time",
+    "ask": "Build a stock price recorder `StockPrice`: `update` records (or corrects) the price at a timestamp, and `current`, `maximum`, `minimum` work as before. Add `priceAt(t)`: return the price at timestamp `t`, or at the latest recorded timestamp before `t`; if nothing was recorded at or before `t`, return -1. The timestamps of `update` come in increasing order (the same timestamp may come again to correct it).",
+    "hint": "Keep one more list `times` of timestamps in order, and use `bisect_right` to find the last timestamp not later than `t`.",
+    "was": "Only the latest, highest and lowest price can be asked; the price at a past time cannot",
+    "now": "Add `priceAt`: ask for the price at time `t` or the latest record before it, or -1 if there is none",
+    "q": "If you also need the price at time t, or the latest record before it, and it must be fast, how do you store the records?",
+    "talk": "The old design only answers the latest, highest and lowest price, so asking about a past moment means scanning records, O(n). Because timestamps arrive in increasing order, I keep a list `times` of timestamps and use `bisect_right` to binary search it, O(log n); `update` stays O(log n) and space is O(n)."
+   },
+   "nick": {
+    "timestamp": "时间点",
+    "price": "价格",
+    "t": "问的时间",
+    "i": "位置",
+    "top": "堆顶"
+   }
+  },
+  {
+   "dir": 5,
+   "was": "只能问最新价、最高价和最低价，用两个堆就够了",
+   "now": "多一个 `kthLargest`：问现在所有时间点的价格里第 `k` 大的是多少（一样大的各算一个）",
+   "title": "随时问第k大的价格",
+   "ask": "做一个股票价格记录本 `StockPrice`：`update` 记下（或改正）某个时间点的价格，时间点可能乱序送来，`current`、`maximum`、`minimum` 和原来一样。新增 `kthLargest`：给一个名次 `k`，把现在所有时间点的价格从大到小排，交出第 `k` 个（一样大的各算一个）。保证 `k` 不超过现在有价格的时间点个数。",
+   "fn": "StockPrice",
+   "tests": [
+    {
+     "ops": [
+      "StockPrice",
+      "update",
+      "update",
+      "update",
+      "kthLargest",
+      "kthLargest"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       10
+      ],
+      [
+       2,
+       5
+      ],
+      [
+       3,
+       8
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      10,
+      8
+     ]
+    },
+    {
+     "ops": [
+      "StockPrice",
+      "update",
+      "update",
+      "update",
+      "update",
+      "kthLargest",
+      "maximum",
+      "kthLargest",
+      "kthLargest"
+     ],
+     "args": [
+      [],
+      [
+       3,
+       6
+      ],
+      [
+       1,
+       9
+      ],
+      [
+       2,
+       6
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       1
+      ],
+      [],
+      [
+       2
+      ],
+      [
+       3
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      6,
+      6,
+      6,
+      3
+     ]
+    },
+    {
+     "ops": [
+      "StockPrice",
+      "update",
+      "kthLargest"
+     ],
+     "args": [
+      [],
+      [
+       4,
+       7
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      7
+     ]
+    }
+   ],
+   "hint": "两个堆看不到第 k 个。再存一个一直从小到大排好的列表 `sorted_prices`，用 `bisect` 二分插入新价格、拿走旧价格。",
+   "code": "import heapq\nimport bisect\n\nclass StockPrice:\n\n    def __init__(self):\n\n        self.price_at = {}\n        self.latest = 0\n        self.sorted_prices = []\n\n        self.low_heap = []\n        self.high_heap = []\n\n    def update(self, timestamp: int, price: int) -> None:\n        if timestamp in self.price_at:\n            old = self.price_at[timestamp]\n            self.sorted_prices.pop(bisect.bisect_left(self.sorted_prices, old))\n        self.price_at[timestamp] = price\n        bisect.insort(self.sorted_prices, price)\n        if timestamp > self.latest:\n            self.latest = timestamp\n        heapq.heappush(self.low_heap, (price, timestamp))\n        heapq.heappush(self.high_heap, (-price, timestamp))\n\n    def current(self) -> int:\n        return self.price_at[self.latest]\n\n    def kthLargest(self, k: int) -> int:\n        return self.sorted_prices[-k]\n\n    def maximum(self) -> int:\n        while True:\n            top = self.high_heap[0]\n            price = -top[0]\n            timestamp = top[1]\n            if self.price_at[timestamp] == price:\n                return price\n\n            heapq.heappop(self.high_heap)\n\n    def minimum(self) -> int:\n        while True:\n            top = self.low_heap[0]\n            price = top[0]\n            timestamp = top[1]\n            if self.price_at[timestamp] == price:\n                return price\n\n            heapq.heappop(self.low_heap)",
+   "bridge": "两个堆、`price_at`、`latest` 和「堆顶对不上就扔掉」都没动，所以 `maximum`、`minimum` 还是原样。新加的是 `sorted_prices`：`update` 里先用 `bisect_left` 二分找到旧价格拿走，再用 `insort` 把新价格插进去；`kthLargest` 直接读它从后往前数第 `k` 个。",
+   "idea": "堆只能看到最上面一个，看不到第 k 个。所以再准备一个一直排好序的列表 `sorted_prices`：新价格用 `insort` 二分找位置插进去，被改正的旧价格用 `bisect_left` 二分找到拿走。列表从小到大，`[-k]` 就是第 k 大。例子里价格 10、5、8 排成 [5, 8, 10]，第 1 大是 10，第 2 大是 8，结果是 [None, None, None, None, 10, 8]。",
+   "ex": [
+    "和原题一样：把 Python 自带的堆工具拿来用。堆 = 会自动把最小的放最上面的盒子。",
+    "新加的：`bisect` 是 Python 自带的二分工具，能在排好序的列表里很快找位置、把数插进去。",
+    "",
+    "和原题一样：`StockPrice` 是装股票记录的盒子，下面几个方法都装在里面。",
+    "",
+    "和原题一样：造盒子时自动做的准备。",
+    "",
+    "和原题一样：一本空记事本 `{}`（字典）：时间点 → 现在正确的价格。",
+    "和原题一样：记着见过的最晚的时间点，先写 0。",
+    "新加的：`sorted_prices` 是一个空列表，一直保持从小到大排好，装着现在每个时间点的价格，一样的价格也各占一格。",
+    "",
+    "和原题一样：最低价堆，先是空的。",
+    "和原题一样：最高价堆，放负的价格。",
+    "",
+    "和原题一样：在时间点 `timestamp` 记下价格 `price`（时间点可能乱序送来，也可能改正）。",
+    "新加的：如果这个时间点以前记过，这次就是改正，旧价格要从排好序的列表里拿走……",
+    "新加的：……先把旧价格取出来，叫 `old`。例子 2 里时间点 1 的 9 被改成 3，`old` 是 9。",
+    "新加的：`bisect_left` 二分找到 `old` 在列表里的位置，`pop` 把那一格拿走。旧价格不拿走的话，第 k 大会数错。",
+    "和原题一样：在记事本里写上（或改掉）这个时间点的价格。",
+    "新加的：`insort` 把新价格二分找位置插进去，列表依然从小到大排好。例子里 10、5、8 依次插入，列表是 [5, 8, 10]。",
+    "和原题一样：如果这个时间点比记住的最晚时间还晚……",
+    "和原题一样：……就更新 `latest`。",
+    "和原题一样：把（价格, 时间点）绑成一对放进最低价堆。",
+    "和原题一样：把（负的价格, 时间点）放进最高价堆。",
+    "",
+    "和原题一样：问最新价格。",
+    "和原题一样：翻记事本看最晚那个时间点的价格。",
+    "",
+    "新加的：新方法 `kthLargest`：问现在所有价格里第 `k` 大的是多少。",
+    "新加的：列表从小到大排，`[-k]` 是从最后往前数第 `k` 个，正好是第 `k` 大。例子里 [5, 8, 10] 的 [-1] 是 10，[-2] 是 8。",
+    "",
+    "和原题一样：问最高价格。",
+    "和原题一样：`while True` 是一直做下去，直到遇到 `return` 才停。",
+    "和原题一样：最高价堆最上面的那一对，只看不拿，叫它 `top`。",
+    "和原题一样：`top[0]` 是负的价格，加个负号变回真正的价格。",
+    "和原题一样：`top[1]` 是这条记录的时间点。",
+    "和原题一样：翻记事本核对：这个时间点现在的价格还是它吗？",
+    "和原题一样：对得上，它就是真正的最高价，交出去。",
+    "",
+    "和原题一样：对不上，说明是被改掉的旧记录，拿走它，回到 `while` 看下一条。",
+    "",
+    "和原题一样：问最低价格，做法和 `maximum` 一样。",
+    "和原题一样：一直做下去，直到遇到 `return` 才停。",
+    "和原题一样：最低价堆最上面的那一对，叫它 `top`。",
+    "和原题一样：这个堆里放的是正的价格。",
+    "和原题一样：这条记录的时间点。",
+    "和原题一样：翻记事本核对：这个时间点现在的价格还是它吗？",
+    "和原题一样：对得上就是最低价，交出去。",
+    "",
+    "和原题一样：对不上就拿走这条旧记录，再回到 `while` 看下一条。"
+   ],
+   "q": "如果还要随时回答现在所有价格里第 k 大是多少，两个堆不够用了，怎么办？",
+   "talk": "两个堆只能看到最大和最小，看不到第 k 个。换成一个一直排好序的列表 `sorted_prices`：新价格用 `insort` 二分找位置插入，被改正的旧价格用 `bisect_left` 二分找到并拿走，取第 k 大就是 `[-k]`，O(1)。查找 O(log n)，不过列表搬动元素最坏 O(n)，空间 O(n)。",
+   "why": [
+    "依次记下 1→10、2→5、3→8。\n1. 插入 10，列表是 [10]；插入 5，二分找到位置，列表是 [5, 10]；插入 8，列表是 [5, 8, 10]。\n2. `kthLargest(1)`：从后往前数第 1 个，是 10。\n3. `kthLargest(2)`：从后往前数第 2 个，是 8。\n所以答案是 [None, None, None, None, 10, 8]",
+    "依次记下 3→6、1→9、2→6，再把时间点 1 改成 3。\n1. 前三次插入后列表是 [6, 6, 9]（两个 6 各占一格）。\n2. 改正 1→3：旧价格 9 用 `bisect_left` 找到在位置 2，拿走，列表是 [6, 6]；再插入 3，列表是 [3, 6, 6]。\n3. `kthLargest(1)` 是 6；`maximum`：最高价堆最上面是（-9, 1），记事本上时间点 1 现在是 3，对不上，扔掉，下一条（-6, 2）对得上，交出 6。\n4. `kthLargest(2)` 是 6（两个 6 各算一个），`kthLargest(3)` 是 3。\n所以答案是 [None, None, None, None, None, 6, 6, 6, 3]"
+   ],
+   "s2": "原题用两个堆加记事本，能随时说出最高价和最低价，但说不出第 `k` 大。现在多存一个一直排好序的列表 `sorted_prices`：`update` 时用 `bisect_left` 把改正前的旧价格拿走，用 `insort` 把新价格插进去，`kthLargest` 直接读 `[-k]`。堆和记事本那些行都没动。",
+   "en": {
+    "title": "Ask The K-th Largest Price Anytime",
+    "ask": "Build a stock price recorder `StockPrice`: `update` records (or corrects) the price at a timestamp, timestamps may come in any order, and `current`, `maximum`, `minimum` work as before. Add `kthLargest(k)`: sort all current prices from large to small and return the k-th one (equal prices count separately). `k` never exceeds the number of timestamps that have a price.",
+    "hint": "Two heaps cannot see the k-th one. Keep one more list `sorted_prices` that stays sorted, and use `bisect` to insert new prices and remove old ones.",
+    "was": "Only the latest, highest and lowest price can be asked, and two heaps are enough",
+    "now": "Add `kthLargest`: ask for the k-th largest price among all current prices (equal prices count separately)",
+    "q": "If you must also answer the k-th largest of all current prices at any time, two heaps are not enough; what do you do?",
+    "talk": "Two heaps only see the max and the min, not the k-th one. I switch to a list `sorted_prices` that stays sorted: a new price is inserted with `insort` after a binary search, a corrected old price is found with `bisect_left` and removed, and the k-th largest is `[-k]`, O(1). Searching is O(log n), but shifting list items is O(n) in the worst case, and space is O(n)."
+   },
+   "nick": {
+    "timestamp": "时间点",
+    "price": "价格",
+    "k": "名次",
+    "old": "旧价格",
+    "top": "堆顶"
+   }
+  }
+ ]
+}

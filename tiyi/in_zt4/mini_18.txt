@@ -1,0 +1,399 @@
+=== ID: zt-longest-arithmetic-sequence-after-changing-at-most-one-element
+大厂真题 · Longest Arithmetic Sequence After Changing At Most One Element（替换最多一个元素后的最长等差子数组）
+题意：一串数里最多改一个数，然后找最长的一段相邻差都一样的连续数，交出它的长度。
+解题总结：先算 `left`、`right` 两张最长等差表；再试两种改法：把最长一段接长 1，或改中间 `nums[i]` 用 `step` 把左右两段接起来，取最长。
+步骤：`left` 先填 2、`left[0]` 是 1，差和前一个一样就是 `left[i - 1] + 1` / `right` 从右往左同样算，`right[n - 1]` 是 1 / `best` 先取 `min(n, max(left) + 1)`：改旁边一个数接长 1 / 试改中间每个 `nums[i]`：`gap` 是单数跳过，`step = gap // 2`，`total` 先是 3 / 左边差等于 `step` 加 `left[i - 1] - 1`，右边同理加 `right[i + 1] - 1`，更新 `best`
+技巧：前后缀表：先算好每个位置往左、往右最长多少，用时直接查 / 改中间一个：左右邻居差的一半当步长，两段就能接上
+关键行：第 8 行 和前一个的差一样，就接在左边那段后面，长度加 1；第 14 行 改一个数把最长的那段再往外接长 1，但不能超过 n；第 22 行 左边那段的差正好等于中间的步长，就把左段整个接上来
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def longestArithmetic(self, nums: List[int]) -> int:
+  3 |         n = len(nums)
+  4 |         left = [2] * n
+  5 |         left[0] = 1
+  6 |         for i in range(2, n):
+  7 |             if nums[i] - nums[i - 1] == nums[i - 1] - nums[i - 2]:
+  8 |                 left[i] = left[i - 1] + 1
+  9 |         right = [2] * n
+ 10 |         right[n - 1] = 1
+ 11 |         for i in range(n - 3, -1, -1):
+ 12 |             if nums[i + 1] - nums[i] == nums[i + 2] - nums[i + 1]:
+ 13 |                 right[i] = right[i + 1] + 1
+ 14 |         best = min(n, max(left) + 1)
+ 15 |         for i in range(1, n - 1):
+ 16 |             gap = nums[i + 1] - nums[i - 1]
+ 17 |             if gap % 2 != 0:
+ 18 |                 continue
+ 19 |             step = gap // 2
+ 20 |             total = 3
+ 21 |             if i >= 2 and nums[i - 1] - nums[i - 2] == step:
+ 22 |                 total += left[i - 1] - 1
+ 23 |             if i + 2 < n and nums[i + 2] - nums[i + 1] == step:
+ 24 |                 total += right[i + 1] - 1
+ 25 |             best = max(best, total)
+ 26 |         return best
+
+=== ID: zt-sort-integers-by-the-power-value
+大厂真题 · Sort Integers by The Power Value（将整数按权重排序）
+题意：把 lo 到 hi 的每个数按「变到 1 要几步」排好队，交出排在第 k 个的数。
+解题总结：记事本 `known` 记算过的权重，小帮手 `power` 用「变一步后的权重 + 1」来算；再按 `(power(x), x)` 排好，拿第 `k` 个。
+步骤：`known` 先记 1 的权重是 0 / `power(x)`：记事本里没有才去算 / 双数：`power(x // 2) + 1`；单数：`power(3 * x + 1) + 1`，算完记进 `known` / `range(lo, hi + 1)` 里的数按 `(power(x), x)` 用 `sorted` 排好 / 交出 `numbers[k - 1]`，因为位置从 0 开始数
+技巧：记忆化（记事本）：算过的答案记下来，下次直接查 / 递归（自己叫自己）：权重靠变一步后的数来算 / 按两样排序：先比权重，一样再比数本身
+关键行：第 6 行 记事本里没有才去算，算过的直接查；第 8 行 双数的权重 = 除以 2 那个数的权重 + 1；第 13 行 先比权重，一样再比数本身，排好拿第 k 个
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def getKth(self, lo: int, hi: int, k: int) -> int:
+  3 |         known = {1: 0}
+  5 |         def power(x):
+  6 |             if x not in known:
+  7 |                 if x % 2 == 0:
+  8 |                     known[x] = power(x // 2) + 1
+  9 |                 else:
+ 10 |                     known[x] = power(3 * x + 1) + 1
+ 11 |             return known[x]
+ 13 |         numbers = sorted(range(lo, hi + 1), key=lambda x: (power(x), x))
+ 14 |         return numbers[k - 1]
+
+=== ID: zt-maximize-grid-happiness
+大厂真题 · Maximize Grid Happiness（最大化网格幸福感）
+题意：在 m 行 n 列的格子里安排内向和外向的人住，让所有人的幸福感加起来最大。
+解题总结：一格一格决定空着、住内向或住外向，用 `last_n` 记最近 n 格是谁，只算和上面、左边邻居的变化，`cache` 记住算过的情况，三种里留最大。
+步骤：`pair_change` 记两人做邻居时幸福感一共变多少 / `best` 里格子都决定完或人都住完，交出 0 / `last_n[0]` 是上面 `up`，`last_n[-1]` 是左边 `left`，在一行最左边时左边当 0 / 空着：`last_n[1:] + (0,)` 去看下一格，结果记进 `answer` / 住内向：120 加两个邻居变化；住外向：40 加两个邻居变化；加上 `rest` 用 `max` 留大的 / 从第 0 格开始，最近 n 格都当成空格 `(0,) * n`
+技巧：记忆化搜索（cache）：同样的情况只算一次，下次直接拿答案 / 只记最近 n 格：最早那格在正上方，最后那格在左边 / 只算上和左：右边和下面轮到它们时再算，不会重复
+关键行：第 14 行 这一格空着，直接去算后面的格子；第 16 行 住内向的人：自己 120，再加上和上面、左边邻居的变化；第 18 行 这一格住人的收益加上后面最多能拿的，和空着比留大的
+主解法代码（Python）：
+  1 | from functools import cache
+  4 | class Solution:
+  5 |     def getMaxGridHappiness(self, m: int, n: int, introvertsCount: int, extrovertsCount: int) -> int:
+  6 |         pair_change = [[0, 0, 0], [0, -60, -10], [0, -10, 40]]
+  8 |         @cache
+  9 |         def best(cell, last_n, introverts, extroverts):
+ 10 |             if cell == m * n or introverts + extroverts == 0:
+ 11 |                 return 0
+ 12 |             up = last_n[0]
+ 13 |             left = last_n[-1] if cell % n != 0 else 0
+ 14 |             answer = best(cell + 1, last_n[1:] + (0,), introverts, extroverts)
+ 15 |             if introverts > 0:
+ 16 |                 gain = 120 + pair_change[1][up] + pair_change[1][left]
+ 17 |                 rest = best(cell + 1, last_n[1:] + (1,), introverts - 1, extroverts)
+ 18 |                 answer = max(answer, gain + rest)
+ 19 |             if extroverts > 0:
+ 20 |                 gain = 40 + pair_change[2][up] + pair_change[2][left]
+ 21 |                 rest = best(cell + 1, last_n[1:] + (2,), introverts, extroverts - 1)
+ 22 |                 answer = max(answer, gain + rest)
+ 23 |             return answer
+ 25 |         return best(0, (0,) * n, introvertsCount, extrovertsCount)
+
+=== ID: zt-tallest-billboard
+大厂真题 · Tallest Billboard（最高的广告牌）
+题意：从一堆钢筋里挑出两组，各自焊成一根，两根一样高，问最高能有多高。
+解题总结：记事本 `best` 只记「两边差 `gap` 时矮的那边最高多高」，每根钢筋试不用、焊高边、焊矮边三种，最后交出 `best[0]`。
+步骤：`best` 开始是差 0、矮边 0：一根都没焊 / 每根 `rod`：先抄一本 `new_best`，就是不用这根 / 焊到高的那边：差变成 `gap + rod`，矮边还是 `short`，用 `max` 留高的 / 焊到矮的那边：差变成 `abs(gap - rod)`，矮边长高 `min(gap, rod)` / 换上 `new_best`，全部看完交出 `best[0]`
+技巧：动态规划（记事本记最好结果）：只记差，不记两边各多高 / 抄新本子：新结果写新本子，同一根钢筋不会用两次
+关键行：第 8 行 钢筋焊到高的那边：差变大，矮的那边不变；第 11 行 钢筋焊到矮的那边：差变小，矮的那边长高；第 13 行 差是 0 时两边一样高，矮的那边的高度就是答案
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def tallestBillboard(self, rods: List[int]) -> int:
+  3 |         best = {0: 0}
+  4 |         for rod in rods:
+  5 |             new_best = dict(best)
+  6 |             for gap, short in best.items():
+  7 |                 taller_gap = gap + rod
+  8 |                 new_best[taller_gap] = max(new_best.get(taller_gap, 0), short)
+  9 |                 closer_gap = abs(gap - rod)
+ 10 |                 grown_short = short + min(gap, rod)
+ 11 |                 new_best[closer_gap] = max(new_best.get(closer_gap, 0), grown_short)
+ 12 |             best = new_best
+ 13 |         return best[0]
+
+=== ID: zt-minimum-time-to-finish-the-race
+大厂真题 · Minimum Time to Finish the Race（完成比赛的最少时间）
+题意：用会越跑越慢的轮胎跑完规定圈数，可以花时间换新轮胎，问最少要多少秒。
+解题总结：先算 `no_change`：一条轮胎连跑 k 圈最少几秒；再用 `best[i]` 把比赛切成几段，每段换新胎，`best[0]` 设成负换胎时间抵掉第一次。
+步骤：每种轮胎从第一圈试起，`lap_time` 比 `changeTime + first` 还慢就 `break` / `total` 累加每圈时间，用 `min` 记进 `no_change[laps]`，再 `lap_time *= ratio` / `best[0] = -changeTime`，抵掉第一段多算的换胎时间 / 枚举最后一段跑 `laps` 圈（最多 19），`best[i - laps]` 加换胎和 `no_change[laps]`，取最小 / 最后交出 `best[numLaps]`，就是跑完全部圈的最少时间
+技巧：动态规划（拆成小问题）：跑完 i 圈 = 前面几圈 + 最后一段 / 提前停：圈时翻倍很快，十几圈后不如换新胎 / 负数抵消：起点写负的换胎时间，第一段就不用换胎
+关键行：第 10 行 下一圈比换新胎再跑还慢，就不值得继续跑了，停下；第 16 行 第一段不用换胎，先减掉一次换胎时间抵消；第 19 行 枚举最后一段用一条胎跑几圈，加上前面的最少时间
+主解法代码（Python）：
+  1 | import math
+  3 | class Solution:
+  4 |     def minimumFinishTime(self, tires: list[list[int]], changeTime: int, numLaps: int) -> int:
+  5 |         no_change = [math.inf] * 20
+  6 |         for first, ratio in tires:
+  7 |             lap_time = first
+  8 |             total = 0
+  9 |             for laps in range(1, 20):
+ 10 |                 if lap_time > changeTime + first:
+ 11 |                     break
+ 12 |                 total += lap_time
+ 13 |                 no_change[laps] = min(no_change[laps], total)
+ 14 |                 lap_time *= ratio
+ 15 |         best = [math.inf] * (numLaps + 1)
+ 16 |         best[0] = -changeTime
+ 17 |         for i in range(1, numLaps + 1):
+ 18 |             for laps in range(1, min(i, 19) + 1):
+ 19 |                 best[i] = min(best[i], best[i - laps] + changeTime + no_change[laps])
+ 20 |         return best[numLaps]
+
+=== ID: zt-longest-non-decreasing-subarray-after-replacing-at-most-one-element
+大厂真题 · Longest Non-Decreasing Subarray After Replacing at Most One Element（替换至多一个元素后最长非递减子数组）
+题意：最多把一个数改成任意整数，然后找最长的一段连续又不下降的数，交出它的长度。
+解题总结：先算 `ends_here` 和 `starts_here` 两张表，再试改每个位置：接左边段、接右边段，或左邻居不比右邻居大时把两段连起来，取最长。
+步骤：`ends_here` 从左往右算：左邻居不比我大，就是左边加 1 / `starts_here` 从右往左算：我不比右邻居大，就是右边加 1 / 每个位置 `i`：`left` 是左边那段长，`right` 是右边那段长，没有就是 0 / 改成和邻居一样：`best` 取 `left + 1` 和 `right + 1` 里大的 / 左右都有邻居且 `nums[i - 1] <= nums[i + 1]`，再试 `left + 1 + right`
+技巧：前后缀表：先算好以每个位置结尾和开头的最长段 / 改中间一个：改成夹在两邻居中间的数，两段连成一段
+关键行：第 7 行 前一个不比我大，就能接在前面那段后面，长度加 1；第 16 行 把它改成和左邻居或右邻居一样，就能接到一边那段上；第 18 行 左邻居不比右邻居大，改成中间的数，左右两段就连起来了
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def longestSubarray(self, nums: List[int]) -> int:
+  3 |         n = len(nums)
+  4 |         ends_here = [1] * n
+  5 |         for i in range(1, n):
+  6 |             if nums[i - 1] <= nums[i]:
+  7 |                 ends_here[i] = ends_here[i - 1] + 1
+  8 |         starts_here = [1] * n
+  9 |         for i in range(n - 2, -1, -1):
+ 10 |             if nums[i] <= nums[i + 1]:
+ 11 |                 starts_here[i] = starts_here[i + 1] + 1
+ 12 |         best = 0
+ 13 |         for i in range(n):
+ 14 |             left = ends_here[i - 1] if i > 0 else 0
+ 15 |             right = starts_here[i + 1] if i + 1 < n else 0
+ 16 |             best = max(best, left + 1, right + 1)
+ 17 |             if 0 < i < n - 1 and nums[i - 1] <= nums[i + 1]:
+ 18 |                 best = max(best, left + 1 + right)
+ 19 |         return best
+
+=== ID: zt-maximize-fixed-points-after-deletions
+大厂真题 · Maximize Fixed Points After Deletions（删除元素后最大固定点数目）
+题意：可以删掉一些数，删完往左靠，最多能让几个数正好等于自己所在的位置编号？
+解题总结：能当固定点的数要 `value <= index`，记成（要删几个, 数字）放进 `candidates` 排好，再用牌堆 `tails` 加二分找数字一路变大的最长一串。
+步骤：`value <= index` 才放进 `candidates`，记成（`index - value`, `value`） / `candidates.sort()` 先按要删几个排，一样再按数字排 / 按顺序拿 `value`，用 `bisect_left` 在 `tails` 里找位置 `spot` / `spot` 等于牌堆数就新开一堆，否则把那堆顶换成更小的 `value` / 交出 `len(tails)`，就是最多的固定点个数
+技巧：最长上升子序列（一串越来越大的数）：用牌堆加二分来找 / 二分查找（每次砍一半找位置）：`bisect_left` 很快找到该放哪 / 先排序再找：要删的个数只能越来越多
+关键行：第 8 行 数字不比位置大才有希望，前面要删 index - value 个数；第 9 行 按要删几个排好，删的个数只能越来越多；第 12 行 用二分在牌堆里找位置，找数字一个比一个大的最长一串
+主解法代码（Python）：
+  1 | import bisect
+  3 | class Solution:
+  4 |     def maxFixedPoints(self, nums: list[int]) -> int:
+  5 |         candidates = []
+  6 |         for index, value in enumerate(nums):
+  7 |             if value <= index:
+  8 |                 candidates.append((index - value, value))
+  9 |         candidates.sort()
+ 10 |         tails = []
+ 11 |         for _, value in candidates:
+ 12 |             spot = bisect.bisect_left(tails, value)
+ 13 |             if spot == len(tails):
+ 14 |                 tails.append(value)
+ 15 |             else:
+ 16 |                 tails[spot] = value
+ 17 |         return len(tails)
+
+=== ID: zt-number-of-ways-to-form-a-target-string-given-a-dictionary
+大厂真题 · Number of Ways to Form a Target String Given a Dictionary（通过给定词典构造目标字符串的方案数）
+题意：从一些一样长的单词里一列一列往右挑字母，拼出目标词，问一共有多少种拼法。
+解题总结：一列一列看，`counts` 数这一列每个字母几个；`ways[j]` 是拼好前 j 个的方法数，`j` 从大往小，有 `target[j]` 就加上 `ways[j]` 乘个数。
+步骤：`ways` 一排 `goal + 1` 个格子，`ways[0]` 是 1 / 每列 `column` 用 `Counter` 数出每个字母几个，记作 `counts` / `j` 从 `min(column, goal - 1)` 往下数到 0，`letter` 是 `target[j]` / 这列有 `letter`，`ways[j + 1]` 加上 `ways[j] * counts[letter]`，再对 `MOD` 取余 / 所有列看完，交出 `ways[goal]`
+技巧：动态规划（一格格记方法数）：拼好前 j 个的方法数往后接 / 倒着更新：j 从大往小，每列只用一次 / 先数数：同一列同样的字母，个数直接相乘
+关键行：第 9 行 数一数这一列里每个字母各有几个；第 10 行 j 从大往小更新，保证每一列只被用一次；第 13 行 接在前 j 个后面，方法数乘上这个字母在这一列的个数
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def numWays(self, words: List[str], target: str) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         length = len(words[0])
+  5 |         goal = len(target)
+  6 |         ways = [0] * (goal + 1)
+  7 |         ways[0] = 1
+  8 |         for column in range(length):
+  9 |             counts = Counter(word[column] for word in words)
+ 10 |             for j in range(min(column, goal - 1), -1, -1):
+ 11 |                 letter = target[j]
+ 12 |                 if letter in counts:
+ 13 |                     ways[j + 1] = (ways[j + 1] + ways[j] * counts[letter]) % MOD
+ 14 |         return ways[goal]
+
+=== ID: zt-painting-a-grid-with-three-different-colors
+大厂真题 · Painting a Grid With Three Different Colors（用三种不同颜色为网格涂色）
+题意：用红绿蓝三种颜色给 m 行 n 列的格子全部涂色，挨着的格子不能同色，问有多少种涂法。
+解题总结：把一整列当积木：用 `product` 列出上下不同色的列放进 `columns`，算好能左右挨着的 `neighbors`，再一列列往右累加方法数，最后求和。
+步骤：`product(range(3), repeat=m)` 列出所有颜色组合，上下都不同色的放进 `columns` / 每种列 `left`，用 `zip` 比每行颜色都不同的列，编号记进 `friends` / `ways` 先每种都是 1，表示第一列 / 再放 `n - 1` 列：每种列的 `count` 加到它所有 `friend` 的 `new_ways` 上，取余 / 最后交出 `sum(ways) % MOD`
+技巧：一列当积木：m 很小，一列的涂法种类不多 / 动态规划（一列一列往右）：下一列从能挨着的积木加过来 / 先算好邻居表：哪两种列能挨着只算一次
+关键行：第 8 行 一列里上下挨着的格子颜色都不一样，才是合格的积木；第 14 行 同一行颜色都不同，这两种积木才能左右挨着放；第 22 行 下一列的方法数，从所有能挨着它的积木加过来
+主解法代码（Python）：
+  1 | from itertools import product
+  3 | class Solution:
+  4 |     def colorTheGrid(self, m: int, n: int) -> int:
+  5 |         MOD = 10**9 + 7
+  6 |         columns = []
+  7 |         for pattern in product(range(3), repeat=m):
+  8 |             if all(pattern[i] != pattern[i + 1] for i in range(m - 1)):
+  9 |                 columns.append(pattern)
+ 10 |         neighbors = []
+ 11 |         for left in columns:
+ 12 |             friends = []
+ 13 |             for index, right in enumerate(columns):
+ 14 |                 if all(a != b for a, b in zip(left, right)):
+ 15 |                     friends.append(index)
+ 16 |             neighbors.append(friends)
+ 17 |         ways = [1] * len(columns)
+ 18 |         for _ in range(n - 1):
+ 19 |             new_ways = [0] * len(columns)
+ 20 |             for index, count in enumerate(ways):
+ 21 |                 for friend in neighbors[index]:
+ 22 |                     new_ways[friend] = (new_ways[friend] + count) % MOD
+ 23 |             ways = new_ways
+ 24 |         return sum(ways) % MOD
+
+=== ID: zt-new-21-game
+大厂真题 · New 21 Game（新 21 点）
+题意：从 0 分开始一直随机抽分，到 k 分或以上就停，问最后分数不超过 n 的概率。
+解题总结：`chance` 记走到每个分数的机会，等于窗口 `window` 里能跳过来的机会之和除以 `maxPts`；停下的分数加进 `answer`。
+步骤：先看特殊情况：`k` 是 0，或最大也到不了超过 `n`，直接交出 `1.0` / `chance[0]` 是 1，窗口 `window` 先装着 0 分的机会 / `points` 从 1 走到 `n`：`chance[points]` 等于 `window` 除以 `maxPts` / 还没到 `k` 分就会接着抽，加进 `window`；到了 `k` 分就停，加进 `answer` / 离 `points` 超过 `maxPts` 远、又在窗口里的分数，从 `window` 减掉 / 全部算完，交出 `answer`
+技巧：滑动窗口和：像一列火车，前面上一节、后面下一节，总和随时知道 / 动态规划（把大问题拆成小格子，一格一格往后填）：用前面的格子算后面的
+关键行：第 10 行 走到这个分数的机会，就是窗口里那些地方的机会加起来再除以 maxPts；第 12 行 还没满 k 分就还会接着抽，它的机会要加进窗口；第 16 行 离太远的分数一次跳不过来了，把它从窗口里去掉
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def new21Game(self, n: int, k: int, maxPts: int) -> float:
+  3 |         if k == 0 or n >= k - 1 + maxPts:
+  4 |             return 1.0
+  5 |         chance = [0.0] * (n + 1)
+  6 |         chance[0] = 1.0
+  7 |         window = 1.0
+  8 |         answer = 0.0
+  9 |         for points in range(1, n + 1):
+ 10 |             chance[points] = window / maxPts
+ 11 |             if points < k:
+ 12 |                 window += chance[points]
+ 13 |             else:
+ 14 |                 answer += chance[points]
+ 15 |             if 0 <= points - maxPts < k:
+ 16 |                 window -= chance[points - maxPts]
+ 17 |         return answer
+
+=== ID: zt-trionic-array-ii
+大厂真题 · Trionic Array II（三段式数组 II）
+题意：在一串数里找一段先变大、再变小、再变大的连续数，问这样的一段加起来最大是多少。
+解题总结：从左往右看每一步是上坡还是下坡，记三个最好的和 `rise`、`fall`、`rise_again`，用 `rise_again` 更新 `best`。
+步骤：三个状态和 `best` 都先放「负无穷」`NEG`，表示还不存在 / 从位置 1 开始，看 `prev` 到 `cur` 是上坡、下坡还是一样大 / 上坡：先算 `rise_again`（从 `fall` 转来或接着爬），再算 `rise`（或从 `prev` 重开），`fall` 作废 / 下坡：`fall` 从 `rise` 转来或接着下，`rise` 和 `rise_again` 作废 / 一样大：三个状态全部作废 / 每一步都用 `rise_again` 更新 `best`，最后交出它
+技巧：状态机（几种「现在在干嘛」的情况来回切换）：上坡、下坡、再上坡各记一个最好的和 / 负无穷：比谁都小的数，用来表示「这种情况现在还没有」
+关键行：第 12 行 上坡时第三段可以从下坡转过来，也可以接着爬；第 13 行 第一段要么接着爬，要么从上一个数重新开始爬；第 16 行 下坡只能从第一段上坡或接着下坡走过来
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxSumTrionic(self, nums: List[int]) -> int:
+  3 |         NEG = float('-inf')
+  4 |         rise = NEG
+  5 |         fall = NEG
+  6 |         rise_again = NEG
+  7 |         best = NEG
+  8 |         for i in range(1, len(nums)):
+  9 |             prev = nums[i - 1]
+ 10 |             cur = nums[i]
+ 11 |             if prev < cur:
+ 12 |                 rise_again = max(rise_again, fall) + cur
+ 13 |                 rise = max(rise, prev) + cur
+ 14 |                 fall = NEG
+ 15 |             elif prev > cur:
+ 16 |                 fall = max(fall, rise) + cur
+ 17 |                 rise = NEG
+ 18 |                 rise_again = NEG
+ 19 |             else:
+ 20 |                 rise = NEG
+ 21 |                 fall = NEG
+ 22 |                 rise_again = NEG
+ 23 |             best = max(best, rise_again)
+ 24 |         return best
+
+=== ID: zt-minimum-distance-to-type-a-word-using-two-fingers
+大厂真题 · Minimum Distance to Type a Word Using Two Fingers（二指输入的的最小距离）
+题意：用两根手指在特殊键盘上打出一个单词，问两根手指移动的总距离最少是多少。
+解题总结：一根手指总停在上一个字母上，记事本 `best` 只记另一根手指在哪和最少走了多远，每个字母试「同一根走」和「换手指」两种。
+步骤：写小帮手 `distance`：编号整除 6 是行、余数是列，行差加列差；26 表示没用过，走 0 步 / 记事本 `best` 一开始是 {26: 0}：另一根手指还没放下 / 从第二个字母起，算出 `previous` 和 `current` 的编号，准备新记事本 `new_best` / 办法一：上一个字母上的手指走过去，另一根还在 `other`，记 `same_finger` / 办法二：另一根手指走过去，停在 `previous` 的手指变成另一根，记 `switch_finger` / 打完全部字母，交出 `best` 里最小的距离
+技巧：动态规划（把大问题拆成小格子，一格一格往后填）：只记另一根手指的位置 / 曼哈顿距离：行差加列差，像在格子路上只能横走竖走
+关键行：第 14 行 刚才那根手指接着走到当前字母；第 16 行 换另一根手指过去，第一次落下不花距离；第 17 行 换手指后，停在上一个字母的那根手指变成另一根
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minimumDistance(self, word: str) -> int:
+  3 |         def distance(a: int, b: int) -> int:
+  4 |             if a == 26:
+  5 |                 return 0
+  6 |             return abs(a // 6 - b // 6) + abs(a % 6 - b % 6)
+  8 |         best = {26: 0}
+  9 |         for i in range(1, len(word)):
+ 10 |             previous = ord(word[i - 1]) - ord("A")
+ 11 |             current = ord(word[i]) - ord("A")
+ 12 |             new_best = {}
+ 13 |             for other, cost in best.items():
+ 14 |                 same_finger = cost + distance(previous, current)
+ 15 |                 new_best[other] = min(new_best.get(other, same_finger), same_finger)
+ 16 |                 switch_finger = cost + distance(other, current)
+ 17 |                 new_best[previous] = min(new_best.get(previous, switch_finger), switch_finger)
+ 18 |             best = new_best
+ 19 |         return min(best.values())
+
+=== ID: zt-maximum-height-by-stacking-cuboids
+大厂真题 · Maximum Height by Stacking Cuboids （堆叠长方体的最大高度）
+题意：一些长方体可以随便转，挑一些一块摞一块，上面的每条边都不比下面大，问最高能摞多高。
+解题总结：每块的三条边从小到大排好、最长当高，再把所有块排队，`best[i]` 记第 i 块垫底时最高能摞多高。
+步骤：`boxes`：先把每块三条边排好，再把所有块排队，小的在前 / `best[i]` 先设成自己的 `height`，只摆它自己 / 看排在前面的每一块 `top`：三条边都不比这块大，才能放上去 / 能放上去，就试 `best[j] + height`，用 `max` 留更高的 / 每块都可能垫底，交出 `max(best)`
+技巧：排序：先排好队，能放上面的块一定在前面，像排队从矮到高 / 动态规划（把大问题拆成小格子，一格一格往后填）：最长上升子序列的样子，接在前面最好的后面
+关键行：第 3 行 每块三条边排好再整体排队，能放上面的块一定排在前面；第 9 行 三条边都不比下面那块大，才能放上去；第 10 行 接在能放上来的块下面，高度 = 它的最好高度 + 自己的高
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxHeight(self, cuboids: List[List[int]]) -> int:
+  3 |         boxes = sorted(sorted(cuboid) for cuboid in cuboids)
+  4 |         best = [0] * len(boxes)
+  5 |         for i, (width, length, height) in enumerate(boxes):
+  6 |             best[i] = height
+  7 |             for j in range(i):
+  8 |                 top = boxes[j]
+  9 |                 if top[0] <= width and top[1] <= length and top[2] <= height:
+ 10 |                     best[i] = max(best[i], best[j] + height)
+ 11 |         return max(best)
+
+=== ID: zt-number-of-people-aware-of-a-secret
+大厂真题 · Number of People Aware of a Secret（知道秘密的人数）
+题意：第 1 天有一个人知道秘密，大家过几天开始传、再过几天会忘，问第 n 天结束时有几个人知道。
+解题总结：`learned` 记每天新知道的人，`sharing` 每天加上刚满 `delay` 天的、减去刚满 `forget` 天的，最后加最近 `forget` 天的。
+步骤：`learned[1]` 是 1，`sharing` 先是 0 / 第 2 天到第 `n` 天：`delay` 天前新知道的人开始分享，加进 `sharing` / `forget` 天前新知道的人忘了，从 `sharing` 减掉，再对 `MOD` 取余 / 每个分享的人告诉一个新的人：`learned[day]` 就是 `sharing` / 最后把 `learned[n - forget + 1:]` 加起来再取余，交出去
+技巧：差分思想：只记每天新进来的和走掉的，不用一个一个人去数 / 取余：数太大时只留除以 `MOD` 的余数，像钟表转圈
+关键行：第 9 行 刚满 delay 天的那批人开始分享；第 11 行 刚满 forget 天的那批人忘了，不再分享；第 13 行 每个能分享的人告诉一个新的人
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def peopleAwareOfSecret(self, n: int, delay: int, forget: int) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         learned = [0] * (n + 1)
+  5 |         learned[1] = 1
+  6 |         sharing = 0
+  7 |         for day in range(2, n + 1):
+  8 |             if day - delay >= 1:
+  9 |                 sharing += learned[day - delay]
+ 10 |             if day - forget >= 1:
+ 11 |                 sharing -= learned[day - forget]
+ 12 |             sharing %= MOD
+ 13 |             learned[day] = sharing
+ 14 |         return sum(learned[n - forget + 1:]) % MOD
+
+=== ID: zt-maximum-number-of-items-from-sale-i
+大厂真题 · Maximum Number of Items From Sale I（购买最多物品数目 I）
+题意：钱有限，买物品还能白送别的物品，问最多能拿到多少个物品（买的加送的）。
+解题总结：每种物品的第一个当礼包，能拿 1 + 白送数，用背包 `best` 算花多少钱最多拿几个，剩下的钱全买最便宜的。
+步骤：`factor_count` 数每个编号有几个，`biggest` 是最大编号 / 对每个物品，跳着走遍它的倍数，数出白送个数 `free`（扣掉自己） / 礼包能拿 `gain` = 1 + `free` 个，钱倒着做背包更新 `best` / 找最便宜的价格 `cheapest` / 试每种花在礼包上的钱 `money`，剩下的钱买 `cheapest`，用 `answer` 留最多
+技巧：0-1 背包（每样东西最多拿一次，算一定钱能装多少）：钱倒着走 / 跳着数倍数：一步跳 `factor`，正好踩遍它的倍数
+关键行：第 10 行 礼包能拿到自己 1 个，再加上白送的那些；第 12 行 钱倒着算，每个礼包最多只买一次；第 17 行 礼包花这么多钱，剩下的钱全买最便宜的，比一比取最多
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maximumSaleItems(self, items: List[List[int]], budget: int) -> int:
+  3 |         factor_count = Counter(factor for factor, _ in items)
+  4 |         biggest = max(factor_count)
+  5 |         best = [0] * (budget + 1)
+  6 |         for factor, price in items:
+  7 |             free = -1
+  8 |             for multiple in range(factor, biggest + 1, factor):
+  9 |                 free += factor_count[multiple]
+ 10 |             gain = 1 + free
+ 11 |             for money in range(budget, price - 1, -1):
+ 12 |                 best[money] = max(best[money], best[money - price] + gain)
+ 13 |         cheapest = min(price for _, price in items)
+ 14 |         answer = 0
+ 15 |         for money in range(budget + 1):
+ 16 |             extra = (budget - money) // cheapest
+ 17 |             answer = max(answer, best[money] + extra)
+ 18 |         return answer

@@ -1,0 +1,534 @@
+=== ID: ext-decode-ways-ii
+LeetCode #639 · Decode Ways II（解码方法 II）· Hard · 分类：动态规划
+题意：一串数字按 1→A、2→B…26→Z 变回字母，`*` 可以当 1~9 里任意一个。一共有多少种变法？答案要除以 10^9+7 取余数。
+整体思路：像爬楼梯：每一步可以把最后 1 个字符变成一个字母，也可以把最后 2 个字符合起来变成一个字母。用表格 `ways` 记下「前 i 个字符有几种变法」：它等于「最后 1 个字符能变几种字母 × 前 i-1 个的变法」加上「最后 2 个字符能变几种字母 × 前 i-2 个的变法」。`*` 能当 1~9，能变的字母更多，所以请两个小帮手专门来数。
+代码：
+  1| class Solution:
+  2|     def numDecodings(self, s: str) -> int:
+  3|         MOD = 10 ** 9 + 7
+  4|         n = len(s)
+  5|         # ways[i]: how many ways to decode the first i characters
+  6|         ways = [0] * (n + 1)
+  7|         ways[0] = 1
+  8|         for i in range(1, n + 1):
+  9|             # the last character alone becomes one letter
+ 10|             one = self.count_one(s[i - 1])
+ 11|             ways[i] = one * ways[i - 1]
+ 12|             # the last two characters together become one letter
+ 13|             if i >= 2:
+ 14|                 two = self.count_two(s[i - 2], s[i - 1])
+ 15|                 ways[i] = ways[i] + two * ways[i - 2]
+ 16|             ways[i] = ways[i] % MOD
+ 17|         return ways[n]
+ 18| 
+ 19|     def count_one(self, c):
+ 20|         # how many letters (1~9) one character can mean
+ 21|         if c == '*':
+ 22|             return 9
+ 23|         if c == '0':
+ 24|             return 0
+ 25|         return 1
+ 26| 
+ 27|     def count_two(self, a, b):
+ 28|         # how many letters (10~26) two characters can mean
+ 29|         if a == '*' and b == '*':
+ 30|             return 15
+ 31|         if a == '*':
+ 32|             if b <= '6':
+ 33|                 return 2
+ 34|             return 1
+ 35|         if b == '*':
+ 36|             if a == '1':
+ 37|                 return 9
+ 38|             if a == '2':
+ 39|                 return 6
+ 40|             return 0
+ 41|         number = int(a + b)
+ 42|         if 10 <= number <= 26:
+ 43|             return 1
+ 44|         return 0
+
+=== ID: ext-count-of-smaller-numbers-after-self
+LeetCode #315 · Count of Smaller Numbers After Self（计算右侧小于当前元素的个数）· Hard · 分类：数组与哈希
+题意：给你一排数字：对每个数字，数一数它右边有几个数比它小，按原来的顺序把这些个数交出来。
+整体思路：像两支按从矮到高排好的小队合并成一队（归并排序）。关键：左队的人原来都站在右队所有人的左边。合并时，每次让两队排头里更矮的先走；左队某人走进新队时，右队已经先走进去的人都比他矮，而且原来都在他右边——这正是要数的，把人数加给他。整队先对半分开、各自排好（请更小的自己帮忙），再一层层合并，就全数完了。
+代码：
+  1| class Solution:
+  2|     def countSmaller(self, nums: list[int]) -> list[int]:
+  3|         counts = [0] * len(nums)
+  4| 
+  5|         # sort the positions by their numbers, and count while merging
+  6|         def sort_and_count(positions):
+  7|             if len(positions) <= 1:
+  8|                 return positions
+  9|             middle = len(positions) // 2
+ 10|             left = sort_and_count(positions[:middle])
+ 11|             right = sort_and_count(positions[middle:])
+ 12|             merged = []
+ 13|             i = 0
+ 14|             j = 0
+ 15|             while i < len(left) and j < len(right):
+ 16|                 if nums[left[i]] <= nums[right[j]]:
+ 17|                     # the j numbers already taken from right are smaller, and were on its right
+ 18|                     counts[left[i]] += j
+ 19|                     merged.append(left[i])
+ 20|                     i += 1
+ 21|                 else:
+ 22|                     merged.append(right[j])
+ 23|                     j += 1
+ 24|             while i < len(left):
+ 25|                 counts[left[i]] += j
+ 26|                 merged.append(left[i])
+ 27|                 i += 1
+ 28|             while j < len(right):
+ 29|                 merged.append(right[j])
+ 30|                 j += 1
+ 31|             return merged
+ 32| 
+ 33|         sort_and_count(list(range(len(nums))))
+ 34|         return counts
+
+=== ID: ext-minimum-height-trees
+LeetCode #310 · Minimum Height Trees（最小高度树）· Medium · 分类：图
+题意：给你一棵树（点用路连在一起、没有圈）：选哪些点当根，能让树最矮？把它们都找出来。
+整体思路：像剥洋葱：最外面一层是叶子（只连着一条路的点），它们站在最边上，当根不划算。一层一层把叶子剥掉，每剥一层，树就从外面短一截；剥到最后剩下的 1 个或 2 个点，就在树的正中间，拿它们当根，离最远的点最近，树最矮。剥的时候，叶子被剥掉，它邻居的路就少一条；邻居只剩一条路时，就成了下一层的叶子。
+代码：
+  1| class Solution:
+  2|     def findMinHeightTrees(self, n: int, edges: list[list[int]]) -> list[int]:
+  3|         if n == 1:
+  4|             return [0]
+  5|         neighbors = []
+  6|         for i in range(n):
+  7|             neighbors.append([])
+  8|         degree = [0] * n
+  9|         for a, b in edges:
+ 10|             neighbors[a].append(b)
+ 11|             neighbors[b].append(a)
+ 12|             degree[a] += 1
+ 13|             degree[b] += 1
+ 14|         # leaves: nodes with only one road
+ 15|         leaves = []
+ 16|         for i in range(n):
+ 17|             if degree[i] == 1:
+ 18|                 leaves.append(i)
+ 19|         remaining = n
+ 20|         # peel off the outer layer of leaves again and again, like an onion
+ 21|         while remaining > 2:
+ 22|             remaining -= len(leaves)
+ 23|             new_leaves = []
+ 24|             for leaf in leaves:
+ 25|                 for other in neighbors[leaf]:
+ 26|                     degree[other] -= 1
+ 27|                     if degree[other] == 1:
+ 28|                         new_leaves.append(other)
+ 29|             leaves = new_leaves
+ 30|         return leaves
+
+=== ID: ext-longest-univalue-path
+LeetCode #687 · Longest Univalue Path（最长同值路径）· Medium · 分类：二叉树
+题意：在二叉树里找一条路，路上每个点的数字都一样；这条路最多有几条连线？路不一定要经过树根。
+整体思路：树像家谱。一条「同值路」会在它最高的那个家人处拐弯：往左下走一截，再往右下走一截。所以对每个家人，算出从他往下、数字一路都和他一样的最长「手臂」：左臂几条线、右臂几条线。左臂 + 右臂就是在他这里拐弯的最长路，用来刷新记录 `self.best`。小帮手 `arm` 请更小的自己（递归）先算出孩子们的手臂，再算自己的，最后把较长的一条手臂交给上一层。
+代码：
+  1| # Definition for a binary tree node.
+  2| # class TreeNode:
+  3| #     def __init__(self, val=0, left=None, right=None):
+  4| #         self.val = val
+  5| #         self.left = left
+  6| #         self.right = right
+  7| class Solution:
+  8|     def longestUnivaluePath(self, root: TreeNode | None) -> int:
+  9|         self.best = 0
+ 10| 
+ 11|         def arm(node):
+ 12|             # longest same-value line going down from node (counts edges)
+ 13|             if node is None:
+ 14|                 return 0
+ 15|             left = arm(node.left)
+ 16|             right = arm(node.right)
+ 17|             left_arm = 0
+ 18|             right_arm = 0
+ 19|             if node.left is not None and node.left.val == node.val:
+ 20|                 left_arm = left + 1
+ 21|             if node.right is not None and node.right.val == node.val:
+ 22|                 right_arm = right + 1
+ 23|             if left_arm + right_arm > self.best:
+ 24|                 self.best = left_arm + right_arm
+ 25|             return max(left_arm, right_arm)
+ 26| 
+ 27|         arm(root)
+ 28|         return self.best
+
+=== ID: ext-count-sub-islands
+LeetCode #1905 · Count Sub Islands（统计子岛屿）· Medium · 分类：图
+题意：两张一样大的地图（1 是陆地，0 是水）。grid2 里有几座岛，它的每一格在 grid1 里也都是陆地？
+整体思路：一格一格扫 grid2，碰到还没去过的陆地，就把这一整座岛走一遍：用一摞盘子 `stack` 记下还要去的格子，走过的格子改成 0，免得重复走。走的时候顺便看 grid1 的同一个位置：只要有一格在 grid1 里是水，这座岛就不算子岛屿。整座岛走完，如果每一格在 grid1 里都是陆地，就数它一个。
+代码：
+  1| class Solution:
+  2|     def countSubIslands(self, grid1: List[List[int]], grid2: List[List[int]]) -> int:
+  3|         rows = len(grid2)
+  4|         cols = len(grid2[0])
+  5|         count = 0
+  6|         for r in range(rows):
+  7|             for c in range(cols):
+  8|                 if grid2[r][c] != 1:
+  9|                     continue
+ 10|                 # walk over this whole island of grid2
+ 11|                 is_sub = True
+ 12|                 grid2[r][c] = 0
+ 13|                 stack = [(r, c)]
+ 14|                 while stack:
+ 15|                     cr, cc = stack.pop()
+ 16|                     if grid1[cr][cc] == 0:
+ 17|                         is_sub = False
+ 18|                     for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+ 19|                         nr = cr + dr
+ 20|                         nc = cc + dc
+ 21|                         if 0 <= nr < rows and 0 <= nc < cols and grid2[nr][nc] == 1:
+ 22|                             grid2[nr][nc] = 0
+ 23|                             stack.append((nr, nc))
+ 24|                 if is_sub:
+ 25|                     count += 1
+ 26|         return count
+
+=== ID: ext-maximum-palindromes-after-operations
+LeetCode #3035 · Maximum Palindromes After Operations（回文字符串的最大数量）· Medium · 分类：双指针
+题意：一堆单词里的字母可以随便互相交换（每个单词长度不变）：换完以后，最多能有几个单词是回文（正着读、倒着读都一样）？
+整体思路：字母能随便换，所以只要看「一共有哪些字母」和「每个单词多长」。回文两边对称：长度为 L 的单词需要 L // 2 对一样的字母，长度是单数时，正中间那格放什么都行。先数出所有字母一共能凑几对，再把单词按长短排好，从最短的开始，一个一个用对子把它变成回文，对子不够就停。短的用的对子少，先做短的，做出来的个数最多。
+代码：
+  1| class Solution:
+  2|     def maxPalindromesAfterOperations(self, words: List[str]) -> int:
+  3|         # letters can be swapped freely, so pour all letters into one pile
+  4|         letter_count = Counter()
+  5|         for word in words:
+  6|             for ch in word:
+  7|                 letter_count[ch] += 1
+  8|         # how many pairs of the same letter we can make
+  9|         pairs = 0
+ 10|         for ch in letter_count:
+ 11|             pairs += letter_count[ch] // 2
+ 12|         # short words need fewer pairs, so fill them first
+ 13|         lengths = []
+ 14|         for word in words:
+ 15|             lengths.append(len(word))
+ 16|         lengths.sort()
+ 17|         made = 0
+ 18|         for length in lengths:
+ 19|             need = length // 2
+ 20|             if need > pairs:
+ 21|                 break
+ 22|             pairs -= need
+ 23|             made += 1
+ 24|         return made
+
+=== ID: ext-count-substrings-that-can-be-rearranged-to-contain-a-string-ii
+LeetCode #3298 · Count Substrings That Can Be Rearranged to Contain a String II（统计重新排列后包含另一个字符串的子字符串数目 II）· Hard · 分类：滑动窗口
+题意：在 word1 里数一数：有多少段连续的片段，里面的字母够拼出整个 word2（每种字母的个数都够）？
+整体思路：像拿一个能伸缩的框（滑动窗口）在 `word1` 上从左往右滑。记事本 `need` 记每种字母还差几个，`missing` 记一共还差几个。右边每吃进一个字母就记一笔账；一旦一个都不差，说明框里的字母够了，就从左边一个个吐出字母，直到又不够为止。这时 `left` 前面的每个位置当起点都够用，所以以当前字母结尾的合格片段正好有 `left` 段，全部加起来就是答案。
+代码：
+  1| from collections import Counter
+  2| 
+  3| 
+  4| class Solution:
+  5|     def validSubstringCount(self, word1: str, word2: str) -> int:
+  6|         need = Counter(word2)
+  7|         missing = len(word2)
+  8|         left = 0
+  9|         answer = 0
+ 10|         for right in range(len(word1)):
+ 11|             letter = word1[right]
+ 12|             if need[letter] > 0:
+ 13|                 missing -= 1
+ 14|             need[letter] -= 1
+ 15|             while missing == 0:
+ 16|                 out = word1[left]
+ 17|                 need[out] += 1
+ 18|                 if need[out] > 0:
+ 19|                     missing += 1
+ 20|                 left += 1
+ 21|             answer += left
+ 22|         return answer
+
+=== ID: ext-string-to-integer-atoi
+LeetCode #8 · String to Integer (atoi)（字符串转换整数 (atoi)）· Medium · 分类：位运算
+题意：从左往右读一个字符串：跳过开头的空格，认出正负号，读进连着的数字变成整数；太大或太小就卡在规定范围的边上。
+整体思路：像用手指一个字一个字往右读。第一步：开头的空格全部跳过。第二步：看有没有「+」或「-」，记住是正还是负。第三步：把连着的数字一个一个读进来，每读一个，原来的数就乘 10 再加上它，就像在后面添一位；遇到不是数字的就停。最后乘上正负号；如果超出了题目的范围（大约正负 21 亿），就改成最近的边界。
+代码：
+  1| class Solution:
+  2|     def myAtoi(self, s: str) -> int:
+  3|         i = 0
+  4|         n = len(s)
+  5|         while i < n and s[i] == ' ':
+  6|             i += 1
+  7|         sign = 1
+  8|         if i < n and (s[i] == '+' or s[i] == '-'):
+  9|             if s[i] == '-':
+ 10|                 sign = -1
+ 11|             i += 1
+ 12|         number = 0
+ 13|         while i < n and s[i].isdigit():
+ 14|             number = number * 10 + int(s[i])
+ 15|             i += 1
+ 16|         number = sign * number
+ 17|         if number > 2**31 - 1:
+ 18|             return 2**31 - 1
+ 19|         if number < -2**31:
+ 20|             return -2**31
+ 21|         return number
+
+=== ID: ext-insert-greatest-common-divisors-in-linked-list
+LeetCode #2807 · Insert Greatest Common Divisors in Linked List（在链表中插入最大公约数）· Medium · 分类：链表
+题意：一条装着数字的链表，在每两个相邻的数中间插进一个新数：它俩的最大公约数。
+整体思路：链表像一列火车，每节车厢装一个数字，车厢之间用挂钩连着。用一根手指从第一节开始指：只要后面还有车厢，就造一节新车厢，里面放这两节数字的最大公约数（能同时整除两个数的最大的数），插到它们中间：先把前一节的挂钩挂到新车厢上，再让新车厢挂上后一节。然后手指跳过新车厢，去下一节接着做，直到最后一节。
+代码：
+  1| import math
+  2| 
+  3| 
+  4| # Definition for singly-linked list.
+  5| # class ListNode:
+  6| #     def __init__(self, val=0, next=None):
+  7| #         self.val = val
+  8| #         self.next = next
+  9| class Solution:
+ 10|     def insertGreatestCommonDivisors(self, head: Optional[ListNode]) -> Optional[ListNode]:
+ 11|         current = head
+ 12|         while current.next is not None:
+ 13|             next_node = current.next
+ 14|             # a new car holding the gcd of its two neighbours
+ 15|             middle = ListNode(math.gcd(current.val, next_node.val))
+ 16|             current.next = middle
+ 17|             middle.next = next_node
+ 18|             current = next_node
+ 19|         return head
+
+=== ID: ext-sort-even-and-odd-indices-independently
+LeetCode #2164 · Sort Even and Odd Indices Independently（对奇偶下标分别排序）· Easy · 分类：双指针
+题意：双数位置上的数从小到大排，单数位置上的数从大到小排，两组各排各的，交出排好后的数组。
+整体思路：把队伍按位置分成两组：双数位置（0、2、4……）一组，单数位置（1、3、5……）一组。双数组从小到大排，单数组从大到小排。最后按原来的位置放回去：双数位置从双数组里依次拿，单数位置从单数组里依次拿。例子 [4,1,2,3]：双数组 [4,2] 排成 [2,4]，单数组 [1,3] 排成 [3,1]，放回去得到 [2,3,4,1]。
+代码：
+  1| class Solution:
+  2|     def sortEvenOdd(self, nums: list[int]) -> list[int]:
+  3|         evens = []
+  4|         odds = []
+  5|         for i in range(len(nums)):
+  6|             if i % 2 == 0:
+  7|                 evens.append(nums[i])
+  8|             else:
+  9|                 odds.append(nums[i])
+ 10|         evens.sort()
+ 11|         odds.sort(reverse=True)
+ 12|         answer = []
+ 13|         for i in range(len(nums)):
+ 14|             if i % 2 == 0:
+ 15|                 answer.append(evens[i // 2])
+ 16|             else:
+ 17|                 answer.append(odds[i // 2])
+ 18|         return answer
+
+=== ID: ext-length-of-longest-fibonacci-subsequence
+LeetCode #873 · Length of Longest Fibonacci Subsequence（最长的斐波那契子序列的长度）· Medium · 分类：动态规划
+题意：从一排递增的数里按顺序挑出一些数，让每个数都等于前两个数的和，最长能挑几个（不到 3 个就交 0）？
+整体思路：斐波那契式就像数字接龙：下一个数 = 前两个数的和。开头两个数一旦选好，后面每个数就都定死了。所以把所有「开头两个数」都试一遍，然后一直接龙：只要前两个数的和在数组里，就接上它，长度加 1。数组从小到大排，和一定比前面的数大，所以接上的数一定在后面，顺序没问题。所有试过的里面取最长的，不到 3 个就不算。
+代码：
+  1| class Solution:
+  2|     def lenLongestFibSubseq(self, arr: list[int]) -> int:
+  3|         numbers = set(arr)
+  4|         longest = 0
+  5|         for i in range(len(arr)):
+  6|             for j in range(i + 1, len(arr)):
+  7|                 # use arr[i], arr[j] as the first two numbers and keep going
+  8|                 a = arr[i]
+  9|                 b = arr[j]
+ 10|                 length = 2
+ 11|                 while a + b in numbers:
+ 12|                     c = a + b
+ 13|                     a = b
+ 14|                     b = c
+ 15|                     length += 1
+ 16|                 if length >= 3:
+ 17|                     longest = max(longest, length)
+ 18|         return longest
+
+=== ID: ext-wiggle-sort-ii
+LeetCode #324 · Wiggle Sort II（摆动排序 II）· Medium · 分类：堆
+题意：把一排数重新排成「小、大、小、大……」：第 0 个 < 第 1 个 > 第 2 个 < 第 3 个……直接改原来这一排，不用交出东西。
+整体思路：像让高矮个子交替站队。先把数从小到大排好，分成矮的一半和高的一半。矮的一半站第 0、2、4……个位置，高的一半站第 1、3、5……个位置，每个高个子两边就都是矮个子。关键是两半都要从大往小倒着放：矮的一半里最大的站到最前面，高的一半里最小的站到最后面。这两个数可能一样大，这样它们就被分开了，不会挨在一起。
+代码：
+  1| class Solution:
+  2|     def wiggleSort(self, nums: list[int]) -> None:
+  3|         # change nums itself; nothing to return
+  4|         sorted_nums = sorted(nums)
+  5|         n = len(nums)
+  6|         # the smaller half is sorted_nums[0] .. sorted_nums[half - 1]
+  7|         half = (n + 1) // 2
+  8|         # even places (0, 2, 4, ...) get the smaller half, biggest first
+  9|         index = half - 1
+ 10|         for i in range(0, n, 2):
+ 11|             nums[i] = sorted_nums[index]
+ 12|             index -= 1
+ 13|         # odd places (1, 3, 5, ...) get the bigger half, biggest first
+ 14|         index = n - 1
+ 15|         for i in range(1, n, 2):
+ 16|             nums[i] = sorted_nums[index]
+ 17|             index -= 1
+
+=== ID: ext-count-ways-to-build-good-strings
+LeetCode #2466 · Count Ways To Build Good Strings（统计构造好字符串的方案数）· Medium · 分类：动态规划
+题意：从空字符串开始，每次在末尾加 zero 个 0 或者 one 个 1。能拼出多少种长度在 low 到 high 之间的字符串？
+整体思路：像爬楼梯：每一步可以跨 `zero` 级（加一串 0），也可以跨 `one` 级（加一串 1）。长度正好是 L 的字符串，最后一步要么加了一串 0，要么加了一串 1，所以种数 = 长度 L-zero 的种数 + 长度 L-one 的种数。从短到长把表格填好，再把 `low` 到 `high` 的格子加起来。数字会很大，所以随时只留除以 10^9+7 的余数。
+代码：
+  1| class Solution:
+  2|     def countGoodStrings(self, low: int, high: int, zero: int, one: int) -> int:
+  3|         MOD = 10**9 + 7
+  4|         # ways[length] = how many different strings have exactly this length
+  5|         ways = [0] * (high + 1)
+  6|         ways[0] = 1
+  7|         for length in range(1, high + 1):
+  8|             if length >= zero:
+  9|                 ways[length] += ways[length - zero]
+ 10|             if length >= one:
+ 11|                 ways[length] += ways[length - one]
+ 12|             ways[length] %= MOD
+ 13|         answer = 0
+ 14|         for length in range(low, high + 1):
+ 15|             answer += ways[length]
+ 16|         return answer % MOD
+
+=== ID: ext-number-of-ways-to-reach-a-position-after-exactly-k-steps
+LeetCode #2400 · Number of Ways to Reach a Position After Exactly k Steps（恰好移动 k 步到达某一位置的方法数目）· Medium · 分类：动态规划
+题意：站在数轴上的 startPos，每步向左或向右走一格。正好走 k 步到达 endPos，有几种不同的走法？答案除以 10^9+7 取余。
+整体思路：不管怎么走，朝终点方向走的步数减去反方向的步数，一定等于起点到终点的距离；两种步数加起来又正好是 k。所以朝终点走几步是算得出来的！剩下的问题只是：k 步里挑哪几步朝终点走？就像 k 个格子里挑几个涂颜色，挑法的个数叫「组合数」。例子 1：3 步里 2 步向右、1 步向左，向左那步可以是第 1、2 或 3 步，共 3 种。
+代码：
+  1| import math
+  2| 
+  3| 
+  4| class Solution:
+  5|     def numberOfWays(self, startPos: int, endPos: int, k: int) -> int:
+  6|         MOD = 10**9 + 7
+  7|         distance = abs(endPos - startPos)
+  8|         if distance > k:
+  9|             return 0
+ 10|         # the extra steps must come in pairs: one step away, one step back
+ 11|         if (k - distance) % 2 == 1:
+ 12|             return 0
+ 13|         toward = (k + distance) // 2
+ 14|         # choose which of the k steps go toward endPos
+ 15|         return math.comb(k, toward) % MOD
+
+=== ID: ext-search-a-2d-matrix-ii
+LeetCode #240 · Search a 2D Matrix II（搜索二维矩阵 II）· Medium · 分类：二分查找
+题意：方格里每一行从左到右变大，每一列从上到下变大。判断目标数 target 在不在这个方格里。
+整体思路：从右上角出发，这个位置很特别：在它那一行里它最大，在它那一列里它最小。拿它和 `target` 比：一样就找到了；它比 `target` 大，它下面的数只会更大，这一列都不可能，往左走一列；它比 `target` 小，它左边的数只会更小，这一行都不可能，往下走一行。每走一步都能排除一整行或一整列，走出方格还没找到，就是没有。
+代码：
+  1| class Solution:
+  2|     def searchMatrix(self, matrix: List[List[int]], target: int) -> bool:
+  3|         # start at the top-right corner
+  4|         row = 0
+  5|         col = len(matrix[0]) - 1
+  6|         while row < len(matrix) and col >= 0:
+  7|             value = matrix[row][col]
+  8|             if value == target:
+  9|                 return True
+ 10|             elif value > target:
+ 11|                 col -= 1
+ 12|             else:
+ 13|                 row += 1
+ 14|         return False
+
+=== ID: ext-furthest-point-from-origin
+LeetCode #2833 · Furthest Point From Origin（距离原点最远的点）· Easy · 分类：字符串
+题意：一串 L、R、_：L 往左走一步，R 往右走一步，_ 往左往右随你选。全部走完，最远能离起点多远？
+整体思路：L 和 R 的方向是定死的，先数一数各有几个：一左一右会互相抵消，最后剩下「L 的个数和 R 的个数差几」步，偏向多的那一边。`_` 可以随便选方向，那就全部跟着往同一边走，每一个都让距离再多 1。所以答案 = L 和 R 的个数差 + `_` 的个数。
+代码：
+  1| class Solution:
+  2|     def furthestDistanceFromOrigin(self, moves: str) -> int:
+  3|         left = 0
+  4|         right = 0
+  5|         free = 0
+  6|         for move in moves:
+  7|             if move == 'L':
+  8|                 left += 1
+  9|             elif move == 'R':
+ 10|                 right += 1
+ 11|             else:
+ 12|                 free += 1
+ 13|         return abs(left - right) + free
+
+=== ID: ext-length-of-the-longest-alphabetical-continuous-substring
+LeetCode #2414 · Length of the Longest Alphabetical Continuous Substring（最长的字母序连续子字符串的长度）· Medium · 分类：数组与哈希
+题意：在一串小写字母里，找出最长的一段按字母表顺序紧挨着的字母（像 abc），交出它有几个字母。
+整体思路：从左往右数一数。`current` 记着「到这个字母为止，紧挨着的一段有多长」。如果这个字母正好是前一个字母在字母表里的下一个（比如 b 跟在 a 后面），这一段就再长 1；否则从这个字母重新开始数，长度回到 1。一边数，一边用 `best` 记下最长的。
+代码：
+  1| class Solution:
+  2|     def longestContinuousSubstring(self, s: str) -> int:
+  3|         best = 1
+  4|         current = 1
+  5|         for i in range(1, len(s)):
+  6|             if ord(s[i]) == ord(s[i - 1]) + 1:
+  7|                 current += 1
+  8|             else:
+  9|                 current = 1
+ 10|             if current > best:
+ 11|                 best = current
+ 12|         return best
+
+=== ID: ext-number-of-ways-to-split-array
+LeetCode #2270 · Number of Ways to Split Array（分割数组的方案数）· Medium · 分类：数组与哈希
+题意：把一排数从中间某处切成左右两段（两段都不能空），要左边的和大于等于右边的和；有几种切法？
+整体思路：像切一条长蛋糕：切口从左往右一个一个试。每试一个切口，左边的和只要在上一次的基础上再加一个数就行；右边的和也不用重新加，用总和减去左边就是。左边大于等于右边，就数一个。右边至少要留一块，所以最后一个数后面不能切。
+代码：
+  1| class Solution:
+  2|     def waysToSplitArray(self, nums: List[int]) -> int:
+  3|         total = sum(nums)
+  4|         left_sum = 0
+  5|         count = 0
+  6|         for i in range(len(nums) - 1):
+  7|             left_sum += nums[i]
+  8|             right_sum = total - left_sum
+  9|             if left_sum >= right_sum:
+ 10|                 count += 1
+ 11|         return count
+
+=== ID: ext-sort-array-by-parity
+LeetCode #905 · Sort Array By Parity（按奇偶排序数组）· Easy · 分类：双指针
+题意：把数组里的偶数都放到前面、奇数都放到后面，交出任意一种这样的排法。
+整体思路：准备两个篮子：一个装偶数，一个装奇数。把数字一个一个拿出来，除以 2 余 0 的是偶数，放进偶数篮子；否则放进奇数篮子。最后把偶数篮子和奇数篮子前后接起来就好了。比如 [3,1,2,4] 得到 [2,4,3,1]。
+代码：
+  1| class Solution:
+  2|     def sortArrayByParity(self, nums: list[int]) -> list[int]:
+  3|         evens = []
+  4|         odds = []
+  5|         for number in nums:
+  6|             if number % 2 == 0:
+  7|                 evens.append(number)
+  8|             else:
+  9|                 odds.append(number)
+ 10|         return evens + odds
+
+=== ID: ext-count-common-words-with-one-occurrence
+LeetCode #2085 · Count Common Words With One Occurrence（统计出现过一次的公共字符串）· Easy · 分类：数组与哈希
+题意：有两串单词，数一数：有几个单词在两串里都正好只出现了一次？
+整体思路：分别给两串单词各做一本记事本（字典），记下每个单词出现了几次。然后翻第一本记事本，一个单词一个单词地看：如果它在第一本里是 1 次，在第二本里也是 1 次，就算一个。数完就是答案。
+代码：
+  1| class Solution:
+  2|     def countWords(self, words1: List[str], words2: List[str]) -> int:
+  3|         count1 = Counter(words1)
+  4|         count2 = Counter(words2)
+  5|         answer = 0
+  6|         for word in count1:
+  7|             if count1[word] == 1 and count2[word] == 1:
+  8|                 answer += 1
+  9|         return answer
+
+=== ID: ext-teemo-attacking
+LeetCode #495 · Teemo Attacking（提莫攻击）· Easy · 分类：区间
+题意：提莫在给定的时刻出手，每次让对手中毒 duration 秒；毒还没结束又被打中，就从这一刻重新计时：对手一共中毒几秒？
+整体思路：中毒像一个倒计时闹钟，每被打一次就重新拨到 `duration` 秒。看相邻两次攻击隔了多久：间隔比中毒时间长，这次能完整算满 `duration` 秒；间隔更短，闹钟被提前重拨，这次只能算间隔那么多秒。所以每次攻击都算「间隔和中毒时间里小的那个」。最后一次攻击后面没人打断，算满 `duration` 秒。全部加起来就是答案。
+代码：
+  1| class Solution:
+  2|     def findPoisonedDuration(self, timeSeries: list[int], duration: int) -> int:
+  3|         total = 0
+  4|         for i in range(len(timeSeries) - 1):
+  5|             gap = timeSeries[i + 1] - timeSeries[i]
+  6|             total += min(gap, duration)
+  7|         total += duration   # the last attack always lasts the full time
+  8|         return total

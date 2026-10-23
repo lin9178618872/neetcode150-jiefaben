@@ -1,0 +1,711 @@
+{
+ "id": "design-twitter-feed",
+ "vars": [
+  {
+   "was": "看动态时，自己发的推也能看到",
+   "now": "看动态时只看关注的人发的推，自己发的推不出现",
+   "title": "只看别人的推",
+   "ask": "做一个迷你推特：`postTweet` 发推，`follow` 关注，`unfollow` 取关，都和原题一样。只有 `getNewsFeed` 变了：它交出用户关注的人发的最新 10 条推的编号（从新到旧），自己发的推不算在里面，就算自己关注了自己也一样。",
+   "fn": "Twitter",
+   "tests": [
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "getNewsFeed",
+      "postTweet",
+      "follow",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       10
+      ],
+      [
+       1
+      ],
+      [
+       2,
+       20
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      [],
+      null,
+      null,
+      [
+       20
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "follow",
+      "getNewsFeed",
+      "postTweet",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       5
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       1
+      ],
+      [
+       2,
+       6
+      ],
+      [
+       2
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      [],
+      null,
+      []
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "follow",
+      "follow",
+      "postTweet",
+      "getNewsFeed",
+      "unfollow",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       2,
+       21
+      ],
+      [
+       3,
+       31
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       2,
+       22
+      ],
+      [
+       1
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       22,
+       31,
+       21
+      ],
+      null,
+      [
+       22,
+       21
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "follow",
+      "postTweet",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       2,
+       1
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       2,
+       4
+      ],
+      [
+       2,
+       5
+      ],
+      [
+       2,
+       6
+      ],
+      [
+       2,
+       7
+      ],
+      [
+       2,
+       8
+      ],
+      [
+       2,
+       9
+      ],
+      [
+       2,
+       10
+      ],
+      [
+       2,
+       11
+      ],
+      [
+       2,
+       12
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       100
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       12,
+       11,
+       10,
+       9,
+       8,
+       7,
+       6,
+       5,
+       4,
+       3
+      ]
+     ]
+    }
+   ],
+   "hint": "原题在这里把自己放进关注袋子 `self.follows[userId].add(userId)`；这次要看不到自己，就反过来用 `discard` 把自己拿出来。",
+   "code": "from collections import defaultdict\nimport heapq\nfrom typing import List\n\nclass Twitter:\n    def __init__(self):\n        # time 越小表示越新（我们用 0, -1, -2... 这样最小的就是最新）\n        self.time = 0\n\n        # 发推记录：\n        # tweets[userId] = [[time, tweetId], [time, tweetId], ...]\n        self.tweets = defaultdict(list)\n\n        # 关注关系：\n        # follows[userId] = set(这个用户关注了谁)\n        self.follows = defaultdict(set)\n\n    def postTweet(self, userId: int, tweetId: int) -> None:\n        # 1) 把这条推存到 userId 的推文列表里\n        self.tweets[userId].append([self.time, tweetId])\n\n        # 2) 更新全局时间（下一条推会更“新”）\n        self.time -= 1\n\n    def getNewsFeed(self, userId: int) -> List[int]:\n        # 目标：返回 userId 看到的最新 10 条 tweetId\n        result = []\n\n        # 小根堆：堆顶是 “最小的 time” => 也就是 “最新的推”\n        heap = []\n\n        # 0) 这次只看别人的推，所以把自己从关注集合里拿掉\n        self.follows[userId].discard(userId)\n\n        # 1) 先把：每个关注的人 的 “最后一条推（最新那条）” 放进堆里\n        for who in self.follows[userId]:\n            # 如果这个人从来没发过推，跳过\n            if len(self.tweets[who]) == 0:\n                continue\n\n            # 这个人的最新推在列表最后\n            last_index = len(self.tweets[who]) - 1\n            t, tid = self.tweets[who][last_index]\n\n            # 堆里放： [time, tweetId, 这个人是谁, 下一条要取的索引]\n            # next_index = last_index - 1 表示下一次从他那里取更旧的一条\n            heapq.heappush(heap, [t, tid, who, last_index - 1])\n\n        # 2) 不断从堆里弹出“当前全局最新的一条推”\n        #    每弹出一条，就把这个人的下一条（更旧的）再塞回堆\n        while heap and len(result) < 10:\n            t, tid, who, next_index = heapq.heappop(heap)\n            result.append(tid)\n\n            # 如果这个人还有更旧的推，就继续加入堆\n            if next_index >= 0:\n                t2, tid2 = self.tweets[who][next_index]\n                heapq.heappush(heap, [t2, tid2, who, next_index - 1])\n\n        return result\n\n    def follow(self, followerId: int, followeeId: int) -> None:\n        # followerId 关注 followeeId\n        self.follows[followerId].add(followeeId)\n\n    def unfollow(self, followerId: int, followeeId: int) -> None:\n        # followerId 取关 followeeId\n        # （不需要先判断也行，用 discard 更傻瓜：不在也不会报错）\n        self.follows[followerId].discard(followeeId)",
+   "bridge": "只改了一句（和它上面的说明）：原题 `self.follows[userId].add(userId)` 把自己放进关注袋子，所以能看到自己的推；现在改成 `self.follows[userId].discard(userId)`，把自己拿出来。后面每人派一条最新的推进堆、拿一条补一条，全都没变。",
+   "idea": "还是原题的「多路归并」：关注的每个人各派自己最新的一条推进堆，堆最上面就是最新的，拿走一条就从同一个人那里补一条更旧的，最多拿 10 条。不同的是原题先把自己放进关注袋子，这次反过来把自己拿掉，自己的推就不会进堆。例子里用户 1 一开始只能看到 []，关注 2 以后看到 [20]，自己的 10 不出现，所以交出 [None, None, [], None, None, [20]]。",
+   "ex": [
+    "和原题一样：从工具箱 `collections` 拿出 `defaultdict`：查一个新名字，会自动准备一页空白的记事本。",
+    "和原题一样：拿出 `heapq`，它能把列表当堆用（最小的总在最上面）。",
+    "和原题一样：拿出 `List`，只用来写说明书。",
+    "",
+    "和原题一样：`Twitter` 是一个盒子（类），里面要做好发推、看动态、关注、取关这几个本领。",
+    "和原题一样：开张准备：一创建 `Twitter` 就先运行这里，`self` 就是这个盒子自己。",
+    "和原题一样：说明：时间号越小越新，按 0、-1、-2 往下编。",
+    "和原题一样：时间号 `self.time` 从 0 开始，每发一条推就变小一点。",
+    "",
+    "和原题一样：说明：下面准备发推记录。",
+    "和原题一样：说明：每人一张清单，一条条写着 [时间号, 推的编号]。",
+    "和原题一样：发推记事本 `self.tweets`：用户 → 他的推清单（列表）。",
+    "",
+    "和原题一样：说明：下面准备关注关系。",
+    "和原题一样：说明：每人一个袋子，装着他关注了谁。",
+    "和原题一样：关注记事本 `self.follows`：每人一个不装重复东西的袋子（集合）。",
+    "",
+    "和原题一样：发推方法 `postTweet`：用户 `userId` 发出编号是 `tweetId` 的推。",
+    "和原题一样：说明：第 1 步，把这条推存进他自己的清单。",
+    "和原题一样：把 [时间号, 推编号] 放到清单最后面。例子用户 1 发推 10，记下 [0, 10]。",
+    "",
+    "和原题一样：说明：第 2 步，把时间号往前拨。",
+    "和原题一样：时间号减 1，下一条推就更新。例子用户 2 接着发的推 20 记作 [-1, 20]。",
+    "",
+    "和原题一样：看动态方法 `getNewsFeed`：找出用户 `userId` 能看到的最新的推。",
+    "和原题一样：说明：目标是交出最新 10 条推的编号。",
+    "和原题一样：空列表 `result` 装答案。",
+    "",
+    "和原题一样：说明：堆最上面是时间号最小的，也就是最新的推。",
+    "和原题一样：空的堆 `heap`。",
+    "",
+    "改了：说明改成「这次只看别人的推，所以把自己从关注袋子里拿掉」。",
+    "改了：原来用 `add` 把自己放进袋子，现在用 `discard` 把自己拿出来（本来不在也不会出错）。这样就算自己关注了自己，也看不到自己的推。例子用户 1 的推 10 不会进堆。",
+    "",
+    "和原题一样：说明：第 1 步，每个关注的人派最新的一条推进堆。",
+    "和原题一样：把关注袋子里的人一个一个拿出来，叫 `who`（这次不会有自己）。例子关注 2 以后，`who` 是 2。",
+    "和原题一样：说明：一条推都没发过的人，跳过。",
+    "和原题一样：`who` 的清单里一条推都没有……",
+    "和原题一样：……`continue` 跳过他，去看下一个人。",
+    "",
+    "和原题一样：说明：最新的推在清单的最后面。",
+    "和原题一样：算出最后一条的位置：条数减 1（位置从 0 开始数）。",
+    "和原题一样：取出最后那条，拆成时间号 `t` 和推编号 `tid`。例子取出 [-1, 20]。",
+    "",
+    "和原题一样：说明：堆里放 4 样：时间号、推编号、作者、下一条要取的位置。",
+    "和原题一样：说明：下一条的位置是 `last_index - 1`，也就是更旧的一条。",
+    "和原题一样：`heapq.heappush` 把这 4 样打包放进堆，时间号最小的到最上面。",
+    "",
+    "和原题一样：说明：第 2 步，一次次拿出现在最新的推。",
+    "和原题一样：说明：每拿走一条，就把同一个人更旧的下一条补进堆里。",
+    "和原题一样：只要堆里还有推，而且（`and`）答案还不到 10 条，就继续。",
+    "和原题一样：`heapq.heappop` 拿走堆最上面（最新）的那一包，拆成 4 样。",
+    "和原题一样：把这条推的编号放进答案。例子放进 20。",
+    "",
+    "和原题一样：说明：如果这个人还有更旧的推，就补进堆里。",
+    "和原题一样：下一条的位置还大于等于 0，说明他还有更旧的推……",
+    "和原题一样：……取出那条更旧的推，拆成 `t2` 和 `tid2`。",
+    "和原题一样：……放进堆，下一条的位置再往前挪一格（减 1）。",
+    "",
+    "和原题一样：交出答案，从新到旧排好。例子第一次交出 []，关注 2 以后交出 [20]。",
+    "",
+    "和原题一样：关注方法 `follow`：`followerId` 去关注 `followeeId`。",
+    "和原题一样：说明：`followerId` 关注 `followeeId`。",
+    "和原题一样：把被关注的人放进袋子。例子 follow(1, 2) 后，用户 1 的袋子里有了 2。",
+    "",
+    "和原题一样：取关方法 `unfollow`：`followerId` 不再关注 `followeeId`。",
+    "和原题一样：说明：`followerId` 取关 `followeeId`。",
+    "和原题一样：说明：用 `discard` 很省心，要删的人不在袋子里也不会出错。",
+    "和原题一样：用 `discard` 把这个人从袋子里拿掉。"
+   ]
+  },
+  {
+   "was": "关注的人的推都能出现在动态里，只要是最新的 10 条",
+   "now": "为了公平，每个人在动态里最多只出现他最新的 2 条推",
+   "title": "每人最多两条",
+   "ask": "做一个迷你推特，`postTweet`、`follow`、`unfollow` 都和原题一样。`getNewsFeed` 变了：还是交出最多 10 条推的编号、从新到旧排，但每个人（包括自己）最多只能出现他最新的 2 条推，更旧的就不出现了。",
+   "fn": "Twitter",
+   "tests": [
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "getNewsFeed",
+      "postTweet",
+      "postTweet",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       11
+      ],
+      [
+       1
+      ],
+      [
+       1,
+       12
+      ],
+      [
+       1,
+       13
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      [
+       11
+      ],
+      null,
+      null,
+      [
+       13,
+       12
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "follow",
+      "postTweet",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       2,
+       21
+      ],
+      [
+       2,
+       22
+      ],
+      [
+       2,
+       23
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       11
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       11,
+       23,
+       22
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "follow",
+      "follow",
+      "follow",
+      "follow",
+      "follow",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       11
+      ],
+      [
+       2,
+       21
+      ],
+      [
+       3,
+       31
+      ],
+      [
+       4,
+       41
+      ],
+      [
+       5,
+       51
+      ],
+      [
+       6,
+       61
+      ],
+      [
+       1,
+       12
+      ],
+      [
+       2,
+       22
+      ],
+      [
+       3,
+       32
+      ],
+      [
+       4,
+       42
+      ],
+      [
+       5,
+       52
+      ],
+      [
+       6,
+       62
+      ],
+      [
+       2,
+       23
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       1,
+       4
+      ],
+      [
+       1,
+       5
+      ],
+      [
+       1,
+       6
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       23,
+       62,
+       52,
+       42,
+       32,
+       22,
+       12,
+       61,
+       51,
+       41
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "follow",
+      "getNewsFeed",
+      "unfollow",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       2,
+       5
+      ],
+      [
+       2,
+       6
+      ],
+      [
+       2,
+       7
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       7,
+       6
+      ],
+      null,
+      []
+     ]
+    }
+   ],
+   "hint": "补推的地方加一个条件：只有刚拿走的是他最新那条时，才补他第二新的那条；第二条拿走后就不再补。",
+   "code": "from collections import defaultdict\nimport heapq\nfrom typing import List\n\nclass Twitter:\n    def __init__(self):\n        # time 越小表示越新（我们用 0, -1, -2... 这样最小的就是最新）\n        self.time = 0\n\n        # 发推记录：\n        # tweets[userId] = [[time, tweetId], [time, tweetId], ...]\n        self.tweets = defaultdict(list)\n\n        # 关注关系：\n        # follows[userId] = set(这个用户关注了谁)\n        self.follows = defaultdict(set)\n\n    def postTweet(self, userId: int, tweetId: int) -> None:\n        # 1) 把这条推存到 userId 的推文列表里\n        self.tweets[userId].append([self.time, tweetId])\n\n        # 2) 更新全局时间（下一条推会更“新”）\n        self.time -= 1\n\n    def getNewsFeed(self, userId: int) -> List[int]:\n        # 目标：返回 userId 看到的最新 10 条 tweetId\n        result = []\n\n        # 小根堆：堆顶是 “最小的 time” => 也就是 “最新的推”\n        heap = []\n\n        # 0) 自己必须能看到自己的推，所以把自己也加进关注集合\n        self.follows[userId].add(userId)\n\n        # 1) 先把：每个关注的人 的 “最后一条推（最新那条）” 放进堆里\n        for who in self.follows[userId]:\n            # 如果这个人从来没发过推，跳过\n            if len(self.tweets[who]) == 0:\n                continue\n\n            # 这个人的最新推在列表最后\n            last_index = len(self.tweets[who]) - 1\n            t, tid = self.tweets[who][last_index]\n\n            # 堆里放： [time, tweetId, 这个人是谁, 下一条要取的索引]\n            # next_index = last_index - 1 表示下一次从他那里取更旧的一条\n            heapq.heappush(heap, [t, tid, who, last_index - 1])\n\n        # 2) 不断从堆里弹出“当前全局最新的一条推”\n        #    每弹出一条，就把这个人的下一条（更旧的）再塞回堆\n        while heap and len(result) < 10:\n            t, tid, who, next_index = heapq.heappop(heap)\n            result.append(tid)\n\n            # 如果这个人还有更旧的推，而且他还没上满 2 条，就继续加入堆\n            if next_index >= 0 and next_index == len(self.tweets[who]) - 2:\n                t2, tid2 = self.tweets[who][next_index]\n                heapq.heappush(heap, [t2, tid2, who, next_index - 1])\n\n        return result\n\n    def follow(self, followerId: int, followeeId: int) -> None:\n        # followerId 关注 followeeId\n        self.follows[followerId].add(followeeId)\n\n    def unfollow(self, followerId: int, followeeId: int) -> None:\n        # followerId 取关 followeeId\n        # （不需要先判断也行，用 discard 更傻瓜：不在也不会报错）\n        self.follows[followerId].discard(followeeId)",
+   "bridge": "只改了补推那一句（和它上面的说明）：原题 `if next_index >= 0:` 只要他还有更旧的推就补；现在再加上 `next_index == len(self.tweets[who]) - 2`，意思是「刚拿走的是他最新那条」，这时才补第二新的那条。第二条拿走后条件不成立，就不再补了。",
+   "idea": "还是原题的「多路归并」：每人派自己最新的一条推进堆，拿走一条，就从同一个人那里补一条更旧的。要让每人最多 2 条，只要管住「补」：他最新那条被拿走时，补上第二新的；第二新的被拿走时，就不补了。例子里用户 1 发了 11、12、13，只有最新的 13 和 12 能出现，所以交出 [None, None, [11], None, None, [13, 12]]。",
+   "ex": [
+    "和原题一样：从工具箱 `collections` 拿出 `defaultdict`：查一个新名字，会自动准备一页空白的记事本。",
+    "和原题一样：拿出 `heapq`，它能把列表当堆用（最小的总在最上面）。",
+    "和原题一样：拿出 `List`，只用来写说明书。",
+    "",
+    "和原题一样：`Twitter` 是一个盒子（类），里面要做好发推、看动态、关注、取关这几个本领。",
+    "和原题一样：开张准备：一创建 `Twitter` 就先运行这里，`self` 就是这个盒子自己。",
+    "和原题一样：说明：时间号越小越新，按 0、-1、-2 往下编。",
+    "和原题一样：时间号 `self.time` 从 0 开始，每发一条推就变小一点。",
+    "",
+    "和原题一样：说明：下面准备发推记录。",
+    "和原题一样：说明：每人一张清单，一条条写着 [时间号, 推的编号]。",
+    "和原题一样：发推记事本 `self.tweets`：用户 → 他的推清单（列表）。",
+    "",
+    "和原题一样：说明：下面准备关注关系。",
+    "和原题一样：说明：每人一个袋子，装着他关注了谁。",
+    "和原题一样：关注记事本 `self.follows`：每人一个不装重复东西的袋子（集合）。",
+    "",
+    "和原题一样：发推方法 `postTweet`：用户 `userId` 发出编号是 `tweetId` 的推。",
+    "和原题一样：说明：第 1 步，把这条推存进他自己的清单。",
+    "和原题一样：把 [时间号, 推编号] 放到清单最后面，最后面总是最新的。例子用户 1 发推 11，记下 [0, 11]。",
+    "",
+    "和原题一样：说明：第 2 步，把时间号往前拨。",
+    "和原题一样：时间号减 1，下一条推就更新。例子推 12 记作 [-1, 12]，推 13 记作 [-2, 13]。",
+    "",
+    "和原题一样：看动态方法 `getNewsFeed`：找出用户 `userId` 能看到的最新的推。",
+    "和原题一样：说明：目标是交出最新 10 条推的编号。",
+    "和原题一样：空列表 `result` 装答案。",
+    "",
+    "和原题一样：说明：堆最上面是时间号最小的，也就是最新的推。",
+    "和原题一样：空的堆 `heap`。",
+    "",
+    "和原题一样：说明：自己要能看到自己的推，所以把自己也放进关注袋子。",
+    "和原题一样：用 `add` 把自己放进自己的关注袋子。",
+    "",
+    "和原题一样：说明：第 1 步，每个关注的人派最新的一条推进堆。",
+    "和原题一样：把关注袋子里的人一个一个拿出来，叫 `who`。例子里只有自己 1。",
+    "和原题一样：说明：一条推都没发过的人，跳过。",
+    "和原题一样：`who` 的清单里一条推都没有……",
+    "和原题一样：……`continue` 跳过他，去看下一个人。",
+    "",
+    "和原题一样：说明：最新的推在清单的最后面。",
+    "和原题一样：算出最后一条的位置：条数减 1。例子第二次看动态时用户 1 有 3 条，最后一条在位置 2。",
+    "和原题一样：取出最后那条，拆成时间号 `t` 和推编号 `tid`。例子取出 [-2, 13]。",
+    "",
+    "和原题一样：说明：堆里放 4 样：时间号、推编号、作者、下一条要取的位置。",
+    "和原题一样：说明：下一条的位置是 `last_index - 1`，也就是更旧的一条。",
+    "和原题一样：`heapq.heappush` 把这 4 样打包放进堆。例子放进 [-2, 13, 1, 1]。",
+    "",
+    "和原题一样：说明：第 2 步，一次次拿出现在最新的推。",
+    "和原题一样：说明：每拿走一条，就把同一个人更旧的下一条补进堆里。",
+    "和原题一样：只要堆里还有推，而且（`and`）答案还不到 10 条，就继续。",
+    "和原题一样：`heapq.heappop` 拿走堆最上面（最新）的那一包，拆成 4 样。",
+    "和原题一样：把这条推的编号放进答案。例子先放进 13。",
+    "",
+    "改了：说明改成「他还有更旧的推，而且还没上满 2 条，才补进堆里」。",
+    "改了：多一个条件：`next_index` 正好是 `len(self.tweets[who]) - 2`（第二新那条的位置），说明刚拿走的是他最新那条，才补。例子拿走 13 后它是 1 = 3 - 2，补上 12；拿走 12 后是 0，不补，11 不出现。",
+    "和原题一样：……取出那条更旧的推，拆成 `t2` 和 `tid2`。例子取出 [-1, 12]。",
+    "和原题一样：……放进堆，下一条的位置再往前挪一格（减 1）。",
+    "",
+    "和原题一样：交出答案，从新到旧排好。例子第一次交出 [11]，第二次交出 [13, 12]。",
+    "",
+    "和原题一样：关注方法 `follow`：`followerId` 去关注 `followeeId`。",
+    "和原题一样：说明：`followerId` 关注 `followeeId`。",
+    "和原题一样：把被关注的人放进关注者的袋子，关注两次也只算一次。",
+    "",
+    "和原题一样：取关方法 `unfollow`：`followerId` 不再关注 `followeeId`。",
+    "和原题一样：说明：`followerId` 取关 `followeeId`。",
+    "和原题一样：说明：用 `discard` 很省心，要删的人不在袋子里也不会出错。",
+    "和原题一样：用 `discard` 把这个人从袋子里拿掉。"
+   ]
+  }
+ ]
+}

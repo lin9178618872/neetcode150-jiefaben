@@ -1,0 +1,881 @@
+=== ID: ext-maximum-and-minimum-sums-of-at-most-size-k-subarrays
+原题：接着刷 · Maximum and Minimum Sums of at Most Size K Subarrays（最多 K 个元素的子数组的最值之和）
+原题题意：找出所有最多 k 个数的连续小段，把每段的最大数和最小数都加进总和，交出总和。
+原题例子：minMaxSubarraySum(nums=[1, 2, 3], k=2) → 20 
+解题总结：数每个数当了几次最小值：用栈（一摞盘子）找出左右边界，用 `count_pieces` 数出含它、长度不超过 `k` 的小段；最大值把数变成负数再算一次。
+技巧：贡献法：不一段段列，而是数每个数当了几次最小值 / 单调栈：盘子从下往上越来越大，被挤出来时左右边界都知道了 / 取负数：一些数里最大的，就是它们负数里最小的再取负
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「连着坐有几种坐法」；🧩 热身小题「盖住这一格的小段」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「小段的最大减最小」：原题 把每段的最大数和最小数都加进总和 → 改成 每段改成「最大数减最小数」，再加进总和；变式 2「正好 k 个数的小段」：原题 小段最多 `k` 个数（1 到 `k` 个都算） → 改成 小段要正好 `k` 个数
+原题的解法（变式的 code 就在它上面改；33 行，其中 31 行不是空行）：
+  1 | class Solution:
+  2 |     def minMaxSubarraySum(self, nums: List[int], k: int) -> int:
+  3 |         def count_pieces(length):
+  4 |             # how many pieces of 1..k numbers fit in a stretch of `length` numbers
+  5 |             if length <= k:
+  6 |                 return length * (length + 1) // 2
+  7 |             return (2 * length - k + 1) * k // 2
+  8 | 
+  9 |         def sum_of_mins(values):
+ 10 |             # a tiny number at the end pushes everything out of the stack
+ 11 |             values = values + [float('-inf')]
+ 12 |             total = 0
+ 13 |             stack = []
+ 14 |             for i in range(len(values)):
+ 15 |                 while stack and values[stack[-1]] >= values[i]:
+ 16 |                     mid = stack.pop()
+ 17 |                     if stack:
+ 18 |                         left = stack[-1]
+ 19 |                     else:
+ 20 |                         left = -1
+ 21 |                     # pieces inside (left, i) that contain mid
+ 22 |                     whole = count_pieces(i - left - 1)
+ 23 |                     left_part = count_pieces(mid - left - 1)
+ 24 |                     right_part = count_pieces(i - mid - 1)
+ 25 |                     total += values[mid] * (whole - left_part - right_part)
+ 26 |                 stack.append(i)
+ 27 |             return total
+ 28 | 
+ 29 |         negatives = []
+ 30 |         for x in nums:
+ 31 |             negatives.append(-x)
+ 32 |         # the biggest of some numbers = minus the smallest of their negatives
+ 33 |         return sum_of_mins(nums) - sum_of_mins(negatives)
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `minMaxSubarraySum`：`nums` 是一排数，`k` 是小段最多几个数。类型说明只是说明书，不影响运行。
+  3 | `def` 在方法里再做一个小帮手 `count_pieces`：告诉它一段有几个数，它算出能切出几个长度不超过 `k` 的连续小段。
+  4 | 这是写给人看的说明：一段 `length` 个数里，能放下几个长度 1 到 k 的小段。
+  5 | `if` 是「如果」：如果这段不比 `k` 长，所有小段都算数……
+  6 | ……长 1 的有 length 个，长 2 的少 1 个……最后 1 个，加起来是 length×(length+1)÷2。`//` 是除完只要整数部分。
+  7 | 否则只算到长 k：个数从 length 一个个减到 length-k+1，用「(第一个+最后一个)×有几项÷2」加起来。
+  9 | 第二个小帮手 `sum_of_mins`：算出所有长度不超过 `k` 的小段，它们的最小值加起来是多少。
+ 10 | 这是写给人看的说明：在最后放一个特别小的数，它会把盘子全部挤出来。
+ 11 | `float('-inf')` 是比任何数都小的数。把它接在 `values` 最后面，得到一个新的列表。
+ 12 | `total` 记最小值的总和，先设好为 0。
+ 13 | `stack` 是一摞盘子（栈），盘子上写的是位置。从下往上，位置上的数越来越大。
+ 14 | `for … in range(len(values))`：把位置 0,1,2… 一个一个拿出来，叫 `i`。`len()` 是数一数有几个。
+ 15 | `while` 是只要…就一直做：只要有盘子，并且最上面那个（`[-1]` 是最后一个）的数不比 `values[i]` 小……
+ 16 | ……`pop` 拿走最上面的盘子，叫 `mid`。它往右第一个不比它大的数，就在位置 `i`。
+ 17 | 如果下面还有盘子……
+ 18 | ……下面那个盘子就是 `mid` 往左第一个比它小的数的位置，叫 `left`。
+ 19 | `else` 是「否则」……
+ 20 | ……左边没有比它小的，就把 `left` 设好为 -1（最左边再往外一格）。
+ 21 | 这是写给人看的说明：在 `left` 和 `i` 中间、又包含 `mid` 的小段，最小值都是 `values[mid]`。
+ 22 | `left` 和 `i` 中间一共有 `i - left - 1` 个数，先数出里面所有够短的小段。
+ 23 | 完全在 `mid` 左边的小段不包含 `mid`，数出来等会儿减掉。
+ 24 | 完全在 `mid` 右边的小段也不包含 `mid`，也要减掉。
+ 25 | 剩下的都包含 `mid`，最小值都是它，乘起来加进 `total`。比如例子 1 的 1：5 - 0 - 3 = 2 段（[1] 和 [1,2]）。
+ 26 | `append` 把位置 `i` 的盘子放到最上面。
+ 27 | `return` 交出最小值的总和，这个小帮手结束。
+ 29 | 准备一个空列表 `negatives`，放每个数的负数。
+ 30 | `for … in` 把 `nums` 里的数一个一个拿出来，叫 `x`。
+ 31 | 放进它的负数 `-x`。比如 [1,2,3] 变成 [-1,-2,-3]。
+ 32 | 这是写给人看的说明：一些数里最大的，等于它们的负数里最小的那个再取负。
+ 33 | 最小值之和，减去负数们的最小值之和（等于加上最大值之和）。例子 1：9 - (-11) = 20。
+
+=== ID: ext-maximum-count-of-positive-integer-and-negative-integer
+原题：接着刷 · Maximum Count of Positive Integer and Negative Integer（正整数和负整数的最大计数）
+原题题意：一排从小到大排好的整数，数一数正数有几个、负数有几个，交出两个数量里大的那个。
+原题例子：maximumCount(nums=[-2, -1, -1, 1, 2, 3]) → 3 
+解题总结：负数挤在左、正数挤在右：帮手 `firstAtLeast` 找出第一个 ≥0 和第一个 ≥1 的位置，算出 `negatives` 和 `positives`，交出大的那个。
+技巧：二分查找：每猜一次中间就扔掉一半，很快找到分界线 / 找分界线：排好序后第一个 ≥x 的位置，正好是比 x 小的数的个数
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「两只手的正中间」；🧩 热身小题「找分界线」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「比它小和比它大」：原题 数一数比 0 小的（负数）和比 0 大的（正数）各有几个 → 改成 把 0 换成给的数 `target`：数比它小的和比它大的各有几个；变式 2「从大到小排好的数」：原题 数字从小到大排好（负数在左边，正数在右边） → 改成 数字改成从大到小排好（正数在左边，负数在右边）
+原题的解法（变式的 code 就在它上面改；19 行，其中 18 行不是空行）：
+  1 | class Solution:
+  2 |     def maximumCount(self, nums: list[int]) -> int:
+  3 |         # every number before the first number >= 0 is negative
+  4 |         negatives = self.firstAtLeast(nums, 0)
+  5 |         # every number from the first number >= 1 to the end is positive
+  6 |         positives = len(nums) - self.firstAtLeast(nums, 1)
+  7 |         return max(negatives, positives)
+  8 | 
+  9 |     def firstAtLeast(self, nums, x):
+ 10 |         # binary search for the first position whose number is >= x
+ 11 |         left = 0
+ 12 |         right = len(nums)
+ 13 |         while left < right:
+ 14 |             middle = (left + right) // 2
+ 15 |             if nums[middle] >= x:
+ 16 |                 right = middle
+ 17 |             else:
+ 18 |                 left = middle + 1
+ 19 |         return left
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | Solution 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：收到排好序的数字 `nums`，交出正数个数和负数个数里大的那个。`list[int]` 只是说明书，不影响运行。
+  3 | 这是写给人看的说明：第一个 ≥0 的数前面的，全是负数。
+  4 | 请下面的帮手方法（`self` 是这个盒子自己）找第一个 ≥0 的位置：它前面有几个数，就有几个负数。例子 2 是位置 3，所以有 3 个负数。
+  5 | 这是写给人看的说明：从第一个 ≥1 的数到最后，全是正数。
+  6 | 找到第一个 ≥1 的位置，从它到最后都是正数：个数 = 总个数 − 这个位置（`len()` 是数一数有几个）。例子 2：7-5=2。
+  7 | `max()` 取较大的，`return` 交出答案，函数马上结束。例子 2 交出 3。
+  9 | 帮手方法：找第一个 ≥ x 的数在哪；要是都比 x 小，就交出总个数（最后一个的后面）。
+ 10 | 这是写给人看的说明：用二分查找（猜数字游戏，每次猜正中间），找第一个大于或等于 x 的位置。
+ 11 | `left` 是答案可能在的范围的左端，从 0 开始。
+ 12 | `right` 是右端，放在最后一个数的后面。答案一定在 left 到 right 之间。
+ 13 | `while` 是只要……就一直做：只要 left 和 right 还没碰到一起，就继续猜。
+ 14 | 猜正中间的位置 `middle`。`//` 是除完只要整数部分。
+ 15 | `if` 是「如果……就……」：如果中间这个数已经 ≥ x……
+ 16 | ……答案在它这儿或者它左边，把右端挪到 `middle`。
+ 17 | `else` 是「否则」：中间这个数太小……
+ 18 | ……答案一定在它右边，左端挪到 `middle + 1`。
+ 19 | `left` 和 `right` 碰到一起了，那就是第一个 ≥ x 的位置，交出它。
+
+=== ID: ext-search-a-2d-matrix-ii
+原题：接着刷 · Search a 2D Matrix II（搜索二维矩阵 II）
+原题题意：一张数字方格表，每行从左到右、每列从上到下都从小到大排好，判断 target 在不在表里。
+原题例子：searchMatrix(matrix=[[1, 4, 7, 11, 15], [2, 5, 8, 12, 19], [3, 6, 9, 16, 22], [10, 13, 14, 17, 24], [18, 21, 23, 26, 30]], target=5) → True 
+解题总结：从右上角出发看 `value`：等于 `target` 就找到；比它大就往左排除一整列，比它小就往下排除一整行，走出方格就是没有。
+技巧：右上角出发：它是这一行最大、这一列最小，一比就知道往哪走 / 排除法：每走一步扔掉一整行或一整列
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「首尾相加比一比」；🧩 热身小题「两根手指凑一对」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「找出它在哪一格」：原题 判断 `target` 在不在表里，交出 True 或 False → 改成 交出 `target` 在第几行第几列（[行, 列]），不在就交出 [-1, -1]；变式 2「比它小的有几个」：原题 判断 `target` 在不在表里 → 改成 数一数表里比 `target` 小的数有几个
+原题的解法（变式的 code 就在它上面改；14 行，其中 14 行不是空行）：
+  1 | class Solution:
+  2 |     def searchMatrix(self, matrix: List[List[int]], target: int) -> bool:
+  3 |         # start at the top-right corner
+  4 |         row = 0
+  5 |         col = len(matrix[0]) - 1
+  6 |         while row < len(matrix) and col >= 0:
+  7 |             value = matrix[row][col]
+  8 |             if value == target:
+  9 |                 return True
+ 10 |             elif value > target:
+ 11 |                 col -= 1
+ 12 |             else:
+ 13 |                 row += 1
+ 14 |         return False
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `searchMatrix`：`matrix` 是方格，`target` 是要找的数。`List[List[int]]` 只是说明书，不影响运行。
+  3 | 这是写给人看的说明：从右上角开始找。
+  4 | `row` 是行号，从第 0 行（最上面一行）开始。
+  5 | `col` 是列号：`len(matrix[0])` 是一行有几个数，减 1 就是最右边一列（从 0 开始数）。
+  6 | `while` 是「只要…就一直做」：只要还在方格里（行号没出下边，列号没出左边），就一直找。`and` 是两个都要成立。
+  7 | 看看现在这格的数 `value`。比如例 1 一开始是右上角的 15。
+  8 | `if` 是「如果」：如果正好等于 `target`……
+  9 | ……找到了！`return True` 交出「在」，函数马上结束。
+ 10 | `elif` 是「否则如果」：如果这格比 `target` 大，它下面的数只会更大……
+ 11 | ……这一列不用看了，往左走一列。比如 15 比 5 大，就往左走到 11。
+ 12 | `else` 是「否则」：这格比 `target` 小，它左边的数只会更小……
+ 13 | ……这一行不用看了，往下走一行。
+ 14 | 走出方格都没找到，交出 `False`（不在）。例 2 找 20 就会走出去。
+
+=== ID: ext-split-message-based-on-limit
+原题：接着刷 · Split Message Based on Limit（根据限制分割消息）
+原题题意：把一句话切成最少的几段，每段末尾贴「<a/b>」标签，除最后一段外每段连标签正好 limit 个字符。
+原题例子：splitMessage(message="this is really a very awesome message", limit=9) → ["thi<1/14>", "s i<2/14>", "s r<3/14>", "eal<4/14>", "ly <5/14>", "a v<6/14>", "ery<7/14>", " aw<8/14>", "eso<9/14>", "me<10/14>", " m<11/14>", "es<12/14>", "sa<13/14>", "ge<14/14>"] 
+解题总结：从 1 段开始一段段试：算出扣掉标签后一共能装几个字 `room`，第一次装得下整句话就停；再按 `parts` 段一段段切好、贴上标签。
+技巧：从小往大试：段数一个个加，第一次够用的就是最少的 / 先算账再动手：先只算能装几个字，定好段数再真正去切
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「做一张页码标签」；🧩 热身小题「便条能写几个字」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「标签贴在前面」：原题 标签 <a/b> 贴在每一段的后面 → 改成 标签 <a/b> 改成贴在每一段的前面；变式 2「标签只写段号」：原题 每段的标签写成 <a/b>（第几段 / 一共几段） → 改成 标签只写第几段：<a>，不写一共几段
+原题的解法（变式的 code 就在它上面改；23 行，其中 23 行不是空行）：
+  1 | class Solution:
+  2 |     def splitMessage(self, message: str, limit: int) -> List[str]:
+  3 |         n = len(message)
+  4 |         parts = 0
+  5 |         a_digits_total = 0
+  6 |         while True:
+  7 |             parts += 1
+  8 |             b_digits = len(str(parts))
+  9 |             a_digits_total += b_digits
+ 10 |             # the last tag <b/b> is the longest; it must leave room for 1 letter
+ 11 |             if 3 + b_digits * 2 >= limit:
+ 12 |                 return []
+ 13 |             room = parts * (limit - 3 - b_digits) - a_digits_total
+ 14 |             if room >= n:
+ 15 |                 break
+ 16 |         answer = []
+ 17 |         start = 0
+ 18 |         for a in range(1, parts + 1):
+ 19 |             tag = '<' + str(a) + '/' + str(parts) + '>'
+ 20 |             take = limit - len(tag)
+ 21 |             answer.append(message[start:start + take] + tag)
+ 22 |             start += take
+ 23 |         return answer
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `splitMessage`：`message` 是要切的话，`limit` 是每段该有的长度（最后一段可以短些）。交出切好的一排段。`: str`、`-> List[str]` 只是说明书，不影响运行。
+  3 | `len()` 是数一数有几个：`n` 是这句话一共几个字（空格也算）。例子 1 里 n=37。
+  4 | `parts` 记现在打算分成几段，先设为 0，马上从 1 段开始试。
+  5 | `a_digits_total` 记所有段的编号 1、2、3……一共要写几个数字。比如编号 1 到 10 要写 11 个数字（10 是两位）。
+  6 | `while` 是「只要……就一直做」。`True` 是「对」，所以会一直试下去，直到里面的 `break` 或 `return` 让它停下。
+  7 | 多试一段：`parts` 加 1。`+=` 就是在原来的基础上加上。
+  8 | `str()` 把数字变成文字，再用 `len()` 数有几个字，就是总段数 b 有几位。比如 14 有 2 位。
+  9 | 新加的这一段，编号正好是 `parts`，位数和 b 一样，把它加进编号数字的总数。
+ 10 | 这是写给人看的说明：最后一段的标签 <b/b> 最长，它至少要给 1 个字留地方。
+ 11 | 标签 <b/b> 里有 `<`、`/`、`>` 3 个符号，再加两个各有 `b_digits` 位的数。如果光是标签就占满了 `limit`，最后一段连 1 个字也放不下……
+ 12 | ……再多分几段，标签只会更长，永远做不到。`return` 是交出答案、马上结束；`[]` 是空列表。
+ 13 | 算这些段一共能装几个字：每段 `limit` 格，减去 3 个符号和 b 的位数，最后再减去所有编号 a 占的数字。
+ 14 | 如果装得下整句话……比如例子 1：分 9 段只能装 36 个字，差 1 个；试到 14 段正好能装 37 个。
+ 15 | ……`break` 马上跳出 `while`，这时的 `parts` 就是最少的段数。
+ 16 | 准备一个空列表 `answer`（一排编了号的格子，从 0 开始数），用来放切好的每一段。
+ 17 | `start` 像一根手指，指着下一段该从第几个字开始切（从 0 开始数）。
+ 18 | `for … in` 是一个一个拿出来；`range(1, parts + 1)` 是 1, 2, …, parts。`a` 是现在写第几段。
+ 19 | 拼出这一段的标签，文字用 `+` 连起来。比如 a=1、parts=14 时是 <1/14>。
+ 20 | 这一段能装的字数 = `limit` 减去标签的长度。比如 9 - 6 = 3 个字。
+ 21 | `message[start:start + take]` 是切片：从 `start` 起拿 `take` 个字（不够就拿剩下的），接上标签，用 `append` 放进 `answer` 末尾。
+ 22 | 手指往后挪 `take` 格，下一段接着切。
+ 23 | 交出切好的所有段。例子 1 一共 14 段。
+
+=== ID: ext-maximum-candies-allocated-to-k-children
+原题：接着刷 · Maximum Candies Allocated to K Children（每个小孩最多能分到多少糖果）
+原题题意：糖果堆可以拆成小堆但不能合并，分给 k 个小孩，每人最多拿一堆而且一样多，每人最多能拿几颗？
+原题例子：maximumCandies(candies=[5, 8, 6], k=3) → 5 
+解题总结：像猜数字一样猜每人分 `middle` 颗：每堆能切出 `pile // middle` 份，加起来够 `k` 个小孩就记下答案往大猜，不够就往小猜。
+技巧：二分答案：每人分得越多越难分够，猜中间就能扔掉一半 / 整除 `//`：一堆最多切出几份，只要整数部分
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「砖够不够铺正方形」；🧩 热身小题「猜最大的那个数」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「每堆最多分两人」：原题 一堆糖果可以拆成很多份，分给很多个小孩 → 改成 一堆糖果最多只能分给 2 个小孩；变式 2「按顺序分糖果」：原题 糖果堆可以拆开，每个小孩拿一堆、拿得一样多 → 改成 糖果堆不能拆，每个小孩拿连着的几堆，让拿得最少的小孩尽量多
+原题的解法（变式的 code 就在它上面改；17 行，其中 17 行不是空行）：
+  1 | class Solution:
+  2 |     def maximumCandies(self, candies: List[int], k: int) -> int:
+  3 |         low = 1
+  4 |         high = max(candies)
+  5 |         answer = 0
+  6 |         while low <= high:
+  7 |             middle = (low + high) // 2
+  8 |             # how many children can get middle candies each?
+  9 |             children = 0
+ 10 |             for pile in candies:
+ 11 |                 children += pile // middle
+ 12 |             if children >= k:
+ 13 |                 answer = middle
+ 14 |                 low = middle + 1
+ 15 |             else:
+ 16 |                 high = middle - 1
+ 17 |         return answer
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法，`self` 是这个盒子自己，`candies` 是每堆糖果的颗数，`k` 是小孩人数。`List[int]` 只是说明书。
+  3 | `low` 是要猜的最小颗数：1 颗。（一颗都分不成的话，由 `answer` 保底交出 0。）
+  4 | `high` 是要猜的最大颗数：不会超过最大的那一堆，`max()` 找出最大的数。例子 1 是 8。
+  5 | `answer` 记目前找到的「行得通」的最大颗数。一次都不行的话，就交出 0。
+  6 | `while` 是「只要…就一直做」：只要猜的范围里还有数（`low` 不超过 `high`），就一直猜。
+  7 | 猜正中间：`//` 是除完只要整数部分。例子 1 第一次猜 (1 + 8) // 2 = 4。
+  8 | 这是写给人看的说明：算一算每人分 `middle` 颗的话，能分给几个小孩。
+  9 | `children` 从 0 开始数。
+ 10 | `for … in` 是一个一个拿出来：把每一堆糖果拿出来看。
+ 11 | 这一堆能切出 pile // middle 份，每份给一个小孩（`+=` 是在原来的基础上加）。比如 8 颗、每人 4 颗，能分 2 人。
+ 12 | `if` 是「如果」：如果能分到的小孩够 `k` 个……
+ 13 | ……这个颗数行得通，先记进 `answer`……
+ 14 | ……再去更大的那一半里猜：`low` 挪到 `middle` 右边一个。
+ 15 | `else` 是「否则」：不够分……
+ 16 | ……每人这么多太多了，去更小的那一半里猜：`high` 挪到 `middle` 左边一个。
+ 17 | `return` 是交出答案，函数马上结束。例子 1 交出 5。
+
+=== ID: ext-minimized-maximum-of-products-distributed-to-any-store
+原题：接着刷 · Minimized Maximum of Products Distributed to Any Store（分配给商店的最多商品的最小值）
+原题题意：把几种商品全部分给 n 家店，每家最多放一种商品，怎么分才能让放得最多的那家店尽量少？
+原题例子：minimizedMaximum(n=6, quantities=[11, 6]) → 3 
+解题总结：猜每家店最多放 `middle` 件，数出要几家店 `stores_needed`：不超过 `n` 家就往小猜，超过就往大猜，范围剩一个数就是答案。
+技巧：二分答案：每家放得越多，要的店越少，猜中间能扔掉一半 / 向上取整：先整除，有余数再加 1，就是要几家店
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「鸡蛋要几个盒子」；🧩 热身小题「要几家店」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「可以留下一种」：原题 每一种商品都要全部分给店 → 改成 可以挑一种商品先不卖（留在仓库），其余的分给店；变式 2「每家放得一样多」：原题 一种商品分给几家店时，每家放多少件都行 → 改成 一种商品分给几家店时，每家放的件数要一样多（不能有零头）
+原题的解法（变式的 code 就在它上面改；17 行，其中 17 行不是空行）：
+  1 | class Solution:
+  2 |     def minimizedMaximum(self, n: int, quantities: List[int]) -> int:
+  3 |         low = 1
+  4 |         high = max(quantities)
+  5 |         while low < high:
+  6 |             middle = (low + high) // 2
+  7 |             # how many stores we need if no store gets more than middle items
+  8 |             stores_needed = 0
+  9 |             for amount in quantities:
+ 10 |                 stores_needed += amount // middle
+ 11 |                 if amount % middle > 0:
+ 12 |                     stores_needed += 1
+ 13 |             if stores_needed <= n:
+ 14 |                 high = middle
+ 15 |             else:
+ 16 |                 low = middle + 1
+ 17 |         return low
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `minimizedMaximum`：`n` 是商店数，`quantities` 是每种商品有几件。要让放得最多的那家店尽量少，交出这个数。类型写法只是说明书。
+  3 | 猜的范围最小是 `low` = 1：放得最多的那家店至少有 1 件。
+  4 | `max` 挑最大的：范围最大是件数最多那种商品的件数，这时每种商品整种放进一家店就行（店不比商品种数少）。例子 1 里是 11。
+  5 | `while` 是只要…就一直做：只要范围里还不止一个数（`low` 比 `high` 小），就继续猜。
+  6 | 猜正中间 `middle`。`//` 是除完只要整数部分。例子第一次猜 (1+11)//2=6。
+  7 | 这是写给人看的说明：算一算每家店最多放 `middle` 件的话，要几家店。
+  8 | `stores_needed` 用来加总要几家店，先是 0。
+  9 | `for … in` 是一个一个拿出来：把每种商品的件数拿出来叫 `amount`。
+ 10 | `amount // middle` 是能装满几家店，`+=` 是加上去。比如 11 件、每家 3 件，装满 3 家。
+ 11 | `%` 是余数：如果还剩零头（11 % 3 = 2，大于 0）……
+ 12 | ……零头也要单独占一家店，再加 1。所以 11 件要 4 家。
+ 13 | `if` 是「如果」：如果要的店不超过 `n` 家，说明 `middle` 够用……
+ 14 | ……答案不会比它大，把右边 `high` 挪到 `middle`，再试更小的。例子猜 6 和 3 都够用。
+ 15 | `else` 是「否则」：店不够用……
+ 16 | ……说明 `middle` 太小，答案一定更大，把左边 `low` 挪到 `middle + 1`。例子猜 2 要 9 家，不够。
+ 17 | `return` 交出答案：范围只剩一个数，它就是最小的够用的数。例子 1 的答案是 3。
+
+=== ID: ext-frog-jump-ii
+原题：接着刷 · Frog Jump II（青蛙过河 II）
+原题题意：青蛙从第一块石头跳到最后一块再跳回来，每块石头最多落一次脚，最长的那一跳最短能是多少？
+原题例子：maxJump(stones=[0, 2, 5, 6, 7]) → 5 
+解题总结：去和回分着踩、每次都隔一块跳：`answer` 先放前两块的距离，再看每个隔一块的距离 `jump`，留下最大的就是答案。
+技巧：隔一块跳：去程踩双号石头、回程踩单号石头，每块只踩一次 / 找规律：连着三块石头，中间那块只能踩一次，总有一趟要跨过它
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「隔一块跳多远」；🧩 热身小题「隔一块量距离」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「只去不回的青蛙」：原题 青蛙要从第一块石头跳到最后一块，还要再跳回来 → 改成 青蛙只要从第一块跳到最后一块就停下，不用跳回来；变式 2「去回再去三趟」：原题 青蛙跳两趟：从第一块跳到最后一块，再跳回来 → 改成 青蛙要跳三趟：去、回、再去，最后停在最后一块石头上
+原题的解法（变式的 code 就在它上面改；9 行，其中 9 行不是空行）：
+  1 | class Solution:
+  2 |     def maxJump(self, stones: list[int]) -> int:
+  3 |         # with only two stones, the frog just jumps there and back
+  4 |         answer = stones[1] - stones[0]
+  5 |         for i in range(2, len(stones)):
+  6 |             # skip one stone: jump from stone i-2 straight to stone i
+  7 |             jump = stones[i] - stones[i - 2]
+  8 |             answer = max(answer, jump)
+  9 |         return answer
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法，`stones` 是石头的位置，从小到大排好。`self` 是盒子自己；`list[int]` 只是说明书，不影响运行。
+  3 | 这是写给人看的说明：如果只有两块石头，青蛙只能直接跳过去再跳回来。
+  4 | 先把答案设成第 0 块和第 1 块的距离（位置从 0 开始数）。例子是 2-0=2。
+  5 | 从第 2 块石头开始往后看。`range(2, len(stones))` 是 2,3,…一直到最后一块；`len()` 是数一数有几个。
+  6 | 这是写给人看的说明：隔一块跳，从第 i-2 块直接跳到第 i 块。
+  7 | 算这一跳有多远。例子 i=2 时是 5-0=5。
+  8 | `max` 留下更大的那个：一条路线的代价就是它最长的那一跳。
+  9 | 交出答案。`return` 是交出答案。例子里隔一块的距离是 5、4、2，最长是 5。
+
+=== ID: ext-minimum-time-to-repair-cars
+原题：接着刷 · Minimum Time to Repair Cars（修车的最少时间）
+原题题意：每位师傅能力值是 r，修 n 辆车要 r×n×n 分钟，大家同时开工，修完所有车最少要几分钟？
+原题例子：repairCars(ranks=[4, 2, 3, 1], cars=10) → 16 
+解题总结：猜一个时间 `middle`，算所有师傅这么多分钟能修几辆 `fixed`：够 `cars` 辆就往小猜，不够就往大猜，范围剩一个数就是最短时间。
+技巧：二分答案：时间越长修得越多，猜中间就能扔掉一半 / 反过来算：r×n×n 不超过 T，所以 n 最多是 √(T÷r) 的整数部分
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「一位师傅修几辆」；🧩 热身小题「这么多分钟修几辆」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「每辆都修 r 分钟」：原题 能力值是 r 的师傅，修 n 辆车要 r×n×n 分钟 → 改成 能力值是 r 的师傅，修 n 辆车只要 r×n 分钟（每辆都是 r 分钟）；变式 2「只请 k 位师傅」：原题 所有师傅一起开工修车 → 改成 最多只能请其中 k 位师傅来修车
+原题的解法（变式的 code 就在它上面改；16 行，其中 15 行不是空行）：
+  1 | import math
+  2 | 
+  3 | class Solution:
+  4 |     def repairCars(self, ranks: List[int], cars: int) -> int:
+  5 |         low = 1
+  6 |         high = min(ranks) * cars * cars
+  7 |         while low < high:
+  8 |             middle = (low + high) // 2
+  9 |             fixed = 0
+ 10 |             for r in ranks:
+ 11 |                 fixed += math.isqrt(middle // r)
+ 12 |             if fixed >= cars:
+ 13 |                 high = middle
+ 14 |             else:
+ 15 |                 low = middle + 1
+ 16 |         return low
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `import` 是借来一个工具箱：`math` 里有开平方的工具。
+  3 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  4 | 定义方法：`ranks` 是每位师傅的能力值（越小越快），`cars` 是车的总数。类型标注只是说明书，不影响运行。
+  5 | 答案最少是 1 分钟，`low` 是猜数范围的下边。
+  6 | 最多也就是让最快的师傅一个人修完：`min()` 取最小的能力值，再乘车数的平方。这是范围的上边 `high`。
+  7 | `while` 是「只要…就一直做」：只要范围里还不止一个数（`low < high`），就继续猜。
+  8 | 猜正中间的时间。`//` 是除完只要整数部分。
+  9 | `fixed` 用来数：`middle` 分钟里所有师傅一共能修几辆，先设成 0。
+ 10 | 把每位师傅的能力值一个一个拿出来，叫它 `r`。`for … in` 就是一个一个拿出来。
+ 11 | 这位师傅最多能修 √(middle÷r) 辆。`math.isqrt` 是开平方后只要整数部分。例子 1 猜 16 时，能力 1 的师傅能修 4 辆。
+ 12 | `if` 是「如果」：如果能修的车够了（`>=` 是「大于或等于」）。
+ 13 | 时间够用，答案不会比 `middle` 大，把上边收到 `middle`。
+ 14 | `else` 是「否则」：不够用。
+ 15 | 答案一定比 `middle` 大，把下边挪到 `middle + 1`。
+ 16 | 范围缩成一个数，它就是刚好够用的最短时间，交出去。`return` 就是交出答案，函数马上结束。
+
+=== ID: ext-find-minimum-in-rotated-sorted-array-ii
+原题：接着刷 · Find Minimum in Rotated Sorted Array II（寻找旋转排序数组中的最小值 II）
+原题题意：一排从小到大排好的数（可能有重复）被转了几次，找出里面最小的那个数。
+原题例子：findMin(nums=[1, 3, 5]) → 1 
+解题总结：每次拿中间 `nums[mid]` 和最右边 `nums[right]` 比：中间小往左缩，中间大往右找，一样大就把 `right` 往里挪一格，最后 `nums[left]` 就是最小值。
+技巧：二分查找：每次看中间就能扔掉一半，像猜数字 / 和最右边比：比一比就知道掉下去的地方在中间左边还是右边 / 一样大就挪一格：分不清时只扔掉一个，最小值不会丢
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「中间比最右边大吗」；🧩 热身小题「转过的数找最小」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「最小的数在哪」：原题 交出最小的那个数 → 改成 交出最小的数在第几个位置（保证最小的数只有一个）；变式 2「从大到小转过找最小」：原题 这排数原来是从小到大排好的 → 改成 这排数原来是从大到小排好的，再被转了几次
+原题的解法（变式的 code 就在它上面改；13 行，其中 13 行不是空行）：
+  1 | class Solution:
+  2 |     def findMin(self, nums: list[int]) -> int:
+  3 |         left = 0
+  4 |         right = len(nums) - 1
+  5 |         while left < right:
+  6 |             mid = (left + right) // 2
+  7 |             if nums[mid] < nums[right]:
+  8 |                 right = mid
+  9 |             elif nums[mid] > nums[right]:
+ 10 |                 left = mid + 1
+ 11 |             else:
+ 12 |                 right -= 1
+ 13 |         return nums[left]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `findMin`：`nums` 是被搬动过的一串数，要交出最小的那个。`list[int]`、`-> int` 只是说明书。
+  3 | `left` 是左边的手指，指着位置 0（位置从 0 开始数）。
+  4 | `right` 是右边的手指，指着最后一个位置。`len(nums)` 是数一数有几个数，减 1 就是最后的位置。
+  5 | `while` 是「只要…就一直做」：只要两根手指还没碰到一起，最小值就还没确定，继续缩小范围。
+  6 | `mid` 指着正中间：两个位置加起来，`//` 除以 2 只要整数部分。例子 2 [2,2,2,0,1] 第一次 mid=2。
+  7 | `if` 是「如果」：如果中间的数比最右边的小，说明从 `mid` 到 `right` 是一路上坡……
+  8 | ……最小值不会在 `mid` 右边，右手指挪到 `mid`。`mid` 自己可能就是最小值，所以要留着。
+  9 | `elif` 是「否则如果」：如果中间的数比最右边的大，说明中间还在前面那段高坡上……
+ 10 | ……掉下去的地方在 `mid` 右边，左手指挪到 `mid + 1`。例子 2 第一次 2 比 1 大，left 变成 3。
+ 11 | `else` 是「否则」：剩下的情况就是中间和最右边一样大，分不清最小值在哪边。
+ 12 | 只好把右手指往左挪一格（`-=` 是减去）。就算最右边是最小值也不怕，`mid` 上还有一个一样大的数。
+ 13 | 两根手指碰到一起，指着的就是最小值，`return` 交出答案，函数马上结束。例子 2 停在位置 3，交出 0。
+
+=== ID: ext-search-in-rotated-sorted-array-ii
+原题：接着刷 · Search in Rotated Sorted Array II（搜索旋转排序数组 II）
+原题题意：一排从小到大的数（可能有重复）从某处切开、前后两段对调了，判断 target 在不在里面。
+原题例子：search(nums=[2, 5, 6, 0, 0, 1, 2], target=0) → True 
+解题总结：每次看中间 `mid`：是 `target` 就找到；左中右一样大就两头各缩一格；否则找出排好序的那半边，`target` 在里面就去那边，不在就去另一边。
+技巧：找有序的一半：从中间劈开总有一半排好了，比一比端点就知道 / 范围判断：`target` 在有序那半的两端之间，才去那半找
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「身高够不够玩」；🧩 热身小题「先找排好的那一半」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「从大到小转过找数」：原题 这排数原来是从小到大排好的 → 改成 这排数原来是从大到小排好的，再从某处切开、前后两段对调；变式 2「转过的数里找范围」：原题 判断 `target` 这一个数在不在里面 → 改成 判断有没有数落在 `low` 到 `high` 之间（两头都算）
+原题的解法（变式的 code 就在它上面改；25 行，其中 25 行不是空行）：
+  1 | class Solution:
+  2 |     def search(self, nums: list[int], target: int) -> bool:
+  3 |         left = 0
+  4 |         right = len(nums) - 1
+  5 |         while left <= right:
+  6 |             mid = (left + right) // 2
+  7 |             if nums[mid] == target:
+  8 |                 return True
+  9 |             # both ends equal the middle: can't tell which half is in order, so shrink both ends
+ 10 |             if nums[left] == nums[mid] and nums[mid] == nums[right]:
+ 11 |                 left += 1
+ 12 |                 right -= 1
+ 13 |             # the left half (left..mid) is in order
+ 14 |             elif nums[left] <= nums[mid]:
+ 15 |                 if nums[left] <= target < nums[mid]:
+ 16 |                     right = mid - 1
+ 17 |                 else:
+ 18 |                     left = mid + 1
+ 19 |             # otherwise the right half (mid..right) is in order
+ 20 |             else:
+ 21 |                 if nums[mid] < target <= nums[right]:
+ 22 |                     left = mid + 1
+ 23 |                 else:
+ 24 |                     right = mid - 1
+ 25 |         return False
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `search`：`nums` 是一排被「转过」的有序数字（可能有重复），`target` 是要找的数。`self` 是这个盒子自己；`-> bool` 这些只是说明书。
+  3 | `left` 像左手手指，指着要找的范围的最左边，从第 0 个开始。
+  4 | `right` 像右手手指，指着最右边，也就是最后一个位置 `len(nums) - 1`（`len()` 是数一数有几个）。
+  5 | `while` 是「只要…就一直做」：只要两根手指没有交叉，范围里就还有数没看过。
+  6 | `mid` 是正中间的位置，`//` 是除完只要整数部分。比如 left=0、right=6，mid=3。
+  7 | `if` 是「如果」。像猜数字游戏，先看正中间：它正好是 `target` 吗？
+  8 | 是的话交出 `True`（找到了），`return` 让函数马上结束。比如第一个例子，nums[3] 就是 0，一下就找到。
+  9 | 这是写给人看的说明：左端、中间、右端一样大时，看不出哪一半是排好序的，只好把两头各往里缩一格。
+ 10 | 如果左端、中间、右端三个数都相等（比如 [1,0,1,1,1]）……`and` 是「并且」。
+ 11 | ……左手往右挪一格（这个数和中间一样大，已经知道它不是 `target`）……
+ 12 | ……右手也往左挪一格。
+ 13 | 这是写给人看的说明：左半边（left 到 mid）是从小到大排好的。
+ 14 | `elif` 是「否则如果」：左端不大于中间，说明左半边中间没有「断开」，是排好序的。
+ 15 | 如果 `target` 落在左半边的大小范围里（不小于左端、又小于中间）……
+ 16 | ……就只在左半边找：右手挪到 `mid - 1`。
+ 17 | `else` 是「否则」……
+ 18 | ……`target` 只可能在右半边：左手挪到 `mid + 1`。
+ 19 | 这是写给人看的说明：要不然，就是右半边（mid 到 right）是排好序的。
+ 20 | 否则：左半边中间断开了，那右半边一定是排好序的。
+ 21 | 如果 `target` 落在右半边的大小范围里（大于中间、不超过右端）……
+ 22 | ……就只在右半边找：左手挪到 `mid + 1`。
+ 23 | 否则……
+ 24 | ……就去左半边找：右手挪到 `mid - 1`。
+ 25 | 两根手指交叉了还没找到，说明没有这个数，交出 `False`。
+
+=== ID: ext-stock-price-fluctuation
+原题：接着刷 · Stock Price Fluctuation （股票价格波动）
+原题题意：做一个股票价格记录本：价格会乱序送来、还可能被改正，要随时说出最新价、最高价和最低价。
+原题例子：设计题，一串操作：StockPrice(), update(1, 10), update(2, 5), current(), maximum(), update(1, 3), maximum(), update(4, 2), minimum() → 各个操作交出 [None, None, 5, 10, None, 5, None, 2]
+解题总结：记事本 `price_at` 记每个时间点的正确价格，`latest` 记最晚时间；最高最低价各放一个自动排序的盒子，顶上对不上记事本的旧记录就扔掉。
+技巧：懒删除（先不删，用到再扔）：旧记录留在堆里，冒到最上面时再扔 / 取负数：价格变成负数放进去，最高价就排到最上面 / 记事本对账：堆只管排顺序，真不真要翻 `price_at` 核对
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「后来的价格盖掉前面」；🧩 热身小题「对账找最高价」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「最高价在哪个时间」：原题 `maximum` 交出现在的最高价是多少 → 改成 `maxTime` 交出最高价出现在哪个时间点；一样高的有好几个时，交出最早的；变式 2「价格一笔笔涨跌」：原题 `update` 直接写上（或改正）这个时间点的价格 → 改成 `update` 给这个时间点的价格加上一笔涨跌 `change`（新的时间点从 0 开始算）
+原题的解法（变式的 code 就在它上面改；41 行，其中 35 行不是空行）：
+  1 | import heapq
+  2 | 
+  3 | class StockPrice:
+  4 | 
+  5 |     def __init__(self):
+  6 |         # price_at: timestamp -> its correct price
+  7 |         self.price_at = {}
+  8 |         self.latest = 0
+  9 |         # two heaps: lowest price on top / highest price on top
+ 10 |         self.low_heap = []
+ 11 |         self.high_heap = []
+ 12 | 
+ 13 |     def update(self, timestamp: int, price: int) -> None:
+ 14 |         self.price_at[timestamp] = price
+ 15 |         if timestamp > self.latest:
+ 16 |             self.latest = timestamp
+ 17 |         heapq.heappush(self.low_heap, (price, timestamp))
+ 18 |         heapq.heappush(self.high_heap, (-price, timestamp))
+ 19 | 
+ 20 |     def current(self) -> int:
+ 21 |         return self.price_at[self.latest]
+ 22 | 
+ 23 |     def maximum(self) -> int:
+ 24 |         while True:
+ 25 |             top = self.high_heap[0]
+ 26 |             price = -top[0]
+ 27 |             timestamp = top[1]
+ 28 |             if self.price_at[timestamp] == price:
+ 29 |                 return price
+ 30 |             # an old wrong record: throw it away
+ 31 |             heapq.heappop(self.high_heap)
+ 32 | 
+ 33 |     def minimum(self) -> int:
+ 34 |         while True:
+ 35 |             top = self.low_heap[0]
+ 36 |             price = top[0]
+ 37 |             timestamp = top[1]
+ 38 |             if self.price_at[timestamp] == price:
+ 39 |                 return price
+ 40 |             # an old wrong record: throw it away
+ 41 |             heapq.heappop(self.low_heap)
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `import heapq` 是把 Python 自带的堆工具拿来用。堆 = 会自动把最小的放最上面的盒子。
+  3 | `StockPrice` 是一个装股票记录的盒子（名字是 LeetCode 规定的），下面几个方法都装在里面。
+  5 | `__init__` 是造盒子时自动做的准备。`self` 就是这个盒子自己。
+  6 | 这是写给人看的说明：`price_at` 记着每个时间点现在正确的价格。
+  7 | `self.price_at` 是一本空记事本 `{}`（字典）：时间点 → 价格。
+  8 | `self.latest` 记着见过的最晚的时间点，先写 0（题目里时间点至少是 1）。
+  9 | 这是写给人看的说明：准备两个堆，一个把最低价放最上面，一个把最高价放最上面。
+ 10 | `low_heap` 先是空列表 `[]`（一排格子，先空着），把它当堆来用：价格最低的会在最上面。
+ 11 | `high_heap` 也当堆用。我们会往里放负的价格，这样价格最高的就会在最上面。
+ 13 | 定义方法 `update`：在时间点 `timestamp` 记下价格 `price`。`-> None` 表示它不交出东西。
+ 14 | 在记事本里写上（或改掉）这个时间点的价格。例子里后来的 update(1, 3) 把 10 改成了 3。
+ 15 | `if` 是「如果」：如果这个时间点比记住的最晚时间还晚……
+ 16 | ……就更新 `latest`。例子里先后见到 1、2、1、4，最后 `latest` 是 4。
+ 17 | `(price, timestamp)` 用小括号把价格和时间点绑成一对。`heappush` 把这一对放进 `low_heap`，堆会自己把价格最小的挪到最上面。
+ 18 | 把（负的价格, 时间点）放进 `high_heap`。价格越高，负数越小，越靠上：10 变成 -10，排在 -5 上面。
+ 20 | 定义方法 `current`：问最新价格。
+ 21 | `return` 交出答案：翻记事本看最晚那个时间点的价格。例子里 `latest` 是 2，交出 5。
+ 23 | 定义方法 `maximum`：问最高价格。
+ 24 | `while True` 是一直做下去，直到遇到 `return` 才停。
+ 25 | `self.high_heap[0]` 是堆最上面的那一对，只看不拿，叫它 `top`。
+ 26 | `top[0]` 是负的价格，前面再加个负号，就变回真正的价格。
+ 27 | `top[1]` 是这条记录的时间点。
+ 28 | 翻记事本核对：这个时间点现在的价格还是它吗？
+ 29 | 对得上，它就是真正的最高价，`return` 交出去。例子里改价以后交出 5。
+ 30 | 这是写给人看的说明：对不上，说明这是被改掉的旧记录，扔掉。
+ 31 | `heappop` 拿走堆最上面那条，再回到 `while` 看新的最上面。例子里时间 1 的价格 10 已改成 3，这条就被扔掉。
+ 33 | 定义方法 `minimum`：问最低价格，做法和 `maximum` 一样。
+ 34 | 一直做下去，直到遇到 `return` 才停。
+ 35 | `self.low_heap[0]` 是最低价堆最上面的那一对，叫它 `top`。
+ 36 | `top[0]` 就是价格（这个堆里放的是正的价格）。
+ 37 | `top[1]` 是时间点。
+ 38 | 翻记事本核对：这个时间点现在的价格还是它吗？
+ 39 | 对得上就是最低价，交出去。例子里最后交出 2。
+ 40 | 这是写给人看的说明：对不上，说明这是被改掉的旧记录，扔掉。
+ 41 | 拿走这条旧记录，再回到 `while` 看下一条。
+
+=== ID: ext-first-bad-version
+原题：接着刷 · First Bad Version（第一个错误的版本）
+原题题意：版本 1 到 n 里，从某个版本开始后面全都是坏的，找出第一个坏的版本号。
+原题例子：firstBadVersion(n=5, bad=4) → 4 
+解题总结：像猜数字一样问中间版本 `middle`：坏了答案就是它或在左边，`right` 挪到 `middle`；好的答案在右边，`left` 挪到 `middle + 1`，剩一个就是答案。
+技巧：二分查找：好的都在前、坏的都在后，找第一个坏的，每问一次扔掉一半
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「从头找第一个坏的」；🧩 热身小题「第一个坏的在哪」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「最后一个好版本」：原题 找出第一个坏的版本 → 改成 找出最后一个好的版本（保证好的、坏的都至少有一个）；变式 2「bug 够多才算坏」：原题 版本坏没坏，要问现成的工具 `isBadVersion` → 改成 每个版本有几个 bug（程序里的错误），bug 数达到 `k` 就算坏版本
+原题的解法（变式的 code 就在它上面改；14 行，其中 13 行不是空行）：
+  1 | # The isBadVersion API is already defined for you.
+  2 | # def isBadVersion(version: int) -> bool:
+  3 | 
+  4 | class Solution:
+  5 |     def firstBadVersion(self, n: int) -> int:
+  6 |         left = 1
+  7 |         right = n
+  8 |         while left < right:
+  9 |             middle = (left + right) // 2
+ 10 |             if isBadVersion(middle):
+ 11 |                 right = middle
+ 12 |             else:
+ 13 |                 left = middle + 1
+ 14 |         return left
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | 这是写给人看的说明：`isBadVersion` 这个工具 LeetCode 已经准备好了，直接用就行。
+  2 | 这是写给人看的说明：用法是 `isBadVersion(版本号)`，版本坏了它就说 `True`（是），没坏就说 `False`。
+  4 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  5 | 定义方法，`n` 是一共有几个版本（1 到 n）。`self` 是盒子自己；`int` 只是说明书，不影响运行。
+  6 | `left` 是查找范围的左边，从版本 1 开始。
+  7 | `right` 是范围的右边，到版本 n 为止。第一个坏版本一定在 `left` 和 `right` 之间。
+  8 | 只要范围里还不止一个版本，就继续猜。`while` 是「只要…就一直做」。
+  9 | 猜正中间的版本。`//` 是除完只要整数部分。例子 n=5，第一次猜 (1+5)//2=3。
+ 10 | 问问工具：这个版本坏了吗？`if` 是「如果…就…」。
+ 11 | 坏了的话，第一个坏版本就是它、或者在它左边，把 `right` 挪到 `middle`。
+ 12 | `else` 是「否则」：没坏……
+ 13 | ……第一个坏版本一定在它右边，`left` 挪到 `middle + 1`。例子 3 没坏，`left` 变成 4。
+ 14 | 范围只剩一个版本了，它就是第一个坏的，交出它。`return` 是交出答案。例子交出 4。
+
+=== ID: ext-plates-between-candles
+原题：接着刷 · Plates Between Candles（蜡烛之间的盘子）
+原题题意：一排盘子 * 和蜡烛 |，每次问一段范围：这段里被左右两边蜡烛夹住的盘子有几个？
+原题例子：platesBetweenCandles(s="**|**|***|", queries=[[2, 5], [5, 9]]) → [2, 3] 
+解题总结：先做三张表：`plates` 记从头数到这有几个盘子，`left_candle`、`right_candle` 记最近的蜡烛；每个问题找到段里最左最右的蜡烛，一减就是答案。
+技巧：前缀和：从头数到每个位置有几个盘子，一段里有几个只要一减 / 预先打表：先把最近的蜡烛都记好，每个问题查表就行
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「存钱罐里一共几个」；🧩 热身小题「一减就知道几个盘子」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「夹住的点心有几块」：原题 数一数被蜡烛夹住的盘子有几个 → 改成 每个盘子上写着装了几块点心（1 到 9），数一数夹住的点心一共几块；变式 2「没被夹住的盘子」：原题 数被左右两边蜡烛夹住的盘子 → 改成 数这段里没被夹住的盘子（在最左那支蜡烛左边，或最右那支右边）
+原题的解法（变式的 code 就在它上面改；32 行，其中 32 行不是空行）：
+  1 | class Solution:
+  2 |     def platesBetweenCandles(self, s: str, queries: List[List[int]]) -> List[int]:
+  3 |         n = len(s)
+  4 |         # plates[i]：位置 0 到 i-1 一共有几个盘子
+  5 |         plates = [0] * (n + 1)
+  6 |         for i in range(n):
+  7 |             plates[i + 1] = plates[i]
+  8 |             if s[i] == '*':
+  9 |                 plates[i + 1] += 1
+ 10 |         # left_candle[i]：位置 i 或它左边，最近的蜡烛在哪（没有就是 -1）
+ 11 |         left_candle = [-1] * n
+ 12 |         last = -1
+ 13 |         for i in range(n):
+ 14 |             if s[i] == '|':
+ 15 |                 last = i
+ 16 |             left_candle[i] = last
+ 17 |         # right_candle[i]：位置 i 或它右边，最近的蜡烛在哪（没有就是 n）
+ 18 |         right_candle = [n] * n
+ 19 |         last = n
+ 20 |         for i in range(n - 1, -1, -1):
+ 21 |             if s[i] == '|':
+ 22 |                 last = i
+ 23 |             right_candle[i] = last
+ 24 |         answer = []
+ 25 |         for query in queries:
+ 26 |             start = right_candle[query[0]]
+ 27 |             end = left_candle[query[1]]
+ 28 |             if start < end:
+ 29 |                 answer.append(plates[end] - plates[start])
+ 30 |             else:
+ 31 |                 answer.append(0)
+ 32 |         return answer
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `platesBetweenCandles`：`s` 是桌上的一排东西，`queries` 是一个个问题 [左端, 右端]。类型标注只是说明书。
+  3 | `n` 是桌上一共有几个位置，`len()` 是数一数有几个。
+  4 | 这是写给人看的说明：`plates[i]` 是位置 0 到 i-1 一共有几个盘子。
+  5 | 准备 n+1 个格子，都先写 0。
+  6 | `for … in` 是一个一个拿出来：从左到右看每个位置 i，`range(n)` 是 0,1…n-1。
+  7 | 先抄上前面的盘子数。
+  8 | `if` 是「如果」：如果位置 i 上是盘子「*」……
+  9 | ……就多数 1 个。例子 1「**|**|***|」得到 plates = [0,1,2,2,3,4,4,5,6,7,7]。
+ 10 | 这是写给人看的说明：`left_candle[i]` 是位置 i 或它左边最近的蜡烛在哪，没有就是 -1。
+ 11 | 准备 n 个格子，先都写 -1。
+ 12 | `last` 记住刚刚见过的最后一支蜡烛在哪。一开始还没见过，写 -1。
+ 13 | 从左往右走。
+ 14 | 如果这里是蜡烛「|」……
+ 15 | ……就记住它的位置。
+ 16 | 位置 i 往左最近的蜡烛，就是 `last`。
+ 17 | 这是写给人看的说明：`right_candle[i]` 是位置 i 或它右边最近的蜡烛在哪，没有就是 n。
+ 18 | 准备 n 个格子，先都写 n。
+ 19 | 这次 `last` 从 n 开始，表示右边还没见过蜡烛。
+ 20 | 从右往左走：`range(n - 1, -1, -1)` 是 n-1、n-2…一直数到 0。
+ 21 | 如果这里是蜡烛……
+ 22 | ……记住它的位置。
+ 23 | 位置 i 往右最近的蜡烛，就是 `last`。
+ 24 | `answer` 放每个问题的答案，`[]` 表示一开始是空的。
+ 25 | 一个一个回答问题。
+ 26 | 从左端往右找最近的蜡烛，叫 `start`。例子 1 第一个问题 [2,5]：start=2。
+ 27 | 从右端往左找最近的蜡烛，叫 `end`。例子里 end=5。
+ 28 | 如果 start 在 end 左边，说明这段里至少有两支蜡烛……
+ 29 | ……它们中间的盘子数 = `plates[end] - plates[start]`，放进答案（`append`）。例子是 4-2=2。
+ 30 | `else` 是「否则」：蜡烛不到两支……
+ 31 | ……没有被夹住的盘子，答 0。
+ 32 | `return` 交出所有答案。例子 1 交出 [2,3]。
+
+=== ID: ext-find-target-indices-after-sorting-array
+原题：接着刷 · Find Target Indices After Sorting Array（找出数组排序后的目标下标）
+原题题意：把一串数从小到大排好以后，等于 target 的数都在哪些位置？把这些位置从小到大交出来。
+原题例子：targetIndices(nums=[1, 2, 5, 2, 3], target=2) → [1, 2] 
+解题总结：不用真排序：数出比 `target` 小的有 `smaller` 个、等于的有 `same` 个，`target` 就站在第 `smaller` 号起连着的 `same` 个位置。
+技巧：数数代替排序：知道前面有几个比它小，就知道它排在哪
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「自己数一数几个人」；🧩 热身小题「不排序也知道站哪」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「从大到小排好找位置」：原题 把 `nums` 从小到大排好 → 改成 把 `nums` 从大到小排好，再看 `target` 在哪些位置；变式 2「范围里的数站哪」：原题 找出等于 `target` 的那些数站在哪 → 改成 找出落在 `low` 到 `high` 之间（两头都算）的那些数站在哪
+原题的解法（变式的 code 就在它上面改；13 行，其中 13 行不是空行）：
+  1 | class Solution:
+  2 |     def targetIndices(self, nums: List[int], target: int) -> List[int]:
+  3 |         smaller = 0
+  4 |         same = 0
+  5 |         for num in nums:
+  6 |             if num < target:
+  7 |                 smaller += 1
+  8 |             elif num == target:
+  9 |                 same += 1
+ 10 |         answer = []
+ 11 |         for i in range(smaller, smaller + same):
+ 12 |             answer.append(i)
+ 13 |         return answer
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `targetIndices`：`nums` 是一串数，`target` 是要找的数，交出排好队后它在的位置。`List[int]` 只是说明书。
+  3 | `smaller` 数一数有几个数比 `target` 小，先是 0。
+  4 | `same` 数一数有几个数正好等于 `target`，也先是 0。
+  5 | 把数一个一个拿出来看（`for … in` 就是一个一个拿出来）。
+  6 | `if` 是「如果」：如果它比 `target` 小……
+  7 | ……排队时它会站在 target 前面，`smaller` 加 1（`+=` 是加上）。
+  8 | `elif` 是「否则如果」：如果正好等于 `target`（`==` 是等于）……
+  9 | ……`same` 加 1。比 target 大的数会站在后面，不用管。
+ 10 | `answer` 是一个空列表，用来放位置。
+ 11 | target 们从第 `smaller` 号位置开始，一共 `same` 个：`range(smaller, smaller + same)` 就是这些位置。
+ 12 | 把每个位置放进答案（`append` 是放到最后）。
+ 13 | 交出答案（`return` 是交出答案）。例子 1 交出 [1,2]；没有 target 时 `same` 是 0，交出空列表。
+
+=== ID: ext-minimum-operations-to-exceed-threshold-value-i
+原题：接着刷 · Minimum Operations to Exceed Threshold Value I（超过阈值的最少操作数 I）
+原题题意：每次只能删掉数组里最小的那个数，最少删几次，才能让剩下的数全都不小于 k？
+原题例子：minOperations(nums=[2, 11, 10, 1, 3], k=10) → 3 
+解题总结：每次删最小的，会先把比 `k` 小的数删光，删光就能停；所以把 `nums` 看一遍，数出比 `k` 小的有几个，`count` 就是答案。
+技巧：找规律：每次删最小的，比 `k` 小的一定先删光，不用真去删
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「小的才放进篮子」；🧩 热身小题「哪些数会被删掉」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「每次删最大的数」：原题 每次删掉最小的数，直到剩下的数都不小于 `k` → 改成 每次删掉最大的数，直到剩下的数都不大于 `k`；变式 2「一样大的一起删」：原题 每次只删掉一个最小的数 → 改成 每次删掉最小的数时，和它一样大的数也一起删掉（只算一次）
+原题的解法（变式的 code 就在它上面改；7 行，其中 7 行不是空行）：
+  1 | class Solution:
+  2 |     def minOperations(self, nums: List[int], k: int) -> int:
+  3 |         count = 0
+  4 |         for num in nums:
+  5 |             if num < k:
+  6 |                 count += 1
+  7 |         return count
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `minOperations`：`nums` 是一排数字，`k` 是门槛。`self` 是这个盒子自己；`List[int]`、`-> int` 只是说明书，不影响运行。
+  3 | `count` 数有几个数比 `k` 小，先设成 0。
+  4 | `for … in` 是一个一个拿出来：把 `nums` 里的数逐个拿出来，叫它 `num`。
+  5 | `if` 是如果：如果这个数比门槛 `k` 小（`<` 是小于）……
+  6 | ……它早晚要被删掉，数量加 1（`+= 1` 是在原来的基础上加 1）。
+  7 | `return` 交出答案，函数马上结束。示例 1：比 10 小的有 2、1、3，答案 3。
+
+=== ID: ext-reverse-linked-list-ii
+原题：接着刷 · Reverse Linked List II（反转链表 II）
+原题题意：把链表（一串连起来的小盒子）第 left 个到第 right 个这一段倒过来，其他不动。
+原题例子：reverseBetween(head=[1, 2, 3, 4, 5], left=2, right=4) → [1, 4, 3, 2, 5] （head 是链表）
+解题总结：假车厢 `dummy` 开路，走到那段前一节 `before`；把这段的挂钩一节节反过来挂，再让 `before` 接上新头 `prev`，`first` 接上后面的 `current`。
+技巧：假车头：前面多放一节，从第 1 节开始倒也不用特别处理 / 反转链表：先记住后一节，再把挂钩反过来挂到前一节
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「一张张放到最前面」；🧩 热身小题「中间一段倒过来」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「后半截倒过来」：原题 倒过来的是第 `left` 节到第 `right` 节这一段 → 改成 从第 `left` 节开始，一直倒到最后一节；变式 2「倒数的一段倒过来」：原题 第 `left` 节到第 `right` 节是从车头往后数的 → 改成 `left` 和 `right` 改成从车尾往前数（倒数第几节）
+原题的解法（变式的 code 就在它上面改；25 行，其中 25 行不是空行）：
+  1 | # Definition for singly-linked list.
+  2 | # class ListNode:
+  3 | #     def __init__(self, val=0, next=None):
+  4 | #         self.val = val
+  5 | #         self.next = next
+  6 | class Solution:
+  7 |     def reverseBetween(self, head: ListNode | None, left: int, right: int) -> ListNode | None:
+  8 |         dummy = ListNode(0, head)
+  9 |         # walk to the node just before position `left`
+ 10 |         before = dummy
+ 11 |         for _ in range(left - 1):
+ 12 |             before = before.next
+ 13 |         first = before.next
+ 14 |         # reverse the nodes from `left` to `right`, like problem 206
+ 15 |         prev = None
+ 16 |         current = first
+ 17 |         for _ in range(right - left + 1):
+ 18 |             next_node = current.next
+ 19 |             current.next = prev
+ 20 |             prev = current
+ 21 |             current = next_node
+ 22 |         # hook the reversed part back into the list
+ 23 |         before.next = prev
+ 24 |         first.next = current
+ 25 |         return dummy.next
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | 这是写给人看的说明：下面几行是 LeetCode 准备好的车厢图纸，只是说明，不用我们写。
+  2 | 这是写给人看的说明：每节车厢叫 `ListNode`（链表 = 一节一节的火车车厢）。
+  3 | 这是写给人看的说明：做一节车厢时，给它一个数字 `val` 和下一节车厢 `next`。
+  4 | 这是写给人看的说明：`val` 是车厢里装的数字。
+  5 | 这是写给人看的说明：`next` 是挂在它后面的下一节车厢，没有就是 `None`（空）。
+  6 | Solution 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  7 | 定义方法：`head` 是车头（第一节车厢），要把第 `left` 到第 `right` 节倒过来。`ListNode | None` 这些只是说明书。
+  8 | 做一节假车厢 `dummy`，里面放 0，后面挂上 `head`。这样就算从第 1 节开始倒，前面也有车厢可以抓。
+  9 | 这是写给人看的说明：走到第 left 节前面的那一节车厢。
+ 10 | `before` 像一根手指，先指着假车厢。
+ 11 | `for _ in range(left - 1)` 是把下面这行做 left-1 次；`_` 表示不关心现在是第几次。
+ 12 | 每次手指往后挪一节。例子 1：left=2，挪 1 次，指着装 1 的那节。
+ 13 | `first` 是要倒的那段的第一节，例子 1 是装 2 的那节。倒完后它会变成这一段的最后一节。
+ 14 | 这是写给人看的说明：把第 left 到 right 节倒过来，和第 206 题一样。
+ 15 | `prev` 是已经倒好的那一小段的头。一开始还没有，是 `None`。
+ 16 | `current` 指着正要处理的车厢，从 `first` 开始。
+ 17 | 一共要倒 right-left+1 节。例子 1：4-2+1=3 节（2、3、4）。
+ 18 | 先用 `next_node` 记住后面那节，不然一会儿钩子断开就找不到了。
+ 19 | 把当前车厢的钩子反过来，挂到 `prev` 上。
+ 20 | `prev` 往前走：当前车厢成了倒好那段的新头。
+ 21 | `current` 走到刚才记住的后一节，继续倒。
+ 22 | 这是写给人看的说明：把倒好的那段接回火车里。
+ 23 | 前面那节 `before` 接上倒好那段的头 `prev`。例子 1：1 → 4 → 3 → 2。
+ 24 | 倒好那段的尾巴 `first` 接上后面没动的车厢 `current`。例子 1：2 → 5。
+ 25 | `return` 是交出答案，函数马上结束。假车厢后面那节就是新车头，例子 1 得到 [1,4,3,2,5]。
+
+=== ID: ext-reverse-nodes-in-even-length-groups
+原题：接着刷 · Reverse Nodes in Even Length Groups（反转偶数长度组的节点）
+原题题意：把链表（一串连起来的小盒子）从头按 1 个、2 个、3 个……分组，个数是偶数（双数）的组要倒过来。
+原题例子：reverseEvenLengthGroups(head=[5, 2, 6, 3, 9, 1, 7, 3, 8, 4]) → [5, 6, 2, 3, 9, 1, 4, 8, 3, 7] （head 是链表）
+解题总结：第 1 组只有车头不用动；`tail` 指着上一组最后一节，先数出这组实际有几节 `count`，双数就把挂钩一个个反过来挂再接回，单数就直接走过去。
+技巧：先数再做：按实际数到的节数判断双数，最后一组不够数也照样算 / 反转链表：`prev` 从下一组开头起步，倒完这组尾巴就自动接上下一组
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「双数组就倒过来」；🧩 热身小题「双数的组倒过来」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「单数的组倒过来」：原题 个数是双数的组要倒过来 → 改成 个数是单数的组倒过来，双数的组不动；变式 2「从 2 节开始分组」：原题 从车头开始按 1 节、2 节、3 节……分组 → 改成 第 1 组就有 2 节：按 2 节、3 节、4 节……分组
+原题的解法（变式的 code 就在它上面改；35 行，其中 35 行不是空行）：
+  1 | # Definition for singly-linked list.
+  2 | # class ListNode:
+  3 | #     def __init__(self, val=0, next=None):
+  4 | #         self.val = val
+  5 | #         self.next = next
+  6 | class Solution:
+  7 |     def reverseEvenLengthGroups(self, head: Optional[ListNode]) -> Optional[ListNode]:
+  8 |         # group 1 is just the head: 1 node (odd), it never changes
+  9 |         tail = head
+ 10 |         group_size = 2
+ 11 |         while tail.next:
+ 12 |             # count the nodes this group really has (the last group can be short)
+ 13 |             count = 0
+ 14 |             node = tail.next
+ 15 |             while node and count < group_size:
+ 16 |                 count += 1
+ 17 |                 node = node.next
+ 18 |             if count % 2 == 0:
+ 19 |                 # turn the group around, its end points to node
+ 20 |                 first = tail.next
+ 21 |                 prev = node
+ 22 |                 cur = first
+ 23 |                 for _ in range(count):
+ 24 |                     next_node = cur.next
+ 25 |                     cur.next = prev
+ 26 |                     prev = cur
+ 27 |                     cur = next_node
+ 28 |                 tail.next = prev
+ 29 |                 tail = first
+ 30 |             else:
+ 31 |                 # odd group: just walk past it
+ 32 |                 for _ in range(count):
+ 33 |                     tail = tail.next
+ 34 |             group_size += 1
+ 35 |         return head
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | 这是写给人看的说明（`#` 开头，电脑不管）：下面讲火车的一节车厢（节点）长什么样，LeetCode 已经准备好了。
+  2 | 说明：车厢的设计图叫 `ListNode`。
+  3 | 说明：造车厢时给两样东西：`val` 是装的数字，`next` 是下一节车厢，不给就是 `None`（什么都没有）。
+  4 | 说明：`self.val` 记住车厢里的数字，`self` 是这节车厢自己。
+  5 | 说明：`self.next` 记住下一节车厢是谁，就像车厢之间的挂钩。
+  6 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  7 | 定义方法：`head` 是车头（第一节车厢）。`self` 是这个盒子自己；`Optional[ListNode]` 只是说明书，意思是「一节车厢，或者 `None`」。
+  8 | 这是写给人看的说明：第 1 组只有车头 1 节，是单数，永远不用动。
+  9 | `tail` 像一根手指，指着上一组的最后一节。一开始指着车头。
+ 10 | `group_size` 是这一组应该有几节。从第 2 组开始，所以是 2。
+ 11 | `while` 是「只要…就一直做」：只要 `tail` 后面还有车厢，就处理下一组。
+ 12 | 这是写给人看的说明：数一数这一组实际有几节（最后一组可能不够）。
+ 13 | `count` 是数到的节数，先是 0。
+ 14 | `node` 从这一组的第一节开始往后走。
+ 15 | 只要还有车厢，而且还没数够 `group_size` 节（`and` 是「而且」）……
+ 16 | ……就数一节，`count` 加 1……
+ 17 | ……再往后走一节。数完时，`node` 指着下一组的第一节（或者 `None`）。
+ 18 | `if` 是「如果」，`%` 是求余数：如果 `count` 除以 2 余 0，节数就是双数，这一组要倒过来。
+ 19 | 这是写给人看的说明：把这一组倒过来，倒完后这组的最后一节要连到 `node`。
+ 20 | `first` 记住这一组原来的第一节，倒过来以后它就成了最后一节。
+ 21 | `prev` 是「前一节」，先让它是 `node`。这样倒完后，这组最后一节就会挂到下一组上。
+ 22 | `cur` 是正在处理的车厢，从 `first` 开始。
+ 23 | `for _ in range(count)` 是重复做 `count` 次，`_` 表示这个计数不需要名字。
+ 24 | 先用 `next_node` 记住后面那一节，免得挂钩一改就找不到了。
+ 25 | 把 `cur` 的挂钩反过来，挂到 `prev` 上。
+ 26 | `prev` 往后挪到 `cur`。
+ 27 | `cur` 往后挪到刚才记住的那一节。
+ 28 | 倒完后 `prev` 是这组新的第一节，让上一组的最后一节 `tail` 挂到它上面。例子里变成 5 → 6 → 2 → 3。
+ 29 | 原来的第一节 `first` 现在是这组最后一节，`tail` 挪到它这里，准备处理下一组。
+ 30 | `else` 是「否则」：节数是单数……
+ 31 | 这是写给人看的说明：单数组不用动，直接走过去。
+ 32 | 重复 `count` 次……
+ 33 | ……每次 `tail` 往后走一节，最后停在这一组的最后一节。
+ 34 | 下一组要多 1 节。
+ 35 | `return` 是交出答案：交出车头。车头从来没动过，还是 `head`。例子交出 [5,6,2,3,9,1,4,8,3,7]。

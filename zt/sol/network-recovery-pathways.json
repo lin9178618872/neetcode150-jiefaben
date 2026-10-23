@@ -1,0 +1,355 @@
+{
+ "slug": "network-recovery-pathways",
+ "cat": "图（进阶）",
+ "brief": "一张没有绕圈的单向路网，有的节点关着不能经过。从 0 走到最后一个节点，总花费不能超过 k，路线上最便宜那条路的钱最大能是多少？走不通就交出 -1。",
+ "code": "class Solution:\n    def findMaxPathScore(self, edges: List[List[int]], online: List[bool], k: int) -> int:\n        n = len(online)\n        roads = [[] for _ in range(n)]\n        arrows_in = [0] * n\n        for start, end, cost in edges:\n            if online[start] and online[end]:\n                roads[start].append((end, cost))\n                arrows_in[end] += 1\n        order = [node for node in range(n) if arrows_in[node] == 0]\n        for node in order:\n            for next_node, _ in roads[node]:\n                arrows_in[next_node] -= 1\n                if arrows_in[next_node] == 0:\n                    order.append(next_node)\n\n        def can_reach(at_least):\n            spent = [float(\"inf\")] * n\n            spent[0] = 0\n            for node in order:\n                for next_node, cost in roads[node]:\n                    if cost >= at_least and spent[node] + cost < spent[next_node]:\n                        spent[next_node] = spent[node] + cost\n            return spent[n - 1] <= k\n\n        costs = sorted({cost for _, _, cost in edges})\n        low = 0\n        high = len(costs)\n        while low < high:\n            middle = (low + high) // 2\n            if can_reach(costs[middle]):\n                low = middle + 1\n            else:\n                high = middle\n        if low == 0:\n            return -1\n        return costs[low - 1]",
+ "cx": "时间 O((n + m) log m) · 空间 O(n + m)（m 是路的条数）",
+ "idea": "要的答案越大，能走的路越少，越难走通，所以用二分查找来猜答案 t：只留下钱数不少于 t、两头都开着的路，算从 0 到终点最少花多少钱，不超过 k 就说明 t 行，再往大猜；不行就往小猜。路网没有绕圈，先把节点排好先后（拓扑排序），再按这个顺序一个一个更新最少花费就行。例子 1：t=3 时最少花 7，没超过 10，行；t=4 时要花 15，不行，答案是 3。",
+ "lines": {
+  "1": "`Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。",
+  "2": "定义方法：`edges` 是单向的路 [起点, 终点, 修路的钱]，`online` 说每个节点开着没有，`k` 是最多能花的钱。交出最大的分数（路线上最便宜那条路的钱）。类型标注只是说明书。",
+  "3": "`n` 是节点的个数，节点编号是 0 到 `n - 1`，终点是 `n - 1`。",
+  "4": "`roads` 给每个节点一张单子，写着从它出发能走哪些路。`[[] for _ in range(n)]` 做出 `n` 张空单子（`_` 表示这个数用不到）。",
+  "5": "`arrows_in` 记每个节点有几条路指向它，先全是 0。",
+  "6": "把每条路拆开拿出来：`start` 是起点，`end` 是终点，`cost` 是修这条路要花的钱。",
+  "7": "两头的节点都开着（`and` 是「并且」），这条路才能用。关着的节点不能经过，连着它的路干脆不要。",
+  "8": "在起点的单子上记下：能走到 `end`，要花 `cost`。`(end, cost)` 是把两样东西捆成一对。",
+  "9": "`end` 又多了一条指向它的路，数加 1（`+=` 是加上）。",
+  "10": "`order` 是一条队伍，用来排出节点的先后。先排进没有路指向的节点，它们不用等谁。",
+  "11": "从头到尾看队伍里的每个节点。`for` 会一直走到队伍最后，路上新排进来的节点也会被看到。",
+  "12": "看从它出发的每条路通到哪个节点（`_` 是这里用不到的钱数）。",
+  "13": "它已经排好了，那个节点要等的路少了一条，数减 1（`-=` 是减掉）。",
+  "14": "如果指向那个节点的路都等完了（变成 0）……",
+  "15": "……它也排到队伍最后。这样排出来，每条路都是从排在前面的节点走到排在后面的节点。",
+  "17": "一个小帮手 `can_reach`：只走修路钱不少于 `at_least` 的路，能不能花不超过 `k` 的钱，从 0 走到终点？",
+  "18": "`spent[v]` 记走到节点 `v` 最少要花多少钱。`float(\"inf\")` 是「无穷大」，表示还走不到。",
+  "19": "起点 0 不用花钱，是 0。",
+  "20": "按队伍的先后看每个节点。轮到它时，能走到它的路都已经算过了，它的最少花费已经定好。",
+  "21": "看从它出发的每条路：`next_node` 是通到哪，`cost` 是这条路的钱。",
+  "22": "这条路的钱不少于 `at_least`（`>=` 是大于或等于），而且从这里走过去，比原来记的更省钱……",
+  "23": "……就把 `next_node` 的最少花费改成这个更省的钱数。",
+  "24": "走到终点最少的钱不超过 `k`（`<=` 是小于或等于）就交出 `True`（能），否则交出 `False`。走不到时是无穷大，一定超过。",
+  "26": "`{… for …}` 收集所有路的钱（花括号做成集合，一样的只留一个），`sorted` 从小到大排好。例子 1 是 [3,4,5,10]。",
+  "27": "下面用二分查找来猜答案。`low` 是猜的范围的左边，从第 0 个开始。",
+  "28": "`high` 是范围的右边，`len` 是一共有几种钱数。",
+  "29": "`while` 是「只要……就一直做」：只要范围里还有没猜过的，就继续猜。",
+  "30": "猜正中间那个（`//` 是除完只留整数）。",
+  "31": "如果只走钱数不少于它的路，也能走到终点……",
+  "32": "……答案至少是它，往更大的猜：左边挪到 `middle + 1`。",
+  "33": "`else` 是「否则」：走不通了……",
+  "34": "……答案比它小，右边挪到 `middle`。例子 1：只走钱数不少于 4 的路，只剩 0→1→3，要花 15，超过 10，走不通。",
+  "35": "如果一个都走不通（连最小的钱数都不行）……",
+  "36": "……说明没有能用的路线，交出 -1。",
+  "37": "`costs[low - 1]` 是最后一个走得通的钱数，就是最大的分数。例子 1 交出 3，例子 2 交出 6。"
+ },
+ "tests": [
+  {
+   "args": {
+    "edges": [
+     [
+      0,
+      1,
+      5
+     ],
+     [
+      1,
+      3,
+      10
+     ],
+     [
+      0,
+      2,
+      3
+     ],
+     [
+      2,
+      3,
+      4
+     ]
+    ],
+    "online": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "k": 10
+   },
+   "expect": 3
+  },
+  {
+   "args": {
+    "edges": [
+     [
+      0,
+      1,
+      7
+     ],
+     [
+      1,
+      4,
+      5
+     ],
+     [
+      0,
+      2,
+      6
+     ],
+     [
+      2,
+      3,
+      6
+     ],
+     [
+      3,
+      4,
+      2
+     ],
+     [
+      2,
+      4,
+      6
+     ]
+    ],
+    "online": [
+     true,
+     true,
+     true,
+     false,
+     true
+    ],
+    "k": 12
+   },
+   "expect": 6
+  },
+  {
+   "args": {
+    "edges": [],
+    "online": [
+     true,
+     true
+    ],
+    "k": 0
+   },
+   "expect": -1
+  },
+  {
+   "args": {
+    "edges": [
+     [
+      0,
+      1,
+      0
+     ]
+    ],
+    "online": [
+     true,
+     true
+    ],
+    "k": 0
+   },
+   "expect": 0
+  },
+  {
+   "args": {
+    "edges": [
+     [
+      0,
+      1,
+      5
+     ]
+    ],
+    "online": [
+     true,
+     true
+    ],
+    "k": 4
+   },
+   "expect": -1
+  },
+  {
+   "args": {
+    "edges": [
+     [
+      0,
+      1,
+      1
+     ],
+     [
+      1,
+      2,
+      1
+     ]
+    ],
+    "online": [
+     true,
+     false,
+     true
+    ],
+    "k": 100
+   },
+   "expect": -1
+  },
+  {
+   "args": {
+    "edges": [
+     [
+      0,
+      1,
+      4
+     ],
+     [
+      1,
+      2,
+      4
+     ],
+     [
+      0,
+      2,
+      3
+     ]
+    ],
+    "online": [
+     true,
+     true,
+     true
+    ],
+    "k": 8
+   },
+   "expect": 4
+  },
+  {
+   "args": {
+    "edges": [
+     [
+      0,
+      1,
+      4
+     ],
+     [
+      1,
+      2,
+      4
+     ],
+     [
+      0,
+      2,
+      3
+     ]
+    ],
+    "online": [
+     true,
+     true,
+     true
+    ],
+    "k": 7
+   },
+   "expect": 3
+  },
+  {
+   "args": {
+    "edges": [
+     [
+      0,
+      2,
+      5
+     ],
+     [
+      2,
+      1,
+      5
+     ],
+     [
+      1,
+      3,
+      5
+     ]
+    ],
+    "online": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "k": 15
+   },
+   "expect": 5
+  },
+  {
+   "args": {
+    "edges": [
+     [
+      1,
+      0,
+      9
+     ],
+     [
+      0,
+      2,
+      1
+     ]
+    ],
+    "online": [
+     true,
+     true,
+     true
+    ],
+    "k": 50
+   },
+   "expect": 1
+  },
+  {
+   "args": {
+    "edges": [
+     [
+      0,
+      1,
+      1000000000
+     ],
+     [
+      1,
+      2,
+      1000000000
+     ]
+    ],
+    "online": [
+     true,
+     true,
+     true
+    ],
+    "k": 2000000000
+   },
+   "expect": 1000000000
+  },
+  {
+   "prelude": "import random\ndef slow(edges, online, k):\n    n = len(online)\n    out = [[] for _ in range(n)]\n    for u, v, c in edges:\n        out[u].append((v, c))\n    best = -1\n    def walk(node, spent, low):\n        nonlocal best\n        if spent > k:\n            return\n        if node == n - 1:\n            best = max(best, low)\n            return\n        for nxt, c in out[node]:\n            if nxt == n - 1 or online[nxt]:\n                walk(nxt, spent + c, min(low, c))\n    walk(0, 0, float('inf'))\n    return best\ndef ok():\n    rng = random.Random(3620)\n    for _ in range(400):\n        n = rng.randint(2, 7)\n        rank = list(range(n))\n        rng.shuffle(rank)\n        edges = []\n        for u in range(n):\n            for v in range(n):\n                if rank[u] < rank[v] and rng.random() < 0.5:\n                    edges.append([u, v, rng.randint(0, 10)])\n        rng.shuffle(edges)\n        online = [rng.random() < 0.8 for _ in range(n)]\n        online[0] = True\n        online[n - 1] = True\n        k = rng.randint(0, 30)\n        want = slow(edges, online, k)\n        got = Solution().findMaxPathScore([e[:] for e in edges], online[:], k)\n        if got != want:\n            return (edges, online, k, got, want)\n    return True",
+   "call": "ok()",
+   "expect": true
+  },
+  {
+   "prelude": "n = 50000\nedges = [[i, i + 1, 10**9] for i in range(n - 1)] + [[i, i + 2, i + 1] for i in range(n - 2)]\nonline = [True] * n",
+   "call": "Solution().findMaxPathScore(edges, online, 5 * 10**13)",
+   "expect": 1000000000
+  },
+  {
+   "prelude": "n = 50000\nedges = [[i, i + 1, 10**9] for i in range(n - 1)] + [[i, i + 2, i + 1] for i in range(n - 2)]\nonline = [True] * n",
+   "call": "Solution().findMaxPathScore(edges, online, 49998 * 10**9)",
+   "expect": 49998
+  },
+  {
+   "prelude": "n = 50000\nedges = [[i, i + 1, 10**9] for i in range(n - 1)] + [[i, i + 2, i + 1] for i in range(n - 2)]\nonline = [i % 2 == 0 for i in range(n)]\nonline[n - 1] = True",
+   "call": "Solution().findMaxPathScore(edges, online, 2 * 10**9)",
+   "expect": 1
+  },
+  {
+   "prelude": "import random\nrng = random.Random(3620)\nn = 50000\nlabel = list(range(1, n - 1))\nrng.shuffle(label)\nlabel = [0] + label + [n - 1]\nedges = []\nused = set()\nfor i in range(n - 1):\n    used.add((i, i + 1))\n    edges.append([label[i], label[i + 1], rng.randint(0, 10**9)])\nwhile len(edges) < 100000:\n    a = rng.randrange(n - 1)\n    b = rng.randrange(a + 1, min(n, a + 40))\n    if (a, b) not in used:\n        used.add((a, b))\n        edges.append([label[a], label[b], rng.randint(0, 10**9)])\nonline = [rng.random() < 0.9 for _ in range(n)]\nonline[0] = True\nonline[n - 1] = True",
+   "call": "Solution().findMaxPathScore(edges, online, 10**12)",
+   "expect": 5853648
+  },
+  {
+   "prelude": "import random\nrng = random.Random(3620)\nn = 50000\nlabel = list(range(1, n - 1))\nrng.shuffle(label)\nlabel = [0] + label + [n - 1]\nedges = []\nused = set()\nfor i in range(n - 1):\n    used.add((i, i + 1))\n    edges.append([label[i], label[i + 1], rng.randint(0, 10**9)])\nwhile len(edges) < 100000:\n    a = rng.randrange(n - 1)\n    b = rng.randrange(a + 1, min(n, a + 40))\n    if (a, b) not in used:\n        used.add((a, b))\n        edges.append([label[a], label[b], rng.randint(0, 10**9)])\nonline = [rng.random() < 0.9 for _ in range(n)]\nonline[0] = True\nonline[n - 1] = True",
+   "call": "Solution().findMaxPathScore(edges, online, 2 * 10**12)",
+   "expect": 113452987
+  }
+ ]
+}

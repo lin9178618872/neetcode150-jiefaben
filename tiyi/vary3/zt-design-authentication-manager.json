@@ -1,0 +1,177 @@
+{
+ "id": "zt-design-authentication-manager",
+ "var": {
+  "q": "如果用户退出登录，要能马上作废某个验证码，该怎么加？",
+  "was": "只有生成、续命、数数三种操作，验证码只会自己过期",
+  "now": "多一个操作 `revoke`：随时把某个验证码作废（马上删掉），名字不存在就什么都不做",
+  "title": "提前作废验证码",
+  "ask": "照原题做验证码管理器 `AuthenticationManager`（`generate` 生成、`renew` 续命、`countUnexpiredTokens` 数没过期的），再多一个操作 `revoke`：给你名字 `tokenId`，把这个验证码马上作废；名字不存在或已经过期就什么都不做。作废的验证码不能再续命。",
+  "fn": "AuthenticationManager",
+  "tests": [
+   {
+    "ops": [
+     "AuthenticationManager",
+     "generate",
+     "generate",
+     "revoke",
+     "countUnexpiredTokens"
+    ],
+    "args": [
+     [
+      5
+     ],
+     [
+      "a",
+      1
+     ],
+     [
+      "b",
+      2
+     ],
+     [
+      "a"
+     ],
+     [
+      3
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     1
+    ]
+   },
+   {
+    "ops": [
+     "AuthenticationManager",
+     "generate",
+     "revoke",
+     "countUnexpiredTokens",
+     "revoke",
+     "renew",
+     "countUnexpiredTokens"
+    ],
+    "args": [
+     [
+      5
+     ],
+     [
+      "a",
+      1
+     ],
+     [
+      "z"
+     ],
+     [
+      3
+     ],
+     [
+      "a"
+     ],
+     [
+      "a",
+      4
+     ],
+     [
+      4
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     1,
+     null,
+     null,
+     0
+    ]
+   },
+   {
+    "ops": [
+     "AuthenticationManager",
+     "generate",
+     "generate",
+     "renew",
+     "revoke",
+     "countUnexpiredTokens",
+     "countUnexpiredTokens"
+    ],
+    "args": [
+     [
+      3
+     ],
+     [
+      "a",
+      1
+     ],
+     [
+      "b",
+      2
+     ],
+     [
+      "a",
+      3
+     ],
+     [
+      "b"
+     ],
+     [
+      5
+     ],
+     [
+      6
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     1,
+     0
+    ]
+   }
+  ],
+  "hint": "作废就是从有序字典里删掉这个名字；剩下的先后顺序没变，还是按过期时刻从早到晚排着。",
+  "code": "from collections import OrderedDict\n\n\nclass AuthenticationManager:\n\n    def __init__(self, timeToLive: int):\n        self.time_to_live = timeToLive\n        self.expire_at = OrderedDict()\n\n    def generate(self, tokenId: str, currentTime: int) -> None:\n        self.expire_at[tokenId] = currentTime + self.time_to_live\n\n    def renew(self, tokenId: str, currentTime: int) -> None:\n        self.remove_expired(currentTime)\n        if tokenId in self.expire_at:\n            self.expire_at[tokenId] = currentTime + self.time_to_live\n            self.expire_at.move_to_end(tokenId)\n\n    def revoke(self, tokenId: str) -> None:\n        self.expire_at.pop(tokenId, None)\n\n    def countUnexpiredTokens(self, currentTime: int) -> int:\n        self.remove_expired(currentTime)\n        return len(self.expire_at)\n\n    def remove_expired(self, currentTime: int) -> None:\n        while self.expire_at:\n            oldest = next(iter(self.expire_at))\n            if self.expire_at[oldest] > currentTime:\n                break\n            self.expire_at.popitem(last=False)",
+  "bridge": "原来的几个方法一行没改，只新加了 `revoke`，里面一句 `self.expire_at.pop(tokenId, None)`。从中间删掉一个，剩下的先后顺序不变，所以 `remove_expired` 从最前面清过期的办法照样对。",
+  "idea": "还是原题「有序字典按过期时刻从早到晚排」那一招。作废一个验证码就是从字典里把它拿走，拿走中间的一个不会打乱别人的顺序。被拿走的名字不在字典里了，`renew` 自然续不了命。例子里 a 被作废，时刻 3 只剩 b 没过期，所以交出 [None, None, None, None, 1]。",
+  "talk": "还是有序字典（里面是哈希表加双向链表）：作废就是按名字删掉，O(1)；其他操作不变，每个验证码最多被删一次，均摊 O(1)，空间 O(n)。面试官可能接着问：如果每个验证码能活的时间不一样，就要换成小顶堆按过期时刻排。",
+  "ex": [
+   "和原题一样：拿出会记住先后顺序的字典 `OrderedDict`。",
+   "",
+   "",
+   "和原题一样：`AuthenticationManager` 是验证码管理器的设计图。",
+   "",
+   "和原题一样：造新管理器时，`timeToLive` 是每个验证码能活几秒。",
+   "和原题一样：记在 `self.time_to_live` 里。例子里是 5 秒。",
+   "和原题一样：`self.expire_at` 记「名字 → 过期时刻」，按先后排。",
+   "",
+   "和原题一样：`generate` 生成新验证码。",
+   "和原题一样：过期时刻是现在加能活的秒数。例子里 a 在 6 过期，b 在 7 过期。",
+   "",
+   "和原题一样：`renew` 给验证码续命。",
+   "和原题一样：先把过期的都删掉。",
+   "和原题一样：名字还在字典里，才能续命……",
+   "和原题一样：……过期时刻改成现在加 `time_to_live` 秒。",
+   "和原题一样：`move_to_end` 挪到最后，字典还是从早到晚排。",
+   "",
+   "新加的：`revoke` 把名叫 `tokenId` 的验证码马上作废（比如用户退出登录），什么都不交出。",
+   "新加的：`pop` 把它从字典里拿走，后面的 `None` 是说「没有这个名字也别报错」。从中间拿走一个很快，也不打乱别人的顺序。例子里作废 a 以后只剩 b。",
+   "",
+   "和原题一样：`countUnexpiredTokens` 数没过期的有几个。",
+   "和原题一样：先把过期的都删掉。",
+   "和原题一样：`len` 数剩下几个。例子里时刻 3 只剩 b，交出 1。",
+   "",
+   "和原题一样：小帮手 `remove_expired` 删掉已经过期的。",
+   "和原题一样：字典里还有验证码就一直检查。",
+   "和原题一样：`next` 和 `iter` 拿出排在最前面、最早过期的那个。",
+   "和原题一样：它比现在晚过期，后面的也都没过期……",
+   "和原题一样：……`break` 跳出来。",
+   "和原题一样：否则它过期了，`popitem(last=False)` 删掉最前面这个。"
+  ]
+ }
+}

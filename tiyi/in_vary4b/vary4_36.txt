@@ -1,0 +1,407 @@
+=== ID: ext-largest-submatrix-with-rearrangements
+题目：1727. Largest Submatrix With Rearrangements（重新排列后的最大子矩阵）· Medium
+题意：一个只有 0 和 1 的表格，可以随意调换整列的顺序；换完后，全是 1 的长方形最大面积是多少？
+
+## 原题解法（「我的解法」，新题都在它上面改；每行后面是它的解析）
+   1| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   2|     def largestSubmatrix(self, matrix: List[List[int]]) -> int:    ← 定义方法 `largestSubmatrix`，`matrix` 是只有 0 和 1 的表格。`List[List[int]]` 只是说明书。
+   3|         rows = len(matrix)    ← `rows` 是有几行，`len()` 是数一数有几个。
+   4|         cols = len(matrix[0])    ← `cols` 是有几列：数一数第一行（`matrix[0]`）有几个格子。
+   5|     ← 这是写给人看的说明：`heights[c]` 是从这一行往上数，第 c 列连着有几个 1，像一根柱子的高度。
+   6|         heights = [0] * cols    ← 每列的柱子一开始都是 0 高。`[0] * cols` 是 cols 个 0 排成一排。
+   7|         best = 0    ← `best` 记住目前最大的面积，一开始是 0。
+   8|         for r in range(rows):    ← `for … in` 是一个一个拿出来：一行一行往下看，`r` 是第几行（从 0 开始数）。
+   9|             for c in range(cols):    ← 在这一行里，一列一列地看。
+  10|                 if matrix[r][c] == 1:    ← `if` 是「如果」：如果这个格子是 1……
+  11|                     heights[c] += 1    ← ……这列的柱子长高 1 格。`+=` 是在原来的基础上加。
+  12|                 else:    ← `else` 是「否则」：格子是 0……
+  13|                     heights[c] = 0    ← ……柱子断了，高度归 0。
+  14|     ← 这是写给人看的说明：列可以随便换位置，就把柱子从高到矮排好。
+  15|             ordered = sorted(heights, reverse=True)    ← `sorted(…, reverse=True)` 排出一排从大到小的新队伍。例子 1 最后一行的柱子是 [2,0,3]，排完是 [3,2,0]。
+  16|             for k in range(cols):    ← 看排好的第 k 根柱子（k 从 0 开始数）。
+  17|                 area = ordered[k] * (k + 1)    ← 它前面的 k 根都不比它矮，一共 k+1 根能拼成宽 k+1、高 `ordered[k]` 的长方形。例子里 2×2=4。
+  18|                 if area > best:    ← 如果这个面积比目前最大的还大……
+  19|                     best = area    ← ……就记下来。
+  20|         return best    ← `return` 交出最大面积。例子 1 交出 4。
+
+## 这道题已经有的（新的两道都不要和它们一样）
+- 🍼 宝宝题「从高到矮排队」、🧩 热身小题「柱子排队拼长方形」
+- 🔀 变式 1「全是 0 的长方形」：原题 找全是 1 的长方形，交出最大面积 → 改成 找全是 0 的长方形，交出最大面积（列还是可以随便换）
+- 🔀 变式 2「最大的正方形」：原题 拼出全是 1 的长方形，交出最大面积 → 改成 拼出全是 1 的正方形（行数和列数一样多），交出最大面积
+- 🏢 大厂面试追问「不排序也能拼」：原题 每看完一行，都用 `sorted` 把所有柱子重新从高到矮排一遍 → 改成 不许每行都重新排序：靠上一行排好的队伍，直接调出这一行的队伍，整题做到 O(m×n)；面试官问：每一行都要排一次序太慢了，能不能不排序，做到 O(m×n)？
+
+=== ID: ext-detonate-the-maximum-bombs
+题目：2101. Detonate the Maximum Bombs（引爆最多的炸弹）· Medium
+题意：每个炸弹有位置和爆炸半径，被炸到的炸弹也会接着爆炸。只许亲手点一个，最多能让几个炸弹爆炸？
+
+## 原题解法（「我的解法」，新题都在它上面改；每行后面是它的解析）
+   1| from collections import deque    ← 从 Python 自带的工具箱 `collections` 里拿出 `deque`：一条两头都能进出的队伍。
+   2| 
+   3| 
+   4| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   5|     def maximumDetonation(self, bombs: List[List[int]]) -> int:    ← 定义方法 `maximumDetonation`：`bombs` 里每个炸弹是 [x, y, 半径]。`List[List[int]]` 只是说明书，不影响运行。
+   6|         n = len(bombs)    ← `len()` 是数一数有几个：`n` 是炸弹的个数。
+   7|         reach = [[] for _ in range(n)]    ← `reach` 是 n 个空列表排成一排（`for _ in range(n)` 就是做 n 次），`reach[i]` 记下炸弹 i 一炸能直接点燃哪些炸弹。
+   8|         for i in range(n):    ← `for … in` 就是一个一个拿出来，`range(n)` 就是 0,1,2…n-1：把每个炸弹 `i` 轮流拿出来。
+   9|             xi, yi, ri = bombs[i]    ← 把炸弹 `i` 的三样东西拆开：位置 `xi`、`yi` 和半径 `ri`。
+  10|             for j in range(n):    ← 再把每个炸弹 `j` 拿出来，看 `i` 能不能炸到它。
+  11|                 if i != j:    ← `if` 是「如果」，`!=` 是「不等于」：自己不用和自己比。
+  12|                     dx = bombs[j][0] - xi    ← `dx` 是两个炸弹左右差多远。
+  13|                     dy = bombs[j][1] - yi    ← `dy` 是两个炸弹上下差多远。
+  14|                     if dx * dx + dy * dy <= ri * ri:    ← 两个差各自乘自己再加起来，就是距离乘距离（勾股定理）。它不超过半径乘半径，说明 `j` 在 `i` 的圆圈里……
+  15|                         reach[i].append(j)    ← ……就在 `reach[i]` 里记上 `j`：`i` 一爆炸就能点燃 `j`。`append` 是放到最后面。
+  16|         best = 0    ← `best` 记住最多能炸几个，一开始是 0。
+  17|         for start in range(n):    ← 轮流试：每次只点燃一个炸弹 `start`。
+  18|             exploded = {start}    ← `exploded` 是一个集合（不装重复东西的袋子），装已经爆炸的炸弹，先装进 `start`。
+  19|             queue = deque([start])    ← `queue` 是排队等着去点燃别人的炸弹，先让 `start` 排进去。
+  20|             while queue:    ← `while` 是「只要…就一直做」：只要队伍里还有炸弹……
+  21|                 bomb = queue.popleft()    ← ……`popleft` 让排在最前面的炸弹出队，叫它 `bomb`。
+  22|                 for nxt in reach[bomb]:    ← 把 `bomb` 能直接点燃的炸弹一个一个拿出来，叫它 `nxt`。
+  23|                     if nxt not in exploded:    ← 如果 `nxt` 还没炸过（`not in` 是「不在袋子里」）……
+  24|                         exploded.add(nxt)    ← ……把它放进 `exploded` 袋子，表示它炸了……
+  25|                         queue.append(nxt)    ← ……再让它排到队尾，等会儿轮到它去点燃别的炸弹。
+  26|             best = max(best, len(exploded))    ← 队伍空了，连锁反应结束。`len(exploded)` 是这次一共炸了几个，`max()` 留下更大的。
+  27|         return best    ← `return` 就是交出答案，函数马上结束。比如例子 3 从炸弹 0 开始，5 个全炸，交出 5。
+
+## 这道题已经有的（新的两道都不要和它们一样）
+- 🍼 宝宝题「洒水器够得着吗」、🧩 热身小题「画出单行路」
+- 🔀 变式 1「正方形的爆炸范围」：原题 炸弹炸到的范围是一个圆圈：距离不超过半径 → 改成 炸弹炸到的范围是一个正方形：左右差和上下差都不超过半径
+- 🔀 变式 2「只算到第 k 秒」：原题 连锁反应一直传下去，被炸到的炸弹都会接着爆炸 → 改成 一秒一秒往外炸，只算到第 `k` 秒为止
+- 🏢 大厂面试追问「全部炸掉最少点几个」：原题 只许亲手点一个炸弹，问最多能让几个炸弹爆炸 → 改成 可以亲手点好几个炸弹，要让所有炸弹都爆炸，问最少要点几个；面试官问：如果要让所有炸弹都爆炸，最少要亲手点几个？
+
+=== ID: ext-maximum-number-of-fish-in-a-grid
+题目：2658. Maximum Number of Fish in a Grid（网格图中鱼的最大数目）· Medium
+题意：网格里 0 是陆地，大于 0 的格子是有鱼的水。渔夫从一格水出发，只能在相连的水里走，最多能抓几条鱼？
+
+## 原题解法（「我的解法」，新题都在它上面改；每行后面是它的解析）
+   1| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   2|     def findMaxFish(self, grid: List[List[int]]) -> int:    ← 定义方法 `findMaxFish`：`grid` 是网格，0 是陆地，别的数是这格水里有几条鱼。类型说明只是说明书，不影响运行。
+   3|         rows = len(grid)    ← `len()` 是数一数有几个：网格有几行，记作 `rows`。
+   4|         cols = len(grid[0])    ← `grid[0]` 是第一行（列表从 0 开始数），它有几格就是列数 `cols`。
+   5| 
+   6|         def catch(r, c):    ← `def` 做一个小帮手 `catch`：从格子 (r, c) 出发，把这整个池塘的鱼抓完，交出一共抓了几条。
+   7|     ← 这是写给人看的说明：出了地图、是陆地、或者已经抓过的格子，都没有鱼。
+   8|             if r < 0 or r >= rows or c < 0 or c >= cols:    ← `if` 是「如果」，`or` 是「或者」：行或列跑到地图外面了……
+   9|                 return 0    ← ……`return` 交出 0 条，这个帮手马上结束。
+  10|             if grid[r][c] == 0:    ← 如果这格是 0（陆地，或者鱼已经抓完了）……
+  11|                 return 0    ← ……也交出 0 条。
+  12|             fish = grid[r][c]    ← 抓走这格的鱼，记在 `fish` 里。
+  13|             grid[r][c] = 0    ← 把这格记成 0：鱼抓完了，以后再走到这里不会重复算。`#` 后面是写给人看的说明。
+  14|             fish += catch(r + 1, c)    ← 请更小的自己（递归：函数自己叫自己）去抓下面那格连着的鱼，`+=` 加进来。
+  15|             fish += catch(r - 1, c)    ← 再去抓上面那格连着的鱼。
+  16|             fish += catch(r, c + 1)    ← 再去抓右边那格连着的鱼。
+  17|             fish += catch(r, c - 1)    ← 再去抓左边那格连着的鱼。
+  18|             return fish    ← 交出这个池塘一共的鱼数。
+  19| 
+  20|         best = 0    ← `best` 记最多一次能抓几条，先设好为 0。
+  21|         for r in range(rows):    ← `for … in` 是一个一个拿出来：`range(rows)` 就是 0,1,2…rows-1，一行一行地看……
+  22|             for c in range(cols):    ← ……每行再一格一格地看。
+  23|                 if grid[r][c] > 0:    ← 如果这格还有鱼，说明发现了一个还没抓过的池塘……
+  24|                     best = max(best, catch(r, c))    ← ……让 `catch` 把它抓完，`max` 取大的，记下最多的。例子 1 右边的池塘有 3 + 4 = 7 条。
+  25|         return best    ← `return` 交出最多的鱼数，函数马上结束。例子 1 是 7。
+
+## 这道题已经有的（新的两道都不要和它们一样）
+- 🍼 宝宝题「这格有几条鱼」、🧩 热身小题「一排池塘抓鱼」
+- 🔀 变式 1「斜着也连着的池塘」：原题 上下左右挨着的水，才连成同一个池塘 → 改成 斜着挨着的水也算连着（一共 8 个方向）
+- 🔀 变式 2「有 k 张渔网」：原题 渔夫只能挑一个池塘，把它的鱼抓完 → 改成 渔夫有 `k` 张网，每张网能抓完一个池塘
+- 🏢 大厂面试追问「不用递归抓鱼」：原题 小帮手 `catch` 用递归（自己叫自己）去抓旁边格子的鱼 → 改成 不许用递归：池塘可能特别大，要自己用一摞待办卡片（栈）记下还要去的格子；面试官问：如果池塘特别大，递归会叫得太深出错，不用递归该怎么写？
+
+=== ID: ext-count-the-number-of-houses-at-a-certain-distance-i
+题目：3015. Count the Number of Houses at a Certain Distance I（按距离统计房屋对数目 I）· Medium
+题意：1 到 n 号房子排成一条街，x 号和 y 号之间还多一条近路。对每个 k，数一数最少要走 k 条街的房子对有几对。
+
+## 原题解法（「我的解法」，新题都在它上面改；每行后面是它的解析）
+   1| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   2|     def countOfPairs(self, n: int, x: int, y: int) -> List[int]:    ← 定义方法 `countOfPairs`：`n` 座房子，`x` 和 `y` 之间有一条近路。类型标注只是说明书，不影响运行。
+   3|         result = [0] * n    ← `result` 是 n 个格子，先都放 0。格子 k-1 记「最少要走 k 条路」的房子对数（格子从 0 开始数）。
+   4|         for house1 in range(1, n + 1):    ← `for … in` = 一个一个拿出来；`range(1, n + 1)` = 1,2,…,n。先挑第一座房子 `house1`。
+   5|             for house2 in range(house1 + 1, n + 1):    ← 再挑一座编号更大的房子 `house2`，这样每一对只挑一次。
+   6|                 straight = house2 - house1    ← 走法一：顺着街直接走，要走 `house2 - house1` 条路。
+   7|                 via_x_first = abs(house1 - x) + 1 + abs(y - house2)    ← 走法二：先走到 `x`，走近路（1 条）到 `y`，再走到 `house2`。`abs()` 是去掉负号，算出两个编号差多少。
+   8|                 via_y_first = abs(house1 - y) + 1 + abs(x - house2)    ← 走法三：先走到 `y`，走近路到 `x`，再走到 `house2`。
+   9|                 shortest = min(straight, via_x_first, via_y_first)    ← `min` = 取最小的那个，就是这两座房子之间最少要走几条路。
+  10|                 result[shortest - 1] += 2    ← 这一对要算两次（A 到 B、B 到 A），所以对应的格子加 2。比如例 1：1 号到 3 号走近路只要 1 条，格子 0 加 2。
+  11|         return result    ← `return` = 交出答案，函数马上结束。
+
+## 这道题已经有的（新的两道都不要和它们一样）
+- 🍼 宝宝题「钻地道走几步」、🧩 热身小题「三种走法选最短」
+- 🔀 变式 1「地道要走 w 步」：原题 `x` 和 `y` 之间的近路只要走 1 步 → 改成 `x` 和 `y` 之间的地道比较长，走一趟要 `w` 步
+- 🔀 变式 2「近路是单行道」：原题 `x` 和 `y` 之间的近路两个方向都能走 → 改成 近路变成单行道：只能从 `x` 走到 `y`，不能从 `y` 走回 `x`
+- 🏢 大厂面试追问「围成一圈的街」：原题 房子排成一条直街，1 号和 n 号是街的两头，离得最远 → 改成 街道首尾相连围成一个圈：n 号和 1 号之间也有一条街；面试官问：如果街道首尾相连，围成了一个圈，又该怎么数？
+
+=== ID: ext-count-the-number-of-houses-at-a-certain-distance-ii
+题目：3017. Count the Number of Houses at a Certain Distance II（按距离统计房屋对数目 II）· Hard
+题意：1 到 n 号房子排成一条街，x 和 y 之间还有一条近路：对每个 k，数一数最少要走 k 条街才能到的房子对有几对。
+
+## 原题解法（「我的解法」，新题都在它上面改；每行后面是它的解析）
+   1| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   2|     def countOfPairs(self, n: int, x: int, y: int) -> List[int]:    ← 定义方法 `countOfPairs`：房子编号 1 到 `n`，`x` 和 `y` 之间多一条近路。`List[int]` 只是说明书。
+   3|         if x > y:    ← `if` 是「如果」：如果 `x` 比 `y` 大……
+   4|             x, y = y, x    ← ……就把两个数交换，保证 `x` 在左、`y` 在右，后面好算。
+   5|     ← 这是写给人看的说明：`change[d]` 记的是走过 d 步以后，还在走的小人会多几个（负数就是少几个）。
+   6|         change = [0] * n    ← 准备 n 个格子，都先放 0。`[0] * n` 就是 n 个 0 排成一排。
+   7|         for i in range(1, n + 1):    ← `for … in` 是一个一个拿出来：每栋房子 `i` 都当一次出发点。`range(1, n + 1)` 是 1,2…n。
+   8|     ← 这是写给人看的说明：算出从房子 i 走到几个关键地方，最少要几步。
+   9|             to_first = min(i - 1, abs(i - y) + x)    ← 走到 1 号房子（街的左头）：一直往左走 i-1 步；或先到 y、走近路到 x、再往左走。`min()` 取小的，`abs()` 去掉负号算距离。
+  10|             to_last = min(n - i, abs(i - x) + 1 + (n - y))    ← 走到 n 号房子（街的右头）：一直往右走；或先到 x、走近路（1 步）到 y、再往右走到头。
+  11|             to_x = min(abs(i - x), abs(i - y) + 1)    ← 走到路口 x：直接走过去；或者先到 y 再走近路，多 1 步。
+  12|             to_y = min(abs(i - y), abs(i - x) + 1)    ← 走到路口 y：同样的道理。
+  13|             outside = max(x - i, 0) + max(i - y, 0)    ← `outside` 是走到圈上要几步：在 x 左边要 x-i 步，在 y 右边要 i-y 步，本来在圈上就是 0。`max()` 取大的。
+  14|     ← 这是写给人看的说明：记下小人的数量在哪一步变多、变少。
+  15|             change[0] += 2    ← 一出门就派两个小人：一个往左、一个往右。从第 1 步起多了 2 个。
+  16|             change[to_first] -= 1    ← 有小人走到 1 号房子就没路了，之后少 1 个。如果本来就站在 1 号，往左的小人一步也走不了。
+  17|             change[to_last] -= 1    ← 有小人走到 n 号房子也没路了，之后少 1 个。
+  18|             change[to_x] += 1    ← 有小人走到路口 x，前面多出一条岔路，就多派 1 个小人。
+  19|             change[to_y] += 1    ← 走到路口 y 也一样，多派 1 个。
+  20|             change[outside + (y - x) // 2] -= 1    ← 圈上两个方向的小人会在最远的地方碰头：一个走完第 outside+(y-x)//2 步后停下……`//` 是除完只要整数部分。
+  21|             change[outside + (y - x + 1) // 2] -= 1    ← ……另一个走完第 outside+(y-x+1)//2 步后停下。要是 x、y 挨着或相同，根本没有圈，这几行的加减正好抵消。
+  22|         answer = []    ← `answer` 放答案，一开始是空的一排。
+  23|         walkers = 0    ← `walkers` 记着所有出发点加起来，路上一共有几个小人，一开始是 0。
+  24|         for d in range(n):    ← `range(n)` 是 0,1…n-1，一步一步往后看。
+  25|             walkers += change[d]    ← 加上这里的变化，`walkers` 就是走第 d+1 步时还在走的小人数。
+  26|             answer.append(walkers)    ← 每个小人这一步都踩到一栋新房子，所以相距 d+1 步的房子对就有 `walkers` 对。`append` 是放到最后面。
+  27|         return answer    ← `return` 交出答案。例子 1（n=3，x=1，y=3）交出 [6,0,0]。
+
+## 这道题已经有的（新的两道都不要和它们一样）
+- 🍼 宝宝题「存钱罐记账」、🧩 热身小题「派小人只记变化」
+- 🔀 变式 1「从一栋房子出发」：原题 每栋房子都当一次出发点，数所有的房子对 → 改成 只从 `s` 号房子出发，数离它 1 步、2 步……的房子各有几栋
+- 🔀 变式 2「不超过 k 步的有几对」：原题 对每个 k，数最少要走 k 步的房子对有几对 → 改成 只给一个数 `k`，数最少走不超过 k 步就能到的房子对有几对
+- 🏢 大厂面试追问「所有步数加起来」：原题 对每个 k，数出最少要走 k 步的房子对有几对，交出一串数 → 改成 只交出一个数：每栋房子走到别的每一栋房子的最少步数，全部加起来；面试官问：如果只想要一个数：所有房子两两之间最少要走的步数，加起来是多少？
+
+=== ID: ext-escape-the-spreading-fire
+题目：2258. Escape the Spreading Fire（逃离火灾）· Hard
+题意：火每分钟往四周蔓延，你要从左上角走到右下角的安全屋。出发前最多能在原地等几分钟，还能安全到达？
+
+## 原题解法（「我的解法」，新题都在它上面改；每行后面是它的解析）
+   1| from collections import deque    ← 从 Python 自带的工具箱 `collections` 里拿出 `deque`：一条两头都能进出的队伍。
+   2| 
+   3| 
+   4| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   5|     def maximumMinutes(self, grid: List[List[int]]) -> int:    ← 定义方法 `maximumMinutes`：`grid` 是地图，0 是草地，1 是火，2 是墙。`List[List[int]]` 只是说明书，不影响运行。
+   6|         rows = len(grid)    ← `len()` 是数一数有几个：`rows` 是地图有几行。
+   7|         cols = len(grid[0])    ← `cols` 是第一行有几格，也就是地图有几列。
+   8|         INF = float('inf')    ← `float('inf')` 是比任何数都大的数，我们叫它 `INF`，表示「永远到不了」。
+   9|         moves = [(1, 0), (-1, 0), (0, 1), (0, -1)]    ← `moves` 是四个方向：下、上、右、左。每个方向写成（行加几，列加几）。
+  10| 
+  11|     ← 这是写给人看的说明：第一步，算出火第几分钟烧到每个格子。
+  12|         fire_time = [[INF] * cols for _ in range(rows)]    ← `fire_time` 是和地图一样大的表格：`[INF] * cols` 是一行，`for _ in range(rows)` 做出 `rows` 行。先全写 `INF`（火还没来）。
+  13|         queue = deque()    ← `queue` 是一条排队的队伍，用来一圈一圈往外扩散。先是空的。
+  14|         for r in range(rows):    ← `for … in` 就是一个一个拿出来：一行一行看……
+  15|             for c in range(cols):    ← ……每一行再一格一格看。
+  16|                 if grid[r][c] == 1:    ← `if` 是「如果」：如果这一格一开始就着火（是 1）……
+  17|                     fire_time[r][c] = 0    ← ……它在第 0 分钟就着火了……
+  18|                     queue.append((r, c))    ← ……让它排进队伍，等着往外烧。`append` 是放到队伍最后面。
+  19|         while queue:    ← `while` 是「只要…就一直做」：只要队伍里还有格子，火就继续往外烧。
+  20|             r, c = queue.popleft()    ← `popleft` 让最前面的格子出队，它在第 `r` 行第 `c` 列。
+  21|             for dr, dc in moves:    ← 把四个方向一个一个拿出来试。
+  22|                 nr = r + dr    ← 算出旁边那格的行号 `nr`……
+  23|                 nc = c + dc    ← ……和列号 `nc`。
+  24|                 if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:    ← 如果那格没出地图，而且是草地（墙挡火，本来着火的不用再管）……`and` 是「而且」。
+  25|                     if fire_time[nr][nc] == INF:    ← ……而且火还没烧到过它……
+  26|                         fire_time[nr][nc] = fire_time[r][c] + 1    ← ……火会晚 1 分钟烧到它：时间是现在这格加 1。
+  27|                         queue.append((nr, nc))    ← 它也排进队伍，等着继续往外烧。
+  28| 
+  29|     ← 这是写给人看的说明：第二步，检查「先等 `wait` 分钟再出发」能不能安全到家。
+  30|         def can_escape(wait):    ← `def` 是做一个小工具（函数）：`can_escape` 帮我们检查等 `wait` 分钟行不行。
+  31|             if fire_time[0][0] <= wait:    ← 如果我们还在起点等着，火就烧到起点了（火来的时间不晚于 `wait`）……
+  32|                 return False    ← ……那就逃不掉。`return` 就是交出答案，函数马上结束，交出 `False`（不行）。
+  33|             my_time = [[INF] * cols for _ in range(rows)]    ← `my_time` 表格记下我们第几分钟走到每一格，先全写 `INF`（还没走到）。
+  34|             my_time[0][0] = wait    ← 等完 `wait` 分钟才出发，所以在起点的时间是 `wait`。
+  35|             queue = deque([(0, 0)])    ← 队伍里先放进起点 (0, 0)。
+  36|             while queue:    ← 只要队伍里还有格子，我们就继续往外走。
+  37|                 r, c = queue.popleft()    ← 让最前面的格子出队，我们现在在第 `r` 行第 `c` 列。
+  38|                 for dr, dc in moves:    ← 四个方向一个一个试。
+  39|                     nr = r + dr    ← 旁边那格的行号 `nr`……
+  40|                     nc = c + dc    ← ……和列号 `nc`。
+  41|                     if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:    ← 如果那格没出地图，而且是草地（火和墙都不能走）……
+  42|                         if my_time[nr][nc] == INF:    ← ……而且我们还没走到过它……
+  43|                             arrive = my_time[r][c] + 1    ← ……走过去的时间 `arrive` 是现在的时间加 1。
+  44|                             if nr == rows - 1 and nc == cols - 1:    ← 如果那格就是右下角的安全屋……
+  45|                                 if arrive <= fire_time[nr][nc]:    ← ……到的时候火还没来，或者和火同时到，都算安全（`<=` 是小于或等于）……
+  46|                                     return True    ← ……那就能逃出去，交出 `True`（行）。
+  47|                             elif arrive < fire_time[nr][nc]:    ← `elif` 是「否则如果」：普通格子必须比火早到才安全（`<` 是小于）……
+  48|                                 my_time[nr][nc] = arrive    ← ……记下到这一格的时间……
+  49|                                 queue.append((nr, nc))    ← ……排进队伍，接着从这里往外走。
+  50|             return False    ← 队伍走空了也没到家，交出 `False`（不行）。
+  51| 
+  52|     ← 这是写给人看的说明：第三步，用猜数字游戏找出最多能等几分钟。
+  53|         answer = -1    ← `answer` 记下目前知道的「能逃的最长等待」，-1 表示还没找到能逃的。
+  54|         low = 0    ← 猜的范围最小是 `low` = 0 分钟……
+  55|         high = rows * cols    ← ……最大是 `high` = 格子总数。火烧到任何格子都用不了这么久。
+  56|         while low <= high:    ← 只要范围里还有数没猜……
+  57|             mid = (low + high) // 2    ← ……就猜正中间的数 `mid`。`//` 是除完只要整数部分。
+  58|             if can_escape(mid):    ← 如果等 `mid` 分钟还能逃……
+  59|                 answer = mid    ← ……先记下这个答案……
+  60|                 low = mid + 1    ← ……再试更大的：范围变成 `mid` 的右边。
+  61|             else:    ← `else` 是「否则」：等 `mid` 分钟逃不掉……
+  62|                 high = mid - 1    ← ……等更久更逃不掉，只能试更小的：范围变成 `mid` 的左边。
+  63|         if answer == rows * cols:    ← 如果连等「格子总数」那么久都能逃，说明火永远烧不到路上……
+  64|             return 10**9    ← ……等多久都行，按题目要求交出 10^9。`10**9` 就是 10 的 9 次方，`**` 是乘方。
+  65|         return answer    ← 否则交出答案。马上出发都逃不掉时，它还是 -1。比如例子 1 交出 3。
+
+## 这道题已经有的（新的两道都不要和它们一样）
+- 🍼 宝宝题「猜一次砍一半」、🧩 热身小题「猜最多能等几分钟」
+- 🔀 变式 1「人会翻墙」：原题 人和火一样，只能走草地，墙走不过去 → 改成 人会翻墙：墙上也能走（火还是烧不过墙）
+- 🔀 变式 2「火烧得慢」：原题 火每分钟往旁边烧一格 → 改成 火烧得慢，每 2 分钟才往旁边烧一格
+- 🏢 大厂面试追问「不猜数字直接算」：原题 用猜数字（二分）一次次猜要等几分钟，每猜一次都要把地图走一遍 → 改成 不许猜数字：火和人各把地图走一遍，就直接算出最多能等几分钟；面试官问：每猜一次就要把地图走一遍，能不能不猜，只走两遍地图就算出答案？
+
+=== ID: ext-minimum-height-trees
+题目：310. Minimum Height Trees（最小高度树）· Medium
+题意：给你一棵树（一些点用线连着、没有圈），挑哪些点当根能让树最矮？把这些点全找出来。
+
+## 原题解法（「我的解法」，新题都在它上面改；每行后面是它的解析）
+   1| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   2|     def findMinHeightTrees(self, n: int, edges: list[list[int]]) -> list[int]:    ← 定义方法：`n` 是点的个数（编号 0 到 n-1），`edges` 是路，交出所有能让树最矮的根。`list[int]` 这些只是说明书，不影响运行。
+   3|         if n == 1:    ← `if` 是如果：如果只有一个点……
+   4|             return [0]    ← ……`return` 是交出答案，函数马上结束：只能选点 0 当根。
+   5|         neighbors = []    ← `neighbors` 是一排编了号的格子（从 0 开始数），第 i 格放和点 i 有路相连的点，像邻居名单。
+   6|         for i in range(n):    ← `for … in` 是一个一个拿出来，`range(n)` 是 0,1,2…n-1：给每个点……
+   7|             neighbors.append([])    ← ……`append` 是在最后加一格：加一张空的邻居名单 `[]`。
+   8|         degree = [0] * n    ← `degree[i]` 数点 i 连着几条路，先都是 0。
+   9|         for a, b in edges:    ← 把每条路拿出来，`a`、`b` 是路两头的点。
+  10|             neighbors[a].append(b)    ← b 写进 a 的邻居名单……
+  11|             neighbors[b].append(a)    ← ……a 也写进 b 的邻居名单，因为路是双向的。
+  12|             degree[a] += 1    ← a 多了一条路……
+  13|             degree[b] += 1    ← ……b 也多了一条路。例子 1 里点 1 连着 3 条路。
+  14|     ← 这是写给人看的说明：叶子就是只连着一条路的点。
+  15|         leaves = []    ← `leaves` 放最外面一层的叶子。
+  16|         for i in range(n):    ← 把每个点看一遍……
+  17|             if degree[i] == 1:    ← ……`==` 是等于：如果它只连着一条路……
+  18|                 leaves.append(i)    ← ……它就是叶子，放进 `leaves`。例子 1 得到 [0,2,3]。
+  19|         remaining = n    ← `remaining` 数还剩几个点没被剥掉，一开始是 n。
+  20|     ← 这是写给人看的说明：一次又一次剥掉外面一层叶子，像剥洋葱。
+  21|         while remaining > 2:    ← `while` 是只要…就一直做：只要还剩 2 个以上的点，就再剥一层。
+  22|             remaining -= len(leaves)    ← `len()` 数一数这一层有几片叶子，全部剥掉，剩下的点就少这么多。例子 1：4-3=1。
+  23|             new_leaves = []    ← `new_leaves` 放剥完这一层后露出来的新叶子。
+  24|             for leaf in leaves:    ← 把这一层的每片叶子拿出来……
+  25|                 for other in neighbors[leaf]:    ← ……看它的每个邻居 `other`……
+  26|                     degree[other] -= 1    ← ……叶子被剥掉了，邻居连着的路少一条。
+  27|                     if degree[other] == 1:    ← 如果邻居只剩一条路了……
+  28|                         new_leaves.append(other)    ← ……它就成了下一层的叶子。例子 1 里点 1 会露出来。
+  29|             leaves = new_leaves    ← 换成新的一层叶子，准备下一轮再剥。
+  30|         return leaves    ← 最后剩下的 1 个或 2 个点，就是让树最矮的根。例子 1 交出 [1]。
+
+## 这道题已经有的（新的两道都不要和它们一样）
+- 🍼 宝宝题「找站在边上的人」、🧩 热身小题「剥掉一层叶子」
+- 🔀 变式 1「最矮的树有多高」：原题 交出所有能让树最矮的根（一串点的编号） → 改成 不用交出是哪些点，只交出最矮的那棵树有多高
+- 🔀 变式 2「剪掉没宝箱的枝」：原题 所有叶子都能剥，一直剥到只剩 1 或 2 个点 → 改成 放着宝箱的点（名单 `boxes`）不能剥，一直剥到剥不动，交出还剩几个点
+- 🏢 大厂面试追问「让树最高的根」：原题 挑能让树最矮的根，交出所有这样的点 → 改成 挑能让树最高的根，交出所有这样的点（从小到大排好）；面试官问：反过来，如果要挑能让树最高的根，又该怎么找？
+
+=== ID: ext-course-schedule-iii
+题目：630. Course Schedule III（课程表 III）· Hard
+题意：每门课要连着上好几天，而且必须在截止日当天或之前上完；一次只能上一门，最多能上完几门？
+
+## 原题解法（「我的解法」，新题都在它上面改；每行后面是它的解析）
+   1| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   2|     def scheduleCourse(self, courses: List[List[int]]) -> int:    ← 定义方法 `scheduleCourse`：`courses` 里每门课是 [要上几天, 最晚第几天上完]。`List[List[int]]`、`-> int` 只是说明书。
+   3|     ← 这是写给人看的说明：按截止日排序，最早截止的课排在最前面。
+   4|         pairs = []    ← 准备一个空列表 `pairs`（一排编了号的格子），放调换过顺序的课。
+   5|         for duration, last_day in courses:    ← `for … in` 把课一门一门拿出来，每门同时拆成两个数：`duration` 要上几天、`last_day` 截止日。
+   6|             pairs.append((last_day, duration))    ← `append` 在最后加一个：把截止日放前面、天数放后面，这样排序时先比截止日。
+   7|         pairs.sort()    ← `sort()` 从小到大排好。例子 1 排成 (200,100)、(1250,1000)、(1300,200)、(3200,2000)。
+   8| 
+   9|     ← 这是写给人看的说明：选中的课用负数放进堆，最长的课就在最上面。
+  10|         taken = []    ← 准备一个空列表 `taken`，当作堆来用（堆 = 会自动把最小的放最上面的盒子）。
+  11|         total_days = 0    ← `total_days` 记已选的课一共要上多少天，先设好为 0。
+  12|         for last_day, duration in pairs:    ← 按排好的顺序，一门一门拿出来。
+  13|             heapq.heappush(taken, -duration)    ← `heapq.heappush` 先把这门课放进堆，放的是负的天数。比如 100 天放成 -100：越长的课负得越多，越靠上。
+  14|             total_days += duration    ← 总天数加上这门课的天数。`+=` 就是加上。
+  15|             if total_days > last_day:    ← `if` 是「如果」：总天数超过了这门课的截止日，说明来不及了……
+  16|     ← 这是写给人看的说明：来不及了，就退掉目前最花时间的那门课。
+  17|                 longest = -heapq.heappop(taken)    ← `heappop` 拿出最上面的负数，前面加个负号变回正数，就是最长那门课的天数。例子 1 加第 4 门课时，退掉的是 2000 天那门。
+  18|                 total_days -= longest    ← 总天数减掉它。课的数量和加这门之前一样，但总天数变少了（或者不变）。
+  19|         return len(taken)    ← `len()` 数一数堆里还剩几门课，`return` 交出答案，函数马上结束。例子 1 是 3。
+
+## 这道题已经有的（新的两道都不要和它们一样）
+- 🍼 宝宝题「拿出最重的」、🧩 热身小题「超重就拿出最重的」
+- 🔀 变式 1「上最多门课最少几天」：原题 交出最多能上完几门课 → 改成 门数最多的选法可能有好几种，交出其中一共要上的天数最少是多少
+- 🔀 变式 2「上完课要休息一天」：原题 上完一门课，第二天马上可以接着上下一门 → 改成 每上完一门课，要休息 1 天，才能上下一门
+- 🏢 大厂面试追问「全部上完最少推几天」：原题 来不及的课可以退掉，交出最多能上完几门 → 改成 每门课都必须上，所有截止日可以一起往后推同样多天；交出最少要推几天；面试官问：如果每门课都必须上，截止日可以一起往后推，最少要推几天？
+
+=== ID: ext-build-a-matrix-with-conditions
+题目：2392. Build a Matrix With Conditions（给定条件下构造矩阵）· Hard
+题意：把 1 到 k 放进 k×k 的方格（其余填 0），满足所有「谁在谁上面」「谁在谁左边」的要求；做不到就交空的。
+
+## 原题解法（「我的解法」，新题都在它上面改；每行后面是它的解析）
+   1| from collections import deque    ← 从 Python 自带的工具箱 `collections` 里拿出 `deque`：一条两头都能进出的队伍。
+   2| 
+   3| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   4|     def buildMatrix(self, k: int, rowConditions: List[List[int]], colConditions: List[List[int]]) -> List[List[int]]:    ← 定义方法 `buildMatrix`：`k` 是数字个数，`rowConditions` 是「谁在谁上面」，`colConditions` 是「谁在谁左边」。类型标注只是说明书。
+   5|         row_order = self.line_up(k, rowConditions)    ← 请帮手 `line_up` 按上下的要求给 1 到 k 排队，排在前面的放在上面的行。`self` = 这个盒子自己。
+   6|         col_order = self.line_up(k, colConditions)    ← 再按左右的要求排一次队，排在前面的放在左边的列。两件事互不影响，分开排。
+   7|         if len(row_order) < k or len(col_order) < k:    ← `len()` = 数一数有几个；`or` = 或者。只要有一个队伍没排满 k 个，就说明要求绕成了圈，排不出来……
+   8|             return []    ← ……交出空方格 `[]`。`return` = 交出答案，函数马上结束。比如例 2：1 在 2 上面、2 在 3 上面，3 又要在 1 上面，绕成圈了。
+   9|         row_of = [0] * (k + 1)    ← `row_of[x]` 记数字 x 放在第几行。`[0] * (k + 1)` 是 k+1 个 0（位置 0 不用）。
+  10|         for i in range(k):    ← `for … in` = 一个一个拿出来；`range(k)` = 0,1,…,k-1。把排好的行队伍从前往后看一遍。
+  11|             row_of[row_order[i]] = i    ← 排在第 i 个的数字，就放在第 i 行（行号从 0 开始数）。
+  12|         col_of = [0] * (k + 1)    ← 同样，`col_of[x]` 记数字 x 放在第几列。
+  13|         for i in range(k):    ← 把列队伍也从前往后看一遍。
+  14|             col_of[col_order[i]] = i    ← 排在第 i 个的数字，就放在第 i 列。
+  15|         matrix = []    ← 准备方格 `matrix`，先是空的。
+  16|         for i in range(k):    ← 做 k 次……
+  17|             matrix.append([0] * k)    ← ……每次加一行 k 个 0，`append` = 放到最后。做完就是 k×k、全是 0 的方格。
+  18|         for number in range(1, k + 1):    ← 把数字 1 到 k 一个一个拿出来放进方格。
+  19|             matrix[row_of[number]][col_of[number]] = number    ← 数字 `number` 放进它的那一行、那一列。`matrix[行][列]` 就是第几行第几列的格子。
+  20|         return matrix    ← 交出填好的方格。
+  21| 
+  22|     def line_up(self, k: int, conditions: List[List[int]]) -> List[int]:    ← 帮手 `line_up`：按要求给 1 到 k 排队，交出排好的顺序。
+  23|         after = []    ← `after[x]` 是一张名单，写着哪些数必须排在 x 后面。
+  24|         for i in range(k + 1):    ← 做 k+1 次……
+  25|             after.append([])    ← ……每次放一张空名单，这样 0 到 k 每个数都有一张。
+  26|         waiting = [0] * (k + 1)    ← `waiting[x]` 记 x 还要等几个数排在它前面，一开始都是 0。
+  27|         for first, second in conditions:    ← 把每条要求拿出来：`first` 要排在 `second` 前面。
+  28|             after[first].append(second)    ← 在 `first` 的名单上写下 `second`：它得排在我后面。
+  29|             waiting[second] += 1    ← `second` 又多等一个数。重复的要求会多记一次，后面也会多减一次，没关系。
+  30|         queue = deque()    ← 准备一条队伍 `queue`，放已经可以出列的数。
+  31|         for number in range(1, k + 1):    ← 把 1 到 k 一个一个看。
+  32|             if waiting[number] == 0:    ← `if` = 如果：如果它谁都不用等……
+  33|                 queue.append(number)    ← ……就先放进队伍。
+  34|         order = []    ← `order` 是排好的顺序，一开始是空的。
+  35|         while queue:    ← `while` = 只要…就一直做：只要队伍里还有数，就继续。
+  36|             number = queue.popleft()    ← `popleft()` 让最前面的数出来，叫它 `number`。
+  37|             order.append(number)    ← 把它接到排好的顺序 `order` 最后。
+  38|             for later in after[number]:    ← 把名单上必须排在它后面的数一个一个拿出来，叫 `later`。
+  39|                 waiting[later] -= 1    ← `number` 已经排好了，`later` 少等一个。
+  40|                 if waiting[later] == 0:    ← 如果 `later` 已经谁都不用等了……
+  41|                     queue.append(later)    ← ……就让它进队伍。
+  42|         return order    ← 交出排好的顺序。要求绕成圈时，圈里的数永远在等，顺序就凑不满 k 个。
+
+## 这道题已经有的（新的两道都不要和它们一样）
+- 🍼 宝宝题「每人要等几个」、🧩 热身小题「按要求排队」
+- 🔀 变式 1「能不能摆出方格」：原题 能摆出来就交出摆好的方格，摆不出来交出空的 → 改成 不用交出方格，只问能不能摆出来，交出 `True` 或 `False`
+- 🔀 变式 2「数字都放在斜线上」：原题 数字可以放在方格里的任何一格，只要满足上下、左右的要求 → 改成 每个数都要放在左上到右下的斜线上（第 i 行第 i 列），能放的数里先放最小的
+- 🏢 大厂面试追问「最少要几行」：原题 交出摆好的 k×k 方格，每个数单独占一行、一列 → 改成 同一行可以放好几个数（每个数还是单独占一列），交出最少要几行；面试官问：如果同一行可以放好几个数，满足所有要求的方格最少要几行？
+
+=== ID: ext-find-all-possible-recipes-from-given-supplies
+题目：2115. Find All Possible Recipes from Given Supplies（从给定原材料中找到所有可以做出的菜）· Medium
+题意：每道菜要用几样材料，有的材料本身又是另一道菜；手上的材料用不完，找出所有能做出来的菜。
+
+## 原题解法（「我的解法」，新题都在它上面改；每行后面是它的解析）
+   1| from collections import deque, defaultdict    ← 从工具箱 `collections` 里拿出 `deque`（排队的队伍）和 `defaultdict`（会自动准备空页的记事本）。
+   2| 
+   3| 
+   4| class Solution:    ← Solution 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   5|     def findAllRecipes(self, recipes: List[str], ingredients: List[List[str]], supplies: List[str]) -> List[str]:    ← 定义方法：`recipes` 是菜名，`ingredients[i]` 是第 i 道菜要的原料，`supplies` 是手上已有的原料。`List[str]` 只是说明书。
+   6|         missing = {}    ← `missing` 是一本记事本（字典 `{}`）：记每道菜还缺几样原料。
+   7|         used_by = defaultdict(list)    ← `used_by` 也是记事本：记每样东西能拿去做哪些菜。`defaultdict(list)` 是查到没写过的一页时，自动给一个空列表。
+   8|         for i in range(len(recipes)):    ← `for … in` 是一个一个拿出来，`len()` 是数一数有几个，`range(n)` 是 0,1…n-1：一道菜一道菜地看。
+   9|             dish = recipes[i]    ← `dish` 是第 i 道菜的名字。比如「bread」。
+  10|             missing[dish] = len(ingredients[i])    ← 一开始，它缺的就是它全部的原料。比如 bread 要 yeast 和 flour，缺 2 样。
+  11|             for item in ingredients[i]:    ← 把这道菜要的原料一样一样拿出来……
+  12|                 used_by[item].append(dish)    ← ……在这样原料那一页写上：它能拿去做 `dish`。`append` 是放到列表最后面。
+  13|         queue = deque(supplies)    ← `queue` 是排队的队伍：一开始，手上现有的原料都排进去。
+  14|         made = []    ← `made` 是空列表 `[]`，用来装做成的菜。
+  15|         while queue:    ← `while` 是「只要…就一直做」：只要队伍里还有东西，就继续。
+  16|             item = queue.popleft()    ← `popleft` 是从队伍最前面拿出一样东西 `item`，它是我们已经有了的。
+  17|             for dish in used_by[item]:    ← 看看所有要用 `item` 的菜……
+  18|                 missing[dish] -= 1    ← ……每道菜缺的原料少了一样（`-=` 是在原来的基础上减）。
+  19|                 if missing[dish] == 0:    ← `if` 是「如果」：如果这道菜什么都不缺了……
+  20|                     made.append(dish)    ← ……它做成了！放进 `made`。
+  21|                     queue.append(dish)    ← ……做成的菜也能当别的菜的原料，排进队伍。比如 bread 做成后，sandwich 又少缺一样。
+  22|         return made    ← `return` 是交出答案、函数马上结束：交出所有做成的菜。比如例子 2 交出 bread 和 sandwich。
+
+## 这道题已经有的（新的两道都不要和它们一样）
+- 🍼 宝宝题「谁要用这样材料」、🧩 热身小题「缺几样，数到 0」
+- 🔀 变式 1「有一样原料就能做」：原题 做一道菜，要它的全部原料都有 → 改成 只要有它的原料里任何一样，就能做这道菜
+- 🔀 变式 2「最少几轮做完菜」：原题 交出所有能做出来的菜 → 改成 每一轮可以同时做所有原料已经齐了的菜，交出最少要几轮才能全部做完
+- 🏢 大厂面试追问「原料一样样送来」：原题 手上的原料一开始就全都有，最后一次交出所有能做出来的菜 → 改成 原料一样一样送来，每送来一样，都要马上交出这时新做出来的菜；面试官问：如果原料是一样一样送来的，每送来一样，都要马上说出又能新做出哪些菜呢？

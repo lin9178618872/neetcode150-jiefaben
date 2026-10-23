@@ -1,0 +1,514 @@
+=== ID: ext-height-of-binary-tree-after-subtree-removal-queries
+LeetCode #2458 · Height of Binary Tree After Subtree Removal Queries（移除子树后的二叉树高度）· Hard · 分类：二叉树
+题意：一棵树上每个点的值都不同。每次问：把值为 q 的点连同它下面的所有点剪掉，树的高度变成多少？每次问完树都恢复原样。
+整体思路：把树想成家谱，根是第 0 代。先一层一层走一遍，记下每个人在第几代（`depth`），再倒着算出每个人往下最多还有几代（`height`）。剪掉第 d 代的某个人后，最深的人要么在同一代别人的家族里（深到 d + 那人的 `height`），要么就在第 d-1 代。所以每一代只记最大和第二大的「d + height」：剪掉的正好是最大的，就用第二大的。
+代码：
+  1| # Definition for a binary tree node.
+  2| # class TreeNode:
+  3| #     def __init__(self, val=0, left=None, right=None):
+  4| #         self.val = val
+  5| #         self.left = left
+  6| #         self.right = right
+  7| from collections import deque
+  8| 
+  9| 
+ 10| class Solution:
+ 11|     def treeQueries(self, root: Optional[TreeNode], queries: List[int]) -> List[int]:
+ 12|         depth = {root.val: 0}
+ 13|         order = []
+ 14|         queue = deque([root])
+ 15|         while queue:
+ 16|             node = queue.popleft()
+ 17|             order.append(node)
+ 18|             for child in (node.left, node.right):
+ 19|                 if child:
+ 20|                     depth[child.val] = depth[node.val] + 1
+ 21|                     queue.append(child)
+ 22|         height = {}
+ 23|         for node in reversed(order):
+ 24|             h = 0
+ 25|             if node.left:
+ 26|                 h = max(h, height[node.left.val] + 1)
+ 27|             if node.right:
+ 28|                 h = max(h, height[node.right.val] + 1)
+ 29|             height[node.val] = h
+ 30|         best = {}
+ 31|         second = {}
+ 32|         for node in order:
+ 33|             d = depth[node.val]
+ 34|             longest = d + height[node.val]
+ 35|             if d not in best:
+ 36|                 best[d] = d - 1
+ 37|                 second[d] = d - 1
+ 38|             if longest > best[d]:
+ 39|                 second[d] = best[d]
+ 40|                 best[d] = longest
+ 41|             elif longest > second[d]:
+ 42|                 second[d] = longest
+ 43|         answer = []
+ 44|         for q in queries:
+ 45|             d = depth[q]
+ 46|             if d + height[q] == best[d]:
+ 47|                 answer.append(second[d])
+ 48|             else:
+ 49|                 answer.append(best[d])
+ 50|         return answer
+
+=== ID: ext-k-highest-ranked-items-within-a-price-range
+LeetCode #2146 · K Highest Ranked Items Within a Price Range（价格范围内最高排名的 K 样物品）· Medium · 分类：堆
+题意：商店地图上 0 是墙、1 是空地、其他数是物品价钱：价钱在范围内的物品按「离起点近、便宜、行小、列小」排名，交出前 k 个的位置。
+整体思路：先量出起点到每个格子最少走几步：用排队的办法，从起点一圈一圈往外走，近的格子先出队，每个格子只进一次队。一边走，一边把价钱在范围内的物品记成（步数, 价钱, 行, 列）。最后把这些记录排序：先比步数，一样再比价钱，再比行，再比列，正好就是题目的排名规则。取前 k 个的位置交出去。
+代码：
+  1| class Solution:
+  2|     def highestRankedKItems(self, grid: List[List[int]], pricing: List[int], start: List[int], k: int) -> List[List[int]]:
+  3|         rows = len(grid)
+  4|         cols = len(grid[0])
+  5|         low = pricing[0]
+  6|         high = pricing[1]
+  7|         # steps[r][c]: fewest steps from start to (r, c); -1 means not reached yet
+  8|         steps = []
+  9|         for r in range(rows):
+ 10|             steps.append([-1] * cols)
+ 11|         steps[start[0]][start[1]] = 0
+ 12|         queue = deque()
+ 13|         queue.append((start[0], start[1]))
+ 14|         found = []
+ 15|         while queue:
+ 16|             r, c = queue.popleft()
+ 17|             price = grid[r][c]
+ 18|             if low <= price <= high:
+ 19|                 found.append((steps[r][c], price, r, c))
+ 20|             for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+ 21|                 nr = r + dr
+ 22|                 nc = c + dc
+ 23|                 if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+ 24|                     continue
+ 25|                 if grid[nr][nc] == 0 or steps[nr][nc] != -1:
+ 26|                     continue
+ 27|                 steps[nr][nc] = steps[r][c] + 1
+ 28|                 queue.append((nr, nc))
+ 29|         # sort by steps, then price, then row, then column
+ 30|         found.sort()
+ 31|         answer = []
+ 32|         for distance, price, r, c in found[:k]:
+ 33|             answer.append([r, c])
+ 34|         return answer
+
+=== ID: ext-substring-with-concatenation-of-all-words
+LeetCode #30 · Substring with Concatenation of All Words（串联所有单词的子串）· Hard · 分类：滑动窗口
+题意：给你一长串字母 s 和一组一样长的单词：从 s 的哪些位置开始，能把所有单词（顺序随便）一个挨一个正好拼出来？
+整体思路：像拿一个能伸缩的框，照着「购物清单」在 s 里装单词。单词都一样长（例子里是 3），所以把 s 切成每块 3 个字母；切的起点有 0、1、2 三种，每种都试一遍。框从左往右一块一块装：遇到清单上没有的块，框清空，从下一块重新装；某个单词装多了，就从框的左边往外拿，直到不多为止；框里正好装满全部单词时，记下框左边的位置。
+代码：
+  1| class Solution:
+  2|     def findSubstring(self, s: str, words: List[str]) -> List[int]:
+  3|         word_len = len(words[0])
+  4|         word_count = len(words)
+  5|         need = Counter(words)
+  6|         answer = []
+  7|         # cut s into pieces of word_len, starting at 0, 1, ..., word_len - 1
+  8|         for start in range(word_len):
+  9|             left = start
+ 10|             right = start
+ 11|             window = defaultdict(int)
+ 12|             used = 0
+ 13|             while right + word_len <= len(s):
+ 14|                 word = s[right:right + word_len]
+ 15|                 right = right + word_len
+ 16|                 if word not in need:
+ 17|                     window.clear()
+ 18|                     used = 0
+ 19|                     left = right
+ 20|                     continue
+ 21|                 window[word] += 1
+ 22|                 used += 1
+ 23|                 while window[word] > need[word]:
+ 24|                     first_word = s[left:left + word_len]
+ 25|                     window[first_word] -= 1
+ 26|                     used -= 1
+ 27|                     left = left + word_len
+ 28|                 if used == word_count:
+ 29|                     answer.append(left)
+ 30|         return answer
+
+=== ID: ext-number-of-squareful-arrays
+LeetCode #996 · Number of Squareful Arrays（平方数组的数目）· Hard · 分类：回溯
+题意：把一排数字重新排队，要求每两个相邻的数加起来都是完全平方数（比如 9=3×3），问有几种不同的排法。
+整体思路：像给数字排队：相邻两个数加起来必须是完全平方数（比如 1+8=9=3×3）。我们像走迷宫一样一个位置一个位置地放（回溯）：每次试所有还没用的数，和前一个数加起来不是完全平方数就不能放；放好了就接着放下一个，排满就算一种，然后退回来试别的。一样的数字先排好挨在一起，只拿前面那个还没用的，免得同一种队伍被数好几遍。
+代码：
+  1| import math
+  2| class Solution:
+  3|     def numSquarefulPerms(self, nums: List[int]) -> int:
+  4|         nums.sort()
+  5|         n = len(nums)
+  6|         used = [False] * n
+  7|         def is_square(x):
+  8|             root = math.isqrt(x)
+  9|             return root * root == x
+ 10|         # placed: how many numbers are already in the line; last: the most recent one
+ 11|         def count_ways(last, placed):
+ 12|             if placed == n:
+ 13|                 return 1
+ 14|             total = 0
+ 15|             for i in range(n):
+ 16|                 if used[i]:
+ 17|                     continue
+ 18|                 # equal numbers: only take the first free copy, so one line is not counted twice
+ 19|                 if i > 0 and nums[i] == nums[i - 1] and not used[i - 1]:
+ 20|                     continue
+ 21|                 if placed > 0 and not is_square(last + nums[i]):
+ 22|                     continue
+ 23|                 used[i] = True
+ 24|                 total += count_ways(nums[i], placed + 1)
+ 25|                 used[i] = False
+ 26|             return total
+ 27|         return count_ways(0, 0)
+
+=== ID: ext-find-duplicate-subtrees
+LeetCode #652 · Find Duplicate Subtrees（寻找重复的子树）· Medium · 分类：二叉树
+题意：在一棵二叉树里，找出所有出现了不止一次的子树（某个结点连同它下面的全部；形状和数字都要一样），每种交一棵。
+整体思路：想知道两棵小树长得一不一样，就把每棵小树写成一串文字，比如 「2,4,#,#,#」（# 表示空位）。长得一样的小树，写出来的文字一定一样；长得不一样，文字也不一样。从下往上，每个结点先请左右孩子把自己写成文字，再在前面加上自己的数字。用记事本数一数每串文字出现了几次：正好第 2 次出现时，把这个结点放进答案（第 3 次以后不再放）。
+代码：
+  1| # Definition for a binary tree node.
+  2| # class TreeNode:
+  3| #     def __init__(self, val=0, left=None, right=None):
+  4| #         self.val = val
+  5| #         self.left = left
+  6| #         self.right = right
+  7| class Solution:
+  8|     def findDuplicateSubtrees(self, root: TreeNode | None) -> list[TreeNode | None]:
+  9|         seen_count = {}  # subtree text -> how many times we have seen it
+ 10|         result = []
+ 11| 
+ 12|         def describe(node):
+ 13|             # write the subtree as text, e.g. a lonely 4 becomes '4,#,#'
+ 14|             if node is None:
+ 15|                 return '#'
+ 16|             left_text = describe(node.left)
+ 17|             right_text = describe(node.right)
+ 18|             text = str(node.val) + ',' + left_text + ',' + right_text
+ 19|             seen_count[text] = seen_count.get(text, 0) + 1
+ 20|             if seen_count[text] == 2:
+ 21|                 result.append(node)
+ 22|             return text
+ 23| 
+ 24|         describe(root)
+ 25|         return result
+
+=== ID: ext-path-sum-ii
+LeetCode #113 · Path Sum II（路径总和 II）· Medium · 分类：二叉树
+题意：在一棵二叉树里，找出所有从树根一直走到树叶、路上数字加起来正好等于目标数的路线。
+整体思路：像走迷宫（回溯）：从树根出发，每走到一个点，就把它的数字记进口袋里的路线 `path`，并从目标数里减掉它。走到树叶（下面没有路了）时，如果目标数正好减成 0，就把这条路线抄一份放进答案。一个点下面的路都走完了，就把它的数字从路线里擦掉，退回去走别的岔路。
+代码：
+  1| # Definition for a binary tree node.
+  2| # class TreeNode:
+  3| #     def __init__(self, val=0, left=None, right=None):
+  4| #         self.val = val
+  5| #         self.left = left
+  6| #         self.right = right
+  7| class Solution:
+  8|     def pathSum(self, root: TreeNode | None, targetSum: int) -> list[list[int]]:
+  9|         answer = []
+ 10|         path = []
+ 11|         self.walk(root, targetSum, path, answer)
+ 12|         return answer
+ 13| 
+ 14|     def walk(self, node, remaining, path, answer):
+ 15|         if node is None:
+ 16|             return
+ 17|         path.append(node.val)
+ 18|         remaining -= node.val
+ 19|         if node.left is None and node.right is None and remaining == 0:
+ 20|             answer.append(path[:])
+ 21|         self.walk(node.left, remaining, path, answer)
+ 22|         self.walk(node.right, remaining, path, answer)
+ 23|         path.pop()
+
+=== ID: ext-construct-product-matrix
+LeetCode #2906 · Construct Product Matrix（构造乘积矩阵）· Medium · 分类：数组与哈希
+题意：给你一个数字表格，把每一格换成「除了它自己，其他所有格子的数相乘」的结果，再对 12345 取余数。
+整体思路：像排队拍照：每个人要算出「除了自己，其他所有人的数乘起来」是多少。不能先全部乘起来再除掉自己（取了余数就除不回去了）。所以分两趟走：先把表格一行接一行排成一条长队，从前往后走，每格写下它前面所有数的乘积；再从后往前走，每格乘上它后面所有数的乘积。前面 × 后面，正好就是除了自己以外的全部。每一步都对 12345 取余数，数字不会太大。
+代码：
+  1| class Solution:
+  2|     def constructProductMatrix(self, grid: List[List[int]]) -> List[List[int]]:
+  3|         MOD = 12345
+  4|         n = len(grid)
+  5|         m = len(grid[0])
+  6|         result = []
+  7|         for i in range(n):
+  8|             result.append([0] * m)
+  9|         # pass 1, front to back: each cell gets the product of everything before it
+ 10|         before = 1
+ 11|         for i in range(n):
+ 12|             for j in range(m):
+ 13|                 result[i][j] = before
+ 14|                 before = before * grid[i][j] % MOD
+ 15|         # pass 2, back to front: multiply in the product of everything after it
+ 16|         after = 1
+ 17|         for i in range(n - 1, -1, -1):
+ 18|             for j in range(m - 1, -1, -1):
+ 19|                 result[i][j] = result[i][j] * after % MOD
+ 20|                 after = after * grid[i][j] % MOD
+ 21|         return result
+
+=== ID: ext-two-sum-iv-input-is-a-bst
+LeetCode #653 · Two Sum IV - Input is a BST（两数之和 IV - 输入二叉搜索树）· Easy · 分类：数组与哈希
+题意：给你一棵树（左边小、右边大的那种）和一个数 k：树上有没有两个不同的数，加起来正好等于 k？
+整体思路：和「两数之和」一样玩「找朋友」。准备一个不装重复东西的袋子 `seen`，放已经看过的数。用一摞盘子（栈）把树上的家人一个一个拿出来看：每看到一个数，先算它的好朋友 = k 减去它，翻袋子看好朋友来过没有；来过就找到了，交出 `True`。没来过就把自己放进袋子，再把两个孩子放到盘子上等着看。全看完还没找到，就交出 `False`。
+代码：
+  1| # Definition for a binary tree node.
+  2| # class TreeNode:
+  3| #     def __init__(self, val=0, left=None, right=None):
+  4| #         self.val = val
+  5| #         self.left = left
+  6| #         self.right = right
+  7| class Solution:
+  8|     def findTarget(self, root: Optional[TreeNode], k: int) -> bool:
+  9|         seen = set()
+ 10|         stack = [root]
+ 11|         while stack:
+ 12|             node = stack.pop()
+ 13|             if node is None:
+ 14|                 continue
+ 15|             if k - node.val in seen:
+ 16|                 return True
+ 17|             seen.add(node.val)
+ 18|             stack.append(node.left)
+ 19|             stack.append(node.right)
+ 20|         return False
+
+=== ID: ext-number-of-unique-good-subsequences
+LeetCode #1987 · Number of Unique Good Subsequences（不同的好子序列数目）· Hard · 分类：动态规划（二维）
+题意：给你一串 0 和 1，能挑出多少种不同的「好」子序列？好，就是不以 0 开头（单独一个「0」除外）。答案对 10^9+7 取余。
+整体思路：子序列就是从左到右挑一些字符（可以跳着挑，顺序不变）。好的子序列要么就是「0」，要么以 1 开头。我们从左往右读，用两个计数器：以 0 结尾的有几种、以 1 结尾的有几种。读到 1，就把它接到所有旧的后面，再加上单独的「1」；读到 0，就接到所有旧的后面。这样拼出来的正好是所有不同的样子，不多也不重。最后如果见过 0，再加上「0」这一种。
+代码：
+  1| class Solution:
+  2|     def numberOfUniqueGoodSubsequences(self, binary: str) -> int:
+  3|         MOD = 10**9 + 7
+  4|         # different good subsequences (all start with 1) that end with 0 / end with 1
+  5|         end_with_0 = 0
+  6|         end_with_1 = 0
+  7|         has_zero = False
+  8|         for ch in binary:
+  9|             if ch == '1':
+ 10|                 # put this 1 after every old one, plus the new one-letter '1'
+ 11|                 end_with_1 = (end_with_0 + end_with_1 + 1) % MOD
+ 12|             else:
+ 13|                 # put this 0 after every old one
+ 14|                 end_with_0 = (end_with_0 + end_with_1) % MOD
+ 15|                 has_zero = True
+ 16|         answer = end_with_0 + end_with_1
+ 17|         # the single '0' is good too
+ 18|         if has_zero:
+ 19|             answer += 1
+ 20|         return answer % MOD
+
+=== ID: ext-time-needed-to-inform-all-employees
+LeetCode #1376 · Time Needed to Inform All Employees（通知所有员工所需的时间）· Medium · 分类：二叉树
+题意：消息从总负责人开始，一层层传给下属，每个人传话都要花一些分钟。全公司都知道这条消息要几分钟？
+整体思路：公司像一张家谱（树）：总负责人在最上面，每个人下面挂着自己的直属下属。消息一层一层往下传：一个人在第 t 分钟听到，他的每个下属就在 t 加上他的通知时间那一刻听到。先照 `manager` 给每个人列好下属名单，再用一叠待办卡片，从总负责人开始，一张张算出每个人听到消息的时间。所有时间里最大的那个，就是全公司都知道的时间。
+代码：
+  1| class Solution:
+  2|     def numOfMinutes(self, n: int, headID: int, manager: List[int], informTime: List[int]) -> int:
+  3|         # team[i] = the people who report directly to person i
+  4|         team = []
+  5|         for i in range(n):
+  6|             team.append([])
+  7|         for i in range(n):
+  8|             if manager[i] != -1:
+  9|                 team[manager[i]].append(i)
+ 10|         # each card: (person, the minute this person hears the news)
+ 11|         todo = [(headID, 0)]
+ 12|         longest = 0
+ 13|         while todo:
+ 14|             person, time = todo.pop()
+ 15|             longest = max(longest, time)
+ 16|             for worker in team[person]:
+ 17|                 todo.append((worker, time + informTime[person]))
+ 18|         return longest
+
+=== ID: ext-minimum-number-of-operations-to-make-array-continuous
+LeetCode #2009 · Minimum Number of Operations to Make Array Continuous（使数组连续的最少操作数）· Hard · 分类：滑动窗口
+题意：给你一串数，每次能把一个数改成任意整数：最少改几次，能让它们互不相同、排好后正好连成一串（比如 2,3,4,5）？
+整体思路：反过来想：不数要改几个，而是数最多能留下几个。最后的 n 个数一定是连着的，像一把正好盖住 n 个整数的尺子。先去掉重复（重复的只能留一个），从小到大排好；让尺子左端依次对准每个数，数尺子里装得下几个数。装得最多的那次就是最多能留下的，其余都要改，答案是 n 减它。尺子往右挪时右端也只往右走，所以手指 `right` 从不回头。
+代码：
+  1| class Solution:
+  2|     def minOperations(self, nums: List[int]) -> int:
+  3|         n = len(nums)
+  4|         # keep one copy of each number, then line them up from small to big
+  5|         unique = set(nums)
+  6|         values = sorted(unique)
+  7|         most_kept = 0
+  8|         right = 0
+  9|         for left in range(len(values)):
+ 10|             # if the answer starts at values[left], it must end at this number
+ 11|             last_allowed = values[left] + n - 1
+ 12|             while right < len(values) and values[right] <= last_allowed:
+ 13|                 right += 1
+ 14|             # values[left] ... values[right - 1] can all stay as they are
+ 15|             kept = right - left
+ 16|             most_kept = max(most_kept, kept)
+ 17|         return n - most_kept
+
+=== ID: ext-delete-the-middle-node-of-a-linked-list
+LeetCode #2095 · Delete the Middle Node of a Linked List（删除链表的中间节点）· Medium · 分类：链表
+题意：一条像火车一样的链表，拆掉正中间那节车厢（从 0 数起第 n÷2 节，除不尽只取整数），交出剩下的火车。
+整体思路：用两根手指当乌龟和兔子：乌龟 `slow` 一次走一步，兔子 `fast` 一次走两步，兔子跑到车尾时，乌龟正好走到一半。我们让兔子先多跑两步，这样乌龟最后停在中间车厢的前一节；再把它的挂钩直接挂到中间车厢的下一节，中间那节就被拆掉了。只有一节车厢时，拆掉就什么都不剩。
+代码：
+  1| # Definition for singly-linked list.
+  2| # class ListNode:
+  3| #     def __init__(self, val=0, next=None):
+  4| #         self.val = val
+  5| #         self.next = next
+  6| class Solution:
+  7|     def deleteMiddle(self, head: Optional[ListNode]) -> Optional[ListNode]:
+  8|         if head.next is None:
+  9|             return None
+ 10|         slow = head
+ 11|         fast = head.next.next
+ 12|         while fast and fast.next:
+ 13|             slow = slow.next
+ 14|             fast = fast.next.next
+ 15|         slow.next = slow.next.next
+ 16|         return head
+
+=== ID: ext-k-radius-subarray-averages
+LeetCode #2090 · K Radius Subarray Averages（半径为 k 的子数组平均值）· Medium · 分类：数组与哈希
+题意：对每个位置 i，算以它为中心、左右各 k 个数（一共 2k+1 个）的平均数，只要整数部分；两边凑不够 k 个就填 -1。
+整体思路：用一个长度固定的框（滑动窗口），长度正好是 2k+1。框每往右挪一格，就加上新进来的数、减去刚掉出去的数，不用每次从头加一遍。框装满时，它的正中间在 i-k：把框里的和除以长度（只要整数部分），填到中间那个位置。其余位置两边凑不够，保持 -1。
+代码：
+  1| class Solution:
+  2|     def getAverages(self, nums: List[int], k: int) -> List[int]:
+  3|         n = len(nums)
+  4|         answer = [-1] * n
+  5|         size = 2 * k + 1
+  6|         window_sum = 0
+  7|         for i in range(n):
+  8|             window_sum += nums[i]
+  9|             # keep only the last `size` numbers in the window
+ 10|             if i >= size:
+ 11|                 window_sum -= nums[i - size]
+ 12|             # the window is full: its middle is at i - k
+ 13|             if i >= size - 1:
+ 14|                 answer[i - k] = window_sum // size
+ 15|         return answer
+
+=== ID: ext-repeated-string-match
+LeetCode #686 · Repeated String Match（重复叠加字符串匹配）· Medium · 分类：字符串
+题意：把字符串 a 首尾相接重复几遍，最少几遍能让 b 成为其中连续的一段？不可能就返回 -1。
+整体思路：像把同一张花纹贴纸 `a` 一张接一张贴成长条，看看长条上能不能找到连续的一段正好是 `b`。长条至少要和 `b` 一样长才可能装下它，所以先一直贴到够长。`b` 的开头可能落在某张贴纸的中间，所以最多再多贴一张。多贴一张还找不到，再贴多少张也只是重复同样的花样，就返回 -1。
+代码：
+  1| class Solution:
+  2|     def repeatedStringMatch(self, a: str, b: str) -> int:
+  3|         times = 1
+  4|         repeated = a
+  5|         # keep adding a until the string is at least as long as b
+  6|         while len(repeated) < len(b):
+  7|             repeated += a
+  8|             times += 1
+  9|         if b in repeated:
+ 10|             return times
+ 11|         # b may start in the middle of one copy, so one more copy may be needed
+ 12|         if b in repeated + a:
+ 13|             return times + 1
+ 14|         return -1
+
+=== ID: ext-make-string-a-subsequence-using-cyclic-increments
+LeetCode #2825 · Make String a Subsequence Using Cyclic Increments（循环增长使字符串子序列等于另一个字符串）· Medium · 分类：动态规划
+题意：str1 里可以挑一些字母各往后变一个（z 变成 a），只能做一次；做完后，能不能从 str1 里按顺序挑出 str2？
+整体思路：操作只有一次，但一次能选很多位置，所以 `str1` 的每个字母都能自己决定：不变，或者变成下一个字母（z 变成 a）。问题就成了：在 `str1` 里从左往右，按顺序找出 `str2` 的每个字母，每个字母有两种样子可以用。像按顺序找宝藏：手指指着 `str2` 里要找的字母，`str1` 里能对上就马上用掉，手指往后挪一个（早用不会吃亏）。手指走完 `str2` 就成功。
+代码：
+  1| class Solution:
+  2|     def canMakeSubsequence(self, str1: str, str2: str) -> bool:
+  3|         # j points at the letter of str2 we are still looking for
+  4|         j = 0
+  5|         for ch in str1:
+  6|             if j == len(str2):
+  7|                 break
+  8|             if ch == 'z':
+  9|                 next_ch = 'a'
+ 10|             else:
+ 11|                 next_ch = chr(ord(ch) + 1)
+ 12|             if ch == str2[j] or next_ch == str2[j]:
+ 13|                 j += 1
+ 14|         return j == len(str2)
+
+=== ID: ext-maximum-number-of-jumps-to-reach-the-last-index
+LeetCode #2770 · Maximum Number of Jumps to Reach the Last Index（达到末尾下标所需的最大跳跃次数）· Medium · 分类：贪心
+题意：从第 0 格出发只能往右跳，两格上的数相差不超过 target 才能跳过去；跳到最后一格最多能跳几次？到不了就交出 -1。
+整体思路：用一张表（动态规划：把小问题的答案记在表格里）记下「跳到每一格，最多能跳几次」。从左往右一格一格算：要算第 j 格，就看它左边的每一格 i，如果 i 能到达，而且两个数相差不超过 `target`，就能从 i 跳过来，次数是 i 的次数加 1。所有能跳过来的里面取最大的。最后一格记的数就是答案，到不了就是 -1。
+代码：
+  1| class Solution:
+  2|     def maximumJumps(self, nums: List[int], target: int) -> int:
+  3|         n = len(nums)
+  4|         # jumps[j] = most jumps to reach j; -1 means j cannot be reached
+  5|         jumps = [-1] * n
+  6|         jumps[0] = 0
+  7|         for j in range(1, n):
+  8|             for i in range(j):
+  9|                 if jumps[i] == -1:
+ 10|                     continue
+ 11|                 if abs(nums[j] - nums[i]) <= target:
+ 12|                     jumps[j] = max(jumps[j], jumps[i] + 1)
+ 13|         return jumps[n - 1]
+
+=== ID: ext-length-of-the-longest-subsequence-that-sums-to-target
+LeetCode #2915 · Length of the Longest Subsequence That Sums to Target（和为目标值的最长子序列的长度）· Medium · 分类：动态规划
+题意：从数组里挑出一些数（不改变先后顺序），让它们加起来正好等于 target：最多能挑几个？挑不出来就交出 -1。
+整体思路：这是「背包」问题：每个数要么放进背包，要么不放，想让背包里的数正好加起来是 `target`，而且个数最多。用一张表 `best` 记下：凑出每一个和，最多能用几个数（动态规划：把小问题的答案记在表格里）。每来一个新数 `num`，看看「和 s − num」能不能凑出来：能的话，再放进 `num` 就凑出了 s，个数加 1。从大的和往小的算，同一个数就不会被用两次。
+代码：
+  1| class Solution:
+  2|     def lengthOfLongestSubsequence(self, nums: List[int], target: int) -> int:
+  3|         # best[s]：凑出和 s，最多能用几个数；-1 表示凑不出来
+  4|         best = [-1] * (target + 1)
+  5|         best[0] = 0
+  6|         for num in nums:
+  7|             # 从大往小算，保证每个数最多用一次
+  8|             for s in range(target, num - 1, -1):
+  9|                 if best[s - num] != -1:
+ 10|                     if best[s - num] + 1 > best[s]:
+ 11|                         best[s] = best[s - num] + 1
+ 12|         return best[target]
+
+=== ID: ext-binary-number-with-alternating-bits
+LeetCode #693 · Binary Number with Alternating Bits（交替位二进制数）· Easy · 分类：位运算
+题意：把一个正整数写成二进制（只有 0 和 1），看相邻的两位是不是总不一样，也就是 0 和 1 轮流出现。
+整体思路：把 n 写成二进制（只用 0 和 1），比如 5 是 101，要检查相邻两位是不是总不一样。怎么一位一位拿出二进制的数字？`n % 2`（除以 2 的余数）就是最右边一位，`n // 2`（除以 2 只要整数部分）就是把最右边一位擦掉。从右往左一位一位拿，每次和右边挨着的那一位比：一样就不合格；拿完都没出现一样的，就合格。
+代码：
+  1| class Solution:
+  2|     def hasAlternatingBits(self, n: int) -> bool:
+  3|         last = n % 2
+  4|         n = n // 2
+  5|         while n > 0:
+  6|             digit = n % 2
+  7|             if digit == last:
+  8|                 return False
+  9|             last = digit
+ 10|             n = n // 2
+ 11|         return True
+
+=== ID: ext-maximum-matching-of-players-with-trainers
+LeetCode #2410 · Maximum Matching of Players With Trainers（运动员和训练师的最大匹配数）· Medium · 分类：双指针
+题意：运动员的能力不超过训练师的能力，两人就能配成一对；每人最多配一个，最多能配成几对？
+整体思路：贪心（每一步都挑眼前最划算的）：让最弱的运动员配「能带他的、最弱的训练师」，把强的训练师留给强的运动员。先把两边都从小到大排好队。训练师从弱到强一个一个来：如果他能带现在最弱的那个运动员，两人就配成一对；如果连最弱的都带不了，他谁也带不了，直接跳过。最后数一数配成了几对。
+代码：
+  1| class Solution:
+  2|     def matchPlayersAndTrainers(self, players: list[int], trainers: list[int]) -> int:
+  3|         players.sort()
+  4|         trainers.sort()
+  5|         matched = 0  # also the position of the weakest player still waiting
+  6|         for trainer in trainers:
+  7|             if matched < len(players) and players[matched] <= trainer:
+  8|                 matched += 1
+  9|         return matched
+
+=== ID: ext-find-first-palindromic-string-in-the-array
+LeetCode #2108 · Find First Palindromic String in the Array（找出数组中的第一个回文字符串）· Easy · 分类：双指针
+题意：一串单词里，找出第一个正着读和倒着读都一样的单词；一个都没有，就交出空字符串。
+整体思路：按顺序一个一个检查单词：把单词倒过来读一遍，如果和原来一模一样，它就是回文（正着读、倒着读都一样），而且是第一个，马上交出去。如果全部检查完都没找到，就交出一个空字符串。
+代码：
+  1| class Solution:
+  2|     def firstPalindrome(self, words: List[str]) -> str:
+  3|         for word in words:
+  4|             if word == word[::-1]:
+  5|                 return word
+  6|         return ''

@@ -1,0 +1,35 @@
+<script>
+/* one-off: every problem's details as the new page unpacks them (vivid_lazy.js) = the same problem in the v82 page's data
+   (window.OLD_B64 / OLD_ZT, put in by the maker), compared as JSON with sorted keys */
+(async function(){
+  const out = {errs: []};
+  window.addEventListener('error', e => out.errs.push(e.message + ' @' + e.lineno));
+  try {
+    const T = window.__T;
+    out.unpackedAtOpen = NCZ.unpacked;
+    const unzip = async b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); };
+    const old = JSON.parse(await unzip(window.OLD_B64));
+    for (const s of window.OLD_ZT) old.push(...JSON.parse(await unzip(s)));
+    const oldById = new Map(old.map(p => [p.id, p]));
+    const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.keys(v).sort().reduce((o, k) => { o[k] = canon(v[k]); return o; }, {}) : v;
+    const bad = [];
+    let ms = 0;
+    for (const p of T.DATA) {
+      const o = oldById.get(p.id);
+      if (!o) { bad.push(p.id + ': not in v82'); continue; }
+      o.src = o.src || 'nc';
+      o.sols.sort((a, b) => ((b.d2 || '') + (b.d || '')).localeCompare((a.d2 || '') + (a.d || '')));
+      const t0 = performance.now();
+      const c = JSON.parse(JSON.stringify(p));
+      ms += performance.now() - t0;
+      ['z', 'zk', 'i', 'hay'].forEach(k => delete c[k]);
+      c.sols.forEach(s => { delete s.zk; delete s.lc; });
+      const a = JSON.stringify(canon(c)), b = JSON.stringify(canon(o));
+      if (a !== b) { let i = 0; while (a[i] === b[i]) i++; bad.push(p.id + ' @' + i + ': ' + a.slice(Math.max(0, i - 40), i + 40) + ' ≠ ' + b.slice(Math.max(0, i - 40), i + 40)); }
+    }
+    out.problems = T.DATA.length; out.old = old.length; out.badN = bad.length; out.bad = bad.slice(0, 5);
+    out.msAll = Math.round(ms); out.unpacked = NCZ.unpacked; out.cached = NCZ.cache.size;
+  } catch (e) { out.errs.push('test: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); }
+  const pre = document.createElement('pre'); pre.id = 'testout'; pre.textContent = 'TESTOUT' + JSON.stringify(out) + 'TESTEND'; document.body.appendChild(pre);
+})();
+</script>

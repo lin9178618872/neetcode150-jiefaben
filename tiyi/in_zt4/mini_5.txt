@@ -1,0 +1,330 @@
+=== ID: zt-get-biggest-three-rhombus-sums-in-a-grid
+大厂真题 · Get Biggest Three Rhombus Sums in a Grid（矩阵中最大的三个菱形和）
+题意：在数字表格里画斜放的正方形（菱形），只加边上的格子，交出最大的三个不同的和。
+解题总结：先做斜着的累加表 `down_right` 和 `down_left`。每格当顶角，半径 `k` 一圈圈变大，四条边各两数一减，再减 `corners`，放进 `sums`，取最大三个。
+步骤：`down_right`、`down_left` 都多一行一列，分别沿右下、左下方向一路累加 `grid` / 每个 (`r`, `c`) 当顶角，先把单个格子 `grid[r][c]` 放进集合 `sums` / `k` 从 1 开始，只要底角、左角、右角都还在表格里就继续变大 / 用两张表各一减，算出 `top_right`、`top_left`、`bottom_left`、`bottom_right` 四条边 / 四条边加起来减去四个角 `corners`，放进 `sums`，`k` 加 1 / `sorted(sums, reverse=True)[:3]` 交出最大的三个
+技巧：斜着的前缀和：沿斜线一路累加，任何一段斜线的和用两个数一减就得到 / 集合（set）：自动去掉重复的和，题目要不同的三个
+关键行：第 9 行 沿右下方向一路累加，以后斜着一段的和用两个数一减就得到；第 10 行 沿左下方向也做一张累加表，菱形另外两条边就靠它；第 22 行 四条边加起来，再减去被算了两次的四个角，就是菱形的和
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def getBiggestThree(self, grid: list[list[int]]) -> list[int]:
+  3 |         rows = len(grid)
+  4 |         cols = len(grid[0])
+  5 |         down_right = [[0] * (cols + 1) for _ in range(rows + 1)]
+  6 |         down_left = [[0] * (cols + 1) for _ in range(rows + 1)]
+  7 |         for i in range(rows):
+  8 |             for j in range(cols):
+  9 |                 down_right[i + 1][j + 1] = down_right[i][j] + grid[i][j]
+ 10 |                 down_left[i + 1][j] = down_left[i][j + 1] + grid[i][j]
+ 11 |         sums = set()
+ 12 |         for r in range(rows):
+ 13 |             for c in range(cols):
+ 14 |                 sums.add(grid[r][c])
+ 15 |                 k = 1
+ 16 |                 while r + 2 * k < rows and c - k >= 0 and c + k < cols:
+ 17 |                     top_right = down_right[r + k + 1][c + k + 1] - down_right[r][c]
+ 18 |                     top_left = down_left[r + k + 1][c - k] - down_left[r][c + 1]
+ 19 |                     bottom_left = down_right[r + 2 * k + 1][c + 1] - down_right[r + k][c - k]
+ 20 |                     bottom_right = down_left[r + 2 * k + 1][c] - down_left[r + k][c + k + 1]
+ 21 |                     corners = grid[r][c] + grid[r + k][c - k] + grid[r + k][c + k] + grid[r + 2 * k][c]
+ 22 |                     sums.add(top_right + top_left + bottom_left + bottom_right - corners)
+ 23 |                     k += 1
+ 24 |         return sorted(sums, reverse=True)[:3]
+
+=== ID: zt-number-of-pairs-of-interchangeable-rectangles
+大厂真题 · Number of Pairs of Interchangeable Rectangles（可互换矩形的组数）
+题意：一些长方形里，宽和高的比例一样的两个算一对，数一数一共有多少对。
+解题总结：用 `math.gcd` 把宽高约分成最简形状 `shape`，前面 `seen` 里有几个同形状的，就能多配几对，再把自己记上。
+步骤：准备字典 `seen`（没记过的当 0），`pairs` 从 0 开始 / 拿出每个长方形的 `width` 和 `height`，用 `math.gcd` 求出最大公约数 `common` / 宽高都整除 `common`，得到最简形状 `shape` / `pairs` 加上 `seen[shape]`，再把 `seen[shape]` 加 1 / 交出 `pairs`
+技巧：最大公约数约分：比例一样的长方形约分后形状完全一样，没有小数误差 / 边走边配对：前面有几个同类，新来的就能配几对
+关键行：第 9 行 用最大公约数约分，比例一样的长方形就变成同一个形状；第 10 行 前面已经有几个同形状的，它就能和它们各配成一对；第 11 行 把自己也记进记事本，等后面的来配对
+主解法代码（Python）：
+  1 | import math
+  3 | class Solution:
+  4 |     def interchangeableRectangles(self, rectangles: List[List[int]]) -> int:
+  5 |         seen = defaultdict(int)
+  6 |         pairs = 0
+  7 |         for width, height in rectangles:
+  8 |             common = math.gcd(width, height)
+  9 |             shape = (width // common, height // common)
+ 10 |             pairs += seen[shape]
+ 11 |             seen[shape] += 1
+ 12 |         return pairs
+
+=== ID: zt-finding-3-digit-even-numbers
+大厂真题 · Finding 3-Digit Even Numbers（找出 3 位偶数）
+题意：用给的数字卡片挑三张拼成三位偶数，开头不能是 0，把所有不同的结果从小到大交出。
+解题总结：反过来想：从 100 到 998 每次跳 2 试每个三位偶数 `number`，拆出三个数字数成 `need`，手里卡片 `have` 都够就放进 `answer`。
+步骤：用 `Counter` 数好每种数字的卡片有几张，存进 `have` / `number` 从 100 到 998，每次加 2，只试偶数 / 把 `number` 拆成百位、十位、个位，用 `Counter` 数成 `need` / `all` 检查每种数字手里的张数都不少于要的，够就放进 `answer` / 交出 `answer`，自然从小到大、不重复
+技巧：反过来枚举：三位偶数只有 450 个，挨个试比拼卡片简单 / 计数（Counter）：数每种数字有几张，比一比够不够
+关键行：第 3 行 先数好每种数字的卡片有几张；第 5 行 从 100 到 998 每次跳 2，只试偶数，答案自然从小到大；第 7 行 这个数要用的每种数字，手里的卡片都够才算拼得出来
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def findEvenNumbers(self, digits: List[int]) -> List[int]:
+  3 |         have = Counter(digits)
+  4 |         answer = []
+  5 |         for number in range(100, 1000, 2):
+  6 |             need = Counter([number // 100, number // 10 % 10, number % 10])
+  7 |             if all(have[digit] >= times for digit, times in need.items()):
+  8 |                 answer.append(number)
+  9 |         return answer
+
+=== ID: zt-count-number-of-bad-pairs
+大厂真题 · Count Number of Bad Pairs（统计坏数对的数目）
+题意：一串数里，两个位置之间的距离不等于两个数的差，就叫坏数对，数一数有几个。
+解题总结：好数对就是「数字减位置」`key` 一样。走到位置 `i`，前面有 `i` 个位置，查 `seen` 得到好的 `good`，`i - good` 就是新的坏数对。
+步骤：`seen` 是空字典，`bad` 从 0 开始 / `enumerate` 拿出位置 `i` 和数字 `number`，算 `key = number - i` / `seen.get(key, 0)` 查前面有几个同样的 `key`，记成 `good` / `bad` 加上 `i - good`，再把 `seen[key]` 记成 `good + 1` / 交出 `bad`
+技巧：式子挪一挪：j - i == nums[j] - nums[i] 变成「数字减位置」相等 / 正难则反：先数好的，总数减掉好的就是坏的
+关键行：第 6 行 把规则挪一挪：「数字减位置」相同的两个位置才是好数对；第 8 行 前面一共 i 个位置，减去好的，剩下的都是坏数对；第 9 行 把自己的「数字减位置」记进记事本，留给后面的数来数
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def countBadPairs(self, nums: List[int]) -> int:
+  3 |         seen = {}
+  4 |         bad = 0
+  5 |         for i, number in enumerate(nums):
+  6 |             key = number - i
+  7 |             good = seen.get(key, 0)
+  8 |             bad += i - good
+  9 |             seen[key] = good + 1
+ 10 |         return bad
+
+=== ID: zt-max-pair-sum-in-an-array
+大厂真题 · Max Pair Sum in an Array（数组中的最大数对和）
+题意：从数组里挑两个数，要求它们各自最大的那位数字一样，求它们的和最大是多少。
+解题总结：按最大的一位数字分成 10 格 `biggest_for_digit`，每格只记最大的数。来一个新数，同格有数就配对算和更新 `answer`，再把格子换成更大的。
+步骤：`biggest_for_digit` 是 10 个 0 的格子，`answer` 先是 -1 / 每个 `number` 用 `int(max(str(number)))` 找出最大的一位 `top_digit` / 那一格大于 0，就把格子里的数加上 `number`，`max` 更新 `answer` / 格子换成它和 `number` 里更大的那个 / 交出 `answer`，一对都没有就是 -1
+技巧：分组：按最大的那一位数字分成 10 组，只在组里配对 / 每组只留最大：和组里最大的配，和才最大
+关键行：第 6 行 把数字变成字，挑出最大的那一位，它决定这个数进哪一格；第 8 行 同一格里已经有数，就和它配成一对，留下更大的和；第 9 行 格子里只留最大的数，以后配对才能得到最大的和
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxSum(self, nums: List[int]) -> int:
+  3 |         biggest_for_digit = [0] * 10
+  4 |         answer = -1
+  5 |         for number in nums:
+  6 |             top_digit = int(max(str(number)))
+  7 |             if biggest_for_digit[top_digit] > 0:
+  8 |                 answer = max(answer, biggest_for_digit[top_digit] + number)
+  9 |             biggest_for_digit[top_digit] = max(biggest_for_digit[top_digit], number)
+ 10 |         return answer
+
+=== ID: zt-subarrays-distinct-element-sum-of-squares-i
+大厂真题 · Subarrays Distinct Element Sum of Squares I（子数组不同元素数目的平方和 I）
+题意：数组里每一段子数组都数出有几种不同的数，把这些个数的平方全部加起来。
+解题总结：固定开头 `start`，结尾 `end` 一格格往右伸，把新数放进集合 `seen`，`len(seen)` 就是这段有几种数，平方后加进 `total`。
+步骤：`total` 从 0 开始 / `start` 从 0 走到最后，每换一个开头准备新的空集合 `seen` / `end` 从 `start` 往右伸，把 `nums[end]` 放进 `seen` / `len(seen) * len(seen)` 就是这段的平方，加进 `total` / 交出 `total`
+技巧：枚举开头再伸长：每段子数组都能一格格算到 / 集合（set）：重复的数只留一个，大小就是有几种
+关键行：第 7 行 把新伸进来的数放进集合，重复的数只算一次；第 8 行 集合大小就是这段有几种数，平方后加进总和
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def sumCounts(self, nums: List[int]) -> int:
+  3 |         total = 0
+  4 |         for start in range(len(nums)):
+  5 |             seen = set()
+  6 |             for end in range(start, len(nums)):
+  7 |                 seen.add(nums[end])
+  8 |                 total += len(seen) * len(seen)
+  9 |         return total
+
+=== ID: zt-find-indices-of-stable-mountains
+大厂真题 · Find Indices of Stable Mountains（找到稳定山的下标）
+题意：一排山，如果左边紧挨着的那座山比门槛高，这座山就稳定，找出所有稳定的山的位置。
+解题总结：从第 1 座山开始看，只要左边紧挨着的那座山比 `threshold` 高，就把这座山的下标放进 `stable`。
+步骤：准备空列表 `stable`，用来装稳定的山的下标 / `i` 从 1 开始数：第 0 座山左边没山，一定不稳定 / 看左边那座 `height[i - 1]` 是不是严格大于 `threshold` / 是的话，把 `i` 用 `append` 放进 `stable` / 全部看完，交出 `stable`
+技巧：看邻居：每座山只比较左边紧挨着的那一座 / 一趟遍历（从头到尾走一遍）：边走边把合格的记下来
+关键行：第 4 行 第 0 座左边没山，一定不稳定，所以从 1 开始；第 5 行 左边那座山严格高于门槛，这座山就稳定
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def stableMountains(self, height: List[int], threshold: int) -> List[int]:
+  3 |         stable = []
+  4 |         for i in range(1, len(height)):
+  5 |             if height[i - 1] > threshold:
+  6 |                 stable.append(i)
+  7 |         return stable
+
+=== ID: zt-sum-of-variable-length-subarrays
+大厂真题 · Sum of Variable Length Subarrays（变长子数组求和）
+题意：每个位置往左数 nums[i] 格圈出一段，把每段的和全部加起来。
+解题总结：先做前缀和表 `prefix`，再对每个位置算出起点 `start`，用两个前缀和一减得到这段的和，全加进 `total`。
+步骤：`prefix` 先放一个 0，代表前 0 个数的和 / 把每个数加上表里最后一个，接到 `prefix` 末尾 / 用 `enumerate` 拿出位置 `i` 和数字 `number` / 起点 `start` = `max(0, i - number)`，减成负数就从 0 开始 / 这段的和是 `prefix[i + 1] - prefix[start]`，加进 `total`，最后交出
+技巧：前缀和（把前面的数先加好存起来）：一段的和用两个前缀和相减就出来 / max 兜底：起点算成负数时用 `max` 拉回 0
+关键行：第 5 行 前缀和表：前 k 个数的和等于前 k-1 个数的和再加上这个数；第 8 行 这一段从 i 往左数 number 个开始，不够就从开头 0 开始；第 9 行 一段的和 = 到结尾的前缀和 - 到开头前面的前缀和，一下子就算出
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def subarraySum(self, nums: List[int]) -> int:
+  3 |         prefix = [0]
+  4 |         for number in nums:
+  5 |             prefix.append(prefix[-1] + number)
+  6 |         total = 0
+  7 |         for i, number in enumerate(nums):
+  8 |             start = max(0, i - number)
+  9 |             total += prefix[i + 1] - prefix[start]
+ 10 |         return total
+
+=== ID: zt-minimum-pair-removal-to-sort-array-i
+大厂真题 · Minimum Pair Removal to Sort Array I（移除最小数对使数组有序 I）
+题意：每次把相邻两数里和最小的一对合成它们的和，问做几次后数组变成不下降的。
+解题总结：只要 `nums` 还没排好，就找和最小的相邻一对，把左边改成两数之和、删掉右边，`operations` 加 1。
+步骤：`operations` 从 0 开始数合并了几次 / 用小帮手 `is_sorted` 检查：已经不下降就停下 / `best_index` 先是 0，往右看每一对，和严格更小才换 / 把 `nums[best_index]` 改成两数之和，再用 `pop` 删掉右边那个 / 次数加 1，回去再检查；最后交出 `operations`
+技巧：模拟（照着规则一步步做）：数字很少，直接做就够快 / 找最小值打擂台：只有更小才换，平手留最左边那对
+关键行：第 4 行 只要数组还没排好，就继续合并；第 7 行 更小才换，所以一样小时留的是最左边那对；第 9 行 把左边的数改成两数之和，下一行再删掉右边的数
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minimumPairRemoval(self, nums: List[int]) -> int:
+  3 |         operations = 0
+  4 |         while not self.is_sorted(nums):
+  5 |             best_index = 0
+  6 |             for i in range(1, len(nums) - 1):
+  7 |                 if nums[i] + nums[i + 1] < nums[best_index] + nums[best_index + 1]:
+  8 |                     best_index = i
+  9 |             nums[best_index] = nums[best_index] + nums[best_index + 1]
+ 10 |             nums.pop(best_index + 1)
+ 11 |             operations += 1
+ 12 |         return operations
+ 14 |     def is_sorted(self, nums: List[int]) -> bool:
+ 15 |         for i in range(len(nums) - 1):
+ 16 |             if nums[i] > nums[i + 1]:
+ 17 |                 return False
+ 18 |         return True
+
+=== ID: zt-find-most-frequent-vowel-and-consonant
+大厂真题 · Find Most Frequent Vowel and Consonant（找到频率最高的元音和辅音）
+题意：一串小写字母里，找出现最多的元音次数和出现最多的辅音次数，把两个次数加起来。
+解题总结：用 `Counter` 数出每个字母几次，元音和 `best_vowel` 比、辅音和 `best_consonant` 比，最后两个纪录相加。
+步骤：`counts = Counter(s)` 数出每个字母出现几次 / 两个纪录 `best_vowel`、`best_consonant` 都先是 0 / 用 `items()` 一对对拿出字母和次数 `times` / 字母在 'aeiou' 里就更新元音纪录，不然更新辅音纪录 / 交出 `best_vowel + best_consonant`
+技巧：计数器（Counter，会数数的字典）：一下数出每个字母几次 / 打擂台：用 `max` 留下更大的次数
+关键行：第 3 行 先数出每个字母出现了几次；第 7 行 分两队：是元音就去比元音纪录，不是就去比辅音纪录；第 11 行 两个最高纪录加起来就是答案，没有的那队自然是 0
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxFreqSum(self, s: str) -> int:
+  3 |         counts = Counter(s)
+  4 |         best_vowel = 0
+  5 |         best_consonant = 0
+  6 |         for letter, times in counts.items():
+  7 |             if letter in 'aeiou':
+  8 |                 best_vowel = max(best_vowel, times)
+  9 |             else:
+ 10 |                 best_consonant = max(best_consonant, times)
+ 11 |         return best_vowel + best_consonant
+
+=== ID: zt-count-special-triplets
+大厂真题 · Count Special Triplets（统计特殊三元组）
+题意：数一数有多少组位置 i<j<k，让左边和右边的数都正好是中间那个数的 2 倍。
+解题总结：把每个数当中间，`left_count` 和 `right_count` 里它两倍的个数相乘加进 `total`，边走边把数从右边本搬到左边本。
+步骤：`right_count` 先数出所有数，`left_count` 先是空的 / 从左往右拿每个数 `number`，先从 `right_count` 里减掉自己 / `target` 是它的两倍 / `left_count[target] * right_count[target]` 加进 `total` / 把 `number` 加进 `left_count`，最后交出 `total % MOD`
+技巧：枚举中间（把每个数都当一次中间那个）：左右两边分开数 / 左右两本计数器：一本记左边、一本记右边，边走边搬 / 乘法原理：左边几种选法乘右边几种选法
+关键行：第 8 行 先把自己从右边本里拿掉，右边本只算真正在我右边的数；第 10 行 左边 2 倍数的个数乘右边 2 倍数的个数，就是以我为中间的组数；第 11 行 算完把自己放进左边本，给后面的数用
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def specialTriplets(self, nums: List[int]) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         right_count = Counter(nums)
+  5 |         left_count = Counter()
+  6 |         total = 0
+  7 |         for number in nums:
+  8 |             right_count[number] -= 1
+  9 |             target = number * 2
+ 10 |             total += left_count[target] * right_count[target]
+ 11 |             left_count[number] += 1
+ 12 |         return total % MOD
+
+=== ID: zt-find-the-grid-of-region-average
+大厂真题 · Find the Grid of Region Average（找出网格的区域平均强度）
+题意：在灰度图里找出合格的 3×3 小块，每格换成它所在小块平均亮度的平均，交出新图。
+解题总结：检查每个 3×3 小块的相邻差，合格就把平均亮度分给 9 格，记进 `total` 和 `count`，最后每格用总和除以次数。
+步骤：做两张和图一样大的表 `total`、`count`，先全是 0 / 用 `top`、`left` 走遍每个 3×3 小块，加亮度到 `pixel_sum`，同时查左右、上下相邻差 / 有一处差超过 `threshold` 就把 `good` 改成 `False`，跳过这块 / 合格的块算 `average = pixel_sum // 9`，块里 9 格的 `total` 加平均、`count` 加 1 / 最后每格：`count` 是 0 就留原亮度，不然 `total[r][c] // count[r][c]`
+技巧：滑动小窗（一个 3×3 的框在图上挪来挪去）：每个位置都检查一次 / 先累加再平均：用总和和次数两张表，最后一除
+关键行：第 14 行 左右挨着的两个格子差太多，这块就不是区域；第 20 行 合格的块算出平均亮度，向下取整；第 23 行 每个格子把收到的平均数加起来，旁边再记收到几次
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def resultGrid(self, image: List[List[int]], threshold: int) -> List[List[int]]:
+  3 |         rows = len(image)
+  4 |         cols = len(image[0])
+  5 |         total = [[0] * cols for _ in range(rows)]
+  6 |         count = [[0] * cols for _ in range(rows)]
+  7 |         for top in range(rows - 2):
+  8 |             for left in range(cols - 2):
+  9 |                 good = True
+ 10 |                 pixel_sum = 0
+ 11 |                 for r in range(top, top + 3):
+ 12 |                     for c in range(left, left + 3):
+ 13 |                         pixel_sum += image[r][c]
+ 14 |                         if c < left + 2 and abs(image[r][c] - image[r][c + 1]) > threshold:
+ 15 |                             good = False
+ 16 |                         if r < top + 2 and abs(image[r][c] - image[r + 1][c]) > threshold:
+ 17 |                             good = False
+ 18 |                 if not good:
+ 19 |                     continue
+ 20 |                 average = pixel_sum // 9
+ 21 |                 for r in range(top, top + 3):
+ 22 |                     for c in range(left, left + 3):
+ 23 |                         total[r][c] += average
+ 24 |                         count[r][c] += 1
+ 25 |         result = []
+ 26 |         for r in range(rows):
+ 27 |             row = []
+ 28 |             for c in range(cols):
+ 29 |                 if count[r][c] == 0:
+ 30 |                     row.append(image[r][c])
+ 31 |                 else:
+ 32 |                     row.append(total[r][c] // count[r][c])
+ 33 |             result.append(row)
+ 34 |         return result
+
+=== ID: zt-shortest-distance-to-a-character
+大厂真题 · Shortest Distance to a Character（字符的最短距离）
+题意：给一个字符串和里面有的一个字母 c，算出每个位置离最近的 c 有几格远。
+解题总结：从左往右走一遍记住左边最近的 `c` 算距离，再从右往左走一遍算右边距离，用 `min` 留小的。
+步骤：`answer` 先放 `n` 个 0，`last_seen` 先假装在很远的左边 `-n` / 从左往右：碰到 `c` 就更新 `last_seen`，填 `i - last_seen` / `last_seen` 改成很远的右边 `2 * n` / 从右往左：碰到 `c` 就更新，用 `min` 和 `last_seen - i` 比，留小的 / 交出 `answer`
+技巧：左右两遍扫（从左走一遍、从右走一遍）：两边最近的各算一次 / 假装很远：还没见过时把位置设得很远，算出的大数不会被选中
+关键行：第 9 行 从左往右走，当前位置减去左边最近的 c 的位置，就是到左边的距离；第 11 行 再从右往左走一遍，才能知道右边最近的 c 在哪；第 14 行 左边距离和右边距离留小的，就是离最近的 c 有多远
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def shortestToChar(self, s: str, c: str) -> list[int]:
+  3 |         n = len(s)
+  4 |         answer = [0] * n
+  5 |         last_seen = -n
+  6 |         for i in range(n):
+  7 |             if s[i] == c:
+  8 |                 last_seen = i
+  9 |             answer[i] = i - last_seen
+ 10 |         last_seen = 2 * n
+ 11 |         for i in range(n - 1, -1, -1):
+ 12 |             if s[i] == c:
+ 13 |                 last_seen = i
+ 14 |             answer[i] = min(answer[i], last_seen - i)
+ 15 |         return answer
+
+=== ID: zt-fair-candy-swap
+大厂真题 · Fair Candy Swap（公平的糖果交换）
+题意：两人各有几盒糖，各拿一盒互相交换，让换完两人的糖一样多，交出各自拿出的那盒的颗数。
+解题总结：先算出总数差的一半 `gap`，把鲍勃的盒子放进集合 `bob_boxes`，找爱丽丝哪一盒加上 `gap` 正好在集合里。
+步骤：`gap` = (鲍勃总数 − 爱丽丝总数) // 2 / 用 `set` 把鲍勃每盒的颗数放进 `bob_boxes` / 一盒一盒试爱丽丝的 `alice_box` / `alice_box + gap` 在集合里，就交出 `[alice_box, alice_box + gap]`
+技巧：算差值：换回的比交出的正好多总差的一半 / 集合（set，查「有没有」特别快的袋子）：找配对一下就知道
+关键行：第 3 行 换完要一样多，拿回的比交出的多出总差的一半才行；第 4 行 把鲍勃每盒的颗数放进集合，查起来很快；第 6 行 鲍勃那边有一盒正好是爱丽丝这盒加上差值，就找到了
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def fairCandySwap(self, aliceSizes: list[int], bobSizes: list[int]) -> list[int]:
+  3 |         gap = (sum(bobSizes) - sum(aliceSizes)) // 2
+  4 |         bob_boxes = set(bobSizes)
+  5 |         for alice_box in aliceSizes:
+  6 |             if alice_box + gap in bob_boxes:
+  7 |                 return [alice_box, alice_box + gap]
+
+=== ID: zt-check-if-n-and-its-double-exist
+大厂真题 · Check If N and Its Double Exist（检查整数及其两倍数是否存在）
+题意：在一串整数里找一找，有没有两个不同位置的数，一个正好是另一个的两倍。
+解题总结：边走边把看过的数放进 `seen`，每个数先查它的两倍、再查双数的一半在不在 `seen` 里，找到就交 `True`。
+步骤：准备空集合 `seen` / 一个个拿出 `number`，先查 `number * 2` 在不在 `seen` / 再查：它是双数，并且 `number // 2` 在 `seen` 里 / 找到就马上交出 `True`；没找到就 `add` 进 `seen` / 全部看完都没找到，交出 `False`
+技巧：集合（set，问「有没有」特别快）：装已经看过的数 / 两头查：既查两倍，也查一半，前后顺序都不漏
+关键行：第 5 行 它的两倍以前见过，就找到了一对；第 7 行 它是双数而且一半以前见过，也找到了一对；第 9 行 把自己放进集合，留给后面的数来配对
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def checkIfExist(self, arr: list[int]) -> bool:
+  3 |         seen = set()
+  4 |         for number in arr:
+  5 |             if number * 2 in seen:
+  6 |                 return True
+  7 |             if number % 2 == 0 and number // 2 in seen:
+  8 |                 return True
+  9 |             seen.add(number)
+ 10 |         return False

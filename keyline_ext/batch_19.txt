@@ -1,0 +1,529 @@
+=== ID: ext-sort-list
+LeetCode #148 · Sort List（排序链表）· Medium · 分类：链表
+题意：把一条链表（一节一节的火车车厢，每节装一个数）里的数从小到大排好，交出排好后的链表。
+整体思路：用「归并排序」：把一列火车从中间断开，变成两列短火车；请更小的自己（递归）分别把两列排好；再像拉拉链一样，每次比较两列最前面的车厢，把小的那节挂到新火车后面，合成一列。只有 0 或 1 节车厢时本来就排好了，直接交回。找中间用快慢两根手指：慢的一次走 1 节，快的一次走 2 节，快的走到头时，慢的正好在中间。
+代码：
+  1| # Definition for singly-linked list.
+  2| # class ListNode:
+  3| #     def __init__(self, val=0, next=None):
+  4| #         self.val = val
+  5| #         self.next = next
+  6| class Solution:
+  7|     def sortList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+  8|         # 0 节或 1 节车厢：本来就排好了
+  9|         if head is None or head.next is None:
+ 10|             return head
+ 11|         # 快慢两根手指找中间：slow 每次走 1 节，fast 每次走 2 节
+ 12|         slow = head
+ 13|         fast = head.next
+ 14|         while fast is not None and fast.next is not None:
+ 15|             slow = slow.next
+ 16|             fast = fast.next.next
+ 17|         # 从中间断开，分成两列火车
+ 18|         second = slow.next
+ 19|         slow.next = None
+ 20|         # 请更小的自己，分别把两列排好
+ 21|         left = self.sortList(head)
+ 22|         right = self.sortList(second)
+ 23|         # 把两列排好的火车合成一列
+ 24|         dummy = ListNode(0)
+ 25|         tail = dummy
+ 26|         while left is not None and right is not None:
+ 27|             if left.val <= right.val:
+ 28|                 tail.next = left
+ 29|                 left = left.next
+ 30|             else:
+ 31|                 tail.next = right
+ 32|                 right = right.next
+ 33|             tail = tail.next
+ 34|         if left is not None:
+ 35|             tail.next = left
+ 36|         else:
+ 37|             tail.next = right
+ 38|         return dummy.next
+
+=== ID: ext-closest-nodes-queries-in-a-binary-search-tree
+LeetCode #2476 · Closest Nodes Queries in a Binary Search Tree（二叉搜索树最近节点查询）· Medium · 分类：二叉树
+题意：给你一棵二叉搜索树和一些询问数 q。对每个 q，找出树里不超过 q 的最大数、不小于 q 的最小数，找不到的用 -1。
+整体思路：二叉搜索树有个好性质：左边的都比自己小，右边的都比自己大。按「先左边、再自己、再右边」的顺序读一遍，读出来的数正好从小到大排好。树可能歪得像一根长棍，一层层往下找会很慢，所以改在排好的列表里玩「猜数字」（二分查找），很快找到 q 该插的位置 `pos`：`values[pos]` 是不小于 q 的最小数；它正好等于 q 时，不超过 q 的最大数就是 q，否则是它前一个。
+代码：
+  1| import bisect
+  2| 
+  3| 
+  4| # Definition for a binary tree node.
+  5| # class TreeNode:
+  6| #     def __init__(self, val=0, left=None, right=None):
+  7| #         self.val = val
+  8| #         self.left = left
+  9| #         self.right = right
+ 10| class Solution:
+ 11|     def closestNodes(self, root: Optional[TreeNode], queries: List[int]) -> List[List[int]]:
+ 12|         # 1. read the tree from small to big into a list (left, middle, right)
+ 13|         values = []
+ 14|         stack = []
+ 15|         node = root
+ 16|         while len(stack) > 0 or node is not None:
+ 17|             while node is not None:
+ 18|                 stack.append(node)
+ 19|                 node = node.left
+ 20|             node = stack.pop()
+ 21|             values.append(node.val)
+ 22|             node = node.right
+ 23|         # 2. look up every query in the sorted list
+ 24|         answer = []
+ 25|         for q in queries:
+ 26|             pos = bisect.bisect_left(values, q)
+ 27|             if pos < len(values):
+ 28|                 bigger = values[pos]
+ 29|             else:
+ 30|                 bigger = -1
+ 31|             if pos < len(values) and values[pos] == q:
+ 32|                 smaller = q
+ 33|             elif pos > 0:
+ 34|                 smaller = values[pos - 1]
+ 35|             else:
+ 36|                 smaller = -1
+ 37|             answer.append([smaller, bigger])
+ 38|         return answer
+
+=== ID: ext-maximum-and-minimum-sums-of-at-most-size-k-subarrays
+LeetCode #3430 · Maximum and Minimum Sums of at Most Size K Subarrays（最多 K 个元素的子数组的最值之和）· Hard · 分类：栈
+题意：把所有长度不超过 k 的连续小段都找出来，每段取最大的数和最小的数，把这些数全部加起来是多少？
+整体思路：小段太多，一个个列出来太慢。换个问法：每个数当了几次最小值？对一个数，往左找第一个比它小的，往右找第一个不比它大的，这两个边界中间、又包含它的小段，最小值都算它的。用一摞盘子（栈）从左到右走一遍，就能找出每个数的两个边界。再数出其中长度不超过 `k` 的小段有几个，乘上这个数，加起来就是最小值之和。最大值之和：把数都变成负数再算一次，取负就行。
+代码：
+  1| class Solution:
+  2|     def minMaxSubarraySum(self, nums: List[int], k: int) -> int:
+  3|         def count_pieces(length):
+  4|             # how many pieces of 1..k numbers fit in a stretch of `length` numbers
+  5|             if length <= k:
+  6|                 return length * (length + 1) // 2
+  7|             return (2 * length - k + 1) * k // 2
+  8| 
+  9|         def sum_of_mins(values):
+ 10|             # a tiny number at the end pushes everything out of the stack
+ 11|             values = values + [float('-inf')]
+ 12|             total = 0
+ 13|             stack = []
+ 14|             for i in range(len(values)):
+ 15|                 while stack and values[stack[-1]] >= values[i]:
+ 16|                     mid = stack.pop()
+ 17|                     if stack:
+ 18|                         left = stack[-1]
+ 19|                     else:
+ 20|                         left = -1
+ 21|                     # pieces inside (left, i) that contain mid
+ 22|                     whole = count_pieces(i - left - 1)
+ 23|                     left_part = count_pieces(mid - left - 1)
+ 24|                     right_part = count_pieces(i - mid - 1)
+ 25|                     total += values[mid] * (whole - left_part - right_part)
+ 26|                 stack.append(i)
+ 27|             return total
+ 28| 
+ 29|         negatives = []
+ 30|         for x in nums:
+ 31|             negatives.append(-x)
+ 32|         # the biggest of some numbers = minus the smallest of their negatives
+ 33|         return sum_of_mins(nums) - sum_of_mins(negatives)
+
+=== ID: ext-basic-calculator
+LeetCode #224 · Basic Calculator（基本计算器）· Hard · 分类：栈
+题意：给你一个只含数字、加号、减号、括号和空格的算式，不许用现成的计算功能，自己把结果算出来。
+整体思路：像在草稿纸上从左往右算：`result` 记着已经算好的部分，`number` 记着正在读的数，`sign` 记着这个数前面是加还是减。读到加号或减号，就把刚读完的数加（或减）进结果。遇到左括号，就先放下手里的活：把括号外的结果和括号前的符号放进一摞盘子（栈）里，从 0 开始算括号里面；遇到右括号，再从盘子里拿回来，把括号里的结果接上去。
+代码：
+  1| class Solution:
+  2|     def calculate(self, s: str) -> int:
+  3|         result = 0
+  4|         number = 0
+  5|         sign = 1
+  6|         stack = []
+  7|         for ch in s:
+  8|             if ch.isdigit():
+  9|                 number = number * 10 + int(ch)
+ 10|             elif ch == '+' or ch == '-':
+ 11|                 result = result + sign * number
+ 12|                 number = 0
+ 13|                 if ch == '+':
+ 14|                     sign = 1
+ 15|                 else:
+ 16|                     sign = -1
+ 17|             elif ch == '(':
+ 18|                 stack.append(result)
+ 19|                 stack.append(sign)
+ 20|                 result = 0
+ 21|                 sign = 1
+ 22|             elif ch == ')':
+ 23|                 result = result + sign * number
+ 24|                 number = 0
+ 25|                 sign_before = stack.pop()
+ 26|                 result_before = stack.pop()
+ 27|                 result = result_before + sign_before * result
+ 28|         result = result + sign * number
+ 29|         return result
+
+=== ID: ext-smallest-range-covering-elements-from-k-lists
+LeetCode #632 · Smallest Range Covering Elements from K Lists（最小区间）· Hard · 分类：滑动窗口
+题意：有好几排从小到大排好的数，找一个最窄的区间 [a,b]，让每一排至少有一个数落在里面；一样宽就选 a 小的。
+整体思路：像每一排派一名代表去拍合照：区间就是从最小的代表到最大的代表。想让区间变窄，只能换掉最小的那位（换掉最大的只会让它更大）。所以每次让最小的代表下场，换他那一排的下一个数上来，每换一次就量量区间有多宽，记住最窄的。用堆（会自动把最小的放最上面的盒子）一下就能找到最小的代表。哪一排没有下一个数了，就结束。
+代码：
+  1| import heapq
+  2| 
+  3| 
+  4| class Solution:
+  5|     def smallestRange(self, nums: list[list[int]]) -> list[int]:
+  6|         # every list sends its smallest number as its representative
+  7|         heap = []
+  8|         biggest = nums[0][0]
+  9|         for row in range(len(nums)):
+ 10|             value = nums[row][0]
+ 11|             heapq.heappush(heap, (value, row, 0))
+ 12|             biggest = max(biggest, value)
+ 13|         best_left = heap[0][0]
+ 14|         best_right = biggest
+ 15|         while True:
+ 16|             # the smallest representative leaves, the next number of its list takes its place
+ 17|             smallest, row, col = heapq.heappop(heap)
+ 18|             if biggest - smallest < best_right - best_left:
+ 19|                 best_left = smallest
+ 20|                 best_right = biggest
+ 21|             if col + 1 == len(nums[row]):
+ 22|                 break
+ 23|             next_value = nums[row][col + 1]
+ 24|             heapq.heappush(heap, (next_value, row, col + 1))
+ 25|             biggest = max(biggest, next_value)
+ 26|         return [best_left, best_right]
+
+=== ID: ext-number-of-increasing-paths-in-a-grid
+LeetCode #2328 · Number of Increasing Paths in a Grid（网格图中递增路径的数目）· Hard · 分类：动态规划（二维）
+题意：在数字网格里上下左右走，路上的数必须越走越大：这样的路一共有多少条？单个格子也算一条，答案对 10^9+7 取余。
+整体思路：像爬台阶，只能一步步走到更高的格子。每个格子记下「走到这里结束的路有几条」：自己单独算 1 条，再加上四周比它小的邻居的条数——从邻居那里再走一步就到这里。把格子按数字从小到大排好一个一个算，轮到谁时，比它小的邻居早就算好了。最后把所有格子的条数加起来。例子 [[1,1],[3,4]]：1+1+2+4=8。
+代码：
+  1| class Solution:
+  2|     def countPaths(self, grid: list[list[int]]) -> int:
+  3|         MOD = 10**9 + 7
+  4|         rows = len(grid)
+  5|         cols = len(grid[0])
+  6|         cells = []
+  7|         for r in range(rows):
+  8|             for c in range(cols):
+  9|                 cells.append((grid[r][c], r, c))
+ 10|         cells.sort()
+ 11|         # ways[r][c]：走到 (r, c) 结束的递增路径有几条
+ 12|         ways = []
+ 13|         for r in range(rows):
+ 14|             ways.append([1] * cols)
+ 15|         directions = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+ 16|         total = 0
+ 17|         for value, r, c in cells:
+ 18|             for dr, dc in directions:
+ 19|                 nr = r + dr
+ 20|                 nc = c + dc
+ 21|                 if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] < value:
+ 22|                     ways[r][c] = (ways[r][c] + ways[nr][nc]) % MOD
+ 23|             total = (total + ways[r][c]) % MOD
+ 24|         return total
+
+=== ID: ext-find-and-replace-pattern
+LeetCode #890 · Find and Replace Pattern（查找和替换模式）· Medium · 分类：数组与哈希
+题意：给你一些单词和一个模式：把模式里的字母一对一地换成别的字母，能变出其中哪些单词？
+整体思路：像对暗号：模式里的每个字母要一对一地换成单词里的字母——同一个字母必须总是换成同一个，不同的字母不能换成同一个。准备两本记事本，一本记「模式字母 → 单词字母」，一本反过来记「单词字母 → 模式字母」。一位一位对照，只要有一本发现前后对不上，这个单词就不行；全部对上，就收进答案。例子里「mee」和「aqq」能对上「abb」。
+代码：
+  1| class Solution:
+  2|     def findAndReplacePattern(self, words: list[str], pattern: str) -> list[str]:
+  3|         answer = []
+  4|         for word in words:
+  5|             if self.matches(word, pattern):
+  6|                 answer.append(word)
+  7|         return answer
+  8| 
+  9|     def matches(self, word: str, pattern: str) -> bool:
+ 10|         pattern_to_word = {}
+ 11|         word_to_pattern = {}
+ 12|         for i in range(len(pattern)):
+ 13|             p = pattern[i]
+ 14|             w = word[i]
+ 15|             if p in pattern_to_word and pattern_to_word[p] != w:
+ 16|                 return False
+ 17|             if w in word_to_pattern and word_to_pattern[w] != p:
+ 18|                 return False
+ 19|             pattern_to_word[p] = w
+ 20|             word_to_pattern[w] = p
+ 21|         return True
+
+=== ID: ext-maximum-score-of-a-good-subarray
+LeetCode #1793 · Maximum Score of a Good Subarray（好子数组的最大分数）· Hard · 分类：栈
+题意：给你一排数字和一个位置 k。选一段包含位置 k 的连续数字，分数 = 这段里最小的数 × 这段有几个数，最高能得几分？
+整体思路：像从位置 `k` 出发，把一个框一格一格往两边撑大。框的分数 = 框里最小的数 × 框里有几个数。每次只能往左或往右多装一个数，那就挑两边邻居里大的那个装进来，这样最小的数降得最慢。每撑大一格，就更新最小的数，算一次分数，记下最高分，直到整排都装进框里。
+代码：
+  1| class Solution:
+  2|     def maximumScore(self, nums: List[int], k: int) -> int:
+  3|         n = len(nums)
+  4|         left = k
+  5|         right = k
+  6|         smallest = nums[k]
+  7|         best = nums[k]
+  8|         while left > 0 or right < n - 1:
+  9|             # step toward the bigger neighbor
+ 10|             if left == 0:
+ 11|                 right += 1
+ 12|             elif right == n - 1:
+ 13|                 left -= 1
+ 14|             elif nums[left - 1] < nums[right + 1]:
+ 15|                 right += 1
+ 16|             else:
+ 17|                 left -= 1
+ 18|             smallest = min(smallest, nums[left], nums[right])
+ 19|             best = max(best, smallest * (right - left + 1))
+ 20|         return best
+
+=== ID: ext-minimum-path-sum
+LeetCode #64 · Minimum Path Sum（最小路径和）· Medium · 分类：动态规划（二维）
+题意：在一个数字网格里只能往右或往下走，从左上角走到右下角，路上经过的数字加起来最小是多少？
+整体思路：把小问题的答案记在表格里。只能往右或往下走，所以走到某个格子的前一步，不是从上面下来，就是从左边过来。那就在这两个里挑路径和更小的，再加上自己格子的数。从左上角开始一行一行填表，每个格子只用到已经填好的上面和左边，最后右下角那格就是答案。例子 1 的最小路径是 1→3→1→1→1，和是 7。
+代码：
+  1| class Solution:
+  2|     def minPathSum(self, grid: list[list[int]]) -> int:
+  3|         rows = len(grid)
+  4|         cols = len(grid[0])
+  5|         # best[r][c]：从左上角走到 (r, c) 的最小路径和
+  6|         best = []
+  7|         for r in range(rows):
+  8|             best.append([0] * cols)
+  9|         for r in range(rows):
+ 10|             for c in range(cols):
+ 11|                 if r == 0 and c == 0:
+ 12|                     best[r][c] = grid[r][c]
+ 13|                 elif r == 0:
+ 14|                     best[r][c] = best[r][c - 1] + grid[r][c]
+ 15|                 elif c == 0:
+ 16|                     best[r][c] = best[r - 1][c] + grid[r][c]
+ 17|                 else:
+ 18|                     best[r][c] = min(best[r - 1][c], best[r][c - 1]) + grid[r][c]
+ 19|         return best[rows - 1][cols - 1]
+
+=== ID: ext-prefix-and-suffix-search
+LeetCode #745 · Prefix and Suffix Search（前缀和后缀搜索）· Hard · 分类：字典树
+题意：做一个查单词的小本子：给出开头和结尾，找出同时符合的单词，交出其中最靠后那个的位置（从 0 数）；一个都没有就交出 -1。
+整体思路：单词最多 7 个字母：开头有最多 7 种取法，结尾也最多 7 种，搭配起来最多 49 种。所以造小本子时，干脆把每个单词所有「开头#结尾」的暗号都写进记事本（字典），暗号后面记下单词的位置。后面的单词会盖掉前面的，所以记下的总是最大的位置。查的时候把开头和结尾拼成暗号，一翻就知道。
+代码：
+  1| class WordFilter:
+  2| 
+  3|     def __init__(self, words: list[str]):
+  4|         # notebook: 'prefix#suffix' -> biggest index of a word that has them
+  5|         self.book = {}
+  6|         for index, word in enumerate(words):
+  7|             size = len(word)
+  8|             for a in range(1, size + 1):
+  9|                 prefix = word[:a]
+ 10|                 for b in range(1, size + 1):
+ 11|                     suffix = word[size - b:]
+ 12|                     self.book[prefix + '#' + suffix] = index
+ 13| 
+ 14|     def f(self, pref: str, suff: str) -> int:
+ 15|         key = pref + '#' + suff
+ 16|         if key in self.book:
+ 17|             return self.book[key]
+ 18|         return -1
+
+=== ID: ext-add-to-array-form-of-integer
+LeetCode #989 · Add to Array-Form of Integer（数组形式的整数加法）· Easy · 分类：链表
+题意：一个大数按位放在数组里（最高位在前），把它加上整数 k，结果也按位放进数组交回来。
+整体思路：就像列竖式做加法：从个位开始，一位一位往左加。`num` 的这一位，加上 `k` 的个位（`k % 10`），再加上进位；写下和的个位，满十就往前进 1；然后 `k` 去掉个位（`k // 10`）。只要 `num` 还有位、`k` 还没加完、或者还有进位，就继续。因为是从个位开始写的，最后要把结果倒过来。比如 274+181：4+1=5，7+8=15 写 5 进 1，2+1+1=4，得到 455。
+代码：
+  1| class Solution:
+  2|     def addToArrayForm(self, num: List[int], k: int) -> List[int]:
+  3|         result = []
+  4|         i = len(num) - 1
+  5|         carry = 0
+  6|         while i >= 0 or k > 0 or carry > 0:
+  7|             total = carry
+  8|             if i >= 0:
+  9|                 total += num[i]
+ 10|                 i -= 1
+ 11|             if k > 0:
+ 12|                 total += k % 10
+ 13|                 k = k // 10
+ 14|             result.append(total % 10)
+ 15|             carry = total // 10
+ 16|         result.reverse()
+ 17|         return result
+
+=== ID: ext-double-a-number-represented-as-a-linked-list
+LeetCode #2816 · Double a Number Represented as a Linked List（翻倍以链表形式表示的数字）· Medium · 分类：链表
+题意：一个链表从头到尾存着一个数的每一位（最高位在最前面），把这个数乘以 2，再用链表交回来。
+整体思路：链表像一列火车，每节车厢放一位数字，最高位在车头。乘 2 时，每一位乘完只留个位；会不会再加 1，只看后面那一位：后面那位 ≥ 5，乘 2 就满十，会给我进 1。所以从车头往后走，每到一节都偷看一眼下一节就行。车头要是 ≥ 5，最前面会多出一位，就先在车头前加一节 0，它会被进位变成 1。比如 189：1→2+1=3，8→6+1=7，9→8，得到 378。
+代码：
+  1| # Definition for singly-linked list.
+  2| # class ListNode:
+  3| #     def __init__(self, val=0, next=None):
+  4| #         self.val = val
+  5| #         self.next = next
+  6| class Solution:
+  7|     def doubleIt(self, head: Optional[ListNode]) -> Optional[ListNode]:
+  8|         if head.val >= 5:
+  9|             head = ListNode(0, head)
+ 10|         node = head
+ 11|         while node is not None:
+ 12|             node.val = (node.val * 2) % 10
+ 13|             if node.next is not None and node.next.val >= 5:
+ 14|                 node.val += 1
+ 15|             node = node.next
+ 16|         return head
+
+=== ID: ext-minimum-positive-sum-subarray
+LeetCode #3364 · Minimum Positive Sum Subarray （最小正和子数组）· Easy · 分类：数组与哈希
+题意：在数组里找一段连续的数，长度在 l 到 r 之间，而且和大于 0。所有这样的段里，最小的和是多少？没有就交出 -1。
+整体思路：数组最多 100 个数，可以把每一段都试一遍。让每个位置轮流当起点，终点一格一格往右挪，一边挪一边把新数加进 `total`，不用每次从头加。长度超过 r 就不用再往右了；长度在 l 到 r 之间、而且和大于 0，就和目前最好的答案比一比，留下更小的。比如例 1 里 [3,-2] 的和是 1，是最小的正和。
+代码：
+  1| class Solution:
+  2|     def minimumSumSubarray(self, nums: List[int], l: int, r: int) -> int:
+  3|         n = len(nums)
+  4|         best = -1
+  5|         for start in range(n):
+  6|             total = 0
+  7|             for end in range(start, n):
+  8|                 total += nums[end]
+  9|                 length = end - start + 1
+ 10|                 if length > r:
+ 11|                     break
+ 12|                 if length >= l and total > 0:
+ 13|                     if best == -1 or total < best:
+ 14|                         best = total
+ 15|         return best
+
+=== ID: ext-visit-array-positions-to-maximize-score
+LeetCode #2786 · Visit Array Positions to Maximize Score（访问数组中的位置使分数最大）· Medium · 分类：贪心
+题意：从位置 0 出发只能往右跳，停在哪就拿哪个数当分，前后两次停的数一单一双要扣 x 分：最多能拿多少分？
+整体思路：准备两本账：`best_even` 是「最后停在双数上」时的最高分，`best_odd` 是「最后停在单数上」时的最高分。从左往右看每个数：如果它是双数，可以从「停在双数」跳过来（不扣分），也可以从「停在单数」跳过来（扣 x 分），挑高的再加上它自己，更新双数那本账；单数也一样。数都是正的，接上一个数总能多拿分，所以直接更新就行。最后两本账里大的那个就是答案。
+代码：
+  1| class Solution:
+  2|     def maxScore(self, nums: List[int], x: int) -> int:
+  3|         best_even = float('-inf')
+  4|         best_odd = float('-inf')
+  5|         if nums[0] % 2 == 0:
+  6|             best_even = nums[0]
+  7|         else:
+  8|             best_odd = nums[0]
+  9|         for i in range(1, len(nums)):
+ 10|             number = nums[i]
+ 11|             if number % 2 == 0:
+ 12|                 best_even = max(best_even, best_odd - x) + number
+ 13|             else:
+ 14|                 best_odd = max(best_odd, best_even - x) + number
+ 15|         return max(best_even, best_odd)
+
+=== ID: ext-solving-questions-with-brainpower
+LeetCode #2140 · Solving Questions With Brainpower（解决智力问题）· Medium · 分类：动态规划
+题意：一场考试按顺序看题：做第 i 题能得分，但接下来的几道题只能跳过；也可以直接跳过这题。最多能得多少分？
+整体思路：从最后一题往前想，把小问题的答案记在表格里（动态规划）。`best[i]` 记：从第 i 题做到最后，最多能拿几分。到第 i 题只有两种选择：做它，拿到它的分，跳过接下来 brainpower 道题，再从后面那题接着拿；或者跳过它，直接从下一题接着拿。两种里取分多的。后面的答案都早就算好了，所以从后往前填，`best[0]` 就是答案。
+代码：
+  1| class Solution:
+  2|     def mostPoints(self, questions: List[List[int]]) -> int:
+  3|         n = len(questions)
+  4|         best = [0] * (n + 1)
+  5|         for i in range(n - 1, -1, -1):
+  6|             points = questions[i][0]
+  7|             brainpower = questions[i][1]
+  8|             next_i = i + brainpower + 1
+  9|             solve = points
+ 10|             if next_i < n:
+ 11|                 solve = points + best[next_i]
+ 12|             skip = best[i + 1]
+ 13|             best[i] = max(solve, skip)
+ 14|         return best[0]
+
+=== ID: ext-find-target-indices-after-sorting-array
+LeetCode #2089 · Find Target Indices After Sorting Array（找出数组排序后的目标下标）· Easy · 分类：二分查找
+题意：把一串数从小到大排好以后，等于 target 的数都在哪些位置？把这些位置从小到大交出来。
+整体思路：其实不用真的排队。排好以后，比 `target` 小的数都会站在它前面。所以只要数一数：有几个数比 `target` 小（`smaller` 个），有几个数正好等于它（`same` 个）。那这些 target 就站在第 `smaller` 号到第 smaller+same-1 号位置（从 0 开始数）。例子 1 里比 2 小的有 1 个，等于 2 的有 2 个，所以是位置 1 和 2。
+代码：
+  1| class Solution:
+  2|     def targetIndices(self, nums: List[int], target: int) -> List[int]:
+  3|         smaller = 0
+  4|         same = 0
+  5|         for num in nums:
+  6|             if num < target:
+  7|                 smaller += 1
+  8|             elif num == target:
+  9|                 same += 1
+ 10|         answer = []
+ 11|         for i in range(smaller, smaller + same):
+ 12|             answer.append(i)
+ 13|         return answer
+
+=== ID: ext-online-stock-span
+LeetCode #901 · Online Stock Span（股票价格跨度）· Medium · 分类：栈
+题意：每天报一个股票价格，马上回答：从今天往前数，连着有几天的价格都不超过今天（今天也算一天）？
+整体思路：用一摞盘子（栈）记下以前的价格，每个盘子上写着（价格, 它管住了几天）。今天的价格来了，先算自己 1 天；只要最上面盘子的价格不超过今天，它管住的那些天今天也都管得住，就把它拿走，把它的天数加到自己身上。最后把今天摞到最上面。被拿走的盘子以后再也用不着，所以每个价格最多进出一次，很快。
+代码：
+  1| class StockSpanner:
+  2| 
+  3|     def __init__(self):
+  4|         self.stack = []   # (price, span) pairs; prices get smaller toward the top
+  5| 
+  6|     def next(self, price: int) -> int:
+  7|         span = 1
+  8|         while self.stack and self.stack[-1][0] <= price:
+  9|             old_price, old_span = self.stack.pop()
+ 10|             span += old_span
+ 11|         self.stack.append((price, span))
+ 12|         return span
+
+=== ID: ext-count-prefix-and-suffix-pairs-i
+LeetCode #3042 · Count Prefix and Suffix Pairs I（统计前后缀下标对 I）· Easy · 分类：字典树
+题意：给你一排单词，数一数有多少对 i<j：前面的单词既是后面那个单词的开头，也是它的结尾。
+整体思路：就像检查一个词是不是「戴帽子又穿鞋子」：`first` 要同时出现在 `second` 的最前面和最后面。单词最多只有 50 个，所以直接两两配对来查：前面选一个，后面选一个，用 `startswith`（以…开头）和 `endswith`（以…结尾）检查，两个都满足就数一对。
+代码：
+  1| class Solution:
+  2|     def countPrefixSuffixPairs(self, words: List[str]) -> int:
+  3|         count = 0
+  4|         n = len(words)
+  5|         for i in range(n):
+  6|             for j in range(i + 1, n):
+  7|                 first = words[i]
+  8|                 second = words[j]
+  9|                 if second.startswith(first) and second.endswith(first):
+ 10|                     count += 1
+ 11|         return count
+
+=== ID: ext-add-digits
+LeetCode #258 · Add Digits（各位相加）· Easy · 分类：数学与几何
+题意：给你一个不小于 0 的整数，把它每一位上的数字加起来，得到的数不止一位就再加，直到只剩一位数，交出这个数。
+整体思路：就照题目说的做：只要数字还不止一位（大于等于 10），就把它每一位上的数字加起来，变成一个新数字，再看它是不是一位数。怎么拿到每一位？除以 10 的余数就是最后一位；再除以 10、只要整数部分，就把最后一位去掉。这样一位一位拿，直到拆完变成 0。例子：38 → 3+8=11 → 1+1=2，2 是一位数，交出 2。
+代码：
+  1| class Solution:
+  2|     def addDigits(self, num: int) -> int:
+  3|         while num >= 10:
+  4|             # add up all the digits of num
+  5|             total = 0
+  6|             while num > 0:
+  7|                 total += num % 10
+  8|                 num = num // 10
+  9|             num = total
+ 10|         return num
+
+=== ID: ext-make-array-zero-by-subtracting-equal-amounts
+LeetCode #2357 · Make Array Zero by Subtracting Equal Amounts（使数组中所有元素都等于零）· Easy · 分类：数组与哈希
+题意：每一步选一个不超过最小正数的 x，让所有正数都减去 x。最少几步能让所有数都变成 0？
+整体思路：每一步，所有正数一起减去同一个数 x，而 x 不能超过最小的正数。最省步数的做法是让 x 正好等于最小的正数，这样和它一样大的数一下子全变成 0。其余的数一起减，彼此还是不一样大，所以每一步正好消灭一种数值。答案就是数组里有几种不同的正数，用一个不装重复东西的袋子数一数就行。
+代码：
+  1| class Solution:
+  2|     def minimumOperations(self, nums: List[int]) -> int:
+  3|         # each step can make exactly one kind of positive number disappear
+  4|         different = set()
+  5|         for num in nums:
+  6|             if num > 0:
+  7|                 different.add(num)
+  8|         return len(different)
+
+=== ID: ext-minimum-number-of-pushes-to-type-word-i
+LeetCode #3014 · Minimum Number of Pushes to Type Word I（输入单词需要的最少按键次数 I）· Easy · 分类：回溯
+题意：可以随意把字母分配到手机的 2~9 号键上，字母在键上排第几就要按几次：打出这个单词最少按几次？
+整体思路：能放字母的键只有 2 到 9 这 8 个。单词里的字母都不一样，谁放在哪都行，所以最省的办法是：先给每个键放一个字母（按 1 次就行）；8 个键都放满了，再给每个键放第二个字母（要按 2 次）；再放第三个……第 i 个字母（从 0 开始数）要按「i 除以 8 的整数部分再加 1」次，全部加起来就是答案。例子 2 有 10 个字母：8×1 + 2×2 = 12。
+代码：
+  1| class Solution:
+  2|     def minimumPushes(self, word: str) -> int:
+  3|         total = 0
+  4|         for i in range(len(word)):
+  5|             # 前 8 个字母各按 1 次，接下来 8 个各按 2 次……
+  6|             total += i // 8 + 1
+  7|         return total

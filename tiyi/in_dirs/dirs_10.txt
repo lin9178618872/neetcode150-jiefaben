@@ -1,0 +1,714 @@
+=== ID: redundant-connection（Redundant Connection / 冗余连接 · Depth-First Search、Breadth-First Search、Union Find、Graph Theory）
+--- 原题
+树可以看成是一个连通且 无环 的 无向 图。
+
+给定一个图，该图从一棵 n 个节点 (节点值 1～n) 的树中添加一条边后获得。添加的边的两个不同顶点编号在 1 到 n 中间，且这条附加的边不属于树中已存在的边。图的信息记录于长度为 n 的二维数组 edges ，edges[i] = [ai, bi] 表示图中在 ai 和 bi 之间存在一条边。
+
+请找出一条可以删去的边，删除后可使得剩余部分是一个有着 n 个节点的树。如果有多个答案，则返回数组 edges 中最后出现的那个。
+
+示例 1：
+
+[图]
+
+输入: edges = [[1,2], [1,3], [2,3]]
+输出: [2,3]
+
+示例 2：
+
+[图]
+
+输入: edges = [[1,2], [2,3], [3,4], [1,4], [1,5]]
+输出: [1,4]
+
+提示:
+• n == edges.length
+• 3 <= n <= 1000
+• edges[i].length == 2
+• 1 <= ai < bi <= edges.length
+• ai != bi
+• edges 中无重复元素
+• 给定的图是连通的
+--- 原题解法（Python）
+class Solution:
+    def findRedundantConnection(self, edges: List[List[int]]) -> List[int]:
+        par = [i for i in range(len(edges) + 1)]
+        rank = [1] * (len(edges) + 1)
+
+        def find(n):
+            p = par[n]
+            while p != par[p]:
+                par[p] = par[par[p]]
+                p = par[p]
+            return p
+
+        def union(n1, n2):
+            p1, p2 = find(n1), find(n2)
+
+            if p1 == p2:
+                return False
+            if rank[p1] > rank[p2]:
+                par[p2] = p1
+                rank[p1] += rank[p2]
+            else:
+                par[p1] = p2
+                rank[p2] += rank[p1]
+            return True
+
+        for n1, n2 in edges:
+            if not union(n1, n2):
+                return [n1, n2]
+--- 已有的卡 v2：🏢 大厂面试追问「每个点离圈多远」
+改了：找出一条删掉后能变回树的线（圈上最后出现的那条） → 不删线了，交出每个点离圈有几步（圈上的点是 0 步）
+--- 已有的卡 v3：🏢 大厂面试追问 2「删最先出现的那条线」
+改了：有好几条线都能删时，交出最后出现的那条 → 有好几条线都能删时，交出最先出现的那条（从前往后第一条在圈上的线）
+--- 已有的卡 v5：🏢 大厂面试追问 3「删线后树的最佳根」
+改了：找出圈上最后出现的那条多余的线，把这条线交出去 → 不交出线：先把它删掉，再在剩下的树里挑一个点当根，让整棵树最矮
+--- 已有的卡 v0：🔀 变式 1「能删的线有几条」
+改了：找出一条删掉后能变回树的线，有好几条时交出最后出现的那条 → 不找具体哪一条，而是数一数：有几条线，删掉其中任何一条都能变回树
+--- 已有的卡 v1：🔀 变式 2「拆最便宜的那条线」
+改了：有好几条线可以删时，交出最后出现的那条 → 每条线还写着拆掉它要花的钱 w，交出拆起来最便宜的那条
+--- 已有的卡 v4：🔀 变式 3「圈上接树枝的点」
+改了：找出圈上最后出现的那条线 → 不找线了，数一数圈上有几个点还连着圈外的树枝
+
+=== ID: word-ladder（Word Ladder / 单词接龙 · Hash Table、String、Breadth-First Search）
+--- 原题
+字典 wordList 中从单词 beginWord 到 endWord 的 转换序列 是一个按下述规格形成的序列 beginWord -> s1 -> s2 -> ... -> sk：
+• 每一对相邻的单词只差一个字母。
+•  对于 1 <= i <= k 时，每个 si 都在 wordList 中。注意， beginWord 不需要在 wordList 中。
+• sk == endWord
+
+给你两个单词 beginWord 和 endWord 和一个字典 wordList ，返回 从 beginWord 到 endWord 的 最短转换序列 中的 单词数目 。如果不存在这样的转换序列，返回 0 。
+
+示例 1：
+
+输入：beginWord = "hit", endWord = "cog", wordList = ["hot","dot","dog","lot","log","cog"]
+输出：5
+解释：一个最短转换序列是 "hit" -> "hot" -> "dot" -> "dog" -> "cog", 返回它的长度 5。
+
+示例 2：
+
+输入：beginWord = "hit", endWord = "cog", wordList = ["hot","dot","dog","lot","log"]
+输出：0
+解释：endWord "cog" 不在字典中，所以无法进行转换。
+
+提示：
+• 1 <= beginWord.length <= 10
+• endWord.length == beginWord.length
+• 1 <= wordList.length <= 5000
+• wordList[i].length == beginWord.length
+• beginWord、endWord 和 wordList[i] 由小写英文字母组成
+• beginWord != endWord
+• wordList 中的所有字符串 互不相同
+--- 原题解法（Python）
+class Solution:
+    def ladderLength(self, beginWord: str, endWord: str, wordList: List[str]) -> int:
+        if endWord not in wordList:
+            return 0
+
+        nei = collections.defaultdict(list)
+        wordList.append(beginWord)
+        for word in wordList:
+            for j in range(len(word)):
+                pattern = word[:j] + "*" + word[j + 1 :]
+                nei[pattern].append(word)
+
+        visit = set([beginWord])
+        q = deque([beginWord])
+        res = 1
+        while q:
+            for i in range(len(q)):
+                word = q.popleft()
+                if word == endWord:
+                    return res
+                for j in range(len(word)):
+                    pattern = word[:j] + "*" + word[j + 1 :]
+                    for neiWord in nei[pattern]:
+                        if neiWord not in visit:
+                            visit.add(neiWord)
+                            q.append(neiWord)
+            res += 1
+        return 0
+--- 已有的卡 v2：🏢 大厂面试追问「交出接龙的路线」
+改了：交出最短的变法里一共有几个词 → 交出最短的那条变法本身：从 `beginWord` 到 `endWord` 经过的每个词（保证最短的变法最多只有一种）
+--- 已有的卡 v3：🏢 大厂面试追问 2「最短接龙有几种」
+改了：交出最短的变法一共有几个词 → 最短的变法可能有好几种，交出一共有几种
+--- 已有的卡 v5：🏢 大厂面试追问 3「最省钱的接龙」
+改了：每一步都一样，只数最少要走几个词（步数最少就是最优） → 每个词有自己的价钱，走到哪个词就付哪个词的钱，交出总价钱最少的变法要花多少
+--- 已有的卡 v0：🔀 变式 1「拨密码锁接龙」
+改了：每次改一个字母，可以换成任何一个字母 → 每次只能把一个字母换成字母表里和它挨着的字母（像拨密码锁，c 只能换成 b 或 d）
+--- 已有的卡 v1：🔀 变式 2「能照镜子的接龙」
+改了：每一步只能改一个字母 → 每一步可以改一个字母，也可以把整个词倒过来写（像照镜子），倒过来的词也要在词表里
+--- 已有的卡 v4：🔀 变式 3「最远的词要变几步」
+改了：从起点词变到给定的终点词，交出最短变法的词数 → 没有终点词了：交出离起点词最远的那个词，最短变法一共有几个词
+
+=== ID: network-delay-time（Network Delay Time / 网络延迟时间 · Depth-First Search、Breadth-First Search、Graph、Heap (Priority Queue)、Shortest Path）
+--- 原题
+有 n 个网络节点，标记为 1 到 n。
+
+给你一个列表 times，表示信号经过 有向 边的传递时间。 times[i] = (ui, vi, wi)，其中 ui 是源节点，vi 是目标节点， wi 是一个信号从源节点传递到目标节点的时间。
+
+现在，从某个节点 K 发出一个信号。需要多久才能使所有节点都收到信号？如果不能使所有节点收到信号，返回 -1 。
+
+示例 1：
+
+[图]
+
+输入：times = [[2,1,1],[2,3,1],[3,4,1]], n = 4, k = 2
+输出：2
+
+示例 2：
+
+输入：times = [[1,2,1]], n = 2, k = 1
+输出：1
+
+示例 3：
+
+输入：times = [[1,2,1]], n = 2, k = 2
+输出：-1
+
+提示：
+• 1 <= k <= n <= 100
+• 1 <= times.length <= 6000
+• times[i].length == 3
+• 1 <= ui, vi <= n
+• ui != vi
+• 0 <= wi <= 100
+• 所有 (ui, vi) 对都 互不相同（即，不含重复边）
+--- 原题解法（Python）
+class Solution:
+    def networkDelayTime(self, times: List[List[int]], n: int, k: int) -> int:
+        edges = collections.defaultdict(list)
+        for u, v, w in times:
+            edges[u].append((v, w))
+
+        minHeap = [(0, k)]
+        visit = set()
+        t = 0
+        while minHeap:
+            w1, n1 = heapq.heappop(minHeap)
+            if n1 in visit:
+                continue
+            visit.add(n1)
+            t = w1
+
+            for n2, w2 in edges[n1]:
+                if n2 not in visit:
+                    heapq.heappush(minHeap, (w1 + w2, n2))
+        return t if len(visit) == n else -1
+--- 已有的卡 v2：🏢 大厂面试追问「挑最好的起点」
+改了：信号从给定的点 `k` 发出 → 起点自己挑：哪个点发信号能让所有点最早都收到，交出这个最短的时间
+--- 已有的卡 v3：🏢 大厂面试追问 2「限时内收到信号的点」
+改了：要所有点都收到信号，交出最晚的那个时间 → 不要求所有点都收到：只数 `limit` 秒之内能收到信号的点有几个
+--- 已有的卡 v5：🏢 大厂面试追问 3「用券的最快传法」
+改了：信号从 `k` 发出，要所有点都收到，交出最晚收到的那个时间 → 信号只要传到指定的点 `target`，而且手里有 `free` 张免时券，每张能让一条线瞬间传过去
+--- 已有的卡 v0：🔀 变式 1「双向的网线」
+改了：线是单向的，信号只能从 u 传到 v → 线是双向的：信号从 u 能传到 v，从 v 也能传到 u，花的时间一样
+--- 已有的卡 v1：🔀 变式 2「好几个起点一起发」
+改了：信号只从一个点 `k` 发出 → 好几个点同时发出信号（起点名单 `sources`），0 时刻一起出发
+--- 已有的卡 v4：🔀 变式 3「每个点要停一会儿」
+改了：信号一到点就能马上往下传 → 每个点收到信号后要先停 `d` 秒，才能往下传
+
+=== ID: reconstruct-flight-path（Reconstruct Flight Path / 重新安排行程 · Depth-First Search、Graph Theory、Eulerian Circuit）
+--- 原题
+给你一份航线列表 tickets ，其中 tickets[i] = [fromi, toi] 表示飞机出发和降落的机场地点。请你对该行程进行重新规划排序。
+
+所有这些机票都属于一个从 JFK（肯尼迪国际机场）出发的先生，所以该行程必须从 JFK 开始。如果存在多种有效的行程，请你按字典排序返回最小的行程组合。
+• 例如，行程 ["JFK", "LGA"] 与 ["JFK", "LGB"] 相比就更小，排序更靠前。
+
+假定所有机票至少存在一种合理的行程。且所有的机票 必须都用一次 且 只能用一次。
+
+示例 1：
+
+[图]
+
+输入：tickets = [["MUC","LHR"],["JFK","MUC"],["SFO","SJC"],["LHR","SFO"]]
+输出：["JFK","MUC","LHR","SFO","SJC"]
+
+示例 2：
+
+[图]
+
+输入：tickets = [["JFK","SFO"],["JFK","ATL"],["SFO","ATL"],["ATL","JFK"],["ATL","SFO"]]
+输出：["JFK","ATL","JFK","SFO","ATL","SFO"]
+解释：另一种有效的行程是 ["JFK","SFO","ATL","JFK","ATL","SFO"] ，但是它字典排序更大更靠后。
+
+提示：
+• 1
+• tickets[i].length == 2
+• fromi.length == 3
+• toi.length == 3
+• fromi 和 toi 由大写英文字母组成
+• fromi != toi
+--- 原题解法（Python）
+class Solution:
+    def findItinerary(self, tickets: List[List[str]]) -> List[str]:
+        adj = {src: [] for src, dst in tickets}
+        tickets.sort()
+        for src, dst in tickets:
+            adj[src].append(dst)
+
+        res = ["JFK"]
+        def dfs(src):
+            if len(res) == len(tickets) + 1:
+                return True
+            if src not in adj:
+                return False
+
+            temp = list(adj[src])
+            for i, v in enumerate(temp):
+                adj[src].pop(i)
+                res.append(v)
+                if dfs(v): return True
+                adj[src].insert(i, v)
+                res.pop()
+            return False
+
+        dfs("JFK")
+        return res
+--- 已有的卡 v2：🏢 大厂面试追问「起点自己挑」
+改了：规定必须从 JFK 出发 → 从哪个机场出发都行，每张票还是正好用一次；有好几种行程时，交出字典序最小的那种
+--- 已有的卡 v3：🏢 大厂面试追问 2「排不出行程就交出空」
+改了：保证一定能连成一条用完全部机票的行程 → 机票不一定能连成行程，连不成就交出空列表 []
+--- 已有的卡 v5：🏢 大厂面试追问 3「三十万张票的行程」
+改了：一张票一张票地试，走不通就退回上一步重来（回溯），票多了会很慢 → 票很多（最多 30 万张），不退回重来：一路走下去，走不动的机场先收进答案，最后倒过来
+--- 已有的卡 v0：🔀 变式 1「字母最大的行程」
+改了：有好几种行程时，交出字典序最小的那一种 → 有好几种行程时，交出字典序最大的那一种（像查字典，越往后越大）
+--- 已有的卡 v1：🔀 变式 2「行程一共有几种」
+改了：排出一条用完全部机票的行程（有好几种时交字典序最小的） → 不排具体哪一条，而是数一数：一共能排出几种不同的行程
+--- 已有的卡 v4：🔀 变式 3「票能重复用的行程」
+改了：每张票只能用一次，要用完全部机票 → 每张票可以重复用，但正好飞 `m` 趟
+
+=== ID: min-cost-to-connect-points（Min Cost to Connect Points / 连接所有点的最小费用 · Array、Union Find、Graph Theory、Minimum Spanning Tree）
+--- 原题
+给你一个points 数组，表示 2D 平面上的一些点，其中 points[i] = [xi, yi] 。
+
+连接点 [xi, yi] 和点 [xj, yj] 的费用为它们之间的 曼哈顿距离 ：|xi - xj| + |yi - yj| ，其中 |val| 表示 val 的绝对值。
+
+请你返回将所有点连接的最小总费用。只有任意两点之间 有且仅有 一条简单路径时，才认为所有点都已连接。
+
+示例 1：
+
+[图]
+
+输入：points = [[0,0],[2,2],[3,10],[5,2],[7,0]]
+输出：20
+解释：
+[图]
+我们可以按照上图所示连接所有点得到最小总费用，总费用为 20 。
+注意到任意两个点之间只有唯一一条路径互相到达。
+
+示例 2：
+
+输入：points = [[3,12],[-2,5],[-4,1]]
+输出：18
+
+示例 3：
+
+输入：points = [[0,0],[1,1],[1,0],[-1,1]]
+输出：4
+
+示例 4：
+
+输入：points = [[-1000000,-1000000],[1000000,1000000]]
+输出：4000000
+
+示例 5：
+
+输入：points = [[0,0]]
+输出：0
+
+提示：
+• 1 <= points.length <= 1000
+• -10^6 <= xi, yi <= 10^6
+• 所有点 (xi, yi) 两两不同。
+--- 原题解法（Python）
+class Solution:
+    def minCostConnectPoints(self, points: List[List[int]]) -> int:
+        N = len(points)
+        adj = {i: [] for i in range(N)}
+        for i in range(N):
+            x1, y1 = points[i]
+            for j in range(i + 1, N):
+                x2, y2 = points[j]
+                dist = abs(x1 - x2) + abs(y1 - y2)
+                adj[i].append([dist, j])
+                adj[j].append([dist, i])
+
+        res = 0
+        visit = set()
+        minH = [[0, 0]]
+        while len(visit) < N:
+            cost, i = heapq.heappop(minH)
+            if i in visit:
+                continue
+            res += cost
+            visit.add(i)
+            for neiCost, nei in adj[i]:
+                if nei not in visit:
+                    heapq.heappush(minH, [neiCost, nei])
+        return res
+--- 已有的卡 v2：🏢 大厂面试追问「分成 k 伙最省钱」
+改了：所有点都要连成一片（一伙） → 只要分成正好 `k` 伙就行：每伙里面的点要连通，不同伙之间不用连
+--- 已有的卡 v3：🏢 大厂面试追问 2「最长的线尽量短」
+改了：让连好的所有线的费用加起来最少 → 让用到的最长的那条线尽量短，交出这条最长线的长度
+--- 已有的卡 v5：🏢 大厂面试追问 3「点一个个来的连线费」
+改了：所有点一次给齐，只交出连成一片的最小总费用（一个数） → 点是一个一个按顺序来的：每来一个新点，就交出到现在为止所有点连成一片的最小总费用
+--- 已有的卡 v0：🔀 变式 1「国王走法连所有点」
+改了：两点之间连线的费用是横差加竖差 → 两点之间连线的费用是横差和竖差里大的那个（像国王走棋，可以斜着走）
+--- 已有的卡 v1：🔀 变式 2「有现成线的连点」
+改了：每两个点之间都要花钱拉线 → 有几对点之间已经有现成的线（写在 `free` 里），连它们不用花钱
+--- 已有的卡 v4：🔀 变式 3「太长的线不能拉」
+改了：每两个点之间都可以拉线 → 太长的线拉不动：费用大于 `limit` 的线不能拉
+
+=== ID: swim-in-rising-water（Swim in Rising Water / 水位上升的泳池中游泳 · Array、Binary Search、Depth-First Search、Breadth-First Search、Union Find、Heap (Priority Queue)、Matrix）
+--- 原题
+在一个 n x n 的整数矩阵 grid 中，每一个方格的值 grid[i][j] 表示位置 (i, j) 的平台高度。
+
+当开始下雨时，在时间为 t 时，水池中的水位为 t 。你可以从一个平台游向四周相邻的任意一个平台，但是前提是此时水位必须同时淹没这两个平台。假定你可以瞬间移动无限距离，也就是默认在方格内部游动是不耗时的。当然，在你游泳的时候你必须待在坐标方格里面。
+
+你从坐标方格的左上平台 (0，0) 出发。返回 你到达坐标方格的右下平台 (n-1, n-1) 所需的最少时间 。
+
+示例 1:
+
+[图]
+
+输入: grid = [[0,2],[1,3]]
+输出: 3
+解释:
+时间为0时，你位于坐标方格的位置为 (0, 0)。
+此时你不能游向任意方向，因为四个相邻方向平台的高度都大于当前时间为 0 时的水位。
+等时间到达 3 时，你才可以游向平台 (1, 1). 因为此时的水位是 3，坐标方格中的平台没有比水位 3 更高的，所以你可以游向坐标方格中的任意位置
+
+示例 2:
+
+[图]
+
+输入: grid = [[0,1,2,3,4],[24,23,22,21,5],[12,13,14,15,16],[11,17,18,19,20],[10,9,8,7,6]]
+输出: 16
+解释: 最终的路线用加粗进行了标记。
+我们必须等到时间为 16，此时才能保证平台 (0, 0) 和 (4, 4) 是连通的
+
+提示:
+• n == grid.length
+• n == grid[i].length
+• 1 <= n <= 50
+• 0 <= grid[i][j] < n^2
+• grid[i][j] 中每个值 均无重复
+--- 原题解法（Python）
+class Solution:
+    def swimInWater(self, grid: List[List[int]]) -> int:
+        N = len(grid)
+        visit = set()
+        minH = [[grid[0][0], 0, 0]]
+        directions = [[0, 1], [0, -1], [1, 0], [-1, 0]]
+
+        visit.add((0, 0))
+        while minH:
+            t, r, c = heapq.heappop(minH)
+            if r == N - 1 and c == N - 1:
+                return t
+            for dr, dc in directions:
+                neiR, neiC = r + dr, c + dc
+                if (neiR < 0 or neiC < 0 or
+                    neiR == N or neiC == N or
+                    (neiR, neiC) in visit
+                ):
+                    continue
+                visit.add((neiR, neiC))
+                heapq.heappush(minH, [max(t, grid[neiR][neiC]), neiR, neiC])
+--- 已有的卡 v2：🏢 大厂面试追问「最矮的一格尽量高」
+改了：一条路看路上最高的那块石头，要让它尽量矮 → 一条路看路上最矮的那一格，要让这一格尽量高（像找一条最结实的路）
+--- 已有的卡 v3：🏢 大厂面试追问 2「游到最下面一行就行」
+改了：一定要游到右下角那一格 → 只要游到最下面一行的任意一格就行
+--- 已有的卡 v5：🏢 大厂面试追问 3「带 k 张券的泳池」
+改了：每一格都要等水淹过它：一条路要等多久，看路上最高的那一格 → 有 k 张免费券：最多可以让 k 格不用管它的高度（当作 0），别的格子照旧
+--- 已有的卡 v0：🔀 变式 1「能斜着游的泳池」
+改了：只能往上下左右四个方向游 → 还可以斜着游到四个斜角的格子，一共八个方向
+--- 已有的卡 v1：🔀 变式 2「过路费最少的路」
+改了：一条路要等多久，看路上最高的那块石头 → 每走进一格就要付这格写的钱，一条路花多少是把路上的数加起来
+--- 已有的卡 v4：🔀 变式 3「有柱子的泳池」
+改了：每一格都可以游进去 → 有的格子是柱子（写着 -1），永远游不进去
+
+=== ID: foreign-dictionary（Alien Dictionary / 火星词典 · Array、String、Depth-First Search、Breadth-First Search、Graph Theory、Topological Sort）
+--- 原题
+There is a new alien language that uses the English alphabet, but the order of the letters is unknown.
+
+You are given a list of strings `words` from the alien language's dictionary. It is claimed that the strings in `words` are sorted lexicographically by the rules of this new language.
+
+If this claim is incorrect, and the given arrangement of strings in `words` cannot correspond to any order of letters, return `""`.
+
+Otherwise, return a string of the unique letters in the new alien language sorted in lexicographically increasing order by the new language's rules. If there are multiple solutions, return **any** of them.
+
+A string `a` is lexicographically smaller than a string `b` if either of the following is true:
+* The first letter where they differ is smaller in `a` than in `b`.
+* `a` is a prefix of `b` *and* `a.length < b.length`.
+
+**Example 1:**
+
+```java
+Input: words = ["z","o"]
+
+Output: "zo"
+```
+
+Explanation:
+From `"z"` and `"o"`, we know `'z' < 'o'`, so return `"zo"`.
+
+**Example 2:**
+
+```java
+Input: words = ["hrn","hrf","er","enn","rfnn"]
+
+Output: "hernf"
+```
+
+Explanation:
+* from `"hrn"` and `"hrf"`, we know `'n' < 'f'`
+* from `"hrf"` and `"er"`, we know `'h' < 'e'`
+* from `"er"` and `"enn"`, we know `'r' < 'n'`
+* from `"enn"` and `"rfnn"` we know `'e' < 'r'`
+* so one possible solution is `"hernf"`
+
+**Example 3:**
+
+```java
+Input: words = ["abc","ab"]
+
+Output: ""
+```
+
+Explanation:
+The second word is a prefix of the first word, but the first word appears before the secon
+--- 原题解法（Python）
+class Solution:
+    def foreignDictionary(self, words: List[str]) -> str:
+        adj = {c: set() for w in words for c in w}
+
+        for i in range(len(words) - 1):
+            w1, w2 = words[i], words[i + 1]
+            minLen = min(len(w1), len(w2))
+            if len(w1) > len(w2) and w1[:minLen] == w2[:minLen]:
+                return ""
+            for j in range(minLen):
+                if w1[j] != w2[j]:
+                    adj[w1[j]].add(w2[j])
+                    break
+
+        visited = {}
+        res = []
+
+        def dfs(char):
+            if char in visited:
+                return visited[char]
+
+            visited[char] = True
+
+            for neighChar in adj[char]:
+                if dfs(neighChar):
+                    return True
+
+            visited[char] = False
+            res.append(char)
+
+        for char in adj:
+            if dfs(char):
+                return ""
+
+        res.reverse()
+        return "".join(res)
+--- 已有的卡 v2：🏢 大厂面试追问「顺序只有一种吗」
+改了：交出一种字母顺序（排不出来就交出空字符串） → 不交出顺序，只判断符合单词表的字母顺序是不是正好只有一种
+--- 已有的卡 v3：🏢 大厂面试追问 2「哪些字母能排第一」
+改了：交出一种完整的外星字母顺序 → 只问哪些字母有可能排在整个字母表的最前面
+--- 已有的卡 v5：🏢 大厂面试追问 3「字典序最小的外星字母表」
+改了：交出一种符合单词表的字母顺序（有好几种时，哪一种都行） → 有好几种字母顺序时，交出按普通字母表（a 最小）比较最小的那一种
+--- 已有的卡 v0：🔀 变式 1「能不能排出字母表」
+改了：交出外星字母的先后顺序，排不出来就交出空字符串 → 不用交出顺序，只问能不能排出一种字母顺序（交出 True 或 False）
+--- 已有的卡 v1：🔀 变式 2「倒着排的外星词典」
+改了：单词表是按外星字母顺序从小到大排好的 → 单词表是按外星字母顺序从大到小排好的（倒着排）
+--- 已有的卡 v4：🔀 变式 3「先比长短的外星词典」
+改了：单词表按外星字母顺序从小到大排好，长度不管 → 单词表先按长度排（短的在前），长度一样才按外星字母顺序排
+
+=== ID: cheapest-flight-path（Cheapest Flights Within K Stops / K 站中转内最便宜的航班 · Dynamic Programming、Depth-First Search、Breadth-First Search、Graph Theory、Heap (Priority Queue)、Shortest Path）
+--- 原题
+有 n 个城市通过一些航班连接。给你一个数组 flights ，其中 flights[i] = [fromi, toi, pricei] ，表示该航班都从城市 fromi 开始，以价格 pricei 抵达 toi。
+
+现在给定所有的城市和航班，以及出发城市 src 和目的地 dst，你的任务是找到出一条最多经过 k 站中转的路线，使得从 src 到 dst 的 价格最便宜 ，并返回该价格。 如果不存在这样的路线，则输出 -1。
+
+示例 1：
+
+[图]
+
+输入:
+n = 4, flights = [[0,1,100],[1,2,100],[2,0,100],[1,3,600],[2,3,200]], src = 0, dst = 3, k = 1
+输出: 700
+解释: 城市航班图如上
+从城市 0 到城市 3 经过最多 1 站的最佳路径用红色标记，费用为 100 + 600 = 700。
+请注意，通过城市 [0, 1, 2, 3] 的路径更便宜，但无效，因为它经过了 2 站。
+
+示例 2：
+
+[图]
+
+输入:
+n = 3, edges = [[0,1,100],[1,2,100],[0,2,500]], src = 0, dst = 2, k = 1
+输出: 200
+解释:
+城市航班图如上
+从城市 0 到城市 2 经过最多 1 站的最佳路径标记为红色，费用为 100 + 100 = 200。
+
+示例 3：
+
+[图]
+
+输入：n = 3, flights = [[0,1,100],[1,2,100],[0,2,500]], src = 0, dst = 2, k = 0
+输出：500
+解释：
+城市航班图如上
+从城市 0 到城市 2 不经过站点的最佳路径标记为红色，费用为 500。
+
+提示：
+• 2 <= n <= 100
+• 0 <= flights.length <= (n * (n - 1) / 2)
+• flights[i].length == 3
+• 0 <= fromi, toi < n
+• fromi != toi
+• 1 <= pricei <= 10^4
+• 航班没有重复，且不存在自环
+• 0 <= src, dst, k < n
+• src != dst
+--- 原题解法（Python）
+class Solution:
+    def findCheapestPrice(self, n: int, flights: List[List[int]], src: int, dst: int, k: int) -> int:
+        prices = [float("inf")] * n
+        prices[src] = 0
+
+        for i in range(k + 1):
+            tmpPrices = prices.copy()
+
+            for s, d, p in flights:
+                if prices[s] == float("inf"):
+                    continue
+                if prices[s] + p < tmpPrices[d]:
+                    tmpPrices[d] = prices[s] + p
+            prices = tmpPrices
+        return -1 if prices[dst] == float("inf") else prices[dst]
+--- 已有的卡 v2：🏢 大厂面试追问「交出最便宜的路线」
+改了：交出最便宜要花多少钱 → 交出最便宜的那条路线按顺序经过的城市（保证最便宜的路线最多只有一条）
+--- 已有的卡 v3：🏢 大厂面试追问 2「到每个城市最便宜」
+改了：只问从 `src` 飞到一个终点 `dst` 最便宜的价钱 → 不给终点了：交出从 `src` 到每个城市（最多中转 `k` 次）最便宜的价钱
+--- 已有的卡 v5：🏢 大厂面试追问 3「必须路过某个城市」
+改了：最多中转 k 次，求最便宜的价格，路上经过哪些城市都行 → 路上必须经过城市 via（起点和终点也算经过），最多中转 k 次，求最便宜的价格
+--- 已有的卡 v0：🔀 变式 1「正好坐 k+1 趟」
+改了：最多中转 k 次，也就是最多坐 k+1 趟飞机 → 必须正好坐 k+1 趟飞机（多一趟少一趟都不行，可以重复经过同一个城市）
+--- 已有的卡 v1：🔀 变式 2「钱够的话最少坐几趟」
+改了：最多中转 k 次，问最少要花多少钱 → 反过来问：钱最多花 `budget` 元，最少要坐几趟飞机
+--- 已有的卡 v4：🔀 变式 3「每次中转要加钱」
+改了：每趟飞机只收票价 → 每中转一次，还要多付 `fee` 元的中转费
+
+=== ID: climbing-stairs（Climbing Stairs / 爬楼梯 · Math、Dynamic Programming、Memoization）
+--- 原题
+假设你正在爬楼梯。需要 n 阶你才能到达楼顶。
+
+每次你可以爬 1 或 2 个台阶。你有多少种不同的方法可以爬到楼顶呢？
+
+示例 1：
+
+输入：n = 2
+输出：2
+解释：有两种方法可以爬到楼顶。
+1. 1 阶 + 1 阶
+2. 2 阶
+
+示例 2：
+
+输入：n = 3
+输出：3
+解释：有三种方法可以爬到楼顶。
+1. 1 阶 + 1 阶 + 1 阶
+2. 1 阶 + 2 阶
+3. 2 阶 + 1 阶
+
+提示：
+• 1 <= n <= 45
+--- 原题解法（Python）
+class Solution:
+    def climbStairs(self, n: int) -> int:
+        if n <= 1:
+            return n
+
+        dp = [0] * (n + 1)
+        dp[0] = 1
+        dp[1] = 1
+
+        for i in range(2, n + 1):
+            dp[i] = dp[i - 1] + dp[i - 2]
+
+        return dp[n]
+--- 已有的卡 v2：🏢 大厂面试追问「每次最多爬 k 级」
+改了：每次只能爬 1 级或 2 级 → 每次可以爬 1 级、2 级……一直到 `k` 级
+--- 已有的卡 v3：🏢 大厂面试追问 2「不能连爬两次两级」
+改了：随便怎么爬都行，1 级和 2 级可以任意搭配 → 不能连着爬两次 2 级
+--- 已有的卡 v5：🏢 大厂面试追问 3「十的十八次方级台阶」
+改了：楼梯最多 45 级，一级一级往上填表，时间和台阶数 n 成正比 → 楼梯高达 10^18 级，填表来不及：答案除以 1000000007 取余数，时间只能和 log n 成正比
+--- 已有的卡 v0：🔀 变式 1「有坏台阶的楼梯」
+改了：每一级台阶都能踩 → 有几级台阶坏了（写在 `broken` 里），不能踩上去
+--- 已有的卡 v1：🔀 变式 2「必须踩第 m 级」
+改了：随便怎么爬都算，不用管中间踩到哪几级 → 中间必须踩到第 `m` 级台阶
+--- 已有的卡 v4：🔀 变式 3「能迈过楼顶的楼梯」
+改了：必须正好爬到第 n 级，才算爬完 → 楼顶上还有平台，最后一步可以迈过楼顶（从第 n - 1 级迈 2 级也算爬完）
+
+=== ID: min-cost-climbing-stairs（Min Cost Climbing Stairs / 使用最小花费爬楼梯 · Array、Dynamic Programming）
+--- 原题
+给你一个整数数组 cost ，其中 cost[i] 是从楼梯第 i 个台阶向上爬需要支付的费用。
+
+一旦你支付此费用，即可选择向上爬 一个 或者 两个 台阶。
+
+你可以选择从下标为 0 或下标为 1 的台阶开始爬楼梯。
+
+请你计算并返回达到楼梯顶部的 最低 花费，即最后一步之后的那个位置（下标 cost.length）。
+
+示例 1：
+
+输入：cost = [10,15,20]
+输出：15
+解释：你将从下标为 1 的台阶开始。
+- 支付 15 ，向上爬两个台阶，到达楼梯顶部。
+总花费为 15 。
+
+示例 2：
+
+输入：cost = [1,100,1,1,1,100,1,1,100,1]
+输出：6
+解释：你将从下标为 0 的台阶开始。
+- 支付 1 ，向上爬两个台阶，到达下标为 2 的台阶。
+- 支付 1 ，向上爬两个台阶，到达下标为 4 的台阶。
+- 支付 1 ，向上爬两个台阶，到达下标为 6 的台阶。
+- 支付 1 ，向上爬一个台阶，到达下标为 7 的台阶。
+- 支付 1 ，向上爬两个台阶，到达下标为 9 的台阶。
+- 支付 1 ，向上爬一个台阶，到达楼梯顶部。
+总花费为 6 。
+
+提示：
+• 2 <= cost.length <= 1000
+• 0 <= cost[i] <= 999
+--- 原题解法（Python）
+class Solution:
+    def minCostClimbingStairs(self, cost: List[int]) -> int:
+        for i in range(len(cost) - 3, -1, -1):
+            cost[i] += min(cost[i + 1], cost[i + 2])
+
+        return min(cost[0], cost[1])
+--- 已有的卡 v2：🏢 大厂面试追问「要踩哪几级台阶」
+改了：交出爬到楼顶最少要花多少钱 → 交出最省钱的走法踩了哪几级台阶（从小到大；保证最省钱的走法只有一种）
+--- 已有的卡 v3：🏢 大厂面试追问 2「最省钱的走法有几种」
+改了：只问最少要花多少钱 → 最省钱的走法可能有好几种，交出一共有几种（踩的台阶不一样就算不同）
+--- 已有的卡 v5：🏢 大厂面试追问 3「最多爬 m 次的最省钱」
+改了：爬几次都行，只要爬到楼顶的总花费最少 → 最多只能爬 `m` 次（每次付钱后爬 1 或 2 级），在这个限制下总花费最少；爬不到就交出 -1
+--- 已有的卡 v0：🔀 变式 1「能跨三级的楼梯」
+改了：付钱后能往上爬 1 级或 2 级 → 付钱后能往上爬 1 级、2 级或 3 级
+--- 已有的卡 v1：🔀 变式 2「有一张免费券」
+改了：踩到的每一级台阶都要付钱 → 有一张免费券，可以让某一级台阶不用付钱（最多用一次）
+--- 已有的卡 v4：🔀 变式 3「最贵的一级尽量便宜」
+改了：让踩过的台阶的过路费加起来最少 → 让踩过的台阶里最贵的那一级尽量便宜，交出这个最贵的过路费
+

@@ -1,0 +1,284 @@
+{
+ "id": "time-based-key-value-store",
+ "ups": [
+  {
+   "from": "v1",
+   "was": "`count` 交出名字 `key` 到 `timestamp` 为止一共记了几条，不管内容是什么",
+   "now": "`countBetween` 交出名字 `key` 的某个内容 `value`，在 `start` 到 `end` 这段时间里记了几次",
+   "title": "某个值在时间段里出现几次",
+   "ask": "设计记事本 `TimeMap`：`set` 记下名字 `key`、内容 `value` 和时间 `timestamp`，所有记录的时间越来越大。查询叫 `countBetween`：交出名字 `key` 的内容 `value`，在 `start` 到 `end` 这段时间里（两头都算）一共记了几次；没记过就交出 0。保证 `start` 不大于 `end`。",
+   "fn": "TimeMap",
+   "tests": [
+    {
+     "ops": [
+      "TimeMap",
+      "set",
+      "set",
+      "set",
+      "countBetween"
+     ],
+     "args": [
+      [],
+      [
+       "a",
+       "x",
+       1
+      ],
+      [
+       "a",
+       "y",
+       2
+      ],
+      [
+       "a",
+       "x",
+       5
+      ],
+      [
+       "a",
+       "x",
+       1,
+       5
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      2
+     ]
+    },
+    {
+     "ops": [
+      "TimeMap",
+      "set",
+      "set",
+      "set",
+      "set",
+      "set",
+      "countBetween",
+      "countBetween",
+      "countBetween",
+      "countBetween",
+      "countBetween"
+     ],
+     "args": [
+      [],
+      [
+       "a",
+       "x",
+       1
+      ],
+      [
+       "a",
+       "x",
+       3
+      ],
+      [
+       "b",
+       "x",
+       4
+      ],
+      [
+       "a",
+       "x",
+       6
+      ],
+      [
+       "a",
+       "x",
+       9
+      ],
+      [
+       "a",
+       "x",
+       3,
+       6
+      ],
+      [
+       "a",
+       "x",
+       4,
+       5
+      ],
+      [
+       "b",
+       "x",
+       1,
+       10
+      ],
+      [
+       "a",
+       "z",
+       0,
+       10
+      ],
+      [
+       "a",
+       "x",
+       1,
+       9
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      2,
+      0,
+      1,
+      0,
+      4
+     ]
+    },
+    {
+     "ops": [
+      "TimeMap",
+      "countBetween"
+     ],
+     "args": [
+      [],
+      [
+       "a",
+       "x",
+       1,
+       5
+      ]
+     ],
+     "out": [
+      null,
+      0
+     ]
+    },
+    {
+     "ops": [
+      "TimeMap",
+      "set",
+      "set",
+      "set",
+      "countBetween",
+      "countBetween"
+     ],
+     "args": [
+      [],
+      [
+       "k",
+       "v",
+       2
+      ],
+      [
+       "k",
+       "v",
+       4
+      ],
+      [
+       "k",
+       "v",
+       8
+      ],
+      [
+       "k",
+       "v",
+       5,
+       8
+      ],
+      [
+       "k",
+       "v",
+       2,
+       2
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      1,
+      1
+     ]
+    }
+   ],
+   "hint": "记事本的名字改成（名字, 内容）一对，只存时间；再把原来的二分查「到某时刻为止几次」用两次，一次查 `end`，一次查 `start - 1`，相减。",
+   "code": "class TimeMap:\n\n    def __init__(self):\n        self.map = {}\n\n    def set(self, key: str, value: str, timestamp: int) -> None:\n        if (key, value) not in self.map:\n            self.map[(key, value)] = []\n        self.map[(key, value)].append(timestamp)\n\n    def countBetween(self, key: str, value: str, start: int, end: int) -> int:\n        return self.upTo(key, value, end) - self.upTo(key, value, start - 1)\n\n    def upTo(self, key: str, value: str, timestamp: int) -> int:\n        if (key, value) not in self.map:\n            return 0\n\n        arr = self.map[(key, value)]\n\n        left = 0\n        right = len(arr) - 1\n\n        res = 0\n\n        while left <= right:\n\n            mid = left + (right - left) // 2\n\n            mid_time = arr[mid]\n\n            if mid_time == timestamp:\n                return mid + 1\n\n            elif mid_time < timestamp:\n                res = mid + 1\n                left = mid + 1\n\n            else:\n                right = mid - 1\n\n        return res",
+   "bridge": "二分查「到 `timestamp` 为止记了几次」的整段代码都没变，只是改名叫 `upTo`，列表里不再有内容，所以 `mid_time = arr[mid]`。变的是存法：`self.map` 以（名字, 内容）这一对为单位，只存时间。新加的 `countBetween` 就是两次 `upTo` 相减。",
+   "idea": "原题的二分能数出「到某个时间为止记了几次」。这回要数一段时间里的次数，用「到 end 为止」减去「到 start 之前为止」就行，所以把原来的二分留着当帮手 `upTo`。还有一处：要数的是某个内容的次数，所以记事本要按（名字, 内容）这一对分开存时间。例子里 (a, x) 的时间是 [1, 5]，到 5 为止 2 次，到 0 为止 0 次，所以最后的查询交出 2，整体是 [None, None, None, None, 2]。",
+   "ex": [
+    "和原题一样：`class` 是一张设计图，设计一个叫 `TimeMap` 的记事本。",
+    "",
+    "和原题一样：造出记事本时自动做的准备工作。",
+    "改了：空记事本（字典）还是 `self.map`，但现在它的名字是一对（名字, 内容），后面装的是「这一对记下的所有时间」。",
+    "",
+    "和原题一样：把名字 `key`、内容 `value`、时间 `timestamp` 存起来。",
+    "改了：原题只看名字在不在；现在看（名字, 内容）这一对在不在记事本里。",
+    "改了：没有的话，给这一对准备一个空列表，专门记它出现的时间。",
+    "改了：原题放 (时间, 内容) 一对；现在内容已经在名字里了，只放时间。时间越来越大，所以每个列表一直是排好的。例子里 (a, x) 的列表先是 [1]，再是 [1, 5]。",
+    "",
+    "新加的：新查询 `countBetween`：名字 `key` 的内容 `value`，在 `start` 到 `end` 这段时间（两头都算）里记了几次。例子里是 a、x、从 1 到 5。",
+    "新加的：「到 end 为止记了几次」减去「到 start-1 为止记了几次」，剩下的就是这段时间里的次数。例子里 2 - 0 = 2。",
+    "",
+    "改了：这就是原题的 `count`（到 `timestamp` 为止记了几次），改名叫 `upTo`，多了 `value`。",
+    "改了：这一对没记过的话……",
+    "改了：……还是交出 0，不过原题这里交出的是空字符串，现在数的是次数。",
+    "",
+    "改了：把这一对的时间列表拿出来，叫 `arr`。例子里 (a, x) 的 `arr` 是 [1, 5]。",
+    "",
+    "和原题一样：`left` 是左手指，指着第 0 格。",
+    "和原题一样：`right` 是右手指，指着最后一格。",
+    "",
+    "改了：原题的 `res` 记备选内容，先放空字符串；现在 `res` 记目前数到的次数，先是 0。",
+    "",
+    "和原题一样：只要左手指没跑到右手指右边，就继续找。",
+    "",
+    "和原题一样：找出正中间的位置 `mid`。",
+    "",
+    "改了：原题 `arr` 里是（时间, 内容）一对，要取第 0 项；现在 `arr` 里直接就是时间，中间那一格就是 `mid_time`。",
+    "",
+    "和原题一样：如果中间的时间正好等于要查的时间……",
+    "改了：原题这里交出那条记录的内容；现在交出次数：从第 0 格数到第 `mid` 格，一共 `mid + 1` 次。例子里查到 5 时找到 5，交出 2。",
+    "",
+    "和原题一样：中间的时间比要查的早，这格算数……",
+    "改了：原题记下备选内容；现在先记下次数 `mid + 1`。",
+    "和原题一样：再往右边找有没有更多：左手指挪到 `mid + 1`。",
+    "",
+    "和原题一样：中间的时间比要查的还晚，不能算。",
+    "和原题一样：往左边找：右手指挪到 `mid - 1`。例子里查 0 时，时间 1 比 0 晚，右手指挪到 -1。",
+    "",
+    "和原题一样：交出最后记下的次数；一格都不算就是 0。例子里查 0 交出 0。"
+   ],
+   "q": "如果要查的是某个名字下，某个具体的内容在一段时间里记了几次，你怎么把原来的二分改成能很快回答？",
+   "talk": "原做法只数一个名字到某个时间为止的条数。现在要数某个内容在一段时间里的次数。两个关键：一是按（名字, 内容）这一对分开存时间，每个列表因为时间递增一直是排好的；二是把一段时间的次数变成两次前缀次数相减：到 end 为止减去到 start-1 为止，每次用二分查。每次查询 O(log n)，设置 O(1)，空间 O(n)。",
+   "why": [
+    "先记下 (a, x, 1)、(a, y, 2)、(a, x, 5)，再查 a、x、从 1 到 5：\n1. (a, x) 这一对的时间列表是 [1, 5]；(a, y) 是另一对，不算。\n2. 到 5 为止：1 和 5 都不晚于 5，共 2 次。\n3. 到 start-1 = 0 为止：1 比 0 晚，共 0 次。\n4. 2 - 0 = 2。\n所以答案是 [None, None, None, None, 2]。",
+    "(a, x) 的时间是 [1, 3, 6, 9]，(b, x) 是 [4]。查 a、x、从 3 到 6：\n1. 到 6 为止：1、3、6 不晚于 6，共 3 次。\n2. 到 3-1 = 2 为止：只有 1，共 1 次。\n3. 3 - 1 = 2（正好是时间 3 和 6）。\n后面的查询同样用这个办法：a、x、4 到 5 之间没有时间，是 0；b、x、1 到 10 是 1；a、z 没记过是 0；a、x、1 到 9 是 4。\n所以答案是 [None, None, None, None, None, None, 2, 0, 1, 0, 4]。"
+   ],
+   "s2": "原题的二分能数出一个名字到某个时间为止记了几次。现在要数的是某个具体内容在一段时间里的次数。做法是：记事本按（名字, 内容）这一对分开存时间，把原来的二分留着当帮手，一段时间里的次数就是「到 end 为止」减去「到 start 之前为止」，两次二分相减。",
+   "en": {
+    "title": "Count A Value In A Time Range",
+    "ask": "Design a notebook `TimeMap`: `set` records a name `key`, a content `value` and a time `timestamp`, and the times of all records keep growing. The query is `countBetween`: return how many times the content `value` was recorded under the name `key` between `start` and `end` (both ends count); return 0 if never recorded. `start` is never bigger than `end`.",
+    "hint": "Key the notebook by the pair (name, content) and store only times; then use the old binary search twice, once for `end` and once for `start - 1`, and subtract.",
+    "was": "`count` returns how many records the name `key` has up to `timestamp`, whatever the content",
+    "now": "`countBetween` returns how many times a given content `value` was recorded under the name `key` between `start` and `end`",
+    "q": "What if you must find how many times one specific content was recorded under a name in a time range, how do you change the old binary search to answer quickly?",
+    "talk": "The old way only counted the records of a name up to a time. Now I need the count of one content in a time range. Two key steps: store the times separately for each (name, content) pair, and each list stays sorted because times only grow; and turn a range into two prefix counts, up to end minus up to start-1, each found by binary search. Each query is O(log n), set is O(1), space is O(n)."
+   },
+   "nick": {
+    "key": "名字",
+    "value": "内容",
+    "timestamp": "时间",
+    "start": "起点",
+    "end": "终点",
+    "arr": "时间列表",
+    "left": "左手指",
+    "right": "右手指",
+    "res": "目前次数",
+    "mid": "中间位置",
+    "mid_time": "中间时间"
+   }
+  }
+ ]
+}

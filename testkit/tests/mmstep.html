@@ -1,0 +1,56 @@
+<script>
+/* v141 ✏️ 一步一步画导图. Default: every nc/carl/ext problem — its map and every variant card's map start at step 1 (only the
+   middle shows), the caption's N = the nodes, stepping to the end shows them all; plus the buttons on two-integer-sum.
+   ?shot=<id>&lv=<problem|v0..>&k=<step>: draw that map up to step k and scroll there for a screenshot. */
+(async function(){
+  const wait = ms => new Promise(r => setTimeout(r, ms)), T = window.__T, q = new URLSearchParams(location.search);
+  const out = {errs: [], n: 0, maps: 0, bad: []};
+  window.addEventListener('error', e => out.errs.push(String(e.message)));
+  for (let k = 0; k < 300 && !(T && T.curP); k++) await wait(10);
+  if (T.nbSet) T.nbSet(false);
+  const go = async id => { location.hash = '#/' + id; for (let k = 0; k < 300 && T.curP().id !== id; k++) await wait(5); await wait(40); };
+  const vis = mm => [...mm.querySelectorAll('.mm-root, li')].filter(el => getComputedStyle(el).visibility === 'visible').length;
+  const check = (id, box, tag) => {
+    const mm = box.querySelector('.mm'), ns = mm.querySelectorAll('.mm-root, li').length, cap = box.querySelector('.mm-cap').textContent;
+    const m = cap.match(/第 1 \/ (\d+) 步/);
+    if (!mm.classList.contains('mm-draw') || !m || +m[1] !== ns) out.bad.push(id + ' ' + tag + ' start ' + cap.slice(0, 40) + ' nodes ' + ns);
+    out.maps++;
+  };
+  const show = el => { el.hidden = false; };
+  if (q.get('shot')) {
+    await go(q.get('shot'));
+    const lv = q.get('lv') || 'problem';
+    let box;
+    if (lv === 'problem') box = document.querySelector('#detail .mmap');
+    else { const c = document.querySelector('#detail .mini.lv-' + lv); c.classList.remove('v2-fold'); const hb = document.querySelector('.hide-b[data-hide="vary"]'); if (hb && document.documentElement.classList.contains('hide-vary')) hb.click(); c.querySelector('.mini-b[data-mini="mm"]').click(); box = c.querySelector('.mini-mm'); }
+    const k = +(q.get('k') || 1);
+    for (let i = 1; i < k; i++) { box.querySelector('[data-mms="next"]').click(); }
+    await wait(600);
+    box.scrollIntoView({block: 'start'}); window.scrollBy(0, -90);
+    out.k = box.querySelector('.mm').dataset.k; out.cap = box.querySelector('.mm-cap').textContent; out.vis = vis(box.querySelector('.mm'));
+  } else {
+    const ps = q.get('ids') ? q.get('ids').split(',').map(id => ({id})) : T.DATA.filter(p => /^(nc|carl|ext)$/.test(p.src));
+    for (const p of ps) {
+      await go(p.id); out.n++;
+      const m = document.querySelector('#detail .mmap'); if (m) check(p.id, m, 'problem'); else out.bad.push(p.id + ' no map');
+      document.querySelectorAll('#detail .mini-mm').forEach(b => check(p.id, b, b.closest('.mini').className.match(/lv-(\w+)/)[1]));
+    }
+    await go('two-integer-sum');
+    const box = document.querySelector('#detail .mmap'), mm = box.querySelector('.mm'), N = mm.querySelectorAll('.mm-root, li').length;
+    out.v1 = vis(mm);
+    box.querySelector('[data-mms="next"]').click(); box.querySelector('[data-mms="next"]').click();
+    out.v3 = vis(mm); out.cap3 = box.querySelector('.mm-cap').textContent;
+    box.querySelector('[data-mms="prev"]').click(); out.v2 = vis(mm);
+    for (let i = 0; i < N + 3; i++) box.querySelector('[data-mms="next"]').click();
+    out.vEnd = vis(mm); out.N = N; out.nextOff = box.querySelector('[data-mms="next"]').disabled; out.capEnd = box.querySelector('.mm-cap').textContent;
+    box.querySelector('[data-mms="all"]').click(); out.allDraw = mm.classList.contains('mm-draw'); out.allVis = vis(mm);
+    await go('valid-anagram'); out.nextProblemDraw = document.querySelector('#detail .mmap .mm').classList.contains('mm-draw');
+    document.querySelector('#detail .mmap [data-mms="draw"]').click(); out.drawAgain = vis(document.querySelector('#detail .mmap .mm'));
+    const c = document.querySelector('#detail .mini.lv-v0'), cb = c.querySelector('.mini-mm');
+    out.cardStart = vis(cb.querySelector('.mm')) + ' (hidden box)';
+    cb.querySelector('[data-mms="auto"]').click(); await wait(3100); out.autoK = cb.querySelector('.mm').dataset.k;
+    cb.querySelector('[data-mms="auto"]').click();
+  }
+  const pre = document.createElement('pre'); pre.id = 'testout'; pre.style.display = 'none'; pre.textContent = 'TESTOUT' + JSON.stringify(out) + 'TESTEND'; document.body.appendChild(pre);
+})();
+</script>

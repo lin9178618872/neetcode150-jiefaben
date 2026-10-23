@@ -1,0 +1,327 @@
+{
+ "slug": "design-authentication-manager",
+ "cat": "链表",
+ "brief": "做一个验证码管理器：每个验证码生成后能活 timeToLive 秒，没过期时可以续命，还要能数出某个时刻有几个验证码没过期。",
+ "code": "from collections import OrderedDict\n\n\nclass AuthenticationManager:\n\n    def __init__(self, timeToLive: int):\n        self.time_to_live = timeToLive\n        self.expire_at = OrderedDict()\n\n    def generate(self, tokenId: str, currentTime: int) -> None:\n        self.expire_at[tokenId] = currentTime + self.time_to_live\n\n    def renew(self, tokenId: str, currentTime: int) -> None:\n        self.remove_expired(currentTime)\n        if tokenId in self.expire_at:\n            self.expire_at[tokenId] = currentTime + self.time_to_live\n            self.expire_at.move_to_end(tokenId)\n\n    def countUnexpiredTokens(self, currentTime: int) -> int:\n        self.remove_expired(currentTime)\n        return len(self.expire_at)\n\n    def remove_expired(self, currentTime: int) -> None:\n        while self.expire_at:\n            oldest = next(iter(self.expire_at))\n            if self.expire_at[oldest] > currentTime:\n                break\n            self.expire_at.popitem(last=False)",
+ "cx": "时间 每次操作平均 O(1)（每个验证码最多被删一次）· 空间 O(n)（n 是验证码个数）",
+ "idea": "用一本会记住先后顺序的字典（`OrderedDict`）记每个验证码在哪个时刻过期。时间只会越来越大，所以刚生成或刚续命的验证码过期得最晚，把它放到最后面，字典就一直按过期时刻从早到晚排好。续命或数数之前，先从最前面把已经过期的（过期时刻不晚于现在）一个个删掉，剩下的就都没过期。例子：时刻 15 时，aaa（7 过期）和 bbb（15 过期）都被删掉，交出 0。",
+ "lines": {
+  "1": "从 `collections` 工具箱拿出 `OrderedDict`：会记住先后顺序的字典（里面用双向链表把名字串起来），能很快把一个挪到最后，或拿走最前面的。",
+  "4": "`class` 是一张设计图，照着它能造出验证码管理器。LeetCode 规定要叫 `AuthenticationManager`，照着写就行。",
+  "6": "`__init__` 是造一个新管理器时自动做的事：`timeToLive` 是每个验证码能活几秒。`self` 是这个管理器自己。",
+  "7": "把能活几秒记在 `self.time_to_live` 里，后面的方法都要用。例子里是 5 秒。",
+  "8": "`self.expire_at` 是一本按先后顺序排的空字典：验证码名字 → 它在哪个时刻过期。",
+  "10": "`generate`：在时刻 `currentTime` 生成名叫 `tokenId` 的新验证码，什么都不用交出（`None` 是「没有」）。",
+  "11": "过期时刻是现在加上能活的秒数。新名字放在字典最后面，它的过期时刻也正好最晚。例子：时刻 2 生成 aaa，7 过期。",
+  "13": "`renew`：在时刻 `currentTime` 给 `tokenId` 续命，前提是它存在而且还没过期。",
+  "14": "先请小帮手 `remove_expired` 把已经过期的都删掉，删掉的就不能续命了。",
+  "15": "如果这个名字还在字典里（`in` 是问「在不在里面」），说明它存在而且没过期……",
+  "16": "……把它的过期时刻改成现在再加 `time_to_live` 秒。例子：时刻 10 给 bbb 续命，改成 15 过期。",
+  "17": "`move_to_end` 把它挪到字典最后面：它现在过期得最晚，这样字典还是按过期时刻从早到晚排着。",
+  "19": "`countUnexpiredTokens`：交出时刻 `currentTime` 还没过期的验证码有几个。",
+  "20": "先请小帮手把过期的都删掉。",
+  "21": "剩下的都没过期，`len` 数一数有几个。例子：时刻 6 只有 aaa，交出 1；时刻 15 全删光了，交出 0。",
+  "23": "自己加的小帮手 `remove_expired`：把到 `currentTime` 为止已经过期的验证码都删掉。",
+  "24": "只要字典里还有验证码（空字典算「没有」），就一直检查。",
+  "25": "`iter` 让字典能一个一个往外拿名字，`next` 拿出第一个：排在最前面、最早过期的那个，叫它 `oldest`。",
+  "26": "如果它的过期时刻比现在晚（`>` 是大于），它没过期，后面的过期得更晚，也都没过期……",
+  "27": "……`break` 跳出循环，不用再看了。",
+  "28": "否则它过期了（过期时刻正好等于现在也算），`popitem(last=False)` 删掉最前面这个。例子：时刻 8 时 aaa 已在 7 过期，被删掉，续命不成。"
+ },
+ "tests": [
+  {
+   "ops": [
+    "AuthenticationManager",
+    "renew",
+    "generate",
+    "countUnexpiredTokens",
+    "generate",
+    "renew",
+    "renew",
+    "countUnexpiredTokens"
+   ],
+   "vals": [
+    [
+     5
+    ],
+    [
+     "aaa",
+     1
+    ],
+    [
+     "aaa",
+     2
+    ],
+    [
+     6
+    ],
+    [
+     "bbb",
+     7
+    ],
+    [
+     "aaa",
+     8
+    ],
+    [
+     "bbb",
+     10
+    ],
+    [
+     15
+    ]
+   ],
+   "expect": [
+    null,
+    null,
+    null,
+    1,
+    null,
+    null,
+    null,
+    0
+   ]
+  },
+  {
+   "ops": [
+    "AuthenticationManager",
+    "generate",
+    "renew",
+    "countUnexpiredTokens"
+   ],
+   "vals": [
+    [
+     5
+    ],
+    [
+     "a",
+     1
+    ],
+    [
+     "a",
+     6
+    ],
+    [
+     6
+    ]
+   ],
+   "expect": [
+    null,
+    null,
+    null,
+    0
+   ]
+  },
+  {
+   "ops": [
+    "AuthenticationManager",
+    "generate",
+    "renew",
+    "countUnexpiredTokens",
+    "countUnexpiredTokens"
+   ],
+   "vals": [
+    [
+     5
+    ],
+    [
+     "a",
+     1
+    ],
+    [
+     "a",
+     5
+    ],
+    [
+     9
+    ],
+    [
+     10
+    ]
+   ],
+   "expect": [
+    null,
+    null,
+    null,
+    1,
+    0
+   ]
+  },
+  {
+   "ops": [
+    "AuthenticationManager",
+    "generate",
+    "generate",
+    "renew",
+    "countUnexpiredTokens",
+    "countUnexpiredTokens"
+   ],
+   "vals": [
+    [
+     5
+    ],
+    [
+     "a",
+     1
+    ],
+    [
+     "b",
+     2
+    ],
+    [
+     "a",
+     3
+    ],
+    [
+     7
+    ],
+    [
+     8
+    ]
+   ],
+   "expect": [
+    null,
+    null,
+    null,
+    null,
+    1,
+    0
+   ]
+  },
+  {
+   "ops": [
+    "AuthenticationManager",
+    "renew",
+    "generate",
+    "countUnexpiredTokens",
+    "renew",
+    "countUnexpiredTokens"
+   ],
+   "vals": [
+    [
+     3
+    ],
+    [
+     "x",
+     1
+    ],
+    [
+     "y",
+     2
+    ],
+    [
+     3
+    ],
+    [
+     "x",
+     4
+    ],
+    [
+     5
+    ]
+   ],
+   "expect": [
+    null,
+    null,
+    null,
+    1,
+    null,
+    0
+   ]
+  },
+  {
+   "ops": [
+    "AuthenticationManager",
+    "generate",
+    "generate",
+    "countUnexpiredTokens",
+    "renew",
+    "countUnexpiredTokens"
+   ],
+   "vals": [
+    [
+     1
+    ],
+    [
+     "a",
+     1
+    ],
+    [
+     "b",
+     2
+    ],
+    [
+     2
+    ],
+    [
+     "a",
+     3
+    ],
+    [
+     4
+    ]
+   ],
+   "expect": [
+    null,
+    null,
+    null,
+    1,
+    null,
+    0
+   ]
+  },
+  {
+   "ops": [
+    "AuthenticationManager",
+    "generate",
+    "countUnexpiredTokens",
+    "renew",
+    "countUnexpiredTokens"
+   ],
+   "vals": [
+    [
+     100000000
+    ],
+    [
+     "abcde",
+     99999999
+    ],
+    [
+     100000000
+    ],
+    [
+     "abcde",
+     100000000
+    ],
+    [
+     199999999
+    ]
+   ],
+   "expect": [
+    null,
+    null,
+    1,
+    null,
+    1
+   ]
+  },
+  {
+   "prelude": "import random\nclass Reference:\n    def __init__(self, ttl):\n        self.ttl = ttl\n        self.deadline = {}\n    def generate(self, token, now):\n        self.deadline[token] = now + self.ttl\n    def renew(self, token, now):\n        if self.deadline.get(token, 0) > now:\n            self.deadline[token] = now + self.ttl\n    def countUnexpiredTokens(self, now):\n        return sum(1 for d in self.deadline.values() if d > now)\ndef play(cls, steps):\n    obj = cls(steps[0])\n    out = []\n    for op, token, now in steps[1:]:\n        if op == 'count':\n            out.append(obj.countUnexpiredTokens(now))\n        elif op == 'gen':\n            obj.generate(token, now)\n        else:\n            obj.renew(token, now)\n    return out\nrng = random.Random(1797)\ngames = []\nfor _ in range(300):\n    steps = [rng.randint(1, 12)]\n    now = 0\n    made = 0\n    for _ in range(rng.randint(1, 60)):\n        now += rng.randint(1, 4)\n        roll = rng.random()\n        if roll < 0.35:\n            steps.append(('gen', 't%d' % made, now))\n            made += 1\n        elif roll < 0.7:\n            steps.append(('renew', 't%d' % rng.randint(0, made + 1), now))\n        else:\n            steps.append(('count', '', now))\n    games.append(steps)",
+   "call": "[play(AuthenticationManager, g) for g in games]",
+   "cmp": "check",
+   "check": "ret == [play(Reference, g) for g in games]"
+  },
+  {
+   "prelude": "def run():\n    manager = AuthenticationManager(1000)\n    counts = []\n    for now in range(1, 200001):\n        if now % 2 == 1:\n            manager.generate('k%d' % now, now)\n        else:\n            counts.append(manager.countUnexpiredTokens(now))\n    return counts",
+   "call": "run()",
+   "cmp": "check",
+   "check": "ret == [min(t // 2, 500) for t in range(2, 200001, 2)]"
+  },
+  {
+   "prelude": "def run():\n    manager = AuthenticationManager(5)\n    manager.generate('keep', 1)\n    counts = []\n    for i in range(60000):\n        manager.renew('keep', 3 * i + 2)\n        manager.generate('x%d' % i, 3 * i + 3)\n        counts.append(manager.countUnexpiredTokens(3 * i + 4))\n    return counts",
+   "call": "run()",
+   "cmp": "check",
+   "check": "ret == [2] + [3] * 59999"
+  }
+ ]
+}

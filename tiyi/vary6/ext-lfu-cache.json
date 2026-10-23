@@ -1,0 +1,954 @@
+{
+ "id": "ext-lfu-cache",
+ "vars": [
+  {
+   "dir": 1,
+   "was": "满了先赶走用得最少的，一样少再赶最久没用的",
+   "now": "只看最近用过没有：满了赶走最久没用的；再多一个操作 `recent`，交出最近用过的 `k` 个编号",
+   "title": "能看最近用过的缓存",
+   "ask": "设计缓存 `LRUCache`：`put` 放东西，满了（个数等于 `capacity`）就赶走最久没用过的那个；`get` 取东西，没有交出 -1。`get` 和已有编号的 `put` 都算用过。`recent` 交出最近用过的至多 `k` 个编号，最近的排最前。",
+   "fn": "LRUCache",
+   "tests": [
+    {
+     "ops": [
+      "LRUCache",
+      "put",
+      "put",
+      "get",
+      "put",
+      "get",
+      "recent"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       10
+      ],
+      [
+       2,
+       20
+      ],
+      [
+       1
+      ],
+      [
+       3,
+       30
+      ],
+      [
+       2
+      ],
+      [
+       2
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      10,
+      null,
+      -1,
+      [
+       3,
+       1
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "LRUCache",
+      "put",
+      "put",
+      "put",
+      "get",
+      "put",
+      "get",
+      "put",
+      "recent"
+     ],
+     "args": [
+      [
+       3
+      ],
+      [
+       1,
+       10
+      ],
+      [
+       2,
+       20
+      ],
+      [
+       3,
+       30
+      ],
+      [
+       2
+      ],
+      [
+       4,
+       40
+      ],
+      [
+       1
+      ],
+      [
+       2,
+       22
+      ],
+      [
+       5
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      20,
+      null,
+      -1,
+      null,
+      [
+       2,
+       4,
+       3
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "LRUCache",
+      "put",
+      "put",
+      "get",
+      "get",
+      "recent"
+     ],
+     "args": [
+      [
+       1
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       3
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      -1,
+      2,
+      [
+       2
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "LRUCache",
+      "put",
+      "put",
+      "put",
+      "recent",
+      "get",
+      "recent"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       1,
+       5
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       2
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      [
+       1
+      ],
+      2,
+      [
+       2,
+       1
+      ]
+     ]
+    }
+   ],
+   "hint": "不用数次数了：一个 `OrderedDict` 按先后排好，用过的挪到最后，满了从最前面赶。再倒着数 `k` 个就是 `recent`。",
+   "bridge": "`values`、`add_use`、`get`、`put` 的骨架都不动。改了：不要 `counts`、`groups`、`min_count`，换成一本 `order`；`add_use` 只剩 `move_to_end`；赶人改成 `popitem(last=False)`。新加的 `recent` 倒着看 `order`。",
+   "idea": "还是原题缓存的骨架，只是赶人的规则变简单了：不看用了几次，只看谁最近用过。`order` 里越靠后越新，用过的挪到最后，满了赶最前面的。`recent` 倒着看 `order`，取前 `k` 个。例子里容量 2，放 1、2，取 1，放 3 时赶走 2，最后 `recent` 要 2 个，是 3、1，所以依次交出 [None, None, None, 10, None, -1, [3, 1]]。",
+   "code": "from collections import OrderedDict\n\nclass LRUCache:\n\n    def __init__(self, capacity: int):\n        self.capacity = capacity\n        self.values = {}\n        self.order = OrderedDict()\n\n    def add_use(self, key):\n        self.order.move_to_end(key)\n\n    def get(self, key: int) -> int:\n        if key not in self.values:\n            return -1\n        self.add_use(key)\n        return self.values[key]\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.values:\n            self.values[key] = value\n            self.add_use(key)\n            return\n        if len(self.values) == self.capacity:\n            old_key, _ = self.order.popitem(last=False)\n            del self.values[old_key]\n        self.values[key] = value\n        self.order[key] = True\n\n    def recent(self, k: int) -> List[int]:\n        result = []\n        for key in reversed(self.order):\n            if len(result) == k:\n                break\n            result.append(key)\n        return result",
+   "ex": [
+    "改了：只拿 `OrderedDict` 一样工具，原题按次数分组用的 defaultdict 这里用不着了。",
+    "",
+    "改了：盒子改名叫 `LRUCache`（最近最少使用），不再数用了几次，只看谁最近用过。",
+    "",
+    "和原题一样：造新储物柜时自动做的准备，`capacity` 是最多能放几样东西。",
+    "和原题一样：把容量记在盒子里。例子里容量是 2。",
+    "和原题一样：`values` 记事本（字典）：编号 → 格子里放的东西。",
+    "新加的：`order` 是一本记得先后顺序的字典：排在最前面的最久没用，排在最后面的刚用过。它取代了原题的次数表和分组。",
+    "",
+    "和原题一样：小帮手 `add_use(key)`：某个编号又被用了一次，就请它来记账。",
+    "改了：记账只剩一句：`move_to_end` 把这个编号挪到 `order` 的最后面，表示它刚被用过。例子里取了编号 1，顺序从 1、2 变成 2、1。",
+    "",
+    "和原题一样：`get`：按编号取东西。",
+    "和原题一样：如果记事本里没有这个编号……",
+    "和原题一样：……就交出 -1 表示没找到。例子里取编号 2 时它已经被赶走了，交出 -1。",
+    "和原题一样：找到了！它被用了一次，请小帮手 `add_use` 记账。",
+    "和原题一样：交出格子里的东西。例子里 `get` 编号 1 交出 10。",
+    "",
+    "和原题一样：`put`：把东西 `value` 放进编号 `key` 的格子。`None` 表示它不用交出什么。",
+    "和原题一样：如果这个编号已经在柜子里了……",
+    "和原题一样：……就把格子里的东西换成新的。",
+    "和原题一样：放东西也算用了一次，请 `add_use` 记账。",
+    "和原题一样：事情办完，直接结束。",
+    "和原题一样：走到这里说明是新编号。如果柜子已经满了……",
+    "改了：……就从 `order` 最前面拿走一个（`popitem(last=False)`），它就是最久没用的，不用再找「次数最少的那组」。例子里放 3 时拿走的是编号 2。",
+    "和原题一样：把被赶走的从 `values` 里删掉。原题还要删次数表，这里没有次数表了。",
+    "和原题一样：把新东西放进格子。",
+    "改了：把新编号写到 `order` 的最后面，它刚被 `put` 用过，是最新的。`True` 只是个占位的记号。",
+    "",
+    "新加的：新操作 `recent`：交出最近用过的至多 `k` 个编号，最近的排最前。`List[int]` 是说明书：交出一排整数。",
+    "新加的：`result` 是一个空盒子（列表），等会儿装编号。",
+    "新加的：`reversed` 把 `order` 倒过来，从最近用的开始一个一个看。例子里 `order` 是 1、3，倒着看是 3、1。",
+    "新加的：如果盒子里已经装够 `k` 个了……",
+    "新加的：……就跳出循环，不看了（`break` 是马上离开这个循环）。",
+    "新加的：还没够，就把这个编号放到盒子最后面。例子里 `recent` 要 2 个，依次装进 3、1。",
+    "新加的：交出盒子，最近的编号排在最前面。例子里交出 [3, 1]。"
+   ],
+   "q": "如果缓存只按「最近用过没有」来赶人，不再数用了多少次，再支持一个「看最近用过的 k 个」的操作，怎么做？",
+   "talk": "用一个 OrderedDict 按使用先后排好：用过的编号用 move_to_end 挪到最后，满了就 popitem(last=False) 赶走最前面的，这样 get、put 都是 O(1)。recent(k) 倒着遍历前 k 个编号，时间 O(k)。空间 O(capacity)。原来的 LFU 要次数表和分组，这里都不需要。",
+   "why": [
+    "容量是 2。\n1. `put(1, 10)`、`put(2, 20)`：顺序是 1、2（越靠后越新）。\n2. `get(1)` 交出 10，编号 1 挪到最后，顺序变成 2、1。\n3. `put(3, 30)`：柜子满了，赶走最前面的编号 2，放下 3，顺序是 1、3。\n4. `get(2)`：编号 2 已经被赶走，交出 -1。\n5. `recent(2)`：从最近的看起，先是 3，再是 1，交出 [3, 1]。\n所以答案是 [None, None, None, 10, None, -1, [3, 1]]",
+    "容量是 3。\n1. 放入 1、2、3，顺序是 1、2、3。\n2. `get(2)` 交出 20，顺序变成 1、3、2。\n3. `put(4, 40)`：满了，赶走最前面的 1，顺序是 3、2、4。\n4. `get(1)`：已经被赶走，交出 -1。\n5. `put(2, 22)`：编号 2 已经在柜子里，换成 22，并挪到最后，顺序是 3、4、2。\n6. `recent(5)`：倒着看，一共只有 3 个，依次是 2、4、3，交出 [2, 4, 3]。\n所以答案是 [None, None, None, None, 20, None, -1, None, [2, 4, 3]]"
+   ],
+   "s2": "原题的缓存要数每个编号用了几次，再分组赶人。现在只看谁最近用过：去掉 `counts`、`groups`、`min_count`，只留一本按先后排的 `order`，用过的挪到最后，满了赶最前面的。再加一个 `recent`，倒着看 `order` 取前 `k` 个编号。`get`、`put` 的骨架都没变。",
+   "en": {
+    "title": "LRU Cache With Recent Keys",
+    "ask": "Design `LRUCache`: `put` stores an item and, when the cache is full (size equals `capacity`), evicts the item unused for the longest time; `get` returns the item or -1. `get` and `put` on an existing key both count as a use. `recent(k)` returns up to `k` most recently used keys, newest first.",
+    "hint": "No counts any more: one `OrderedDict` keeps the order, moving a used key to the end and evicting from the front. Walk it backwards for `recent`.",
+    "was": "When full, evict the least frequently used item, ties broken by least recently used",
+    "now": "Only recency matters: when full evict the one unused longest, plus a new operation `recent` that returns the `k` most recently used keys",
+    "q": "If the cache only evicts by recency instead of counting uses, and must also report the k most recently used keys, how do you do it?",
+    "talk": "Keep an OrderedDict in usage order: move a used key to the end with move_to_end, and when full popitem(last=False) removes the front one, so get and put are O(1). recent(k) walks the dict backwards for k keys in O(k). Space is O(capacity). The LFU counts and groups are not needed."
+   },
+   "nick": {
+    "capacity": "容量",
+    "key": "编号",
+    "value": "东西",
+    "old_key": "被赶走的",
+    "_": "占位记号",
+    "k": "要几个",
+    "result": "结果盒"
+   }
+  },
+  {
+   "dir": 6,
+   "was": "东西放进去就一直在，只有柜子满了才会被赶走",
+   "now": "每样东西带一个存活时间 `ttl`，到了 `now + ttl` 就过期：不能再取到，也不再占位置",
+   "title": "会过期的缓存",
+   "ask": "设计缓存 `LFUCache`，`get` 和 `put` 都多带一个现在的时刻 `now`（只会往后走）。`put` 还带一个存活时间 `ttl`（至少是 1）：到 `now + ttl` 这一刻东西就过期，不能再取到，也不占位置。其他规则照旧，已有编号的 `put` 会换成新的 `ttl`。`capacity` 至少是 1。",
+   "fn": "LFUCache",
+   "tests": [
+    {
+     "ops": [
+      "LFUCache",
+      "put",
+      "put",
+      "get",
+      "get",
+      "put",
+      "get"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       10,
+       0,
+       3
+      ],
+      [
+       2,
+       20,
+       0,
+       9
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       3,
+       30,
+       3,
+       5
+      ],
+      [
+       2,
+       4
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      10,
+      -1,
+      null,
+      20
+     ]
+    },
+    {
+     "ops": [
+      "LFUCache",
+      "put",
+      "put",
+      "put",
+      "get",
+      "put",
+      "get",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       10,
+       0,
+       2
+      ],
+      [
+       2,
+       20,
+       0,
+       6
+      ],
+      [
+       1,
+       11,
+       1,
+       5
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       3,
+       30,
+       2,
+       3
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       1,
+       6
+      ],
+      [
+       3,
+       6
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      11,
+      null,
+      -1,
+      30,
+      -1,
+      -1
+     ]
+    },
+    {
+     "ops": [
+      "LFUCache",
+      "put",
+      "put",
+      "get",
+      "put",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       1,
+       0,
+       10
+      ],
+      [
+       2,
+       2,
+       0,
+       10
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       3,
+       3,
+       2,
+       10
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       3,
+       3
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      1,
+      null,
+      -1,
+      1,
+      3
+     ]
+    },
+    {
+     "ops": [
+      "LFUCache",
+      "put",
+      "get",
+      "put",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       1
+      ],
+      [
+       1,
+       5,
+       0,
+       2
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       6,
+       2,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       1,
+       4
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      5,
+      null,
+      6,
+      -1
+     ]
+    }
+   ],
+   "hint": "给每个编号记一个过期时刻 `expire`，用堆 `heap` 找最早过期的；每次 `get`、`put` 先 `clean(now)` 清走过期的。",
+   "bridge": "`values`、`counts`、`groups`、`add_use` 都不动。新加了 `expire`、`heap` 和 `clean`；`get`、`put` 开头先 `clean`；满了赶人前，要用 `while` 把空了的 `min_count` 往上挪，因为清走过期的东西可能让那一组空了。",
+   "idea": "还是原题的 LFU：按使用次数分组，满了赶用得最少、最久没用的。新加的是过期：每个编号记一个过期时刻，放进小根堆；每次操作先把堆里到点的清出去。清掉以后 `min_count` 可能指着空组，要往上找。例子里容量 2，编号 1 在时刻 3 过期被清走，放 3 时柜子没满，所以依次交出 [None, None, None, 10, -1, None, 20]。",
+   "code": "import heapq\nfrom collections import defaultdict, OrderedDict\n\nclass LFUCache:\n\n    def __init__(self, capacity: int):\n        self.capacity = capacity\n        self.values = {}\n        self.counts = {}\n        self.expire = {}\n        self.heap = []\n        self.groups = defaultdict(OrderedDict)\n        self.min_count = 0\n\n    def add_use(self, key):\n\n        count = self.counts[key]\n        del self.groups[count][key]\n        if count == self.min_count and len(self.groups[count]) == 0:\n            self.min_count = count + 1\n        self.counts[key] = count + 1\n        self.groups[count + 1][key] = True\n\n    def clean(self, now):\n        while self.heap and self.heap[0][0] <= now:\n            when, key = heapq.heappop(self.heap)\n            if self.expire.get(key) == when:\n                del self.groups[self.counts[key]][key]\n                del self.values[key]\n                del self.counts[key]\n                del self.expire[key]\n\n    def get(self, key: int, now: int) -> int:\n        self.clean(now)\n        if key not in self.values:\n            return -1\n        self.add_use(key)\n        return self.values[key]\n\n    def put(self, key: int, value: int, now: int, ttl: int) -> None:\n        self.clean(now)\n        if key in self.values:\n            self.values[key] = value\n            self.expire[key] = now + ttl\n            heapq.heappush(self.heap, (now + ttl, key))\n            self.add_use(key)\n            return\n        if len(self.values) == self.capacity:\n            while len(self.groups[self.min_count]) == 0:\n                self.min_count += 1\n            old_key, _ = self.groups[self.min_count].popitem(last=False)\n            del self.values[old_key]\n            del self.counts[old_key]\n            del self.expire[old_key]\n        self.values[key] = value\n        self.counts[key] = 1\n        self.expire[key] = now + ttl\n        heapq.heappush(self.heap, (now + ttl, key))\n        self.groups[1][key] = True\n        self.min_count = 1",
+   "ex": [
+    "新加的：拿来 `heapq`（堆）工具：它能让最早过期的东西永远排在最前面。",
+    "和原题一样：从 `collections` 工具箱拿 `defaultdict` 和 `OrderedDict` 两样工具。",
+    "",
+    "和原题一样：`LFUCache` 是储物柜的名字，本领都写在这里面。",
+    "",
+    "和原题一样：造新储物柜时自动做的准备，`capacity` 是最多能放几样东西。",
+    "和原题一样：把容量记在盒子里。例子里容量是 2。",
+    "和原题一样：`values` 记事本（字典）：编号 → 格子里放的东西。",
+    "和原题一样：`counts` 记事本：编号 → 这个编号用过几次。",
+    "新加的：`expire` 记事本：编号 → 过期时刻。到了这个时刻，这样东西就不能再取了。",
+    "新加的：`heap` 是一个堆（用 `heapq` 管的列表），放（过期时刻，编号）。最早过期的永远在最前面 `heap[0]`。",
+    "和原题一样：`groups` 按用过几次分组，每组有一本记先后顺序的小本子。",
+    "和原题一样：`min_count` 记最少的使用次数，先写 0。",
+    "",
+    "和原题一样：小帮手 `add_use(key)`：某个编号又被用了一次，就请它来记账。",
+    "",
+    "和原题一样：先查出它原来用了几次，记作 `count`。",
+    "和原题一样：把它从原来那组的小本子里划掉。",
+    "和原题一样：如果它原来就在最少次数那组，而且那组现在空了……",
+    "和原题一样：……最少次数就变成 `count + 1`，因为它刚搬去那一组。",
+    "和原题一样：它的使用次数加 1。",
+    "和原题一样：写到「用了 count+1 次」那组小本子的最后面，表示它是这组里最近用过的。",
+    "",
+    "新加的：新的小帮手 `clean(now)`：在 `now` 这个时刻，把所有已经过期的东西清出去，让它们不再占位置。",
+    "新加的：只要堆里最早的那条过期时刻 `heap[0][0]` 已经到了（小于等于 `now`），就继续清。",
+    "新加的：把这一条拿出来：`when` 是它记下的过期时刻，`key` 是编号。",
+    "新加的：堆里的条目可能是旧的（编号后来换了过期时刻，或已被赶走）。记事本里的时刻还等于 `when`，这条才算数。`get` 是「有就读，没有交出 None」。",
+    "新加的：把它从所在那组的小本子里划掉。",
+    "新加的：从 `values` 里删掉。",
+    "新加的：从 `counts` 里删掉。",
+    "新加的：从 `expire` 里删掉，它彻底离开柜子了。",
+    "",
+    "改了：`get` 多了一个参数 `now`：现在是什么时刻。",
+    "新加的：先把已经过期的清走，过期的就当没有。例子里 `get` 编号 1 时现在是 3，它的过期时刻也是 3，被清走，交出 -1。",
+    "和原题一样：如果记事本里没有这个编号……",
+    "和原题一样：……就交出 -1 表示没找到。过期被清走的编号也会走到这里。",
+    "和原题一样：找到了！它被用了一次，请小帮手 `add_use` 记账。",
+    "和原题一样：交出格子里的东西。",
+    "",
+    "改了：`put` 多了两个参数：`now` 是现在的时刻，`ttl` 是这样东西能活多久，过期时刻是 `now + ttl`。",
+    "新加的：放东西之前也先清走过期的。过期的不占位置，就不会白白赶走还活着的东西。例子里放 3 时编号 1 已经清走，柜子没满。",
+    "和原题一样：如果这个编号已经在柜子里了（而且还没过期）……",
+    "和原题一样：……就把格子里的东西换成新的。",
+    "新加的：已有的编号换新东西，过期时刻也换成新的：从现在起再活 `ttl`。",
+    "新加的：把（新的过期时刻，编号）放进堆。旧的那条留在堆里，排到最前面时发现不算数，就扔掉。",
+    "和原题一样：找到了！它被用了一次，请小帮手 `add_use` 记账。",
+    "和原题一样：事情办完，直接结束。",
+    "和原题一样：走到这里说明是新编号。如果柜子已经满了（清走过期的以后还是满的）……",
+    "新加的：清走过期的东西以后，`min_count` 那一组可能已经空了，不能在空组里赶人。只要这一组是空的……",
+    "新加的：……就往上挪一组，直到找到有人的那一组。",
+    "和原题一样：在用得最少的那组里，赶走最早排进去的那个。`_` 表示一起拿出来的记号用不着。",
+    "和原题一样：把被赶走的从 `values` 里删掉。",
+    "和原题一样：也从 `counts` 里删掉，它彻底离开柜子了。",
+    "新加的：也从 `expire` 里删掉，它彻底离开柜子了。",
+    "和原题一样：……就把格子里的东西换成新的。",
+    "和原题一样：新东西刚被 `put` 用了 1 次。",
+    "新加的：记下新东西的过期时刻。",
+    "新加的：也放进堆里，等它过期时能被找到。",
+    "和原题一样：把它写到「用了 1 次」那组小本子的最后面。",
+    "和原题一样：新来的只用了 1 次，所以现在最少的次数一定是 1。"
+   ],
+   "q": "如果缓存里每样东西都有存活时间，过期的东西不能再取到、也不能占位置，还要保持高效，你怎么改这个 LFU？",
+   "talk": "每个编号多记一个过期时刻，同时放进一个按过期时刻排的小根堆。每次操作先弹出堆顶已经到点的条目并删除（旧条目对不上就扔掉），再照 LFU 做。清走东西后最少次数要用 while 往上找非空的组。每样东西最多进出堆一次，摊下来每次操作 O(log n)，空间 O(n)。",
+   "why": [
+    "容量是 2。\n1. `put(1, 10, 0, 3)`：时刻 0 放入编号 1，过期时刻是 0 + 3 = 3。\n2. `put(2, 20, 0, 9)`：编号 2 的过期时刻是 9。\n3. `get(1, 2)`：时刻 2，3 还没到，交出 10，编号 1 用了 2 次。\n4. `get(1, 3)`：时刻 3 到了，编号 1 过期被清走，交出 -1。\n5. `put(3, 30, 3, 5)`：柜子里只剩编号 2，没满，直接放下，不赶人。\n6. `get(2, 4)`：编号 2 还活着，交出 20。\n所以答案是 [None, None, None, 10, -1, None, 20]",
+    "容量是 2。\n1. 时刻 0 放入编号 1（过期时刻 2）和编号 2（过期时刻 6）。\n2. `put(1, 11, 1, 5)`：编号 1 还活着，换成 11，过期时刻变成 1 + 5 = 6，用了 2 次。\n3. `get(1, 2)`：旧的过期时刻 2 已经不算数，交出 11，用了 3 次。\n4. `put(3, 30, 2, 3)`：柜子满了，编号 2 只用了 1 次，赶走它；编号 3 的过期时刻是 5。\n5. `get(2, 2)` 交出 -1；`get(3, 4)` 交出 30。\n6. `get(1, 6)`：时刻 6，编号 1 过期，交出 -1；`get(3, 6)`：编号 3 在 5 就过期了，交出 -1。\n所以答案是 [None, None, None, None, 11, None, -1, 30, -1, -1]"
+   ],
+   "s2": "原题的缓存里东西不会自己消失，只有满了才被赶走。现在每样东西带一个存活时间：多记一本 `expire`（过期时刻）和一个小根堆 `heap`，每次 `get`、`put` 先 `clean(now)` 把到点的东西清走。清走会让最少次数那组变空，所以赶人前要用 `while` 把 `min_count` 往上挪。",
+   "en": {
+    "title": "Cache With Expiring Items",
+    "ask": "Design `LFUCache` where `get` and `put` also take the current time `now` (it never goes backwards). `put` also takes a lifetime `ttl` (at least 1): the item expires at time `now + ttl` and then cannot be fetched and takes no room. Other rules stay the same; putting an existing key refreshes its `ttl`. `capacity` is at least 1.",
+    "hint": "Keep an expiry time per key in `expire` and a heap `heap` to find the earliest one; every `get` and `put` first runs `clean(now)`.",
+    "was": "Items stay forever and are only evicted when the cache is full",
+    "now": "Every item has a lifetime `ttl` and expires at `now + ttl`: it cannot be fetched and takes no room",
+    "q": "If every item in the cache has a time to live, expired items cannot be returned or occupy space, and it must stay efficient, how do you change this LFU?",
+    "talk": "Store an expiry time per key and also push it into a min heap by expiry time. Every operation first pops entries that are due and deletes them (stale entries that no longer match are dropped), then runs the normal LFU logic. After removals the minimum frequency may point at an empty group, so move it up with a while loop. Each item enters and leaves the heap once, so each operation is amortized O(log n) and space is O(n)."
+   },
+   "nick": {
+    "capacity": "容量",
+    "key": "编号",
+    "value": "东西",
+    "now": "现在时刻",
+    "ttl": "能活多久",
+    "count": "使用次数",
+    "when": "过期时刻",
+    "old_key": "被赶走的",
+    "_": "占位记号"
+   }
+  },
+  {
+   "dir": 7,
+   "was": "一次只有一个人来调用 `get`、`put`，一个一个办",
+   "now": "好几个线程同时发请求：每个请求带到达时刻和线程号，要像「一把锁」那样排成一条队，一个一个办",
+   "title": "多线程同时来的请求",
+   "ask": "给 `LFUCache` 加一个 `process`，一次收到好几个线程同时发来的 `requests`，每个是 [时刻, 线程号, \"get\", 编号] 或 [时刻, 线程号, \"put\", 编号, 东西]。像加了一把锁：一次只办一个，时刻早的先办，同一时刻线程号小的先办。交出一个列表：按 `requests` 原来的顺序，`get` 的结果（东西或 -1），`put` 写 None。",
+   "fn": "LFUCache",
+   "tests": [
+    {
+     "ops": [
+      "LFUCache",
+      "process"
+     ],
+     "args": [
+      [
+       1
+      ],
+      [
+       [
+        [
+         2,
+         1,
+         "get",
+         1
+        ],
+        [
+         1,
+         1,
+         "put",
+         1,
+         10
+        ]
+       ]
+      ]
+     ],
+     "out": [
+      null,
+      [
+       10,
+       null
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "LFUCache",
+      "process"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       [
+        [
+         3,
+         2,
+         "put",
+         3,
+         30
+        ],
+        [
+         1,
+         1,
+         "put",
+         1,
+         10
+        ],
+        [
+         1,
+         2,
+         "put",
+         2,
+         20
+        ],
+        [
+         2,
+         1,
+         "get",
+         1
+        ],
+        [
+         4,
+         1,
+         "get",
+         2
+        ],
+        [
+         4,
+         2,
+         "get",
+         3
+        ],
+        [
+         3,
+         1,
+         "get",
+         3
+        ]
+       ]
+      ]
+     ],
+     "out": [
+      null,
+      [
+       null,
+       null,
+       null,
+       10,
+       -1,
+       30,
+       -1
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "LFUCache",
+      "process",
+      "process"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       [
+        [
+         1,
+         1,
+         "put",
+         1,
+         5
+        ],
+        [
+         1,
+         2,
+         "put",
+         2,
+         6
+        ]
+       ]
+      ],
+      [
+       [
+        [
+         2,
+         2,
+         "get",
+         2
+        ],
+        [
+         2,
+         1,
+         "get",
+         1
+        ],
+        [
+         3,
+         1,
+         "put",
+         3,
+         7
+        ],
+        [
+         4,
+         1,
+         "get",
+         1
+        ]
+       ]
+      ]
+     ],
+     "out": [
+      null,
+      [
+       null,
+       null
+      ],
+      [
+       6,
+       5,
+       null,
+       -1
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "LFUCache",
+      "process"
+     ],
+     "args": [
+      [
+       1
+      ],
+      [
+       [
+        [
+         5,
+         3,
+         "put",
+         9,
+         90
+        ],
+        [
+         5,
+         1,
+         "put",
+         8,
+         80
+        ],
+        [
+         5,
+         2,
+         "get",
+         8
+        ],
+        [
+         5,
+         4,
+         "get",
+         9
+        ]
+       ]
+      ]
+     ],
+     "out": [
+      null,
+      [
+       null,
+       null,
+       80,
+       90
+      ]
+     ]
+    }
+   ],
+   "hint": "一把锁的效果就是排成一条队：按（时刻，线程号）排序，再一个一个调用原来的 `get`、`put`，答案填回原来的位置。",
+   "bridge": "整个缓存（`values`、`counts`、`groups`、`add_use`、`get`、`put`）原样不动。只新加一个 `process`：把请求按（时刻，线程号）排队，逐个调用 `get`、`put`，结果按请求原来的位置填进 `results`。",
+   "idea": "缓存本身还是原题的 LFU，一个字都不用改。多线程要保证结果不乱，办法就是让所有请求排成一条队、一次只办一个，这正是一把锁的效果。所以按（到达时刻，线程号）排序，再一个一个办。例子里容量 1，时刻 2 的 `get` 要在时刻 1 的 `put` 之后才办，先放后取，所以交出 [None, [10, None]]。",
+   "code": "from collections import defaultdict, OrderedDict\n\nclass LFUCache:\n\n    def __init__(self, capacity: int):\n        self.capacity = capacity\n        self.values = {}\n        self.counts = {}\n        self.groups = defaultdict(OrderedDict)\n        self.min_count = 0\n\n    def add_use(self, key):\n\n        count = self.counts[key]\n        del self.groups[count][key]\n        if count == self.min_count and len(self.groups[count]) == 0:\n            self.min_count = count + 1\n        self.counts[key] = count + 1\n        self.groups[count + 1][key] = True\n\n    def get(self, key: int) -> int:\n        if key not in self.values:\n            return -1\n        self.add_use(key)\n        return self.values[key]\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.values:\n            self.values[key] = value\n            self.add_use(key)\n            return\n        if len(self.values) == self.capacity:\n            old_key, _ = self.groups[self.min_count].popitem(last=False)\n            del self.values[old_key]\n            del self.counts[old_key]\n        self.values[key] = value\n        self.counts[key] = 1\n        self.groups[1][key] = True\n        self.min_count = 1\n\n    def process(self, requests: list) -> list:\n        queue = []\n        for index, request in enumerate(requests):\n            queue.append((request[0], request[1], index))\n        queue.sort()\n        results = [None] * len(requests)\n        for _, _, index in queue:\n            request = requests[index]\n            if request[2] == \"get\":\n                results[index] = self.get(request[3])\n            else:\n                self.put(request[3], request[4])\n        return results",
+   "ex": [
+    "和原题一样：从 `collections` 工具箱拿 `defaultdict` 和 `OrderedDict` 两样工具。",
+    "",
+    "和原题一样：`LFUCache` 是储物柜的名字，本领都写在这里面。",
+    "",
+    "和原题一样：造新储物柜时自动做的准备，`capacity` 是最多能放几样东西。",
+    "和原题一样：把容量记在盒子里。例子里容量是 1。",
+    "和原题一样：`values` 记事本（字典）：编号 → 格子里放的东西。",
+    "和原题一样：`counts` 记事本：编号 → 这个编号用过几次。",
+    "和原题一样：`groups` 按用过几次分组，每组有一本记先后顺序的小本子。",
+    "和原题一样：`min_count` 记最少的使用次数，先写 0。",
+    "",
+    "和原题一样：小帮手 `add_use(key)`：某个编号又被用了一次，就请它来记账。",
+    "",
+    "和原题一样：先查出它原来用了几次，记作 `count`。",
+    "和原题一样：把它从原来那组的小本子里划掉。",
+    "和原题一样：如果它原来就在最少次数那组，而且那组现在空了……",
+    "和原题一样：……最少次数就变成 `count + 1`，因为它刚搬去那一组。",
+    "和原题一样：它的使用次数加 1。",
+    "和原题一样：写到「用了 count+1 次」那组小本子的最后面，表示它是这组里最近用过的。",
+    "",
+    "和原题一样：`get`：按编号取东西。",
+    "和原题一样：如果记事本里没有这个编号……",
+    "和原题一样：……就交出 -1 表示没找到。",
+    "和原题一样：找到了！它被用了一次，请小帮手 `add_use` 记账。",
+    "和原题一样：交出格子里的东西。",
+    "",
+    "和原题一样：`put`：把东西 `value` 放进编号 `key` 的格子。`None` 表示它不用交出什么。",
+    "和原题一样：如果这个编号已经在柜子里了……",
+    "和原题一样：……就把格子里的东西换成新的。",
+    "和原题一样：放东西也算用了一次，请 `add_use` 记账。",
+    "和原题一样：事情办完，直接结束。",
+    "和原题一样：走到这里说明是新编号。如果柜子已经满了……",
+    "和原题一样：在用得最少的那组里，赶走最早排进去的那个。`_` 表示一起拿出来的记号用不着。",
+    "和原题一样：把被赶走的从 `values` 里删掉。",
+    "和原题一样：也从 `counts` 里删掉，它彻底离开柜子了。",
+    "和原题一样：把新东西放进格子。",
+    "和原题一样：新东西刚被 `put` 用了 1 次。",
+    "和原题一样：把它写到「用了 1 次」那组小本子的最后面。",
+    "和原题一样：新来的只用了 1 次，所以现在最少的次数一定是 1。",
+    "",
+    "新加的：新操作 `process`：一次收到一批请求 `requests`，每个请求带着到达时刻、线程号、做什么、编号，`put` 还多带一个东西。",
+    "新加的：`queue` 是排队用的空盒子，等会儿装（时刻，线程号，第几个请求）。",
+    "新加的：`enumerate` 一个一个拿出请求，同时报出它是第几个（`index`，从 0 数）。",
+    "新加的：登记一条：到达时刻 `request[0]`、线程号 `request[1]`、原来的位置 `index`。例子里第 0 个请求登记成 (2, 1, 0)，第 1 个是 (1, 1, 1)。",
+    "新加的：`sort` 排队：先比到达时刻，时刻一样再比线程号。这就是「一把锁」的效果：所有请求排成一条队，一次只办一个。例子里 (1, 1, 1) 排到 (2, 1, 0) 前面。",
+    "新加的：`results` 先放好和请求一样多的空位，等会儿按原来的位置填答案。",
+    "新加的：按排好的队，一个一个来办。`_` 是用不着的时刻和线程号，只要原来的位置 `index`。",
+    "新加的：根据位置找回这个请求。",
+    "新加的：如果这个请求要做的是 `get`……",
+    "新加的：……就办 `get`，答案（东西或 -1）填到它原来的位置。",
+    "新加的：否则就是 `put`……",
+    "新加的：……办 `put`，编号是 `request[3]`，东西是 `request[4]`。`put` 不交出什么，位置上留着 `None`。",
+    "新加的：按原来的顺序交出每个请求的答案。例子里交出 [10, None]。"
+   ],
+   "q": "如果好几个线程同时调用这个缓存的 get 和 put，怎么保证结果不乱？",
+   "talk": "LFU 里的次数表、分组和最小次数是几个互相牵连的结构，两个线程同时改会乱，而且最小次数是全局的，分段加锁很难。最稳的办法是整个缓存一把锁，一次只让一个线程动：等价于把所有请求按先后排成一条队再一个一个办。排序 O(m log m)，每个请求 O(1)，空间 O(m)。",
+   "why": [
+    "容量是 1，两个请求：\n1. 登记：第 0 个请求是 (2, 1, 0)，第 1 个是 (1, 1, 1)。\n2. 排队：(1, 1, 1) 在前，(2, 1, 0) 在后。\n3. 先办第 1 个请求：`put` 编号 1、东西 10。\n4. 再办第 0 个请求：`get` 编号 1，交出 10。\n5. 按原来的位置填答案：第 0 个是 10，第 1 个（`put`）是 None。\n所以答案是 [None, [10, None]]",
+    "容量是 2，七个请求，先排队：\n1. 时刻 1：线程 1 `put` 编号 1（东西 10），线程 2 `put` 编号 2（东西 20）。\n2. 时刻 2：线程 1 `get` 编号 1，交出 10，编号 1 用了 2 次。\n3. 时刻 3：线程 1 `get` 编号 3，还没放，交出 -1；线程 2 `put` 编号 3：满了，编号 2 只用了 1 次，赶走它。\n4. 时刻 4：线程 1 `get` 编号 2，交出 -1；线程 2 `get` 编号 3，交出 30。\n5. 按原来的位置填：第 0、1、2 个是 `put`，都是 None；第 3 个是 10，第 4 个是 -1，第 5 个是 30，第 6 个是 -1。\n所以答案是 [None, [None, None, None, 10, -1, 30, -1]]"
+   ],
+   "s2": "原题的缓存假设一次只有一个人用。现在好几个线程同时发请求：要保证结果不乱，办法就是加一把锁，让请求一个一个办。这里把「加锁」变成一个能运行的小题：新加 `process`，把请求按（到达时刻，线程号）排成一条队，逐个调用原来的 `get`、`put`，缓存本身一行都不用改。",
+   "en": {
+    "title": "Requests From Many Threads",
+    "ask": "Add a method `process` to `LFUCache`. It receives the `requests` that several threads send at the same moment, each one `[time, thread, \"get\", key]` or `[time, thread, \"put\", key, value]`. Act as if a lock were held: handle one at a time, earlier time first, and for equal time the smaller thread number first. Return a list in the original order of `requests`: the result of each `get` (the value or -1) and None for each `put`.",
+    "hint": "A lock simply lines everything up: sort by (time, thread), call the old `get` and `put` one by one, and write each answer back to its original place.",
+    "was": "Only one caller uses `get` and `put` at a time, one after another",
+    "now": "Several threads send requests at once; each has an arrival time and a thread number and they must be handled in one queue, like under a single lock",
+    "q": "If several threads call get and put on this cache at the same time, how do you keep the results correct?",
+    "talk": "The count table, the groups and the minimum count are tied together, so two threads changing them at once would corrupt it, and the minimum is global so splitting locks is hard. The safest way is one lock for the whole cache so only one thread works at a time, which is the same as lining all requests up and handling them one by one. Sorting is O(m log m), each request is O(1), and space is O(m)."
+   },
+   "nick": {
+    "capacity": "容量",
+    "key": "编号",
+    "value": "东西",
+    "count": "使用次数",
+    "old_key": "被赶走的",
+    "_": "占位记号",
+    "requests": "一批请求",
+    "queue": "队伍",
+    "index": "原位置",
+    "request": "这个请求",
+    "results": "答案们"
+   }
+  }
+ ]
+}

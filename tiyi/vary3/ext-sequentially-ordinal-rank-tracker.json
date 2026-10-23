@@ -1,0 +1,232 @@
+{
+ "id": "ext-sequentially-ordinal-rank-tracker",
+ "var": {
+  "q": "如果用户看完排名还想往回翻，要多一个查上一名的操作呢？",
+  "was": "只能用 `get` 一名一名往后查：第 i 次查询交出第 i 好的景点",
+  "now": "多一个 `prev`：往回翻一名，名次 i 减 1，交出现在排第 i 好的景点",
+  "title": "还能往回翻一名",
+  "ask": "设计 `SORTracker`：`add` 加入一个景点，名字是 `name`、分数是 `score`（分高的更好；同分时名字按字母顺序靠前的更好；名字都不一样）。查询有一个名次 i，一开始是 0：`get` 让 i 加 1，交出现在排第 i 好的名字；新加的 `prev` 让 i 减 1，也交出现在排第 i 好的名字。保证 `get` 时景点够多，`prev` 时 i 至少是 2。",
+  "fn": "SORTracker",
+  "tests": [
+   {
+    "ops": [
+     "SORTracker",
+     "add",
+     "add",
+     "get",
+     "get",
+     "add",
+     "prev"
+    ],
+    "args": [
+     [],
+     [
+      "bob",
+      2
+     ],
+     [
+      "amy",
+      3
+     ],
+     [],
+     [],
+     [
+      "cat",
+      5
+     ],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     "amy",
+     "bob",
+     null,
+     "cat"
+    ]
+   },
+   {
+    "ops": [
+     "SORTracker",
+     "add",
+     "add",
+     "add",
+     "get",
+     "get",
+     "get",
+     "prev",
+     "prev",
+     "get"
+    ],
+    "args": [
+     [],
+     [
+      "alps",
+      2
+     ],
+     [
+      "bradford",
+      2
+     ],
+     [
+      "orland",
+      4
+     ],
+     [],
+     [],
+     [],
+     [],
+     [],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     "orland",
+     "alps",
+     "bradford",
+     "alps",
+     "orland",
+     "alps"
+    ]
+   },
+   {
+    "ops": [
+     "SORTracker",
+     "add",
+     "add",
+     "get",
+     "add",
+     "get",
+     "prev",
+     "add",
+     "get",
+     "get"
+    ],
+    "args": [
+     [],
+     [
+      "bradford",
+      2
+     ],
+     [
+      "branford",
+      3
+     ],
+     [],
+     [
+      "alps",
+      2
+     ],
+     [],
+     [],
+     [
+      "orland",
+      2
+     ],
+     [],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     "branford",
+     null,
+     "alps",
+     "branford",
+     null,
+     "alps",
+     "bradford"
+    ]
+   },
+   {
+    "ops": [
+     "SORTracker",
+     "add",
+     "add",
+     "add",
+     "get",
+     "get",
+     "add",
+     "prev"
+    ],
+    "args": [
+     [],
+     [
+      "x",
+      1
+     ],
+     [
+      "y",
+      1
+     ],
+     [
+      "z",
+      1
+     ],
+     [],
+     [],
+     [
+      "w",
+      1
+     ],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     "x",
+     "y",
+     null,
+     "w"
+    ]
+   }
+  ],
+  "hint": "往回翻正好是 `get` 反过来做：把前排 `front` 里最差的那个请回后排 `back`，前排最上面的就是新的第 i 名。",
+  "code": "class Place:\n    # helper: inside a heap, the WORSE place counts as the smaller one\n    def __init__(self, score, name):\n        self.score = score\n        self.name = name\n\n    def __lt__(self, other):\n        if self.score != other.score:\n            return self.score < other.score\n        return self.name > other.name\n\n\nclass SORTracker:\n\n    def __init__(self):\n        self.front = []   # the best places so far; the worst of them is on top\n        self.back = []    # all other places; the best of them is on top\n\n    def add(self, name: str, score: int) -> None:\n        heapq.heappush(self.front, Place(score, name))\n        worst = heapq.heappop(self.front)\n        heapq.heappush(self.back, (-worst.score, worst.name))\n\n    def get(self) -> str:\n        negative_score, name = heapq.heappop(self.back)\n        heapq.heappush(self.front, Place(-negative_score, name))\n        return name\n\n    def prev(self) -> str:\n        # step back one place: the worst one in front goes back\n        worst = heapq.heappop(self.front)\n        heapq.heappush(self.back, (-worst.score, worst.name))\n        return self.front[0].name",
+  "bridge": "原题的 `add`、`get` 一行没动。新加的 `prev` 借用 `add` 里的两句 `worst = heapq.heappop(self.front)` 和 `heapq.heappush(self.back, (-worst.score, worst.name))`：前排最差的回到后排；再交出前排最上面的 `self.front[0].name`。",
+  "idea": "还是原题的「前排后排两个堆」：前排 `front` 正好坐着前 i 名，最上面是其中最差的，也就是第 i 名。往回翻一名，就是让前排少坐一个人：把最上面那个最差的请回后排 `back`，前排剩下 i-1 个，最上面的就是第 i-1 名。例子里先查出 amy、bob；加进 cat 后前排是 amy、cat，往回翻把 amy 请回后排，所以交出 [None, None, None, \"amy\", \"bob\", None, \"cat\"]。",
+  "talk": "可以这样说：还是前排、后排两个堆，往回翻就是把前排最差的请回后排，正好是 `get` 的反操作。`add`、`get`、`prev` 每次都是 O(log n)，空间 O(n)。如果要随便跳到第 j 名，就要换成能按名次查找的有序结构，比如平衡树。",
+  "ex": [
+   "和原题一样：`Place` 盒子装一个景点的分数和名字。",
+   "和原题一样：说明：放进堆里时，更差的景点算「更小」。",
+   "和原题一样：做新盒子时收下分数 `score` 和名字 `name`。",
+   "和原题一样：记下分数。",
+   "和原题一样：记下名字。",
+   "",
+   "和原题一样：`__lt__` 告诉堆谁算「更小」。",
+   "和原题一样：分数不一样时……",
+   "和原题一样：……分低的更差，算更小。",
+   "和原题一样：同分时名字按字母顺序排在后面的更差。",
+   "",
+   "",
+   "和原题一样：排行榜盒子 `SORTracker`。",
+   "",
+   "和原题一样：做新排行榜时的准备。",
+   "和原题一样：前排 `front` 坐前 i 名，最上面是其中最差的。",
+   "和原题一样：后排 `back` 坐其余的，最上面是其中最好的。",
+   "",
+   "和原题一样：`add` 加入一个景点。",
+   "和原题一样：新景点先挤进前排。例子里加 cat 时，前排变成 amy、bob、cat。",
+   "和原题一样：前排人数不能变：拿出最差的 `worst`。例子里加 cat 时拿出 bob。",
+   "和原题一样：把它放进后排，存成（负分数, 名字）。",
+   "",
+   "和原题一样：`get` 往后查一名。",
+   "和原题一样：拿出后排最好的。例子里第 1 次拿到 amy，第 2 次拿到 bob。",
+   "和原题一样：请它坐到前排，它就是第 i 名。",
+   "和原题一样：交出名字。例子里先交出 amy，再交出 bob。",
+   "",
+   "新加的：新方法 `prev`：往回翻一名，名次 i 减 1，交出新的第 i 名的名字。",
+   "新加的：说明：往回退一名，前排最差的那个回到后排。",
+   "新加的：拿出前排最上面、也就是最差的那个，叫它 `worst`。例子里前排是 amy、cat，拿出 amy。",
+   "新加的：把它放回后排，和 `add` 里的写法一模一样。例子里 amy 回到后排。",
+   "新加的：`self.front[0]` 是前排最上面的，也就是现在的第 i 名，交出它的名字。例子里前排只剩 cat，交出 cat。"
+  ]
+ }
+}

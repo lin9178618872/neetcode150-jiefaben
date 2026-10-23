@@ -1,0 +1,939 @@
+=== ID: ext-minimum-days-to-score-exactly-n-points
+接着刷 · Minimum Days to Score Exactly N Points（得到恰好 N 分的最少天数）
+题意：每天可以拿分或休息，连着拿分时每天依次得 1、2、3… 分，休息后又从 1 分算：总分恰好是 n 最少要几天？
+解题总结：每段连胜后面都配 1 天休息：帮手 `cost` 从最长的连胜试起，剩下的分交给更小的自己算，算过的记进 `self.memo`；赢不了纪录就停，最后减去多算的 1 天。
+步骤：`self.memo` 先写上 0 分要 0 天，答案是 `self.cost(n) - 1`（最后一段不用休息） / `cost` 里：算过的分数直接从记事本翻出来 / 先找出不超分的最长连胜 `streak`：再多一天就超过 `points` 才停 / 从长到短试：连胜拿 `gained` 分，花 `streak + 1` 天，剩下的分请 `self.cost` 算 / `best` 留最少天数；`2 * points < best * streak` 不成立了就停，不用再试更短的 / 把 `best` 写进记事本，再交出去
+技巧：记忆化递归（算过就记进本子）：同一个分数只算一次，下次直接翻 / 剪枝（提前停下）：连胜越短每天拿分越少，连最好情况都赢不了纪录就停 / 先多算再减掉：每段都配 1 天休息，最后统一减 1，算起来更整齐
+关键行：第 17 行 这段连胜加休息共 streak+1 天，剩下的分交给更小的自己去算；第 15 行 连胜越短每天拿分越少，连最好情况都赢不了纪录就停；第 5 行 每段连胜后都多算了一天休息，最后一段不用休息，所以减 1
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minDays(self, n: int) -> int:
+  3 |         self.memo = {0: 0}
+  4 |         # cost() counts one rest day after every streak; the last one is not needed
+  5 |         return self.cost(n) - 1
+  7 |     def cost(self, points: int) -> int:
+  8 |         if points in self.memo:
+  9 |             return self.memo[points]
+ 10 |         streak = 1
+ 11 |         while (streak + 1) * (streak + 2) // 2 <= points:
+ 12 |             streak += 1
+ 13 |         best = float('inf')
+ 14 |         # shorter streaks earn fewer points per day: stop once they cannot beat best
+ 15 |         while streak >= 1 and 2 * points < best * streak:
+ 16 |             gained = streak * (streak + 1) // 2
+ 17 |             days = streak + 1 + self.cost(points - gained)
+ 18 |             best = min(best, days)
+ 19 |             streak -= 1
+ 20 |         self.memo[points] = best
+ 21 |         return best
+
+=== ID: ext-maximum-product-of-three-numbers
+接着刷 · Maximum Product of Three Numbers（三个数的最大乘积）
+题意：从一排整数里挑出三个数乘起来，乘积最大能是多少？
+解题总结：先把 `nums` 从小到大排好，最大乘积只可能是最大的三个相乘（`three_big`），或最小的两个乘最大的（`two_small_one_big`），挑大的。
+步骤：`nums.sort()` 从小到大排好 / 第一种：最后三个最大的数相乘，得到 `three_big` / 第二种：最小的两个 `nums[0]`、`nums[1]` 乘最大的 `nums[-1]` / 两种里用 `max` 挑大的交出
+技巧：排序看两头：最大和最小的数都在两头，一下就能拿到 / 负负得正：两个很小的负数相乘，会变成很大的正数
+关键行：第 7 行 最小的两个可能都是负数，负负得正，再乘最大的数可能更大；第 5 行 另一种可能：最大的三个数直接相乘
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maximumProduct(self, nums: List[int]) -> int:
+  3 |         nums.sort()
+  4 |         # choice 1: the three biggest numbers
+  5 |         three_big = nums[-1] * nums[-2] * nums[-3]
+  6 |         # choice 2: the two smallest (maybe two negatives) times the biggest
+  7 |         two_small_one_big = nums[0] * nums[1] * nums[-1]
+  8 |         return max(three_big, two_small_one_big)
+
+=== ID: ext-subarray-product-less-than-k
+接着刷 · Subarray Product Less Than K（乘积小于 K 的子数组）
+题意：数一数有多少段连在一起的数，乘起来的积严格小于 k。
+解题总结：滑动窗口（一个能伸缩的框）：右边 `right` 每进一个数就乘进 `product`，积不比 `k` 小就从左边除掉数，每一步给 `count` 加上框的长度。
+步骤：先看 `k`：`k <= 1` 时一段也找不到，直接交出 0（数都至少是 1，积不会比 1 小） / 准备框里的积 `product = 1`、框的左边 `left = 0`、段数 `count = 0` / 框的右边 `right` 一格一格往右扩，把 `nums[right]` 乘进 `product` / 只要 `product >= k`，就把最左边的 `nums[left]` 从积里除掉，`left` 往右挪一格 / 这时以 `right` 结尾的段都合格，`count` 加上 `right - left + 1`（框的长度） / 全部走完，交出 `count`
+技巧：滑动窗口：一个能伸缩的框，右边往外扩、左边往里缩，两边都只往右走 / 数段数：以 `right` 结尾、从框里任一格开始的段都合格，正好框长那么多段
+关键行：第 12 行 积不比 k 小了，就从左边一个个拿走数，直到积又比 k 小；第 16 行 以这格结尾、从框里任一格开始的段都合格，正好框长那么多段；第 13 行 从左边拿走一个数，就把积除以它，积马上变小
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def numSubarrayProductLessThanK(self, nums: list[int], k: int) -> int:
+  3 |         # every number is at least 1, so no product can be smaller than 1
+  4 |         if k <= 1:
+  5 |             return 0
+  6 |         product = 1
+  7 |         left = 0
+  8 |         count = 0
+  9 |         for right in range(len(nums)):
+ 10 |             product *= nums[right]
+ 11 |             # too big: drop numbers from the left end of the window
+ 12 |             while product >= k:
+ 13 |                 product //= nums[left]
+ 14 |                 left += 1
+ 15 |             # windows ending at right and starting at left, left + 1, ..., right all work
+ 16 |             count += right - left + 1
+ 17 |         return count
+
+=== ID: ext-word-break-ii
+接着刷 · Word Break II（单词拆分 II）
+题意：在一串没有空格的字母中间加空格，让每段都是单词表里的词，交出所有能拼成的句子。
+解题总结：像拼积木：`sentences_from(start)` 先切出第一个词 `word`，剩下的用递归（请更小的自己帮忙）去拼，再把 `word` 接在前面，答案记进 `memo`。
+步骤：把单词表装进集合 `words`（查得快），准备记事本 `memo` / 小帮手 `sentences_from(start)`：到结尾就交出 `['']`，`memo` 里记过就直接翻出来 / 让 `end` 从 `start + 1` 试到 `len(s)`，切出第一个词 `word = s[start:end]` / `word` 在 `words` 里，就请小帮手拼剩下的部分，每种拼法叫 `rest` / `rest` 是空的只放 `word`，否则放 `word + ' ' + rest`；算完写进 `memo[start]` / 从头开始，交出 `sentences_from(0)`
+技巧：递归：请更小的自己去拼剩下的部分，拼好再交回来 / 记忆化（把算过的答案记下来）：同一个 `start` 只算一次，下次直接翻 `memo`
+关键行：第 15 行 这一段是单词，就请更小的自己拼剩下的部分，拿回每一种拼法；第 19 行 把这个词加个空格接在每种拼法前面，就是一句完整的话；第 20 行 同一个位置后面的拼法会被问很多次，记进记事本下次直接翻
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def wordBreak(self, s: str, wordDict: List[str]) -> List[str]:
+  3 |         words = set(wordDict)
+  4 |         memo = {}  # memo[start] = every sentence that s[start:] can become
+  6 |         def sentences_from(start):
+  7 |             if start == len(s):
+  8 |                 return ['']
+  9 |             if start in memo:
+ 10 |                 return memo[start]
+ 11 |             result = []
+ 12 |             for end in range(start + 1, len(s) + 1):
+ 13 |                 word = s[start:end]
+ 14 |                 if word in words:
+ 15 |                     for rest in sentences_from(end):
+ 16 |                         if rest == '':
+ 17 |                             result.append(word)
+ 18 |                         else:
+ 19 |                             result.append(word + ' ' + rest)
+ 20 |             memo[start] = result
+ 21 |             return result
+ 23 |         return sentences_from(0)
+
+=== ID: ext-extra-characters-in-a-string
+接着刷 · Extra Characters in a String（字符串中的额外字符）
+题意：从字符串里切出一些字典里的词（不能重叠），没被用上的字母最少剩几个？
+解题总结：动态规划（把小问题的答案记在表格里）：`best[i]` 记前 i 个字母最少多余几个，要么第 i 个当多余的，要么最后一段 `s[j:i]` 是字典里的词，取小的。
+步骤：把 `dictionary` 装进集合 `words`，查词特别快；`n` 是字符串的长度 / 准备表格 `best`，共 n+1 格，先都是 0：第 0 格表示一个字母都没有，没有多余的 / `i` 从 1 到 n 一格格填：先当第 i 个字母多余，`best[i] = best[i - 1] + 1` / 再让 `j` 从 0 试到 i-1：`s[j:i]` 在 `words` 里，就用 `min` 和 `best[j]` 比，留小的 / 填完交出最后一格 `best[n]`
+技巧：动态规划：短的先算好记在表格里，长的直接查表 / 集合（set）：不装重复东西的袋子，问一个词在不在里面一下就知道
+关键行：第 11 行 最后一段是字典里的词，这段就不算多余，直接用前 j 个字母的答案；第 8 行 先当第 i 个字母是多余的：前 i-1 个的答案再加 1；第 10 行 把每一种最后一段 s[j:i] 都拿去字典里查一查
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minExtraChar(self, s: str, dictionary: List[str]) -> int:
+  3 |         words = set(dictionary)
+  4 |         n = len(s)
+  5 |         # best[i] = the fewest extra letters in the first i letters of s
+  6 |         best = [0] * (n + 1)
+  7 |         for i in range(1, n + 1):
+  8 |             best[i] = best[i - 1] + 1
+  9 |             for j in range(i):
+ 10 |                 if s[j:i] in words:
+ 11 |                     best[i] = min(best[i], best[j])
+ 12 |         return best[n]
+
+=== ID: ext-increasing-triplet-subsequence
+接着刷 · Increasing Triplet Subsequence（递增的三元子序列）
+题意：在一排数里，能不能从左往右挑出三个一个比一个大的数？
+解题总结：用两个记号 `first`、`second`，都尽量小：从左往右看每个 `num`，能换小就换，遇到比 `second` 还大的数，三个越来越大的数就凑齐了。
+步骤：`first`、`second` 先都设成 `float('inf')`（比任何数都大，表示还没有） / 从左往右拿出每个数 `num` / `num <= first`：它是新的最小数，换掉 `first` / 否则 `num <= second`：它前面有更小的数，能当第二名，换掉 `second` / 都不是，说明 `num` 比 `second` 还大，三个凑齐，交出 `True`；全看完没凑齐就交出 `False`
+技巧：贪心（每一步都挑眼前最好的）：两个记号都尽量小，后面的数才更容易比它们大
+关键行：第 8 行 它比 first 大，前面有更小的数，能当第二名，就换掉 second；第 6 行 不比 first 大就换掉 first，记号越小，后面的数越容易比它们大
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def increasingTriplet(self, nums: list[int]) -> bool:
+  3 |         first = float('inf')    # the smallest number so far
+  4 |         second = float('inf')   # the smallest number that has a smaller number before it
+  5 |         for num in nums:
+  6 |             if num <= first:
+  7 |                 first = num
+  8 |             elif num <= second:
+  9 |                 second = num
+ 10 |             else:
+ 11 |                 return True
+ 12 |         return False
+
+=== ID: ext-russian-doll-envelopes
+接着刷 · Russian Doll Envelopes（俄罗斯套娃信封问题）
+题意：每个信封有宽和高，宽和高都更大的信封才能套住小的，最多能一个套一个套几个？
+解题总结：先按宽度从小到大排、同宽的高的在前，之后只看高度：用二分查找（每次猜正中间）把每个 `height` 放进层表 `tails`，有几格就能套几层。
+步骤：小帮手 `sort_rule` 交出 `(envelope[0], -envelope[1])`：宽度小的在前，同宽时高的在前 / 按这个规则把 `envelopes` 排好队，准备空的层表 `tails` / 按顺序看每个信封，只拿它的高度 `height` / 用 `bisect.bisect_left` 在 `tails` 里找第一个不比 `height` 矮的位置 `pos` / `pos == len(tails)` 就接到最后，多一层；否则 `tails[pos] = height`，让这层变矮 / 最后交出 `len(tails)`
+技巧：二分查找：猜数字游戏，每次猜正中间，很快找到该放的位置 / 同宽高的在前：负的高度越小越靠前，同宽的信封就不会被串在一起 / 层表 `tails`：每种层数只记最外层最矮的高度，越矮以后越好套
+关键行：第 7 行 宽度小的排前面；同宽时高的排前面，同宽的信封就不会被串在一起；第 13 行 用二分查找找到第一个不比它矮的格子，那就是它该放的位置；第 17 行 没有比最后一格高，就替换那一格，让这层外面的信封变矮，以后更好套
+主解法代码（Python）：
+  1 | import bisect
+  3 | class Solution:
+  4 |     def maxEnvelopes(self, envelopes: list[list[int]]) -> int:
+  5 |         def sort_rule(envelope):
+  6 |             # 先按宽度从小到大；宽度一样时，高度大的排前面
+  7 |             return (envelope[0], -envelope[1])
+  8 |         envelopes.sort(key=sort_rule)
+  9 |         # tails[k]：套了 k+1 层的一串里，最外面的信封最矮能是多高
+ 10 |         tails = []
+ 11 |         for envelope in envelopes:
+ 12 |             height = envelope[1]
+ 13 |             pos = bisect.bisect_left(tails, height)
+ 14 |             if pos == len(tails):
+ 15 |                 tails.append(height)
+ 16 |             else:
+ 17 |                 tails[pos] = height
+ 18 |         return len(tails)
+
+=== ID: ext-maximum-length-of-pair-chain
+接着刷 · Maximum Length of Pair Chain（最长数对链）
+题意：一些数对 [左,右]，前一对的右数小于后一对的左数才能接上，最长能接成几对？
+解题总结：像安排看电影：把数对存成 `(right, left)`，按结束早晚排好队，一对一对看，左边比链子末尾 `chain_end` 大就接上，`count` 加 1。
+步骤：把每一对拆成 `left`、`right`，存成 `(right, left)` 放进 `by_end` / `by_end.sort()` 从小到大排，右边的数小（结束早）的在前 / `count` 先是 0，`chain_end` 设成 `float('-inf')`，表示链子空着谁都能接 / 按顺序看每一对：`left > chain_end` 就接上，`count` 加 1，`chain_end` 换成 `right` / 接不上就跳过，最后交出 `count`
+技巧：贪心（每一步都挑眼前最好的）：每次挑能接上、结束最早的那对，给后面留的空间最多 / 调换顺序再排队：存成 `(right, left)`，`sort()` 就会先比右边的数
+关键行：第 7 行 按右边的数从小到大排队，结束早的先挑，给后面留的空间最多；第 11 行 左边的数比链子末尾大，才能接上去；第 13 行 接上以后，链子的末尾换成这一对的右边数
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def findLongestChain(self, pairs: list[list[int]]) -> int:
+  3 |         # line the pairs up by how early they end (the right number)
+  4 |         by_end = []
+  5 |         for left, right in pairs:
+  6 |             by_end.append((right, left))
+  7 |         by_end.sort()
+  8 |         count = 0
+  9 |         chain_end = float('-inf')
+ 10 |         for right, left in by_end:
+ 11 |             if left > chain_end:
+ 12 |                 count += 1
+ 13 |                 chain_end = right
+ 14 |         return count
+
+=== ID: ext-minimum-ascii-delete-sum-for-two-strings
+接着刷 · Minimum ASCII Delete Sum for Two Strings（两个字符串的最小ASCII删除和）
+题意：从两个字符串里删掉一些字母让它们变得一样，删掉的字母 ASCII 值加起来最少是多少？
+解题总结：动态规划（把小问题的答案记在表格里）：`cost[i][j]` 记两串前几个字母变一样的最少花费，末尾一样就留着，不一样就删一个，挑便宜的。
+步骤：做一张 n1+1 行、n2+1 列的表格 `cost`，每格先填 0 / 填第 0 列：s2 是空的，s1 的前 i 个字母只能全删，一个个加上 `ord(s1[i - 1])` / 填第 0 行：s1 是空的，s2 的前 j 个字母只能全删，一个个加上 `ord(s2[j - 1])` / 其他格一行行填：`s1[i - 1] == s2[j - 1]` 就都留下，照抄左上角 `cost[i - 1][j - 1]` / 不一样就算出 `delete_from_s1` 和 `delete_from_s2`，用 `min` 挑便宜的 / 最后交出右下角 `cost[n1][n2]`
+技巧：动态规划：每格只用上面、左边、左上角已经填好的格子 / ASCII 编号：`ord` 把字母变成编号，删一个字母就要付它的编号
+关键行：第 18 行 最后两个字母不一样，只能删掉一个：删 s1 的还是 s2 的，挑便宜的；第 14 行 最后两个字母一样就都留着，花费和两边都去掉它时一样；第 16 行 删 s1 的最后一个字母：付它的 ASCII 编号，再加前面部分的最少花费
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minimumDeleteSum(self, s1: str, s2: str) -> int:
+  3 |         n1 = len(s1)
+  4 |         n2 = len(s2)
+  5 |         # cost[i][j]: cheapest way to make s1[:i] and s2[:j] the same
+  6 |         cost = [[0] * (n2 + 1) for _ in range(n1 + 1)]
+  7 |         for i in range(1, n1 + 1):
+  8 |             cost[i][0] = cost[i - 1][0] + ord(s1[i - 1])
+  9 |         for j in range(1, n2 + 1):
+ 10 |             cost[0][j] = cost[0][j - 1] + ord(s2[j - 1])
+ 11 |         for i in range(1, n1 + 1):
+ 12 |             for j in range(1, n2 + 1):
+ 13 |                 if s1[i - 1] == s2[j - 1]:
+ 14 |                     cost[i][j] = cost[i - 1][j - 1]
+ 15 |                 else:
+ 16 |                     delete_from_s1 = cost[i - 1][j] + ord(s1[i - 1])
+ 17 |                     delete_from_s2 = cost[i][j - 1] + ord(s2[j - 1])
+ 18 |                     cost[i][j] = min(delete_from_s1, delete_from_s2)
+ 19 |         return cost[n1][n2]
+
+=== ID: ext-minimum-number-of-removals-to-make-mountain-array
+接着刷 · Minimum Number of Removals to Make Mountain Array（得到山形数组的最少删除次数）
+题意：从一排数里删掉一些，让剩下的先一路变大、再一路变小（像座山），最少删几个？
+解题总结：删得最少就是留下的山最长：`up[i]` 记到 `nums[i]` 的最长上坡，`down[i]` 记往右的最长下坡，山长 `up[i] + down[i] - 1`。
+步骤：`up` 先都写 1；对每个 `i` 看左边的 `j`，`nums[j] < nums[i]` 就试 `up[j] + 1` / `down` 也都写 1；`i` 从右往左倒着算，看右边比它小的 `nums[j]`，试 `down[j] + 1` / 把每个 `i` 当山顶：`up[i] >= 2 and down[i] >= 2` 才是两边都有坡的山 / 山长 `up[i] + down[i] - 1`（山顶算了两次），用 `longest` 记最长的 / 交出 `n - longest`：没留在山里的都删掉
+技巧：动态规划（把小问题的答案记在表格里）：每格借前面算好的格子再加 1 / 换个角度：「最少删几个」变成「最多留几个」，再用总数减掉
+关键行：第 17 行 拿它当山顶：左边上坡长加右边下坡长，山顶算了两次要减 1；第 8 行 前面有比它小的数，它就能接在那段上坡后面，长度加 1；第 16 行 左右两边都至少 2 个数（算上山顶），才是两面都有坡的山
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minimumMountainRemovals(self, nums: list[int]) -> int:
+  3 |         n = len(nums)
+  4 |         up = [1] * n
+  5 |         for i in range(n):
+  6 |             for j in range(i):
+  7 |                 if nums[j] < nums[i]:
+  8 |                     up[i] = max(up[i], up[j] + 1)
+  9 |         down = [1] * n
+ 10 |         for i in range(n - 1, -1, -1):
+ 11 |             for j in range(i + 1, n):
+ 12 |                 if nums[j] < nums[i]:
+ 13 |                     down[i] = max(down[i], down[j] + 1)
+ 14 |         longest = 0
+ 15 |         for i in range(n):
+ 16 |             if up[i] >= 2 and down[i] >= 2:
+ 17 |                 longest = max(longest, up[i] + down[i] - 1)
+ 18 |         return n - longest
+
+=== ID: ext-find-the-longest-valid-obstacle-course-at-each-position
+接着刷 · Find the Longest Valid Obstacle Course at Each Position（找出到每个位置为止最长的有效障碍赛跑路线）
+题意：对每个位置，都算出以它结尾、高度一路不下降的最长障碍路线有几个障碍。
+解题总结：`tails[k]` 记 k+1 个障碍的路线最矮的结尾；每个 `height` 用二分查找（每次猜正中间）找到能接多长，记下 `position + 1`，再把结尾换成更矮的。
+步骤：准备空表 `tails` 和答案 `answer` / 一个一个拿出障碍的高度 `height` / `bisect.bisect_right` 在 `tails` 里找第一个比 `height` 高的位置 `position` / 表里没有更高的就接到最后；否则用 `tails[position] = height` 换成更矮的 / 它能接在 `position` 个障碍后面，把 `position + 1` 记进 `answer`，最后交出 `answer`
+技巧：二分查找：猜数字游戏，每次猜正中间，在排好的 `tails` 里很快找到位置 / 结尾越矮越好：同样长的路线，结尾矮的后面更容易接上新障碍
+关键行：第 8 行 二分找到表里第一个比 height 高的位置，它前面的路线都能接上；第 12 行 一样长的路线，结尾换成更矮的 height，后面的障碍更容易接上；第 13 行 它能接在 position 个障碍的路线后面，所以最长是 position+1
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def longestObstacleCourseAtEachPosition(self, obstacles: list[int]) -> list[int]:
+  3 |         # tails[k] = lowest possible last obstacle of a course with k + 1 obstacles
+  4 |         tails = []
+  5 |         answer = []
+  6 |         for height in obstacles:
+  7 |             # first place in tails holding a number bigger than height
+  8 |             position = bisect.bisect_right(tails, height)
+  9 |             if position == len(tails):
+ 10 |                 tails.append(height)
+ 11 |             else:
+ 12 |                 tails[position] = height
+ 13 |             answer.append(position + 1)
+ 14 |         return answer
+
+=== ID: ext-minimum-operations-to-make-the-array-k-increasing
+接着刷 · Minimum Operations to Make the Array K-Increasing（使数组 K 递增的最少操作次数）
+题意：每次能把一个数改成任意正整数，最少改几次，才能让每个数都不比它前面第 k 个数小？
+解题总结：按间隔 k 把数组拆成 k 队，每队像玩接龙纸牌：用二分查找（每次猜正中间）找牌堆，堆数就是最长不变小的一串，其余 `count - len(tops)` 个都要改。
+步骤：`changes` 先是 0；`start` 从 0 到 k-1，每个是一队的开头 / 每队准备空的牌堆顶 `tops`，用 `count` 数这一队有几个数 / `i` 从 `start` 开始每次跳 k 格，拿出 `value = arr[i]`，`count` 加 1 / `bisect_right` 找第一个顶牌比 `value` 大的堆 `spot`：没有就新开一堆，有就压上去当新顶牌 / 这一队要改 `count - len(tops)` 个，加进 `changes`，最后交出 `changes`
+技巧：分组：只和相隔 k 的数有关，拆成 k 队各算各的 / 接龙纸牌加二分：新牌压到第一个顶牌比它大的堆上，堆数就是最长不变小的长度
+关键行：第 17 行 这一队留下最长的不变小的一串，剩下的都得改；第 12 行 用二分找第一个顶牌比它大的牌堆，一样大也算不变小，要跳过；第 9 行 隔 k 个拿一个，位置 0、k、2k… 分成一队单独算
+主解法代码（Python）：
+  1 | from bisect import bisect_right
+  3 | class Solution:
+  4 |     def kIncreasing(self, arr: List[int], k: int) -> int:
+  5 |         changes = 0
+  6 |         for start in range(k):
+  7 |             tops = []
+  8 |             count = 0
+  9 |             for i in range(start, len(arr), k):
+ 10 |                 value = arr[i]
+ 11 |                 count += 1
+ 12 |                 spot = bisect_right(tops, value)
+ 13 |                 if spot == len(tops):
+ 14 |                     tops.append(value)
+ 15 |                 else:
+ 16 |                     tops[spot] = value
+ 17 |             changes += count - len(tops)
+ 18 |         return changes
+
+=== ID: ext-longest-ideal-subsequence
+接着刷 · Longest Ideal Subsequence（最长理想子序列）
+题意：从字符串里按原来的顺序挑出一些字母，相邻两个在字母表里最多差 k 位，最多能挑几个？
+解题总结：动态规划（把小问题的答案记在表格里）：26 个格子 `best` 按结尾字母记最长长度，每个字母 `ch` 接在相差 `k` 以内最长的那格后面，再加 1。
+步骤：准备 26 个格子 `best`，每个字母一格，先都是 0 / 一个一个拿出字母 `ch`，算出它是第几个字母 `pos`（a 是 0） / 能接的字母范围：`low = max(0, pos - k)` 到 `high = min(25, pos + k)` / 在 `best[low:high + 1]` 里找最大的 `longest_before`，加 1 写进 `best[pos]` / 最后交出 `max(best)`：结尾是哪个字母都行
+技巧：按结尾字母记表：只有 26 种结尾，每格记以它结尾的最长长度 / 切片找最大：`max` 在一段连着的格子里挑最大的
+关键行：第 10 行 接在那个最长的后面，长度加 1，写回自己字母的格子；第 9 行 在和它相差不超过 k 的字母格子里，找最长的那个；第 11 行 结尾可以是任何字母，26 个格子里最大的才是答案
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def longestIdealString(self, s: str, k: int) -> int:
+  3 |         # best[c] = longest ideal string that ends with letter number c
+  4 |         best = [0] * 26
+  5 |         for ch in s:
+  6 |             pos = ord(ch) - ord('a')
+  7 |             low = max(0, pos - k)
+  8 |             high = min(25, pos + k)
+  9 |             longest_before = max(best[low:high + 1])
+ 10 |             best[pos] = longest_before + 1
+ 11 |         return max(best)
+
+=== ID: ext-partition-to-k-equal-sum-subsets
+接着刷 · Partition to K Equal Sum Subsets（划分为k个相等的子集）
+题意：能不能把这些数全部分成 k 组，每组都不空，而且每组加起来都一样多？
+解题总结：像把积木分进 k 个一样重的篮子：每篮装到 `target`，一篮一篮地装，满了换下一篮；用回溯（走不通就退回换别的），死路记进 `dead_ends`。
+步骤：总和 `total` 除以 `k` 有余数就交 `False`；每组要装 `target = total // k` / 从大到小排好（大的最难放），最大的 `nums[0]` 比 `target` 还大也交 `False` / 小帮手 `fill`：k 组都满就交 `True`；照片 `state` 在 `dead_ends` 里就交 `False` / 挨个试没用过、不超重的数，先标成用过：正好装满就换新篮 `fill(groups_done + 1, 0)`，否则接着装 / 后面成功就一路交 `True`；不行就把 `used[i]` 改回 `False`，再试下一个 / 都试过还不行，把 `state` 放进 `dead_ends`；答案从 `fill(0, 0)` 开始
+技巧：回溯：像走迷宫，走不通就退回来，把数拿出来换别的试 / 记住死路：把 `used` 拍成 `tuple` 放进袋子，同样的情况不再试第二遍 / 大的先放：最难放的先试，走不通能早点发现
+关键行：第 26 行 放进去正好装满，就换下一个空篮子，重量从 0 重新算起；第 22 行 用过的数字，或者放进去会超重的数字，直接跳过不试；第 31 行 这样装走不通，就把数字拿出来，再试别的数字
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def canPartitionKSubsets(self, nums: list[int], k: int) -> bool:
+  3 |         total = sum(nums)
+  4 |         if total % k != 0:
+  5 |             return False
+  6 |         target = total // k
+  7 |         # big numbers first: they are the hardest to fit, so dead ends show up early
+  8 |         nums.sort(reverse=True)
+  9 |         if nums[0] > target:
+ 10 |             return False
+ 11 |         used = [False] * len(nums)
+ 12 |         # the "used" patterns we already know lead nowhere
+ 13 |         dead_ends = set()
+ 15 |         def fill(groups_done, current_sum):
+ 16 |             if groups_done == k:
+ 17 |                 return True
+ 18 |             state = tuple(used)
+ 19 |             if state in dead_ends:
+ 20 |                 return False
+ 21 |             for i in range(len(nums)):
+ 22 |                 if used[i] or current_sum + nums[i] > target:
+ 23 |                     continue
+ 24 |                 used[i] = True
+ 25 |                 if current_sum + nums[i] == target:
+ 26 |                     found = fill(groups_done + 1, 0)
+ 27 |                 else:
+ 28 |                     found = fill(groups_done, current_sum + nums[i])
+ 29 |                 if found:
+ 30 |                     return True
+ 31 |                 used[i] = False
+ 32 |             dead_ends.add(state)
+ 33 |             return False
+ 35 |         return fill(0, 0)
+
+=== ID: ext-minimize-the-difference-between-target-and-chosen-elements
+接着刷 · Minimize the Difference Between Target and Chosen Elements（最小化目标值与所选元素的差）
+题意：一张数字表，每一行都必须挑一个数，挑出来的数加起来，这个和与 target 最少能差多少？
+解题总结：一行行滚雪球：袋子 `possible` 装能凑出的和，每行都加上这行的数；超过 `target` 的只留最小的 `smallest_big`，最后找离 `target` 最近的。
+步骤：袋子 `possible` 一开始只有 0：一行都没挑，和是 0 / 每行先 `set(row)` 去掉重复的数，准备新袋子 `new_possible`，`smallest_big` 先设成最大 / 旧和 `total` 配上这行每个 `num`：`new_total <= target` 就放进新袋子 / 超过 `target` 的不全留，只用 `smallest_big` 记下最小的那个，这行算完再放进新袋子 / 新袋子换成 `possible`；全部挑完，用 `abs(total - target)` 找最小的差 `best` 交出
+技巧：集合（set）：不装重复东西的袋子，一样的和只留一个 / 剪枝（去掉没用的情况）：超过 target 的和只会越加越大，只留最小那个就够
+关键行：第 11 行 袋子里每个旧的和，加上这一行挑的数，就是新能凑出的和；第 14 行 超过 target 的和只会越加越大，只留最小的那一个就够了；第 12 行 没超过 target 的和以后还可能更接近，全都留着
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minimizeTheDifference(self, mat: list[list[int]], target: int) -> int:
+  3 |         possible = {0}
+  4 |         for row in mat:
+  5 |             numbers = set(row)
+  6 |             new_possible = set()
+  7 |             # among the sums bigger than target, only the smallest one is worth keeping
+  8 |             smallest_big = float('inf')
+  9 |             for total in possible:
+ 10 |                 for num in numbers:
+ 11 |                     new_total = total + num
+ 12 |                     if new_total <= target:
+ 13 |                         new_possible.add(new_total)
+ 14 |                     elif new_total < smallest_big:
+ 15 |                         smallest_big = new_total
+ 16 |             if smallest_big != float('inf'):
+ 17 |                 new_possible.add(smallest_big)
+ 18 |             possible = new_possible
+ 19 |         best = float('inf')
+ 20 |         for total in possible:
+ 21 |             best = min(best, abs(total - target))
+ 22 |         return best
+
+=== ID: ext-maximum-number-of-ways-to-partition-an-array
+接着刷 · Maximum Number of Ways to Partition an Array（分割数组的最多方案数）
+题意：最多把一个数改成 k，再把数组切成左右两段让两边的和相等，最多有几种切法？
+解题总结：每个切口记下差 `gap[i]`（右和减左和）；把 `nums[j]` 改成 `k` 时，左边差为 `-change`、右边差为 `change` 的切口都会成功，各查一本记事本。
+步骤：算出总和 `total`；`left_sum` 一路往右加，记下每个切口的差 `gap[i]`（右边和减左边和） / 所有切口的差都先记进 `right_cuts`；不改数时差为 0 的都成功，`best = right_cuts[0]` / `j` 从左往右试着改每个数：`j >= 1` 时，把 `gap[j]` 从 `right_cuts` 搬到 `left_cuts` / 改成 `k` 多出 `change = k - nums[j]`：左边切口的差变大，右边切口的差变小 / 能成功的有 `left_cuts[-change] + right_cuts[change]` 个，用 `max` 留最多的 / 全部试完交出 `best`
+技巧：前缀和（从头一路加起来的和）：`left_sum` 边走边加，马上知道切口左边的和 / 计数器（Counter）：会自动数数的记事本，每种差有几个切口一查就知道
+关键行：第 26 行 左边差为 -change、右边差为 change 的切口，改完差都正好变成 0；第 10 行 每个切口记一个差：右边的和减左边的和，差是 0 就切成功；第 21 行 j 往右走一步，它前面那个切口从右边记事本搬到左边记事本
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def waysToPartition(self, nums: List[int], k: int) -> int:
+  3 |         n = len(nums)
+  4 |         total = sum(nums)
+  5 |         # gap[i]: right part sum minus left part sum, if we cut just before nums[i]
+  6 |         gap = [0] * n
+  7 |         left_sum = 0
+  8 |         for i in range(1, n):
+  9 |             left_sum += nums[i - 1]
+ 10 |             gap[i] = (total - left_sum) - left_sum
+ 11 |         # cuts on the left of the number we change, and cuts on its right
+ 12 |         left_cuts = Counter()
+ 13 |         right_cuts = Counter()
+ 14 |         for i in range(1, n):
+ 15 |             right_cuts[gap[i]] += 1
+ 16 |         # change nothing: a cut works when its gap is 0
+ 17 |         best = right_cuts[0]
+ 18 |         for j in range(n):
+ 19 |             if j >= 1:
+ 20 |                 # the cut just before nums[j] is now on its left side
+ 21 |                 right_cuts[gap[j]] -= 1
+ 22 |                 left_cuts[gap[j]] += 1
+ 23 |             change = k - nums[j]
+ 24 |             # left cuts: nums[j] is in the right part, so their gap grows by change
+ 25 |             # right cuts: nums[j] is in the left part, so their gap shrinks by change
+ 26 |             ways = left_cuts[-change] + right_cuts[change]
+ 27 |             best = max(best, ways)
+ 28 |         return best
+
+=== ID: ext-partition-array-into-two-arrays-to-minimize-sum-difference
+接着刷 · Partition Array Into Two Arrays to Minimize Sum Difference（将数组分成两个数组并最小化数组和的差）
+题意：把 2n 个数分成两组，每组正好 n 个，让两组的和尽量接近，最少差多少？
+解题总结：切成两半，各列出「挑几个能凑出哪些和」；左边挑 `take` 个、右边挑 `n - take` 个，用二分查找（每次猜正中间）配出最接近总和一半的挑法。
+步骤：每组要 `n` 个数；用 `sums_by_count` 列出左半 `nums[:n]`、右半 `nums[n:]` 的清单 / 小帮手里每个数 `x` 拿或不拿，挑法翻一倍，最后按挑了几个分进 `groups[count]` / `take` 从 0 到 n：左边挑 `take` 个，右边就挑 `n - take` 个，把 `right_sums` 排好序 / 左边每个和 `a`：右边最好凑出 `goal = total // 2 - a`，二分找到位置 `i` / 试 `right_sums[i]` 和它前一个，两组差 `abs(total - 2 * chosen)`，用 `min` 留最小的 / 全部试完交出 `best`
+技巧：折半枚举：30 个数一起挑太多，切成两半各列清单，再拼起来 / 二分查找：猜数字游戏，每次猜正中间，在排好的清单里找最接近的和
+关键行：第 16 行 右边的和排好序，猜中间就能找到最接近「总和一半减 a」的那个；第 12 行 左边挑了 take 个，右边就只能挑 n-take 个，凑起来正好 n 个；第 35 行 每个数都能挑或不挑：挑了就个数加 1，和加上 x
+主解法代码（Python）：
+  1 | import bisect
+  4 | class Solution:
+  5 |     def minimumDifference(self, nums: List[int]) -> int:
+  6 |         n = len(nums) // 2
+  7 |         total = sum(nums)
+  8 |         left_groups = self.sums_by_count(nums[:n])
+  9 |         right_groups = self.sums_by_count(nums[n:])
+ 10 |         best = float('inf')
+ 11 |         for take in range(n + 1):
+ 12 |             right_sums = right_groups[n - take]
+ 13 |             right_sums.sort()
+ 14 |             for a in left_groups[take]:
+ 15 |                 goal = total // 2 - a
+ 16 |                 i = bisect.bisect_left(right_sums, goal)
+ 17 |                 if i < len(right_sums):
+ 18 |                     chosen = a + right_sums[i]
+ 19 |                     best = min(best, abs(total - 2 * chosen))
+ 20 |                 if i > 0:
+ 21 |                     chosen = a + right_sums[i - 1]
+ 22 |                     best = min(best, abs(total - 2 * chosen))
+ 23 |         return best
+ 25 |     def sums_by_count(self, part):
+ 26 |         # groups[c] lists every sum we can get by picking exactly c numbers from part
+ 27 |         groups = []
+ 28 |         for c in range(len(part) + 1):
+ 29 |             groups.append([])
+ 30 |         choices = [(0, 0)]
+ 31 |         for x in part:
+ 32 |             new_choices = []
+ 33 |             for count, s in choices:
+ 34 |                 new_choices.append((count, s))
+ 35 |                 new_choices.append((count + 1, s + x))
+ 36 |             choices = new_choices
+ 37 |         for count, s in choices:
+ 38 |             groups[count].append(s)
+ 39 |         return groups
+
+=== ID: ext-find-subarrays-with-equal-sum
+接着刷 · Find Subarrays With Equal Sum（和相等的子数组）
+题意：能不能找到两对「挨在一起的两个数」，它们加起来的和一样？
+解题总结：从左往右算每对挨着的两个数的和 `pair_sum`，放进袋子 `seen` 前先查：袋子里已经有就交出 `True`，全看完都没有就交出 `False`。
+步骤：准备空袋子 `seen`（集合：不装重复东西，查得特别快） / `i` 从 0 走到倒数第二个，算出 `pair_sum = nums[i] + nums[i + 1]` / 先查 `pair_sum in seen`：在，就是两对和一样，马上交出 `True` / 不在，就 `seen.add(pair_sum)` 放进袋子，留给后面的对来比 / 全部看完都没碰到一样的，交出 `False`
+技巧：集合（set）：一个不装重复东西的袋子，问「有没有」一下就知道
+关键行：第 6 行 这个和以前出现过，说明找到两对和一样的，马上交出 True；第 8 行 没见过就把这个和放进袋子，留给后面的对来比；第 5 行 长度为 2 的子数组就是挨着的两个数，先把它们加起来
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def findSubarrays(self, nums: List[int]) -> bool:
+  3 |         seen = set()
+  4 |         for i in range(len(nums) - 1):
+  5 |             pair_sum = nums[i] + nums[i + 1]
+  6 |             if pair_sum in seen:
+  7 |                 return True
+  8 |             seen.add(pair_sum)
+  9 |         return False
+
+=== ID: ext-number-of-great-partitions
+接着刷 · Number of Great Partitions（好分区的数目）
+题意：把一排正整数分成第一组和第二组，两组的和都至少是 k 才算好分法，一共有几种？
+解题总结：反过来数：全部 2 的 n 次方种分法，减去坏分法；用表格 `ways` 算出和小于 `k` 的挑法数 `small`，A、B 两组不够各有 `small` 种，所以减两倍。
+步骤：总和不到 `2 * k`，两组不可能都够 k，直接交出 0 / 表格 `ways` 有 k 格，`ways[0] = 1`：一个都不挑，和是 0，算 1 种 / 每个数 `num`：`s` 从 k-1 倒着走到 `num`，`ways[s]` 加上 `ways[s - num]` / 把表格全加起来得 `small`：A 组不到 k 的分法数 / 全部分法 `total` 是 2 的 n 次方，交出 `(total - 2 * small) % MOD`
+技巧：反着数：好分法不好数，就用全部分法减去坏分法 / 倒着填表：`s` 从大往小走，用到的小格子还没算上这个数，每个数只用一次
+关键行：第 14 行 全部分法减去坏分法：A 组不够 k 的，和 B 组不够 k 的一样多；第 11 行 和为 s 的挑法 = 原来的挑法 + 用上这张卡片凑成 s 的挑法；第 4 行 总和不到 2k，两组不可能都够 k，直接是 0
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def countPartitions(self, nums: list[int], k: int) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         if sum(nums) < 2 * k:
+  5 |             return 0
+  6 |         # ways[s] = how many ways to pick some numbers whose sum is exactly s
+  7 |         ways = [0] * k
+  8 |         ways[0] = 1
+  9 |         for num in nums:
+ 10 |             for s in range(k - 1, num - 1, -1):
+ 11 |                 ways[s] = (ways[s] + ways[s - num]) % MOD
+ 12 |         small = sum(ways) % MOD
+ 13 |         total = pow(2, len(nums), MOD)
+ 14 |         return (total - 2 * small) % MOD
+
+=== ID: ext-split-with-minimum-sum
+接着刷 · Split With Minimum Sum（最小和分割）
+题意：把 num 的各位数字拆开，重新拼成两个数，每个数字都要用上，两个数的和最小是多少？
+解题总结：像发牌：把 `num` 的数字从小到大排成 `digits`，轮流发给 `num1` 和 `num2`，拿到就接在末尾，小数字都去当高位，最后交出两数之和。
+步骤：`sorted(str(num))` 把各位数字从小到大排好，叫 `digits` / `num1`、`num2` 都从 0 开始 / 按顺序一张张发：`d = int(digits[i])` 把文字变回数字 / `i % 2 == 0` 发给 `num1`，否则发给 `num2`，都用「乘 10 再加 `d`」接在末尾 / 发完交出 `num1 + num2`
+技巧：贪心（每一步都挑眼前最好的）：最小的数字放最高位，和才最小 / 轮流发牌：两个数位数差不多，谁都不会多出一位变大
+关键行：第 3 行 把数字从小到大排好，小的先发，才能当最高位；第 8 行 像发牌一样轮流给，两个数位数差不多，谁都不会多出一位变大；第 9 行 拿到一个数字就接在末尾：旧数乘 10 再加上它
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def splitNum(self, num: int) -> int:
+  3 |         digits = sorted(str(num))
+  4 |         num1 = 0
+  5 |         num2 = 0
+  6 |         for i in range(len(digits)):
+  7 |             d = int(digits[i])
+  8 |             if i % 2 == 0:
+  9 |                 num1 = num1 * 10 + d
+ 10 |             else:
+ 11 |                 num2 = num2 * 10 + d
+ 12 |         return num1 + num2
+
+=== ID: ext-split-array-into-fibonacci-sequence
+接着刷 · Split Array into Fibonacci Sequence（将数组拆分成斐波那契序列）
+题意：把一串数字切成至少 3 段，让每段都等于前两段之和，交出任意一种切法，切不出就交 []。
+解题总结：只试前两个数怎么切：`first` 切前 `i` 个字、`second` 切到 `j`，后面每个数都是最后两个相加，一路和字符串对得上、`pos` 正好走到末尾就成功。
+步骤：`i` 试第一个数切几个字：0 开头又不止一位就 `break`；切出 `first = int(num[:i])`，太大也 `break` / `j` 试第二个数切到哪：同样先查 0 开头，再切出 `second = int(num[i:j])`，不比 `limit` 小就停 / `sequence` 先放 `[first, second]`，手指 `pos` 指着下一个没用到的字 / 下一个数 `next_num` 是最后两个相加，变成文字 `text`，太大或和接下来的字对不上就停 / 对得上就接到 `sequence` 后面，`pos` 跳过这几个字；`pos == n` 就交出 `sequence` / 全部切法都不行，交出 `[]`
+技巧：定前两个，后面全定：只要试前两个数怎么切，后面的数不用猜 / 暴力枚举（一个一个全试一遍）：前两个数各最多 10 位，试的次数不多
+关键行：第 20 行 前两个数定了，下一个数不用猜，就是前两个数相加；第 24 行 看字符串接下来是不是正好写着这个数，对不上就换一种切法；第 28 行 正好用完整个字符串，这种切法才算成功
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def splitIntoFibonacci(self, num: str) -> list[int]:
+  3 |         n = len(num)
+  4 |         limit = 2 ** 31
+  5 |         for i in range(1, n):
+  6 |             if num[0] == '0' and i > 1:
+  7 |                 break
+  8 |             first = int(num[:i])
+  9 |             if first >= limit:
+ 10 |                 break
+ 11 |             for j in range(i + 1, n):
+ 12 |                 if num[i] == '0' and j > i + 1:
+ 13 |                     break
+ 14 |                 second = int(num[i:j])
+ 15 |                 if second >= limit:
+ 16 |                     break
+ 17 |                 sequence = [first, second]
+ 18 |                 pos = j
+ 19 |                 while pos < n:
+ 20 |                     next_num = sequence[-2] + sequence[-1]
+ 21 |                     if next_num >= limit:
+ 22 |                         break
+ 23 |                     text = str(next_num)
+ 24 |                     if num[pos:pos + len(text)] != text:
+ 25 |                         break
+ 26 |                     sequence.append(next_num)
+ 27 |                     pos += len(text)
+ 28 |                 if pos == n:
+ 29 |                     return sequence
+ 30 |         return []
+
+=== ID: ext-length-of-longest-fibonacci-subsequence
+接着刷 · Length of Longest Fibonacci Subsequence（最长的斐波那契子序列的长度）
+题意：从一排越来越大的数里按顺序挑数，让每个数都等于前两个数之和，最长能挑几个？
+解题总结：开头两个数定了后面就定死：两层循环试遍每对开头 `arr[i]`、`arr[j]`，只要 `a + b` 在 `numbers` 里就一直接龙，留下最长的 `longest`。
+步骤：把所有数装进集合 `numbers`（不装重复东西的袋子，查得快），`longest` 先是 0 / 两层循环选开头：`a = arr[i]`、`b = arr[j]`，`length` 是 2 / 只要 `a + b in numbers` 就接上 `c`，往后挪成 `a = b`、`b = c`，`length` 加 1 / `length >= 3` 才算斐波那契式，用 `max` 更新 `longest` / 全部试完交出 `longest`
+技巧：集合（set）：不装重复东西的袋子，问一个数在不在一下就知道 / 数字接龙：下一个数等于前两个数的和，开头两个定了后面就定了
+关键行：第 11 行 前两个数的和在数组里，就能接上这一个，长度再加 1；第 13 行 往后挪一格：第二个数变成第一个，新接上的数变成第二个；第 3 行 先把数都放进集合，查一个和在不在里面，一下就查到
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def lenLongestFibSubseq(self, arr: list[int]) -> int:
+  3 |         numbers = set(arr)
+  4 |         longest = 0
+  5 |         for i in range(len(arr)):
+  6 |             for j in range(i + 1, len(arr)):
+  7 |                 # use arr[i], arr[j] as the first two numbers and keep going
+  8 |                 a = arr[i]
+  9 |                 b = arr[j]
+ 10 |                 length = 2
+ 11 |                 while a + b in numbers:
+ 12 |                     c = a + b
+ 13 |                     a = b
+ 14 |                     b = c
+ 15 |                     length += 1
+ 16 |                 if length >= 3:
+ 17 |                     longest = max(longest, length)
+ 18 |         return longest
+
+=== ID: ext-maximize-number-of-nice-divisors
+接着刷 · Maximize Number of Nice Divisors（好因子的最大数目）
+题意：用不超过 primeFactors 个质数乘出一个数 n，让 n 的「好因子」尽量多，最多有几个？
+解题总结：好因子个数等于把 `primeFactors` 拆成几份再相乘，所以尽量拆成 3：先数出 `threes` 和余数 `left`，剩 1 就少用一个 3 改乘 4，剩 2 就再乘 2。
+步骤：`primeFactors <= 3` 时不拆最好，直接交出它自己 / `threes = primeFactors // 3` 是能拆出几个 3，`left` 是拆完剩下的数 / `left == 0`：交出 3 连乘 `threes` 次，也就是 `pow(3, threes, MOD)` / `left == 1`：3 和 1 不如 2 和 2，少用一个 3、改乘 4 / 剩下 2：3 连乘 `threes` 次后再乘 2，每次都 `% MOD`
+技巧：整数拆分：和固定时，拆成尽量多的 3 再乘起来最大 / 快速幂（很快算出几次方）：`pow(3, threes, MOD)` 边乘边取余，又快又不会太大
+关键行：第 7 行 拆成几份再相乘，每份是 3 乘出来最大，先看能拆出几个 3；第 13 行 多出 1 时，3 和 1 不如 2 和 2：少用一个 3，改乘 4；第 14 行 多出 2 时，就在一串 3 的乘积后面再乘一个 2
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxNiceDivisors(self, primeFactors: int) -> int:
+  3 |         MOD = 10 ** 9 + 7
+  4 |         # split primeFactors into parts; the answer is the product of the parts
+  5 |         if primeFactors <= 3:
+  6 |             return primeFactors
+  7 |         threes = primeFactors // 3
+  8 |         left = primeFactors % 3
+  9 |         if left == 0:
+ 10 |             return pow(3, threes, MOD)
+ 11 |         if left == 1:
+ 12 |             # 3 + 1 is worse than 2 + 2: use one 3 less and multiply by 4
+ 13 |             return pow(3, threes - 1, MOD) * 4 % MOD
+ 14 |         return pow(3, threes, MOD) * 2 % MOD
+
+=== ID: ext-unique-binary-search-trees-ii
+接着刷 · Unique Binary Search Trees II（不同的二叉搜索树 II）
+题意：用 1 到 n 这 n 个数，搭出所有形状不同的二叉搜索树（左小右大的树），全部交出来。
+解题总结：小帮手 `build(low, high)` 让每个数轮流当树根 `root_val`，小的去左边、大的去右边，用递归（请更小的自己帮忙）搭好两边所有的树，再左右两两配对。
+步骤：小帮手 `build(low, high)`：`low > high` 时没有数，交出 `[None]`（一棵空树） / 让 `root_val` 从 `low` 到 `high` 轮流当树根 / 小的去左边搭出 `left_trees`，大的去右边搭出 `right_trees`，都请更小的自己帮忙 / 每个 `left` 配每个 `right`：造新根 `TreeNode(root_val)`，挂上两边，放进 `trees` / 交出 `trees`；最外面交出 `build(1, n)`
+技巧：二叉搜索树（左小右大的树）：左边的数都比根小，右边的都比根大 / 递归：把左边、右边交给更小的自己去搭，搭好再拼起来 / 两两配对：左边每种配右边每种，两层循环一个不漏
+关键行：第 15 行 比根小的数只能去左边，请更小的自己把左边的树全搭好（右边同理）；第 18 行 左边的每一种配上右边的每一种，都能拼成一棵新树；第 12 行 没数可用时也算一种搭法：空树；不然上面左右配对一棵也拼不出
+主解法代码（Python）：
+  1 | # Definition for a binary tree node.
+  2 | # class TreeNode:
+  3 | #     def __init__(self, val=0, left=None, right=None):
+  4 | #         self.val = val
+  5 | #         self.left = left
+  6 | #         self.right = right
+  7 | class Solution:
+  8 |     def generateTrees(self, n: int) -> list[TreeNode | None]:
+  9 |         def build(low, high):
+ 10 |             # 用 low 到 high 这些数，能搭出的所有二叉搜索树
+ 11 |             if low > high:
+ 12 |                 return [None]
+ 13 |             trees = []
+ 14 |             for root_val in range(low, high + 1):
+ 15 |                 left_trees = build(low, root_val - 1)
+ 16 |                 right_trees = build(root_val + 1, high)
+ 17 |                 for left in left_trees:
+ 18 |                     for right in right_trees:
+ 19 |                         root = TreeNode(root_val)
+ 20 |                         root.left = left
+ 21 |                         root.right = right
+ 22 |                         trees.append(root)
+ 23 |             return trees
+ 24 |         return build(1, n)
+
+=== ID: ext-all-divisions-with-the-highest-score-of-a-binary-array
+接着刷 · All Divisions With the Highest Score of a Binary Array（分组得分最高的所有下标）
+题意：在一串 0 和 1 里找地方切一刀，左边 0 的个数加右边 1 的个数是得分，交出所有得分最高的切口。
+解题总结：分界线从最左边往右挪：一开始得分 `score` 是全部 1 的个数，每越过一个 0 加 1、越过一个 1 减 1，边挪边记最高分 `best` 和拿到它的位置 `answer`。
+步骤：分界线在位置 0：左边是空的，`score = sum(nums)` 就是 1 的个数 / `best` 先是这个得分，名单 `answer` 先只有 `[0]` / 分界线越过 `nums[i]`：是 0 就 `score += 1`，是 1 就 `score -= 1` / 现在线在 `i + 1`：`score > best` 就更新 `best`，名单重写成 `[i + 1]` / `score == best` 就把 `i + 1` 也加进 `answer`；最后交出 `answer`
+技巧：边走边更新：分界线每挪一格，得分只变 1，不用每次重新数 / 打擂台：出现更高的分就清空旧名单，一样高就加进名单
+关键行：第 8 行 分界线右移一格，跑到左边的是 0 得分就加 1，是 1 就减 1；第 3 行 分界线在最左边时左边是空的，得分就是全部 1 的个数；第 13 行 出现更高的分，就把旧名单清空，只留下这个位置
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxScoreIndices(self, nums: List[int]) -> List[int]:
+  3 |         score = sum(nums)
+  4 |         best = score
+  5 |         answer = [0]
+  6 |         for i in range(len(nums)):
+  7 |             if nums[i] == 0:
+  8 |                 score += 1
+  9 |             else:
+ 10 |                 score -= 1
+ 11 |             if score > best:
+ 12 |                 best = score
+ 13 |                 answer = [i + 1]
+ 14 |             elif score == best:
+ 15 |                 answer.append(i + 1)
+ 16 |         return answer
+
+=== ID: ext-count-primes
+接着刷 · Count Primes（计数质数）
+题意：数一数比 n 小的质数（比 1 大、只能被 1 和它自己整除的数）一共有几个。
+解题总结：埃氏筛（把不是质数的划掉）：`is_prime` 先全当质数，从 2 开始，没被划掉的 `i` 就是质数，把它从 `i * i` 起的倍数全划掉，最后数剩几个 `True`。
+步骤：`n < 3` 时比它小的数里没有质数，交出 0 / `is_prime = [True] * n` 先当全是质数，再把 0 和 1 划掉 / `i` 从 2 开始，只要 `i * i < n` 就一直看下去 / `is_prime[i]` 还是真，它就是质数：用 `is_prime[i * i:n:i]` 把倍数一次全划掉 / 最后用 `is_prime.count(True)` 数出剩几个质数
+技巧：埃氏筛：质数的倍数都不是质数，从小到大一路划掉 / 从 i×i 开始划：比它小的倍数，早被更小的质数划掉了
+关键行：第 14 行 把 i 的倍数从 i×i 开始全部划掉，它们能被 i 整除，不是质数；第 11 行 i 还没被划掉，说明没有更小的数能整除它，它就是质数；第 10 行 i×i 不小于 n 就停：i 在 n 以内的倍数早被更小的数划掉了
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def countPrimes(self, n: int) -> int:
+  3 |         if n < 3:
+  4 |             return 0
+  5 |         # is_prime[x] says whether x may still be a prime
+  6 |         is_prime = [True] * n
+  7 |         is_prime[0] = False
+  8 |         is_prime[1] = False
+  9 |         i = 2
+ 10 |         while i * i < n:
+ 11 |             if is_prime[i]:
+ 12 |                 # cross out i*i, i*i+i, i*i+2i, ... all at once
+ 13 |                 how_many = len(range(i * i, n, i))
+ 14 |                 is_prime[i * i:n:i] = [False] * how_many
+ 15 |             i += 1
+ 16 |         return is_prime.count(True)
+
+=== ID: ext-maximum-sum-of-3-non-overlapping-subarrays
+接着刷 · Maximum Sum of 3 Non-Overlapping Subarrays（三个无重叠子数组的最大和）
+题意：挑三段互不重叠、长度都是 k 的子数组（连在一起的一段），让总和最大，交出三段的开头位置。
+解题总结：先用滑动窗口（大小固定的框）算出每个框的和 `window`，再做两张表 `best_left`、`best_right`；让中间的框 `middle` 从左往右试，左右各查表拿最大的框。
+步骤：`current` 先是前 k 个数的和，框每往右滑一格就加上新进的、减去离开的，记进 `window` / `best_left[i]`：0 到 i 里最大的框从哪开始，严格更大才换，一样大留靠左的 / `best_right[i]`：i 到最后里最大的框，倒着算，用 `>=` 一样大也换，留靠左的 / 中间的框 `middle` 从 k 开始往右试，右边也要留得下一个框 / 左框查 `best_left[middle - k]`，右框查 `best_right[middle + k]`，三个和加起来 / `total > best_total` 才更新 `answer`，最后交出 `answer`
+技巧：滑动窗口：大小固定的框往右滑，加上新进的数、减掉离开的数，不用重新加 / 先定中间：中间的框定了，左右各查一张提前做好的表，一下拿到最大的
+关键行：第 29 行 左边的框最晚从 middle-k 开始才不重叠，查表拿到那为止最大的；第 30 行 右边的框最早从 middle+k 开始，查表拿从那往后最大的；第 9 行 框往右挪一格：加上新进来的数，减掉挪出去的数
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxSumOfThreeSubarrays(self, nums: list[int], k: int) -> list[int]:
+  3 |         count = len(nums) - k + 1
+  4 |         # window[i] = sum of the k numbers that start at position i
+  5 |         window = [0] * count
+  6 |         current = sum(nums[:k])
+  7 |         window[0] = current
+  8 |         for i in range(1, count):
+  9 |             current = current + nums[i + k - 1] - nums[i - 1]
+ 10 |             window[i] = current
+ 11 |         # best_left[i]: where the biggest window among 0..i starts (earliest one if tied)
+ 12 |         best_left = [0] * count
+ 13 |         for i in range(1, count):
+ 14 |             if window[i] > window[best_left[i - 1]]:
+ 15 |                 best_left[i] = i
+ 16 |             else:
+ 17 |                 best_left[i] = best_left[i - 1]
+ 18 |         # best_right[i]: where the biggest window among i..end starts (earliest one if tied)
+ 19 |         best_right = [0] * count
+ 20 |         best_right[count - 1] = count - 1
+ 21 |         for i in range(count - 2, -1, -1):
+ 22 |             if window[i] >= window[best_right[i + 1]]:
+ 23 |                 best_right[i] = i
+ 24 |             else:
+ 25 |                 best_right[i] = best_right[i + 1]
+ 26 |         answer = []
+ 27 |         best_total = -1
+ 28 |         for middle in range(k, count - k):
+ 29 |             left = best_left[middle - k]
+ 30 |             right = best_right[middle + k]
+ 31 |             total = window[left] + window[middle] + window[right]
+ 32 |             if total > best_total:
+ 33 |                 best_total = total
+ 34 |                 answer = [left, middle, right]
+ 35 |         return answer
+
+=== ID: ext-maximize-win-from-two-segments
+接着刷 · Maximize Win From Two Segments（两个线段获得的最多奖品）
+题意：数轴上有一些奖品，选两条长度都是 k 的线段，盖住的奖品都归你，最多能拿几个？
+解题总结：用滑动窗口（能伸缩的框）当第二条线段，框左边前 `left` 个奖品里一条线段的最好成绩 `best_before[left]` 当第一条，两者相加取最大。
+步骤：准备表格 `best_before`（n+1 格，全是 0），`answer` 和框的左边 `left` 都从 0 开始 / 框的右边 `right` 一个个往右走；两头位置差超过 `k`，就 `left += 1` 往右缩 / 框里有 `count = right - left + 1` 个奖品 / 第一条线段只用框左边的奖品：`count + best_before[left]` 和 `answer` 比，留大的 / 更新 `best_before[right + 1]`：之前的最好成绩和这个框，取大的；最后交出 `answer`
+技巧：滑动窗口：一个能伸缩的框，右边往前走，左边跟着缩，两头都不回头 / 前面最好成绩表：`best_before` 记前几个奖品里一条线段最多拿几个
+关键行：第 12 行 框里的奖品数，加上框左边一条线段最多拿的，就是两条线段的一种拿法；第 13 行 记下到这个奖品为止一条线段最多拿几个，留给后面的框用；第 9 行 框两头的位置差超过 k，就把左边往右挪，直到框合法
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maximizeWin(self, prizePositions: List[int], k: int) -> int:
+  3 |         n = len(prizePositions)
+  4 |         # best_before[i]: the most prizes one segment can get from the first i prizes
+  5 |         best_before = [0] * (n + 1)
+  6 |         answer = 0
+  7 |         left = 0
+  8 |         for right in range(n):
+  9 |             while prizePositions[right] - prizePositions[left] > k:
+ 10 |                 left += 1
+ 11 |             count = right - left + 1
+ 12 |             answer = max(answer, count + best_before[left])
+ 13 |             best_before[right + 1] = max(best_before[right], count)
+ 14 |         return answer
+
+=== ID: ext-consecutive-characters
+接着刷 · Consecutive Characters（连续字符）
+题意：找出字符串里由同一个字母连着组成的最长一段，交出它的长度。
+解题总结：像数连在一起的同色珠子：从左往右看，`s[i]` 和前一个一样，`current` 就加 1，不一样就从 1 重新数，每一步都用 `best` 记下最长的。
+步骤：`best` 和 `current` 都从 1 开始：至少有一个字母 / `i` 从第 1 个字母（也就是第二个）开始往后看 / `s[i] == s[i - 1]`：和前一个一样，接上这一串，`current += 1` / 不一样就断了，`current = 1`，从自己重新数 / 每一步都 `best = max(best, current)`，最后交出 `best`
+技巧：边走边数：连着一样就加 1，断了就重新数 / 打擂台：每一步都和最长记录比一比，更长就换上
+关键行：第 6 行 和前一个字母一样，就接上这一串，连着的个数加 1；第 9 行 不一样就断了，从这个字母自己重新数 1；第 10 行 每一步都拿这一串的长度和最长记录比，更长就记下
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxPower(self, s: str) -> int:
+  3 |         best = 1
+  4 |         current = 1
+  5 |         for i in range(1, len(s)):
+  6 |             if s[i] == s[i - 1]:
+  7 |                 current += 1
+  8 |             else:
+  9 |                 current = 1
+ 10 |             best = max(best, current)
+ 11 |         return best
+
+=== ID: ext-longest-increasing-subsequence-ii
+接着刷 · Longest Increasing Subsequence II（最长递增子序列 II）
+题意：从一排数里按顺序挑出一串，要一个比一个大，而且相邻两个最多差 k，最长能挑几个？
+解题总结：以 `x` 结尾的最长串 = `x - k` 到 `x - 1` 结尾的最长串加 1；用线段树 `tree`（像淘汰赛晋级表）很快查出一段数值里的最大长度。
+步骤：`size` 从 1 翻倍到比 `biggest` 大，晋级表 `tree` 有 `2 * size` 格，最底层每个数值一格 / 每个 `x`：前一个数只能在 `low = max(x - k, 0)` 到 `high = x - 1` 之间 / 请帮手 `ask` 查出这段数值结尾的最长串 `best`，`length = best + 1`，更长就更新 `answer` / 把 `length` 写进最底层 `pos = size + x`，再一层层往上爬，每格留下面两格里大的 / 帮手 `ask`：两根手指 `left`、`right` 从两头往上爬，单数的左指、双数的右指先拿自己比，再往里挪 / 全部看完交出 `answer`
+技巧：线段树（淘汰赛晋级表）：上面每格只留下面两格里大的，查一段最大很快 / 按数值记答案：最底层数值 v 那一格，记以 v 结尾的最长串
+关键行：第 14 行 x 只能接在 x-k 到 x-1 这些数后面，查出它们结尾的最长一串；第 15 行 把 x 接到那串后面，长度就多 1；第 23 行 改完一格就顺着往上爬，每格重新留下面两格里大的那个
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def lengthOfLIS(self, nums: List[int], k: int) -> int:
+  3 |         biggest = max(nums)
+  4 |         size = 1
+  5 |         while size <= biggest:
+  6 |             size *= 2
+  7 |         # tree[size + v] = longest chain ending with value v
+  8 |         # every box above keeps the bigger of its two boxes below
+  9 |         tree = [0] * (2 * size)
+ 10 |         answer = 0
+ 11 |         for x in nums:
+ 12 |             low = max(x - k, 0)
+ 13 |             high = x - 1
+ 14 |             best = self.ask(tree, size, low, high)
+ 15 |             length = best + 1
+ 16 |             if length > answer:
+ 17 |                 answer = length
+ 18 |             # write the length at value x, then fix every box above it
+ 19 |             pos = size + x
+ 20 |             tree[pos] = max(tree[pos], length)
+ 21 |             while pos > 1:
+ 22 |                 pos //= 2
+ 23 |                 tree[pos] = max(tree[2 * pos], tree[2 * pos + 1])
+ 24 |         return answer
+ 26 |     def ask(self, tree, size, low, high):
+ 27 |         # the biggest number stored for values low .. high
+ 28 |         best = 0
+ 29 |         left = size + low
+ 30 |         right = size + high
+ 31 |         while left <= right:
+ 32 |             if left % 2 == 1:
+ 33 |                 best = max(best, tree[left])
+ 34 |                 left += 1
+ 35 |             if right % 2 == 0:
+ 36 |                 best = max(best, tree[right])
+ 37 |                 right -= 1
+ 38 |             left //= 2
+ 39 |             right //= 2
+ 40 |         return best
+
+=== ID: ext-find-the-maximum-length-of-a-good-subsequence-ii
+接着刷 · Find the Maximum Length of a Good Subsequence II（求出最长好子序列 II）
+题意：从一排数里按顺序挑一些数，挨着的两个数「不一样」的地方最多 k 处，最多能挑几个？
+解题总结：两张表：`ends_with[x][j]` 记最后是 `x`、最多换 j 次的最长队伍，`best[j]` 记最多换 j 次的最长队伍；每个 `x` 来了，不换或多换一次，取更长的。
+步骤：准备记事本 `ends_with` 和表 `best`（k+1 格，全是 0） / 每个 `x`：记事本里没有 x 这页就新开一页，这页叫 `row` / `j` 从 k 倒着算到 0：先算不用换的 `length = row[j] + 1` / `j > 0` 时，接在 `best[j - 1]` 那支最长队伍后面只多换一次，更长就用它 / 写进 `row[j]`，比 `best[j]` 长就刷新；最后交出 `best[k]`
+技巧：动态规划（把小问题的答案记在表格里）：新来的数借前面记好的答案 / 倒着算 j：用到的 `best[j - 1]` 还是这个 `x` 来之前的旧记录
+关键行：第 12 行 把 x 接到最多换 j-1 次的最长队伍后面，只多换一次，和不换的比谁长；第 11 行 接在同样以 x 结尾的队伍后面，不用多换，长度加 1；第 10 行 j 从大往小算，用到的 best[j-1] 还没把这个 x 算进去
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maximumLength(self, nums: List[int], k: int) -> int:
+  3 |         # ends_with[x][j]: longest good subsequence ending with x, using at most j changes
+  4 |         ends_with = {}
+  5 |         best = [0] * (k + 1)
+  6 |         for x in nums:
+  7 |             if x not in ends_with:
+  8 |                 ends_with[x] = [0] * (k + 1)
+  9 |             row = ends_with[x]
+ 10 |             for j in range(k, -1, -1):
+ 11 |                 length = row[j] + 1
+ 12 |                 if j > 0 and best[j - 1] + 1 > length:
+ 13 |                     length = best[j - 1] + 1
+ 14 |                 row[j] = length
+ 15 |                 if length > best[j]:
+ 16 |                     best[j] = length
+ 17 |         return best[k]
+
+=== ID: ext-find-the-maximum-length-of-a-good-subsequence-i
+接着刷 · Find the Maximum Length of a Good Subsequence I（求出最长好子序列 I）
+题意：从一串数里按原来的顺序挑一些数，要求挨着的两个数不相等的地方最多 k 处，最多能挑几个？
+解题总结：用表格 `ending[j][x]` 记最多变 j 次、以 `x` 结尾的最长队伍；新数要么接在同样的数后面 `keep`，要么多用一次变化 `switch`，取长的。
+步骤：`ending` 准备 k+1 本空记事本，`longest` 准备 k+1 格 0 / 每个 `x`：`j` 从 k 倒着算到 0，这样 `longest[j - 1]` 还是旧答案 / 排法一 `keep = ending[j].get(x, 0) + 1`：接在以 x 结尾的队伍后面，不多用变化 / 排法二 `switch`：`j > 0` 时是 `longest[j - 1] + 1`，否则是 1（自己开新队） / 两种取大的记进 `ending[j][x]`，再更新 `longest[j]`；最后交出 `longest[k]`
+技巧：动态规划（把小问题的答案记在表格里）：新数只看已经算好的格子 / 字典的 `get`：查记事本，没记过的就当 0
+关键行：第 19 行 新来的 x 有两种排法，取排出来更长的那种记进表格；第 13 行 接在以 x 结尾的队伍后面，两个数一样，不多用变化，长度加 1；第 16 行 接在任何队伍后面要多用一次变化，所以看少变一次时的最长再加 1
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maximumLength(self, nums: List[int], k: int) -> int:
+  3 |         # ending[j][x]: longest good subsequence that ends with x and changes at most j times
+  4 |         ending = []
+  5 |         for j in range(k + 1):
+  6 |             ending.append({})
+  7 |         # longest[j]: longest good subsequence that changes at most j times
+  8 |         longest = [0] * (k + 1)
+  9 |         for x in nums:
+ 10 |             # go from big j to small j, so longest[j - 1] is still the old answer
+ 11 |             for j in range(k, -1, -1):
+ 12 |                 # choice 1: put x right after an x, no new change
+ 13 |                 keep = ending[j].get(x, 0) + 1
+ 14 |                 # choice 2: put x after any subsequence, using up one change
+ 15 |                 if j > 0:
+ 16 |                     switch = longest[j - 1] + 1
+ 17 |                 else:
+ 18 |                     switch = 1
+ 19 |                 ending[j][x] = max(keep, switch)
+ 20 |                 longest[j] = max(longest[j], ending[j][x])
+ 21 |         return longest[k]
+
+=== ID: ext-number-of-matching-subsequences
+接着刷 · Number of Matching Subsequences（匹配子序列的单词数）
+题意：数一数 words 里有几个单词，能从 s 里按顺序跳着挑字母拼出来。
+解题总结：像车站排队：每个单词排在它下一个要的字母的队里（`waiting`），`s` 来一个字母 `letter`，就叫那一队往前走一格，走完的单词让 `done` 加 1。
+步骤：`waiting` 是会自动准备空页的记事本，每个单词先排进第一个字母的队：`(word, 0)` / 把 `s` 的字母一个一个拿出来，叫 `letter` / 把等 `letter` 的那队叫出来放进 `line`，再把这队清空 / 队里每个单词 `index += 1`：`index == len(word)` 就是整个对上了，`done` 加 1 / 没走完的去排下一个要的字母 `word[index]` 的队；最后交出 `done`
+技巧：分组排队：按「下一个需要的字母」把单词分好队，来一个字母只叫一队 / defaultdict：查到空页时自动给一个空列表，不用先建好
+关键行：第 19 行 没走完的单词，去排它下一个需要的字母的那一队；第 12 行 来了一个字母，就把在等这个字母的那一队单词全叫出来；第 16 行 单词的字母全走完了，说明能从 s 里挑出来，数加一
+主解法代码（Python）：
+  1 | from collections import defaultdict
+  4 | class Solution:
+  5 |     def numMatchingSubseq(self, s: str, words: list[str]) -> int:
+  6 |         # waiting[c] lists the words whose next needed letter is c, with how far each has got
+  7 |         waiting = defaultdict(list)
+  8 |         for word in words:
+  9 |             waiting[word[0]].append((word, 0))
+ 10 |         done = 0
+ 11 |         for letter in s:
+ 12 |             line = waiting[letter]
+ 13 |             waiting[letter] = []
+ 14 |             for word, index in line:
+ 15 |                 index += 1
+ 16 |                 if index == len(word):
+ 17 |                     done += 1
+ 18 |                 else:
+ 19 |                     waiting[word[index]].append((word, index))
+ 20 |         return done
+
+=== ID: ext-append-characters-to-string-to-make-subsequence
+接着刷 · Append Characters to String to Make Subsequence（追加字符以获得子序列）
+题意：只能在 s 的末尾补字母，最少补几个，才能从 s 里按顺序跳着挑出整个 t？
+解题总结：手指 `matched` 指着 `t` 里下一个要找的字母，从头扫一遍 `s`，配上就往后挪；没找到的剩几个就补几个：`len(t) - matched`。
+步骤：手指 `matched` 从 0 开始，指着 `t` 里下一个要找的字母 / 从头到尾拿出 `s` 的每个字母 `letter` / `matched < len(t)` 而且 `letter == t[matched]`，就找到一个，`matched += 1` / 扫完以后，`t` 还剩 `len(t) - matched` 个没找到，就补这么多
+技巧：双指针（两根手指各指一串）：一根扫 `s`，一根停在 `t` 里要找的字母上 / 贪心（每一步都挑眼前最好的）：能早配上就早配上，不会吃亏
+关键行：第 5 行 s 的字母和手指指着的 t 字母一样，就算找到了，手指往后挪一格；第 7 行 t 里手指后面还没找到的字母，都得补到 s 的末尾
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def appendCharacters(self, s: str, t: str) -> int:
+  3 |         matched = 0   # how many letters at the front of t we have found in s, in order
+  4 |         for letter in s:
+  5 |             if matched < len(t) and letter == t[matched]:
+  6 |                 matched += 1
+  7 |         return len(t) - matched

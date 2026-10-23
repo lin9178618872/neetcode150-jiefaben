@@ -1,0 +1,547 @@
+=== ID: zt-shortest-path-in-a-grid-with-obstacles-elimination
+原题：大厂真题 · Shortest Path in a Grid with Obstacles Elimination（网格中的最短路径）
+原题题意：格子地图里 0 是空地、1 是墙，最多能拆掉 k 堵墙，从左上角走到右下角最少几步？
+原题例子：shortestPath(grid=[[0, 0, 0], [1, 1, 0], [0, 0, 0], [0, 1, 1], [0, 0, 0]], k=1) → None 
+解题总结：从左上角一圈圈往外走，每人带着还能拆几堵墙 `breaks`；`best_breaks` 记每格到过时最多还剩几次，剩得更多才再走，第一次到右下角时的 `steps` 就是最少步数。
+技巧：广度优先搜索（像水波一圈圈往外扩）：一圈多一步，第一次到终点步数最少 / 带着机会走：每人带着还能拆几堵墙，用完了就进不了墙 / 只留更好的：同一格剩的机会更多才再走，不然只是白绕路
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「穿过墙还剩几次」；🧩 热身小题「剩得多才再走」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「走到最下面一行」：原题 要走到右下角那一格才算到终点 → 改成 走到最后一行的任何一格就算到了；变式 2「能斜着走的拆墙路」：原题 每步只能往上、下、左、右走一格 → 改成 也能斜着走一格（一共 8 个方向）
+原题的解法（变式的 code 就在它上面改；23 行，其中 23 行不是空行）：
+  1 | class Solution:
+  2 |     def shortestPath(self, grid: list[list[int]], k: int) -> int:
+  3 |         rows = len(grid)
+  4 |         cols = len(grid[0])
+  5 |         if k >= rows + cols - 2:
+  6 |             return rows + cols - 2
+  7 |         best_breaks = [[-1] * cols for _ in range(rows)]
+  8 |         best_breaks[0][0] = k
+  9 |         queue = deque([(0, 0, k)])
+ 10 |         steps = 0
+ 11 |         while queue:
+ 12 |             for _ in range(len(queue)):
+ 13 |                 r, c, breaks = queue.popleft()
+ 14 |                 if r == rows - 1 and c == cols - 1:
+ 15 |                     return steps
+ 16 |                 for nr, nc in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
+ 17 |                     if 0 <= nr < rows and 0 <= nc < cols:
+ 18 |                         next_breaks = breaks - grid[nr][nc]
+ 19 |                         if next_breaks > best_breaks[nr][nc]:
+ 20 |                             best_breaks[nr][nc] = next_breaks
+ 21 |                             queue.append((nr, nc, next_breaks))
+ 22 |             steps += 1
+ 23 |         return -1
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `shortestPath`：`grid` 是格子地图（0 是空地，1 是墙），`k` 是最多能拆几堵墙，交出最少要走几步。类型标注只是说明书。
+  3 | `rows` 是地图有几行，`len` 是数一数有几个。
+  4 | `cols` 是有几列：数一数第 0 行有几个格子。
+  5 | 一路往下、往右走到终点，一共要走 `rows + cols - 2` 步，路上的墙不会比这还多。如果能拆的墙至少有这么多……
+  6 | ……路上的墙全拆掉也够用，直接交出这个步数（上下左右走，不可能比它更少）。
+  7 | `best_breaks` 是一张和地图一样大的表：走到每一格时，最多还剩几次拆墙机会。先全写 -1，表示「还没到过」。
+  8 | 起点 (0, 0) 还一堵墙都没拆，剩下 `k` 次机会。
+  9 | `queue` 是一条排队的队伍（`deque` 两头都能进出）。每个人带着三样东西：第几行、第几列、还能拆几堵墙。先排进起点。
+ 10 | `steps` 记现在走了几步，先是 0。
+ 11 | `while queue` 是「只要队伍里还有人，就一直做」。
+ 12 | `len(queue)` 是队伍里现在有几个人，他们都正好走了 `steps` 步。这一轮只处理这几个（`_` 表示这个数用不到）。
+ 13 | `popleft` 从队伍最前面拿出一个人：`r, c` 是他的位置，`breaks` 是他还能拆几堵墙。
+ 14 | 如果他已经站在右下角……
+ 15 | ……交出步数。一圈一圈往外走，第一次到终点时步数一定最少。例子 1 交出 6。
+ 16 | 把上、下、左、右四个邻居的位置一个一个拿出来，`nr, nc` 是邻居的行和列。
+ 17 | 邻居不能出地图（`0 <= nr < rows` 是「不小于 0，并且小于 `rows`」）。
+ 18 | 走进邻居后还剩几次机会：邻居是墙（1）就要用掉 1 次，是空地（0）就不用。
+ 19 | `>` 是「大于」：只有这次剩的机会比以前到这一格时更多，才值得再走。以前那次步数不比现在多、机会也不比现在少，现在这次就白走了。剩 -1 次（拆不动墙）也会被挡在这里。
+ 20 | 在表上记下：到这一格最多还剩 `next_breaks` 次机会。
+ 21 | 把他排到队伍后面，下一轮从这里接着走。
+ 22 | 这一轮的人都走过一步了，步数加 1（`+=` 是在原来的数上加）。
+ 23 | 队伍空了还没到终点，说明拆 `k` 堵墙也过不去，交出 -1。例子 2 至少要拆 2 堵墙，就是这样。
+
+=== ID: zt-collect-coins-in-a-tree
+原题：大厂真题 · Collect Coins in a Tree（收集树中金币）
+原题题意：一棵树上有些点放着金币，站在一个点能收走 2 步以内的金币。收完全部再回起点，最少走几条边？
+原题例子：collectTheCoins(coins=[1, 0, 0, 0, 0, 1], edges=[[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]]) → 2 
+解题总结：先一直剪掉没金币的叶子（只连一条路的点），再把剩下的叶子整层剪两次（站 2 步内就能收），每剪一片 `edges_left` 减 1，最后交出 `edges_left * 2`。
+技巧：剪叶子（从最外面一层层往里剥）：剪完一片，可能又冒出新叶子 / 邻居放进集合：`remove` 拿掉一个邻居特别快 / 反着数：不算要走哪些路，只把不用走的路一条条减掉
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「找出空叶子」；🧩 热身小题「剪掉没金币的叶子」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「只能收 1 步内的金币」：原题 站在一个点，能收走 2 步以内的金币 → 改成 站在一个点，只能收走 1 步以内的金币（自己和邻居身上的）；变式 2「从 0 号点出发收金币」：原题 起点随便选，收完再回到起点 → 改成 一定要从 0 号点出发，收完再回到 0 号点
+原题的解法（变式的 code 就在它上面改；27 行，其中 27 行不是空行）：
+  1 | class Solution:
+  2 |     def collectTheCoins(self, coins: List[int], edges: List[List[int]]) -> int:
+  3 |         n = len(coins)
+  4 |         neighbors = [set() for _ in range(n)]
+  5 |         for a, b in edges:
+  6 |             neighbors[a].add(b)
+  7 |             neighbors[b].add(a)
+  8 |         edges_left = n - 1
+  9 |         empty_leaves = [node for node in range(n) if len(neighbors[node]) == 1 and coins[node] == 0]
+ 10 |         while empty_leaves:
+ 11 |             leaf = empty_leaves.pop()
+ 12 |             if not neighbors[leaf]:
+ 13 |                 continue
+ 14 |             parent = neighbors[leaf].pop()
+ 15 |             neighbors[parent].remove(leaf)
+ 16 |             edges_left -= 1
+ 17 |             if len(neighbors[parent]) == 1 and coins[parent] == 0:
+ 18 |                 empty_leaves.append(parent)
+ 19 |         for _ in range(2):
+ 20 |             leaves = [node for node in range(n) if len(neighbors[node]) == 1]
+ 21 |             for leaf in leaves:
+ 22 |                 if not neighbors[leaf]:
+ 23 |                     continue
+ 24 |                 parent = neighbors[leaf].pop()
+ 25 |                 neighbors[parent].remove(leaf)
+ 26 |                 edges_left -= 1
+ 27 |         return edges_left * 2
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`coins` 说每个点上有没有金币（1 有、0 没有），`edges` 是一条条路，每条连着两个点；交出最少要走几步。类型标注只是说明书。
+  3 | `len` 数一数有几个点，记作 `n`。
+  4 | `neighbors` 是一张地图：给每个点准备一个空集合（不装重复东西的袋子），装和它直接连着的点。`[set() for _ in range(n)]` 做出 n 个各自独立的袋子。
+  5 | 把路一条一条拿出来，拆成两头：`a` 和 `b`。
+  6 | `add` 把 `b` 放进 `a` 的袋子：从 `a` 能直接走到 `b`。
+  7 | 路是双向的，也把 `a` 放进 `b` 的袋子。
+  8 | `edges_left` 数还有几条路要走。树上 n 个点正好连着 n - 1 条路，先都算上。例子 1 有 5 条。
+  9 | 挑出所有「没金币的叶子」：叶子是只连着 1 条路的点（袋子里只有 1 个点），而且那里没有金币。去那儿什么也拿不到，可以剪掉。`[… for … if …]` 一口气挑出来。
+ 10 | `while` 是「只要……就一直做」：只要还有没金币的叶子，就继续剪。
+ 11 | `pop()` 从列表最后拿出一片叶子，叫 `leaf`。
+ 12 | 如果它的袋子已经空了（`not` 是「没有」）——只剩两个点、两头都要剪时会这样……
+ 13 | ……`continue` 跳过它，接着看下一片。
+ 14 | 叶子的袋子里只剩 1 个点，就是它挂着的那个点。`pop()` 把它拿出来，叫 `parent`。
+ 15 | `remove` 把 `leaf` 从 `parent` 的袋子里拿掉。两边都拿掉了，这条路就断开，叶子剪下来了。
+ 16 | 剪掉一片叶子就少一条要走的路，`-= 1` 是减 1。例子 2 剪掉没金币的 6，5-6 这条路不用走了。
+ 17 | 如果 `parent` 剪完也只连着 1 条路，又没有金币，它就成了新的没金币的叶子……
+ 18 | ……`append` 把它也放进列表，等一下接着剪。
+ 19 | 现在每片叶子上都有金币。可是站在离它 2 步以内的点就能收走，所以叶子这一层、再往里一层都不用走到。`range(2)` 让下面「剪掉一层叶子」做 2 次。
+ 20 | 先把现在所有的叶子都找出来，放进 `leaves`。要先找全了再剪，这样一次只剪掉一层。
+ 21 | 把这一层的叶子一片一片拿出来剪。
+ 22 | 如果它的袋子已经空了（只剩两个点、两头都是叶子时会这样）……
+ 23 | ……跳过它。
+ 24 | 拿出它挂着的那个点 `parent`。
+ 25 | 把 `leaf` 从 `parent` 的袋子里拿掉，叶子剪下来。
+ 26 | 又少一条要走的路。例子 1：第 1 次剪掉 0 和 5，第 2 次剪掉 1 和 4，5 条路只剩 2-3 这 1 条。
+ 27 | 剩下的每条路都要走过去、再走回来，所以交出路数乘 2。例子 1 交出 2。
+
+=== ID: zt-minimize-malware-spread
+原题：大厂真题 · Minimize Malware Spread（尽量减少恶意软件的传播）
+原题题意：电脑连成网，病毒会顺着连线传开。从一开始中毒的名单里划掉一台，让最后中毒的电脑最少。
+原题例子：minMalwareSpread(graph=[[1, 1, 0], [1, 1, 0], [0, 0, 1]], initial=[0, 1]) → 0 
+解题总结：先用栈（一摞盘子）把能互相连到的电脑分成小组，记下 `group_of` 和 `group_size`；再数每组几台中毒，只有一台中毒的组划掉它才得救，挑救下最多的，一样多选编号小的。
+技巧：连通块（能互相走到的算一伙）：用栈一个带一个，把一伙找全 / `Counter`（会自动数数的记事本）：数出每组有几台中毒 / 从小到大看、更多才换：一样多时自然留下编号小的
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「这组有几台电脑」；🧩 热身小题「划掉谁救得最多」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「一样多时选大的」：原题 救下的一样多时，交出编号最小的那台 → 改成 救下的一样多时，交出编号最大的那台；变式 2「最少几台中毒」：原题 交出应该从名单里划掉哪一台电脑 → 改成 交出划掉一台以后，最后最少有几台电脑中毒
+原题的解法（变式的 code 就在它上面改；29 行，其中 29 行不是空行）：
+  1 | class Solution:
+  2 |     def minMalwareSpread(self, graph: list[list[int]], initial: list[int]) -> int:
+  3 |         n = len(graph)
+  4 |         group_of = [-1] * n
+  5 |         group_size = []
+  6 |         for start in range(n):
+  7 |             if group_of[start] != -1:
+  8 |                 continue
+  9 |             group_id = len(group_size)
+ 10 |             group_of[start] = group_id
+ 11 |             stack = [start]
+ 12 |             size = 0
+ 13 |             while stack:
+ 14 |                 node = stack.pop()
+ 15 |                 size += 1
+ 16 |                 for neighbor in range(n):
+ 17 |                     if graph[node][neighbor] == 1 and group_of[neighbor] == -1:
+ 18 |                         group_of[neighbor] = group_id
+ 19 |                         stack.append(neighbor)
+ 20 |             group_size.append(size)
+ 21 |         infected_in_group = Counter(group_of[node] for node in initial)
+ 22 |         best_node = min(initial)
+ 23 |         best_saved = 0
+ 24 |         for node in sorted(initial):
+ 25 |             group = group_of[node]
+ 26 |             if infected_in_group[group] == 1 and group_size[group] > best_saved:
+ 27 |                 best_saved = group_size[group]
+ 28 |                 best_node = node
+ 29 |         return best_node
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`graph` 是连线表，`graph[i][j]` 是 1 表示电脑 i 和 j 直接连着；`initial` 是一开始就中毒的电脑。交出该从名单里划掉哪一台。类型标注只是说明书。
+  3 | `n` 是一共有几台电脑，`len` 是数个数。
+  4 | `group_of` 记每台电脑在哪个小组（能互相连到的电脑算一组）。`[-1] * n` 是 n 个 -1，-1 表示「还没分组」。
+  5 | `group_size` 记每个小组有几台电脑：第 0 个数是 0 号小组的台数，第 1 个数是 1 号小组的……先是空的。
+  6 | `range(n)` 是 0 到 n-1，一台一台电脑看过去，叫它 `start`。
+  7 | 如果这台电脑已经分过组了（`!=` 是「不等于」）……
+  8 | ……`continue` 跳过它，看下一台。
+  9 | 还没分组，就开一个新小组。新小组的编号就是现在已经有几个小组：第一个是 0 号，第二个是 1 号……
+ 10 | 先把 `start` 写进这个新小组。
+ 11 | `stack` 是一摞盘子（栈），放着等着去找邻居的电脑，先放上 `start`。
+ 12 | `size` 数这个小组一共几台电脑，先是 0。
+ 13 | `while` 是「只要……就一直做」：只要盘子里还有电脑就继续（空列表算「没有」）。
+ 14 | `pop()` 从最上面拿走一台电脑，叫它 `node`。
+ 15 | 小组又多了一台，`size` 加 1（`+=` 是在原来的数上加）。
+ 16 | 把每台电脑都拿来问一问：你和 `node` 连着吗？叫它 `neighbor`。
+ 17 | 如果它和 `node` 连着（是 1），而且还没分组（`and` 是「而且」）……
+ 18 | ……它也属于这个小组，马上写上组号，免得被放上盘子两次……
+ 19 | ……再用 `append` 把它放上盘子，等一下去找它的邻居。
+ 20 | 盘子空了，这个小组找全了，把台数记进 `group_size`。例子 1：电脑 0、1 一组（2 台），电脑 2 自己一组（1 台）。
+ 21 | `Counter` 是会自动数数的记事本：数一数每个小组里有几台一开始就中毒。例子 1：0 号小组有 2 台中毒。
+ 22 | `best_node` 是现在选中要划掉的电脑，先选编号最小的（`min` 是找最小）。要是划掉谁都救不了电脑，就交它。
+ 23 | `best_saved` 记划掉一台最多能救下几台电脑，先是 0。
+ 24 | `sorted` 把中毒的电脑从小到大排好，再一台一台看，叫它 `node`。这样一样好的时候，先看到的编号更小。
+ 25 | `group` 是 `node` 所在的小组编号。
+ 26 | 只有它是这组唯一中毒的（数出来是 1），划掉它整组才都不中毒；再看这组台数是不是比之前最多救下的还多（`>` 是「大于」）……
+ 27 | ……是的话，记下新的「最多救下几台」……
+ 28 | ……并选中 `node`。只在「更多」时才换，一样多不换，所以留下的是编号小的。
+ 29 | 交出选中的电脑。例子 2：划掉 0 或 2 都能救下 1 台，一样多，交编号小的 0。
+
+=== ID: zt-shortest-path-to-get-all-keys
+原题：大厂真题 · Shortest Path to Get All Keys（获取所有钥匙的最短路径）
+原题题意：格子地图里有墙、钥匙和锁，从 @ 出发每步走一格，最少几步能拿到全部钥匙？拿不全交 -1。
+原题例子：shortestPathAllKeys(grid=["@.a..", "###.#", "b.A.B"]) → None 
+解题总结：先找起点 `start`、算出钥匙全齐的样子 `all_keys`；再从起点一圈圈往外走，每个样子是位置加手里的钥匙 `keys`，没钥匙过不了锁，第一次集齐时交出 `steps`。
+技巧：广度优先搜索（像水波一圈圈往外扩）：第一次集齐钥匙时步数最少 / 状态压缩（一个数的每一位记一把钥匙）：`|=` 打开开关，`&` 查开关 / 位置加钥匙才是一个样子：拿到新钥匙后，走过的格子还能再走
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「下一格能不能走」；🧩 热身小题「走廊里的钥匙和锁」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「拿全钥匙再回家」：原题 拿到全部钥匙就结束了 → 改成 拿到全部钥匙后，还要走回起点 @ 才算结束；变式 2「只拿要的钥匙」：原题 地图上所有的钥匙都要拿到 → 改成 只要拿到 wanted 里写的那几把钥匙就行
+原题的解法（变式的 code 就在它上面改；35 行，其中 35 行不是空行）：
+  1 | class Solution:
+  2 |     def shortestPathAllKeys(self, grid: list[str]) -> int:
+  3 |         rows = len(grid)
+  4 |         cols = len(grid[0])
+  5 |         all_keys = 0
+  6 |         for r in range(rows):
+  7 |             for c in range(cols):
+  8 |                 cell = grid[r][c]
+  9 |                 if cell == '@':
+ 10 |                     start = (r, c, 0)
+ 11 |                 elif cell.islower():
+ 12 |                     all_keys |= 1 << (ord(cell) - ord('a'))
+ 13 |         queue = deque([start])
+ 14 |         seen = {start}
+ 15 |         steps = 0
+ 16 |         while queue:
+ 17 |             for _ in range(len(queue)):
+ 18 |                 r, c, keys = queue.popleft()
+ 19 |                 if keys == all_keys:
+ 20 |                     return steps
+ 21 |                 for nr, nc in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
+ 22 |                     if not (0 <= nr < rows and 0 <= nc < cols) or grid[nr][nc] == '#':
+ 23 |                         continue
+ 24 |                     cell = grid[nr][nc]
+ 25 |                     if cell.isupper() and keys & (1 << (ord(cell) - ord('A'))) == 0:
+ 26 |                         continue
+ 27 |                     next_keys = keys
+ 28 |                     if cell.islower():
+ 29 |                         next_keys |= 1 << (ord(cell) - ord('a'))
+ 30 |                     state = (nr, nc, next_keys)
+ 31 |                     if state not in seen:
+ 32 |                         seen.add(state)
+ 33 |                         queue.append(state)
+ 34 |             steps += 1
+ 35 |         return -1
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`grid` 是地图，每行是一串字符（`.` 空地、`#` 墙、`@` 起点、小写字母是钥匙、大写字母是锁），交出最少步数。类型标注只是说明书。
+  3 | `rows` 是地图有几行，`len` 是数一数有几个。
+  4 | `cols` 是有几列：数一数第 0 行有几个字符。
+  5 | `all_keys` 记「钥匙全拿到」是什么样子。钥匙用一排小开关记：a 是第 0 个，b 是第 1 个……先全关着，就是 0。
+  6 | 一行一行地看地图，`r` 是第几行（`range(rows)` 是 0、1、2……一直到 `rows - 1`）。
+  7 | 在这一行里一格一格地看，`c` 是第几列。
+  8 | `cell` 是这一格上写的字符。
+  9 | 如果是起点 `@`……
+ 10 | ……记下出发时的样子：第几行、第几列、手里的钥匙（0 是一把都没有）。三样东西用小括号打包成一组。
+ 11 | `elif` 是「否则如果」：`islower()` 问「是不是小写字母」，是的话这里放着一把钥匙。
+ 12 | `ord` 把字母变成编号，减去 a 的编号就是 a→0、b→1……`1 << x` 是只开第 x 个开关的数，`|=` 把它打开。例子 1 有 a、b，最后是 3。
+ 13 | `queue` 是一条排队的队伍（`deque` 两头都能进出，LeetCode 已经准备好了），先排进出发时的样子。
+ 14 | `seen` 是一个集合（花括号里放东西），记下来过的样子：同一格、同样的钥匙再来一次就是白走。
+ 15 | `steps` 记现在走了几步，先是 0。
+ 16 | `while queue` 是「只要队伍里还有人，就一直做」。
+ 17 | `len(queue)` 是队伍里现在有几个人，他们都正好走了 `steps` 步。这一轮只处理这几个（`_` 表示这个数用不到）。
+ 18 | `popleft` 从队伍最前面拿出一个人：`r, c` 是他的位置，`keys` 是他手里有哪些钥匙。
+ 19 | 如果他手里的钥匙已经和「钥匙全拿到」一样……
+ 20 | ……交出步数。一圈一圈往外走，第一次集齐时步数一定最少。例子 1 交出 8，例子 2 交出 6。
+ 21 | 把上、下、左、右四个邻居的位置一个一个拿出来，`nr, nc` 是邻居的行和列。
+ 22 | 如果邻居在地图外面（`not` 是「不」，`0 <= nr < rows` 是「不小于 0 并且小于 `rows`」），或者邻居是墙 `#`……
+ 23 | ……走不过去，`continue` 跳过，看下一个邻居。
+ 24 | `cell` 是邻居格子上写的字符。
+ 25 | `isupper()` 问「是不是大写字母」，是的话这是一把锁。`&` 查对应的开关开没开，等于 0 就是没有这把锁的钥匙……
+ 26 | ……没钥匙过不了锁，跳过。例子 3 里钥匙 a 被锁 A 挡在后面，永远拿不到。
+ 27 | `next_keys` 是走进邻居以后手里的钥匙，先和现在一样。
+ 28 | 如果邻居格子上是钥匙……
+ 29 | ……捡起来：把这把钥匙的开关打开。已经有了也没关系，开着的开关再开一次还是开着。
+ 30 | `state` 是走进邻居后的样子：位置加上手里的钥匙。
+ 31 | 如果这个样子以前没来过（`not in` 是「不在里面」）……
+ 32 | ……用 `add` 记进 `seen`，以后不再来……
+ 33 | ……再排到队伍最后面，下一轮从这里接着走。
+ 34 | 这一轮的人都走过一步了，步数加 1（`+=` 是在原来的数上加）。
+ 35 | 队伍空了还没集齐钥匙，说明有的钥匙拿不到，交出 -1。例子 3 就是这样。
+
+=== ID: zt-most-stones-removed-with-same-row-or-column
+原题：大厂真题 · Most Stones Removed with Same Row or Column（移除最多的同行或同列石头）
+原题题意：平面上有一些石头，一块石头的同一行或同一列还有别的石头时就能拿走它，最多能拿走几块？
+原题例子：removeStones(stones=[[0, 0], [0, 1], [1, 0], [1, 2], [2, 1], [2, 2]]) → 5 
+解题总结：用并查集（认老大）把每块石头的行 `row` 和列 `col_key` 并成一伙；数出有几伙 `groups`，每伙最后剩 1 块拿不走，交出石头数减伙数。
+技巧：并查集：同一伙最后都认同一个总老大，查是不是一伙很快 / 路径压缩（认爷爷）：找老大时顺手跳过一层，下次路更短 / 行列当成点：石头是连着行和列的线，连在一起的算一伙
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「一路问到总老大」；🧩 热身小题「好朋友有几伙」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「最少剩几块石头」：原题 交出最多能拿走几块石头 → 改成 交出拿到最后，最少还剩几块石头；变式 2「斜线上的石头也算」：原题 同一行或同一列还有别的石头，才能拿走 → 改成 同一行、同一列，或者同一条从左上往右下的斜线上还有别的石头，都能拿走
+原题的解法（变式的 code 就在它上面改；17 行，其中 15 行不是空行）：
+  1 | class Solution:
+  2 |     def removeStones(self, stones: List[List[int]]) -> int:
+  3 |         boss = {}
+  4 | 
+  5 |         def find(key):
+  6 |             while boss[key] != key:
+  7 |                 boss[key] = boss[boss[key]]
+  8 |                 key = boss[key]
+  9 |             return key
+ 10 | 
+ 11 |         for row, col in stones:
+ 12 |             col_key = col + 10001
+ 13 |             boss.setdefault(row, row)
+ 14 |             boss.setdefault(col_key, col_key)
+ 15 |             boss[find(row)] = find(col_key)
+ 16 |         groups = {find(key) for key in boss}
+ 17 |         return len(stones) - len(groups)
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`stones` 里每一项 [x, y] 是一块石头在第 x 行第 y 列，交出最多能拿走几块。类型标注只是说明书。
+  3 | `boss` 是一本记事本（字典）：记着每一行、每一列的老大是谁。连在一起的行和列，最后会有同一个总老大。
+  5 | 在方法里面再定义一个小帮手 `find`：找出 `key` 这一伙的总老大。
+  6 | 只要它的老大不是它自己（`!=` 是不等于），说明上面还有人……
+  7 | ……顺手让它直接认爷爷当老大，下次往上找的路就更短。
+  8 | 然后往上走一步，去看它的老大。
+  9 | 走到老大就是自己的那个，它就是总老大，`return` 交出它。
+ 11 | 一块一块看石头：`row` 是它在第几行，`col` 是第几列。
+ 12 | 行号和列号都在 0 到 10000 之间，列号加上 10001 就和行号分开了，不会把「第 0 行」和「第 0 列」当成同一个。
+ 13 | `setdefault` 是「记事本里还没有就先记上」：这一行第一次出现，就让它自己当自己的老大。
+ 14 | 这一列也一样，第一次出现就自己当老大。
+ 15 | 这块石头把它的行和列连在了一起：让行的总老大认列的总老大当老大，两伙就并成一伙。
+ 16 | 把每一行、每一列的总老大都找出来，放进集合 `{}`（一样的只留一个），有几个总老大就有几伙。
+ 17 | 每一伙最后只用留下 1 块，其他的都能拿走，所以交出石头总数减伙数。例子 1 全是一伙，6 - 1 = 5。
+
+=== ID: zt-minimum-number-of-vertices-to-reach-all-nodes
+原题：大厂真题 · Minimum Number of Vertices to Reach All Nodes（可以到达所有点的最少点数目）
+原题题意：一张单向箭头图，找出最少的几个出发点，从它们顺着箭头走能到达所有的点。
+原题例子：findSmallestSetOfVertices(n=6, edges=[[0, 1], [0, 2], [2, 5], [3, 4], [4, 2]]) → [0, 3] 
+解题总结：没有箭头指向的点谁都走不到，一定要从它出发；用 `has_arrow_in` 给每个被指向的点做记号，最后把没记号的点都放进 `answer` 交出。
+技巧：入度（有几个箭头指向我）：入度是 0 的点别人走不到，只能自己出发 / 不用真的走：图里不绕圈，从没人指向的点出发一定能走遍
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「给信箱多放一封信」；🧩 热身小题「每个点被几个箭头指着」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「找出所有终点」：原题 找没有箭头指向的点（只能从它出发） → 改成 找没有箭头指出去的点（走到它就停下的终点）；变式 2「找出孤单的点」：原题 找没有箭头指向的点 → 改成 找孤单的点：既没有箭头指向它，它也没有箭头指出去
+原题的解法（变式的 code 就在它上面改；10 行，其中 10 行不是空行）：
+  1 | class Solution:
+  2 |     def findSmallestSetOfVertices(self, n: int, edges: list[list[int]]) -> list[int]:
+  3 |         has_arrow_in = [False] * n
+  4 |         for start, end in edges:
+  5 |             has_arrow_in[end] = True
+  6 |         answer = []
+  7 |         for node in range(n):
+  8 |             if not has_arrow_in[node]:
+  9 |                 answer.append(node)
+ 10 |         return answer
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`n` 是有几个点（编号 0 到 n-1），`edges` 是一条条箭头 [从哪, 到哪]，交出最少要从哪些点出发。类型标注只是说明书。
+  3 | `has_arrow_in[x]` 记「有没有箭头指向点 x」，`[False] * n` 是 n 个「没有」。
+  4 | 一条一条看箭头：`start` 是箭头出发的点，`end` 是箭头指向的点。
+  5 | 有箭头指向 `end`，说明能从别的点走到它，记成 `True`（有）。
+  6 | `answer` 是一个空列表，用来装一定要出发的点。
+  7 | `range(n)` 把点 0 到 n-1 一个一个拿出来。
+  8 | `not` 是「不」：如果没有任何箭头指向这个点……
+  9 | ……别的点都走不到它，只能从它自己出发，`append` 把它放进答案。
+ 10 | 交出答案（顺序不要紧）。例子 1 交出 [0,3]，例子 2 交出 [0,2,3]。
+
+=== ID: zt-minimum-fuel-cost-to-report-to-the-capital
+原题：大厂真题 · Minimum Fuel Cost to Report to the Capital（到达首都的最少油耗）
+原题题意：每座城市有一位代表和一辆车，所有代表都要去 0 号城市（首都）开会，最少一共要用几升油？
+原题例子：minimumFuelCost(roads=[[0, 1], [0, 2], [0, 3]], seats=5) → 3 
+解题总结：从首都 0 一层层排出 `order`、记下每城的爸爸 `parent`；再倒着往回算：每段路的车数是人数除以 `seats`，有零头多开一辆，加进 `fuel`，人数再交给爸爸。
+技巧：广度优先搜索（一层层往外找）：`order` 里爸爸一定排在孩子前面 / 倒着往回算：最远的城市先算，孩子的人数先数好再交给爸爸 / 往上取整（有零头就多算 1）：先加 `seats - 1` 再整除
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「把人数交给爸爸城」；🧩 热身小题「倒着把人数交给爸爸」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「每城好几位代表」：原题 每座城市只有 1 位代表 → 改成 城市 i 有 reps[i] 位代表；变式 2「路有长有短」：原题 每条路一样长，车走一条路花 1 升油 → 改成 每条路有自己的长度，车走一条路花的油等于路的长度
+原题的解法（变式的 code 就在它上面改；20 行，其中 20 行不是空行）：
+  1 | class Solution:
+  2 |     def minimumFuelCost(self, roads: List[List[int]], seats: int) -> int:
+  3 |         n = len(roads) + 1
+  4 |         neighbors = [[] for _ in range(n)]
+  5 |         for a, b in roads:
+  6 |             neighbors[a].append(b)
+  7 |             neighbors[b].append(a)
+  8 |         parent = [-1] * n
+  9 |         order = [0]
+ 10 |         for city in order:
+ 11 |             for next_city in neighbors[city]:
+ 12 |                 if next_city != parent[city]:
+ 13 |                     parent[next_city] = city
+ 14 |                     order.append(next_city)
+ 15 |         people = [1] * n
+ 16 |         fuel = 0
+ 17 |         for city in reversed(order[1:]):
+ 18 |             fuel += (people[city] + seats - 1) // seats
+ 19 |             people[parent[city]] += people[city]
+ 20 |         return fuel
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`roads` 是路，每条 [a, b] 连着两座城市；`seats` 是每辆车有几个座位。交出所有代表到首都 0 最少要花几升油。
+  3 | 一棵树有 n 座城市，就正好有 n-1 条路，所以城市数是路数加 1。例子 3 没有路，只有首都这 1 座城市。
+  4 | 给每座城市准备一张空名单，记它和哪些城市直接有路。`[[] for _ in range(n)]` 做出 n 张各自独立的空名单。
+  5 | 一条一条拿出路，拆成两头 `a` 和 `b`。
+  6 | 把 `b` 写进 `a` 的名单……
+  7 | ……也把 `a` 写进 `b` 的名单，因为路是双向的。
+  8 | `parent` 记每座城市往首都走的下一站（它的爸爸），先都写 -1，表示还不知道。
+  9 | `order` 是从首都出发、一层一层找到的城市，先放进首都 0。
+ 10 | 一座一座看 `order` 里的城市 `city`。边看边往后面加新城市，`for` 会一直看到最后新加的那个。
+ 11 | 看和它有路相连的每座城市 `next_city`。
+ 12 | 如果那不是它的爸爸（不是来的方向，`!=` 是「不等于」）……
+ 13 | ……那 `next_city` 去首都就要经过 `city`，记下它的爸爸是 `city`……
+ 14 | ……再把它加到 `order` 后面。这样爸爸一定排在孩子前面。
+ 15 | `people` 记每座城市开出去的车上一共坐着几个代表，一开始每座城市只有自己那 1 个。
+ 16 | `fuel` 记一共花了几升油，先是 0。
+ 17 | `order[1:]` 去掉首都，`reversed` 倒过来看：孩子先算、爸爸后算，人都到齐了才出发。
+ 18 | 这段路要几辆车：人数除以座位数，有余数就多开一辆（`//` 是整除，先加 `seats - 1` 再整除正好做到）。每辆车花 1 升油。例子 2：城市 1 有 3 人、每车 2 座，要 2 辆。
+ 19 | 这些代表都到了爸爸那里，把人数加到爸爸身上，跟着一起往首都走。
+ 20 | 交出油的总数。例子 2 是 7。
+
+=== ID: zt-remove-methods-from-project
+原题：大厂真题 · Remove Methods From Project（移除可疑的方法）
+原题题意：方法 k 有 bug，它和它直接或间接调用的方法都可疑。能全删就全删，删不了就一个不删，交出剩下的方法。
+原题例子：remainingMethods(n=4, k=1, invocations=[[1, 2], [0, 1], [3, 2]]) → [0, 1, 2, 3] 
+解题总结：先从 `k` 顺着调用一路往下找，碰到的都标成可疑（`suspicious`）；再看每条调用：有不可疑的调用了可疑的就一个不删，交出全部；否则交出所有不可疑的方法。
+技巧：深度优先搜索（顺藤摸瓜一路往下找）：用一叠待查的 `to_visit` 来走 / 先标再放：标过的不再放进来，每个方法只查一次，不会绕圈 / 全删或全不删：只要外面有人调用可疑方法，就一个都不能删
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「没贴过才贴贴纸」；🧩 热身小题「顺着调用找可疑的」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「交出删掉了谁」：原题 交出删完以后剩下的方法 → 改成 交出被删掉的方法（一个都不能删就交出空列表）；变式 2「好几个方法有 bug」：原题 只有一个方法 k 有 bug → 改成 有好几个方法有 bug，写在列表 bugs 里
+原题的解法（变式的 code 就在它上面改；18 行，其中 18 行不是空行）：
+  1 | class Solution:
+  2 |     def remainingMethods(self, n: int, k: int, invocations: List[List[int]]) -> List[int]:
+  3 |         calls = [[] for _ in range(n)]
+  4 |         for caller, callee in invocations:
+  5 |             calls[caller].append(callee)
+  6 |         suspicious = [False] * n
+  7 |         suspicious[k] = True
+  8 |         to_visit = [k]
+  9 |         while to_visit:
+ 10 |             method = to_visit.pop()
+ 11 |             for callee in calls[method]:
+ 12 |                 if not suspicious[callee]:
+ 13 |                     suspicious[callee] = True
+ 14 |                     to_visit.append(callee)
+ 15 |         for caller, callee in invocations:
+ 16 |             if not suspicious[caller] and suspicious[callee]:
+ 17 |                 return list(range(n))
+ 18 |         return [method for method in range(n) if not suspicious[method]]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：一共 `n` 个方法（编号 0 到 n-1），`k` 是有 bug 的方法，`invocations` 里每一项 [a, b] 表示 a 调用了 b。交出剩下的方法编号。类型标注只是说明书。
+  3 | 给每个方法准备一张空清单：`calls[a]` 记方法 a 调用了谁。`[[] for _ in range(n)]` 做出 `n` 张各自独立的空清单。
+  4 | 把调用关系一条一条拿出来：`caller` 是去调用的方法，`callee` 是被调用的方法。
+  5 | 在 `caller` 的清单上，`append` 记下它调用了 `callee`。
+  6 | `suspicious` 是一排 `n` 个格子，记每个方法可不可疑，先全是 `False`（不可疑）。
+  7 | 有 bug 的方法 `k` 当然可疑，标成 `True`。
+  8 | `to_visit` 是一叠还没查的可疑方法，先放进 `k`：可疑的方法调用了谁，谁也可疑，要一个一个查下去。
+  9 | `while` 是「只要……就一直做」：只要这叠里还有方法（列表不空就算真）……
+ 10 | ……`pop` 从最上面拿出一个方法来查。
+ 11 | 看它清单上调用的每一个方法 `callee`。
+ 12 | 如果这个方法还没被标成可疑（`not` 是「不」）……
+ 13 | ……就标成可疑：它被可疑的方法调用了，也可能带着 bug。
+ 14 | ……再放进待查的那叠，等会儿看它又调用了谁。
+ 15 | 可疑的都找出来了。再把每条调用关系看一遍。
+ 16 | 如果去调用的方法不可疑，被调用的却可疑，说明外面有方法要用可疑方法……
+ 17 | ……那就一个都不能删：`list(range(n))` 是 0 到 n-1 全部编号，原样交出。例子 1：不可疑的 0 调用了可疑的 1。
+ 18 | 没有外面的方法用可疑方法，就把可疑的全删掉：挑出所有不可疑的编号，排成列表交出去。例子 2 剩下 [3, 4]。
+
+=== ID: zt-shortest-path-visiting-all-nodes
+原题：大厂真题 · Shortest Path Visiting All Nodes（访问所有节点的最短路径）
+原题题意：一张所有点都连在一起的图，起点终点随便选，最少走几条边才能把每个点都至少到过一次？
+原题例子：shortestPathLength(graph=[[1, 2, 3], [0], [0], [0]]) → 4 
+解题总结：把站在哪个点 `node` 和去过哪些点 `visited` 合成一种情况，所有点同时当起点一步步往外走，同样的情况只走一次，第一次全都去过时交出 `steps`。
+技巧：状态压缩（一个数的每一位记一个点去没去过）：`1 << n` 再减 1 就是全去过 / 多起点广度优先搜索（几颗石子同时扔进水里）：所有点一起出发，一圈多一步 / 位置加去过的点才算一个情况：同一个点可以走好几次
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「点亮一盏灯」；🧩 热身小题「一位一位点亮」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「从 0 号点出发走遍」：原题 起点随便选，从哪个点出发都可以 → 改成 一定要从 0 号点出发；变式 2「走遍再回到起点」：原题 走遍所有点就结束，终点随便 → 改成 走遍所有点后，还要回到出发的那个点（起点随便选）
+原题的解法（变式的 code 就在它上面改；23 行，其中 23 行不是空行）：
+  1 | class Solution:
+  2 |     def shortestPathLength(self, graph: list[list[int]]) -> int:
+  3 |         n = len(graph)
+  4 |         all_visited = (1 << n) - 1
+  5 |         queue = deque()
+  6 |         seen = set()
+  7 |         for start in range(n):
+  8 |             state = (start, 1 << start)
+  9 |             queue.append(state)
+ 10 |             seen.add(state)
+ 11 |         steps = 0
+ 12 |         while queue:
+ 13 |             for _ in range(len(queue)):
+ 14 |                 node, visited = queue.popleft()
+ 15 |                 if visited == all_visited:
+ 16 |                     return steps
+ 17 |                 for neighbor in graph[node]:
+ 18 |                     state = (neighbor, visited | (1 << neighbor))
+ 19 |                     if state not in seen:
+ 20 |                         seen.add(state)
+ 21 |                         queue.append(state)
+ 22 |             steps += 1
+ 23 |         return -1
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`graph[i]` 是和点 `i` 直接连着的那些点，交出走遍所有点最少要走几条边。类型标注只是说明书。
+  3 | `n` 是点的个数，`len` 是数一数有几个。
+  4 | 用一个数的二进制位记「哪些点去过」：第 `i` 位是 1 就是点 `i` 去过。`1 << n` 是把 1 往左挪 `n` 位，再减 1 就变成 `n` 个 1，表示全都去过。例子 1 有 4 个点，就是二进制 1111。
+  5 | `queue` 是一条排队的队伍（`deque` 两头都能进出）。队伍里每个人带着两样东西：现在站在哪个点、哪些点已经去过。
+  6 | `seen` 是一个集合，记下出现过的「站在哪 + 去过哪些」。同样的情况走第二遍不会更快，不用再走。
+  7 | 可以从任何一个点出发，所以每个点都当一次起点，`start` 是起点的号码。
+  8 | `1 << start` 是只有第 `start` 位是 1 的数，表示「只去过起点」。`state` 把「站在起点」和「去过哪些」装在一起（括号里放两样东西，叫元组）。
+  9 | 把这个起点排进队伍。所有起点一起出发，一步一步同时往外走。
+ 10 | 记下这个情况出现过。
+ 11 | `steps` 是已经走了几步，先是 0。
+ 12 | `while queue` 是「只要队伍里还有人，就一直做」。
+ 13 | `len(queue)` 是队伍里现在有几个人，他们都正好走了 `steps` 步。这一轮只处理这几个（`_` 表示这个数用不到）。
+ 14 | `popleft` 从队伍最前面拿出一个人：`node` 是他站的点，`visited` 记着他去过哪些点。
+ 15 | 如果所有点他都去过了……
+ 16 | ……交出步数。大家一步一步同时往外走，第一个走遍所有点的人，步数一定最少。例子 1 交出 4。
+ 17 | 从 `node` 走一条边，能到它的每个邻居，`neighbor` 是邻居的号码。
+ 18 | 走过去以后：站在 `neighbor`，去过的点再加上它。`|` 是「或」：两个数同一位只要有一个是 1，结果那一位就是 1，相当于把邻居那一位点亮。
+ 19 | 如果这个情况以前没出现过（`not in` 是「不在里面」）……
+ 20 | ……记下它出现过……
+ 21 | ……把它排到队伍后面，下一轮从这里接着走。
+ 22 | 这一轮的人都多走了一步，步数加 1（`+=` 是在原来的数上加）。
+ 23 | 题目保证图是连在一起的，其实走不到这一行；写上它，是为了函数在任何情况下都有东西交出。
+
+=== ID: zt-reorder-routes-to-make-all-paths-lead-to-the-city-zero
+原题：大厂真题 · Reorder Routes to Make All Paths Lead to the City Zero（重新规划路线）
+原题题意：n 座城市由 n-1 条单向路连着，最少把几条路掉头，才能让每座城市都能开到城市 0？
+原题例子：minReorder(n=6, connections=[[0, 1], [1, 3], [2, 3], [4, 0], [4, 5]]) → 3 
+解题总结：把每条路都记成双向：顺着原方向记 1、反着记 0；从城市 0 一圈圈往外走，走到新城市就把脚下这条路的记号加进 `flips`，就是要掉头的路数。
+技巧：当成双向路走：先不管方向把城市走遍，再看哪条路方向不对 / 路上带记号：1 是背着 0 要掉头，0 是本来就朝着 0，加起来就是答案 / 广度优先搜索（像水波一圈圈往外扩）：从 0 出发，每座城只走一次
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「发空白路线单」；🧩 热身小题「每条路记两遍」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「从 0 能开到每座城」：原题 要让每座城市都能开到城市 0 → 改成 要让城市 0 能开到每一座城市；变式 2「掉头要花钱」：原题 每条路掉头的代价都一样，数一数要掉头几条 → 改成 每条路掉头要花的钱不一样，交出最少一共花多少钱
+原题的解法（变式的 code 就在它上面改；18 行，其中 18 行不是空行）：
+  1 | class Solution:
+  2 |     def minReorder(self, n: int, connections: list[list[int]]) -> int:
+  3 |         roads = [[] for _ in range(n)]
+  4 |         for start, end in connections:
+  5 |             roads[start].append((end, 1))
+  6 |             roads[end].append((start, 0))
+  7 |         visited = [False] * n
+  8 |         visited[0] = True
+  9 |         queue = deque([0])
+ 10 |         flips = 0
+ 11 |         while queue:
+ 12 |             city = queue.popleft()
+ 13 |             for neighbor, wrong_way in roads[city]:
+ 14 |                 if not visited[neighbor]:
+ 15 |                     visited[neighbor] = True
+ 16 |                     flips += wrong_way
+ 17 |                     queue.append(neighbor)
+ 18 |         return flips
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`n` 是城市的个数，`connections` 是单向路 [从哪, 到哪]，交出最少要把几条路掉头。类型标注只是说明书。
+  3 | `roads` 给每座城市一张单子，写着它和谁有路相连。`[[] for _ in range(n)]` 做出 `n` 张空单子（`_` 表示这个数用不到）。
+  4 | 把每条路拆开：`start` 是出发的城市，`end` 是到达的城市。
+  5 | 在 `start` 的单子上记 `(end, 1)`：从 `start` 走到 `end` 是顺着路走。等会儿如果是这样往外走，路就背着 0，得掉头，所以记 1。
+  6 | 在 `end` 的单子上记 `(start, 0)`：从 `end` 走回 `start` 是逆着路走，说明这条路本来就朝着 0 的方向，不用掉头，记 0。
+  7 | `visited` 记每座城市去过没有，先全是 `False`（没去过）。
+  8 | 从城市 0 出发，它先算去过了。
+  9 | `queue` 是一条排队的队伍（`deque` 两头都能进出），先排进城市 0。
+ 10 | `flips` 数要掉头的路有几条，先是 0。
+ 11 | `while` 是「只要……就一直做」：只要队伍里还有城市，就继续往外走。
+ 12 | `popleft` 从队伍最前面拿出一座城市。
+ 13 | 看它单子上每个相连的城市 `neighbor`；`wrong_way` 是 1，说明这条路背着 0。
+ 14 | 如果那座城市还没去过（`not` 是「不」），它就是离 0 更远的那一边……
+ 15 | ……记下去过了。
+ 16 | 路背着 0（`wrong_way` 是 1）就得掉头，数加 1；是 0 就加 0，不变。例子 1：0→1 背着 0，要掉头。
+ 17 | 把它排到队伍后面，等一下从它再往外走。
+ 18 | 所有城市都走到了，交出要掉头的路数。例子 1 交出 3，例子 3 交出 0。

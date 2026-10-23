@@ -1,0 +1,261 @@
+{
+ "id": "ext-a-number-after-a-double-reversal",
+ "ups": [
+  {
+   "from": "v1",
+   "was": "只对一排数数一遍有几个倒两次不变，数不会被改",
+   "now": "数会被一个一个修改，随时问某一段里有几个倒两次不变的，不能每次从头数这一段",
+   "title": "可修改的区间倒两次",
+   "ask": "设计一个类 `SameRangeCounter`：创建时给一排不小于 0 的整数；`update` 给位置 index（从 0 数起）和 value，把这个位置的数改成 value；`query` 给 left 和 right，交出第 left 到第 right 个数（含两头）里有几个数倒两次以后还和原来一样。倒过来写数字时开头的 0 要扔掉。数很多、操作很多，不能每次把这一段从头数。",
+   "fn": "SameRangeCounter",
+   "tests": [
+    {
+     "ops": [
+      "SameRangeCounter",
+      "query",
+      "update",
+      "query"
+     ],
+     "args": [
+      [
+       [
+        5,
+        10,
+        7
+       ]
+      ],
+      [
+       0,
+       2
+      ],
+      [
+       1,
+       11
+      ],
+      [
+       0,
+       2
+      ]
+     ],
+     "out": [
+      null,
+      2,
+      null,
+      3
+     ]
+    },
+    {
+     "ops": [
+      "SameRangeCounter",
+      "query",
+      "query",
+      "update",
+      "query"
+     ],
+     "args": [
+      [
+       [
+        0,
+        10,
+        20,
+        30,
+        1
+       ]
+      ],
+      [
+       0,
+       4
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       3,
+       13
+      ],
+      [
+       1,
+       3
+      ]
+     ],
+     "out": [
+      null,
+      2,
+      0,
+      null,
+      1
+     ]
+    },
+    {
+     "ops": [
+      "SameRangeCounter",
+      "query",
+      "update",
+      "query",
+      "update",
+      "query"
+     ],
+     "args": [
+      [
+       [
+        10
+       ]
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       100
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     "out": [
+      null,
+      0,
+      null,
+      1,
+      null,
+      0
+     ]
+    },
+    {
+     "ops": [
+      "SameRangeCounter",
+      "query",
+      "update",
+      "update",
+      "query",
+      "query"
+     ],
+     "args": [
+      [
+       [
+        1200,
+        3,
+        40,
+        505,
+        60,
+        7,
+        80,
+        9
+       ]
+      ],
+      [
+       2,
+       6
+      ],
+      [
+       0,
+       12
+      ],
+      [
+       7,
+       90
+      ],
+      [
+       0,
+       7
+      ],
+      [
+       3,
+       3
+      ]
+     ],
+     "out": [
+      null,
+      2,
+      null,
+      null,
+      4,
+      1
+     ]
+    }
+   ],
+   "hint": "把原题的判断留着当帮手；给每个位置记「算不算」，用树状数组（分段账本）改一个位置、求前缀和，段里的个数 = 两个前缀相减。",
+   "code": "class SameRangeCounter:\n    def __init__(self, nums: list[int]):\n        self.nums = nums[:]\n        self.tree = [0] * (len(nums) + 1)\n        for index in range(len(nums)):\n            self.change(index, self.isSameAfterReversals(nums[index]))\n\n    def change(self, index: int, delta: int) -> None:\n        index += 1\n        while index < len(self.tree):\n            self.tree[index] += delta\n            index += index & -index\n\n    def prefix(self, count: int) -> int:\n        total = 0\n        while count > 0:\n            total += self.tree[count]\n            count -= count & -count\n        return total\n\n    def update(self, index: int, value: int) -> None:\n        was = self.isSameAfterReversals(self.nums[index])\n        self.change(index, self.isSameAfterReversals(value) - was)\n        self.nums[index] = value\n\n    def query(self, left: int, right: int) -> int:\n        return self.prefix(right + 1) - self.prefix(left)\n\n    def isSameAfterReversals(self, num: int) -> bool:\n\n        if num == 0:\n            return True\n\n        if num % 10 == 0:\n            return False\n        return True",
+   "bridge": "原题的判断 `isSameAfterReversals` 一行没改，只是放进了类里。变的是：不能每次从头数，所以多了账本 `tree`；`change` 改一个位置、`prefix` 求前面几个的和，`update` 用「新数算不算 − 旧数算不算」改账本，`query` 用两个前缀相减。",
+   "idea": "还是原题那一招：一个数倒两次后回不来，只有末尾是 0 的正数。新要求是数会被修改，还要随时问一段：给每个位置记 1（倒两次不变）或 0，用分段账本 `tree`，改一个位置只动几页，求一段就用两个前缀相减。例子里 [5, 10, 7] 问 0 到 2，5 和 7 不变，所以交出 2；把 10 改成 11 以后三个都不变，再问交出 3。完整答案是 [None, 2, None, 3]。",
+   "ex": [
+    "改了：原来是一个装解法的盒子 Solution，只回答一个数。现在要反复改、反复问，所以做成一个类 `SameRangeCounter`（数一段里有几个倒两次不变的）。",
+    "新加的：开头先收下一排数 `nums`。",
+    "新加的：`nums[:]` 是复制一份自己留着，改数时要查旧数。",
+    "新加的：`tree` 是一本分段的小账本（树状数组），页号从 1 开始，所以有 `len(nums) + 1` 页，先都是 0。第 j 页管「从 j 往前数，数 j 的最低位那么多个数」里有几个倒两次不变的。例子 [5, 10, 7]：4 页，页 0 不用。",
+    "新加的：把开头的数一个一个拿出来，用位置 `index` 指着。",
+    "新加的：请帮手 `change` 在账本上记一笔：倒两次不变记 1（True 当 1 用），不然记 0。例子里 5 记 1，10 记 0，7 记 1。",
+    "",
+    "新加的：帮手 `change`：位置 `index` 的数，「倒两次不变」多了 `delta`（1 是多一个，-1 是少一个，0 是没变）。",
+    "新加的：账本页号从 1 开始，所以位置先加 1。例子里位置 0 变成页 1。",
+    "新加的：只要页号还在账本里，就继续往上记。",
+    "新加的：这一页记上 `delta`。例子里页 1 加 1，页 2 也加 1。",
+    "新加的：`index & -index` 是页号最低位的那个 1，加上它就跳到下一个包含这个位置的页：1 → 2 → 4（超出账本，停）。",
+    "",
+    "新加的：帮手 `prefix`：前 `count` 个数里有几个倒两次不变，把几页加起来。",
+    "新加的：`total` 是累计，先是 0。",
+    "新加的：只要还有数没数到，就继续。",
+    "新加的：把这一页的数加进累计。例子里问前 3 个：先加页 3，是 1。",
+    "新加的：减掉页号最低位的那个 1，跳到前面没数的那一段：3 → 2。再加页 2，是 1，累计 2。",
+    "新加的：交出累计。前 3 个里有 2 个。",
+    "",
+    "新加的：改一个数 `update`：先查旧数原来算不算。",
+    "新加的：旧数现在算不算（倒两次不变记 1，不然 0），记作 `was`。例子里旧数 10 不算，`was` 是 0。",
+    "新加的：新数算不算减去 `was`，就是账本要记的 `delta`：1、0 或 -1。例子里新数 11 算（1），1 减 0，记 +1。",
+    "新加的：数组里也换成新数，下次再改这个位置时才查得到旧数。",
+    "",
+    "新加的：问一段 `query`：从第 `left` 个到第 `right` 个数，含两头。",
+    "新加的：前 `right + 1` 个里的个数，减去前 `left` 个里的个数，剩下的就是这一段。例子里问 0 到 2：前 3 个有 2 个，前 0 个有 0 个，相减是 2。",
+    "",
+    "和原题一样：帮手 `isSameAfterReversals`，看一个数倒两次后还是不是原来的数，现在放在类里面。",
+    "",
+    "和原题一样：0 倒过来还是 0。",
+    "和原题一样：交出 True。",
+    "",
+    "和原题一样：末尾的 0 倒过来会跑到最前面，被扔掉，回不来。",
+    "和原题一样：交出 False。例子 10 → 1 → 1，回不到 10。",
+    "和原题一样：末尾不是 0，每一位都留得住，交出 True。"
+   ],
+   "q": "刚才是数一排数里有几个倒两次不变，如果数会被一个一个改，还要随时问某一段里有几个，你怎么做才不用每次从头数？",
+   "talk": "原做法每问一次都要把这一段从头数，O(n)，改多问多就太慢。关键一招：判断「倒两次不变」本身是 O(1)，把每个位置记成 0 或 1，用树状数组（分段账本）：改一个位置只动 O(log n) 页，求前缀和也只加 O(log n) 页，一段里的个数就是两个前缀相减。初始化 O(n log n)，每次操作 O(log n)，空间 O(n)。",
+   "why": [
+    "数是 [5, 10, 7]：\n1. 5 倒过来还是 5，回得来，记 1；10 末尾是 0，倒过来变 1，再倒回来还是 1，回不到 10，记 0；7 回得来，记 1。\n2. 账本 `tree` 有 4 页：页 1 管位置 0，是 1；页 2 管位置 0 和 1，是 1+0 = 1；页 3 管位置 2，是 1。\n3. query(0, 2)：前 3 个 = 页 3 + 页 2 = 1 + 1 = 2；前 0 个 = 0；相减是 2。\n4. update(1, 11)：旧的 10 记 0，新的 11 记 1，差 +1，页 2 变成 2。\n5. query(0, 2)：页 3 + 页 2 = 1 + 2 = 3，相减是 3。\n所以答案是 [None, 2, None, 3]",
+    "数是 [0, 10, 20, 30, 1]：\n1. 0 倒过来还是 0，记 1；10、20、30 末尾是 0，记 0；1 记 1。记号是 1、0、0、0、1。\n2. query(0, 4)：只有 0 和 1 回得来，共 2 个。\n3. query(1, 3)：10、20、30 都回不来，是 0 个。\n4. update(3, 13)：30 记 0，13 记 1，差 +1。\n5. query(1, 3)：10 记 0，20 记 0，13 记 1，共 1 个。\n所以答案是 [None, 2, 0, None, 1]"
+   ],
+   "s2": "原题只回答一个数倒两次后是否不变，判断本身（0 回得来，末尾是 0 的回不来）不变。现在做成类：数会被修改，还要随时问一段里有几个回得来的。判断照搬，只是多了一层：给每个位置记 0 或 1，放进树状数组，修改时只改几页，问一段时用两个前缀和相减。",
+   "en": {
+    "title": "Double Reversal Counter With Updates",
+    "ask": "Design a class `SameRangeCounter`: it starts with a row of integers that are not negative; `update` takes a position index (counting from 0) and a value and changes that number to value; `query` takes left and right and returns how many of the numbers from position left to position right (both included) are still the same after being reversed twice. When the digits are reversed, leading zeros are dropped. There are many numbers and many operations, so you cannot count the range from the start each time.",
+    "hint": "Keep the old check as a helper; remember 1 or 0 for every position and use a binary indexed tree (a book with ranges): changing one position touches a few pages, and a range is the difference of two prefix sums.",
+    "was": "Count once how many numbers in a row are the same after reversing twice, and the numbers never change",
+    "now": "The numbers are changed one by one, and at any time you are asked how many numbers in one range are the same after reversing twice, without counting the range from the start",
+    "q": "You counted how many numbers in a row survive two reversals. If numbers get changed one at a time and you are asked about any range at any time, how do you avoid counting from the start each time?",
+    "talk": "The old way counts the range from the start for every question, O(n), too slow with many changes and questions. The key step: the check for one number is O(1), so remember 1 or 0 for each position in a binary indexed tree. A change touches O(log n) cells, a prefix sum adds O(log n) cells, and a range is the difference of two prefix sums. Building takes O(n log n), each operation O(log n), space O(n)."
+   },
+   "nick": {
+    "nums": "这排数",
+    "tree": "分段账本",
+    "index": "位置",
+    "delta": "变化量",
+    "count": "数到几个",
+    "total": "累计",
+    "value": "新值",
+    "was": "旧的算不算",
+    "left": "左边",
+    "right": "右边",
+    "num": "一个数"
+   }
+  }
+ ]
+}

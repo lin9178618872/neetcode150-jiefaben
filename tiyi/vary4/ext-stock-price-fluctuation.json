@@ -1,0 +1,411 @@
+{
+ "id": "ext-stock-price-fluctuation",
+ "vars": [
+  {
+   "was": "记下来的价格只会新增或改正，不会被撤销",
+   "now": "多一个 `remove`：把某个时间点的记录撤销，就当没记过",
+   "title": "撤销一条记录",
+   "ask": "做一个股票价格记录本：`update` 记下一个时间点的价格（同一个时间点再记，就是改正），`current` 说出最晚时间点的价格，`maximum` 和 `minimum` 说出最高价和最低价。现在多一个 `remove`：把一个时间点的记录撤销。保证撤销的时间点有记录，撤销后至少还剩一条记录。",
+   "fn": "StockPrice",
+   "tests": [
+    {
+     "ops": [
+      "StockPrice",
+      "update",
+      "update",
+      "remove",
+      "current",
+      "maximum"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       4
+      ],
+      [
+       2,
+       9
+      ],
+      [
+       2
+      ],
+      [],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      4,
+      4
+     ]
+    },
+    {
+     "ops": [
+      "StockPrice",
+      "update",
+      "update",
+      "update",
+      "remove",
+      "maximum",
+      "minimum",
+      "remove",
+      "current",
+      "maximum"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       3
+      ],
+      [
+       2,
+       8
+      ],
+      [
+       3,
+       5
+      ],
+      [
+       2
+      ],
+      [],
+      [],
+      [
+       3
+      ],
+      [],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      5,
+      3,
+      null,
+      3,
+      3
+     ]
+    },
+    {
+     "ops": [
+      "StockPrice",
+      "update",
+      "update",
+      "update",
+      "remove",
+      "update",
+      "current",
+      "minimum"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       6
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       4,
+       7
+      ],
+      [
+       4
+      ],
+      [
+       2,
+       5
+      ],
+      [],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      5,
+      5
+     ]
+    }
+   ],
+   "hint": "撤销后最晚的时间点要重新找；堆里的旧记录用 `get` 核对（被撤销的读出 None）。",
+   "code": "import heapq\n\nclass StockPrice:\n\n    def __init__(self):\n\n        self.price_at = {}\n        self.latest = 0\n\n        self.low_heap = []\n        self.high_heap = []\n\n    def update(self, timestamp: int, price: int) -> None:\n        self.price_at[timestamp] = price\n        if timestamp > self.latest:\n            self.latest = timestamp\n        heapq.heappush(self.low_heap, (price, timestamp))\n        heapq.heappush(self.high_heap, (-price, timestamp))\n\n    def remove(self, timestamp: int) -> None:\n        del self.price_at[timestamp]\n        if timestamp == self.latest:\n            self.latest = max(self.price_at)\n\n    def current(self) -> int:\n        return self.price_at[self.latest]\n\n    def maximum(self) -> int:\n        while True:\n            top = self.high_heap[0]\n            price = -top[0]\n            timestamp = top[1]\n            if self.price_at.get(timestamp) == price:\n                return price\n\n            heapq.heappop(self.high_heap)\n\n    def minimum(self) -> int:\n        while True:\n            top = self.low_heap[0]\n            price = top[0]\n            timestamp = top[1]\n            if self.price_at.get(timestamp) == price:\n                return price\n\n            heapq.heappop(self.low_heap)",
+   "bridge": "两个堆、记事本、核对旧记录的办法都没变。新加的 `remove` 先 `del` 掉记录；如果撤销的正是最晚的时间点，就用 `max(self.price_at)` 重新找 `latest`。核对时 `[timestamp]` 改成 `get`，因为被撤销的时间点已经不在记事本里了。",
+   "idea": "还是原题的「记事本记价格，两个堆找最高最低，核对旧记录」。不同的是记录会被撤销：先从记事本里 `del` 掉，最晚的时间点被撤销时用 `max(self.price_at)` 重新找；堆里的旧记录不用动，下次核对时 `get` 读出 None，对不上就扔掉。例子里记了 (1, 4)、(2, 9)，撤销 2，最新价和最高价都是 4，所以交出 [None, None, None, None, 4, 4]。",
+   "ex": [
+    "和原题一样：把 `heapq` 堆工具拿来用。堆 = 会自动把最小的放最上面的盒子。",
+    "",
+    "和原题一样：`StockPrice` 是装股票记录的盒子，下面几个方法都装在里面。",
+    "",
+    "和原题一样：`__init__` 是造盒子时自动做的准备。",
+    "",
+    "和原题一样：`self.price_at` 是一本空记事本：时间点 → 价格。",
+    "和原题一样：`self.latest` 记着最晚的时间点，先写 0。",
+    "",
+    "和原题一样：`low_heap` 先是空的，当堆用，价格最低的在最上面。",
+    "和原题一样：`high_heap` 也当堆用，放负的价格，价格最高的在最上面。",
+    "",
+    "和原题一样：`update` 在时间点 `timestamp` 记下价格 `price`。",
+    "和原题一样：在记事本里写上（或改掉）这个时间点的价格。例子里记 (1, 4)、(2, 9)。",
+    "和原题一样：如果这个时间点比记住的最晚时间还晚……",
+    "和原题一样：……就更新 `latest`。例子里 `latest` 变成 2。",
+    "和原题一样：把（价格, 时间点）放进 `low_heap`。",
+    "和原题一样：把（负的价格, 时间点）放进 `high_heap`，例子里放进 (-9, 2)。",
+    "",
+    "新加的：新方法 `remove`，把时间点 `timestamp` 的记录撤销（当没记过）。保证这个时间点有记录，撤销后至少还剩一条。",
+    "新加的：`del` 是「从记事本里删掉」。例子里撤销时间点 2，记事本只剩时间点 1 的价格 4。",
+    "新加的：如果撤销的正好是最晚的时间点，`latest` 就不对了，要重新找。例子里撤销的 2 正是最晚的。",
+    "新加的：`max` 是取最大的。对记事本用它，拿到的是剩下的时间点里最大的那个，也就是新的最晚时间点。例子里只剩时间点 1，所以 `latest` 变成 1。",
+    "",
+    "和原题一样：`current` 问最新价格。",
+    "和原题一样：翻记事本看最晚那个时间点的价格。例子里 `latest` 是 1，交出 4。",
+    "",
+    "和原题一样：`maximum` 问最高价格。",
+    "和原题一样：一直做下去，直到遇到 `return` 才停。",
+    "和原题一样：看高价堆最上面的一条，叫它 `top`。例子里最上面是 (-9, 2)。",
+    "和原题一样：`top[0]` 是负的价格，加个负号变回真正的价格。例子里是 9。",
+    "和原题一样：`top[1]` 是这条记录的时间点。例子里是 2。",
+    "改了：核对时用 `get`（有就读出来，没有就给 None）。原来直接用 `[timestamp]` 读，被撤销的时间点已经不在记事本里，会出错。例子里时间点 2 被撤销了，`get` 给 None，和 9 对不上。",
+    "和原题一样：对得上，它就是真正的最高价，交出去。",
+    "",
+    "和原题一样：对不上，说明这是旧记录，扔掉最上面这条，再回到 `while` 看下一条。例子里扔掉 (-9, 2)，下一条 (-4, 1) 对得上，交出 4。",
+    "",
+    "和原题一样：`minimum` 问最低价格，做法和 `maximum` 一样。",
+    "和原题一样：一直做下去，直到遇到 `return` 才停。",
+    "和原题一样：看低价堆最上面的一条，叫它 `top`。",
+    "和原题一样：`top[0]` 就是价格。",
+    "和原题一样：`top[1]` 是时间点。",
+    "改了：和 `maximum` 一样改成 `get`，被撤销的时间点读出 None，对不上，旧记录就会被扔掉。",
+    "和原题一样：对得上就是最低价，交出去。",
+    "",
+    "和原题一样：对不上就扔掉这条旧记录，再看下一条。"
+   ],
+   "q": "如果有的记录记错了，要能把某个时间点的记录撤销掉，该怎么办？",
+   "talk": "记事本里直接删掉这个时间点；如果删的是最晚的时间点，就用 max 重新找最晚的。堆里的旧记录不去删，沿用原来的办法：下次取最高、最低价时核对，对不上就扔掉。`update` 是 O(log n)，`remove` 最坏 O(n)（重新找最晚的时间点），空间 O(n)。",
+   "why": [
+    "做一本股票记录本。\n1. 时间点 1 的价格记 4，时间点 2 的价格记 9。\n2. 把时间点 2 的记录撤销，只剩时间点 1（价格 4）。\n3. 现在最晚的时间点是 1，最新价是 4。\n4. 记录只剩一条，最高价也是 4（9 已经被撤销，不能算）。\n所以答案是 `[None, None, None, None, 4, 4]`。",
+    "再做一本记录本。\n1. 记下：时间点 1 价格 3，时间点 2 价格 8，时间点 3 价格 5。\n2. 撤销时间点 2（价格 8，本来是最高价）。\n3. 剩下 3 和 5：最高价 5，最低价 3。\n4. 再撤销时间点 3（它是最晚的时间点），最晚的变成时间点 1。\n5. 现在最新价 3，最高价也是 3。\n所以答案是 `[None, None, None, None, None, 5, 3, None, 3, 3]`。"
+   ],
+   "s2": "原题的记录本只会新增和改正。现在多了「撤销」：新加 `remove`，从记事本里删掉记录；删的正是最晚的时间点时，用 `max(self.price_at)` 重新找 `latest`。堆里的旧记录不用去堆里找着删，核对那一句从 `[timestamp]` 改成 `get`，被撤销的读出 None，对不上就扔掉。其余都没变。",
+   "en": {
+    "title": "Remove a Stock Record",
+    "ask": "Build a stock price record book: `update` records the price at one timestamp (recording the same timestamp again is a correction), `current` returns the price at the latest timestamp, and `maximum` and `minimum` return the highest and lowest prices. Now add `remove`: cancel the record of one timestamp. The timestamp is guaranteed to have a record, and at least one record is left after removing it.",
+    "hint": "After removing, the latest timestamp must be found again; check old heap records with `get` (a removed one reads as None).",
+    "was": "Recorded prices can only be added or corrected, never cancelled",
+    "now": "Add a `remove` that cancels the record of one timestamp, as if it was never recorded",
+    "q": "What if some records were recorded by mistake and you need to cancel the record of a timestamp?",
+    "talk": "I delete the timestamp from the notebook directly; if it was the latest timestamp, I find the new latest one with max. I do not delete the old records from the heaps. I keep the original idea: when I read the highest or lowest price, I check the top, and throw it away if it does not match. `update` is O(log n), `remove` is O(n) in the worst case (finding the latest timestamp again), and the space is O(n)."
+   },
+   "nick": {
+    "timestamp": "时间点",
+    "price": "价格",
+    "top": "最上面一条"
+   }
+  },
+  {
+   "was": "同一个时间点又来新价格，就用新价格改正旧的",
+   "now": "同一个时间点又来新价格，只留两个里高的那个",
+   "title": "同一时间只留高价",
+   "ask": "做一个股票价格记录本：`update` 记下一个时间点的价格，要是这个时间点已经有价格了，只留两个里高的那个（新的比旧的低就不改）。`current` 说出最晚时间点的价格，`maximum` 和 `minimum` 说出最高价和最低价。",
+   "fn": "StockPrice",
+   "tests": [
+    {
+     "ops": [
+      "StockPrice",
+      "update",
+      "update",
+      "update",
+      "maximum",
+      "minimum"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       10
+      ],
+      [
+       2,
+       5
+      ],
+      [
+       1,
+       3
+      ],
+      [],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      10,
+      5
+     ]
+    },
+    {
+     "ops": [
+      "StockPrice",
+      "update",
+      "update",
+      "update",
+      "update",
+      "current",
+      "maximum",
+      "minimum"
+     ],
+     "args": [
+      [],
+      [
+       3,
+       4
+      ],
+      [
+       3,
+       7
+      ],
+      [
+       3,
+       6
+      ],
+      [
+       1,
+       2
+      ],
+      [],
+      [],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      7,
+      7,
+      2
+     ]
+    },
+    {
+     "ops": [
+      "StockPrice",
+      "update",
+      "update",
+      "update",
+      "minimum",
+      "update",
+      "minimum"
+     ],
+     "args": [
+      [],
+      [
+       2,
+       8
+      ],
+      [
+       4,
+       3
+      ],
+      [
+       4,
+       1
+      ],
+      [],
+      [
+       2,
+       9
+      ],
+      []
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      3,
+      null,
+      3
+     ]
+    }
+   ],
+   "hint": "改正时拿旧价格和新价格比一比，用 `max` 留下高的；堆里没留下的价格会被核对扔掉。",
+   "code": "import heapq\n\nclass StockPrice:\n\n    def __init__(self):\n\n        self.price_at = {}\n        self.latest = 0\n\n        self.low_heap = []\n        self.high_heap = []\n\n    def update(self, timestamp: int, price: int) -> None:\n        self.price_at[timestamp] = max(self.price_at.get(timestamp, price), price)\n        if timestamp > self.latest:\n            self.latest = timestamp\n        heapq.heappush(self.low_heap, (price, timestamp))\n        heapq.heappush(self.high_heap, (-price, timestamp))\n\n    def current(self) -> int:\n        return self.price_at[self.latest]\n\n    def maximum(self) -> int:\n        while True:\n            top = self.high_heap[0]\n            price = -top[0]\n            timestamp = top[1]\n            if self.price_at[timestamp] == price:\n                return price\n\n            heapq.heappop(self.high_heap)\n\n    def minimum(self) -> int:\n        while True:\n            top = self.low_heap[0]\n            price = top[0]\n            timestamp = top[1]\n            if self.price_at[timestamp] == price:\n                return price\n\n            heapq.heappop(self.low_heap)",
+   "bridge": "两个堆、核对旧记录、`current`、`maximum`、`minimum` 都没变。只改了 `update` 里写记事本的那一句：原来直接写新价格，现在用 `max` 在旧价格和新价格里留高的。新价格没留下时，堆里那条记录核对不上，会被自然扔掉。",
+   "idea": "还是原题的「记事本记价格，两个堆找最高最低，核对旧记录」。不同的是写记事本时用 `max(self.price_at.get(timestamp, price), price)` 留下高的。例子里时间点 1 先记 10，后来又来 3，比 10 低，不改；时间点 2 是 5，所以最高价 10，最低价 5，交出 [None, None, None, None, 10, 5]。",
+   "ex": [
+    "和原题一样：把 `heapq` 堆工具拿来用。堆 = 会自动把最小的放最上面的盒子。",
+    "",
+    "和原题一样：`StockPrice` 是装股票记录的盒子，下面几个方法都装在里面。",
+    "",
+    "和原题一样：`__init__` 是造盒子时自动做的准备。",
+    "",
+    "和原题一样：`self.price_at` 是一本空记事本：时间点 → 价格。",
+    "和原题一样：`self.latest` 记着最晚的时间点，先写 0。",
+    "",
+    "和原题一样：`low_heap` 先是空的，当堆用，价格最低的在最上面。",
+    "和原题一样：`high_heap` 也当堆用，放负的价格，价格最高的在最上面。",
+    "",
+    "和原题一样：`update` 在时间点 `timestamp` 记下价格 `price`。",
+    "改了：同一个时间点又来价格，只留高的。`get(timestamp, price)` 是「有就读出这个时间点原来的价格，没有就用新价格」，再用 `max` 在两个里取大的。例子里时间点 1 原来是 10，又来 3，还是 10。",
+    "和原题一样：如果这个时间点比记住的最晚时间还晚……",
+    "和原题一样：……就更新 `latest`。例子里先后见到 1、2、1，最后 `latest` 是 2。",
+    "和原题一样：把（价格, 时间点）放进 `low_heap`。放的是新来的价格，就算没被留下也照放，例子里 (3, 1) 也放进去了。",
+    "和原题一样：把（负的价格, 时间点）放进 `high_heap`。例子里 (-3, 1) 也放进去了。",
+    "",
+    "和原题一样：`current` 问最新价格。",
+    "和原题一样：翻记事本看最晚那个时间点的价格。",
+    "",
+    "和原题一样：`maximum` 问最高价格。",
+    "和原题一样：一直做下去，直到遇到 `return` 才停。",
+    "和原题一样：看高价堆最上面的一条，叫它 `top`。例子里最上面是 (-10, 1)。",
+    "和原题一样：`top[0]` 是负的价格，加个负号变回真正的价格。例子里是 10。",
+    "和原题一样：`top[1]` 是这条记录的时间点。例子里是 1。",
+    "和原题一样：翻记事本核对：时间点 1 现在还是 10 吗？对得上。",
+    "和原题一样：对得上，它就是真正的最高价，交出去。例子里交出 10。",
+    "",
+    "和原题一样：对不上，说明这是没留下的旧记录，扔掉最上面这条，再回到 `while` 看下一条。",
+    "",
+    "和原题一样：`minimum` 问最低价格，做法和 `maximum` 一样。",
+    "和原题一样：一直做下去，直到遇到 `return` 才停。",
+    "和原题一样：看低价堆最上面的一条，叫它 `top`。例子里最上面是 (3, 1)。",
+    "和原题一样：`top[0]` 就是价格。例子里是 3。",
+    "和原题一样：`top[1]` 是时间点。例子里是 1。",
+    "和原题一样：翻记事本核对：时间点 1 现在是 10，不是 3，对不上。",
+    "和原题一样：对得上就是最低价，交出去。",
+    "",
+    "和原题一样：对不上，就扔掉 (3, 1) 这条没留下的，再看下一条 (5, 2)，对得上，交出 5。"
+   ],
+   "why": [
+    "记事本的规则：同一个时间点又来价格，只留高的。\n1. 时间点 1 记 10，时间点 2 记 5。\n2. 时间点 1 又来了 3：3 比原来的 10 低，不改，还是 10。\n3. 现在时间点 1 是 10，时间点 2 是 5：最高价 10，最低价 5。\n所以答案是 `[None, None, None, None, 10, 5]`。",
+    "再做一本记录本。\n1. 时间点 3 先记 4，又来 7（比 4 高，改成 7），再来 6（比 7 低，还是 7）。\n2. 时间点 1 记 2。\n3. 最晚的时间点是 3，最新价 7；最高价 7，最低价 2。\n所以答案是 `[None, None, None, None, None, 7, 7, 2]`。"
+   ],
+   "s2": "原题里同一个时间点再来价格，就用新的盖掉旧的。现在改成只留两个里高的，所以写记事本那一句改成用 `max` 在旧价格和新价格里选大的，没有旧价格时就用新价格。堆、核对旧记录、三个问价格的方法都没变。因为核对时只认记事本里的价格，没留下的新价格会被自然扔掉，只改了 1 行。",
+   "en": {
+    "title": "Keep Only the Higher Price",
+    "ask": "Build a stock price record book: `update` records the price at one timestamp, and if that timestamp already has a price, keep the higher of the two (if the new one is lower, change nothing). `current` returns the price at the latest timestamp, and `maximum` and `minimum` return the highest and lowest prices.",
+    "hint": "When correcting, compare the old and the new price and keep the higher one with `max`; the prices that were not kept are thrown away when checked.",
+    "was": "If a timestamp gets a new price again, the new price replaces the old one",
+    "now": "If a timestamp gets a new price again, keep the higher of the two"
+   },
+   "nick": {
+    "timestamp": "时间点",
+    "price": "价格",
+    "top": "最上面一条"
+   }
+  }
+ ]
+}

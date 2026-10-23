@@ -1,0 +1,587 @@
+=== ID: ext-longest-common-subpath（要写 2 张：从 v4 升级、从 v8 升级）
+题目：1923. Longest Common Subpath（最长公共子路径）· Hard
+题意：每个朋友都走了一条城市路线。找一段连着的城市顺序，在每个人的路线里都出现过，最长有几座城市？
+
+## 原题解法（「我的解法」，新题在它上面改；每行后面是它的解析）
+   1| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   2|     def longestCommonSubpath(self, n: int, paths: List[List[int]]) -> int:    ← 定义方法 `longestCommonSubpath`：`n` 是城市个数，`paths` 是每个朋友走的路线。`List[List[int]]` 只是说明书，不影响运行。
+   3|         shortest = len(paths[0])    ← 先把第一条路线的长度当作最短：`paths[0]` 是第一条（从 0 开始数），`len()` 数它有几个城市。
+   4|         for path in paths:    ← `for … in` 是一个一个拿出来：把每条路线拿出来看。
+   5|             shortest = min(shortest, len(path))    ← `min` 是挑小的：记下最短路线的长度。大家都有的片段不可能比它还长。
+   6|         low = 0    ← `low` 是一定做得到的长度：长度 0 谁都有。
+   7|         high = shortest    ← `high` 是最多可能的长度：最短路线的长度。
+   8|         while low < high:    ← `while` 是「只要…就一直做」：只要 `low` 和 `high` 还没碰到一起，就继续猜。
+   9|             mid = (low + high + 1) // 2    ← 猜中间的长度 `mid`。`//` 是除完只要整数部分；多加 1 是为了往大的那边取，免得原地打转。
+  10|             if self.everyone_shares(paths, mid):    ← 请帮手 `everyone_shares` 检查：有没有长度为 `mid` 的片段，每个人都走过？`self` 就是这个盒子自己。
+  11|                 low = mid    ← 有的话，答案至少是 `mid`，下次往长了猜。
+  12|             else:    ← `else` 是「否则」……
+  13|                 high = mid - 1    ← ……`mid` 太长了，答案最多是 mid-1，下次往短了猜。
+  14|         return low    ← `return` 就是交出答案，函数马上结束。比如例 1 交出 2（片段 [2,3]）。
+  15| 
+  16|     def everyone_shares(self, paths, length):    ← 帮手方法：检查长度为 `length` 的片段里，有没有一段是每个人都走过的。
+  17|         base = 100003    ← `base` 是算指纹号码用的「进位」，比所有城市编号都大，就像十进制里的 10。
+  18|         mod = 2 ** 61 - 1    ← `mod` 是一个非常大的数（`**` 是乘方）。号码每次都取除以它的余数，就不会越变越长。
+  19|     ← 这是写给人看的说明：`power` 是 base 自己乘自己 length-1 次，再取余数。
+  20|         power = pow(base, length - 1, mod)    ← `pow(a, b, m)` 一口气算出 a 的 b 次方除以 m 的余数。`power` 是框里最左边那个城市在号码里要乘上的倍数。
+  21|         common = None    ← `common` 放「到目前为止每个人都有」的号码。`None` 表示还没有（还没看过任何路线）。
+  22|         for path in paths:    ← 把路线一条一条拿出来看。
+  23|             found = set()    ← `found` 是一个不装重复东西的袋子（`set()`），放这条路线里符合条件的号码。
+  24|             code = 0    ← `code` 是框里这一段城市的指纹号码，先设好为 0。
+  25|             for i in range(len(path)):    ← 沿着路线一个城市一个城市往右走，`i` 是位置。
+  26|                 if i >= length:    ← 如果框里已经装了 `length` 个城市……
+  27|                     code = (code - path[i - length] * power) % mod    ← ……先把最左边那个城市 `path[i - length]` 的份量（乘上 `power`）减掉，框就往右挪了一格。`%` 取余数，不会变负。
+  28|                 code = (code * base + path[i]) % mod    ← 再把新城市接到号码最后：旧号码乘 `base`（像十进制里往左挪一位），加上新城市的编号，再取余数。
+  29|                 if i >= length - 1:    ← 如果框里正好装满 `length` 个城市……
+  30|                     if common is None or code in common:    ← ……而且这是第一条路线，或者这个号码之前每条路线都有（`in` 是看袋子里有没有）……
+  31|                         found.add(code)    ← ……就放进 `found` 袋子。`add` 是放进去。
+  32|             if len(found) == 0:    ← 如果袋子是空的，说明这个人没有大家都有的片段……
+  33|                 return False    ← ……直接交出 `False`（不行）。
+  34|             common = found    ← 否则袋子里的就是「到这个人为止都有」的号码，换成新的 `common`。
+  35|         return True    ← 每条路线都检查完还有剩，交出 `True`（可以）。
+
+## ✍️ 要从这张卡升级：v4 🔀 变式 3「绕开修路的城市」
+它为什么是 ⭐：和「1143. Longest Common Subsequence（最长公共子序列）」很像，那道题在大厂常考（最近半年 5 家考过）
+原题 公共片段可以经过任何一座城市 → 改成 城市 `blocked` 在修路，公共片段里不能有它
+题目：有 `n` 座城市，每个朋友走了一条路线，`paths` 里每一条是一个朋友的路线。城市 `blocked` 在修路，公共片段里不能出现它。找一段连着的城市顺序，每个人的路线里都出现过，并且不经过 `blocked`，最长有几座城市？没有就交出 0。
+它的答案代码：
+      class Solution:
+          def longestSafeSubpath(self, n: int, paths: List[List[int]], blocked: int) -> int:
+              shortest = len(paths[0])
+              for path in paths:
+                  shortest = min(shortest, len(path))
+              low = 0
+              high = shortest
+              while low < high:
+                  mid = (low + high + 1) // 2
+                  if self.everyone_shares(paths, mid, blocked):
+                      low = mid
+                  else:
+                      high = mid - 1
+              return low
+      
+          def everyone_shares(self, paths, length, blocked):
+              base = 100003
+              mod = 2 ** 61 - 1
+      
+              power = pow(base, length - 1, mod)
+              common = None
+              for path in paths:
+                  found = set()
+                  code = 0
+                  last_blocked = -1
+                  for i in range(len(path)):
+                      if path[i] == blocked:
+                          last_blocked = i
+                      if i >= length:
+                          code = (code - path[i - length] * power) % mod
+                      code = (code * base + path[i]) % mod
+                      if i >= length - 1 and last_blocked <= i - length:
+                          if common is None or code in common:
+                              found.add(code)
+                  if len(found) == 0:
+                      return False
+                  common = found
+              return True
+网站上和它相似的题：Longest Common Subsequence（同样是找多条序列的最长公共部分）；Maximum Length of Repeated Subarray（最长公共连续子数组）
+
+## ✍️ 要从这张卡升级：v8 🧭 方向练习 3「允许绕路的片段」
+它为什么是 ⭐：和「1143. Longest Common Subsequence（最长公共子序列）」很像，那道题在大厂常考（最近半年 5 家考过）
+原题 公共片段在每个朋友的路线里都要紧挨着、连续地出现 → 改成 参考路线里的一段，在每个游客的路线里不用紧挨着，先后顺序一样就行（中间可以夹着别的城市）
+题目：有 `n` 座城市，`paths[0]` 是导游定好的参考路线，其余的 `paths` 是游客们实际走的路线（中途可能绕去逛别的城市），保证至少有一位游客。从参考路线里取连着的一段，如果每位游客的路线里都能按同样的先后顺序找到这些城市（可以夹着别的城市），就叫「都跟得上」。这样的一段最长有几座城市？一座都没有就交出 0。
+它的答案代码：
+      class Solution:
+          def longestFollowedSubpath(self, n: int, paths: List[List[int]]) -> int:
+              shortest = len(paths[0])
+              for path in paths:
+                  shortest = min(shortest, len(path))
+              low = 0
+              high = shortest
+              while low < high:
+                  mid = (low + high + 1) // 2
+                  if self.everyone_follows(paths, mid):
+                      low = mid
+                  else:
+                      high = mid - 1
+              return low
+      
+          def everyone_follows(self, paths, length):
+              plan = paths[0]
+              common = None
+              for path in paths[1:]:
+                  found = set()
+                  for start in range(len(plan) - length + 1):
+                      if common is None or start in common:
+                          if self.can_follow(path, plan[start:start + length]):
+                              found.add(start)
+                  if len(found) == 0:
+                      return False
+                  common = found
+              return True
+      
+          def can_follow(self, path, stops):
+              spot = 0
+              for city in path:
+                  if spot < len(stops) and city == stops[spot]:
+                      spot += 1
+              return spot == len(stops)
+网站上和它相似的题：Longest Common Subsequence（同样是不要求连续，只要先后顺序一样的公共部分）
+
+## 这道题已经有的卡（新题都不要和它们一样）
+- 🔀 变式 1「绕圈的路线」：原题 每个人的路线从头走到尾就结束了 → 改成 每条路线都是一个圈：走到最后一个城市，下一站又回到第一个城市
+- 🔀 变式 2「至少 k 人走过的路」：原题 每个朋友的路线里都要出现过 → 改成 至少有 `k` 个朋友的路线里出现过就行
+- 🏢 大厂面试追问「交出那段路线」：原题 只交出最长的公共片段有几座城市（长度） → 改成 交出这段片段本身（城市列表）；一样长的有好几段时，交出在第一条路线里最早出现的那段
+- 🏢 大厂面试追问 2「最长公共片段有几种」：原题 只问最长的公共片段有几座城市（长度） → 改成 问最长的公共片段一共有几种（内容不同才算不同）；没有公共片段就交出 0
+- 🔀 变式 3「绕开修路的城市」：原题 公共片段可以经过任何一座城市 → 改成 城市 `blocked` 在修路，公共片段里不能有它
+- 🏢 大厂面试追问 3「正着倒着都算的路」：原题 每个朋友的路线只能正着读，公共片段的顺序要和路线里的一模一样 → 改成 街都是双向的，朋友也可能倒着走：片段在某个朋友的路线里正着或倒着出现，都算他走过
+- 🧭 方向练习 1「差不多一样的路」：原题 公共片段在每个朋友的路线里都要一模一样，一座城市都不能不同 → 改成 只有两条路线，两段对着位置比，最多可以有 `k` 座城市不一样
+- 🧭 方向练习 2「同一条路上走过两次」：原题 要找的片段，得在好几个朋友的路线里各出现一次 → 改成 只有一条路线，找在这条路线上出现过两次的片段，两次不能共用同一座城市
+- 🧭 方向练习 3「允许绕路的片段」：原题 公共片段在每个朋友的路线里都要紧挨着、连续地出现 → 改成 参考路线里的一段，在每个游客的路线里不用紧挨着，先后顺序一样就行（中间可以夹着别的城市）
+
+=== ID: ext-valid-arrangement-of-pairs（要写 1 张：从 v0 升级）
+题目：2097. Valid Arrangement of Pairs（合法重新排列数对）· Hard
+题意：给你一些数对 [起点, 终点]，把它们重新排个顺序，让每一对的终点都等于下一对的起点。
+
+## 原题解法（「我的解法」，新题在它上面改；每行后面是它的解析）
+   1| from collections import defaultdict    ← 从工具箱 `collections` 里拿出 `defaultdict`：一种特别的记事本，查一个还没写过的名字时，会自动先写上默认的东西。
+   2| 
+   3| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   4|     def validArrangement(self, pairs: List[List[int]]) -> List[List[int]]:    ← 定义方法 `validArrangement`，`self` 是这个盒子自己，`pairs` 是一堆数对。`List[List[int]]` 只是说明书，不影响运行。
+   5|         roads = defaultdict(list)    ← `roads` 记每个城市能直接开往哪些城市。`defaultdict(list)`：查到新城市时，自动给它一张空名单 `[]`。
+   6|         out_count = defaultdict(int)    ← `out_count` 记每个城市有几条出去的路。`defaultdict(int)`：查不到时自动当作 0。
+   7|         in_count = defaultdict(int)    ← `in_count` 记每个城市有几条进来的路。
+   8|         for start, end in pairs:    ← `for … in` 是一个一个拿出来：把数对拆成两样，`start` 是出发城市，`end` 是到达城市。
+   9|             roads[start].append(end)    ← 在 `start` 的名单里写上 `end`，表示从 start 能开到 end（`append` 是放到最后）。
+  10|             out_count[start] += 1    ← `start` 多了一条出去的路，`+=` 是在原来的基础上加。
+  11|             in_count[end] += 1    ← `end` 多了一条进来的路。
+  12|     ← 这是写给人看的说明：选一个出发的城市。
+  13|         begin = pairs[0][0]    ← 先让第一个数对的出发城市当起点（`[0]` 是第一个，从 0 开始数）。
+  14|         for city in out_count:    ← 再把有出去的路的城市一个一个拿出来看。
+  15|             if out_count[city] - in_count[city] == 1:    ← `if` 是「如果」：如果它出去的路比进来的路多一条……
+  16|                 begin = city    ← ……一笔画就必须从它开始，把它定为起点。
+  17|                 break    ← ……`break` 就是马上跳出这个 `for`，不用再找了。
+  18|     ← 这是写给人看的说明：一笔画的走法：一直往前走，走不动了就退一步。
+  19|         stack = [begin]    ← `stack` 是一摞盘子（栈），记着走过的城市，最上面是现在所在的城市。先放上起点。
+  20|         route = []    ← `route` 是路线本，先是空的。
+  21|         while stack:    ← `while` 是「只要…就一直做」：只要这一摞里还有城市，就继续。
+  22|             city = stack[-1]    ← `stack[-1]` 是最上面那个（`[-1]` 是最后一个），就是现在所在的城市。
+  23|             if roads[city]:    ← 如果从这个城市出发，还有没走过的路（名单不是空的）……
+  24|                 next_city = roads[city].pop()    ← ……就拿出一条路：`pop()` 从名单最后拿走一个城市，这条路算走过了，不会再走。
+  25|                 stack.append(next_city)    ← 走到那个城市，把它放到这一摞的最上面。
+  26|             else:    ← `else` 是「否则」：这个城市已经没路可走了……
+  27|                 route.append(stack.pop())    ← ……把它从最上面拿下来，记进路线本。这是倒着记的：先记下的是路线最后面的城市。
+  28|         route.reverse()    ← `reverse()` 把路线本整个倒过来，变成从起点走到终点的顺序。例子 1 变成 11, 9, 4, 5, 1。
+  29|         answer = []    ← `answer` 用来装排好的数对，先是空的。
+  30|         for i in range(len(route) - 1):    ← `len()` 数一数有几个，`range(k)` 是 0,1…k-1。路线上每相邻两个城市组成一个数对，一共 len(route) - 1 对。
+  31|             answer.append([route[i], route[i + 1]])    ← 把第 i 个和第 i + 1 个城市做成一个数对，放进答案。
+  32|         return answer    ← `return` 是交出答案，函数马上结束。例子 1 交出 [[11,9],[9,4],[4,5],[5,1]]。
+
+## ✍️ 要从这张卡升级：v0 🔀 变式 1「交出数对的编号」
+它为什么是 ⭐：和「210. Course Schedule II（课程表 II）」很像，那道题在大厂超高频（最近半年 8 家考过）
+原题 排好以后，交出一对一对的数对本身 → 改成 排好以后，交出每一对原来在 `pairs` 里的编号（第几对）
+题目：给你一些数对 `pairs`，每对是 [起点, 终点]，没有重复的数对。把它们排好顺序，让每一对的终点都等于下一对的起点。这次不交出数对本身，而是交出排好后每个位置上是原来的第几对（从 0 开始数）。保证只有一种排法。
+它的答案代码：
+      from collections import defaultdict
+      
+      class Solution:
+          def pairOrder(self, pairs: List[List[int]]) -> List[int]:
+              roads = defaultdict(list)
+              out_count = defaultdict(int)
+              in_count = defaultdict(int)
+              for start, end in pairs:
+                  roads[start].append(end)
+                  out_count[start] += 1
+                  in_count[end] += 1
+      
+              begin = pairs[0][0]
+              for city in out_count:
+                  if out_count[city] - in_count[city] == 1:
+                      begin = city
+                      break
+      
+              stack = [begin]
+              route = []
+              while stack:
+                  city = stack[-1]
+                  if roads[city]:
+                      next_city = roads[city].pop()
+                      stack.append(next_city)
+                  else:
+                      route.append(stack.pop())
+              route.reverse()
+              answer = []
+              for i in range(len(route) - 1):
+                  answer.append(pairs.index([route[i], route[i + 1]]))
+              return answer
+网站上和它相似的题：Reconstruct Flight Path（把所有边首尾相接排成路径，输出的是边的顺序）；Course Schedule II（按依赖关系输出顺序）
+
+## 这道题已经有的卡（新题都不要和它们一样）
+- 🔀 变式 1「交出数对的编号」：原题 排好以后，交出一对一对的数对本身 → 改成 排好以后，交出每一对原来在 `pairs` 里的编号（第几对）
+- 🔀 变式 2「能不能一笔画完」：原题 保证一定能排好，交出排好的数对 → 改成 不保证能排好，只问能不能排好，交出 True 或 False
+- 🏢 大厂面试追问「最小的排法」：原题 能排好就行，交出哪一种合法的排法都可以 → 改成 有好几种排法时，要交出最小的那一种：先比第一对，一样再比第二对……（每一对先比起点再比终点）
+- 🏢 大厂面试追问 2「单行道上的城市顺序」：原题 排好以后，交出一对一对的数对 → 改成 每个城市最多出发一次（没有岔路），排法只有一种，交出路线上依次经过的城市
+- 🔀 变式 3「最大的排法」：原题 有好几种排法时，交出哪一种都可以 → 改成 有好几种排法时，要交出最大的那一种（先比第一对，一样再比第二对……）
+- 🏢 大厂面试追问 3「双向街里的最小走法」：原题 每个数对有方向：数对 [a, b] 只能从 a 走到 b，保证能排好就行 → 改成 每个数对是一条双向街，可以从任何一头进；有好几种走法时，要路线字典序最小的那种
+- 🧭 方向练习 1「单词首尾接龙」：原题 排的是数对（起点、终点）：前一对的终点等于后一对的起点，保证能排好 → 改成 排的是单词：前一个单词的最后一个字母等于后一个的第一个字母，有好几种排法时交字典序最小的
+- 🧭 方向练习 2「最少几条路线」：原题 保证所有数对能连成一条线，交出排好的数对 → 改成 不保证能连成一条线：每个数对恰好用一次，最少要分成几条首尾相接的路线，交出条数
+
+=== ID: ext-path-with-minimum-effort（要写 1 张：从 v4 升级）
+题目：1631. Path With Minimum Effort（最小体力消耗路径）· Medium
+题意：在高低不平的格子地图上从左上角走到右下角，一条路的体力等于它最陡一步的高度差，最少花多少体力？
+
+## 原题解法（「我的解法」，新题在它上面改；每行后面是它的解析）
+   1| import heapq    ← `import` 是借来一个工具箱：`heapq` 就是堆，一个会自动把最小的放最上面的盒子。
+   2| 
+   3| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   4|     def minimumEffortPath(self, heights: List[List[int]]) -> int:    ← 定义方法，`heights` 是每个格子的高度，一行一行排好。类型标注只是说明书，不影响运行。
+   5|         rows = len(heights)    ← `rows` 是有几行。`len()` 是数一数有几个。
+   6|         cols = len(heights[0])    ← `cols` 是有几列：数一数第一行有几个格子。
+   7|     ← 这是写给人看的说明：`best` 表记下走到每个格子目前最少要花多少体力。
+   8|         best = []    ← 准备表格 `best`，先是空的。
+   9|         for r in range(rows):    ← 每一行做一次。`range(rows)` 就是 0,1,…,rows-1，`for … in` 就是一个一个拿出来。
+  10|             best.append([float('inf')] * cols)    ← 放进一行格子，每格先写「无穷大」：`float('inf')` 是比任何数都大的数，表示还没走到过。
+  11|         best[0][0] = 0    ← 起点左上角不用走，体力是 0。
+  12|         heap = [(0, 0, 0)]    ← 盒子里先放起点：（体力 0，第 0 行，第 0 列）。
+  13|         directions = [(1, 0), (-1, 0), (0, 1), (0, -1)]    ← 上、下、左、右四个方向：行和列各要变多少。比如 (1, 0) 是往下走一行。
+  14|         while heap:    ← `while` 是「只要…就一直做」：只要盒子里还有东西，就继续。
+  15|             effort, r, c = heapq.heappop(heap)    ← `heappop` 拿出盒子里体力最小的那一个，分成体力、行、列三样。
+  16|             if effort > best[r][c]:    ← `if` 是「如果」：它比表里记的还大，说明这是一张过期的旧纸条，后来找到过更省的走法。
+  17|                 continue    ← `continue` 是跳过这一次，直接去拿下一个。
+  18|             for dr, dc in directions:    ← 往四个方向各试一步。
+  19|                 nr = r + dr    ← 邻居在第几行。
+  20|                 nc = c + dc    ← 邻居在第几列。
+  21|                 if 0 <= nr < rows and 0 <= nc < cols:    ← 如果邻居在地图里面，没有走出边界（`and` 是「并且」）。
+  22|                     step = abs(heights[nr][nc] - heights[r][c])    ← 这一步的高度差：`abs()` 是去掉负号，只看差多少。
+  23|                     new_effort = max(effort, step)    ← 走到邻居要花的体力 = 以前最陡的一步和这一步，取大的那个。`max` 是取大的。
+  24|                     if new_effort < best[nr][nc]:    ← 如果这条新路比邻居原来记的更省体力。
+  25|                         best[nr][nc] = new_effort    ← 把邻居的记录改成这个更小的数。
+  26|                         heapq.heappush(heap, (new_effort, nr, nc))    ← 把邻居也放进盒子，等着以后从它继续走。`heappush` 就是放进堆。
+  27|         return best[rows - 1][cols - 1]    ← 右下角记的数就是最少要花的体力，交出去。例子 1 交出 2。`return` 就是交出答案，函数马上结束。
+
+## ✍️ 要从这张卡升级：v4 🔀 变式 3「可以斜着走」
+它为什么是 ⭐：和「1091. Shortest Path in Binary Matrix（二进制矩阵中的最短路径）」很像，那道题在大厂常考（最近半年 4 家考过）
+原题 只能走到上下左右相邻的格子 → 改成 上下左右和四个斜角都能走（一共八个方向）
+题目：给你一张地图 `heights`，每个格子写着它的高度。从左上角出发，每次可以走到八个方向（上下左右和四个斜角）相邻的格子，一条路的体力等于它最陡的一步（相邻两格高度差的绝对值）。交出走到右下角最少要花的体力。
+它的答案代码：
+      import heapq
+      
+      class Solution:
+          def minimumEffortDiagonal(self, heights: List[List[int]]) -> int:
+              rows = len(heights)
+              cols = len(heights[0])
+      
+              best = []
+              for r in range(rows):
+                  best.append([float('inf')] * cols)
+              best[0][0] = 0
+              heap = [(0, 0, 0)]
+              directions = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)]
+              while heap:
+                  effort, r, c = heapq.heappop(heap)
+                  if effort > best[r][c]:
+                      continue
+                  for dr, dc in directions:
+                      nr = r + dr
+                      nc = c + dc
+                      if 0 <= nr < rows and 0 <= nc < cols:
+                          step = abs(heights[nr][nc] - heights[r][c])
+                          new_effort = max(effort, step)
+                          if new_effort < best[nr][nc]:
+                              best[nr][nc] = new_effort
+                              heapq.heappush(heap, (new_effort, nr, nc))
+              return best[rows - 1][cols - 1]
+网站上和它相似的题：Shortest Path in Binary Matrix（同样允许八个方向走的网格最短路）；Swim in Rising Water（路径最大值最小）
+
+## 这道题已经有的卡（新题都不要和它们一样）
+- 🔀 变式 1「体力加起来最少」：原题 一条路的体力 = 它最陡那一步的高度差 → 改成 一条路的体力 = 每一步的高度差全部加起来
+- 🔀 变式 2「从上边走到下边」：原题 从左上角出发，走到右下角 → 改成 从第一行的任何一格出发，走到最后一行的任何一格都行
+- 🏢 大厂面试追问「限高差的最少步数」：原题 一条路的体力 = 最陡那一步的高度差，交出最少要花的体力 → 改成 每一步的高度差都不能超过 `limit`（太陡的不能走），交出最少要走几步，走不到就交出 -1
+- 🏢 大厂面试追问 2「有墙的地图」：原题 每个格子都能走，一定能走到右下角 → 改成 有的格子是墙（高度写成 -1），不能踏上去；走不到右下角就交出 -1
+- 🔀 变式 3「可以斜着走」：原题 只能走到上下左右相邻的格子 → 改成 上下左右和四个斜角都能走（一共八个方向）
+- 🏢 大厂面试追问 3「带绳子的爬山路」：原题 每一步的高度差都要算，一条路的体力是最陡的那一步 → 改成 有 `k` 根绳子，每根绳子可以让一步不算高度差，最多用 k 步
+- 🧭 方向练习 1「交出最省力的路线」：原题 只问最少要花多少体力，交出一个数 → 改成 不只问体力，还要把体力最小的那条路线一格一格交出来（保证只有一条）
+- 🧭 方向练习 2「多次询问能不能走到」：原题 只问一个：最少要花多少体力，交出一个数 → 改成 给一排体力上限 `queries`，每个都问：不超过这个上限，能不能从左上走到右下
+
+=== ID: ext-minimum-rounds-to-complete-all-tasks（要写 1 张：从 v0 升级）
+题目：2244. Minimum Rounds to Complete All Tasks（完成所有任务需要的最少轮数）· Medium
+题意：每轮可以做 2 个或 3 个难度相同的任务，最少几轮能把所有任务做完？做不完就交 -1。
+
+## 原题解法（「我的解法」，新题在它上面改；每行后面是它的解析）
+   1| from collections import Counter    ← 从工具箱 `collections` 里拿出 `Counter`：一个会自动数数的记事本，能数出每个数字出现了几次。
+   2| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   3|     def minimumRounds(self, tasks: List[int]) -> int:    ← 定义方法：`tasks` 是每个任务的难度。`self` 是这个盒子自己；`List[int]`、`-> int` 只是说明书，不影响运行。
+   4|         counts = Counter(tasks)    ← 数一数每种难度各有几个任务。比如第一个例子：难度 2 有 3 个，难度 3 有 2 个，难度 4 有 5 个。
+   5|         rounds = 0    ← `rounds` 记一共要几轮，一开始是 0。
+   6|         for count in counts.values():    ← `for … in` 是一个一个拿出来：`values()` 是本子里记的所有个数，每次拿一个，叫 `count`。
+   7|             if count == 1:    ← `if` 是「如果」：如果某种难度只有 1 个任务……
+   8|                 return -1    ← ……一轮至少要做 2 个，它永远做不完，交出 -1。`return` 是交出答案，函数马上结束。
+   9|     ← 这是写给人看的说明：尽量每轮做 3 个；最后剩下 1 个或 2 个，就再多做一轮。
+  10|             rounds += count // 3    ← `//` 是除完只要整数部分：先算能做几轮「3 个」。比如 5 个任务，5 // 3 = 1 轮。
+  11|             if count % 3 != 0:    ← `%` 是余数：如果还剩 1 个或 2 个（余数不是 0，`!=` 是「不等于」）……
+  12|                 rounds += 1    ← ……就再加 1 轮。剩 2 个正好做一轮；剩 1 个时，把一轮 3 个改成两轮 2 个（3+1 = 2+2），也只多 1 轮。
+  13|         return rounds    ← 交出总轮数。比如第一个例子：1 + 1 + 2 = 4。
+
+## ✍️ 要从这张卡升级：v0 🔀 变式 1「最多分几轮」
+它为什么是 ⭐：和「322. Coin Change（零钱兑换）」很像，那道题在大厂高频（最近半年 5 家考过）
+原题 交出最少要几轮才能把任务做完 → 改成 交出最多能分成几轮做完（每轮还是做 2 个或 3 个难度相同的任务）
+题目：给你一排任务的难度 `tasks`。每轮可以做 2 个或 3 个难度相同的任务，所有任务都要做完。这次想让轮数尽量多：交出最多能分成几轮。有哪种难度的任务做不完，就交出 -1。
+它的答案代码：
+      from collections import Counter
+      class Solution:
+          def maximumRounds(self, tasks: List[int]) -> int:
+              counts = Counter(tasks)
+              rounds = 0
+              for count in counts.values():
+                  if count == 1:
+                      return -1
+      
+                  rounds += count // 2
+              return rounds
+网站上和它相似的题：Coin Change（同样把数量拆成 2 和 3 的和，这次要最多的组数）；Divide Array Into Equal Pairs（按值统计个数再分组）
+
+## 这道题已经有的卡（新题都不要和它们一样）
+- 🔀 变式 1「最多分几轮」：原题 交出最少要几轮才能把任务做完 → 改成 交出最多能分成几轮做完（每轮还是做 2 个或 3 个难度相同的任务）
+- 🔀 变式 2「每轮做 3 个或 4 个」：原题 每轮可以做 2 个或 3 个难度相同的任务 → 改成 每轮可以做 3 个或 4 个难度相同的任务
+- 🏢 大厂面试追问「每轮最多做 k 个」：原题 每轮只能做 2 个或 3 个难度相同的任务 → 改成 每轮可以做 2 个到 `k` 个（`k` ≥ 3）难度相同的任务，个数随便选
+- 🏢 大厂面试追问 2「放弃做不了的任务」：原题 有任务做不了，整道题就交出 -1 → 改成 做不了的任务直接放弃，其余的照常算；交出 [最少轮数, 放弃了几个任务]
+- 🔀 变式 3「按难度算天数」：原题 只数最少要几轮，每轮花多久不管 → 改成 做一轮难度为 d 的任务要花 d 天，交出最少要花几天
+- 🏢 大厂面试追问 3「边加边取消的轮数」：原题 任务一次给全，只算一次最少要几轮 → 改成 任务一个一个新来，也会取消一个；每次操作之后都要马上说出最少几轮
+- 🧭 方向练习 1「隔着做的最少轮数」：原题 同一种难度的任务，想做就做，轮与轮之间不用等 → 改成 同一种难度的两轮之间必须隔 `n` 轮（可以空等），交出做完所有任务的最少总轮数
+- 🧭 方向练习 2「大小相近的最少分组」：原题 每轮做 2 个或 3 个，每种难度各算各的要几轮 → 改成 把所有任务分成大小最多差 1、每组至少 2 个的若干组，交出最少组数，分不了交出 -1
+
+=== ID: ext-count-number-of-ways-to-place-houses（要写 1 张：从 v0 升级）
+题目：2320. Count Number of Ways to Place Houses（统计放置房子的方式数）· Medium
+题意：街道两边各有 n 块地，同一边不能有两所房子挨着，一共有多少种放房子的方法？
+
+## 原题解法（「我的解法」，新题在它上面改；每行后面是它的解析）
+   1| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   2|     def countHousePlacements(self, n: int) -> int:    ← 定义方法 `countHousePlacements`：`n` 是每一边有几块地，要交出放房子的方法数。`int` 只是说明书。
+   3|         MOD = 10 ** 9 + 7    ← `MOD` 是 10 的 9 次方加 7（`**` 是几次方）。答案太大，只要它除以 `MOD` 的余数。
+   4|     ← 这是写给人看的说明：先只看街道的一边。第 1 块地可以空着（1 种），也可以放房子（1 种）。
+   5|         end_empty = 1    ← `end_empty`：到目前为止，最后一块地空着的方法有几种，先是 1。
+   6|         end_house = 1    ← `end_house`：最后一块地放了房子的方法有几种，先也是 1。
+   7|         for i in range(2, n + 1):    ← `range(2, n + 1)` 是 2,3,…,n：从第 2 块地开始一块一块往后排。n=1 时一次也不做。
+   8|     ← 这是写给人看的说明：第 i 块空着的话，前一块空着或有房子都行。
+   9|             new_empty = (end_empty + end_house) % MOD    ← 所以把两种加起来，`%` 只留余数。比如第 2 块空着：前一块空或有房子，1+1=2 种。
+  10|     ← 这是写给人看的说明：第 i 块放房子的话，前一块必须空着。
+  11|             new_house = end_empty    ← 所以它等于前一块空着的方法数。比如第 2 块放房子：只有前一块空着这 1 种。
+  12|             end_empty = new_empty    ← 把新算出的数换上去：`end_empty` 变成新的。
+  13|             end_house = new_house    ← `end_house` 也换成新的。先把两个新数都算好再换，就不会用错旧数。
+  14|         one_side = (end_empty + end_house) % MOD    ← 一边的总方法数 = 最后空着的 + 最后有房子的。例子 2 里 n=2：2+1=3。
+  15|     ← 这是写给人看的说明：两边互不影响，每一边的每种放法都能随便搭配，所以相乘。
+  16|         return one_side * one_side % MOD    ← `return` 交出一边的方法数乘它自己，再取余数。例子 1：2×2=4；例子 2：3×3=9。
+
+## ✍️ 要从这张卡升级：v0 🔀 变式 1「红房子和蓝房子」
+它为什么是 ⭐：和「198. House Robber（打家劫舍）」很像，那道题在大厂高频（最近半年 5 家考过）
+原题 每块地要么空着，要么放一所房子（房子都一样） → 改成 放房子时可以选红房子或蓝房子，颜色不同算不同的放法
+题目：街道两边各有 `n` 块地。每块地可以空着，也可以放一所房子，房子可以是红色或蓝色（颜色不同算不同的放法）。同一边不能有两所房子挨着，不管什么颜色。两边一共有多少种放法？答案太大时交出除以 10 的 9 次方加 7 的余数。
+它的答案代码：
+      class Solution:
+          def countHousePlacements(self, n: int) -> int:
+              MOD = 10 ** 9 + 7
+      
+              end_empty = 1
+              end_house = 2
+              for i in range(2, n + 1):
+      
+                  new_empty = (end_empty + end_house) % MOD
+      
+                  new_house = 2 * end_empty % MOD
+                  end_empty = new_empty
+                  end_house = new_house
+              one_side = (end_empty + end_house) % MOD
+      
+              return one_side * one_side % MOD
+网站上和它相似的题：Number of Ways to Paint N × 3 Grid（每个位置多几种选择，颜色不同算不同，相邻有限制）；House Robber（同样的相邻不能都选）
+
+## 这道题已经有的卡（新题都不要和它们一样）
+- 🔀 变式 1「红房子和蓝房子」：原题 每块地要么空着，要么放一所房子（房子都一样） → 改成 放房子时可以选红房子或蓝房子，颜色不同算不同的放法
+- 🔀 变式 2「对面不能都有房」：原题 街道两边互不影响，两边的放法可以随便搭配 → 改成 正对着的两块地（同一个位置的左边和右边）不能都放房子
+- 🏢 大厂面试追问「最多两所挨着」：原题 同一边不能有两所房子挨着 → 改成 同一边可以有两所房子挨着，但不能有三所房子连在一起
+- 🏢 大厂面试追问 2「有池塘的街道」：原题 街道上每块地都能放房子，没有别的东西 → 改成 有几块地是池塘（两边一样），不能放房子，其他规则不变
+- 🔀 变式 3「每边至少一所房」：原题 一边可以一所房子也不放 → 改成 街道两边都至少要放一所房子
+- 🏢 大厂面试追问 3「恰好放 m 所房子」：原题 两边的房子数不限，一边一所也不放也行，数一共有几种放法 → 改成 两边一共要恰好放 `m` 所房子，数有几种放法
+- 🧭 方向练习 1「赚最多的放法数」：原题 每块地放不放都一样，数一共有几种放法 → 改成 每块地放房子赚的钱不同，求最多能赚多少，以及有几种放法正好赚到这个最多
+- 🧭 方向练习 2「围成一圈的街道」：原题 一边的地块排成一条直线，只有相邻的两块不能都放 → 改成 一边的地块首尾相连围成一圈（第 `n` 块和第 1 块也挨着），数放法
+
+=== ID: ext-number-of-ways-to-reach-a-position-after-exactly-k-steps（要写 1 张：从 v0 升级）
+题目：2400. Number of Ways to Reach a Position After Exactly k Steps（恰好移动 k 步到达某一位置的方法数目）· Medium
+题意：站在数轴上的 startPos，每步向左或向右走一格，正好走 k 步停在 endPos，有几种不同的走法？
+
+## 原题解法（「我的解法」，新题在它上面改；每行后面是它的解析）
+   1| import math    ← `import math` 是拿出 Python 自带的数学工具箱 `math`，后面要用它算组合数。
+   2| 
+   3| 
+   4| class Solution:    ← Solution 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   5|     def numberOfWays(self, startPos: int, endPos: int, k: int) -> int:    ← 定义方法：从 `startPos` 出发，正好走 `k` 步到 `endPos`，交出有几种走法。`int` 只是说明书，不影响运行。
+   6|         MOD = 10**9 + 7    ← 答案可能特别大，题目要交出除以 `MOD` 的余数。`10**9` 是 10 的 9 次方。
+   7|         distance = abs(endPos - startPos)    ← `abs()` 是去掉负号：`distance` 是起点和终点隔着几格，不管终点在左边还是右边。
+   8|         if distance > k:    ← `if` 是「如果……就……」：如果距离比 k 还远……
+   9|             return 0    ← ……走 k 步根本到不了，`return` 交出 0，函数马上结束。
+  10|     ← 这是写给人看的说明：多出来的步数必须成对出现，走远一步，就要走回来一步。
+  11|         if (k - distance) % 2 == 1:    ← `%` 是余数：多出来的步数 k-distance 除以 2 余 1，说明是单数，没法成对抵消……
+  12|             return 0    ← ……那就到不了，交出 0。例子 2：距离 3、k=10，多出 7 步是单数，所以是 0。
+  13|         toward = (k + distance) // 2    ← 朝终点走的步数 `toward`：它减去反方向的步数 = 距离，两个加起来 = k，所以它 = (k+距离) 除以 2。`//` 是除完只要整数部分。
+  14|     ← 这是写给人看的说明：从 k 步里挑出哪几步朝终点走。
+  15|         return math.comb(k, toward) % MOD    ← `math.comb(k, toward)` 是组合数：从 k 个里挑 toward 个有几种挑法。例子 1：3 步里挑 2 步向右，共 3 种。再取余数交出。
+
+## ✍️ 要从这张卡升级：v0 🔀 变式 1「每步跳两格」
+它为什么是 ⭐：和「62. Unique Paths（不同路径）」很像，那道题在大厂高频（最近半年 5 家考过）
+原题 每步向左或向右走 1 格 → 改成 每步向左或向右跳 2 格
+题目：小青蛙站在数轴上的 `startPos`，每步向左或向右跳 2 格。正好跳 `k` 步，停在 `endPos`，有几种不同的跳法？只要有一步的方向不一样，就算不同的跳法。答案太大时交出除以 10 的 9 次方加 7 的余数。
+它的答案代码：
+      import math
+      
+      
+      class Solution:
+          def numberOfWays(self, startPos: int, endPos: int, k: int) -> int:
+              MOD = 10**9 + 7
+              distance = abs(endPos - startPos)
+      
+              if distance % 2 == 1:
+                  return 0
+              distance = distance // 2
+              if distance > k:
+                  return 0
+      
+              if (k - distance) % 2 == 1:
+                  return 0
+              toward = (k + distance) // 2
+      
+              return math.comb(k, toward) % MOD
+网站上和它相似的题：Unique Paths（方向固定的步子，走法数可用组合数选哪几步）；Knight Dialer（按步数一层一层累加走法数）
+
+## 这道题已经有的卡（新题都不要和它们一样）
+- 🔀 变式 1「每步跳两格」：原题 每步向左或向右走 1 格 → 改成 每步向左或向右跳 2 格
+- 🔀 变式 2「右两格左一格」：原题 每步向左或向右走 1 格，左右一样远 → 改成 每步要么向右走 2 格，要么向左走 1 格
+- 🏢 大厂面试追问「还可以站着不动」：原题 每一步必须向左或向右走一格 → 改成 每一步可以向左走一格、向右走一格，或者站着不动
+- 🏢 大厂面试追问 2「最多走 k 步」：原题 必须正好走 k 步 → 改成 最多走 k 步，可以提前停下，每种步数的走法都算
+- 🔀 变式 3「起点左边有堵墙」：原题 数轴向左向右都可以随便走 → 改成 起点的左边有一堵墙，不能走到比 `startPos` 小的位置
+- 🏢 大厂面试追问 3「方格地图走 k 步」：原题 只能在一条数轴上走，每步向左或向右走一格 → 改成 在方格地图上走，每步向上、下、左、右四个方向里选一个走一格
+- 🧭 方向练习 1「海量询问的走法数」：原题 每个问题只问一次，`k` 很小，直接用 `math.comb` 算组合数就行 → 改成 问题有一大堆，`k` 大到十万，每个答案都要对 `MOD` 取余，改成先把阶乘表算好
+- 🧭 方向练习 2「绕开坏位置的走法」：原题 数轴上哪里都能踩，用组合数公式一口气数出走法 → 改成 数轴上有几个坏位置 `bad` 不能踩，公式用不了，改成一步一步往前推
+
+=== ID: ext-find-number-of-ways-to-reach-the-k-th-stair（要写 2 张：从 v0 升级、从 v1 升级）
+题目：3154. Find Number of Ways to Reach the K-th Stair（到达第 K 级台阶的方案数）· Hard
+题意：从第 1 级台阶出发，可以往下走 1 级，或往上跳 1、2、4、8……级，有几种走法最后停在第 k 级？
+
+## 原题解法（「我的解法」，新题在它上面改；每行后面是它的解析）
+   1| import math    ← `import math` 把数学工具箱拿来，后面要用 `math.comb` 算「有几种挑法」。
+   2| 
+   3| 
+   4| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   5|     def waysToReachStair(self, k: int) -> int:    ← 定义方法 `waysToReachStair`：`k` 是要停的台阶号，要交出一共有几种走法。类型写法只是说明书。
+   6|         total = 0    ← `total` 用来把所有走法加起来，先是 0。
+   7|     ← 这是写给人看的说明：往上跳的次数从 0 试到 31，这已经足够多了。
+   8|         for jumps in range(32):    ← `range(32)` 是 0,1,…,31，`for … in` 一个一个拿出来叫 `jumps`（往上跳几次）。跳 30 次会冲到十亿多级，再也走不回 `k`，所以试到 31 足够了。
+   9|     ← 这是写给人看的说明：一步也不往下走的话，跳完 1、2、4……会站在第 2 的 `jumps` 次方级。
+  10|             top = 2 ** jumps    ← `**` 是「几次方」，`2 ** 2` 就是 2×2=4。从第 1 级出发跳 1 级、2 级，站在 1+1+2=4 级，正好是 2 的 2 次方。
+  11|             downs = top - k    ← 要停在第 `k` 级，多出来几级就要往下走几步，叫 `downs`。例子 k=0、跳 1 次时站在 2 级，要往下走 2 步。
+  12|     ← 这是写给人看的说明：每一步往下都要单独占一个空隙——第一跳之前、两跳之间、或最后一跳之后。
+  13|             if downs >= 0 and downs <= jumps + 1:    ← `and` 是「而且」：步数不能是负的，也不能比空隙数 `jumps + 1` 多（不能连着往下走，一个空隙最多一步）。这样放也不会从 0 级往下走。
+  14|                 total += math.comb(jumps + 1, downs)    ← `math.comb(a, b)` 是从 `a` 个空隙里挑 `b` 个的挑法数，`+=` 把它加进 `total`。例子 k=0：跳 0 次、跳 1 次各有 1 种。
+  15|         return total    ← `return` 交出总数，函数马上结束。例子 k=0 的答案是 2。
+
+## ✍️ 要从这张卡升级：v0 🔀 变式 1「每次跳 3 倍远」
+它为什么是 ⭐：和「70. Climbing Stairs（爬楼梯）」很像，那道题在大厂高频（最近半年 5 家考过）
+原题 往上跳的级数是 1、2、4、8……，每次翻一倍 → 改成 往上跳的级数是 1、3、9、27……，每次变成 3 倍
+题目：从第 1 级台阶出发，每次可以往下走 1 级（不能连着往下走，也不能从第 0 级往下走），或者往上跳：第 1 次跳 1 级，第 2 次跳 3 级，第 3 次跳 9 级……每次跳的级数是上一次的 3 倍。一共有几种走法，最后停在第 `k` 级？
+它的答案代码：
+      import math
+      
+      
+      class Solution:
+          def waysToReachStair(self, k: int) -> int:
+              total = 0
+      
+              for jumps in range(32):
+      
+                  top = 1 + (3 ** jumps - 1) // 2
+                  downs = top - k
+      
+                  if downs >= 0 and downs <= jumps + 1:
+                      total += math.comb(jumps + 1, downs)
+              return total
+网站上和它相似的题：Number of Ways to Reach a Position After Exactly k Steps（也是数走到目标位置的方法数）；Climbing Stairs（上下台阶的方法数递推）
+
+## ✍️ 要从这张卡升级：v1 🔀 变式 2「从第 0 级出发」
+它为什么是 ⭐：和「70. Climbing Stairs（爬楼梯）」很像，那道题在大厂高频（最近半年 5 家考过）
+原题 从第 1 级台阶出发 → 改成 从第 0 级台阶出发（在第 0 级不能往下走）
+题目：从第 0 级台阶出发。每次可以往下走 1 级（不能连着往下走，也不能从第 0 级往下走），或者往上跳：依次跳 1、2、4、8……级。一共有几种走法，最后停在第 `k` 级？什么都不做就停在第 0 级，也算一种走法。
+它的答案代码：
+      import math
+      
+      
+      class Solution:
+          def waysToReachStair(self, k: int) -> int:
+              total = 0
+      
+              for jumps in range(32):
+      
+                  top = 2 ** jumps - 1
+                  downs = top - k
+      
+                  if downs >= 0 and downs <= jumps:
+                      total += math.comb(jumps, downs)
+              return total
+网站上和它相似的题：Climbing Stairs（同样是数到达某一级台阶的方法数）；Number of Ways to Reach a Position After Exactly k Steps（数到达目标位置的方法数）
+
+## 这道题已经有的卡（新题都不要和它们一样）
+- 🔀 变式 1「每次跳 3 倍远」：原题 往上跳的级数是 1、2、4、8……，每次翻一倍 → 改成 往上跳的级数是 1、3、9、27……，每次变成 3 倍
+- 🔀 变式 2「从第 0 级出发」：原题 从第 1 级台阶出发 → 改成 从第 0 级台阶出发（在第 0 级不能往下走）
+- 🏢 大厂面试追问「最少几次动作」：原题 数一数一共有几种走法能停在第 `k` 级 → 改成 交出最少要做几次动作（往上跳一次、往下走一步都算一次）才能停在第 `k` 级，到不了就交出 -1
+- 🏢 大厂面试追问 2「最多跳 m 次」：原题 往上跳的次数不限（试到 31 次就够了） → 改成 最多只能往上跳 `m` 次（`m` 不超过 30）
+- 🔀 变式 3「从第几级出发」：原题 一开始站在第 1 级台阶 → 改成 一开始站在第 `start` 级台阶（`start` 至少是 1）
+- 🏢 大厂面试追问 3「交出最短的走法」：原题 数一数有几种走法能停在第 `k` 级台阶，交出个数 → 改成 不数个数，交出动作最少的一种具体走法（"D" 往下、"U" 往上跳），有几种就交字典序最小的
+- 🧭 方向练习 1「很多个台阶号的询问」：原题 只问一个 `k`，每次用 `math.comb` 现算组合数就够了 → 改成 有十万个询问，每个问不同的 `k`，把组合数先用加法造成一张小表
+- 🧭 方向练习 2「第一次到就停下」：原题 走法里可以中途路过第 `k` 级，之后再走回来停在 `k` → 改成 只要第一次走到第 `k` 级就必须停下，路过 `k` 再回来的走法不算
+
+=== ID: ext-solving-questions-with-brainpower（要写 1 张：从 v4 升级）
+题目：2140. Solving Questions With Brainpower（解决智力问题）· Medium
+题意：考试按顺序看每道题：做第 i 题能得分，但接下来的几道题只能跳过；也可以跳过这题。最多能得多少分？
+
+## 原题解法（「我的解法」，新题在它上面改；每行后面是它的解析）
+   1| class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+   2|     def mostPoints(self, questions: List[List[int]]) -> int:    ← 定义方法 `mostPoints`：`questions` 里每道题是 [分数, 做完要跳过几题]。`List[List[int]]`、`-> int` 只是说明书。
+   3|         n = len(questions)    ← `n` 是一共有几道题（`len()` 是数一数有几个）。
+   4|         best = [0] * (n + 1)    ← `best` 是一排 n+1 个格子，先全是 0。`best[i]` 记从第 i 题到最后最多拿几分；`best[n]` 表示题都看完了，是 0 分。
+   5|         for i in range(n - 1, -1, -1):    ← 从最后一题倒着往前算：`range(n - 1, -1, -1)` 就是 n-1, n-2 … 0。
+   6|             points = questions[i][0]    ← `points` 是这道题的分数。
+   7|             brainpower = questions[i][1]    ← `brainpower` 是做了这题以后，要跳过接下来几题。
+   8|             next_i = i + brainpower + 1    ← 做了这题，下一道能做的题是 `next_i`：跳过 brainpower 道，再往后一题。例子 1 第 0 题跳 2 道，下一道能做第 3 题。
+   9|             solve = points    ← `solve` 是「做这题」能拿的分，先算上这题的分。
+  10|             if next_i < n:    ← `if` 是「如果」：如果 `next_i` 还没超出最后一题……
+  11|                 solve = points + best[next_i]    ← ……再加上从 `next_i` 开始最多能拿的分，它早就算好了。
+  12|             skip = best[i + 1]    ← `skip` 是「跳过这题」能拿的分，就是从下一题开始最多能拿的分。
+  13|             best[i] = max(solve, skip)    ← 两种选择取大的（`max` 是取两个里大的），填进 `best[i]`。
+  14|         return best[0]    ← 交出从第 0 题开始最多能拿的分（`return` 是交出答案）。例子 1 做第 0 题和第 3 题，3+2=5。
+
+## ✍️ 要从这张卡升级：v4 🔀 变式 3「主动跳过要扣分」
+它为什么是 ⭐：和「198. House Robber（打家劫舍）」很像，那道题在大厂高频（最近半年 5 家考过）
+原题 自己选择不做的题随便跳过，不扣分 → 改成 自己选择不做的题，每道要扣 `penalty` 分（做题后被迫跳过的不扣）
+题目：考试的题按顺序看，`questions[i]` 是 [分数, 做完要跳过几题]：做了第 i 题，接下来的几道题只能被迫跳过，这不扣分。但如果有一道本来能做的题，你自己选择不做，就要扣 `penalty` 分。交出最多能得几分。
+它的答案代码：
+      class Solution:
+          def mostPoints(self, questions: List[List[int]], penalty: int) -> int:
+              n = len(questions)
+              best = [0] * (n + 1)
+              for i in range(n - 1, -1, -1):
+                  points = questions[i][0]
+                  brainpower = questions[i][1]
+                  next_i = i + brainpower + 1
+                  solve = points
+                  if next_i < n:
+                      solve = points + best[next_i]
+                  skip = best[i + 1] - penalty
+                  best[i] = max(solve, skip)
+              return best[0]
+网站上和它相似的题：House Robber（选与不选的取舍，被迫的与自选的不同）；Maximum Profit in Job Scheduling（选了要跳过后面一段）
+
+## 这道题已经有的卡（新题都不要和它们一样）
+- 🔀 变式 1「最多做几道题」：原题 交出最多能得几分 → 改成 不看分数，交出最多能做几道题
+- 🔀 变式 2「最多做 k 道题」：原题 想做几道就做几道，只要遵守做完要跳过的规则 → 改成 整场考试最多只能做 `k` 道题
+- 🏢 大厂面试追问「做了哪几道题」：原题 只交出最多能拿几分 → 改成 交出拿分最多时做了哪几道题（题号从小到大）；分数一样多的做法有好几种时，交出排起来最小的那种
+- 🏢 大厂面试追问 2「正着一道一道推」：原题 从最后一题倒着算，`best[i]` 是「从第 i 题到最后」的最高分 → 改成 题目一道一道发下来，不能先看后面的题：从第 0 题正着往后推
+- 🔀 变式 3「主动跳过要扣分」：原题 自己选择不做的题随便跳过，不扣分 → 改成 自己选择不做的题，每道要扣 `penalty` 分（做题后被迫跳过的不扣）
+- 🏢 大厂面试追问 3「用通行证不用跳题」：原题 做了一道题，就一定要跳过后面几道题，没有例外 → 改成 有 `passes` 张通行证：用一张，这道题做完就不用跳过后面的题
+- 🧭 方向练习 1「统一休息的考试」：原题 每道题做完要跳过的题数 `brainpower` 各不相同，每题一个 → 改成 所有题做完要跳过的题数都一样，都是 `rest` 道
+- 🧭 方向练习 2「有休息的任务安排」：原题 考试按题号一道一道排好，做了一道就要跳过接下来的几道题 → 改成 每个任务有开始、结束时间和奖励，选出时间不重叠的任务，每个任务做完还要休息 `rest` 个时间

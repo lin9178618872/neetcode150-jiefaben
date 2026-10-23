@@ -1,0 +1,608 @@
+{
+ "id": "serialize-and-deserialize-binary-tree",
+ "vars": [
+  {
+   "dir": 3,
+   "was": "把树写成用逗号隔开的一串字，再读回来",
+   "now": "节点的值可能含逗号等特殊字，所以每个值前面写上长度和冒号，读的时候先读长度再取这么多字",
+   "title": "值里有逗号的树",
+   "ask": "二叉树用嵌套列表 [值, 左家, 右家] 表示，空位是 None，所有的值都是字符串，里面可能有逗号、冒号、# 甚至是空的。`serialize` 把树按「自己、左边、右边」写成一串字：每个值先写它的长度和冒号，再写值本身，空位写 #，全部连在一起，不用逗号。比如值 \"a,b\" 写成 3:a,b。`deserialize` 把这串字读回原来的树。",
+   "fn": "Codec",
+   "tests": [
+    {
+     "ops": [
+      "Codec",
+      "serialize",
+      "deserialize"
+     ],
+     "args": [
+      [],
+      [
+       [
+        "a,b",
+        null,
+        null
+       ]
+      ],
+      [
+       "3:a,b##"
+      ]
+     ],
+     "out": [
+      null,
+      "3:a,b##",
+      [
+       "a,b",
+       null,
+       null
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Codec",
+      "serialize",
+      "deserialize"
+     ],
+     "args": [
+      [],
+      [
+       [
+        "x,y",
+        [
+         "",
+         null,
+         null
+        ],
+        [
+         "#",
+         null,
+         null
+        ]
+       ]
+      ],
+      [
+       "3:x,y0:##1:###"
+      ]
+     ],
+     "out": [
+      null,
+      "3:x,y0:##1:###",
+      [
+       "x,y",
+       [
+        "",
+        null,
+        null
+       ],
+       [
+        "#",
+        null,
+        null
+       ]
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Codec",
+      "serialize",
+      "deserialize"
+     ],
+     "args": [
+      [],
+      [
+       null
+      ],
+      [
+       "#"
+      ]
+     ],
+     "out": [
+      null,
+      "#",
+      null
+     ]
+    },
+    {
+     "ops": [
+      "Codec",
+      "serialize",
+      "deserialize"
+     ],
+     "args": [
+      [],
+      [
+       [
+        "N",
+        [
+         "N",
+         null,
+         null
+        ],
+        null
+       ]
+      ],
+      [
+       "1:N1:N###"
+      ]
+     ],
+     "out": [
+      null,
+      "1:N1:N###",
+      [
+       "N",
+       [
+        "N",
+        null,
+        null
+       ],
+       null
+      ]
+     ]
+    }
+   ],
+   "hint": "不能再用 `split(',')` 剪开了：每个值前面写上长度，读的时候先读长度，再取正好这么多个字。",
+   "code": "class Codec:\n    def serialize(self, root) -> str:\n        res = []\n\n        def preorder(node):\n            if not node:\n                res.append(\"#\")\n                return\n            res.append(str(len(node[0])) + \":\" + node[0])\n            preorder(node[1])\n            preorder(node[2])\n\n        preorder(root)\n        return \"\".join(res)\n\n    def deserialize(self, data: str):\n        self.index = 0\n\n        def deserialize_help():\n            if self.index >= len(data) or data[self.index] == \"#\":\n                self.index += 1\n                return None\n\n            colon = data.index(\":\", self.index)\n            size = int(data[self.index:colon])\n            self.index = colon + 1\n            value = data[self.index:self.index + size]\n            self.index += size\n            left = deserialize_help()\n            right = deserialize_help()\n            return [value, left, right]\n\n        return deserialize_help()",
+   "bridge": "先写自己、左边、右边，读的时候手指 `self.index` 按顺序往后，这些都和原题一样。变的是：值前面多写长度和冒号，空位写 `#`，不再用逗号隔开，所以读的时候不能 `split` 了，要靠 `colon` 和 `size` 取出值；节点也换成了嵌套列表。",
+   "idea": "还是原题的「先写自己、左边、右边；读的时候手指按顺序往后」。区别是值里可能有逗号，所以写值前先写它的长度和冒号；读的时候先读出长度，再往后正好取这么多个字当值。例子里 \"a,b\" 有 3 个字，写成 3:a,b，加两个空位 ##，所以交出 [None, \"3:a,b##\", [\"a,b\", None, None]]。",
+   "ex": [
+    "和原题一样：`Codec` 是有两样本领的盒子：一个写，一个读。原来的节点设计图不要了，树直接用嵌套列表表示。",
+    "改了：本领一 `serialize` 还是把树写成一串字；`root` 现在是嵌套列表 [值, 左家, 右家]，空位是 `None`。",
+    "和原题一样：空列表 `res`，按顺序装写下的字。",
+    "",
+    "和原题一样：小帮手 `preorder`：按「自己、左边、右边」写下这一家。",
+    "和原题一样：如果这里是空位（没有节点）……",
+    "改了：……写一个 # 占位。原来写 N，但 N 也可能是一个值；值的写法一定以数字开头，所以 # 不会和值混在一起。",
+    "和原题一样：……写完马上回去。",
+    "改了：先写值的长度（`len` 数一数有几个字）和冒号，再写值本身。\"a,b\" 有 3 个字，写成 3:a,b，读的时候靠长度，不怕里面有逗号。",
+    "改了：再写左边那一家。节点是列表 [值, 左家, 右家]，`node[1]` 就是左家。",
+    "改了：最后写右边那一家，`node[2]` 是右家。",
+    "",
+    "和原题一样：从树根开始写。",
+    "改了：连起来交出去。原来用逗号隔开；现在长度已经说明每个值有多长，不用逗号了，所以引号里是空的。例子里连成 3:a,b##。",
+    "",
+    "改了：本领二 `deserialize` 还是把一串字读回树，交回的树也是嵌套列表，所以不写返回类型了。",
+    "和原题一样：手指 `self.index` 从 0 开始，指着下一个要读的位置。原来先把 `data` 剪成一段段，现在不剪了，直接在字上移动。",
+    "",
+    "和原题一样：小帮手 `deserialize_help` 按顺序读出一家。",
+    "改了：手指跑到最后外面，或者指着 #（空位）……原来是和 \"N\" 比，现在 # 才是空位。",
+    "和原题一样：……手指往后挪一格……",
+    "和原题一样：……交出 `None`，这里没有节点。",
+    "",
+    "新加的：从手指的位置往后找第一个冒号，`index` 交出它的位置。例子 \"3:a,b##\" 里手指在 0，冒号在 1。",
+    "新加的：手指到冒号之间的数字就是值的长度，`int` 把它变成整数。例子里是 3。",
+    "新加的：手指跳过冒号，指到值的第一个字上。例子里指到位置 2。",
+    "新加的：往后正好取 `size` 个字当值，里面有没有逗号都不管。例子里取到 \"a,b\"。",
+    "新加的：手指跳过这个值。例子里跳到位置 5。",
+    "改了：左边那一家，请小帮手自己读（递归）。例子里位置 5 是 #，左边是空位。",
+    "改了：右边那一家也一样。例子里位置 6 是 #，右边也是空位。",
+    "改了：把值和左右两家装成列表交出去，原来是交出新造的节点。",
+    "",
+    "和原题一样：从头读，交出整棵树。"
+   ],
+   "q": "如果节点的值是字符串，可能含逗号、冒号甚至 N，用逗号隔开再剪开就会读错，你怎么设计写法？",
+   "talk": "原题用逗号隔开再 `split(',')`，值里有逗号就剪错了。改成每个值前面写上长度：读的时候先读长度，再往后取正好这么多个字，值里是什么都不会读错。每个字只被看一次，时间 O(总长度)，空间 O(总长度 + h)（h 是递归的深度）。",
+   "why": [
+    "值是 \"a,b\" 的单个节点：\n1. 写：\"a,b\" 有 3 个字，先写 3:，再写 a,b，得到 3:a,b。\n2. 左边、右边都是空位，各写一个 #，连起来是 3:a,b##。\n3. 读：手指在位置 0，找到冒号在位置 1，冒号前的 3 就是长度。\n4. 手指跳到位置 2，往后正好取 3 个字，取到 a,b（中间的逗号没有影响）。\n5. 手指到了位置 5，是 #，左边是空位；位置 6 又是 #，右边是空位，读回来是 [\"a,b\", None, None]。\n所以答案是 [None, \"3:a,b##\", [\"a,b\", None, None]]",
+    "树是值 \"x,y\"，左边一个值是空字的节点，右边一个值是 \"#\" 的节点：\n1. 写：树根 \"x,y\" 写成 3:x,y；左边的值是空字，长度 0，写成 0:，它下面两个空位写 ##；右边的值是 \"#\"，长度 1，写成 1:#，下面两个空位写 ##。\n2. 连起来是 3:x,y0:##1:###。\n3. 读：位置 0 到 4 是 3:x,y，取到树根 \"x,y\"，手指到位置 5。\n4. 左边：位置 5 是 0，冒号在位置 6，长度 0，值是空字，手指到位置 7；位置 7、8 各是 #，两个空位。\n5. 右边：位置 9 是 1，冒号在位置 10，长度 1，往后取 1 个字是 \"#\"，这是一个值，不是空位；手指到位置 12，后面两个 # 才是空位。\n所以答案是 [None, \"3:x,y0:##1:###\", [\"x,y\", [\"\", None, None], [\"#\", None, None]]]"
+   ],
+   "s2": "原题把树按前序写成用逗号隔开的一串字，读的时候 `split(',')` 剪开，值里一旦有逗号就读错了。现在每个值前面写上它的长度和冒号，空位写 #，不用逗号；读的时候手指先找冒号读出长度，再往后取正好这么多个字。先写自己、左边、右边的顺序没有变。",
+   "en": {
+    "title": "Tree Values With Commas",
+    "ask": "A binary tree is a nested list [value, left, right] with None for an empty place. Every value is a string that may hold commas, colons, # or be empty. `serialize` writes the tree as self, left, right: each value as its length, a colon, then the value itself, each empty place as #, all joined with no commas. For example the value \"a,b\" becomes 3:a,b. `deserialize` reads such a string back into the tree.",
+    "hint": "You cannot `split(',')` any more: write each value's length in front of it, and when reading take exactly that many characters.",
+    "was": "Write the tree as one comma separated string and read it back",
+    "now": "Values may contain commas and other special characters, so each value is written as its length, a colon and the value, and read by length",
+    "q": "If the node values are strings that may contain commas, colons or even N, how do you design the written form?",
+    "talk": "The original joins with commas and reads with `split(',')`, which breaks when a value holds a comma. I write each value's length in front of it and read exactly that many characters, so the content never matters. Every character is looked at once: time O(total length), space O(total length plus the recursion depth)."
+   },
+   "nick": {
+    "root": "树根",
+    "res": "写下的字",
+    "node": "节点",
+    "data": "一串字",
+    "colon": "冒号位置",
+    "size": "长度",
+    "value": "值",
+    "left": "左家",
+    "right": "右家"
+   }
+  },
+  {
+   "dir": 6,
+   "was": "每个节点最多两个孩子，空位写 N 占位，写成用逗号隔开的一串字",
+   "now": "每个节点有一串孩子（不止两个），每个节点写成「值/孩子个数」，后面依次写它的孩子",
+   "title": "多叉树的写法",
+   "ask": "每个节点有一串孩子（不止两个）的树，用嵌套列表 [值, [孩子们]] 表示，孩子们是一个列表（可以是空列表），整棵树是空树时用 None。`serialize` 按前序（自己、再依次是孩子）把树写成一串字：每个节点写成「值/孩子个数」，用逗号隔开，空树写 N。比如 1/2,2/0,3/0 是树根 1 带着孩子 2 和 3。`deserialize` 把这串字读回原来的树。",
+   "fn": "Codec",
+   "tests": [
+    {
+     "ops": [
+      "Codec",
+      "serialize",
+      "deserialize"
+     ],
+     "args": [
+      [],
+      [
+       [
+        1,
+        [
+         [
+          2,
+          []
+         ],
+         [
+          3,
+          []
+         ]
+        ]
+       ]
+      ],
+      [
+       "1/2,2/0,3/0"
+      ]
+     ],
+     "out": [
+      null,
+      "1/2,2/0,3/0",
+      [
+       1,
+       [
+        [
+         2,
+         []
+        ],
+        [
+         3,
+         []
+        ]
+       ]
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Codec",
+      "serialize",
+      "deserialize"
+     ],
+     "args": [
+      [],
+      [
+       [
+        1,
+        [
+         [
+          3,
+          [
+           [
+            5,
+            []
+           ],
+           [
+            6,
+            []
+           ]
+          ]
+         ],
+         [
+          2,
+          []
+         ],
+         [
+          4,
+          []
+         ]
+        ]
+       ]
+      ],
+      [
+       "1/3,3/2,5/0,6/0,2/0,4/0"
+      ]
+     ],
+     "out": [
+      null,
+      "1/3,3/2,5/0,6/0,2/0,4/0",
+      [
+       1,
+       [
+        [
+         3,
+         [
+          [
+           5,
+           []
+          ],
+          [
+           6,
+           []
+          ]
+         ]
+        ],
+        [
+         2,
+         []
+        ],
+        [
+         4,
+         []
+        ]
+       ]
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Codec",
+      "serialize",
+      "deserialize"
+     ],
+     "args": [
+      [],
+      [
+       null
+      ],
+      [
+       "N"
+      ]
+     ],
+     "out": [
+      null,
+      "N",
+      null
+     ]
+    },
+    {
+     "ops": [
+      "Codec",
+      "serialize",
+      "deserialize"
+     ],
+     "args": [
+      [],
+      [
+       [
+        -7,
+        [
+         [
+          0,
+          [
+           [
+            9,
+            []
+           ]
+          ]
+         ]
+        ]
+       ]
+      ],
+      [
+       "-7/1,0/1,9/0"
+      ]
+     ],
+     "out": [
+      null,
+      "-7/1,0/1,9/0",
+      [
+       -7,
+       [
+        [
+         0,
+         [
+          [
+           9,
+           []
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    }
+   ],
+   "hint": "空位不用占位了：每个节点写成「值/孩子个数」，读的时候先读个数，再用 `for` 读这么多个孩子。",
+   "code": "class Codec:\n    def serialize(self, root) -> str:\n        res = []\n\n        def preorder(node):\n            if not node:\n                res.append(\"N\")\n                return\n            res.append(str(node[0]) + \"/\" + str(len(node[1])))\n            for child in node[1]:\n                preorder(child)\n\n        preorder(root)\n        return \",\".join(res)\n\n    def deserialize(self, data: str):\n        nodes = data.split(',')\n        self.index = 0\n\n        def deserialize_help():\n            if self.index >= len(nodes) or nodes[self.index] == \"N\":\n                self.index += 1\n                return None\n\n            value, count = nodes[self.index].split(\"/\")\n            self.index += 1\n            children = []\n            for _ in range(int(count)):\n                children.append(deserialize_help())\n            return [int(value), children]\n\n        return deserialize_help()",
+   "bridge": "`res`、`preorder`、`self.index`、`deserialize_help` 和 `return None` 的整体写法都和原题一样。变的是：每个节点除了值还写孩子个数，左、右各一句换成 `for child in node[1]` 一个循环；读的时候用 `range(int(count))` 读这么多个孩子。",
+   "idea": "还是原题的先序写、手指按顺序读，但每个节点不止两个孩子：写成「值/孩子个数」，后面紧跟着它的孩子们。读的时候先读值和个数 `count`，再用循环请小帮手读 `count` 次。例子里树根 1 有 2 个孩子，写成 1/2，后面是 2/0 和 3/0，所以交出 [None, \"1/2,2/0,3/0\", [1, [[2, []], [3, []]]]]。",
+   "ex": [
+    "和原题一样：`Codec` 是有两样本领的盒子：一个写，一个读。多叉树的节点直接用嵌套列表表示，所以没有节点设计图。",
+    "改了：本领一 `serialize` 还是把树写成一串字；`root` 现在是多叉树，写成嵌套列表 [值, [孩子们]]，空树是 `None`。",
+    "和原题一样：空列表 `res`，按顺序装写下的字。",
+    "",
+    "和原题一样：小帮手 `preorder`：先写自己，再按顺序写下面的孩子们。",
+    "和原题一样：如果这里没有节点（只有空树的树根会这样）……",
+    "和原题一样：……写一个 N。",
+    "和原题一样：……写完马上回去。",
+    "改了：先写自己：值、一条斜线、孩子个数（`len` 数一数孩子列表有几个）。例子里树根写成 1/2。",
+    "新加的：孩子不止两个，用 `for` 循环把孩子一个一个拿出来，叫 `child`。原来左边、右边各写一句，现在一个循环就够了。",
+    "新加的：每个孩子请小帮手写下他这一家（递归）。例子里先写 2/0，再写 3/0。",
+    "",
+    "和原题一样：从树根开始写。",
+    "和原题一样：用逗号连成一整串交出去，`join` 就是连起来。例子里是 1/2,2/0,3/0。",
+    "",
+    "改了：本领二 `deserialize` 还是把一串字读回树，交回的树也是嵌套列表，所以不写返回类型了。",
+    "和原题一样：在逗号处剪开，得到列表 `nodes`。例子 \"1/2,2/0,3/0\" 剪成 3 段。",
+    "和原题一样：手指 `self.index` 从 0 开始，指着下一个要读的段。",
+    "",
+    "和原题一样：小帮手 `deserialize_help` 按顺序读出一家。",
+    "和原题一样：手指跑到了最后外面，或者指着 N（空树）……",
+    "和原题一样：……手指往后挪一格……",
+    "和原题一样：……交出 `None`，这里没有节点。",
+    "",
+    "改了：取手指指着的那一段，在斜线处剪开，前面是值 `value`，后面是孩子个数 `count`（都还是文字）。例子里 \"1/2\" 剪成 \"1\" 和 \"2\"。",
+    "和原题一样：这一段用掉了，手指往后挪一格。",
+    "新加的：空列表 `children`，用来装读出来的孩子们。",
+    "新加的：孩子有 `count` 个（`int` 把文字变成整数），就重复这么多次，每次读一个孩子。例子里 count 是 \"2\"，读 2 次。",
+    "新加的：请小帮手读出一个孩子（递归），放进 `children` 末尾。",
+    "改了：把值（变成整数）和孩子们装成列表交出去，原来是交出新造的节点。",
+    "",
+    "和原题一样：从头读，交出整棵树。"
+   ],
+   "q": "如果每个节点不止两个孩子，而是有一串孩子，怎么把整棵树写成字，再读回来？",
+   "talk": "二叉树靠 N 占位才能分清左右。多叉树改成每个节点写「值/孩子个数」，读的时候知道后面紧跟几个孩子就读几个，就不用占位了。写和读都是每个节点走一次，时间 O(n)，空间 O(n)（字符串）加 O(h)（递归的深度）。",
+   "why": [
+    "树根 1 下面有两个孩子 2 和 3：\n1. 写：树根 1 有 2 个孩子，写成 1/2。\n2. 再依次写孩子：2 没有孩子，写成 2/0；3 没有孩子，写成 3/0。\n3. 用逗号连起来是 1/2,2/0,3/0。\n4. 读：剪成 3 段。第 0 段 1/2，值是 1，孩子个数是 2，所以后面要读 2 个孩子。\n5. 读第 1 个孩子：第 1 段 2/0，值是 2，孩子个数是 0，不用再读，交出 [2, []]；读第 2 个孩子：第 2 段 3/0，交出 [3, []]。\n6. 装起来是 [1, [[2, []], [3, []]]]。\n所以答案是 [None, \"1/2,2/0,3/0\", [1, [[2, []], [3, []]]]]",
+    "树根 1 下面有三个孩子 3、2、4，3 下面有两个孩子 5 和 6：\n1. 写：树根 1 有 3 个孩子，写成 1/3；接着写第一个孩子 3，它有 2 个孩子，写成 3/2；再写 3 的孩子 5/0、6/0；然后写 1 的第二个孩子 2/0 和第三个孩子 4/0。\n2. 连起来是 1/3,3/2,5/0,6/0,2/0,4/0。\n3. 读：1/3 要读 3 个孩子。第一个孩子 3/2 要读 2 个孩子：5/0 和 6/0，都没有孩子，于是 3 读完了。\n4. 回到 1，读第二个孩子 2/0 和第三个孩子 4/0，3 个孩子读完。\n5. 装起来是 [1, [[3, [[5, []], [6, []]]], [2, []], [4, []]]]。\n所以答案是 [None, \"1/3,3/2,5/0,6/0,2/0,4/0\", [1, [[3, [[5, []], [6, []]]], [2, []], [4, []]]]]"
+   ],
+   "s2": "原题是二叉树，每个节点只有左右两个孩子，空位写 N 占位才分得清。现在每个节点有一串孩子：写成「值/孩子个数」，后面依次写孩子；读的时候先读出个数，再用循环读这么多个孩子。先写自己、再写孩子的先序顺序，和手指按顺序往后读的做法都没变。",
+   "en": {
+    "title": "Serialize An N-ary Tree",
+    "ask": "A tree where every node has a list of children (not just two) is written as a nested list [value, [children]], and an empty tree is None. `serialize` writes the tree in preorder, one node as value/number of children, joined with commas, and an empty tree as N. For example 1/2,2/0,3/0 is a root 1 with children 2 and 3. `deserialize` reads such a string back into the tree.",
+    "hint": "Empty places need no marker now: write each node as value/number of children, and when reading use a `for` loop to read that many children.",
+    "was": "Every node has at most two children, written with N for empty places",
+    "now": "Every node has a list of children, written as value/number of children followed by the children",
+    "q": "If every node has a list of children instead of two, how do you write the whole tree as a string and read it back?",
+    "talk": "A binary tree needs N to tell left from right. For an N-ary tree I write each node as value and child count, followed by its children, so the reader knows exactly how many children to read and no marker is needed. Writing and reading both visit every node once: time O(n), space O(n) for the string plus O(h) for the recursion."
+   },
+   "nick": {
+    "root": "树根",
+    "res": "写下的字",
+    "node": "节点",
+    "child": "孩子",
+    "data": "一串字",
+    "nodes": "一段段",
+    "value": "值",
+    "count": "孩子个数",
+    "children": "孩子们"
+   }
+  },
+  {
+   "dir": 7,
+   "was": "把一棵树写成一串字，再从字读回成树",
+   "now": "不读回成树了，用 `serialize` 写出的字当每棵子树的「指纹」，找出重复的子树里最大的",
+   "title": "最大的重复子树",
+   "ask": "`serialize` 照原题：自己、左边、右边，空位写 N，用逗号隔开。现在不用读回来，而是把写出的字当每棵子树的「指纹」：两棵子树的字一样，就是形状和每个数都一样。树里可能有好几棵一模一样的子树（至少一个节点），交出这样的重复子树里最大的那种有几个节点；没有重复的就交出 0。",
+   "fn": "largestRepeated",
+   "tests": [
+    {
+     "in": {
+      "root": [
+       1,
+       2,
+       3,
+       4,
+       null,
+       2,
+       4,
+       null,
+       null,
+       4
+      ]
+     },
+     "out": 2
+    },
+    {
+     "in": {
+      "root": [
+       0,
+       1,
+       1,
+       2,
+       3,
+       2,
+       3
+      ]
+     },
+     "out": 3
+    },
+    {
+     "in": {
+      "root": [
+       5
+      ]
+     },
+     "out": 0
+    },
+    {
+     "in": {
+      "root": [
+       1,
+       2,
+       3
+      ]
+     },
+     "out": 0
+    },
+    {
+     "in": {
+      "root": [
+       1,
+       1,
+       1
+      ]
+     },
+     "out": 1
+    }
+   ],
+   "hint": "不用 `deserialize` 了：走到每个节点，用 `serialize` 把以它为树顶的子树写成字，当指纹放进字典数次数。",
+   "code": "class TreeNode:\n    def __init__(self, x):\n        self.val = x\n        self.left = None\n        self.right = None\n\nclass Solution:\n    def serialize(self, root: TreeNode) -> str:\n        res = []\n\n        def preorder(node):\n            if not node:\n                res.append(\"N\")\n                return\n            res.append(str(node.val))\n            preorder(node.left)\n            preorder(node.right)\n\n        preorder(root)\n        return \",\".join(res)\n\n    def largestRepeated(self, root: TreeNode) -> int:\n        count = {}\n        self.best = 0\n\n        def visit(node):\n            if not node:\n                return\n            text = self.serialize(node)\n            count[text] = count.get(text, 0) + 1\n            if count[text] == 2:\n                self.best = max(self.best, len(text.split(',')) // 2)\n            visit(node.left)\n            visit(node.right)\n\n        visit(root)\n        return self.best",
+   "bridge": "`TreeNode` 和 `serialize` 一行没动，它写出来的字正好当指纹。变的是：`Codec` 换成 `Solution`，`deserialize` 换成 `largestRepeated`：走到每个节点就 `self.serialize(node)` 一次，用 `count` 数指纹出现几次。",
+   "idea": "原题的 `serialize` 把一棵树写成一串字，两棵树的字一样，就是形状和每个数都一样。所以把每棵子树写成字当指纹，用字典 `count` 数每个指纹出现几次，第二次出现就收下它的节点数，取最大的。例子里 2 下面挂 4 的小树出现了 2 次，有 2 个节点，所以交出 2。",
+   "ex": [
+    "和原题一样：`TreeNode` 是树上一个节点的设计图，`serialize` 拿到的树就是用它搭的。",
+    "和原题一样：造新节点时自动运行，`x` 是要放进去的数。",
+    "和原题一样：把数 `x` 存进 `val`。",
+    "和原题一样：左孩子先是 `None`（什么都没有）。",
+    "和原题一样：右孩子也先是 `None`。",
+    "",
+    "改了：盒子的名字从 Codec 改成 `Solution`：现在只有一个要交答案的方法 `largestRepeated`，`serialize` 是帮它写指纹的工具。",
+    "和原题一样：`serialize` 把一棵树写成一串字；两棵树写出来的字一样，就是形状和每个数都一样，所以这串字可以当指纹。",
+    "和原题一样：空列表 `res`，按顺序装写下的字。",
+    "",
+    "和原题一样：小帮手 `preorder`：按「自己、左边、右边」写下这一家。",
+    "和原题一样：如果这里是空位（没有节点）……",
+    "和原题一样：……写一个 N……",
+    "和原题一样：……写完马上回去。",
+    "和原题一样：先写自己的数，`str` 把数变成文字。",
+    "和原题一样：再写左边那一家（递归：请更小的自己帮忙）。",
+    "和原题一样：最后写右边那一家。",
+    "",
+    "和原题一样：从树根开始写。",
+    "和原题一样：用逗号连成一整串交出去，`join` 就是连起来。",
+    "",
+    "新加的：新方法 `largestRepeated`（最大的重复子树）：拿一棵树，交出一个整数：重复的子树里最大的那种有几个节点。",
+    "新加的：一本记事本（字典）`count`，记「每个指纹出现了几次」。",
+    "新加的：`self.best` 记目前找到的最大重复子树的节点数，先是 0（没有重复就交出 0）。",
+    "",
+    "新加的：小帮手 `visit`：走到每一个节点，把以它为树顶的那棵子树检查一遍。",
+    "新加的：走到空位就不用检查了……",
+    "新加的：……直接回去。",
+    "新加的：用 `serialize` 把以 `node` 为树顶的整棵小树写成一串字 `text`，当它的指纹。例子里节点 2 下面挂 4，指纹是 2,4,N,N,N。",
+    "新加的：`get` 是「有就读出来，没有就用 0」。这个指纹出现的次数加 1。",
+    "新加的：正好第二次出现，说明树里有两棵一模一样的子树。以后第三次、第四次出现时，这种子树已经收下过了。",
+    "新加的：节点数：指纹按逗号剪开，每个节点一段、每个空位一段，共 2×节点数+1 段，`// 2` 取整就是节点数。例子里 2,4,N,N,N 剪成 5 段，5 // 2 = 2。",
+    "新加的：再去检查左边那一家的每个节点。",
+    "新加的：最后检查右边那一家的每个节点。",
+    "",
+    "新加的：从树根开始，把每个节点都检查到。",
+    "新加的：交出最大的重复子树的节点数。例子里是 2。"
+   ],
+   "q": "如果不读回树，而是用写出来的字当指纹，找出树里重复出现的子树里最大的，怎么做？",
+   "talk": "把每棵子树用 `serialize` 写成字当指纹，放进字典数次数，正好第二次出现时收下它的节点数。每个节点写一次字，字最长是 n，所以时间 O(n²)，空间 O(n²)。想更快，可以给每个「值加左右编号」的组合发一个编号，用编号代替字，降到 O(n)。",
+   "why": [
+    "树是 1 的左边 2（2 的左边 4），右边 3（3 的左边 2（2 的左边 4），3 的右边 4）：\n1. 把每棵子树写成字当指纹：左边的 2 是 2,4,N,N,N；3 左边的 2 也是 2,4,N,N,N；三个 4 都是 4,N,N；3 是 3,2,4,N,N,N,4,N,N；整棵树是 1,2,4,N,N,N,3,2,4,N,N,N,4,N,N。\n2. 数次数：4,N,N 出现 3 次，节点数 1；2,4,N,N,N 出现 2 次，指纹按逗号剪开是 5 段，5 // 2 = 2 个节点；别的指纹都只出现 1 次。\n3. 重复的子树里最大的是 2 个节点的那种。\n所以答案是 2",
+    "树是 0 的左边 1（1 的左边 2、右边 3），右边 1（1 的左边 2、右边 3）：\n1. 叶子：2 写成 2,N,N，出现 2 次；3 写成 3,N,N，出现 2 次，都是 1 个节点。\n2. 两棵 1：都写成 1,2,N,N,3,N,N，出现 2 次，剪开是 7 段，7 // 2 = 3 个节点。\n3. 整棵树 0,... 只出现 1 次，不算重复。\n4. 重复的子树里最大的是 3 个节点的那种。\n所以答案是 3"
+   ],
+   "s2": "原题是把树写成字再读回来。现在不读回了：`serialize` 写出的字能完整地说出一棵子树的形状和每个数，所以可以当指纹。走到每个节点，把它的子树写成字，用字典数这个字出现了几次，第二次出现就说明有重复，用逗号剪开的段数算出节点数，取最大的。",
+   "en": {
+    "title": "Largest Repeated Subtree",
+    "ask": "`serialize` is as in the original: self, left, right, N for an empty place, joined with commas. Now there is no reading back. Use the written string as a fingerprint of each subtree: two subtrees with the same string have the same shape and the same numbers. A tree may hold several identical subtrees (at least one node). Return the number of nodes of the largest repeated subtree, or 0 if nothing repeats.",
+    "hint": "No `deserialize`: at every node write its subtree with `serialize`, use the string as a fingerprint and count it in a dictionary.",
+    "was": "Write a tree as a string and read the string back into a tree",
+    "now": "Do not read back; use the written string as the fingerprint of every subtree and find the largest repeated one",
+    "q": "If you do not read the tree back but use the written string as a fingerprint, how do you find the largest repeated subtree?",
+    "talk": "I write every subtree with `serialize` and use the string as a fingerprint in a dictionary; the second time a fingerprint appears I take its node count. Each string can be as long as n, so time is O(n squared) and space is O(n squared). Giving every (value, left id, right id) triple a number instead of a string brings it down to O(n)."
+   },
+   "nick": {
+    "x": "数",
+    "root": "树根",
+    "res": "写下的字",
+    "node": "节点",
+    "count": "次数",
+    "text": "指纹"
+   }
+  }
+ ]
+}

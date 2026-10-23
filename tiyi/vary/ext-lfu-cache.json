@@ -1,0 +1,521 @@
+{
+ "id": "ext-lfu-cache",
+ "vars": [
+  {
+   "was": "用得一样少时，赶走最久没用过的那个",
+   "now": "用得一样少时，赶走最近刚用过的那个",
+   "title": "一样少赶新的",
+   "ask": "设计储物柜 `LFUCache`，最多放 `capacity` 样东西。get(key) 取东西（取不到交出 -1），put(key, value) 放东西或者换东西，取和放都算用了一次。柜子满了还要放新东西时，先赶走用的次数最少的；这次如果好几样一样少，就赶走其中最近刚用过的那一样。",
+   "fn": "LFUCache",
+   "tests": [
+    {
+     "ops": [
+      "LFUCache",
+      "put",
+      "put",
+      "put",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       3,
+       3
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       3
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      1,
+      -1,
+      3
+     ]
+    },
+    {
+     "ops": [
+      "LFUCache",
+      "put",
+      "put",
+      "get",
+      "put",
+      "get",
+      "get",
+      "put",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       1
+      ],
+      [
+       3,
+       3
+      ],
+      [
+       2
+      ],
+      [
+       3
+      ],
+      [
+       4,
+       4
+      ],
+      [
+       1
+      ],
+      [
+       3
+      ],
+      [
+       4
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      1,
+      null,
+      -1,
+      3,
+      null,
+      1,
+      -1,
+      4
+     ]
+    },
+    {
+     "ops": [
+      "LFUCache",
+      "put",
+      "put",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       1
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      -1,
+      2
+     ]
+    },
+    {
+     "ops": [
+      "LFUCache",
+      "put",
+      "put",
+      "put",
+      "put",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       5
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       3,
+       3
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       3
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      5,
+      -1,
+      3
+     ]
+    }
+   ],
+   "hint": "每一组小本子里，越晚用过的排得越靠后。原题从最前面赶走：`popitem(last=False)`；这次从最后面赶走：改成 `popitem(last=True)`。",
+   "code": "from collections import defaultdict, OrderedDict\n\nclass LFUCache:\n\n    def __init__(self, capacity: int):\n        self.capacity = capacity\n        self.values = {}\n        self.counts = {}\n        self.groups = defaultdict(OrderedDict)\n        self.min_count = 0\n\n    def add_use(self, key):\n        # 这个编号又被用了一次：从「用了 c 次」组搬到「用了 c+1 次」组\n        count = self.counts[key]\n        del self.groups[count][key]\n        if count == self.min_count and len(self.groups[count]) == 0:\n            self.min_count = count + 1\n        self.counts[key] = count + 1\n        self.groups[count + 1][key] = True\n\n    def get(self, key: int) -> int:\n        if key not in self.values:\n            return -1\n        self.add_use(key)\n        return self.values[key]\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.values:\n            self.values[key] = value\n            self.add_use(key)\n            return\n        if len(self.values) == self.capacity:\n            # 满了：在用得最少的那组里，赶走最后排进去（最近刚用过）的那个\n            old_key, _ = self.groups[self.min_count].popitem(last=True)\n            del self.values[old_key]\n            del self.counts[old_key]\n        self.values[key] = value\n        self.counts[key] = 1\n        self.groups[1][key] = True\n        self.min_count = 1",
+   "bridge": "整份代码只改了赶人的那一句：原题 `popitem(last=False)` 拿走那组小本子最前面、最久没用的；这题改成 `popitem(last=True)`，拿走最后面、最近刚用过的。记次数、按次数分组、`min_count` 记最少次数，全都没变。",
+   "idea": "还是原题的「按次数分组」：用了几次就排在几次那一组，组里越晚用过的排得越靠后，满了就去最少次数 `min_count` 那组赶人。唯一的不同是从那组的最后面赶：最后面就是最近刚用过的。例子里 1 和 2 都只用了 1 次，2 是后放的，放 3 时赶走 2，所以交出 [None, None, None, None, 1, -1, 3]。",
+   "ex": [
+    "和原题一样：从工具箱拿两样工具：`defaultdict` 和 `OrderedDict`。",
+    "",
+    "和原题一样：`class LFUCache` 是储物柜的盒子，照着写就行。",
+    "",
+    "和原题一样：造新柜子时做准备，`capacity` 是最多放几样。",
+    "和原题一样：记住容量。例子里是 2。",
+    "和原题一样：`values` 记事本（字典）：编号 → 东西。",
+    "和原题一样：`counts` 记事本：编号 → 用了几次。",
+    "和原题一样：`groups` 按次数分组，每组一本记先后顺序的小本子（`OrderedDict`）。",
+    "和原题一样：`min_count` 记现在最少的次数，先写 0。",
+    "",
+    "和原题一样：小帮手 `add_use`：编号又被用了一次，就来记账。",
+    "和原题一样：说明：从「用了 c 次」组搬到「用了 c+1 次」组。",
+    "和原题一样：查出它原来用了几次 `count`。",
+    "和原题一样：从原来那组划掉。",
+    "和原题一样：如果它原来在最少次数那组，而且那组空了……",
+    "和原题一样：……最少次数就变成 `count + 1`。",
+    "和原题一样：次数加 1。",
+    "和原题一样：写到新组小本子的最后面，表示它是这组里最近用过的。",
+    "",
+    "和原题一样：`get`：按编号取东西。",
+    "和原题一样：记事本里没有这个编号……",
+    "和原题一样：……就交出 -1。例子里 get(2) 时，2 已经被赶走了。",
+    "和原题一样：找到了，请 `add_use` 记账。",
+    "和原题一样：交出东西。例子里 get(1) 交出 1，get(3) 交出 3。",
+    "",
+    "和原题一样：`put`：把东西 `value` 放进编号 `key` 的格子。",
+    "和原题一样：如果编号已经在柜子里……",
+    "和原题一样：……换成新东西……",
+    "和原题一样：……也算用了一次……",
+    "和原题一样：……办完直接结束。",
+    "和原题一样：是新编号，而且柜子满了……例子里放 3 时，1 和 2 已经占满 2 格。",
+    "改了：说明改成：在用得最少的那组里，赶走最后排进去、最近刚用过的那个。",
+    "改了：`last=True` 是拿走小本子最后面的那个，就是这组里最近刚用过的。例子里「用了 1 次」组排着 1、2，拿走的是 2（原题会拿走 1）。",
+    "和原题一样：把它从 `values` 里删掉。",
+    "和原题一样：也从 `counts` 里删掉。",
+    "和原题一样：放进新东西。",
+    "和原题一样：新东西用了 1 次。",
+    "和原题一样：写到「用了 1 次」那组的最后面。",
+    "和原题一样：最少的次数现在一定是 1。"
+   ]
+  },
+  {
+   "was": "满了先赶走用的次数最少的",
+   "now": "满了先赶走用的次数最多的（一样多就赶走最久没用的）",
+   "title": "赶走用得最多的",
+   "ask": "设计储物柜 `MFUCache`，最多放 `capacity` 样东西。get(key) 取东西（取不到交出 -1），put(key, value) 放东西或者换东西，取和放都算用了一次。柜子满了还要放新东西时，这次先赶走用的次数最多的；好几样一样多，就赶走其中最久没用的。",
+   "fn": "MFUCache",
+   "tests": [
+    {
+     "ops": [
+      "MFUCache",
+      "put",
+      "put",
+      "get",
+      "put",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       1
+      ],
+      [
+       3,
+       3
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       3
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      1,
+      null,
+      -1,
+      2,
+      3
+     ]
+    },
+    {
+     "ops": [
+      "MFUCache",
+      "put",
+      "put",
+      "put",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       3,
+       3
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       3
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      -1,
+      2,
+      3
+     ]
+    },
+    {
+     "ops": [
+      "MFUCache",
+      "put",
+      "put",
+      "put",
+      "get",
+      "get",
+      "get",
+      "put",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       3
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       3,
+       3
+      ],
+      [
+       2
+      ],
+      [
+       2
+      ],
+      [
+       3
+      ],
+      [
+       4,
+       4
+      ],
+      [
+       2
+      ],
+      [
+       3
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      2,
+      2,
+      3,
+      null,
+      -1,
+      3,
+      1
+     ]
+    },
+    {
+     "ops": [
+      "MFUCache",
+      "put",
+      "get",
+      "put",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       1
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       1
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      1,
+      null,
+      -1,
+      2
+     ]
+    }
+   ],
+   "hint": "把记最少次数的 `min_count` 换成记最多次数的 `max_count`，去那组赶人。赶走以后那组可能空了，最多次数要往下找；新东西只用了 1 次，最多次数至少是 1。",
+   "code": "from collections import defaultdict, OrderedDict\n\nclass MFUCache:\n\n    def __init__(self, capacity: int):\n        self.capacity = capacity\n        self.values = {}\n        self.counts = {}\n        self.groups = defaultdict(OrderedDict)\n        self.max_count = 0\n\n    def add_use(self, key):\n        # 这个编号又被用了一次：从「用了 c 次」组搬到「用了 c+1 次」组\n        count = self.counts[key]\n        del self.groups[count][key]\n        if count == self.max_count:\n            self.max_count = count + 1\n        self.counts[key] = count + 1\n        self.groups[count + 1][key] = True\n\n    def get(self, key: int) -> int:\n        if key not in self.values:\n            return -1\n        self.add_use(key)\n        return self.values[key]\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.values:\n            self.values[key] = value\n            self.add_use(key)\n            return\n        if len(self.values) == self.capacity:\n            # 满了：在用得最多的那组里，赶走最早排进去的那个\n            old_key, _ = self.groups[self.max_count].popitem(last=False)\n            del self.values[old_key]\n            del self.counts[old_key]\n            while self.max_count > 0 and len(self.groups[self.max_count]) == 0:\n                self.max_count -= 1\n        self.values[key] = value\n        self.counts[key] = 1\n        self.groups[1][key] = True\n        self.max_count = max(self.max_count, 1)",
+   "bridge": "按次数分组、组里排先后，都没变。原题记最少次数 `min_count`，这题换成最多次数 `max_count`：搬组时它跟着变大；满了就去 `self.groups[self.max_count]` 赶人；那组赶空了，就用新加的 `while` 往下找；最后一句从 `self.min_count = 1` 改成 `max(self.max_count, 1)`。",
+   "idea": "还是原题的「按次数分组」：用了几次就排在几次那一组，组里先用的排前面。不同的是满了要去次数最多的那组，赶走排最前、最久没用的。赶走以后那组可能空了，最多次数就一格一格往下找。例子里 get(1) 让 1 用了 2 次，放 3 时就赶走 1，所以交出 [None, None, None, 1, None, -1, 2, 3]。",
+   "ex": [
+    "和原题一样：从工具箱拿两样工具：`defaultdict` 和 `OrderedDict`。",
+    "",
+    "改了：储物柜改名叫 `MFUCache`（满了赶走用得最多的）。",
+    "",
+    "和原题一样：造新柜子时做准备，`capacity` 是最多放几样。",
+    "和原题一样：记住容量。例子里是 2。",
+    "和原题一样：`values` 记事本（字典）：编号 → 东西。",
+    "和原题一样：`counts` 记事本：编号 → 用了几次。",
+    "和原题一样：`groups` 按次数分组，每组一本记先后顺序的小本子（`OrderedDict`）。",
+    "改了：这次要找用得最多的，所以记的是最多的次数 `max_count`；柜子空着，先写 0。",
+    "",
+    "和原题一样：小帮手 `add_use`：编号又被用了一次，就来记账。",
+    "和原题一样：说明：从「用了 c 次」组搬到「用了 c+1 次」组。",
+    "和原题一样：查出它原来用了几次 `count`。",
+    "和原题一样：从原来那组划掉。",
+    "改了：如果它原来就在次数最多的那组……",
+    "改了：……它搬去的 `count + 1` 组就成了最多的。例子里 get(1) 时 1 从 1 次变成 2 次，`max_count` 变成 2。",
+    "和原题一样：次数加 1。",
+    "和原题一样：写到新组小本子的最后面，表示它是这组里最近用过的。",
+    "",
+    "和原题一样：`get`：按编号取东西。",
+    "和原题一样：记事本里没有这个编号……",
+    "和原题一样：……就交出 -1。例子里 1 被赶走后，get(1) 交出 -1。",
+    "和原题一样：找到了，请 `add_use` 记账。",
+    "和原题一样：交出东西。例子里第一次 get(1) 交出 1。",
+    "",
+    "和原题一样：`put`：把东西 `value` 放进编号 `key` 的格子。",
+    "和原题一样：如果编号已经在柜子里……",
+    "和原题一样：……换成新东西……",
+    "和原题一样：……也算用了一次……",
+    "和原题一样：……办完直接结束。",
+    "和原题一样：是新编号，而且柜子满了……例子里放 3 时，1 和 2 已经占满 2 格。",
+    "改了：说明改成：在用得最多的那组里，赶走最早排进去的那个。",
+    "改了：去 `max_count` 那组，拿走小本子最前面（最久没用）的那个。例子里「用了 2 次」组只有 1，赶走 1。",
+    "和原题一样：把它从 `values` 里删掉。",
+    "和原题一样：也从 `counts` 里删掉。",
+    "新加的：赶走以后，最多次数那组可能空了：只要那组空着……例子里「用了 2 次」组空了。",
+    "新加的：……最多次数就减 1，往下一组找。例子里 `max_count` 从 2 变成 1，那组里还有 2。",
+    "和原题一样：放进新东西。",
+    "和原题一样：新东西用了 1 次。",
+    "和原题一样：写到「用了 1 次」那组的最后面。",
+    "改了：新东西只用了 1 次，最多次数至少是 1：`max` 是取大的那个。原题这里写的是「最少次数一定是 1」。"
+   ]
+  }
+ ]
+}

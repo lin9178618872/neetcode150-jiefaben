@@ -1,0 +1,433 @@
+=== ID: zt-design-auction-system
+大厂真题 · Design Auction System（设计拍卖系统）
+题意：做一个拍卖记录本：用户可以出价、改价、撤价，还能随时查某件商品出价最高的人是谁。
+解题总结：字典 `bid_of` 当真账本记每人每件的出价，每个商品配一个堆装出价纸条；查最高时扔掉和账本对不上的过期纸条，堆顶对得上就是答案。
+步骤：`bid_of` 记 (用户, 商品) 的价，`heap_of` 每个商品一个堆 / `addBid` 写进账本，再把 `(-bidAmount, -userId)` 丢进这个商品的堆 / `updateBid` 直接请 `addBid` 做；`removeBid` 只用 `del` 删账本 / `getHighestBidder` 看堆顶，账本上的价等于纸条上的价就交出 `-user` / 对不上就 `heappop` 扔掉；纸条扔光交 -1
+技巧：懒删除（旧纸条先不管，查到再扔）：改价撤价不用去堆里找 / 负数变大顶堆：价钱和编号都取负，最高价、编号最大的到堆顶 / 真账本对照：字典里才是现在真的价，用它判断纸条是否过期
+关键行：第 12 行 价钱和用户编号都取负数丢进堆，堆顶就是价最高、编号最大的；第 24 行 堆顶纸条和真账本对得上才是真的最高出价；第 26 行 对不上就是改过或撤掉的旧纸条，扔掉再看下一张
+主解法代码（Python）：
+  1 | import heapq
+  4 | class AuctionSystem:
+  6 |     def __init__(self):
+  7 |         self.bid_of = {}
+  8 |         self.heap_of = defaultdict(list)
+ 10 |     def addBid(self, userId: int, itemId: int, bidAmount: int) -> None:
+ 11 |         self.bid_of[(userId, itemId)] = bidAmount
+ 12 |         heapq.heappush(self.heap_of[itemId], (-bidAmount, -userId))
+ 14 |     def updateBid(self, userId: int, itemId: int, newAmount: int) -> None:
+ 15 |         self.addBid(userId, itemId, newAmount)
+ 17 |     def removeBid(self, userId: int, itemId: int) -> None:
+ 18 |         del self.bid_of[(userId, itemId)]
+ 20 |     def getHighestBidder(self, itemId: int) -> int:
+ 21 |         heap = self.heap_of[itemId]
+ 22 |         while heap:
+ 23 |             amount, user = heap[0]
+ 24 |             if self.bid_of.get((-user, itemId)) == -amount:
+ 25 |                 return -user
+ 26 |             heapq.heappop(heap)
+ 27 |         return -1
+
+=== ID: zt-maximum-subarray-sum-after-at-most-k-swaps
+大厂真题 · Maximum Subarray Sum After at Most K Swaps（至多 K 次交换后最大子数组和）
+题意：最多交换 k 次任意两个数，之后挑连在一起的一段，让这段的和尽量大，最大是多少？
+解题总结：固定左端 `left`，右端一格一格长；候选人是段里的数加段外最大的 `k` 个，替补席 `spare` 里谁大谁坐下，用 `seated_sum` 更新 `best`。
+步骤：`all_sorted` 排好，`best` 先填最大的数 / 每个 `left`：`outside` 复印全部数，`spare` 放最大的 `k` 个（取负），`seated_sum` 清零 / 右端吃进 `moving`：看 `cut` 定新来的候选 `newcomer`（没有、外面下一个大的、或它自己） / 用 `bisect_left` 找到 `moving` 从 `outside` 删掉 / 没新候选就从替补席拿最大的；新候选更小就 `heappushpop` 换；不然它直接坐下 / `seated_sum` 加上 `gained`，更新 `best`，最后交出
+技巧：枚举左端：每个左端往右长，所有连续段都试一遍 / 大顶堆替补席：存负数，最大的候选人随时能拿到 / 二分查找（`bisect`）：在排好的列表里很快找到要删的数
+关键行：第 10 行 一开始段外最大的 k 个数先坐进替补席当外援；第 22 行 右端吃进这个数，它就不算段外的了，从段外名单里删掉；第 26 行 新候选和替补席最大的比，大的坐下，小的留在替补席
+主解法代码（Python）：
+  1 | import heapq
+  2 | import bisect
+  3 | class Solution:
+  4 |     def maxSum(self, nums: list[int], k: int) -> int:
+  5 |         n = len(nums)
+  6 |         all_sorted = sorted(nums)
+  7 |         best = max(nums)
+  8 |         for left in range(n):
+  9 |             outside = all_sorted[:]
+ 10 |             spare = [-value for value in all_sorted[n - k:]] if k > 0 else []
+ 11 |             heapq.heapify(spare)
+ 12 |             seated_sum = 0
+ 13 |             for right in range(left, n):
+ 14 |                 moving = nums[right]
+ 15 |                 cut = len(outside) - k
+ 16 |                 if cut <= 0:
+ 17 |                     newcomer = None
+ 18 |                 elif k > 0 and moving >= outside[cut]:
+ 19 |                     newcomer = outside[cut - 1]
+ 20 |                 else:
+ 21 |                     newcomer = moving
+ 22 |                 del outside[bisect.bisect_left(outside, moving)]
+ 23 |                 if newcomer is None:
+ 24 |                     gained = -heapq.heappop(spare)
+ 25 |                 elif spare and newcomer < -spare[0]:
+ 26 |                     gained = -heapq.heappushpop(spare, -newcomer)
+ 27 |                 else:
+ 28 |                     gained = newcomer
+ 29 |                 seated_sum += gained
+ 30 |                 best = max(best, seated_sum)
+ 31 |         return best
+
+=== ID: zt-minimum-operations-to-halve-array-sum
+大厂真题 · Minimum Operations to Halve Array Sum（将数组和减半的最少操作次数）
+题意：每次把一个数变成它的一半，最少做几次，能让数组总和至少减少一半？
+解题总结：把数取负放进堆 `heap`，每次拿出最大的数 `biggest` 减半，把一半加进 `reduced`，减半后的放回；`reduced` 够了 `target` 就交出次数。
+步骤：把每个数取负做成 `heap`，再 `heapify` / `target` 是总和的一半，`reduced`、`operations` 从 0 开始 / `while reduced < target`：`heappop` 拿出最大的数 `biggest` / `reduced` 加上 `biggest / 2`，把 `-biggest / 2` 放回堆，`operations` 加 1 / 够了就交出 `operations`
+技巧：贪心（每步挑眼前最好的）：砍最大的数，一次少掉最多 / 负数大顶堆：Python 的堆最小在前，存负数就能拿到最大的
+关键行：第 5 行 把数变成负数，Python 的小顶堆就能把最大的放最前面；第 11 行 弹出当前最大的数，砍它一半能少掉最多；第 13 行 砍完的一半再放回堆里，以后还能再砍
+主解法代码（Python）：
+  1 | import heapq
+  3 | class Solution:
+  4 |     def halveArray(self, nums: list[int]) -> int:
+  5 |         heap = [-number for number in nums]
+  6 |         heapq.heapify(heap)
+  7 |         target = sum(nums) / 2
+  8 |         reduced = 0
+  9 |         operations = 0
+ 10 |         while reduced < target:
+ 11 |             biggest = -heapq.heappop(heap)
+ 12 |             reduced += biggest / 2
+ 13 |             heapq.heappush(heap, -biggest / 2)
+ 14 |             operations += 1
+ 15 |         return operations
+
+=== ID: zt-process-tasks-using-servers
+大厂真题 · Process Tasks Using Servers（使用服务器处理任务）
+题意：任务按秒一个个到来，每次交给空闲服务器里权重最小的那台，求每个任务分给了哪台。
+解题总结：两个堆：`free` 放空闲的服务器，`busy` 放在干活的。每个任务先定好时间，把忙完的放回 `free`，再拿 `free` 最前面那台来做。
+步骤：把服务器写成（权重, 编号）放进 `free`，用 `heapify` 整理成堆；`busy`、`answer` 先空着 / 按顺序看每个任务 `j`：`time` 取 `max(time, j)`，任务没到不能开工 / `free` 空了，就把 `time` 拨到 `busy[0][0]`，也就是最早忙完的时刻 / `busy` 里忙完时间不晚于 `time` 的，统统拿出来放回 `free` / 从 `free` 拿出最前面那台 `i` 记进 `answer`，它忙到 `time + duration`，放进 `busy`
+技巧：堆（优先队列）：一个神奇袋子，每次都能很快拿出最小的那个 / 元组排序：先比第一个数，一样再比第二个，正好是「先比权重再比编号」
+关键行：第 14 行 一台空闲的都没有，就把时间拨到最早那台忙完的时候；第 15 行 到这时已经忙完的服务器，统统放回空闲堆；第 18 行 从空闲堆拿出权重最小（再比编号）的那台来干活
+主解法代码（Python）：
+  1 | import heapq
+  4 | class Solution:
+  5 |     def assignTasks(self, servers: List[int], tasks: List[int]) -> List[int]:
+  6 |         free = [(weight, i) for i, weight in enumerate(servers)]
+  7 |         heapq.heapify(free)
+  8 |         busy = []
+  9 |         answer = []
+ 10 |         time = 0
+ 11 |         for j, duration in enumerate(tasks):
+ 12 |             time = max(time, j)
+ 13 |             if not free:
+ 14 |                 time = max(time, busy[0][0])
+ 15 |             while busy and busy[0][0] <= time:
+ 16 |                 _, weight, i = heapq.heappop(busy)
+ 17 |                 heapq.heappush(free, (weight, i))
+ 18 |             weight, i = heapq.heappop(free)
+ 19 |             answer.append(i)
+ 20 |             heapq.heappush(busy, (time + duration, weight, i))
+ 21 |         return answer
+
+=== ID: zt-seat-reservation-manager
+大厂真题 · Seat Reservation Manager（座位预约管理系统）
+题意：管理编号 1 到 n 的座位：预约时给出空着的最小编号座位，也能把座位退掉。
+解题总结：把所有空座位号放进小顶堆 `free_seats`，预约就拿走堆顶最小的号，退座就把号放回堆里。
+步骤：新建时做出 [1, 2, …, n] 当作 `free_seats`，排好序的列表本来就是小顶堆 / `reserve`：用 `heappop` 拿走并交出最小的空座位号 / `unreserve`：用 `heappush` 把 `seatNumber` 放回堆里，堆会自己排好位置
+技巧：小顶堆（最小的总在最上面的袋子）：放进去、拿最小的都只要 log n 步 / 排好序的列表就是合格的小顶堆：不用再花时间整理
+关键行：第 6 行 1 到 n 排好的列表本身就是合格的小顶堆，不用再整理；第 9 行 预约时拿走堆顶，就是最小的空座位；第 12 行 退座时把编号放回堆里，堆会自己排好位置
+主解法代码（Python）：
+  1 | import heapq
+  3 | class SeatManager:
+  5 |     def __init__(self, n: int):
+  6 |         self.free_seats = list(range(1, n + 1))
+  8 |     def reserve(self) -> int:
+  9 |         return heapq.heappop(self.free_seats)
+ 11 |     def unreserve(self, seatNumber: int) -> None:
+ 12 |         heapq.heappush(self.free_seats, seatNumber)
+
+=== ID: zt-maximum-total-subarray-value-ii
+大厂真题 · Maximum Total Subarray Value II（最大子数组总值 II）
+题意：选出恰好 k 段不同的连续小段，每段的值是最大数减最小数，求这些值加起来最大是多少。
+解题总结：先做倍增表 `big`、`small` 好马上算出一段的分数；每个左端先放最长段进堆，拿 `k` 次最大的，每拿一次就把它缩短一格放回去。
+步骤：做倍增表：`big`、`small` 每层管的长度翻倍，记下每个位置往后 1、2、4… 个数的最大和最小 / 小帮手 `value`：用两块（可以重叠）盖住整段，取最大减最小就是分数 / 每个 `left` 都把到最后的一段（右端 `n - 1`）放进 `heap`，分数存成负数 / 拿 `k` 次：每次 `heappop` 出分数最大的一段，`total -= negative` 加进总分 / 如果 `right > left`，把右端缩短一格的那段放回 `heap`
+技巧：倍增表（稀疏表）：提前记好每个位置往后 2 的几次方个数的最大最小，查一段只要看两块 / 优先队列存负数：`heapq` 先出最小的，变负号就先出分数最大的 / 单调性：左端不动，右端越长分数越大，所以缩短一格就是下一个最好的
+关键行：第 25 行 每个左端先放一段一直到最后的最长段，它的分数最大；第 29 行 每次拿出分数最大的一段，算进总分；第 32 行 把它右端缩短一格放回去，就是这个左端下一个最好的选择
+主解法代码（Python）：
+  1 | import heapq
+  4 | class Solution:
+  5 |     def maxTotalValue(self, nums: List[int], k: int) -> int:
+  6 |         n = len(nums)
+  7 |         big = [nums[:]]
+  8 |         small = [nums[:]]
+  9 |         step = 1
+ 10 |         while step * 2 <= n:
+ 11 |             last_big = big[-1]
+ 12 |             last_small = small[-1]
+ 13 |             count = n - step * 2 + 1
+ 14 |             big.append([max(last_big[i], last_big[i + step]) for i in range(count)])
+ 15 |             small.append([min(last_small[i], last_small[i + step]) for i in range(count)])
+ 16 |             step *= 2
+ 18 |         def value(left, right):
+ 19 |             level = (right - left + 1).bit_length() - 1
+ 20 |             other = right - (1 << level) + 1
+ 21 |             top = max(big[level][left], big[level][other])
+ 22 |             bottom = min(small[level][left], small[level][other])
+ 23 |             return top - bottom
+ 25 |         heap = [(-value(left, n - 1), left, n - 1) for left in range(n)]
+ 26 |         heapq.heapify(heap)
+ 27 |         total = 0
+ 28 |         for _ in range(k):
+ 29 |             negative, left, right = heapq.heappop(heap)
+ 30 |             total -= negative
+ 31 |             if right > left:
+ 32 |                 heapq.heappush(heap, (-value(left, right - 1), left, right - 1))
+ 33 |         return total
+
+=== ID: zt-time-to-cross-a-bridge
+大厂真题 · Time to Cross a Bridge（过桥的时间）
+题意：k 个工人过一座一次只能过一人的桥，把 n 个箱子从右岸搬到左岸，求最后一个箱子到左岸的时间。
+解题总结：用四个堆管两岸排队和干活的人，时钟 `clock` 一步步走：忙完的回桥边排队，桥空时右岸先过，都走不了就拨到下个人忙完。
+步骤：`wait_left` 放所有人，按（过桥时间和, 编号）都取负数，最慢的排最前；其余三个堆先空着 / 每轮先把 `busy_left`、`busy_right` 里到点的人，送回各自桥边排队 / `wait_right` 有人就先让他带箱子过桥：箱子派完、右岸没人了就交出 `clock`，否则去 `busy_left` 放箱子 / 否则 `n > 0` 且 `wait_left` 有人，就派他空手过去，`n -= 1`，进 `busy_right` 拿箱子 / 两边都没人能走，就把 `clock` 拨到 `next_times` 里最早的忙完时刻
+技巧：堆（自动排好队）：最该先走的人总在最前面 / 存负数：堆先出最小的，取负后最慢、编号最大的排最前 / 事件模拟：时钟直接跳到下一件事发生的时刻，不用一分钟一分钟等
+关键行：第 13 行 左岸放好箱子的人到点了，送回左岸桥边排队；第 19 行 桥空了右岸有人就先让右岸的人带箱子过来，题目规定右岸优先；第 36 行 两边都没人能走，把时钟直接拨到下一个人忙完的时刻
+主解法代码（Python）：
+  1 | import heapq
+  4 | class Solution:
+  5 |     def findCrossingTime(self, n: int, k: int, time: List[List[int]]) -> int:
+  6 |         wait_left = [(-(t[0] + t[2]), -i) for i, t in enumerate(time)]
+  7 |         heapq.heapify(wait_left)
+  8 |         wait_right = []
+  9 |         busy_left = []
+ 10 |         busy_right = []
+ 11 |         clock = 0
+ 12 |         while True:
+ 13 |             while busy_left and busy_left[0][0] <= clock:
+ 14 |                 _, i = heapq.heappop(busy_left)
+ 15 |                 heapq.heappush(wait_left, (-(time[i][0] + time[i][2]), -i))
+ 16 |             while busy_right and busy_right[0][0] <= clock:
+ 17 |                 _, i = heapq.heappop(busy_right)
+ 18 |                 heapq.heappush(wait_right, (-(time[i][0] + time[i][2]), -i))
+ 19 |             if wait_right:
+ 20 |                 i = -heapq.heappop(wait_right)[1]
+ 21 |                 clock += time[i][2]
+ 22 |                 if n == 0 and not wait_right and not busy_right:
+ 23 |                     return clock
+ 24 |                 heapq.heappush(busy_left, (clock + time[i][3], i))
+ 25 |             elif n > 0 and wait_left:
+ 26 |                 i = -heapq.heappop(wait_left)[1]
+ 27 |                 clock += time[i][0]
+ 28 |                 n -= 1
+ 29 |                 heapq.heappush(busy_right, (clock + time[i][1], i))
+ 30 |             else:
+ 31 |                 next_times = []
+ 32 |                 if busy_left:
+ 33 |                     next_times.append(busy_left[0][0])
+ 34 |                 if busy_right:
+ 35 |                     next_times.append(busy_right[0][0])
+ 36 |                 clock = min(next_times)
+
+=== ID: zt-super-ugly-number
+大厂真题 · Super Ugly Number（超级丑数）
+题意：只用 primes 里的质数乘出来的正整数叫超级丑数，1 也算，求从小到大第 n 个。
+解题总结：`ugly` 按顺序记丑数，每个质数一张卡片放进 `heap`，记着下次乘第几个丑数；每次拿乘出来最小的卡片，就是下一个丑数。
+步骤：`ugly` 先放 1，每个质数做卡片 (`prime`, `prime`, 0) 放进 `heap` 整理成堆 / 没找够 `n` 个，就用 `heappop` 拿出 `value` 最小的那张卡片 / `value` 和 `ugly[-1]` 不一样，才接到 `ugly` 后面，一样就是重复 / 这张卡片往后挪一格，算 `prime * ugly[index + 1]` 再放回堆里 / 找够了交出 `ugly[-1]`
+技巧：多路合并：每个质数一路，用堆挑出各路最小的那个 / 堆（优先队列）：一堆卡片里最小的总能马上拿出来
+关键行：第 9 行 从堆里拿出乘出来最小的那张卡片；第 10 行 和上一个丑数一样就是重复，不再放进队里；第 12 行 这张卡片往后挪一格，乘下一个丑数再放回堆里
+主解法代码（Python）：
+  1 | import heapq
+  3 | class Solution:
+  4 |     def nthSuperUglyNumber(self, n: int, primes: list[int]) -> int:
+  5 |         ugly = [1]
+  6 |         heap = [(prime, prime, 0) for prime in primes]
+  7 |         heapq.heapify(heap)
+  8 |         while len(ugly) < n:
+  9 |             value, prime, index = heapq.heappop(heap)
+ 10 |             if value != ugly[-1]:
+ 11 |                 ugly.append(value)
+ 12 |             heapq.heappush(heap, (prime * ugly[index + 1], prime, index + 1))
+ 13 |         return ugly[-1]
+
+=== ID: zt-minimum-cost-to-hire-k-workers
+大厂真题 · Minimum Cost to Hire K Workers（雇佣 K 名工人的最低成本）
+题意：从 n 个工人里雇 k 个，工资要和干活质量成比例，还不能低于各自最低要求，最少花多少钱？
+解题总结：按单价（最低工资 ÷ 质量）从小到大请人，用新来的人的单价，堆里只留质量最小的 `k` 个，单价 × 质量总和取最小。
+步骤：给每人算出（单价, 质量）放进 `workers`，再 `sort` 按单价从小到大排 / 一个个请进来：质量取负数放进 `heap`，`quality_sum` 加上他的质量 / 人数超过 `k`，就 `heappop` 请走质量最大的，`quality_sum` 跟着减掉 / 正好 `k` 个人时，算 `price * quality_sum`，用 `min` 留下最少的 `best`
+技巧：排序加贪心：按单价排好，新来的人单价最大，大家按他的单价拿钱都满意 / 大顶堆（存负数的小顶堆）：随时把质量最大的人请走
+关键行：第 9 行 按「最低工资 ÷ 质量」从小到大排，新来的人单价最大；第 17 行 人多了就把质量最大的请走，质量总和越小越省钱；第 19 行 单价乘质量总和就是这组的花费，取最小的
+主解法代码（Python）：
+  1 | import heapq
+  4 | class Solution:
+  5 |     def mincostToHireWorkers(self, quality: List[int], wage: List[int], k: int) -> float:
+  6 |         workers = []
+  7 |         for work_quality, min_wage in zip(quality, wage):
+  8 |             workers.append((min_wage / work_quality, work_quality))
+  9 |         workers.sort()
+ 10 |         heap = []
+ 11 |         quality_sum = 0
+ 12 |         best = float("inf")
+ 13 |         for price, work_quality in workers:
+ 14 |             heapq.heappush(heap, -work_quality)
+ 15 |             quality_sum += work_quality
+ 16 |             if len(heap) > k:
+ 17 |                 quality_sum += heapq.heappop(heap)
+ 18 |             if len(heap) == k:
+ 19 |                 best = min(best, price * quality_sum)
+ 20 |         return best
+
+=== ID: zt-matchsticks-to-square
+大厂真题 · Matchsticks to Square（火柴拼正方形）
+题意：把所有火柴都用上、不能折断，能不能拼成一个正方形？
+解题总结：算出每边长 `side`，把火柴从长到短一根根往四条边 `edges` 上放，放不下或走不通就拿下来换一条边试（回溯）。
+步骤：总长 `total` 不能被 4 整除，直接交 `False`；否则 `side = total // 4` / 火柴从长到短排成 `sticks`，最长的比 `side` 还长也交 `False` / 小帮手 `place(index)`：全放完就成功；否则四条边轮流试 / 放上去超过 `side`，或这种长度在 `tried` 里试过，就跳过这条边 / 放上去接着放下一根，后面走不通就把火柴拿下来，换下一条边
+技巧：回溯（走不通就退回来换条路）：先放上去试，失败再拿下来 / 剪枝（提前砍掉没用的试法）：长的先放、同样长的边只试一次
+关键行：第 4 行 总长不能被 4 整除，四条边就不可能一样长，直接答不能；第 18 行 放上去会超过边长，或者这种长度的边刚试过，就跳过这条边；第 24 行 后面走不通，就把这根火柴拿下来，换下一条边试
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def makesquare(self, matchsticks: list[int]) -> bool:
+  3 |         total = sum(matchsticks)
+  4 |         if total % 4 != 0:
+  5 |             return False
+  6 |         side = total // 4
+  7 |         sticks = sorted(matchsticks, reverse=True)
+  8 |         if sticks[0] > side:
+  9 |             return False
+ 10 |         edges = [0, 0, 0, 0]
+ 12 |         def place(index):
+ 13 |             if index == len(sticks):
+ 14 |                 return True
+ 15 |             tried = set()
+ 16 |             for edge in range(4):
+ 17 |                 length = edges[edge]
+ 18 |                 if length + sticks[index] > side or length in tried:
+ 19 |                     continue
+ 20 |                 tried.add(length)
+ 21 |                 edges[edge] += sticks[index]
+ 22 |                 if place(index + 1):
+ 23 |                     return True
+ 24 |                 edges[edge] -= sticks[index]
+ 25 |             return False
+ 27 |         return place(0)
+
+=== ID: zt-beautiful-arrangement
+大厂真题 · Beautiful Arrangement（优美的排列）
+题意：把 1 到 n 排成一排，每个位置都要满足一个整除条件，一共有几种排法？
+解题总结：从第 `n` 个位置往前放数字，只放没用过、又能和位置号互相整除的数，放到第 0 个位置就算 1 种，试完再拿回来。
+步骤：`used` 是一排开关，记哪个数字已经放出去了 / 小帮手 `place(position)`：位置号到 0 就交出 1，表示排好了一种 / 把 1 到 `n` 每个数字都试一下：没用过，并且能和 `position` 互相整除 / 能放就打开开关，去放前一个位置，把成功的种数加进 `count` / 回来后关上开关，把数字拿回来，最后交出 `count`
+技巧：回溯（走不通就退回来换条路）：放上去试，试完拿回来 / 从后往前放：大位置号能放的数少，早早就能排除不行的
+关键行：第 7 行 所有位置都放好了，算 1 种排法；第 10 行 没用过而且和位置号能互相整除，才能放；第 13 行 试完把数字拿回来，留给别的排法用
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def countArrangement(self, n: int) -> int:
+  3 |         used = [False] * (n + 1)
+  5 |         def place(position):
+  6 |             if position == 0:
+  7 |                 return 1
+  8 |             count = 0
+  9 |             for number in range(1, n + 1):
+ 10 |                 if not used[number] and (number % position == 0 or position % number == 0):
+ 11 |                     used[number] = True
+ 12 |                     count += place(position - 1)
+ 13 |                     used[number] = False
+ 14 |             return count
+ 16 |         return place(n)
+
+=== ID: zt-maximum-length-of-a-concatenated-string-with-unique-characters
+大厂真题 · Maximum Length of a Concatenated String with Unique Characters（串联字符串的最大长度）
+题意：从单词里挑一些按原来顺序接起来，要求没有重复字母，接出来最长有多长？
+解题总结：把每个没重复字母的单词变成 26 格的 `mask`，用回溯挑出格子不重叠的组合，亮的格数最多就是答案。
+步骤：每个单词先查自己有没有重复字母，有就 `continue` 扔掉 / 用 `ord` 算出字母编号，`mask |=` 把那一格点亮，放进 `masks` / 回溯小帮手 `dfs(start, used)`：先用 `bit_count()` 数亮了几格当 `best` / 从 `start` 往后试每个单词：`used & masks[i] == 0` 才能接上 / 接上后从 `i + 1` 继续挑，`max` 留下最长的
+技巧：位运算（用二进制的一格一格当开关）：`&` 看有没有重叠，`|` 把格子合起来 / 回溯（每个单词拿或不拿都试一试）：挑完再退回来试别的组合
+关键行：第 9 行 用了哪个字母，就把那一格点亮；第 15 行 和已经亮的格子没有重叠，才能拿这个单词；第 16 行 拿上它，从下一个单词开始继续挑
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxLength(self, arr: List[str]) -> int:
+  3 |         masks = []
+  4 |         for word in arr:
+  5 |             if len(set(word)) < len(word):
+  6 |                 continue
+  7 |             mask = 0
+  8 |             for letter in word:
+  9 |                 mask |= 1 << (ord(letter) - ord('a'))
+ 10 |             masks.append(mask)
+ 12 |         def dfs(start, used):
+ 13 |             best = used.bit_count()
+ 14 |             for i in range(start, len(masks)):
+ 15 |                 if used & masks[i] == 0:
+ 16 |                     best = max(best, dfs(i + 1, used | masks[i]))
+ 17 |             return best
+ 19 |         return dfs(0, 0)
+
+=== ID: zt-maximum-score-words-formed-by-letters
+大厂真题 · Maximum Score Words Formed by Letters（得分最高的单词集合）
+题意：用手里的字母卡拼单词表里的单词，每张卡最多用一次，求能拿到的最高总分。
+解题总结：每个单词都试「不要」和「要」：要的话先从 `have` 里扣掉字母，拿分，挑后面的，再把字母还回来，取分高的。
+步骤：用 `Counter` 数出手里的字母 `have`，和每个单词要的字母 `word_need` / 算好每个单词值几分，放进 `word_score` / `best_from(i)`：走到单词表外面就交 0；先试不要第 `i` 个单词 / 手里字母都够（`all` 检查），就 `subtract` 扣掉，再试要它：分数加后面挑出的 / 试完用 `update` 把字母还回去，交出两种选法里大的 `best`
+技巧：回溯（每样东西要或不要都试一遍）：试完退回原样 / 计数字典 `Counter`：会数数的字典，一眼看出每种字母有几张
+关键行：第 10 行 先试不要这个单词，直接去挑后面的；第 13 行 字母够用就要它：把它需要的字母从手里扣掉；第 15 行 试完把字母还回来，好让别的选法接着用
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxScoreWords(self, words: list[str], letters: list[str], score: list[int]) -> int:
+  3 |         have = Counter(letters)
+  4 |         word_need = [Counter(word) for word in words]
+  5 |         word_score = [sum(score[ord(ch) - ord('a')] for ch in word) for word in words]
+  7 |         def best_from(i):
+  8 |             if i == len(words):
+  9 |                 return 0
+ 10 |             best = best_from(i + 1)
+ 11 |             need = word_need[i]
+ 12 |             if all(have[ch] >= times for ch, times in need.items()):
+ 13 |                 have.subtract(need)
+ 14 |                 best = max(best, word_score[i] + best_from(i + 1))
+ 15 |                 have.update(need)
+ 16 |             return best
+ 18 |         return best_from(0)
+
+=== ID: zt-minimum-moves-to-spread-stones-over-grid
+大厂真题 · Minimum Moves to Spread Stones Over Grid（将石头分散到网格图的最少移动次数）
+题意：3×3 格子里共 9 块石头，每次把一块挪到相邻格，最少挪几次让每格正好一块？
+解题总结：把多出来的石头记进 `extras`，空格子记进 `empties`，试遍石头的所有排法和空格一一配对，挑走的步数最少的。
+步骤：一格一格看：是 0 就把位置放进 `empties` / 有好几块的格子，多几块就往 `extras` 里记几次它的位置 / 用 `permutations` 列出 `extras` 的所有排法，排第几就去第几个空格 / 每种搭配用 `zip` 配好，步数加上行差和列差（`abs`） / 用 `min` 留下最少的 `best`
+技巧：暴力全排列：东西少（最多 8 块）就把所有搭配都试一遍 / 曼哈顿距离：格子里走路的步数等于横着差几格加竖着差几格
+关键行：第 13 行 一格有几块多出来的石头，就记几次它的位置；第 15 行 把多出来的石头所有排队顺序都试一遍；第 18 行 一块石头搬过去要走横差加竖差那么多步
+主解法代码（Python）：
+  1 | from itertools import permutations
+  4 | class Solution:
+  5 |     def minimumMoves(self, grid: List[List[int]]) -> int:
+  6 |         extras = []
+  7 |         empties = []
+  8 |         for row in range(3):
+  9 |             for col in range(3):
+ 10 |                 if grid[row][col] == 0:
+ 11 |                     empties.append((row, col))
+ 12 |                 for _ in range(grid[row][col] - 1):
+ 13 |                     extras.append((row, col))
+ 14 |         best = float("inf")
+ 15 |         for order in permutations(extras):
+ 16 |             moves = 0
+ 17 |             for (from_row, from_col), (to_row, to_col) in zip(order, empties):
+ 18 |                 moves += abs(from_row - to_row) + abs(from_col - to_col)
+ 19 |             best = min(best, moves)
+ 20 |         return best
+
+=== ID: zt-tiling-a-rectangle-with-the-fewest-squares
+大厂真题 · Tiling a Rectangle with the Fewest Squares（铺瓷砖）
+题意：用边长是整数的正方形砖铺满 n×m 的长方形，最少要几块？
+解题总结：`heights` 记每列砌多高，每次在最矮最左的地方砌正方形砖，边长从大到小都试，砌满记块数，再拿掉试别的。
+步骤：`best` 先当全用 1×1 小砖，是 `n * m` 块 / 小帮手 `place(count)`：块数已经 `>= best` 就回头（剪枝） / 最矮的一列 `low` 到顶了就砌满了，记下 `best = count` / 找到最左的最矮列 `start`，往右走看新砖最大能多宽（不超过 `n - low`） / 边长 `size` 从大到小：砌上（这几列加高）、接着砌、再拿掉（减回去）
+技巧：回溯（走不通就退回来换条路）：砌上去试，试完拿掉 / 剪枝（提前砍掉没用的试法）：块数不比最好的少就不往下试 / 大的先试：更快找到块数少的砌法，后面能剪掉更多
+关键行：第 8 行 块数已经不比最好答案少，再试也没用，直接回头；第 20 行 把这块砖砌上去，这几列都变高；第 23 行 试完把砖拿掉，好换别的大小再试
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def tilingRectangle(self, n: int, m: int) -> int:
+  3 |         heights = [0] * m
+  4 |         best = n * m
+  6 |         def place(count):
+  7 |             nonlocal best
+  8 |             if count >= best:
+  9 |                 return
+ 10 |             low = min(heights)
+ 11 |             if low == n:
+ 12 |                 best = count
+ 13 |                 return
+ 14 |             start = heights.index(low)
+ 15 |             end = start
+ 16 |             while end < m and heights[end] == low and end - start < n - low:
+ 17 |                 end += 1
+ 18 |             for size in range(end - start, 0, -1):
+ 19 |                 for col in range(start, start + size):
+ 20 |                     heights[col] += size
+ 21 |                 place(count + 1)
+ 22 |                 for col in range(start, start + size):
+ 23 |                     heights[col] -= size
+ 25 |         place(0)
+ 26 |         return best

@@ -1,0 +1,606 @@
+=== ID: zt-new-21-game
+大厂真题 · New 21 Game（新 21 点）
+题意：从 0 分开始一直随机抽分，到 k 分或以上就停，问最后分数不超过 n 的概率。
+整体思路：`chance[x]` 表示「分数正好走到 x」的机会。要到 x 分，上一步一定停在 x-1、x-2…x-maxPts 这些还没满 k 分的地方，每处再抽中刚好的那张，机会是 1/maxPts。所以 `chance[x]` 等于这些地方的机会加起来再除以 `maxPts`。用一个滑动的「窗口和」`window` 记住这个和，往右走一步就加进新的、去掉太远的。到了 k 分以上就停了，把 k 到 n 的机会加起来就是答案。例子 n=6、k=1、maxPts=10：抽一次就停，1 到 6 都可以，6/10 = 0.6。
+复杂度（页面上标的）：时间 O(n) · 空间 O(n)
+这题的关键：走到每个分数的机会等于前面能跳过来的格子机会之和除以 maxPts，用滑动的和来算
+  ★ 第 10 行：走到这个分数的机会，就是窗口里那些地方的机会加起来再除以 maxPts
+  ★ 第 12 行：还没满 k 分就还会接着抽，它的机会要加进窗口
+  ★ 第 16 行：离太远的分数一次跳不过来了，把它从窗口里去掉
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def new21Game(self, n: int, k: int, maxPts: int) -> float:    ← 定义方法：`n` 是不能超过的分数，`k` 是停下的分数，`maxPts` 是每次最多抽到几分，交出一个小数。
+  3 |         if k == 0 or n >= k - 1 + maxPts:    ← 一次都不用抽（`k` 是 0），或者最大也只能到 `k - 1 + maxPts` 还不超过 `n`，一定不会爆。
+  4 |             return 1.0    ← 那机会就是 100%，交出 `1.0`。例子 1：n=10、k=1、maxPts=10，最多 10 分，答 1.0。
+  5 |         chance = [0.0] * (n + 1)    ← 列表 `chance` 记每个分数被走到的机会，先都是 0。
+  6 |         chance[0] = 1.0    ← 一开始就站在 0 分，机会是 1。
+  7 |         window = 1.0    ← `window` 是窗口里还会继续抽的分数的机会之和，现在只有 0 分。
+  8 |         answer = 0.0    ← `answer` 用来把停下来、又没超过 `n` 的机会加起来。
+  9 |         for points in range(1, n + 1):    ← 从 1 分到 `n` 分一个个算。
+ 10 |             chance[points] = window / maxPts    ← 走到 `points` 的机会 = 窗口里的机会之和 ÷ `maxPts`（每张牌抽到的机会一样）。
+ 11 |             if points < k:    ← 如果还没到 `k` 分，在这里还会继续抽。
+ 12 |                 window += chance[points]    ← 所以把它加进窗口，后面的分数可以从这里走过去。
+ 13 |             else:    ← 否则已经停了。
+ 14 |                 answer += chance[points]    ← 停在 `points` 而且不超过 `n`，算进答案。
+ 15 |             if 0 <= points - maxPts < k:    ← 离得超过 `maxPts` 的分数一张牌够不到了，如果它在窗口里（小于 `k`），就把它的机会减掉。
+ 16 |                 window -= chance[points - maxPts]    ← `window -= ...` 把太远的那个分数移出窗口。
+ 17 |         return answer    ← 交出答案。例子 3：n=21、k=17、maxPts=10，算出来约 0.73278。
+
+=== ID: zt-trionic-array-ii
+大厂真题 · Trionic Array II（三段式数组 II）
+题意：在一串数里找一段先变大、再变小、再变大的连续数，问这样的一段加起来最大是多少。
+整体思路：从左往右走，每走到一个数，就记三个「最好的和」：`rise` 是正在第一段上坡、到这里结束的最大和；`fall` 是已经爬过坡、正在下坡的最大和；`rise_again` 是下坡后又在第二次上坡的最大和。如果这一步是上坡，第一段可以接着爬，或者从上一个数重新开始爬；第三段可以从下坡转过来，也可以接着爬。如果是下坡，只能从第一段或者下坡接着走。一样大就全部断掉。每一步都用 `rise_again` 更新答案。例子 [1,4,2,7]：1→4 爬坡得 5，4→2 下坡得 7，2→7 又爬坡得 14，答案 14。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：走到每个数记三种最好的和：第一段上坡、下坡、第二次上坡
+  ★ 第 12 行：上坡时第三段可以从下坡转过来，也可以接着爬
+  ★ 第 13 行：第一段要么接着爬，要么从上一个数重新开始爬
+  ★ 第 16 行：下坡只能从第一段上坡或接着下坡走过来
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def maxSumTrionic(self, nums: List[int]) -> int:    ← 定义方法：`nums` 是一串数字，要交出三段式那一段的最大和。类型标注只是说明书。
+  3 |         NEG = float('-inf')    ← `NEG` 是「负无穷大」，比任何数都小，用来表示「这种情况现在还不存在」。
+  4 |         rise = NEG    ← `rise`：正在第一段上坡、而且坡已经至少有两个数时，到当前数为止的最大和。
+  5 |         fall = NEG    ← `fall`：第一段坡爬完、正在下坡时，到当前数为止的最大和。
+  6 |         rise_again = NEG    ← `rise_again`：下坡之后又在第二次上坡时，到当前数为止的最大和，这就是完整的三段式。
+  7 |         best = NEG    ← `best` 记下目前见过的最大的完整三段式的和。
+  8 |         for i in range(1, len(nums)):    ← 从第 2 个数（位置 1）开始，每次看「上一个数」和「这个数」这一步是上坡还是下坡。
+  9 |             prev = nums[i - 1]    ← `prev` 是上一个数，例子 [1,4,2,7] 走到 4 时它是 1。
+ 10 |             cur = nums[i]    ← `cur` 是现在这个数。
+ 11 |             if prev < cur:    ← 如果这一步是上坡（上一个比这个小）。
+ 12 |                 rise_again = max(rise_again, fall) + cur    ← 第三段：可以从下坡转过来开始爬，也可以接着第三段继续爬，取大的再加上 `cur`。要先算它，因为要用到还没改的 `fall`。
+ 13 |                 rise = max(rise, prev) + cur    ← 第一段：可以接着原来的坡爬，也可以从 `prev` 重新开一段坡，取大的加上 `cur`。例子 1→4 得 1+4=5。
+ 14 |                 fall = NEG    ← 上坡的时候不可能停在下坡状态，所以 `fall` 变成「不存在」。
+ 15 |             elif prev > cur:    ← 如果这一步是下坡（上一个比这个大）。
+ 16 |                 fall = max(fall, rise) + cur    ← 下坡：可以从第一段坡顶转下来，也可以接着往下走，取大的加上 `cur`。例子 4→2 得 5+2=7。
+ 17 |                 rise = NEG    ← 下坡的时候不可能还在第一段上坡，`rise` 变成「不存在」。
+ 18 |                 rise_again = NEG    ← 第三段上坡也被这一步下坡打断了，变成「不存在」。
+ 19 |             else:    ← 剩下的情况就是两个数一样大，既不是上坡也不是下坡。
+ 20 |                 rise = NEG    ← 严格变大断了，第一段作废。
+ 21 |                 fall = NEG    ← 严格变小也断了，下坡作废。
+ 22 |                 rise_again = NEG    ← 第三段同样作废，以后得重新开始。
+ 23 |             best = max(best, rise_again)    ← 用 `max` 把完整三段式的和和答案比一比，留大的。例子走到 7 时 `rise_again` = 7+7 = 14。
+ 24 |         return best    ← 全部走完，交出最大的和。题目保证一定存在，例子答案是 14。
+
+=== ID: zt-minimum-distance-to-type-a-word-using-two-fingers
+大厂真题 · Minimum Distance to Type a Word Using Two Fingers（二指输入的的最小距离）
+题意：用两根手指在特殊键盘上打出一个单词，问两根手指移动的总距离最少是多少。
+整体思路：把字母变成 0 到 25 的编号，编号除以 6 是第几行，余数是第几列。打完上一个字母时，总有一根手指停在上一个字母上，所以只要记住「另一根手指在哪」（26 表示还没用过）和「到现在最少走了多远」。打下一个字母有两种办法：刚才那根手指接着走，或者换另一根手指过去（没用过的手指第一次落下不花距离）。每一步都只留下最少的走法，最后挑最小的。例子 "CAKE"：一根手指 C→A 走 2，另一根 K→E 走 1，答案 3。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：一根手指总在上一个字母上，只记另一根手指在哪和最少走多远
+  ★ 第 14 行：刚才那根手指接着走到当前字母
+  ★ 第 16 行：换另一根手指过去，第一次落下不花距离
+  ★ 第 17 行：换手指后，停在上一个字母的那根手指变成另一根
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def minimumDistance(self, word: str) -> int:    ← 定义方法：`word` 是要打的单词（全是大写字母），交出两根手指最少要走的总距离。类型标注只是说明书。
+  3 |         def distance(a: int, b: int) -> int:    ← 定义一个小帮手 `distance`：算手指从编号 `a` 的字母走到编号 `b` 的字母要走多远。
+  4 |             if a == 26:    ← 如果 `a` 是 26，表示这根手指还没放到键盘上。
+  5 |                 return 0    ← 没用过的手指第一次放下去不算距离，交出 0。
+  6 |             return abs(a // 6 - b // 6) + abs(a % 6 - b % 6)    ← `//` 是整除，算出第几行；`%` 是余数，算出第几列。行差加列差（`abs` 是去掉负号）就是距离。例子：C 是 2、A 是 0，距离 2。
+  8 |         best = {26: 0}    ← 记事本 `best`：键是「另一根手指在哪」，值是最少走了多远。开始时另一根手指没用过（26），走了 0。
+  9 |         for i in range(1, len(word)):    ← 从第二个字母开始一个一个打，`i` 是现在要打的字母的位置（第一个字母随便放一根手指，不花距离）。
+ 10 |             previous = ord(word[i - 1]) - ord("A")    ← `previous` 是上一个字母的编号，有一根手指正停在它上面。`ord` 把字母变成数字，减去 A 的数字就得到 0 到 25。
+ 11 |             current = ord(word[i]) - ord("A")    ← `current` 是现在要打的字母的编号。
+ 12 |             new_best = {}    ← 准备一本新的空记事本 `new_best`，记打完这个字母以后的情况。
+ 13 |             for other, cost in best.items():    ← 把旧记事本里每一种情况都拿出来试：`other` 是另一根手指的位置，`cost` 是已经走的距离。
+ 14 |                 same_finger = cost + distance(previous, current)    ← 办法一：停在上一个字母的那根手指接着走过去，总距离是 `same_finger`。
+ 15 |                 new_best[other] = min(new_best.get(other, same_finger), same_finger)    ← 这时另一根手指还在 `other` 不动。`get` 查记事本，没记过就当它是这次的值；`min` 留下更小的那个。
+ 16 |                 switch_finger = cost + distance(other, current)    ← 办法二：换另一根手指走到这个字母，总距离是 `switch_finger`。
+ 17 |                 new_best[previous] = min(new_best.get(previous, switch_finger), switch_finger)    ← 这时「另一根手指」变成了停在上一个字母的那根，所以记在 `previous` 下面，同样只留更小的。
+ 18 |             best = new_best    ← 这个字母打完了，新记事本变成旧记事本，准备打下一个字母。
+ 19 |         return min(best.values())    ← 全部打完，记事本里最小的距离就是答案。`values()` 拿出所有的值。例子 "CAKE" 得到 3。
+
+=== ID: zt-maximum-height-by-stacking-cuboids
+大厂真题 · Maximum Height by Stacking Cuboids （堆叠长方体的最大高度）
+题意：一些长方体可以随便转，挑一些一块摞一块，上面的每条边都不比下面大，问最高能摞多高。
+整体思路：先把每块的三条边从小到大排好，最长的那条当高：原来能摞的两块这样转后照样能摞，高度也不会变矮。这样两块能不能摞，只要三条边一条一条比。再把所有块按边长排队，能放到某块上面的一定排在它前面。`best[i]` 记第 i 块垫在最下面时最高能摞多高：自己的高，加上前面能放上来的块里最好的那个。例子 1：排好是 [12,23,45]、[20,45,50]、[37,53,95]，全摞起来 45+50+95=190。
+复杂度（页面上标的）：时间 O(n²) · 空间 O(n)
+这题的关键：每块边从小到大排好、最长当高，再排队，算每块垫底时最高能摞多高
+  ★ 第 3 行：每块三条边排好再整体排队，能放上面的块一定排在前面
+  ★ 第 9 行：三条边都不比下面那块大，才能放上去
+  ★ 第 10 行：接在能放上来的块下面，高度 = 它的最好高度 + 自己的高
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def maxHeight(self, cuboids: List[List[int]]) -> int:    ← 定义方法：`cuboids` 里每一块是 [宽, 长, 高]，交出最高能摞多高。类型标注只是说明书。
+  3 |         boxes = sorted(sorted(cuboid) for cuboid in cuboids)    ← 里面的 `sorted(cuboid)` 把每块的三条边从小到大排好（最长的当高）；外面的 `sorted` 再把所有块排队，小的在前。例子 1：[[12,23,45],[20,45,50],[37,53,95]]。
+  4 |         best = [0] * len(boxes)    ← `best[i]` 记：第 `i` 块垫在最下面时，最高能摞多高。`[0] * len(boxes)` 是先放好这么多个 0。
+  5 |         for i, (width, length, height) in enumerate(boxes):    ← 一块一块看：`i` 是第几块，`(width, length, height)` 把它的三条边拆出来，分别是最短、中间、最长的边。
+  6 |             best[i] = height    ← 最少可以只摆它自己，高就是 `height`。
+  7 |             for j in range(i):    ← `range(i)` 是 0 到 `i - 1`：排在它前面的每一块 `j`，都试试能不能放到它上面。能放上来的块一定排在前面。
+  8 |                 top = boxes[j]    ← `top` 是第 `j` 块，想把它放上去。
+  9 |                 if top[0] <= width and top[1] <= length and top[2] <= height:    ← 三条边都不比下面这块大（`<=` 是「小于或等于」，`and` 是「而且」），就能放上去。
+ 10 |                     best[i] = max(best[i], best[j] + height)    ← 放上去的话，总高度 = 第 `j` 块垫底时最好的高度 + 这块的高。`max` 留下更高的那个。
+ 11 |         return max(best)    ← 每一块都可能垫在最底下，`max(best)` 交出里面最高的。例子 1：12、20、37 那三块全摞起来，交出 190。
+
+=== ID: zt-number-of-people-aware-of-a-secret
+大厂真题 · Number of People Aware of a Secret（知道秘密的人数）
+题意：第 1 天有一个人知道秘密，大家过几天开始传、再过几天会忘，问第 n 天结束时有几个人知道。
+整体思路：用 learned[d] 记第 d 天新知道秘密的人数。第 d 天能分享的，是知道秘密已满 delay 天、还没满 forget 天的人，他们每人告诉一个新的人，所以今天新知道的人数 = 今天能分享的人数。每过一天，能分享的人数加上刚满 delay 天的那批人、减去刚满 forget 天忘掉的那批人。最后还记得的，是最后 forget 天里新知道的人。例子 1：每天新知道 1,0,1,1,1,2 人，最后 4 天加起来 1+1+1+2 = 5。
+复杂度（页面上标的）：时间 O(n) · 空间 O(n)
+这题的关键：今天新知道的人数等于今天能分享的人数，每天加上刚满 delay 的、减去刚忘掉的
+  ★ 第 9 行：刚满 delay 天的那批人开始分享
+  ★ 第 11 行：刚满 forget 天的那批人忘了，不再分享
+  ★ 第 13 行：每个能分享的人告诉一个新的人
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def peopleAwareOfSecret(self, n: int, delay: int, forget: int) -> int:    ← 定义方法：`n` 是一共几天，`delay` 是知道秘密几天后开始分享，`forget` 是几天后忘掉，交出第 `n` 天结束时知道秘密的人数。类型标注只是说明书。
+  3 |         MOD = 10**9 + 7    ← 答案可能很大，题目要交出除以 10 亿零 7 的余数（`10**9` 是 10 的 9 次方），先把这个数记成 `MOD`。
+  4 |         learned = [0] * (n + 1)    ← `learned[d]` 记第 `d` 天新知道秘密的人数，做 `n + 1` 个格子，第 `n` 天正好是最后一格（第 0 格不用）。
+  5 |         learned[1] = 1    ← 第 1 天有 1 个人发现了秘密。
+  6 |         sharing = 0    ← `sharing` 是今天能分享秘密的人数，先是 0。
+  7 |         for day in range(2, n + 1):    ← 从第 2 天一直算到第 `n` 天（`range(2, n + 1)` 不包括 `n + 1`）。
+  8 |             if day - delay >= 1:    ← 如果 `delay` 天前的那一天存在（不早于第 1 天）……
+  9 |                 sharing += learned[day - delay]    ← ……那天新知道的人今天刚满 `delay` 天，开始分享，加进来。例子 1：第 3 天，第 1 天知道的人开始分享。
+ 10 |             if day - forget >= 1:    ← 如果 `forget` 天前的那一天存在……
+ 11 |                 sharing -= learned[day - forget]    ← ……那天新知道的人今天刚满 `forget` 天，忘掉了，不能再分享，减出去。
+ 12 |             sharing %= MOD    ← 只留除以 `MOD` 的余数，不让数变得太大（`%` 是取余数，在 Python 里减成负数也会变回不是负数的余数）。
+ 13 |             learned[day] = sharing    ← 每个能分享的人今天都告诉一个新的人，所以今天新知道的人数就是 `sharing`。例子 1：第 6 天有 2 个人在分享，新知道 2 个人。
+ 14 |         return sum(learned[n - forget + 1:]) % MOD    ← 第 `n` 天还记得的，是最后 `forget` 天里新知道的人：`learned[n - forget + 1:]` 是从那天到最后的切片，`sum` 加起来再取余。例子 1：1 + 1 + 1 + 2 = 5。
+
+=== ID: zt-maximum-number-of-items-from-sale-i
+大厂真题 · Maximum Number of Items From Sale I（购买最多物品数目 I）
+题意：钱有限，买物品还能白送别的物品，问最多能拿到多少个物品（买的加送的）。
+整体思路：一种物品的「第一个」最值钱：它本身算 1 个，还能白送一批别的物品；之后再多买它只多得 1 个。所以先把每种物品的第一个看成一个「大礼包」：价格不变，能拿到 1 + 白送个数。在礼包里挑一些（每种最多一次），用背包记事本算出「花这么多钱，礼包最多拿几个物品」。剩下的钱全买最便宜的物品，每个多 1 个。把每种花法都比一比取最多。例子 1：买物品 2 的礼包（4 元得 2 个），剩 5 元买 2 个最便宜的（2 元一个），共 4 个，答案 4。
+复杂度（页面上标的）：时间 O(n·B + F log F) · 空间 O(B + F)
+这题的关键：每种物品第一个当礼包做背包，剩下的钱都买最便宜的
+  ★ 第 10 行：礼包能拿到自己 1 个，再加上白送的那些
+  ★ 第 12 行：钱倒着算，每个礼包最多只买一次
+  ★ 第 17 行：礼包花这么多钱，剩下的钱全买最便宜的，比一比取最多
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def maximumSaleItems(self, items: List[List[int]], budget: int) -> int:    ← 定义方法：`items` 里每个是 [编号, 价格]，`budget` 是钱，交出最多能拿到几个物品。类型标注只是说明书。
+  3 |         factor_count = Counter(factor for factor, _ in items)    ← `Counter` 数一数每个编号出现几次，叫 `factor_count`。`_` 表示价格这里用不到。
+  4 |         biggest = max(factor_count)    ← 最大的编号是多少，找倍数时找到这里就够了。
+  5 |         best = [0] * (budget + 1)    ← 背包记事本 `best`：`best[money]` 表示最多花 `money` 元买礼包，最多能拿几个物品。一开始都是 0。
+  6 |         for factor, price in items:    ← 一种一种看物品：`factor` 是编号，`price` 是价格。
+  7 |             free = -1    ← 白送个数 `free` 先从 -1 开始，因为下面数倍数时会把自己也数进去，要扣掉。
+  8 |             for multiple in range(factor, biggest + 1, factor):    ← `range(factor, biggest + 1, factor)` 一步跳 `factor`，正好走遍它的倍数。例子 1 编号 3：3、6。
+  9 |                 free += factor_count[multiple]    ← 编号是这个倍数的物品有几个，就白送几个，加进 `free`。
+ 10 |             gain = 1 + free    ← 买下第一个能拿到的物品数：自己 1 个加白送的。例子 1 编号 3：1 + 1 = 2。
+ 11 |             for money in range(budget, price - 1, -1):    ← 钱从多到少倒着试（`-1` 让它倒着走），这样同一个礼包不会被买两次。
+ 12 |                 best[money] = max(best[money], best[money - price] + gain)    ← 花 `money` 元：不买这个礼包，或者买它（先用 `money - price` 元买别的，再加上它），取多的那种。
+ 13 |         cheapest = min(price for _, price in items)    ← 找出最便宜的价格 `cheapest`，剩下的钱都用来买它。
+ 14 |         answer = 0    ← 最好的答案 `answer` 先记 0。
+ 15 |         for money in range(budget + 1):    ← 试每一种「花在礼包上的钱」`money`。
+ 16 |             extra = (budget - money) // cheapest    ← 剩下的钱能买几个最便宜的（`//` 只要整数部分）。
+ 17 |             answer = max(answer, best[money] + extra)    ← 礼包拿到的加上多买的，和目前最好的比，留下多的。
+ 18 |         return answer    ← 交出最多能拿到的物品数。例子 2 答案是 10。
+
+=== ID: zt-pascals-triangle-ii
+大厂真题 · Pascal's Triangle II（杨辉三角 II）
+题意：在杨辉三角里，把第 rowIndex 行的数一个个列出来交上去。
+整体思路：只用一行 `row` 反复变成下一行。每变一次，先在最后添一个 1，再从右往左把每个中间的数加上它左边的数，就成了「左上 + 右上」。为什么从右往左？因为从左往右改的话，左边的数先被改掉了，右边再用就错了。例子 rowIndex = 3：[1] → [1,1] → [1,2,1] → [1,3,3,1]，答案是 [1,3,3,1]。
+复杂度（页面上标的）：时间 O(rowIndex²) · 空间 O(rowIndex)
+这题的关键：一行反复变下一行：末尾添 1，再从右往左加上左边的数
+  ★ 第 5 行：每一行最后都是 1，先添上
+  ★ 第 6 行：从右往左改，左边的数还没被改过，才能拿来用
+  ★ 第 7 行：自己加上左边的数，就是「左上 + 右上」
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def getRow(self, rowIndex: int) -> list[int]:    ← 定义方法：`rowIndex` 是要第几行（从 0 数），交出那一行的数字。
+  3 |         row = [1]    ← 第 0 行只有一个 1。
+  4 |         for _ in range(rowIndex):    ← 要往下变 `rowIndex` 次，`_` 表示这个计数用不到。
+  5 |             row.append(1)    ← `append(1)` 在最后添一个 1，每一行最右边都是 1。
+  6 |             for position in range(len(row) - 2, 0, -1):    ← `range(len(row) - 2, 0, -1)` 从倒数第二个往左数到 1 号（不含 0 号），`-1` 表示倒着走。
+  7 |                 row[position] += row[position - 1]    ← 这个数加上左边的数，就是上一行「左上 + 右上」。例子 [1,2,1,1] 变成 [1,3,3,1]。
+  8 |         return row    ← 变完了，交出这一行。
+
+=== ID: zt-race-car
+大厂真题 · Race Car（赛车）
+题意：赛车只会「加速 A」和「掉头 R」两种指令，最少几条指令能停在目标位置？
+整体思路：`steps[g]` 记开到位置 g 最少几条指令，从近往远算。连按 k 次 A 会到 2 的 k 次方减 1（1、3、7、15……），取最小的 k 让它到达或冲过 g：正好到就是 k 条。不然有两种开法：一是冲过头，按 R 掉头往回开；二是少按一次 A 停在前面，按 R 往回退几步（也可以不退），再按 R 转回来接着开。剩下的路都和「从头开这么远」一样，查表就行，挑最少的。例子 2：6 用 "AAARA"，答 5。
+复杂度（页面上标的）：时间 O(T log T) · 空间 O(T)（T 是 target）
+这题的关键：算出开到每个位置最少几条指令：冲过头掉头，或者停在前面退几步再转回来
+  ★ 第 8 行：一路按 A 正好到达，就是 k 条指令
+  ★ 第 10 行：冲过头再掉头，剩下的路查表
+  ★ 第 14 行：停在前面先往回退几步，再转回来，剩下的路查表取最少
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def racecar(self, target: int) -> int:    ← 定义方法：`target` 是要开到的位置，交出最少要几条指令。类型标注只是说明书。
+  3 |         steps = [0] * (target + 1)    ← `steps[goal]` 记「从 0 出发、速度 1，开到 `goal` 最少要几条指令」。先全填 0，再从近往远一个一个算。
+  4 |         for goal in range(1, target + 1):    ← `goal` 从 1 一直算到 `target`（`range` 不包括最后那个数，所以写 `target + 1`）。
+  5 |             k = goal.bit_length()    ← 连按 A，位置是 1、3、7、15……按 k 次到 2 的 k 次方减 1。`bit_length()` 是 `goal` 写成二进制有几位，记作 `k`：按 k 次 A 会到达或冲过 `goal`。例子 2：6 是 110，k = 3。
+  6 |             far = 2 ** k - 1    ← `**` 是几次方：`far` 是连按 k 次 A 到的位置。例子 2：2³ - 1 = 7。
+  7 |             if goal == far:    ← 如果正好停在 `goal` 上……
+  8 |                 steps[goal] = k    ← ……连按 k 次 A 就是最少的。例子 1：3 = 2² - 1，用 "AA" 两条。
+  9 |                 continue    ← `continue` 跳过下面的，直接去算下一个 `goal`。
+ 10 |             best = k + 1 + steps[far - goal]    ← 开法一：k 个 A 冲过头到 `far`，1 个 R 掉头，再往回开 `far - goal` 那么远；掉头后速度又从 1 开始（只是方向反了），和从头开这么远一样，查表就行。例子 2：3 + 1 + 1 = 5。
+ 11 |             near = 2 ** (k - 1) - 1    ← `near` 是只按 k-1 次 A 到的位置，还没到 `goal`。
+ 12 |             for back in range(k - 1):    ← 开法二：开到 `near` 后按 R，往回按 `back` 次 A（`back` 从 0 试到 k-2，0 就是不往回开），再按 R 转回来，接着往前开。
+ 13 |                 came_back = 2 ** back - 1    ← 往回按 `back` 次 A 会退回 2 的 `back` 次方减 1 那么远，记作 `came_back`。
+ 14 |                 best = min(best, k + back + 1 + steps[goal - near + came_back])    ← 这样用了 k-1 个 A、2 个 R、`back` 个 A，一共 `k + back + 1` 条；离 `goal` 还差 `goal - near + came_back`，查表加上。`min` 留下更少的。
+ 15 |             steps[goal] = best    ← 把最少的条数记进表里。
+ 16 |         return steps[target]    ← 交出开到 `target` 的最少条数。例子 2 交出 5（"AAARA"）。
+
+=== ID: zt-longest-string-chain
+大厂真题 · Longest String Chain（最长字符串链）
+题意：用给的单词连成词链，每个词比前一个多插一个字母，链最长有几个词？
+整体思路：从短到长看单词。以一个单词结尾的最长词链，等于「以它的前身结尾的最长词链 + 1」。前身就是从它身上去掉一个字母得到的词，所以把每个位置的字母都去掉试一试，到记事本里查这个更短的词能连多长。记事本 `chain` 记以每个单词结尾的最长词链。全部看完，记事本里最大的数就是答案。例子 1：a→ba→bda→bdca，答 4。
+复杂度（页面上标的）：时间 O(n log n + n · L²) · 空间 O(n · L)（L 是最长单词的长度，最多 16）
+这题的关键：从短到长看单词，去掉一个字母查前身，前身的链长 + 1
+  ★ 第 4 行：先按长度排好，算长单词时它的前身已经算完了
+  ★ 第 7 行：把第 cut 个字母去掉，得到可能的前身
+  ★ 第 9 行：前身在记事本里，就接在它后面，链长 + 1
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def longestStrChain(self, words: list[str]) -> int:    ← 定义方法：`words` 是一串单词，交出最长的词链有几个单词。类型标注只是说明书。
+  3 |         chain = {}    ← 一本空记事本（字典 `{}`）：`chain[单词]` 记以这个单词结尾的词链最长有几个单词。
+  4 |         for word in sorted(words, key=len):    ← `sorted(words, key=len)` 按长度从短到长排好再看：前身比自己少一个字母，一定先算好了。
+  5 |             best = 1    ← `best` 是以 `word` 结尾的最长词链，至少有它自己 1 个。
+  6 |             for cut in range(len(word)):    ← 试着去掉 `word` 的每一个字母，`cut` 是要去掉的位置。
+  7 |                 shorter = word[:cut] + word[cut + 1:]    ← 切片拼起来：`word[:cut]` 是前面那段，`word[cut + 1:]` 是后面那段，中间那个字母就去掉了。例子："bdca" 去掉位置 2 得到 "bda"。
+  8 |                 if shorter in chain:    ← 如果这个更短的词在记事本里（`in` 是问「有没有」），它就是 `word` 的前身……
+  9 |                     best = max(best, chain[shorter] + 1)    ← ……`word` 接在它的词链后面，长度加 1，和 `best` 比，留下大的（`max` 取大的）。
+ 10 |             chain[word] = best    ← 在记事本上记下以 `word` 结尾的最长词链。
+ 11 |         return max(chain.values())    ← `chain.values()` 是记事本里所有的数，交出最大的。例子 1 交出 4。
+
+=== ID: zt-count-sequences-to-k
+大厂真题 · Count Sequences to K（统计结果等于 K 的序列数目）
+题意：从 1 开始，对每个数选「乘、除、不动」之一，最后正好等于 k 的选法有几种？
+整体思路：数字只有 1 到 6，拆开来只用到 2、3、5 这三块积木。所以 `val` 永远可以写成「几个 2、几个 3、几个 5」相乘（除法就是个数变负）。乘一个数就是把它的积木个数加上去，除以它就是减掉。先把 `k` 也拆成积木，拆不干净（还剩别的因子）就一种都没有。然后一步一步算：记事本记下「每种积木个数组合有几种走法」，每个数字三种选择都试一遍。例子 [2,3,2]、k=6：6 是一个 2 一个 3，最后正好有 2 种走法到这里，答案 2。
+复杂度（页面上标的）：时间 O(n⁴) · 空间 O(n³)
+这题的关键：数字只拆成 2、3、5 三种积木，记事本记每种积木个数组合有几种走法
+  ★ 第 14 行：k 拆完还剩别的因子，怎么乘除都凑不出来，答 0
+  ★ 第 22 行：乘这个数：积木个数加上去
+  ★ 第 23 行：除以这个数：积木个数减掉
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def countSequences(self, nums: List[int], k: int) -> int:    ← 定义方法：`nums` 是一串 1 到 6 的数字，`k` 是目标，交出能得到 `k` 的选法有几种。类型标注只是说明书。
+  3 |         def split(value):    ← 做一个小帮手 `split`：把一个数拆成几个 2、几个 3、几个 5。
+  4 |             powers = []    ← 空清单 `powers`，用来装三种积木的个数。
+  5 |             for prime in (2, 3, 5):    ← 轮流看三种积木 2、3、5，叫它 `prime`。
+  6 |                 power = 0    ← 这种积木先数 0 个。
+  7 |                 while value % prime == 0:    ← 只要还能被 `prime` 整除（`%` 是求余数，余数 0 就是能整除）。
+  8 |                     value //= prime    ← 就除掉一个 `prime`（`//=` 是整除后存回去）。
+  9 |                     power += 1    ← 这种积木多数一个。
+ 10 |                 powers.append(power)    ← 把数好的个数放进清单。例子：12 拆出来是 2 个 2、1 个 3、0 个 5。
+ 11 |             return tuple(powers), value    ← 交出三个个数（`tuple` 变成不能改的一组）和拆剩下的数。
+ 13 |         target, leftover = split(k)    ← 把目标 `k` 拆开：`target` 是积木个数，`leftover` 是拆剩的。
+ 14 |         if leftover != 1:    ← 如果拆剩的不是 1，说明 `k` 里有 7、11 这种别的因子，用 1 到 6 怎么乘除都凑不出来。
+ 15 |             return 0    ← 一种选法都没有，交出 0。
+ 16 |         ways = {(0, 0, 0): 1}    ← 字典记事本 `ways`：键是积木个数，值是有几种走法到这里。一开始 `val` 是 1，三种积木都是 0 个，有 1 种走法。
+ 17 |         for number in nums:    ← 一个一个处理 `nums` 里的数字 `number`。
+ 18 |             step, _ = split(number)    ← 把 `number` 拆成积木个数 `step`，拆剩的用不到，写成 `_`。
+ 19 |             new_ways = defaultdict(int)    ← 新记事本 `new_ways`，`defaultdict(int)` 没记过的键自动当 0。
+ 20 |             for (two, three, five), count in ways.items():    ← 把旧记事本里每个状态拿出来：三种积木个数和走法数 `count`。
+ 21 |                 new_ways[(two, three, five)] += count    ← 选「不动」：积木个数不变，走法数加过去。
+ 22 |                 new_ways[(two + step[0], three + step[1], five + step[2])] += count    ← 选「乘」：三种积木个数都加上 `step`。
+ 23 |                 new_ways[(two - step[0], three - step[1], five - step[2])] += count    ← 选「除」：三种积木个数都减去 `step`。
+ 24 |             ways = new_ways    ← 这个数字处理完，新记事本变成当前记事本。
+ 25 |         return ways.get(target, 0)    ← 全部处理完，查目标积木个数有几种走法，没有就交出 0（`get` 的第二个参数是找不到时的答案）。例子 1 答案 2。
+
+=== ID: zt-maximum-subarray-sum-after-multiplier
+大厂真题 · Maximum Subarray Sum After Multiplier（乘以系数后最大子数组和）
+题意：挑一段连着的数全部乘 k 或全部除以 k，之后连着的一段数加起来最大是多少？
+整体思路：先试「乘」再试「除」，每次从左往右扫一遍。最后求和的那一段里，被改过的数一定连在一起，所以一段可以分成三截：前面没改、中间改了、后面没改。扫到每个数时记三个数字：结尾还没开始改的最大和 `plain`、结尾正在改的最大和 `changing`、改完了的最大和 `done`，用上一格的三个数推出这一格的。例子 [1,-2,3,4,-5]、k=2：把 3、4 乘 2 得 6、8，最大和 14。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：一段分三截：没改、正在改、改完了，各记一个最大和往后推
+  ★ 第 17 行：改完了的段：接在改完或正在改后面，再加上原数
+  ★ 第 18 行：正在改的段：接上或从这里开始改，加上改过的数
+  ★ 第 20 行：三种结尾都可能是答案，随时记下最大的
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def maxSubarraySum(self, nums: List[int], k: int) -> int:    ← 定义方法：`nums` 是一串数字，`k` 是系数，交出最大的一段和。类型标注只是说明书。
+  3 |         def grow(number):    ← 小帮手 `grow`：把一个数乘以 `k`。
+  4 |             return number * k    ← 交出乘好的数。
+  6 |         def shrink(number):    ← 小帮手 `shrink`：把一个数除以 `k`，正数往下取整，负数往上取整（都是往 0 靠）。
+  7 |             if number >= 0:    ← 如果这个数不是负数……
+  8 |                 return number // k    ← `//` 是除完只留整数部分（往小的方向取），正数正好是往下取整。
+  9 |             return -(-number // k)    ← 负数先变成正数再除，然后变回负数，这样就是往上取整。例子 -3 除以 2 得 -1。
+ 11 |         best = float('-inf')    ← `best` 记目前最大的和，先放「负无穷」`float('-inf')`，什么数都比它大。
+ 12 |         for change in (grow, shrink):    ← 两种改法都试一试：先用 `grow`（乘），再用 `shrink`（除）。
+ 13 |             plain = float('-inf')    ← `plain`：以当前数结尾、还没改过任何数的最大和。
+ 14 |             changing = float('-inf')    ← `changing`：以当前数结尾、当前数正在被改的最大和。
+ 15 |             done = float('-inf')    ← `done`：以当前数结尾、改的那一截已经结束的最大和。三个都先放负无穷，表示还没有。
+ 16 |             for number in nums:    ← 从左往右拿每个数 `number`。
+ 17 |                 done = max(done, changing) + number    ← 改完了：可以接在「改完了」或「刚刚还在改」的后面，再加上原来的 `number`。
+ 18 |                 changing = max(changing, plain, 0) + change(number)    ← 正在改：可以接着改、从没改过的那段后面开始改，或者从这里重新开始（0），加上改过的 `number`。
+ 19 |                 plain = max(plain, 0) + number    ← 没改过：接在前面没改过的后面，或者从这里重新开始，加上原来的 `number`。
+ 20 |                 best = max(best, plain, changing, done)    ← 三种情况里最大的，和 `best` 比一比，留下大的。
+ 21 |         return best    ← 交出最大的和。例子 [-5,-4,-3]、k=2：把 -3 除以 2 变 -1，交出 -1。
+
+=== ID: zt-different-ways-to-add-parentheses
+大厂真题 · Different Ways to Add Parentheses（为运算表达式设计优先级）
+题意：给一个算式，用各种不同的方式加括号，把能算出的结果全部列出来。
+整体思路：看算式里的每一个运算符，把它当成「最后才算的那一步」：左边一段能算出几种结果，右边一段能算出几种结果，两边的结果两两配对，用这个运算符算一下就都是答案。左右两段又用同样的办法拆，直到只剩一个数字。同一段算式可能被拆到好几次，就记在记事本里不重算。例子 "2-1-1"：最后算第一个减号得 2-0=2，最后算第二个减号得 1-1=0，答 [0,2]。
+复杂度（页面上标的）：时间 O(n·Cn) · 空间 O(n·Cn)
+这题的关键：把每个运算符当最后一步，左右两边的结果两两配对，记事本避免重算
+  ★ 第 10 行：运算符左边那一段，用同样的办法算出所有可能结果
+  ★ 第 21 行：没有运算符了，只剩一个数字，结果就是它自己
+  ★ 第 22 行：这一段的结果记进记事本，下次直接拿来用
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def diffWaysToCompute(self, expression: str) -> List[int]:    ← 定义方法：`expression` 是算式，交出所有可能的结果。类型标注只是说明书。
+  3 |         memo = {}    ← `memo` 是记事本（字典）：记下每段算式能算出哪些结果，算过就不再算。
+  4 |         def solve(text):    ← 定义小帮手 `solve`：算出一段算式 `text` 所有可能的结果。
+  5 |             if text in memo:    ← 如果这段算过了（`in` 问「记事本里有没有」）……
+  6 |                 return memo[text]    ← ……直接交出记下的结果。
+  7 |             results = []    ← `results` 用来装这段算式的所有结果。
+  8 |             for i, char in enumerate(text):    ← `enumerate` 一边数位置一边拿字符：`i` 是位置，`char` 是字符。
+  9 |                 if char in '+-*':    ← 如果这个字符是运算符（加、减或乘）……
+ 10 |                     left_results = solve(text[:i])    ← ……左边那段 `text[:i]`（切片：从头到 `i` 之前）能算出的所有结果。
+ 11 |                     right_results = solve(text[i + 1:])    ← ……右边那段 `text[i + 1:]`（从运算符后面到最后）能算出的所有结果。
+ 12 |                     for left_value in left_results:    ← 左边的每一个结果……
+ 13 |                         for right_value in right_results:    ← ……配上右边的每一个结果。
+ 14 |                             if char == '+':    ← 运算符是加号……
+ 15 |                                 results.append(left_value + right_value)    ← ……就相加，放进结果里。
+ 16 |                             elif char == '-':    ← 是减号……
+ 17 |                                 results.append(left_value - right_value)    ← ……就相减。例子 "2-1-1" 最后算第一个减号：2 - 0 = 2。
+ 18 |                             else:    ← 否则是乘号……
+ 19 |                                 results.append(left_value * right_value)    ← ……就相乘。
+ 20 |             if not results:    ← 如果一个运算符都没有，说明这段就是一个数字……
+ 21 |                 results = [int(text)]    ← ……`int` 把文字变成数字，它自己就是唯一的结果。
+ 22 |             memo[text] = results    ← 把这段的结果记进记事本。
+ 23 |             return results    ← 交出这段的所有结果。
+ 24 |         return solve(expression)    ← 从整个算式开始算，交出所有结果。例子 "2-1-1" 答 [0, 2]。
+
+=== ID: zt-split-array-with-same-average
+大厂真题 · Split Array With Same Average（数组的均值分割）
+题意：把所有数分成两组，两组都不空，能不能让两组的平均数一样？
+整体思路：如果小堆有 `count` 个数，它的平均数要等于全部的平均数，那它的和必须正好是 总和 × `count` ÷ n，而且这个得是整数。小堆最多只要 n 的一半个数（另一堆就是大堆）。所以只要知道「挑 `count` 个数能凑出哪些和」。给每个个数准备一排小灯 `reach[count]`：第 s 盏灯亮着就表示能凑出和 s。每来一个新数，就把「少一个数时的灯」整排往左挪这个数那么多格，再并进来。最后检查需要的那盏灯亮没亮。例子 [1,…,8]：总和 36，挑 4 个数要凑 18，1+4+5+8=18，答「能」。
+复杂度（页面上标的）：时间 O(n²·S) · 空间 O(n·S)（S 是数字总和，用一排灯一次处理很多和）
+这题的关键：小堆有 count 个数时和必须是 总和×count÷n，用一排小灯记能凑出哪些和
+  ★ 第 9 行：个数从大往小倒着更新，每个数只会被用一次
+  ★ 第 10 行：少一个数时的灯整排挪这个数那么多格，再并进来
+  ★ 第 14 行：看要凑的那个和对应的灯亮没亮
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def splitArraySameAverage(self, nums: list[int]) -> bool:    ← 定义方法：`nums` 是一串数字，交出 `True`（能分）或 `False`（不能分）。类型标注只是说明书。
+  3 |         n = len(nums)    ← `n` 是一共有几个数，例子 1 是 8。
+  4 |         total = sum(nums)    ← `total` 是所有数的和，例子 1 是 36。
+  5 |         half = n // 2    ← 小的那堆最多只要 `n` 的一半个数，`//` 是去掉小数的除法，例子 1 是 4。
+  6 |         reach = [0] * (half + 1)    ← `reach[count]` 是一个大整数，把它看成一排小灯：第 s 位是 1，就表示「挑 `count` 个数能凑出和 s」。先全部关着（0）。
+  7 |         reach[0] = 1    ← 挑 0 个数只能凑出和 0，所以第 0 盏灯亮（数字 1 的第 0 位是 1）。
+  8 |         for number in nums:    ← 一个一个地把数字拿进来考虑。
+  9 |             for count in range(half, 0, -1):    ← 个数从大往小更新，`range(half, 0, -1)` 是倒着数到 1。倒着来是为了保证同一个数不会被用两次。
+ 10 |                 reach[count] |= reach[count - 1] << number    ← `<< number` 把整排灯往左挪 `number` 格，意思是「原来能凑的和都再加上这个数」；`|=` 把新亮的灯并进去，原来亮的仍然亮。
+ 11 |         for count in range(1, half + 1):    ← 现在检查小堆有 1 个、2 个……一直到 `half` 个数的每种情况。
+ 12 |             if total * count % n == 0:    ← `%` 是取余数：总和 × `count` 要能被 `n` 整除，小堆需要的和才是整数，不然这种个数不可能。
+ 13 |                 target = total * count // n    ← 算出小堆必须凑出的和。例子 1，`count` = 4 时是 36×4÷8 = 18。
+ 14 |                 if reach[count] >> target & 1:    ← `>> target` 把第 `target` 盏灯挪到最右边，`& 1` 看它亮不亮。亮着就说明真能凑出来。
+ 15 |                     return True    ← 能凑出来，交出「能」，函数结束。
+ 16 |         return False    ← 所有个数都试过了都不行，交出「不能」。例子 [3,1] 只能一个数一堆，平均数 3 和 1 不一样。
+
+=== ID: zt-distinct-subsequences-ii
+大厂真题 · Distinct Subsequences II（不同的子序列 II）
+题意：数一数一个字符串有多少种不同的非空子序列，结果对 10^9+7 取余。
+整体思路：准备 26 个格子，第几个格子就记「以这个字母结尾的不同子序列有几种」。每读到一个字母 `ch`：把之前所有的子序列后面都接上 `ch`，再加上只有 `ch` 一个字母的那种，就是以 `ch` 结尾的全部种类。直接把格子换成这个新数，旧的那些都被包含在里面，所以不会重复数。最后 26 个格子加起来。例子 "aba"：a 格 1，b 格 2，a 格变成 1+2+1=4，合计 4+2=6。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：26 个格子记以每个字母结尾的种数，读到字母就把它的格子换成全部之和 + 1
+  ★ 第 4 行：26 个格子，分别记以 a 到 z 结尾的不同子序列有几种
+  ★ 第 7 行：之前所有子序列后面都接上 ch，再加单独的 ch，直接换掉旧值不会重复
+  ★ 第 8 行：26 个格子加起来就是所有不同的子序列
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def distinctSubseqII(self, s: str) -> int:    ← 定义方法：`s` 是字符串，交出不同子序列的个数。类型标注只是说明书。
+  3 |         mod = 10 ** 9 + 7    ← 答案可能很大，要对 `mod`（10 的 9 次方再加 7）取余数，`**` 是「几次方」。
+  4 |         ends_with = [0] * 26    ← 26 个格子 `ends_with`，每个字母一个，记以它结尾的不同子序列有几种，先都是 0。
+  5 |         for ch in s:    ← 从左往右一个个拿字母 `ch`。
+  6 |             index = ord(ch) - ord('a')    ← 算出这个字母是第几个：`ord` 把字母变成编号，减去 'a' 的编号，'a' 就是 0、'b' 是 1。
+  7 |             ends_with[index] = (sum(ends_with) + 1) % mod    ← 以 `ch` 结尾的种类 = 之前所有子序列各接一个 `ch`（`sum` 全加起来）+ 单独一个 `ch` 的 1 种；直接覆盖旧数，免得重复数。
+  8 |         return sum(ends_with) % mod    ← 所有格子加起来再取余，就是答案。例子 "abc"：1、2、4 加起来是 7。
+
+=== ID: zt-best-sightseeing-pair
+大厂真题 · Best Sightseeing Pair（最佳观光组合）
+题意：从一排景点里挑两个，评分相加再减去它们的距离，最高能得几分？
+整体思路：把得分拆成两半：(values[i] + i) + (values[j] − j)。从左往右走，走到景点 j 就把它当右边那个，配上它左边「评分 + 位置」最大的景点，算出右边是 j 时的最高分；然后把 j 自己的「评分 + 位置」也和左边最好的比一比，留给后面的景点用。走一遍就知道最高分。例子 [8,1,5,2,6]：左边最好的是 8+0=8，配上 j=2 的 5−2=3，得 11，答 11。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：得分拆成左边评分加位置、右边评分减位置，一边走一边记左边最好的
+  ★ 第 6 行：把 j 当右边那个，配上左边最好的，算出得分
+  ★ 第 7 行：把 j 自己的评分加位置也比一比，留给后面的景点用
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def maxScoreSightseeingPair(self, values: List[int]) -> int:    ← 定义方法：`values` 是每个景点的评分，交出一对景点最高能得几分。类型标注只是说明书。
+  3 |         best_left = values[0]    ← 得分拆成 (`values[i] + i`) + (`values[j] - j`)。`best_left` 记左边景点里「评分 + 位置」最大的，一开始只有 0 号：8 + 0 = 8。
+  4 |         best_score = 0    ← `best_score` 记目前的最高分，先写 0；两个挨着的景点至少也有 1 分，所以 0 一定会被换掉。
+  5 |         for j in range(1, len(values)):    ← `range(1, len(values))` 让 `j` 从 1 号景点走到最后一个，`j` 当右边那个景点。
+  6 |             best_score = max(best_score, best_left + values[j] - j)    ← 右边是 `j` 时最好的得分 = `best_left` + `values[j] - j`，`max` 留下更大的。例子 j=2：8 + 5 - 2 = 11。
+  7 |             best_left = max(best_left, values[j] + j)    ← `j` 也可能是后面景点的好搭档：把它的 `values[j] + j` 和 `best_left` 比一比，留大的。
+  8 |         return best_score    ← 走完一遍，交出最高分。例子交出 11。
+
+=== ID: zt-painting-the-walls
+大厂真题 · Painting the Walls（给墙壁刷油漆）
+题意：付费师傅和免费师傅一起刷完所有墙，最少要花多少钱？
+整体思路：关键想法：付费师傅刷一堵花 `time` 时间的墙，免费师傅同时能刷 `time` 堵，所以花这份钱等于一下子搞定 1 + `time` 堵墙。问题就变成「挑几堵墙付钱，让搞定的墙加起来至少 n 堵，钱最少」，这是背包问题。用一张表 `best[k]` 记「搞定至少 k 堵墙最少花多少钱」，一堵一堵墙考虑要不要付钱请师傅刷它。例子 cost=[1,2,3,2]、time=[1,2,3,2]：付钱刷第 0 堵（搞定 2 堵）和第 1 堵（搞定 3 堵），一共 5 ≥ 4 堵，花 1+2=3。
+复杂度（页面上标的）：时间 O(n²) · 空间 O(n)
+这题的关键：付钱刷一堵墙等于搞定 1 + time 堵墙，变成凑够 n 堵墙的背包
+  ★ 第 6 行：墙数倒着走，每堵墙最多只付一次钱
+  ★ 第 7 行：付钱刷这堵墙能搞定 1 + time 堵，前面只要搞定剩下的就行
+  ★ 第 8 行：这堵墙付钱或者不付钱，挑花钱少的
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def paintWalls(self, cost: list[int], time: list[int]) -> int:    ← 定义方法：`cost` 是每堵墙的价钱，`time` 是每堵墙要的时间，交出最少花的钱。
+  3 |         n = len(cost)    ← `n` 是墙的总数，`len` 数一数列表有多长。
+  4 |         best = [0] + [float("inf")] * n    ← 一张表 `best`：`best[k]` 是「搞定至少 k 堵墙最少花多少钱」。搞定 0 堵不花钱；其他先写成无穷大 `float("inf")`，表示还做不到。
+  5 |         for wall_cost, wall_time in zip(cost, time):    ← `zip` 把两个列表并排拿：每次拿一堵墙的价钱 `wall_cost` 和时间 `wall_time`，考虑要不要付钱刷它。
+  6 |             for done in range(n, 0, -1):    ← 从大往小更新表（`range(n, 0, -1)` 是 n, n-1, …, 1），这样同一堵墙不会被付两次钱。
+  7 |                 before = max(0, done - wall_time - 1)    ← 付钱刷这堵墙能搞定 1 + `wall_time` 堵，所以之前只需要搞定 `done - wall_time - 1` 堵；变成负数就当 0（`max` 取大的那个）。
+  8 |                 best[done] = min(best[done], best[before] + wall_cost)    ← 两种选择取便宜的（`min`）：不付这堵墙的钱，或者在 `before` 的基础上加上这堵墙的价钱。
+  9 |         return best[n]    ← 表的最后一格就是搞定全部 `n` 堵墙的最少花费。例子 1 答 3。
+
+=== ID: zt-maximum-frequency-after-subarray-operation
+大厂真题 · Maximum Frequency After Subarray Operation（子数组操作后的最大频率）
+题意：挑一段连着的数都加上同一个整数 x，做完后数组里最多能有几个 k？
+整体思路：把数组切成三段：改之前、改的那段、改之后。改的那段里挑一个数 v，整段加上 k−v，段里的 v 全变成 k，可段里原来的 k 就变走了；前后两段的 k 不变。从左往右走，一边走一边记三种情况的最好成绩：还没开始改（数 k）、正在改 v（数 v，接着改或从这里开始改，挑好的）、已经改完（接着数 k）。例子 2：开头的 10 留着，后面一整段加 8，三个 2 变成 10，答 4。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)（只用一张 51 格的小表）
+这题的关键：一边走一边记三种情况：还没改、正在改某个数、已经改完，取最好
+  ★ 第 8 行：遇到 k 而且还没开始改，就多数一个 k
+  ★ 第 9 行：已经改完的情况，遇到 k 也能多数一个
+  ★ 第 11 行：正在改 v：接着改，或者带着前面的 k 从这里开始改，挑好的再加 1
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def maxFrequency(self, nums: List[int], k: int) -> int:    ← 定义方法：`nums` 是一串数，`k` 是想要的数，挑一段全加上同一个数，交出最多能有几个 `k`。类型标注只是说明书。
+  3 |         k_before = 0    ← 把数组切成三段：改之前、改的那段、改之后。`k_before` 记「还没开始改」时看到了几个 `k`。
+  4 |         best = 0    ← `best` 记「已经开始改了」（那段可能还在改，也可能改完了）时最多有几个 `k`，先是 0。
+  5 |         changing = [0] * 51    ← `changing[v]` 记「正在把 `v` 改成 `k`、这段刚好停在一个 `v` 上」时最多有几个 `k`。数都在 1 到 50，开 51 格就够。
+  6 |         for number in nums:    ← 从左往右一个一个看。
+  7 |             if number == k:    ← 如果这个数本来就是 `k`，
+  8 |                 k_before += 1    ← 还没开始改的话，它就是一个 `k`，`k_before` 加 1。
+  9 |                 best += 1    ← 改的那段可以在它前面结束，它留在「改之后」里还是 `k`，所以 `best` 也加 1。
+ 10 |             else:    ← 否则这个数是别的数，可以把它改成 `k`：
+ 11 |                 changing[number] = max(changing[number], k_before) + 1    ← 要么接着之前那段改（`changing[number]`），要么从这里新开一段（前面有 `k_before` 个 `k`），挑大的，再算上它自己。例子 2：第二个 5 时 max(2, 1) + 1 = 3。
+ 12 |                 best = max(best, changing[number])    ← 改的那段停在这里如果更好，就更新 `best`。
+ 13 |         return best    ← 交出 `best`。x 可以是 0（等于没改），`best` 每遇到 `k` 都加 1，所以不会比原来 `k` 的个数少。例子 2 交出 4。
+
+=== ID: zt-maximum-walls-destroyed-by-robots
+大厂真题 · Maximum Walls Destroyed by Robots（可以被机器人摧毁的最大墙壁数目）
+题意：直线上的机器人各朝左或朝右开一枪，最多能打掉几堵墙？
+整体思路：先把机器人按位置排好，墙也排好。朝左打，能从「左边邻居右边一格」打到自己；朝右打，能从自己打到「右边邻居左边一格」（还要看射程够不够）。只有相邻两个「左边的朝右、右边的朝左」时范围才会叠住，叠住的墙不能算两次。所以从左往右走，只记两个数：最后一个机器人朝左时、朝右时，最多一共打掉几堵。数一段里有几堵墙用二分查找。例子 2：位置 2 朝左打掉 2，位置 10 朝左打掉 5 和 7，答案 3。
+复杂度（页面上标的）：时间 O(n log n + m log m) · 空间 O(n + m)（n 是机器人个数，m 是墙的个数）
+这题的关键：每个机器人朝左或朝右，只记最后一个朝左、朝右时的最多墙数，叠住的墙别算两次
+  ★ 第 11 行：墙排好序后用二分数出一段里有几堵墙
+  ★ 第 24 行：这次朝左：上一个如果朝右，要减掉两边叠住的墙
+  ★ 第 25 行：这次朝右：不会和前面叠住，前面朝左朝右取大的就行
+代码（行号 | 代码 | 这一行的解析）：
+  1 | import bisect    ← `bisect` 是 Python 自带的二分查找工具：在排好序的列表里，很快找到某个数该排在第几个。
+  3 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  4 |     def maxWalls(self, robots: List[int], distance: List[int], walls: List[int]) -> int:    ← 定义方法：`robots` 是机器人的位置，`distance` 是各自子弹最远飞多远，`walls` 是墙的位置，交出最多打掉几堵墙。类型标注只是说明书。
+  5 |         pairs = sorted(zip(robots, distance))    ← `zip` 把每个机器人的位置和射程配成一对，`sorted` 再按位置从左到右排好。例子 2：[(2,1),(10,5)]。
+  6 |         walls = sorted(walls)    ← 墙的位置也从小到大排好，后面才能用二分查找数墙。例子 2：[2,5,7]。
+  8 |         def count(low, high):    ← 定义帮手 `count`：数一数位置在 `low` 到 `high` 之间（两头都算）的墙有几堵。
+  9 |             if low > high:    ← 如果 `low` 比 `high` 还大，这一段是空的……
+ 10 |                 return 0    ← ……一堵墙也没有，交出 0。
+ 11 |             return bisect.bisect_right(walls, high) - bisect.bisect_left(walls, low)    ← `bisect_right(walls, high)` 是「不超过 `high` 的墙有几堵」，`bisect_left(walls, low)` 是「比 `low` 小的墙有几堵」，一减就是这一段的墙数。
+ 13 |         left_best = 0    ← `left_best`：已经看过的机器人里，如果最后看的那个朝左打，最多一共能打掉几堵墙。一开始一个都没看，是 0。
+ 14 |         right_best = 0    ← `right_best`：一样，但最后看的那个朝右打。
+ 15 |         last_right_end = float('-inf')    ← `last_right_end` 是上一个机器人朝右打最远到哪。一开始没有上一个，用负无穷 `float('-inf')`（比谁都小）表示什么都没打到。
+ 16 |         for i, (place, reach) in enumerate(pairs):    ← 从左到右一个一个看机器人：`i` 是第几个，`place` 是它的位置，`reach` 是射程。
+ 17 |             left_end = place - reach    ← 朝左打，最远能到 `place - reach`……
+ 18 |             if i > 0:    ← ……但如果左边还有机器人（`i > 0`）……
+ 19 |                 left_end = max(left_end, pairs[i - 1][0] + 1)    ← ……子弹会被它挡住，最远只到它右边一格（它那一格的墙打不到）。`max` 取靠右的那个。例子 2：位置 10 朝左，10-5=5，左邻居在 2，最远到 5。
+ 20 |             right_end = place + reach    ← 朝右打，最远能到 `place + reach`……
+ 21 |             if i + 1 < len(pairs):    ← ……但如果右边还有机器人……
+ 22 |                 right_end = min(right_end, pairs[i + 1][0] - 1)    ← ……最远只到它左边一格。`min` 取靠左的那个。
+ 23 |             overlap = count(left_end, last_right_end)    ← 上一个朝右打到 `last_right_end`，这一个朝左打到 `left_end`，夹在中间的墙两个都打得到。`overlap` 数出这些墙，免得算两次。
+ 24 |             new_left = count(left_end, place) + max(left_best, right_best - overlap)    ← 这个朝左：打掉 `left_end` 到 `place` 的墙，再加上前面最好的结果；前面最后一个朝右的话，要减去叠住的墙。先存进 `new_left`。
+ 25 |             right_best = count(place, right_end) + max(left_best, right_best)    ← 这个朝右：打掉 `place` 到 `right_end` 的墙，这一段和前面的都不会叠住，直接加上前面两种里更好的那个。
+ 26 |             left_best = new_left    ← 现在才把 `left_best` 换成新的：上一行还要用旧的 `left_best`，所以刚才先存在 `new_left` 里。
+ 27 |             last_right_end = right_end    ← 记下这个机器人朝右最远到哪，给下一个机器人算叠住的墙用。
+ 28 |         return max(left_best, right_best)    ← 最后一个机器人朝左或朝右，选打掉更多的交出去。例子 2：位置 2 朝左打掉 2，位置 10 朝左打掉 5 和 7，交出 3。
+
+=== ID: zt-minimum-cost-to-convert-string-iii
+大厂真题 · Minimum Cost to Convert String III（转换字符串的最小成本 III）
+题意：用替换规则把 source 改成 target，每个位置只能被改一次，最少花多少？
+整体思路：每个位置最多被规则用一次，所以用过规则的那些段互不重叠，每段换之前都还是 source 原来的字。于是从左往右算 best[i]：前 i 个字母都变好最少花多少。第 i 个字母本来就和目标一样，就能直接接着 best[i-1]；或者某条规则正好盖住以第 i 个字母结尾的一段：样子对得上原来的字、换上的字正好是目标那段，就试 best[这段开头] + 基本花费 + * 的个数，挑最小的。例子 1：he→wo 花 3，llo→rld 花 4，答 7。
+复杂度（页面上标的）：时间 O(n × m × L) · 空间 O(n)（m 是规则条数，L 是规则长度，最多 20）
+这题的关键：best[i] 是前 i 个变好的最少花费：字母本来一样就直接接，或枚举规则盖住结尾一段
+  ★ 第 12 行：这个字母本来就和目标一样，不花钱直接接上
+  ★ 第 17 行：规则换上的字必须正好是目标这一段，不是就跳过
+  ★ 第 21 行：用这条规则盖住最后一段，试试会不会更便宜
+代码（行号 | 代码 | 这一行的解析）：
+  1 | import math    ← `import math` 把数学工具箱拿进来，要用里面的 `math.inf`（无穷大），表示「还做不到」。
+  3 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  4 |     def minCost(self, source: str, target: str, rules: list[list[str]], costs: list[int]) -> int:    ← 定义方法：要把 `source` 变成 `target`；`rules` 里每条规则是 [样子, 换成什么]，`costs` 是每条规则的基本花费。交出最少花费，做不到交 -1。
+  5 |         n = len(source)    ← `n` 是 `source` 的长度。
+  6 |         if len(target) != n:    ← 规则换之前和换之后一样长，字符串长度不会变；如果两个字符串不一样长……
+  7 |             return -1    ← ……怎么换都变不成，交出 -1。
+  8 |         best = [math.inf] * (n + 1)    ← `best[i]` 记「把前 i 个字母都变好，最少花多少」。先全写成无穷大（还做不到）。`[x] * (n + 1)` 是做一个有 n + 1 格的列表。
+  9 |         best[0] = 0    ← 前 0 个字母什么都不用做，花 0。
+ 10 |         for end in range(1, n + 1):    ← `end` 从 1 数到 `n`，一个一个算 `best[end]`：前 `end` 个字母怎么变最省。
+ 11 |             if source[end - 1] == target[end - 1]:    ← 如果第 `end` 个字母（下标是 `end - 1`）本来就和目标一样……
+ 12 |                 best[end] = best[end - 1]    ← ……可以不动它，花费和前 `end - 1` 个一样。
+ 13 |             for (pattern, replacement), cost in zip(rules, costs):    ← 再试每条规则，看它能不能正好盖住以第 `end` 个字母结尾的一段。`zip` 把规则和花费一对一对拿出来，`(pattern, replacement)` 把规则拆成样子和换成的字。
+ 14 |                 start = end - len(pattern)    ← 这一段的开头 `start` = 结尾减去规则的长度，这一段就是下标 `start` 到 `end - 1`。
+ 15 |                 if start < 0 or best[start] == math.inf:    ← 开头跑到字符串前面去了（小于 0），或者前 `start` 个字母根本变不好……
+ 16 |                     continue    ← ……这条规则用不上，`continue` 跳过它，试下一条。
+ 17 |                 if target[start:end] != replacement:    ← 切片 `target[start:end]` 是目标里这一段。换上去的字必须正好是它，不一样……
+ 18 |                     continue    ← ……也用不上，跳过。
+ 19 |                 if self.fits(pattern, source[start:end]):    ← 再请下面写的小帮手 `fits` 检查：样子能不能对上 `source` 里这一段（`*` 对什么字母都行）。每个位置只能用一次，所以这段还是原来的字。
+ 20 |                     price = cost + pattern.count("*")    ← 能用！这次花费 = 基本花费 + 样子里 `*` 的个数（`count` 数有几个 `*`）。
+ 21 |                     best[end] = min(best[end], best[start] + price)    ← 前 `start` 个的最少花费加上这次，如果比现在记的还省就换成它（`min` 挑小的）。例子 1：best[2] 是 3，best[5] 是 3 + 4 = 7。
+ 22 |         if best[n] == math.inf:    ← 全算完，如果 `best[n]` 还是无穷大……
+ 23 |             return -1    ← ……说明怎么都变不成，交出 -1。例子 4 就是这样：bd 和目标 bc 对不上。
+ 24 |         return best[n]    ← 否则交出最少花费。例子 1 交出 7。
+ 26 |     def fits(self, pattern: str, piece: str) -> bool:    ← `fits` 是一个小帮手：检查样子 `pattern` 能不能对上一段字 `piece`，交出 `True`（能）或 `False`（不能）。
+ 27 |         for want, have in zip(pattern, piece):    ← `zip` 把两边同一个位置的字一对一对拿出来：`want` 是样子里的字，`have` 是原来的字。
+ 28 |             if want != "*" and want != have:    ← 如果样子里这个字不是 `*`，又和原来的字不一样……
+ 29 |                 return False    ← ……对不上，交出 `False`。
+ 30 |         return True    ← 每个位置都对上了，交出 `True`。例子 2：c*t 对 cat，c 对 c，* 对 a，t 对 t。
+
+=== ID: zt-minimum-sideway-jumps
+大厂真题 · Minimum Sideway Jumps（最少侧跳次数）
+题意：青蛙在 3 条跑道上往前跑，遇到障碍要换跑道，最少换几次？
+整体思路：从左往右一个点一个点走，记下走到这个点时站在每条跑道上最少侧跳了几次。开始在点 0：跑道 2 是 0 次，跑道 1、3 是 1 次。走到下一个点：直接往前走次数不变，但有障碍的跑道站不了，记成「到不了」。然后在这个点还能侧跳：每条没障碍的跑道，都能从这个点最好的跑道多跳 1 次过来，取少的。到了终点，三条跑道里最少的就是答案。例子 1 [0,1,2,3,0]：最少侧跳 2 次。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：一个点一个点往前走，记下每条跑道最少侧跳几次，有障碍就到不了
+  ★ 第 7 行：有障碍的跑道站不了，记成到不了
+  ★ 第 8 行：找出这个点最好的那条跑道
+  ★ 第 11 行：从最好的跑道侧跳 1 次过来，和直接往前走比，取少的
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def minSideJumps(self, obstacles: List[int]) -> int:    ← 定义方法：`obstacles[i]` 说点 `i` 的哪条跑道有障碍（0 是没有），交出青蛙从点 0 的跑道 2 到终点最少要侧跳几次。类型标注只是说明书。
+  3 |         jumps = [1, 0, 1]    ← `jumps` 记走到当前这个点、站在三条跑道上各最少侧跳几次（列表第 0、1、2 格是跑道 1、2、3）。点 0：本来就在跑道 2 是 0 次，侧跳到跑道 1 或 3 要 1 次。
+  4 |         for point in range(1, len(obstacles)):    ← 从点 1 开始一个点一个点往前走，`point` 是点的编号（`range(1, len(obstacles))` 是 1 一直到最后一个点）。
+  5 |             blocked = obstacles[point]    ← `blocked` 是这个点有障碍的跑道，0 表示没有障碍。
+  6 |             if blocked != 0:    ← 如果这个点有障碍（`!=` 是「不等于」）……
+  7 |                 jumps[blocked - 1] = float('inf')    ← ……那条跑道站不了青蛙，次数写成无穷大 `float('inf')`，表示到不了。跑道号减 1 才是列表里的格子。
+  8 |             fewest = min(jumps)    ← `fewest` 是这个点三条跑道里最少的侧跳次数（`min` 找最小的）。
+  9 |             for lane in range(3):    ← 再看三条跑道，`lane` 是 0、1、2。
+ 10 |                 if lane != blocked - 1:    ← 有障碍的那条跑道不能侧跳过去，要跳过它（没有障碍时 `blocked - 1` 是 -1，哪条跑道都不会被跳过）。
+ 11 |                     jumps[lane] = min(jumps[lane], fewest + 1)    ← 在这个点可以从最好的跑道侧跳过来，多 1 次；和直接往前走过来比，谁少用谁。例子 1：点 2 的跑道 1 原来到不了，从跑道 3 侧跳过来是 1 + 1 = 2。
+ 12 |         return min(jumps)    ← 到了终点，三条跑道里最少的次数就是答案。例子 1 交出 2。
+
+=== ID: zt-maximize-total-cost-of-alternating-subarrays
+大厂真题 · Maximize Total Cost of Alternating Subarrays（最大化子数组的总成本）
+题意：把一串数切成几段，每段按「加、减、加、减」算分，总分最多是多少？
+整体思路：换个角度看：每个数前面要么是加号，要么是减号。第一个数一定是加号；一个数能用减号，只有当它前面那个数是加号（接在同一段里）；一个数随时都可以用加号（开一段新的就行）。所以从左往右走，只要记两个本子：`plus_best` 是「当前这个数用加号」时最高的分，`minus_best` 是「用减号」时最高的分。例子 1：1 加、-2 减、3 加、4 加，得 1 + 2 + 3 + 4 = 10。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：每个数前面要么加号要么减号，记住两种情况各自最高的分
+  ★ 第 6 行：用加号随时都行，开新的一段就可以，接在两种情况里更好的那个后面
+  ★ 第 7 行：用减号只能接在前一个数用加号的后面
+  ★ 第 10 行：最后一个数用加号还是减号都可以，挑分更高的那个
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def maximumTotalCost(self, nums: List[int]) -> int:    ← 定义方法：`nums` 是一串数字，交出最高的总分。类型标注只是说明书。
+  3 |         plus_best = nums[0]    ← 第一个数一定是一段的开头，只能用加号，所以「用加号」的最高分就是它自己。
+  4 |         minus_best = float("-inf")    ← 第一个数不能用减号，先记成负无穷大（`float("-inf")`，比任何数都小），表示「不可能」。
+  5 |         for number in nums[1:]:    ← 从第二个数开始一个一个看（`nums[1:]` 是去掉第一个以后剩下的）。
+  6 |             new_plus = max(plus_best, minus_best) + number    ← 这个数用加号：前面那个数不管是加号还是减号都行（开新的一段，或者接在减号后面），挑分高的再加上它。
+  7 |             new_minus = plus_best - number    ← 这个数用减号：前面那个数必须是加号，接在同一段里，再减去它。例子 1 的 -2：1 - (-2) = 3。
+  8 |             plus_best = new_plus    ← 两个新分数都算好了再一起换上，免得算 `new_minus` 时用到已经改过的数。
+  9 |             minus_best = new_minus    ← 把「用减号」的最高分也换成新的。
+ 10 |         return max(plus_best, minus_best)    ← 最后一个数用加号或减号都行，交出大的那个。例子 1 得 10。
+
+=== ID: zt-minimum-cost-good-caption
+大厂真题 · Minimum Cost Good Caption（变成好标题的最少代价）
+题意：把一串小写字母改成「每个字母都在至少 3 个相同字母连成的一组里」，改的次数要最少。
+整体思路：倒着填一张表：`cost[i][letter]` 是第 i 个字母改成 `letter` 时，从这里到最后最少挪几次。每一格有两种走法：一是下一个字母接着用它；二是连着三个都改成它，这一组结束，后面开新组（只有后面还够 3 个字母时才能开）。所以每组都至少 3 个。一样省时，挑第一个不同的字母更小的走法。最后从头照着记下的走法拼出答案。例子 1 "cdcd"：全改成 c 或全改成 d 都要 2 次，c 更小，答 "cccc"。
+复杂度（页面上标的）：时间 O(26n) · 空间 O(26n)
+这题的关键：倒着填表：每个字母要么跟下一个同字母，要么三个一组结束开新组
+  ★ 第 13 行：走法一：下一个字母接着用同一个字母，花的次数往后累加
+  ★ 第 17 行：走法二：连着三个都改成它，后面接最省的新组
+  ★ 第 18 行：新组更省，或者一样省但下一组字母更小，就选它
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def minCostGoodCaption(self, caption: str) -> str:    ← 定义方法：`caption` 是一串小写字母，交出改好以后的字符串（`str`）。类型标注只是说明书。
+  3 |         n = len(caption)    ← `n` 是字母的个数，`len` 是数一数有几个。
+  4 |         if n < 3:    ← 如果不到 3 个字母……
+  5 |             return ""    ← ……怎么改都凑不出 3 个一组，交出空字符串 ""。例子 3 "bc" 就是这样。
+  6 |         numbers = [ord(ch) - ord("a") for ch in caption]    ← `ord` 把字母变成编号，减去 `ord("a")` 后 a 是 0、b 是 1……z 是 25。把字母挪一格，就是编号加 1 或减 1。例子 1 变成 [2,3,2,3]。
+  7 |         cost = [[0] * 26 for _ in range(n + 1)]    ← `cost[i][letter]`：第 i 个字母改成 `letter` 时，从第 i 个到最后最少要挪几次。多做一行 `cost[n]`，表示后面没有字母了，花 0 次。
+  8 |         best_letter = [0] * n    ← `best_letter[i]` 记：从第 i 个开始一个新组时，用哪个字母最省；一样省就记最小的那个字母。
+  9 |         start_new = [[False] * 26 for _ in range(n)]    ← `start_new[i][letter]` 记走法：`True` 表示第 i、i+1、i+2 个都改成 `letter`，这一组到这里结束，下一个字母开始新的一组。
+ 10 |         for i in range(n - 1, -1, -1):    ← 倒着从最后一个字母往前算（`range(n - 1, -1, -1)` 是 n-1、n-2……一直到 0），因为每一格都要用到后面已经算好的格子。
+ 11 |             for letter in range(26):    ← 把 26 个字母都试一遍，`letter` 从 0 到 25。
+ 12 |                 change = abs(numbers[i] - letter)    ← 把第 i 个字母改成 `letter` 要挪几次：`abs` 是去掉负号，就是两个编号差多少。例子 1 把 d（3）改成 c（2）要挪 1 次。
+ 13 |                 cost[i][letter] = change + cost[i + 1][letter]    ← 走法一：后一个字母也用 `letter`，和它在同一组。花费 = 这一个的 `change` + `cost[i + 1][letter]`。一直接到末尾也可以。
+ 14 |                 if i <= n - 6:    ← 走法二要从第 i+3 个开始新的一组，新组也要至少 3 个字母，所以从第 i+3 个起至少还得有 3 个，也就是 `i <= n - 6`。
+ 15 |                     next_best = best_letter[i + 3]    ← 新的一组用后面已经算好的最省字母 `next_best`。
+ 16 |                     three = change + abs(numbers[i + 1] - letter) + abs(numbers[i + 2] - letter)    ← 第 i、i+1、i+2 个都改成 `letter`，一共要挪几次。
+ 17 |                     cost_new = three + cost[i + 3][next_best]    ← 走法二的总花费：这三个的花费，加上从 i+3 开始的新组最少的花费。
+ 18 |                     if cost_new < cost[i][letter] or (cost_new == cost[i][letter] and next_best < letter):    ← 走法二更省，或者一样省但更小：两种走法前三个字母一样，第一个不同在第 i+3 个，走法一是 `letter`，走法二是 `next_best`……
+ 19 |                         cost[i][letter] = cost_new    ← ……就换成走法二的花费……
+ 20 |                         start_new[i][letter] = True    ← ……并记下：在这里结束这一组，后面开新组。
+ 21 |             best_letter[i] = cost[i].index(min(cost[i]))    ← 26 个字母都算好了：`min` 找最少的花费，`index` 找它第一次出现的位置，也就是最省的字母里最小的那个。
+ 22 |         pieces = []    ← `pieces` 用来一块一块拼出答案。
+ 23 |         i = 0    ← 从第 0 个字母开始拼。
+ 24 |         letter = best_letter[0]    ← 第一组用整串最省的字母（一样省就用最小的），答案的第一个字母就尽量小。例子 1 是 c（编号 2）。
+ 25 |         while i < n:    ← 还没拼到最后，就一直拼。
+ 26 |             if start_new[i][letter]:    ← 如果这里记的是走法二……
+ 27 |                 pieces.append(chr(ord("a") + letter) * 3)    ← ……拼上 3 个 `letter`：`chr` 把编号变回字母，`* 3` 是重复 3 遍……
+ 28 |                 i += 3    ← ……一下跳过这三个……
+ 29 |                 letter = best_letter[i]    ← ……新的一组换成记好的最省字母。
+ 30 |             else:    ← 否则是走法一……
+ 31 |                 pieces.append(chr(ord("a") + letter))    ← ……只拼上一个 `letter`。
+ 32 |                 i += 1    ← 往后挪一个，继续用同一个字母。
+ 33 |         return "".join(pieces)    ← `join` 把小块连成一个字符串交出。例子 1 交出 "cccc"，例子 2 交出 "aaa"。

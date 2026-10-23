@@ -1,0 +1,2749 @@
+=== ID: find-median-in-a-data-stream
+原题：295. Find Median From Data Stream（数据流的中位数）
+--- 卡 baby：🍼 宝宝题「负数盒子找最大」
+题目：最小堆（总能最快拿出最小数的盒子）总把最小的放最前面。想让最大的跑到最前面？小窍门：每个数都存成负数。把 `nums` 一个个存成负数放进 `small`，再交出里面真正最大的数。
+参数：nums
+答案代码：
+```python
+import heapq
+def top_of_box(nums: list[int]) -> int:
+    small = []
+    for x in nums:
+        heapq.heappush(small, -x)
+    return -small[0]
+```
+--- 卡 mini：🧩 热身小题「两个盒子找中间」
+题目：数一个个加进来（按 nums 的顺序），每加一个就报一次中位数（排好后正中间的数，有两个就取平均）。用两个堆：左盒装小的一半（存负数），右盒装大的一半，左盒可以多一个。
+参数：nums
+答案代码：
+```python
+import heapq
+def medians(nums: list[int]) -> list[float]:
+    small, large, res = [], [], []
+    for x in nums:
+        heapq.heappush(small, -x)
+        heapq.heappush(large, -heapq.heappop(small))
+        if len(large) > len(small):
+            heapq.heappush(small, -heapq.heappop(large))
+        if len(small) > len(large):
+            res.append(float(-small[0]))
+        else:
+            res.append((-small[0] + large[0]) / 2)
+    return res
+```
+--- 卡 v3：🏢 大厂面试追问 2「平均数比中位数大多少」
+原题 随时说出所有数的中位数 → 改成 随时说出「平均数减中位数」，看数据偏大还是偏小
+面试官问：如果还想随时知道平均数比中位数大多少（看数据偏不偏）呢？
+题目：做一个 `MedianFinder`：`addNum` 把一个整数加进来；`findSkew` 随时说出现在所有数的平均数减去中位数（小数）。一个数也没有就交出 0.0。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(n)，另一个没写）
+答案代码：
+```python
+import heapq
+
+class MedianFinder:
+
+    def __init__(self):
+        self.m_small = []
+        self.m_large = []
+        self.total_sum = 0
+
+    def addNum(self, num: int) -> None:
+        self.total_sum += num
+        heapq.heappush(self.m_small, -num)
+        if self.m_large:
+            left_max = -self.m_small[0]
+            right_min = self.m_large[0]
+            if left_max > right_min:
+                moved = -heapq.heappop(self.m_small)
+                heapq.heappush(self.m_large, moved)
+        if len(self.m_small) > len(self.m_large) + 1:
+            moved = -heapq.heappop(self.m_small)
+            heapq.heappush(self.m_large, moved)
+        if len(self.m_large) > len(self.m_small):
+            moved = heapq.heappop(self.m_large)
+            heapq.heappush(self.m_small, -moved)
+
+    def findSkew(self) -> float:
+        total = len(self.m_small) + len(self.m_large)
+        if total == 0:
+            return 0.0
+        if len(self.m_small) > len(self.m_large):
+            return self.total_sum / total - float(-self.m_small[0])
+        return self.total_sum / total - (-self.m_small[0] + self.m_large[0]) / 2
+```
+--- 卡 v5：🏢 大厂面试追问 3「能删数的中位数」
+原题 数只会加进来，没有删除；随时说出现在所有数的中位数 → 改成 多了 `removeNum`：可以删掉一个已经加进来的数，删完之后仍然随时说出中位数
+面试官问：如果还要支持删除一个已经加进来的数，随时还能说出中位数，怎么做？
+题目：做一个随时能说出中位数的盒子 `MedianFinder`，有三个操作：`addNum` 加进一个数；`removeNum` 删掉一个数（保证它现在在盒子里，有好几个一样的数时只删其中一个）；`findMedian` 说出现在所有数的中位数（个数是双数时取中间两个的平均，保证至少有一个数）。每个操作都要很快，删除时不能把堆整个重新整理。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(n)，另一个没写）
+答案代码：
+```python
+import heapq
+
+class MedianFinder:
+    def __init__(self):
+
+        self.m_small = []
+
+
+        self.m_large = []
+
+        self.gap = 0
+        self.late = defaultdict(int)
+
+    def addNum(self, num: int) -> None:
+
+        heapq.heappush(self.m_small, -num)
+        self.gap += 1
+
+        if self.m_large:
+
+            left_max = -self.m_small[0]
+
+
+            right_min = self.m_large[0]
+
+
+            if left_max > right_min:
+
+                moved = -heapq.heappop(self.m_small)
+
+
+                heapq.heappush(self.m_large, moved)
+                self.gap -= 2
+
+        self.balance()
+
+    def balance(self):
+        self.clean()
+
+        if self.gap > 1:
+            moved = -heapq.heappop(self.m_small)
+            heapq.heappush(self.m_large, moved)
+            self.gap -= 2
+
+        if self.gap < 0:
+            moved = heapq.heappop(self.m_large)
+            heapq.heappush(self.m_small, -moved)
+            self.gap += 2
+        self.clean()
+
+    def clean(self):
+        while self.m_small and self.late[("small", -self.m_small[0])] > 0:
+            self.late[("small", -self.m_small[0])] -= 1
+            heapq.heappop(self.m_small)
+        while self.m_large and self.late[("large", self.m_large[0])] > 0:
+            self.late[("large", self.m_large[0])] -= 1
+            heapq.heappop(self.m_large)
+
+    def removeNum(self, num: int) -> None:
+        if num <= -self.m_small[0]:
+            self.late[("small", num)] += 1
+            self.gap -= 1
+        else:
+            self.late[("large", num)] += 1
+            self.gap += 1
+        self.balance()
+
+    def findMedian(self) -> float:
+
+        if not self.m_small:
+            return 0.0
+
+
+        if self.gap == 1:
+            return float(-self.m_small[0])
+
+
+        return (-self.m_small[0] + self.m_large[0]) / 2
+```
+--- 卡 v0：🔀 变式 1「偏小的中位数」
+原题 一样多（双数个）时，中位数是中间两个数的平均 → 改成 一样多（双数个）时，交出中间两个数里小的那个
+题目：数一个一个用 `addNum` 加进来，`findMedian` 要说出现在的中位数，也就是排好队后站在正中间的数。一共单数个时和原题一样；双数个时不取平均，交出中间两个数里小的那个。保证 `findMedian` 时至少已经有一个数。
+参数：（设计题：一串操作）
+答案代码：
+```python
+import heapq
+
+class MedianFinder:
+    def __init__(self):
+
+        self.m_small = []
+
+
+        self.m_large = []
+
+    def addNum(self, num: int) -> None:
+
+
+
+
+
+        heapq.heappush(self.m_small, -num)
+
+
+
+
+        if self.m_large:
+
+            left_max = -self.m_small[0]
+
+
+            right_min = self.m_large[0]
+
+
+            if left_max > right_min:
+
+                moved = -heapq.heappop(self.m_small)
+
+
+                heapq.heappush(self.m_large, moved)
+
+
+
+
+
+
+        if len(self.m_small) > len(self.m_large) + 1:
+            moved = -heapq.heappop(self.m_small)
+            heapq.heappush(self.m_large, moved)
+
+
+        if len(self.m_large) > len(self.m_small):
+            moved = heapq.heappop(self.m_large)
+            heapq.heappush(self.m_small, -moved)
+
+    def findMedian(self) -> float:
+
+        total = len(self.m_small) + len(self.m_large)
+
+        if total == 0:
+            return 0.0
+
+
+        if len(self.m_small) > len(self.m_large):
+            return float(-self.m_small[0])
+
+
+        return float(-self.m_small[0])
+```
+--- 卡 v1：🔀 变式 2「不算重复的中位数」
+原题 加进来的每个数都算，一样的数也各算一个 → 改成 一样的数只算一次，求不一样的那些数的中位数
+题目：数一个一个用 `addNum` 加进来，可能有重复的。`findMedian` 要说出中位数，但一样的数只算一个：把出现过的不同的数排好队，单数个交出正中间那个，双数个交出中间两个的平均。保证 `findMedian` 时至少已经有一个数。
+参数：（设计题：一串操作）
+答案代码：
+```python
+import heapq
+
+class MedianFinder:
+    def __init__(self):
+
+        self.m_small = []
+
+
+        self.m_large = []
+        self.seen = set()
+
+    def addNum(self, num: int) -> None:
+
+        if num in self.seen:
+            return
+        self.seen.add(num)
+
+
+
+
+
+
+        heapq.heappush(self.m_small, -num)
+
+
+
+
+        if self.m_large:
+
+            left_max = -self.m_small[0]
+
+
+            right_min = self.m_large[0]
+
+
+            if left_max > right_min:
+
+                moved = -heapq.heappop(self.m_small)
+
+
+                heapq.heappush(self.m_large, moved)
+
+
+
+
+
+
+        if len(self.m_small) > len(self.m_large) + 1:
+            moved = -heapq.heappop(self.m_small)
+            heapq.heappush(self.m_large, moved)
+
+
+        if len(self.m_large) > len(self.m_small):
+            moved = heapq.heappop(self.m_large)
+            heapq.heappush(self.m_small, -moved)
+
+    def findMedian(self) -> float:
+
+        total = len(self.m_small) + len(self.m_large)
+
+        if total == 0:
+            return 0.0
+
+
+        if len(self.m_small) > len(self.m_large):
+            return float(-self.m_small[0])
+
+
+        return (-self.m_small[0] + self.m_large[0]) / 2
+```
+--- 卡 v4：🔀 变式 3「较小那一半的和」
+原题 随时说出所有数的中位数 → 改成 随时说出排好后较小的那一半数的和（个数是单数时，中间那个也算在较小的一半里）
+题目：做一个 `MedianFinder`：`addNum` 把一个整数加进来；`lowerHalfSum` 随时说出现在所有数里较小的那一半的和。把所有数从小到大排好，一共 n 个数，就取最小的 (n + 1) // 2 个（单数个时，中间那个数也算在里面）。一个数也没有就交出 0。
+参数：（设计题：一串操作）
+答案代码：
+```python
+import heapq
+
+class MedianFinder:
+
+    def __init__(self):
+        self.m_small = []
+        self.m_large = []
+        self.small_sum = 0
+
+    def addNum(self, num: int) -> None:
+        heapq.heappush(self.m_small, -num)
+        self.small_sum += num
+        if self.m_large:
+            left_max = -self.m_small[0]
+            right_min = self.m_large[0]
+            if left_max > right_min:
+                moved = -heapq.heappop(self.m_small)
+                self.small_sum -= moved
+                heapq.heappush(self.m_large, moved)
+        if len(self.m_small) > len(self.m_large) + 1:
+            moved = -heapq.heappop(self.m_small)
+            self.small_sum -= moved
+            heapq.heappush(self.m_large, moved)
+        if len(self.m_large) > len(self.m_small):
+            moved = heapq.heappop(self.m_large)
+            heapq.heappush(self.m_small, -moved)
+            self.small_sum += moved
+
+    def lowerHalfSum(self) -> int:
+        return self.small_sum
+```
+--- 卡 v6：🧭 方向练习 1「滑动窗口中位数」
+原题 数据流里加进来的每个数都一直算数 → 改成 只看最近的 `k` 个数（滑动窗口），旧的数滑出窗口，随时说出窗口里的中位数
+面试官问：如果只想要最近 k 个数的中位数，旧的数要滑出去，可是堆又删不了中间的数，你怎么办？
+题目：做一个能随时说出中位数的 `MedianFinder`，创建时给一个窗口大小 `k`。`addNum` 收一个新数，如果这时已经有 `k` 个数了，最早加进来的那个就滑出窗口、不再算。`findMedian` 交出窗口里现有数的中位数：个数是单数就是正中间的数，双数就是中间两个数的平均，一个数都没有交出 0.0。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(n)，另一个没写）
+答案代码：
+```python
+import heapq
+from collections import deque, defaultdict
+
+class MedianFinder:
+    def __init__(self, k: int):
+        self.k = k
+
+        self.window = deque()
+
+        self.m_small = []
+
+        self.m_large = []
+
+        self.small_n, self.large_n = 0, 0
+
+        self.dead_small, self.dead_large = defaultdict(int), defaultdict(int)
+
+    def clean(self) -> None:
+        for heap, dead in [(self.m_small, self.dead_small), (self.m_large, self.dead_large)]:
+            while heap and dead[heap[0]] > 0:
+                dead[heap[0]] -= 1
+                heapq.heappop(heap)
+
+    def addNum(self, num: int) -> None:
+        self.window.append(num)
+
+        if self.m_large and num > self.m_large[0]:
+            heapq.heappush(self.m_large, num)
+            self.large_n += 1
+        else:
+            heapq.heappush(self.m_small, -num)
+            self.small_n += 1
+
+        if len(self.window) > self.k:
+            old = self.window.popleft()
+            if old <= -self.m_small[0]:
+                self.dead_small[-old] += 1
+                self.small_n -= 1
+            else:
+                self.dead_large[old] += 1
+                self.large_n -= 1
+            self.clean()
+
+        if self.small_n > self.large_n + 1:
+            moved = -heapq.heappop(self.m_small)
+            heapq.heappush(self.m_large, moved)
+            self.small_n -= 1
+            self.large_n += 1
+
+        if self.large_n > self.small_n:
+            moved = heapq.heappop(self.m_large)
+            heapq.heappush(self.m_small, -moved)
+            self.large_n -= 1
+            self.small_n += 1
+
+        self.clean()
+
+    def findMedian(self) -> float:
+        total = self.small_n + self.large_n
+
+        if total == 0:
+            return 0.0
+
+        if self.small_n > self.large_n:
+            return float(-self.m_small[0])
+
+        return (-self.m_small[0] + self.m_large[0]) / 2
+```
+--- 卡 v7：🧭 方向练习 2「两个有序数组的中位数」
+原题 数是一个一个流进来的，用左右两个堆装一半一半 → 改成 数分别在两个已经排好序的数组里，不许合并，用二分很快找出中位数
+面试官问：如果数不是流进来的，而是已经在两个排好序的数组里，不让你合并，怎样在 O(log(m + n)) 里找到中位数？
+题目：有两条流水线，各自送来的数都是一个比一个不小（从小到大）。`addNum` 把数 `num` 放进第 `line` 条线（0 或 1）的数组。`findMedian` 交出两条线所有数合起来的中位数：单数个是正中间的数，双数个是中间两个的平均，一个数都没有交出 0.0。不许把两个数组合并，要在 O(log(m + n)) 里找到，m、n 是两个数组的长度。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(1)，另一个没写）
+答案代码：
+```python
+import math
+
+class MedianFinder:
+    def __init__(self):
+        self.m_small = []
+
+        self.m_large = []
+
+    def addNum(self, num: int, line: int) -> None:
+        if line == 0:
+            self.m_small.append(num)
+        else:
+            self.m_large.append(num)
+
+    def findMedian(self) -> float:
+        total = len(self.m_small) + len(self.m_large)
+
+        if total == 0:
+            return 0.0
+
+        short, long = self.m_small, self.m_large
+        if len(self.m_small) > len(self.m_large):
+            short, long = long, short
+
+        low, high = 0, len(short)
+        half = (total + 1) // 2
+        while low <= high:
+            i = (low + high) // 2
+            j = half - i
+            short_left = short[i - 1] if i > 0 else -math.inf
+            short_right = short[i] if i < len(short) else math.inf
+            long_left = long[j - 1] if j > 0 else -math.inf
+            long_right = long[j] if j < len(long) else math.inf
+            if short_left > long_right:
+                high = i - 1
+            elif long_left > short_right:
+                low = i + 1
+            else:
+                left_max = max(short_left, long_left)
+                if total % 2 == 1:
+                    return float(left_max)
+                right_min = min(short_right, long_right)
+                return (left_max + right_min) / 2
+```
+--- 卡 u0：⬆️ 升级追问 1「能拿走的不重复中位数」
+原题 加进来的每个数都算一个，一样的数各算各的；数只会加进来，不会被拿走 → 改成 一样的数只算一个，还多了 `removeNum`：把某个数整个拿走（拿走后还能再加回来），随时说出不同的数的中位数
+面试官问：如果还要把某个数整个拿走，堆中间的数拿不出来，怎么还能保持每次操作都很快？
+题目：做一个 `MedianFinder`：`addNum` 加进一个数，一样的数只算一个；`removeNum` 把 `num` 整个拿走（不管它加过几次，不在盒子里就什么都不做），拿走后还能再加回来；`findMedian` 说出现在不同的数的中位数（双数个取中间两个的平均，一个都没有交出 0.0）。每个操作都要很快，不能每次重新排序。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(n)，另一个没写）
+答案代码：
+```python
+import heapq
+
+class MedianFinder:
+    def __init__(self):
+        self.m_small = []
+        self.m_large = []
+        self.side, self.size = {}, [0, 0]
+
+    def addNum(self, num: int) -> None:
+        if num in self.side:
+            return
+        self.side[num] = 0
+        self.size[0] += 1
+        heapq.heappush(self.m_small, -num)
+        self.clean()
+
+        if self.m_large:
+            left_max = -self.m_small[0]
+            right_min = self.m_large[0]
+            if left_max > right_min:
+                self.move(1)
+        self.balance()
+
+    def removeNum(self, num: int) -> None:
+        if num in self.side:
+            self.size[self.side.pop(num)] -= 1
+            self.balance()
+
+    def balance(self):
+        self.clean()
+        if self.size[0] > self.size[1] + 1:
+            self.move(1)
+        if self.size[1] > self.size[0]:
+            self.move(0)
+        self.clean()
+
+    def move(self, to):
+        if to == 1:
+            moved = -heapq.heappop(self.m_small)
+            heapq.heappush(self.m_large, moved)
+        else:
+            moved = heapq.heappop(self.m_large)
+            heapq.heappush(self.m_small, -moved)
+        self.side[moved] = to
+        self.size[to] += 1
+        self.size[1 - to] -= 1
+
+    def clean(self):
+        while self.m_small and self.side.get(-self.m_small[0]) != 0:
+            heapq.heappop(self.m_small)
+        while self.m_large and self.side.get(self.m_large[0]) != 1:
+            heapq.heappop(self.m_large)
+
+    def findMedian(self) -> float:
+        if self.size[0] == 0:
+            return 0.0
+        if self.size[0] > self.size[1]:
+            return float(-self.m_small[0])
+        return (-self.m_small[0] + self.m_large[0]) / 2
+```
+--- 卡 u1：⬆️ 升级追问 2「两条线合起来第k小」
+原题 数分别在两个排好序的数组里，只要找中位数（正中间的第几个是固定的） → 改成 多一个 `findKth`：随时问两条线合起来第 k 小的数是多少，两个数组不许合并，每次还是 O(log) 找到；`findMedian` 就靠它
+面试官问：如果不只问中位数，还要随时问两条线合起来的第 k 小，还是不许合并，怎么改？
+题目：有两条流水线，各自送来的数都是一个比一个不小（从小到大）。`addNum` 把数 `num` 放进第 `line` 条线（0 或 1）。`findKth` 交出两条线所有数合起来排好后第 k 小的数（k 从 1 数起，保证 k 不超过一共的个数）；`findMedian` 交出中位数（双数个取中间两个的平均，一个都没有交出 0.0）。不许把两条线合并，每次查询要 O(log(m + n))。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(1)，另一个没写）
+答案代码：
+```python
+import math
+
+class MedianFinder:
+    def __init__(self):
+        self.m_small = []
+        self.m_large = []
+
+    def addNum(self, num: int, line: int) -> None:
+        if line == 0:
+            self.m_small.append(num)
+        else:
+            self.m_large.append(num)
+
+    def findMedian(self) -> float:
+        total = len(self.m_small) + len(self.m_large)
+
+        if total == 0:
+            return 0.0
+
+        if total % 2 == 1:
+            return float(self.findKth(total // 2 + 1))
+        return (self.findKth(total // 2) + self.findKth(total // 2 + 1)) / 2
+
+    def findKth(self, k: int) -> int:
+        short, long = self.m_small, self.m_large
+        if len(self.m_small) > len(self.m_large):
+            short, long = long, short
+
+        low, high = max(0, k - len(long)), min(k, len(short))
+        while low <= high:
+            i = (low + high) // 2
+            j = k - i
+            short_left = short[i - 1] if i > 0 else -math.inf
+            short_right = short[i] if i < len(short) else math.inf
+            long_left = long[j - 1] if j > 0 else -math.inf
+            long_right = long[j] if j < len(long) else math.inf
+            if short_left > long_right:
+                high = i - 1
+            elif long_left > short_right:
+                low = i + 1
+            else:
+                return max(short_left, long_left)
+```
+
+=== ID: subsets
+原题：78. Subsets（子集）
+--- 卡 baby：🍼 宝宝题「篮子里再加一样」
+题目：桌上一排零食 `s`，每个字母是一种。篮子里已经装着 `path`，现在只能从第 `start` 个零食往后挑一样放进篮子。列出所有挑法，交出放好后的篮子们。
+参数：s、path、start
+答案代码：
+```python
+def next_baskets(s: str, path: str, start: int) -> list[str]:
+    res = []
+    for i in range(start, len(s)):
+        res.append(path + s[i])
+    return res
+```
+--- 卡 mini：🧩 热身小题「零食怎么拿」
+题目：桌上一排零食 s，每个字母是一种，每种最多拿一个。列出所有拿法，什么都不拿（""）也算一种。只往后拿："ab" 和 "ba" 算同一种，只写 "ab"。
+参数：s
+答案代码：
+```python
+def all_picks(s: str) -> list[str]:
+    res = []
+    def go(path, start):
+        res.append(path)
+        for i in range(start, len(s)):
+            go(path + s[i], i + 1)
+    go("", 0)
+    return res
+```
+--- 卡 v0：🔀 变式 1「不挑挨着的数」
+原题 每个数挑或不挑都行，列出所有挑法 → 改成 多一个限制：位置挨着的两个数不能同时挑
+题目：给你一排数 `nums`（每个数都不一样）。从里面挑几个数组成一组，一个都不挑也算，但位置挨着的两个数不能同时挑。交出所有挑法；每组里的数按原来的先后排，组和组之间顺序随便。
+参数：nums
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def subsetsNoAdjacent(self, nums: List[int]) -> List[List[int]]:
+        res = []
+
+        def backtrack(path, start):
+            res.append(path.copy())
+
+            for i in range(start, len(nums)):
+                path.append(nums[i])
+                backtrack(path, i + 2)
+                path.pop()
+
+        backtrack([], 0)
+        return res
+```
+--- 卡 v1：🔀 变式 2「可以重复挑」
+原题 每个数最多只能挑一次 → 改成 每个数可以挑好几次，但一组最多只能有 k 个数
+题目：给你一排数 `nums`（每个数都不一样）和一个数 `k`。每个数可以挑好几次，一个都不挑也算，但一组最多只能有 `k` 个数。交出所有不同的挑法（只看每个数挑了几次，不看先后）；每组里的数按原来的先后排，组和组之间顺序随便。
+参数：nums、k
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def subsetsWithRepeat(self, nums: List[int], k: int) -> List[List[int]]:
+        res = []
+
+        def backtrack(path, start):
+            res.append(path.copy())
+            if len(path) == k:
+                return
+
+            for i in range(start, len(nums)):
+                path.append(nums[i])
+                backtrack(path, i)
+                path.pop()
+
+        backtrack([], 0)
+        return res
+```
+--- 卡 v4：🔀 变式 3「数相差不大的子集」
+原题 每个数挑或不挑都行，小组里的数大小差多少都可以 → 改成 多一个限制：小组里最大的数和最小的数相差不能超过 `d`（`nums` 已经从小到大排好）
+题目：给你一排从小到大排好、互不相同的整数 `nums` 和一个数 `d`（不小于 0）。列出所有「最大的数减最小的数不超过 `d`」的子集（从里面挑几个数组成的小组，一个都不挑也算，一个数的小组也算）。顺序随便。
+参数：nums、d
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def subsetsClose(self, nums: List[int], d: int) -> List[List[int]]:
+        res = []
+
+        def backtrack(path, start):
+            res.append(path.copy())
+
+            for i in range(start, len(nums)):
+                if path and nums[i] - path[0] > d:
+                    break
+                path.append(nums[i])
+                backtrack(path, i + 1)
+                path.pop()
+
+        backtrack([], 0)
+        return res
+```
+
+=== ID: combination-target-sum
+原题：39. Combination Sum（组合总和）
+--- 卡 baby：🍼 宝宝题「凑够了没有」
+题目：往存钱罐里投硬币，已经投了 `total` 元，目标是 `target` 元。正好凑够交出 "正好"，投多了交出 "超了"，还不够就交出 "还差"。
+参数：total、target
+答案代码：
+```python
+def status(total: int, target: int) -> str:
+    if total == target:
+        return "正好"
+    if total > target:
+        return "超了"
+    return "还差"
+```
+--- 卡 mini：🧩 热身小题「硬币凑钱有几种」
+题目：有几种硬币，面值写在 nums 里，每种都能用很多个。凑出正好 target 元，有几种凑法？2+3 和 3+2 算同一种。试试小帮手 go(start, total)：只从第 start 种硬币开始往后挑。
+参数：nums、target
+答案代码：
+```python
+def count_ways(nums: list[int], target: int) -> int:
+    def go(start, total):
+        if total == target:
+            return 1
+        if total > target:
+            return 0
+        ways = 0
+        for i in range(start, len(nums)):
+            ways += go(i, total + nums[i])
+        return ways
+    return go(0, 0)
+```
+--- 卡 v0：🔀 变式 1「乘出目标数」
+原题 挑出来的数加起来要正好等于 `target` → 改成 挑出来的数乘起来要正好等于 `target`（每个数都不小于 2）
+题目：给你一排互不相同的数 `nums`（每个数都不小于 2）和目标数 `target`（不小于 2）。从里面挑数，同一个数可以挑很多次，让挑出来的数乘起来正好等于 `target`。交出所有不同的挑法，顺序不要紧。
+参数：nums、target
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def combinationProduct(self, nums: List[int], target: int) -> List[List[int]]:
+        result = []
+
+        def backtrack(path, start, total):
+            if total == target:
+                result.append(path.copy())
+                return
+
+            if total > target:
+                return
+
+            for i in range(start, len(nums)):
+                path.append(nums[i])
+                backtrack(path, i, total * nums[i])
+                path.pop()
+
+        backtrack([], 0, 1)
+        return result
+```
+--- 卡 v1：🔀 变式 2「每个数最多用两次」
+原题 同一个数可以挑很多次，挑几次都行 → 改成 同一个数最多只能挑两次
+题目：给你一排互不相同的正整数 `nums` 和目标数 `target`。从里面挑数，让它们加起来正好等于 `target`，但同一个数最多只能挑两次。交出所有不同的挑法，顺序不要紧。
+参数：nums、target
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def combinationSum(self, nums: List[int], target: int) -> List[List[int]]:
+        result = []
+
+        def backtrack(path, start, total):
+            if total == target:
+                result.append(path.copy())
+                return
+
+            if total > target:
+                return
+
+            for i in range(start, len(nums)):
+                if path.count(nums[i]) == 2:
+                    continue
+                path.append(nums[i])
+                backtrack(path, i, total + nums[i])
+                path.pop()
+
+        backtrack([], 0, 0)
+        return result
+```
+--- 卡 v4：🔀 变式 3「必须包含某个数」
+原题 只要加起来等于 `target`，什么挑法都行 → 改成 挑法里一定要有数 `must`（至少挑一次）
+题目：给你一排互不相同的正整数 `nums`、目标数 `target` 和其中一个数 `must`。每个数可以挑很多次。列出所有「加起来正好等于 `target`，并且里面至少有一个 `must`」的挑法，挑法里数的顺序、挑法之间的顺序都随便。
+参数：nums、target、must
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def combinationSumMust(self, nums: List[int], target: int, must: int) -> List[List[int]]:
+        result = []
+
+        def backtrack(path, start, total):
+            if total == target:
+                if must in path:
+                    result.append(path.copy())
+                return
+
+            if total > target:
+                return
+
+            for i in range(start, len(nums)):
+                path.append(nums[i])
+                backtrack(path, i, total + nums[i])
+                path.pop()
+
+        backtrack([], 0, 0)
+        return result
+```
+
+=== ID: combination-target-sum-ii
+原题：40. Combination Sum II（组合总和 II）
+--- 卡 baby：🍼 宝宝题「一样的卡只留一张」
+题目：一排数字卡 `nums` 已经从小到大排好，一样的卡挨在一起。从左往右看，和前一张一样的就跳过，每种只留一张，交出留下的卡。
+参数：nums
+答案代码：
+```python
+def no_repeat(nums: list[int]) -> list[int]:
+    res = []
+    for i in range(len(nums)):
+        if i > 0 and nums[i] == nums[i - 1]:
+            continue
+        res.append(nums[i])
+    return res
+```
+--- 卡 mini：🧩 热身小题「挑两张卡凑数」
+题目：一排数字卡 nums 里可能有一样的数。挑两张卡，加起来正好等于 target，列出所有不同的挑法，一样的挑法只写一次。试试先排好序，再跳过「和前一张一样」的卡。
+参数：nums、target
+答案代码：
+```python
+def two_cards(nums: list[int], target: int) -> list[list[int]]:
+    nums.sort()
+    res = []
+    for i in range(len(nums)):
+        if i > 0 and nums[i] == nums[i - 1]:
+            continue
+        for j in range(i + 1, len(nums)):
+            if j > i + 1 and nums[j] == nums[j - 1]:
+                continue
+            if nums[i] + nums[j] == target:
+                res.append([nums[i], nums[j]])
+    return res
+```
+--- 卡 v5：🏢 大厂面试追问 3「张数最少的凑法」
+原题 列出所有加起来等于 `target` 的挑法，每种挑法只列一次 → 改成 只要用卡片张数最少的一种挑法；张数一样少时取字典序最小的；凑不出来就交出 []
+面试官问：如果只要用卡片张数最少的那一种凑法（一样少就取字典序最小的），怎么在原来的回溯上改？
+题目：给你一些数字卡片 `candidates`（数可能重复，每张卡只能用一次）和正数 `target`。挑出几张卡，让它们加起来正好等于 `target`，要求用的张数最少。张数一样少的有好几种时，交出字典序最小的那一种（每种挑法把数从小到大写成一组，从第一个数开始逐个比，小的在前）。凑不出来就交出 []。
+参数：candidates、target
+（这张卡的「面试时这样说」里只写了：空间 O(n)，另一个没写）
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def fewestCards(self, candidates: List[int], target: int) -> List[int]:
+        result = []
+        candidates.sort()
+
+        def backtrack(path, start, total):
+            if result and len(path) >= len(result[0]):
+                return
+
+            if total == target:
+                result.clear()
+                result.append(path.copy())
+                return
+
+            if total > target:
+                return
+
+            for i in range(start, len(candidates)):
+                if i > start and candidates[i] == candidates[i - 1]:
+                    continue
+
+                path.append(candidates[i])
+                backtrack(path, i + 1, total + candidates[i])
+                path.pop()
+
+        backtrack([], 0, 0)
+        return result[0] if result else []
+```
+--- 卡 v0：🔀 变式 1「正好挑 k 张」
+原题 挑几张卡都可以，只要加起来等于 `target` → 改成 必须正好挑 `k` 张卡，加起来等于 `target`
+题目：给你一排数字卡 `candidates`（都是正数，可能有一样的数）、目标数 `target` 和张数 `k`。每张卡最多用一次，正好挑 `k` 张，让它们加起来等于 `target`。交出所有不同的挑法（一样的挑法只写一次），顺序不要紧。
+参数：candidates、target、k
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def combinationSumK(self, candidates: List[int], target: int, k: int) -> List[List[int]]:
+        result = []
+        candidates.sort()
+
+        def backtrack(path, start, total):
+            if total == target and len(path) == k:
+                result.append(path.copy())
+                return
+
+            if total > target or len(path) == k:
+                return
+
+            for i in range(start, len(candidates)):
+                if i > start and candidates[i] == candidates[i - 1]:
+                    continue
+
+                path.append(candidates[i])
+                backtrack(path, i + 1, total + candidates[i])
+                path.pop()
+
+        backtrack([], 0, 0)
+        return result
+```
+--- 卡 v1：🔀 变式 2「和在范围里」
+原题 加起来要正好等于一个数 `target` → 改成 加起来不用正好等于一个数，只要在 `low` 到 `high` 之间（两头都算）
+题目：给你一排数字卡 `candidates`（都是正数，可能有一样的数），还有两个数 `low` 和 `high`（1 ≤ `low` ≤ `high`）。每张卡最多用一次，挑几张卡，让它们的和不小于 `low`、不大于 `high`。交出所有不同的挑法（一样的挑法只写一次），顺序不要紧。
+参数：candidates、low、high
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def combinationRange(self, candidates: List[int], low: int, high: int) -> List[List[int]]:
+        result = []
+        candidates.sort()
+
+        def backtrack(path, start, total):
+            if low <= total <= high:
+                result.append(path.copy())
+
+            if total > high:
+                return
+
+            for i in range(start, len(candidates)):
+                if i > start and candidates[i] == candidates[i - 1]:
+                    continue
+
+                path.append(candidates[i])
+                backtrack(path, i + 1, total + candidates[i])
+                path.pop()
+
+        backtrack([], 0, 0)
+        return result
+```
+--- 卡 v4：🔀 变式 3「每张卡都算不同的」
+原题 数一样的卡算同一种，一样的挑法只列一次 → 改成 每一张卡都算不同的卡（哪怕数一样），数一数一共有几种挑法
+题目：给你一排数字卡 `candidates`（卡上的数可能一样，但每一张卡都算不同的卡）和目标数 `target`。每张卡最多挑一次，交出「挑出的卡加起来正好等于 `target`」一共有几种挑法；挑的卡不一样就算不同的挑法。
+参数：candidates、target
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def combinationSum2Ways(self, candidates: List[int], target: int) -> int:
+        result = []
+
+        def backtrack(path, start, total):
+            if total == target:
+                result.append(path.copy())
+                return
+
+            if total > target:
+                return
+
+            for i in range(start, len(candidates)):
+                path.append(candidates[i])
+                backtrack(path, i + 1, total + candidates[i])
+                path.pop()
+
+        backtrack([], 0, 0)
+        return len(result)
+```
+--- 卡 v7：🧭 方向练习 2「最多凑出几份」
+原题 只要凑出一个和等于 `target` 的小组，把所有小组列出来 → 改成 要挑出好几个互不重叠的小组，每个小组的和都等于 `target`，问最多能挑几个
+面试官问：如果不是凑一个目标，而是要尽量多地挑出几份，每份的和都是 `target`，怎么做？
+题目：给你一排正整数 `candidates` 和一个整数 `target`。你可以从里面挑出好几个互不重叠的小组（每张卡最多属于一个小组，也可以有的卡不用），要求每个小组的数加起来都正好等于 `target`。问最多能挑出几个这样的小组。交出这个整数，一个小组也凑不出时交出 0。
+参数：candidates、target
+（这张卡的「面试时这样说」里只写了：空间 O(n)，另一个没写）
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def maxGroups(self, candidates: List[int], target: int) -> int:
+        candidates.sort()
+
+        def backtrack(candidates, path, start, total):
+            if total == target:
+                left = candidates.copy()
+                for num in path:
+                    left.remove(num)
+                return 1 + backtrack(left, [], 0, 0)
+
+            if total > target:
+                return 0
+
+            best = 0
+            for i in range(start, len(candidates)):
+                if i > start and candidates[i] == candidates[i - 1]:
+                    continue
+
+                path.append(candidates[i])
+                best = max(best, backtrack(candidates, path, i + 1, total + candidates[i]))
+                path.pop()
+
+            return best
+
+        return backtrack(candidates, [], 0, 0)
+```
+
+=== ID: permutations
+原题：46. Permutations（全排列）
+--- 卡 baby：🍼 宝宝题「复印名单再划掉」
+题目：小朋友的号码写在名单 `nums` 里，号码都不一样。号码是 `a` 的小朋友已经坐好了。把名单复印一份，在复印件上划掉 `a`，交出还没坐的小朋友。原来的名单不能动。
+参数：nums、a
+答案代码：
+```python
+def rest_of(nums: list[int], a: int) -> list[int]:
+    rest = nums.copy()
+    rest.remove(a)
+    return rest
+```
+--- 卡 mini：🧩 热身小题「排两个座位」
+题目：几个不同的数 nums 要坐进 2 个座位。先给第 1 个座位挑一个数 a，再从剩下的数里给第 2 个座位挑 b，列出所有坐法 [a, b]。试试：挑好 a 后，把 nums 复印一份，再把 a 删掉。
+参数：nums
+答案代码：
+```python
+def two_seats(nums: list[int]) -> list[list[int]]:
+    res = []
+    for a in nums:
+        rest = nums.copy()
+        rest.remove(a)
+        for b in rest:
+            res.append([a, b])
+    return res
+```
+--- 卡 v0：🔀 变式 1「挨着的不能差 1」
+原题 怎么排都行，所有排法都要 → 改成 挨着站的两个数不能正好差 1（比如 2 和 3 不能挨着）
+题目：给你几个互不相同的整数 `nums`，已经从小到大排好。把它们排成一队，要求挨着站的两个数不能正好差 1（比如 2 和 3 不能挨着）。按从小到大的顺序交出所有排法（先比第一个数，一样再比第二个……）。
+参数：nums
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def permuteApart(self, nums: List[int]) -> List[List[int]]:
+        result = []
+
+        def backtrack(path, choices):
+            if len(path) == len(nums):
+                result.append(path.copy())
+                return
+
+            for num in choices:
+                if path and abs(path[-1] - num) == 1:
+                    continue
+                path.append(num)
+                new_choices = choices.copy()
+                new_choices.remove(num)
+
+                backtrack(path, new_choices)
+
+                path.pop()
+
+        backtrack([], nums)
+        return result
+```
+--- 卡 v1：🔀 变式 2「大家都换位置」
+原题 每个数站在哪个位置都可以 → 改成 每个数都不能站在它原来的位置上（大家都要换位置）
+题目：给你几个互不相同的数 `nums`，已经从小到大排好。重新排队，要求每个数都不能站在它原来的位置上（原来站第 0 个的不能还站第 0 个，以此类推）。按从小到大的顺序交出所有排法（先比第一个数，一样再比第二个……）。
+参数：nums
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def permuteMoved(self, nums: List[int]) -> List[List[int]]:
+        result = []
+
+        def backtrack(path, choices):
+            if len(path) == len(nums):
+                result.append(path.copy())
+                return
+
+            for num in choices:
+                if nums.index(num) == len(path):
+                    continue
+                path.append(num)
+                new_choices = choices.copy()
+                new_choices.remove(num)
+
+                backtrack(path, new_choices)
+
+                path.pop()
+
+        backtrack([], nums)
+        return result
+```
+--- 卡 v4：🔀 变式 3「甲要排在乙前面」
+原题 怎么排都行，所有排法都要 → 改成 多一个限制：数 `first` 必须排在数 `second` 的前面
+题目：给你几个互不相同的整数 `nums`，还有 `nums` 里的两个数 `first` 和 `second`。列出所有把 `nums` 排成一队的排法，要求 `first` 排在 `second` 的前面（不一定紧挨着）。排法的顺序随便。
+参数：nums、first、second
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def permuteOrder(self, nums: List[int], first: int, second: int) -> List[List[int]]:
+        result = []
+
+        def backtrack(path, choices):
+            if len(path) == len(nums):
+                result.append(path.copy())
+                return
+
+            for num in choices:
+                if num == second and first not in path:
+                    continue
+                path.append(num)
+                new_choices = choices.copy()
+                new_choices.remove(num)
+
+                backtrack(path, new_choices)
+
+                path.pop()
+
+        backtrack([], nums)
+        return result
+```
+--- 卡 v8：🧭 方向练习 3「有石头的皇后」
+原题 把数字排成一队，怎么排都行 → 改成 把 n 个皇后放进 n × n 的棋盘，每行一个、各列不重复，不能在同一条斜线上，石头占着的格子不能放
+面试官问：如果是 n 个皇后：每行放一个、各列不重复，再加一条不能在同一条斜线上，还有些格子被石头占着，怎么改？
+题目：在 n × n 的棋盘上放 n 个皇后，每一行放一个，各列不能重复，任意两个皇后不能在同一条斜线上。`blocked` 里是被石头占着的格子 [行, 列]（从 0 开始数），皇后不能放在石头上。交出所有放法：每种放法是一排数，第 r 个数是第 r 行皇后所在的列。放法的先后随意。
+参数：n、blocked
+（这张卡的「面试时这样说」里只写了：空间 O(n + 石头数)，另一个没写）
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def placeQueens(self, n: int, blocked: List[List[int]]) -> List[List[int]]:
+        result = []
+        stones = set()
+        for r, c in blocked:
+            stones.add((r, c))
+        slash, backslash = set(), set()
+
+        def backtrack(path, choices):
+            if len(path) == n:
+                result.append(path.copy())
+                return
+
+            row = len(path)
+            for num in choices:
+                if (row, num) in stones or row + num in slash or row - num in backslash:
+                    continue
+                path.append(num)
+                slash.add(row + num)
+                backslash.add(row - num)
+                new_choices = choices.copy()
+                new_choices.remove(num)
+
+                backtrack(path, new_choices)
+
+                path.pop()
+                slash.remove(row + num)
+                backslash.remove(row - num)
+
+        backtrack([], list(range(n)))
+        return result
+```
+--- 卡 u1：⬆️ 升级追问 2「石头挡斜线的皇后」
+原题 皇后在同一条斜线上就算打到，不管中间有什么 → 改成 石头除了占格子，还会挡斜线：同一条斜线上的两个皇后，中间隔着石头就打不到，可以同时放
+面试官问：如果棋盘上的石头还会挡住斜线，中间隔着石头的两个皇后互相打不到，怎么判断一个格子能不能放？
+题目：在 n × n 的棋盘上每一行放一个皇后，各列不能重复。`blocked` 里是石头占着的格子 [行, 列]（从 0 开始数），皇后不能放在石头上。两个皇后在同一条斜线上，如果它们中间那条线上有石头挡着就互相打不到，可以同时放；没有石头挡着就不行。交出所有放法：每种放法是一排数，第 r 个数是第 r 行皇后所在的列。放法的先后随意。
+参数：n、blocked
+（这张卡的「面试时这样说」里只写了：空间 O(n + 石头数)，另一个没写）
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def placeQueens(self, n: int, blocked: List[List[int]]) -> List[List[int]]:
+        result = []
+        stones = set()
+        for r, c in blocked:
+            stones.add((r, c))
+
+        def attacked(path, row, col):
+            for dc in (-1, 1):
+                r, c = row - 1, col + dc
+                while r >= 0 and 0 <= c < n and (r, c) not in stones:
+                    if path[r] == c:
+                        return True
+                    r, c = r - 1, c + dc
+            return False
+
+        def backtrack(path, choices):
+            if len(path) == n:
+                result.append(path.copy())
+                return
+
+            row = len(path)
+            for num in choices:
+                if (row, num) in stones or attacked(path, row, num):
+                    continue
+                path.append(num)
+                new_choices = choices.copy()
+                new_choices.remove(num)
+
+                backtrack(path, new_choices)
+
+                path.pop()
+
+        backtrack([], list(range(n)))
+        return result
+```
+
+=== ID: subsets-ii
+原题：90. Subsets II（子集 II）
+--- 卡 baby：🍼 宝宝题「和前一个一样吗」
+题目：小朋友排队领糖，号码牌 `nums` 已经从小到大排好。第 `i` 个人（从 0 开始数）的号码和他前面那个人一样吗？一样交出 True，不一样交出 False。第 0 个人前面没有人，交出 False。
+参数：nums、i
+答案代码：
+```python
+def same_as_front(nums: list[int], i: int) -> bool:
+    if i == 0:
+        return False
+    return nums[i] == nums[i - 1]
+```
+--- 卡 mini：🧩 热身小题「这一层该试谁」
+题目：nums 已经从小到大排好，一样的数挨在一起。从下标 start 开始往后看，一样的数只试第一个，交出这一层要试的下标。注意：start 那一格自己一定要试。
+参数：nums、start
+答案代码：
+```python
+def to_try(nums: list[int], start: int) -> list[int]:
+    res = []
+    for i in range(start, len(nums)):
+        if i > start and nums[i] == nums[i - 1]:
+            continue
+        res.append(i)
+    return res
+```
+--- 卡 v0：🔀 变式 1「和不超过上限」
+原题 所有不同的挑法都要，加起来是多少都行 → 改成 挑出来的数加起来不能超过 `limit`
+题目：给你一串正整数 `nums`（可能有一样的数）和一个数 `limit`。从里面挑数（每个最多挑一次，也可以一个都不挑），挑出来的数加起来不能超过 `limit`。交出所有不同的挑法（一样的挑法只写一次），顺序不要紧。
+参数：nums、limit
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def subsetsWithLimit(self, nums: List[int], limit: int) -> List[List[int]]:
+        result = []
+        nums.sort()
+
+        def backtrack(path, start):
+            if sum(path) > limit:
+                return
+            result.append(path.copy())
+
+            for i in range(start, len(nums)):
+                if i > start and nums[i] == nums[i - 1]:
+                    continue
+
+                path.append(nums[i])
+                backtrack(path, i + 1)
+                path.pop()
+
+        backtrack([], 0)
+        return result
+```
+--- 卡 v1：🔀 变式 2「不挑差 1 的数」
+原题 挑哪些数都可以，没有别的限制 → 改成 挑出来的数里，不能有两个数正好差 1（比如 2 和 3 不能一起挑）
+题目：给你一串整数 `nums`（可能有一样的数）。从里面挑数（每个最多挑一次，也可以一个都不挑），但挑出来的数里不能有两个数正好差 1，比如 2 和 3 不能一起挑（两个一样的数可以一起挑）。交出所有不同的挑法（一样的挑法只写一次），顺序不要紧。
+参数：nums
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def subsetsApart(self, nums: List[int]) -> List[List[int]]:
+        result = []
+        nums.sort()
+
+        def backtrack(path, start):
+            result.append(path.copy())
+
+            for i in range(start, len(nums)):
+                if i > start and nums[i] == nums[i - 1]:
+                    continue
+                if path and nums[i] - path[-1] == 1:
+                    continue
+
+                path.append(nums[i])
+                backtrack(path, i + 1)
+                path.pop()
+
+        backtrack([], 0)
+        return result
+```
+--- 卡 v4：🔀 变式 3「最大最小差不超过 d」
+原题 挑出来的数想怎么搭配都行，最大的和最小的差多少都可以 → 改成 挑出来的数里，最大的减最小的不能超过 `d`
+题目：给你一排数 `nums`（里面可能有一样的数）和一个整数 `d`。挑出几个数组成一个子集，要求挑出来的数里最大的减最小的不超过 `d`（空子集和只挑一个数的子集都算）。把所有不同的子集都交出来，挑出来一样的只交出一次，顺序随便。
+参数：nums、d
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def subsetsWithinGap(self, nums: List[int], d: int) -> List[List[int]]:
+        result = []
+        nums.sort()
+
+        def backtrack(path, start):
+            result.append(path.copy())
+
+            for i in range(start, len(nums)):
+                if i > start and nums[i] == nums[i - 1]:
+                    continue
+                if path and nums[i] - path[0] > d:
+                    break
+
+                path.append(nums[i])
+                backtrack(path, i + 1)
+                path.pop()
+
+        backtrack([], 0)
+        return result
+```
+
+=== ID: generate-parentheses
+原题：22. Generate Parentheses（括号生成）
+--- 卡 baby：🍼 宝宝题「数两种括号」
+题目：半截括号串 `path` 里混着左括号「(」和右括号「)」，就像口袋里混着两种糖。数一数两种各有几个，交出 [左括号的个数, 右括号的个数]。
+参数：path
+答案代码：
+```python
+def count_both(path: str) -> list[int]:
+    left = path.count("(")
+    right = path.count(")")
+    return [left, right]
+```
+--- 卡 mini：🧩 热身小题「下一步能放啥」
+题目：要摆 n 对括号，已经摆好了半截 path。规矩：左括号最多放 n 个；右括号比左括号少，才能再放一个右括号。交出下一步能放的括号（先写「(」再写「)」）。
+参数：path、n
+答案代码：
+```python
+def next_moves(path: str, n: int) -> list[str]:
+    left = path.count("(")
+    right = path.count(")")
+    moves = []
+    if left < n:
+        moves.append("(")
+    if right < left:
+        moves.append(")")
+    return moves
+```
+--- 卡 v0：🔀 变式 1「最多套 k 层」
+原题 括号怎么套都行，只要摆得对 → 改成 括号最多只能套 `k` 层：没配对的左括号任何时候都不能超过 `k` 个
+题目：给你括号的对数 `n` 和层数 `k`（1 ≤ `k` ≤ `n`）。用 `n` 对括号摆出所有正确的括号串，但括号最多只能套 `k` 层：从左往右摆的时候，还没配对的左括号不能超过 `k` 个（比如「(())」套了 2 层）。交出所有这样的括号串，顺序不要紧。
+参数：n、k
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def generateParenthesisK(self, n: int, k: int) -> List[str]:
+        result = []
+
+        def backtrack(path, left, right):
+            if left == n and right == n:
+                result.append(path)
+                return
+
+            if left < n and left - right < k:
+                backtrack(path + "(", left + 1, right)
+
+            if right < left:
+                backtrack(path + ")", left, right + 1)
+
+        backtrack("", 0, 0)
+        return result
+```
+--- 卡 v1：🔀 变式 2「左括号可以多几个」
+原题 左括号和右括号一样多，都是 `n` 个 → 改成 左括号有 `a` 个、右括号有 `b` 个，左括号可以比右括号多
+题目：给你两个数 `a` 和 `b`（`a` ≥ `b` ≥ 0，`a` ≥ 1）。用 `a` 个左括号和 `b` 个右括号摆成一串，要求从左往右数，任何时候右括号都不能比左括号多（每个右括号前面都有左括号和它配对，多出来的左括号可以不配对）。交出所有这样的串，顺序不要紧。
+参数：a、b
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def generateLeftMore(self, a: int, b: int) -> List[str]:
+        result = []
+
+        def backtrack(path, left, right):
+            if left == a and right == b:
+                result.append(path)
+                return
+
+            if left < a:
+                backtrack(path + "(", left + 1, right)
+
+            if right < left and right < b:
+                backtrack(path + ")", left, right + 1)
+
+        backtrack("", 0, 0)
+        return result
+```
+--- 卡 v4：🔀 变式 3「不连放太多括号」
+原题 括号想怎么连着放都行，只要摆得对 → 改成 同一种括号最多连着放 `m` 个，不能连着放更多
+题目：给你括号的对数 `n` 和一个整数 `m`。请写出所有用 `n` 对括号组成的有效括号串，要求同一种括号最多连着放 `m` 个（比如 `m` 是 2，就不能出现 ((( 或 )))）。按左括号排在右括号前面的顺序交出。
+参数：n、m
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def generateRuns(self, n: int, m: int) -> List[str]:
+        result = []
+
+        def backtrack(path, left, right):
+            if left == n and right == n:
+                result.append(path)
+                return
+
+            if left < n and path[-m:] != "(" * m:
+                backtrack(path + "(", left + 1, right)
+
+            if right < left and path[-m:] != ")" * m:
+                backtrack(path + ")", left, right + 1)
+
+        backtrack("", 0, 0)
+        return result
+```
+--- 卡 v7：🧭 方向练习 2「补最少括号的所有写法」
+原题 括号串从空串开始自己摆出来，不需要修别人的括号 → 改成 给你一串可能不对的括号 `s`，只许补括号，补得最少，列出所有补好的有效结果
+面试官问：如果给你一串可能不对的括号，只许往里补括号，怎么求最少补几个，并列出所有补得最少的有效结果？
+题目：给你一个只含「(」和「)」的字符串 `s`（长度 1 到 6，可能不是有效括号）。只许在任意位置补括号（补「(」或「)」都行，原来的括号不动、不删），补得最少，让它变成有效括号串。把所有补得最少的、不同的有效结果列出来，顺序随意。例如 )( 要补 2 个，只能得到 ()()。
+参数：s
+（这张卡的「面试时这样说」里只写了：空间 O(n + need)，另一个没写）
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def minInsertions(self, s: str) -> List[str]:
+        result = []
+        need = 0
+        opened = 0
+        for ch in s:
+            if ch == "(":
+                opened += 1
+            elif opened > 0:
+                opened -= 1
+            else:
+                need += 1
+        need += opened
+
+        def backtrack(path, i, left, right, spare):
+            if i == len(s) and left == right:
+                if path not in result:
+                    result.append(path)
+                return
+
+            if spare > 0:
+                backtrack(path + "(", i, left + 1, right, spare - 1)
+                if right < left:
+                    backtrack(path + ")", i, left, right + 1, spare - 1)
+
+            if i < len(s):
+                if s[i] == "(":
+                    backtrack(path + "(", i + 1, left + 1, right, spare)
+                elif right < left:
+                    backtrack(path + ")", i + 1, left, right + 1, spare)
+
+        backtrack("", 0, 0, 0, need)
+        return result
+```
+
+=== ID: search-for-word
+原题：79. Word Search（单词搜索）
+--- 卡 baby：🍼 宝宝题「上下左右四个邻居」
+题目：棋盘上的小兔子站在第 `r` 行第 `c` 列（都从 0 开始数），跳一步能到上、下、左、右四个格子。按上、下、左、右的顺序，交出这四个格子的位置 [行, 列]，先不用管出没出界。
+参数：r、c
+答案代码：
+```python
+def hops(r: int, c: int) -> list[list[int]]:
+    res = []
+    for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+        res.append([r + dr, c + dc])
+    return res
+```
+--- 卡 mini：🧩 热身小题「两个字母挨着吗」
+题目：字母方格 board 里，word 只有 2 个字母。有没有一格是 word[0]，而且它上下左右挨着的格子里有 word[1]？有就交出 True，没有交出 False。斜着不算挨着，同一格也不能用两次。
+参数：board、word
+答案代码：
+```python
+def has_pair(board: list[list[str]], word: str) -> bool:
+    m, n = len(board), len(board[0])
+    for r in range(m):
+        for c in range(n):
+            if board[r][c] != word[0]:
+                continue
+            for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < m and 0 <= nc < n and board[nr][nc] == word[1]:
+                    return True
+    return False
+```
+--- 卡 mid：🧗 进阶小题「从这一格出发拼单词」
+题目：字母方格 `board` 里，从第 `i` 行第 `j` 列这一格出发，每步往上、下、左、右走一格，能不能一个字母接一个字母拼出 `word`？同一格不能用两次。能就交出 True，不能交出 False。用小帮手 `backtrack` 一格一格往下找，袋子 `visited` 记下踩过的格子。
+参数：board、word、i、j
+答案代码：
+```python
+def exist_from(board: list[list[str]], word: str, i: int, j: int) -> bool:
+    m, n = len(board), len(board[0])
+    visited = set()
+
+    def backtrack(path, choices):
+        r, c, k = path
+        if r < 0 or r >= m or c < 0 or c >= n:
+            return False
+        if (r, c) in visited:
+            return False
+        if board[r][c] != word[k]:
+            return False
+        if k == len(word) - 1:
+            return True
+        visited.add((r, c))
+        for dr, dc in choices:
+            nr, nc = r + dr, c + dc
+            if backtrack((nr, nc, k + 1), choices):
+                return True
+        visited.remove((r, c))
+        return False
+
+    choices = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+    return backtrack((i, j, 0), choices)
+```
+--- 卡 v0：🔀 变式 1「斜着也能拼」
+原题 只能往上、下、左、右四个方向走 → 改成 斜着也能走：上下左右再加四个斜角，一共 8 个方向
+题目：字母方格 `board` 里，从任意一格出发，每一步走到挨着的格子，一格接一格地拼出单词 `word`。这次斜着挨着也算挨着（上下左右再加四个斜角，一共 8 个方向）。同一个格子在一条路上不能用两次。能拼出来就交出 True，不能就交出 False。
+参数：board、word
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def exist(self, board: List[List[str]], word: str) -> bool:
+        m, n = len(board), len(board[0])
+        visited = set()
+
+        def backtrack(path, choices):
+            r, c, k = path
+
+
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return False
+            if (r, c) in visited:
+                return False
+            if board[r][c] != word[k]:
+                return False
+
+
+            if k == len(word) - 1:
+                return True
+
+
+            visited.add((r, c))
+
+
+            for dr, dc in choices:
+                nr, nc = r + dr, c + dc
+                if backtrack((nr, nc, k + 1), choices):
+                    return True
+
+
+            visited.remove((r, c))
+            return False
+
+        choices = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)]
+
+        for i in range(m):
+            for j in range(n):
+                if backtrack((i, j, 0), choices):
+                    return True
+
+        return False
+```
+--- 卡 v1：🔀 变式 2「有几条路能拼出」
+原题 能拼出来就交出 `True`，拼不出来交出 `False` → 改成 数一数一共有几条不同的路能拼出单词，交出条数
+题目：字母方格 `board` 里，顺着上下左右挨着的格子，一格接一格地拼出单词 `word`，同一个格子在一条路上不能用两次。数一数一共有几条不同的路能拼出 `word`：只要有一个字母用的格子不一样，就算不同的路。交出路的条数。
+参数：board、word
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def countWays(self, board: List[List[str]], word: str) -> int:
+        m, n = len(board), len(board[0])
+        visited = set()
+
+        def backtrack(path, choices):
+            r, c, k = path
+
+
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return 0
+            if (r, c) in visited:
+                return 0
+            if board[r][c] != word[k]:
+                return 0
+
+
+            if k == len(word) - 1:
+                return 1
+
+
+            visited.add((r, c))
+            ways = 0
+
+
+            for dr, dc in choices:
+                nr, nc = r + dr, c + dc
+                ways += backtrack((nr, nc, k + 1), choices)
+
+
+            visited.remove((r, c))
+            return ways
+
+        choices = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        total = 0
+        for i in range(m):
+            for j in range(n):
+                total += backtrack((i, j, 0), choices)
+
+        return total
+```
+--- 卡 v4：🔀 变式 3「首尾相连的方格」
+原题 地图四周是边，走出边就走不通了 → 改成 方格上下、左右首尾相连：从最上面一行往上走会走到最下面一行，左右也一样
+题目：给你一个字母方格 `board` 和一个单词 `word`。方格的上下、左右首尾相连：从最上面一行往上走会走到最下面一行，从最左边一列往左走会走到最右边一列，往下、往右也一样。从任意一格出发，每一步走到上、下、左、右挨着的格子，同一个格子只能用一次。能拼出 `word` 就交出 `True`，否则交出 `False`。
+参数：board、word
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def existWrap(self, board: List[List[str]], word: str) -> bool:
+        m, n = len(board), len(board[0])
+        visited = set()
+
+        def backtrack(path, choices):
+            r, c, k = path
+            r, c = r % m, c % n
+
+            if (r, c) in visited:
+                return False
+            if board[r][c] != word[k]:
+                return False
+
+
+            if k == len(word) - 1:
+                return True
+
+
+            visited.add((r, c))
+
+
+            for dr, dc in choices:
+                nr, nc = r + dr, c + dc
+                if backtrack((nr, nc, k + 1), choices):
+                    return True
+
+
+            visited.remove((r, c))
+            return False
+
+        choices = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        for i in range(m):
+            for j in range(n):
+                if backtrack((i, j, 0), choices):
+                    return True
+
+        return False
+```
+--- 卡 v7：🧭 方向练习 2「一堆单词里拼最长的」
+原题 只找一个单词，每个格子只在回溯里走一遍，答案是能或不能 → 改成 给的是一堆单词 `words`，要交出能拼出的单词里最长的一个，用前缀树一起找
+面试官问：如果给的不是一个单词，而是一大堆单词，一个一个找太慢，怎么办？
+题目：给你字母方格表 `board` 和一堆单词 `words`（没有重复的单词）。每个单词都顺着上下左右相邻的格子，一格接一格拼出来，同一个格子在拼同一个单词时不能用两次。在能拼出来的单词里，交出最长的一个；一样长就交字典序小的；一个都拼不出来就交出空字符串。
+参数：board、words
+（这张卡的「面试时这样说」里只写了：空间 O(L + d)，另一个没写）
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def longestWord(self, board: List[List[str]], words: List[str]) -> str:
+        m, n = len(board), len(board[0])
+        visited = set()
+        best = [""]
+
+        root = {}
+        for w in words:
+            node = root
+            for ch in w:
+                node = node.setdefault(ch, {})
+            node["$"] = w
+
+        def backtrack(path, choices):
+            r, c, node = path
+
+
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return
+            if (r, c) in visited:
+                return
+            if board[r][c] not in node:
+                return
+
+            node = node[board[r][c]]
+            if "$" in node:
+                w = node["$"]
+                if len(w) > len(best[0]) or (len(w) == len(best[0]) and w < best[0]):
+                    best[0] = w
+
+
+            visited.add((r, c))
+
+
+            for dr, dc in choices:
+                nr, nc = r + dr, c + dc
+                backtrack((nr, nc, node), choices)
+
+
+            visited.remove((r, c))
+
+        choices = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        for i in range(m):
+            for j in range(n):
+                backtrack((i, j, root), choices)
+
+        return best[0]
+```
+--- 卡 u1：⬆️ 升级追问 2「同一张地图查很多单词」
+原题 只找一个单词，每次都要从头数字母、从每个格子出发回溯 → 改成 同一张地图要被问很多次不同的单词，大多数根本拼不出来；地图的字母个数和相邻的字母对只数一次，查过的单词记下答案
+面试官问：如果同一张地图要被问几千个不同的单词，其中大多数根本拼不出来，每次都走迷宫太慢，怎么办？
+题目：做一个 `WordFinder`：先用字母方格 `board` 造好，之后会被问很多次 `exist`（给一个 `word`）：能不能顺着上下左右相邻的格子，一格接一格拼出 `word`，同一个格子在一条路上不能用两次。地图不变，要查几千个单词，大多数根本拼不出来，同一个单词还会重复问。每次查询前先用最便宜的办法挡掉拼不出的。
+参数：（设计题：一串操作）
+答案代码：
+```python
+from typing import List
+
+class WordFinder:
+    def __init__(self, board: List[List[str]]):
+        self.board = board
+        self.have = defaultdict(int)
+        self.near = set()
+        for r, row in enumerate(board):
+            for c, ch in enumerate(row):
+                self.have[ch] += 1
+                for nr, nc in ((r + 1, c), (r, c + 1)):
+                    if nr < len(board) and nc < len(row):
+                        self.near.add((ch, board[nr][nc]))
+        self.cache = {}
+
+    def exist(self, word: str) -> bool:
+        if word not in self.cache:
+            self.cache[word] = self.search(word)
+        return self.cache[word]
+
+    def search(self, word):
+        board = self.board
+        m, n = len(board), len(board[0])
+        visited = set()
+
+        need = defaultdict(int)
+        for ch in word:
+            need[ch] += 1
+            if need[ch] > self.have[ch]:
+                return False
+        if any((a, b) not in self.near and (b, a) not in self.near for a, b in zip(word, word[1:])):
+            return False
+
+        if self.have[word[0]] > self.have[word[-1]]:
+            word = word[::-1]
+
+        def backtrack(path, choices):
+            r, c, k = path
+
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return False
+            if (r, c) in visited:
+                return False
+            if board[r][c] != word[k]:
+                return False
+
+            if k == len(word) - 1:
+                return True
+
+            visited.add((r, c))
+
+            for dr, dc in choices:
+                nr, nc = r + dr, c + dc
+                if backtrack((nr, nc, k + 1), choices):
+                    return True
+
+            visited.remove((r, c))
+            return False
+
+        choices = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        for i in range(m):
+            for j in range(n):
+                if backtrack((i, j, 0), choices):
+                    return True
+
+        return False
+```
+
+=== ID: palindrome-partitioning
+原题：131. Palindrome Partitioning（分割回文串）
+--- 卡 baby：🍼 宝宝题「剪下一段彩带」
+题目：一条彩带 `s` 上写着一排字母。从第 `start` 个字母剪到第 `end` 个字母（两头都要，都从 0 开始数），交出剪下来的那一段。
+参数：s、start、end
+答案代码：
+```python
+def cut(s: str, start: int, end: int) -> str:
+    piece = s[start:end + 1]
+    return piece
+```
+--- 卡 mini：🧩 热身小题「先切下一段回文」
+题目：给你字符串 s 和起点 start。从 start 开始往后切下一段（至少 1 个字母），这一段要是回文（正着读、倒着读都一样）。从短到长，交出所有能切下的段。
+参数：s、start
+答案代码：
+```python
+def first_cuts(s: str, start: int) -> list[str]:
+    res = []
+    for i in range(start, len(s)):
+        piece = s[start:i + 1]
+        if piece == piece[::-1]:
+            res.append(piece)
+    return res
+```
+--- 卡 mid：🧗 进阶小题「所有切法」
+题目：给你一串字母 `s`，把它从头到尾切成一段一段（每段至少 1 个字母），先不管是不是回文，交出所有切法。试试小帮手 `backtrack(path, start)`：切下一段放进手里 `path`，从下一个字母接着切，切到末尾就抄下来。
+参数：s
+答案代码：
+```python
+def all_cuts(s: str) -> list[list[str]]:
+    result = []
+
+    def backtrack(path, start):
+        if start == len(s):
+            result.append(path.copy())
+            return
+
+        for i in range(start, len(s)):
+            path.append(s[start:i + 1])
+            backtrack(path, i + 1)
+            path.pop()
+
+    backtrack([], 0)
+    return result
+```
+--- 卡 v0：🔀 变式 1「每段至少两个字母」
+原题 每一段至少 1 个字母就行（单个字母也是回文） → 改成 每一段至少要有 2 个字母，单个字母不能自己成一段
+题目：给你一串字母 `s`。把它切成几段，每一段都要是回文（正着读、倒着读都一样），而且每一段至少有 2 个字母。交出所有切法，顺序不要紧；一种切法都没有，就交出空列表。
+参数：s
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def partitionTwo(self, s: str) -> List[List[str]]:
+        result = []
+
+        def is_pal(l, r):
+            while l < r:
+                if s[l] != s[r]:
+                    return False
+                l += 1
+                r -= 1
+            return True
+
+        def backtrack(path, start):
+            if start == len(s):
+                result.append(path.copy())
+                return
+
+            for i in range(start + 1, len(s)):
+                if not is_pal(start, i):
+                    continue
+
+                path.append(s[start:i + 1])
+                backtrack(path, i + 1)
+                path.pop()
+
+        backtrack([], 0)
+        return result
+```
+--- 卡 v1：🔀 变式 2「正好切成 k 段」
+原题 切成几段都可以，段数不限 → 改成 必须正好切成 `k` 段，不能多也不能少
+题目：给你一串字母 `s` 和一个数 `k`。把 `s` 正好切成 `k` 段，每一段都要是回文（正着读、倒着读都一样）。交出所有这样的切法，顺序不要紧；一种都没有，就交出空列表。
+参数：s、k
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def partitionK(self, s: str, k: int) -> List[List[str]]:
+        result = []
+
+        def is_pal(l, r):
+            while l < r:
+                if s[l] != s[r]:
+                    return False
+                l += 1
+                r -= 1
+            return True
+
+        def backtrack(path, start):
+            if start == len(s) and len(path) == k:
+                result.append(path.copy())
+                return
+
+            for i in range(start, len(s)):
+                if not is_pal(start, i):
+                    continue
+
+                path.append(s[start:i + 1])
+                backtrack(path, i + 1)
+                path.pop()
+
+        backtrack([], 0)
+        return result
+```
+--- 卡 v4：🔀 变式 3「各段互不相同」
+原题 切出来的几段想一样就一样，没有限制 → 改成 切出来的几段互不相同，已经切出过的段不能再切一次
+题目：给你一个字符串 `s`。把 `s` 切成几段，让每一段都是回文，而且各段互不相同（不能有两段一模一样）。交出所有这样的切法。
+参数：s
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def partitionDistinct(self, s: str) -> List[List[str]]:
+        result = []
+
+        def is_pal(l, r):
+            while l < r:
+                if s[l] != s[r]:
+                    return False
+                l += 1
+                r -= 1
+            return True
+
+        def backtrack(path, start):
+            if start == len(s):
+                result.append(path.copy())
+                return
+
+            for i in range(start, len(s)):
+                piece = s[start:i + 1]
+                if not is_pal(start, i) or piece in path:
+                    continue
+
+                path.append(piece)
+                backtrack(path, i + 1)
+                path.pop()
+
+        backtrack([], 0)
+        return result
+```
+
+=== ID: combinations-of-a-phone-number
+原题：17. Letter Combinations of a Phone Number（电话号码的字母组合）
+--- 卡 baby：🍼 宝宝题「按一个键查字母」
+题目：手机键盘 `phone`（字典：数字 → 这个键上的字母）已经给你。小明按了一串键 `digits`，交出他按的第一个键上有哪些字母。
+参数：phone、digits
+答案代码：
+```python
+def first_key(phone: dict[str, str], digits: str) -> str:
+    d = digits[0]
+    return phone[d]
+```
+--- 卡 mini：🧩 热身小题「按两个键」
+题目：手机键盘上 2 是 abc、3 是 def、4 是 ghi、5 是 jkl、6 是 mno、7 是 pqrs、8 是 tuv、9 是 wxyz。digits 正好是两个数字，交出这两个键能拼出的所有两字母组合。
+参数：digits
+答案代码：
+```python
+def two_keys(digits: str) -> list[str]:
+    phone = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl", "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}
+    res = []
+    for a in phone[digits[0]]:
+        for b in phone[digits[1]]:
+            res.append(a + b)
+    return res
+```
+--- 卡 v5：🏢 大厂面试追问 3「老手机连按」
+原题 一个数字键只打出它上面的一个字母，每个字母对应一个数字 → 改成 同一个键连按 j 下，才打出这个键上的第 j 个字母，所以一串按键可以有好几种拆法
+面试官问：如果是老式手机：同一个键连按几下，就是这个键上的第几个字母，那一串按键能打出哪些字？
+题目：老式手机的键盘：同一个键连按 j 下，打出这个键上的第 j 个字母（按 1 下是第 1 个），不同的键之间不能连按。给你按键串 `digits`（只有 2 到 9），交出所有可能打出的文字，按字母表顺序排好。`digits` 为空就交出 []。
+参数：digits
+（这张卡的「面试时这样说」里只写了：空间 O(L)，另一个没写）
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def multiTapTexts(self, digits: str) -> List[str]:
+        if not digits:
+            return []
+
+        phone = {
+            "2": "abc",
+            "3": "def",
+            "4": "ghi",
+            "5": "jkl",
+            "6": "mno",
+            "7": "pqrs",
+            "8": "tuv",
+            "9": "wxyz"
+        }
+
+        result = []
+        path = []
+
+        def backtrack(i):
+            if i == len(digits):
+                result.append("".join(path))
+                return
+
+            letters = phone[digits[i]]
+            for j in range(1, len(letters) + 1):
+                if i + j > len(digits) or digits[i + j - 1] != digits[i]:
+                    break
+                path.append(letters[j - 1])
+                backtrack(i + j)
+                path.pop()
+
+        backtrack(0)
+        return result
+```
+--- 卡 v0：🔀 变式 1「有些字母坏了」
+原题 键上的每个字母都能用 → 改成 有些字母坏了打不出来（写在 `broken` 里），这些字母不能用
+题目：按一串手机数字键 `digits`（只有 2–9），每个键选一个字母，拼成一个词。可是有些字母坏了，写在字符串 `broken` 里，坏了的字母不能用。交出所有能拼出来的词，顺序不要紧。`digits` 是空的，就交出空列表。
+参数：digits、broken
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def letterCombinationsBroken(self, digits: str, broken: str) -> List[str]:
+        if not digits:
+            return []
+
+        phone = {
+            "2": "abc",
+            "3": "def",
+            "4": "ghi",
+            "5": "jkl",
+            "6": "mno",
+            "7": "pqrs",
+            "8": "tuv",
+            "9": "wxyz"
+        }
+
+        result = []
+        path = []
+
+        def backtrack(i):
+            if i == len(digits):
+                result.append("".join(path))
+                return
+
+            letters = phone[digits[i]]
+            for ch in letters:
+                if ch in broken:
+                    continue
+                path.append(ch)
+                backtrack(i + 1)
+                path.pop()
+
+        backtrack(0)
+        return result
+```
+--- 卡 v1：🔀 变式 2「按到了 1 键」
+原题 按的键都是 2 到 9，每个键上都有字母 → 改成 `digits` 里还可能有 1，1 键上没有字母，按了等于没按
+题目：按一串手机数字键 `digits`，里面除了 2–9，还可能有 1。1 键上没有字母，按了等于没按（跳过它）。其余每个键选一个字母，拼成一个词。交出所有能拼出来的词，顺序不要紧。`digits` 是空的就交出空列表；不是空的时，保证至少有一个 2–9 的键。
+参数：digits
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def letterCombinationsOne(self, digits: str) -> List[str]:
+        if not digits:
+            return []
+
+        phone = {
+            "2": "abc",
+            "3": "def",
+            "4": "ghi",
+            "5": "jkl",
+            "6": "mno",
+            "7": "pqrs",
+            "8": "tuv",
+            "9": "wxyz"
+        }
+
+        result = []
+        path = []
+
+        def backtrack(i):
+            if i == len(digits):
+                result.append("".join(path))
+                return
+
+            if digits[i] == "1":
+                backtrack(i + 1)
+                return
+
+            letters = phone[digits[i]]
+            for ch in letters:
+                path.append(ch)
+                backtrack(i + 1)
+                path.pop()
+
+        backtrack(0)
+        return result
+```
+--- 卡 v4：🔀 变式 3「至少一个元音」
+原题 所有能打出来的字母串都交出，管它有没有元音 → 改成 只交出至少含一个元音字母（a、e、i、o、u）的字母串
+题目：按了一串手机数字键 `digits`（只有 2 到 9，键上的字母和手机一样）。交出所有能打出来、而且里面至少有一个元音字母（a、e、i、o、u 之一）的字母串。`digits` 是空的就交出 []。
+参数：digits
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def letterCombinationsWithVowel(self, digits: str) -> List[str]:
+        if not digits:
+            return []
+
+        phone = {
+            "2": "abc",
+            "3": "def",
+            "4": "ghi",
+            "5": "jkl",
+            "6": "mno",
+            "7": "pqrs",
+            "8": "tuv",
+            "9": "wxyz"
+        }
+
+        result = []
+        path = []
+
+        def backtrack(i):
+            if i == len(digits):
+                if any(x in "aeiou" for x in path):
+                    result.append("".join(path))
+                return
+
+            letters = phone[digits[i]]
+            for ch in letters:
+                path.append(ch)
+                backtrack(i + 1)
+                path.pop()
+
+        backtrack(0)
+        return result
+```
+
+=== ID: n-queens
+原题：51. N-Queens（N 皇后）
+--- 卡 baby：🍼 宝宝题「在同一条斜线上吗」
+题目：棋盘上有两颗棋子：一颗在第 `r1` 行第 `c1` 列，一颗在第 `r2` 行第 `c2` 列（都从 0 开始数）。它们在同一条斜线上（↘ 或 ↙ 都算）就交出 True，不在就交出 False。
+参数：r1、c1、r2、c2
+答案代码：
+```python
+def on_slant(r1: int, c1: int, r2: int, c2: int) -> bool:
+    if r1 - c1 == r2 - c2 or r1 + c1 == r2 + c2:
+        return True
+    return False
+```
+--- 卡 mini：🧩 热身小题「三个袋子查安全」
+题目：放好的皇后占掉的列在 `cols`，↘ 斜线号（行减列）在 `diag1`，↙ 斜线号（行加列）在 `diag2`（给你的是列表，先装进集合）。新皇后想放第 `row` 行第 `col` 列：三个袋子里有一个已经有它的号，就不安全。安全交出 True，不安全交出 False。
+参数：cols、diag1、diag2、row、col
+答案代码：
+```python
+def safe(cols: list[int], diag1: list[int], diag2: list[int], row: int, col: int) -> bool:
+    cols, diag1, diag2 = set(cols), set(diag1), set(diag2)
+    if col in cols or (row - col) in diag1 or (row + col) in diag2:
+        return False
+    return True
+```
+--- 卡 mid：🧗 进阶小题「找出所有摆法」
+题目：n×n 的棋盘上放 n 个皇后，谁也吃不到谁。一种摆法用一排数 `path` 记：`path[r]` 是第 r 行的皇后在第几列。交出所有摆法的 `path`（每行都从第 0 列试起）。用三个袋子查安不安全，放下就去下一行，回来再拿起。
+参数：n
+答案代码：
+```python
+def all_paths(n: int) -> list[list[int]]:
+    result = []
+    path = []
+
+    cols = set()
+    diag1 = set()
+    diag2 = set()
+
+    def backtrack(row: int):
+        if row == n:
+            result.append(path.copy())
+            return
+
+        for col in range(n):
+            if col in cols or (row - col) in diag1 or (row + col) in diag2:
+                continue
+
+            path.append(col)
+            cols.add(col)
+            diag1.add(row - col)
+            diag2.add(row + col)
+
+            backtrack(row + 1)
+
+            path.pop()
+            cols.remove(col)
+            diag1.remove(row - col)
+            diag2.remove(row + col)
+
+    backtrack(0)
+    return result
+```
+--- 卡 v0：🔀 变式 1「有坏格子的棋盘」
+原题 棋盘上每个格子都能放皇后 → 改成 有些格子坏了（位置写在 `blocked` 里），坏格子不能放皇后
+题目：在 `n`×`n` 的棋盘上放 `n` 个皇后，让她们互相吃不到（不同行、不同列、不在同一条斜线上）。可是有些格子坏了，坏格子的位置 [行, 列] 写在 `blocked` 里（都从 0 数），不能放皇后。画出所有放法，按第 0 行皇后从左到右的顺序排（一样再看第 1 行……）。
+参数：n、blocked
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def solveNQueensBlocked(self, n: int, blocked: List[List[int]]) -> List[List[str]]:
+        result = []
+        path = []
+
+        cols = set()
+        diag1 = set()
+        diag2 = set()
+
+        def build_board():
+            board = []
+            for r in range(n):
+                row = ['.'] * n
+                row[path[r]] = 'Q'
+                board.append(''.join(row))
+            return board
+
+        def backtrack(row: int):
+            if row == n:
+                result.append(build_board())
+                return
+
+            for col in range(n):
+                if col in cols or (row - col) in diag1 or (row + col) in diag2:
+                    continue
+                if [row, col] in blocked:
+                    continue
+
+                path.append(col)
+                cols.add(col)
+                diag1.add(row - col)
+                diag2.add(row + col)
+
+                backtrack(row + 1)
+
+                path.pop()
+                cols.remove(col)
+                diag1.remove(row - col)
+                diag2.remove(row + col)
+
+        backtrack(0)
+        return result
+```
+--- 卡 v1：🔀 变式 2「长方形棋盘」
+原题 棋盘是 `n`×`n` 的正方形 → 改成 棋盘有 `n` 行、`m` 列（`m` 不小于 `n`），每行放一个皇后
+题目：棋盘有 `n` 行、`m` 列（`m` ≥ `n`）。放 `n` 个皇后，每行一个，让她们互相吃不到（不同列、不在同一条斜线上）。画出所有放法：每一行写成一串字，「Q」是皇后，「.」是空格；按第 0 行皇后从左到右的顺序排（一样再看第 1 行……）。
+参数：n、m
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def solveQueensRect(self, n: int, m: int) -> List[List[str]]:
+        result = []
+        path = []
+
+        cols = set()
+        diag1 = set()
+        diag2 = set()
+
+        def build_board():
+            board = []
+            for r in range(n):
+                row = ['.'] * m
+                row[path[r]] = 'Q'
+                board.append(''.join(row))
+            return board
+
+        def backtrack(row: int):
+            if row == n:
+                result.append(build_board())
+                return
+
+            for col in range(m):
+                if col in cols or (row - col) in diag1 or (row + col) in diag2:
+                    continue
+
+                path.append(col)
+                cols.add(col)
+                diag1.add(row - col)
+                diag2.add(row + col)
+
+                backtrack(row + 1)
+
+                path.pop()
+                cols.remove(col)
+                diag1.remove(row - col)
+                diag2.remove(row + col)
+
+        backtrack(0)
+        return result
+```
+--- 卡 v4：🔀 变式 3「有一行皇后固定了」
+原题 每一行的皇后想放哪一列都行，只要攻击不到 → 改成 第 `r0` 行的皇后已经定好了，必须放在第 `c0` 列
+题目：在 `n`×`n` 的棋盘上放 `n` 个皇后，让她们互相攻击不到。第 `r0` 行（从 0 数起）的皇后已经定好，必须放在第 `c0` 列（从 0 数起）。交出所有摆法，每种摆法写成 `n` 个字符串，Q 是皇后，. 是空格；一种都没有就交出 []，顺序随便。
+参数：n、r0、c0
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def solveFixedRow(self, n: int, r0: int, c0: int) -> List[List[str]]:
+        result = []
+        path = []
+
+        cols = set()
+        diag1 = set()
+        diag2 = set()
+
+        def build_board():
+            board = []
+            for r in range(n):
+                row = ['.'] * n
+                row[path[r]] = 'Q'
+                board.append(''.join(row))
+            return board
+
+        def backtrack(row: int):
+            if row == n:
+                result.append(build_board())
+                return
+
+            for col in range(n):
+                if row == r0 and col != c0:
+                    continue
+                if col in cols or (row - col) in diag1 or (row + col) in diag2:
+                    continue
+
+                path.append(col)
+                cols.add(col)
+                diag1.add(row - col)
+                diag2.add(row + col)
+
+                backtrack(row + 1)
+
+                path.pop()
+                cols.remove(col)
+                diag1.remove(row - col)
+                diag2.remove(row + col)
+
+        backtrack(0)
+        return result
+```
+--- 卡 u0：⬆️ 升级追问 1「唯一解的数独」
+原题 把所有互相攻击不到的摆法都找出来，每种都画成棋盘 → 改成 往数独的空格里填数字，只有恰好一种填法时才交出填好的盘面，否则交出 []；找到第 2 种就停，每次先填最没得选的空格
+面试官问：如果出数独题要检查是不是恰好一种填法，而且空格很多、填法多得数不完，你怎么改？
+题目：给你一个数独盘面 `puzzle`，是 n 个长度为 n 的字符串（n 是 4 或 9），`.` 表示空格，其余是数字 1 到 n，互相不冲突。在空格里填数字，使每行、每列、每个小方块（4 阶是 2×2，9 阶是 3×3）里 1 到 n 都只出现一次。如果恰好只有一种填法，交出填好的 n 个字符串；没有填法或不止一种，都交出 []。
+参数：puzzle
+（这张卡的「面试时这样说」里只写了：空间 O(n²)，另一个没写）
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def uniqueFill(self, puzzle: List[str]) -> List[str]:
+        n = len(puzzle)
+        size = int(n ** 0.5)
+        result = []
+        path = []
+
+        rows = [set() for _ in range(n)]
+        cols = [set() for _ in range(n)]
+        boxes = [set() for _ in range(n)]
+        empties = set()
+        for r in range(n):
+            for c in range(n):
+                if puzzle[r][c] == '.':
+                    empties.add((r, c))
+                else:
+                    rows[r].add(puzzle[r][c])
+                    cols[c].add(puzzle[r][c])
+                    boxes[r // size * size + c // size].add(puzzle[r][c])
+
+        def build_board():
+            grid = [list(line) for line in puzzle]
+            for r, c, digit in path:
+                grid[r][c] = digit
+            board = []
+            for r in range(n):
+                row = grid[r]
+                board.append(''.join(row))
+            return board
+
+        def options(r: int, c: int):
+            b = r // size * size + c // size
+            return [d for d in "123456789"[:n] if d not in rows[r] and d not in cols[c] and d not in boxes[b]]
+
+        def backtrack():
+            if len(result) >= 2:
+                return
+
+            if not empties:
+                result.append(build_board())
+                return
+
+            r, c = min(empties, key=lambda cell: len(options(cell[0], cell[1])))
+            b = r // size * size + c // size
+            empties.remove((r, c))
+            for digit in options(r, c):
+                path.append((r, c, digit))
+                rows[r].add(digit)
+                cols[c].add(digit)
+                boxes[b].add(digit)
+
+                backtrack()
+
+                path.pop()
+                rows[r].remove(digit)
+                cols[c].remove(digit)
+                boxes[b].remove(digit)
+            empties.add((r, c))
+
+        backtrack()
+        return result[0] if len(result) == 1 else []
+```
+
+=== ID: implement-prefix-tree
+原题：208. Implement Trie (Prefix Tree)（实现 Trie (前缀树)）
+--- 卡 baby：🍼 宝宝题「没有路就修一条」
+题目：路口 `node`（字典：路名 → 下一个路口）上，每个字母是一条路，通往下一个路口（也是字典）。想走 `ch` 这条路：没有，就先修一条通往空路口 {} 的路；已经有了就别动它。交出 `node`。
+参数：node、ch
+答案代码：
+```python
+def build_road(node: dict[str, dict], ch: str) -> dict[str, dict]:
+    if ch not in node:
+        node[ch] = {}
+    return node
+```
+--- 卡 mini：🧩 热身小题「把单词种进树」
+题目：字母树 tree 是字典套字典：每个字母通往下一层字典，单词最后一个字母那层写着 "end": True（小旗）。把 word 种进 tree：缺哪个字母就新建一层 {}，最后插上小旗，交出 tree。
+参数：tree、word
+答案代码：
+```python
+def insert(tree: dict[str, dict], word: str) -> dict[str, dict]:
+    node = tree
+    for ch in word:
+        if ch not in node:
+            node[ch] = {}
+        node = node[ch]
+    node["end"] = True
+    return tree
+```
+--- 卡 v5：🏢 大厂面试追问 3「按热度联想」
+原题 树只能存单词，查整个单词或开头在不在，没有热度，也没有打字的过程 → 改成 单词有热度（被记了几次）；一个字母一个字母地打，每打一个字母交出最热的最多 3 个联想词
+面试官问：如果是输入法的联想：一个字母一个字母地打，每打一个字母，就马上给出最热的 3 个词呢？
+题目：做一个前缀树 `PrefixTree`。`insert` 记一次单词（记几次，热度就是几）。`typeLetter` 表示输入法里打了一个字母 `ch`：交出以已打字母开头、最热的最多 3 个单词，热的在前，一样热按字母表顺序。`ch` 是 "#" 表示这个词打完，把它记一次，重新开始，交出 []。打字时不会调用 `insert`。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(总字母数)，另一个没写）
+答案代码：
+```python
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.isEnd = False
+        self.top = []
+
+    def update(self, word, times):
+        kept = []
+        for item in self.top:
+            if item[1] != word:
+                kept.append(item)
+        kept.append((-times, word))
+        kept.sort()
+        self.top = kept[:3]
+
+class PrefixTree:
+    def __init__(self):
+        self.m_root = TrieNode()
+        self.times = {}
+        self.cur_node = self.m_root
+        self.typed = ""
+
+    def insert(self, word: str) -> None:
+        self.times[word] = self.times.get(word, 0) + 1
+        cur_node = self.m_root
+        for char in word:
+            if char not in cur_node.children:
+                cur_node.children[char] = TrieNode()
+            cur_node = cur_node.children[char]
+            cur_node.update(word, self.times[word])
+        cur_node.isEnd = True
+
+    def search(self, word: str) -> bool:
+        cur_node = self.m_root
+        for char in word:
+            if char not in cur_node.children:
+                return False
+            cur_node = cur_node.children[char]
+        return cur_node.isEnd
+
+    def typeLetter(self, ch: str) -> List[str]:
+        if ch == "#":
+            self.insert(self.typed)
+            self.typed = ""
+            self.cur_node = self.m_root
+            return []
+
+        self.typed += ch
+        if self.cur_node is not None:
+            self.cur_node = self.cur_node.children.get(ch)
+        if self.cur_node is None:
+            return []
+
+        words = []
+        for item in self.cur_node.top:
+            words.append(item[1])
+        return words
+```
+--- 卡 v0：🔀 变式 1「最多对上几个字母」
+原题 `startsWith` 只问 `prefix` 能不能全部走通（是不是某个单词的开头） → 改成 `matchLength` 要交出 `prefix` 最多前几个字母能走通（和某个单词的开头一样）
+题目：做一个前缀树 `PrefixTree`，会三件事：`insert` 放进一个单词；`search` 查这个单词放进去过没有；`matchLength` 交出一个数：`prefix` 从第一个字母数起，最多前几个字母和某个放进去的单词的开头一样。一个都对不上就交出 0。单词都是小写字母。
+参数：（设计题：一串操作）
+答案代码：
+```python
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.isEnd = False
+
+class PrefixTree:
+    def __init__(self):
+        self.m_root = TrieNode()
+
+    def insert(self, word: str) -> None:
+        cur_node = self.m_root
+        for char in word:
+            if char not in cur_node.children:
+                cur_node.children[char] = TrieNode()
+            cur_node = cur_node.children[char]
+        cur_node.isEnd = True
+
+    def search(self, word: str) -> bool:
+        cur_node = self.m_root
+        for char in word:
+            if char not in cur_node.children:
+                return False
+            cur_node = cur_node.children[char]
+        return cur_node.isEnd
+
+    def matchLength(self, prefix: str) -> int:
+        cur_node = self.m_root
+        for i, char in enumerate(prefix):
+            if char not in cur_node.children:
+                return i
+            cur_node = cur_node.children[char]
+        return len(prefix)
+```
+--- 卡 v1：🔀 变式 2「数开头的单词」
+原题 `startsWith` 只问有没有单词用 `prefix` 开头 → 改成 `countPrefix` 要交出一共有几个单词用 `prefix` 开头
+题目：做一个前缀树 `PrefixTree`，会三件事：`insert` 放进一个单词；`search` 查这个单词放进去过没有；`countPrefix` 交出放进去的单词里，有几个是用 `prefix` 开头的。同一个单词放好几次，就算好几个。单词都是小写字母，`prefix` 不是空的。
+参数：（设计题：一串操作）
+答案代码：
+```python
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.isEnd = False
+        self.count = 0
+
+class PrefixTree:
+    def __init__(self):
+        self.m_root = TrieNode()
+
+    def insert(self, word: str) -> None:
+        cur_node = self.m_root
+        for char in word:
+            if char not in cur_node.children:
+                cur_node.children[char] = TrieNode()
+            cur_node = cur_node.children[char]
+            cur_node.count += 1
+        cur_node.isEnd = True
+
+    def search(self, word: str) -> bool:
+        cur_node = self.m_root
+        for char in word:
+            if char not in cur_node.children:
+                return False
+            cur_node = cur_node.children[char]
+        return cur_node.isEnd
+
+    def countPrefix(self, prefix: str) -> int:
+        cur_node = self.m_root
+        for char in prefix:
+            if char not in cur_node.children:
+                return 0
+            cur_node = cur_node.children[char]
+        return cur_node.count
+```
+--- 卡 v4：🔀 变式 3「最短的开头单词」
+原题 `startsWith` 只问有没有单词以 `prefix` 开头，交出 `True` 或 `False` → 改成 `shortestPrefixWord` 反过来：给一个长单词 `word`，交出树里放过的、是它开头的最短单词
+题目：做一个前缀树 `PrefixTree`，会三件事：`insert` 放进一个单词；`search` 查这个单词放进去过没有；`shortestPrefixWord` 给一个单词 `word`，在放进去过的单词里找出「是 `word` 开头」的单词（`word` 自己也算它自己的开头），交出其中最短的那个；一个都没有就交出 ""。单词都是小写字母，不是空的。
+参数：（设计题：一串操作）
+答案代码：
+```python
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.isEnd = False
+
+class PrefixTree:
+    def __init__(self):
+        self.m_root = TrieNode()
+
+    def insert(self, word: str) -> None:
+        cur_node = self.m_root
+        for char in word:
+            if char not in cur_node.children:
+                cur_node.children[char] = TrieNode()
+            cur_node = cur_node.children[char]
+        cur_node.isEnd = True
+
+    def search(self, word: str) -> bool:
+        cur_node = self.m_root
+        for char in word:
+            if char not in cur_node.children:
+                return False
+            cur_node = cur_node.children[char]
+        return cur_node.isEnd
+
+    def shortestPrefixWord(self, word: str) -> str:
+        cur_node = self.m_root
+        for i, char in enumerate(word):
+            if char not in cur_node.children:
+                return ""
+            cur_node = cur_node.children[char]
+            if cur_node.isEnd:
+                return word[:i + 1]
+        return ""
+```
+--- 卡 v7：🧭 方向练习 2「前缀后缀一起数」
+原题 `startsWith` 只能查开头，管不了结尾 → 改成 `countBoth` 要同时管开头 `prefix` 和结尾 `suffix`，交出有几个单词两头都对得上
+面试官问：如果要同时查前缀和后缀，问有几个单词既以 prefix 开头又以 suffix 结尾，一棵前缀树够用吗？
+题目：做一个前缀树 `PrefixTree`。`insert` 放进一个单词（同一个单词放几次就算几个）。`countBoth` 交出放进去的单词里，有几个同时以 `prefix` 开头、以 `suffix` 结尾。`prefix` 和 `suffix` 可以是空字符串，空字符串对每个单词都成立。单词里只有小写字母。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(L²)，另一个没写）
+答案代码：
+```python
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.count = 0
+
+class PrefixTree:
+    def __init__(self):
+        self.m_root = TrieNode()
+
+    def insert(self, word: str) -> None:
+        for i in range(len(word) + 1):
+            cur_node = self.m_root
+            for char in word[i:] + "#" + word:
+                if char not in cur_node.children:
+                    cur_node.children[char] = TrieNode()
+                cur_node = cur_node.children[char]
+                cur_node.count += 1
+
+    def countBoth(self, prefix: str, suffix: str) -> int:
+        cur_node = self.m_root
+        for char in suffix + "#" + prefix:
+            if char not in cur_node.children:
+                return 0
+            cur_node = cur_node.children[char]
+        return cur_node.count
+```
+--- 卡 v8：🧭 方向练习 3「异或最大的搭档」
+原题 树里放的是单词，一个字母一个字母地走 → 改成 树里放的是整数，二进制一位一位地走，找出和 `x` 异或起来最大的那个数
+面试官问：如果树上走的不是字母，而是整数的二进制位，要找放进去的数里和某个数异或起来最大的那个，怎么做？
+题目：做一个 01 前缀树 `PrefixTree`。`insert` 放进一个整数 `num`（0 到 2147483647）。`bestPartner` 在放进去的数里，找出和 `x` 异或起来最大的那个数，交出这个数本身。异或就是二进制每一位「不一样得 1，一样得 0」。保证调用 `bestPartner` 之前至少放进过一个数。
+参数：（设计题：一串操作）
+（这张卡的「面试时这样说」里只写了：空间 O(32 · n)，另一个没写）
+答案代码：
+```python
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.num = None
+
+class PrefixTree:
+    def __init__(self):
+        self.m_root = TrieNode()
+
+    def insert(self, num: int) -> None:
+        cur_node = self.m_root
+        for i in range(31, -1, -1):
+            char = (num >> i) & 1
+            if char not in cur_node.children:
+                cur_node.children[char] = TrieNode()
+            cur_node = cur_node.children[char]
+        cur_node.num = num
+
+    def bestPartner(self, x: int) -> int:
+        cur_node = self.m_root
+        for i in range(31, -1, -1):
+            char = (x >> i) & 1
+            if 1 - char in cur_node.children:
+                cur_node = cur_node.children[1 - char]
+            else:
+                cur_node = cur_node.children[char]
+        return cur_node.num
+```
+

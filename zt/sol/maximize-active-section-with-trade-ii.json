@@ -1,0 +1,219 @@
+{
+ "slug": "maximize-active-section-with-trade-ii",
+ "cat": "二分查找",
+ "brief": "一串 0 和 1，每次问一段：在这段里最多做一次「先把夹在 0 中间的一块 1 变 0，再把一块 0 变 1」，整串最多能有几个 1？",
+ "code": "from bisect import bisect_left, bisect_right\nclass Solution:\n    def maxActiveSectionsAfterTrade(self, s: str, queries: List[List[int]]) -> List[int]:\n        ones = s.count('1')\n        starts = []\n        sizes = []\n        for i, ch in enumerate(s):\n            if ch == '0':\n                if i > 0 and s[i - 1] == '0':\n                    sizes[-1] += 1\n                else:\n                    starts.append(i)\n                    sizes.append(1)\n        ends = [starts[k] + sizes[k] - 1 for k in range(len(starts))]\n        pair = [sizes[k] + sizes[k + 1] for k in range(len(sizes) - 1)]\n        table = [pair]\n        step = 1\n        while step * 2 <= len(pair):\n            prev = table[-1]\n            table.append([max(prev[k], prev[k + step]) for k in range(len(prev) - step)])\n            step *= 2\n        answer = []\n        for left, right in queries:\n            first = bisect_left(ends, left)\n            last = bisect_right(starts, right) - 1\n            best = 0\n            if last > first:\n                head = ends[first] - max(starts[first], left) + 1\n                tail = min(ends[last], right) - starts[last] + 1\n                best = head + tail if last == first + 1 else max(head + sizes[first + 1], sizes[last - 1] + tail)\n                if last - first >= 3:\n                    level = (last - first - 2).bit_length() - 1\n                    best = max(best, table[level][first + 1], table[level][last - 1 - (1 << level)])\n            answer.append(ones + best)\n        return answer",
+ "cx": "时间 O((n + q)·log n) · 空间 O(n·log n)",
+ "idea": "先数出整串原来有几个 1。一次操作其实是：挑一块被两块 0 夹住的 1 变成 0，左右两块 0 就连成一大块，再把这一大块全变成 1，所以多出来的 1 正好是「相邻两块 0 的长度之和」。把所有 0 块的起点和长度记下来；每次问一段时，用二分找到段里的第一块和最后一块 0（它们可能只露出一部分，要剪短），中间完整的相邻两块之和用提前做好的倍增表很快查出最大的。例子 3 问 [0,6]：两块 0 长 3 和 2，多出 5 个，答案 2 + 5 = 7。",
+ "lines": {
+  "1": "从 `bisect` 工具箱拿来两个二分查找的小工具：在排好队的数字里，很快找到一个数应该站在哪儿。",
+  "2": "`Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。",
+  "3": "定义方法：`s` 是 0 和 1 组成的字符串，`queries` 是很多个问题，每个是 [左, 右]，交出每个问题的答案列表。类型标注只是说明书。",
+  "4": "`count('1')` 数一数整串原来有几个 1，记成 `ones`。不管问哪一段，这些 1 都还在。",
+  "5": "`starts` 记下每一块连在一起的 0 从哪个位置开始。",
+  "6": "`sizes` 记下每一块 0 有多长，和 `starts` 一个对一个。",
+  "7": "`enumerate` 一边数位置 `i`，一边拿字符 `ch`，从左往右看。",
+  "8": "只关心 0。",
+  "9": "如果前一个字符也是 0（`i > 0` 保证前面真的有字符），说明还在同一块 0 里……",
+  "10": "……这一块 0 的长度加 1（`[-1]` 是列表最后一个）。",
+  "11": "否则这是新的一块 0 的开头……",
+  "12": "……记下它的起点 `i`。",
+  "13": "……它现在长 1。例子 3 \"1000100\"：有两块 0，起点是 1 和 5，长是 3 和 2。",
+  "14": "`ends` 算出每块 0 的最后一个位置：起点 + 长度 - 1。例子 3 里是 3 和 6。",
+  "15": "`pair` 是每两块相邻的 0 加起来有多长：把它们中间那块 1 变成 0、再整块变成 1，多出来的 1 正好是这么多。",
+  "16": "`table` 是一张「倍增表」：第 0 层就是 `pair` 本身，往上每一层，一格管的个数是下一层的两倍。",
+  "17": "`step` 是最上面一层一格管几个 `pair`，一开始是 1。",
+  "18": "只要还能再翻一倍（不超过 `pair` 的个数），就再做一层。",
+  "19": "`prev` 是现在最上面的那一层。",
+  "20": "新一层第 `k` 格 = 上一层第 `k` 格和第 `k + step` 格里大的那个，正好管住两倍长的一段。",
+  "21": "一格管的个数翻倍（`*=` 是「乘上再存回去」）。",
+  "22": "`answer` 收集每个问题的答案。",
+  "23": "一个一个问题来，`left`、`right` 是这一段的左端和右端。",
+  "24": "`bisect_left(ends, left)` 找第一块结尾不在 `left` 左边的 0，它就是这段里的第一块 0，编号记成 `first`。",
+  "25": "`bisect_right(starts, right) - 1` 找最后一块开头不在 `right` 右边的 0，编号记成 `last`。",
+  "26": "`best` 是这次最多能多出几个 1，先当 0（不操作）。",
+  "27": "这段里至少有两块 0，中间才夹着一块能变 0 的 1，才能操作。",
+  "28": "`head` 是第一块 0 露在这段里的长度：它的左边可能被 `left` 剪掉一点。",
+  "29": "`tail` 是最后一块 0 露在这段里的长度：它的右边可能被 `right` 剪掉一点。",
+  "30": "只有两块时多出 `head + tail`；否则先看两头：第一块配第二块、倒数第二块配最后一块，取大的。`a if 条件 else b` 是「成立用 a，不成立用 b」。",
+  "31": "如果中间还有完整的相邻两块（至少四块 0）……",
+  "32": "……要查的 `pair` 有 `last - first - 2` 个，`bit_length() - 1` 算出该用倍增表的哪一层（一格管的个数不超过它）。",
+  "33": "……用这一层的两格：一格从左头开始，一格在右头结束，两格合起来正好盖住整段，取最大的。`1 << level` 是 2 乘 `level` 次。",
+  "34": "这次的答案 = 原来的 1 + 最多多出的 1。例子 3 问 [1,5]：多出 3 + 1 = 4，答案 2 + 4 = 6。",
+  "35": "交出所有答案。"
+ },
+ "tests": [
+  {
+   "args": {
+    "s": "01",
+    "queries": [
+     [
+      0,
+      1
+     ]
+    ]
+   },
+   "expect": [
+    1
+   ]
+  },
+  {
+   "args": {
+    "s": "0100",
+    "queries": [
+     [
+      0,
+      3
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      2,
+      3
+     ]
+    ]
+   },
+   "expect": [
+    4,
+    3,
+    1,
+    1
+   ]
+  },
+  {
+   "args": {
+    "s": "1000100",
+    "queries": [
+     [
+      1,
+      5
+     ],
+     [
+      0,
+      6
+     ],
+     [
+      0,
+      4
+     ]
+    ]
+   },
+   "expect": [
+    6,
+    7,
+    2
+   ]
+  },
+  {
+   "args": {
+    "s": "01010",
+    "queries": [
+     [
+      0,
+      3
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      3
+     ]
+    ]
+   },
+   "expect": [
+    4,
+    4,
+    2
+   ]
+  },
+  {
+   "args": {
+    "s": "1",
+    "queries": [
+     [
+      0,
+      0
+     ]
+    ]
+   },
+   "expect": [
+    1
+   ]
+  },
+  {
+   "args": {
+    "s": "0",
+    "queries": [
+     [
+      0,
+      0
+     ]
+    ]
+   },
+   "expect": [
+    0
+   ]
+  },
+  {
+   "args": {
+    "s": "1111",
+    "queries": [
+     [
+      0,
+      3
+     ],
+     [
+      1,
+      2
+     ]
+    ]
+   },
+   "expect": [
+    4,
+    4
+   ]
+  },
+  {
+   "args": {
+    "s": "0101010",
+    "queries": [
+     [
+      0,
+      6
+     ],
+     [
+      1,
+      5
+     ],
+     [
+      2,
+      2
+     ]
+    ]
+   },
+   "expect": [
+    5,
+    5,
+    3
+   ]
+  },
+  {
+   "prelude": "import random\nrandom.seed(7)\ndef slow(s, queries):\n    ones = s.count('1')\n    res = []\n    for l, r in queries:\n        t = '1' + s[l:r + 1] + '1'\n        base = t.count('1')\n        best = base\n        n = len(t)\n        i = 0\n        while i < n:\n            if t[i] == '1':\n                j = i\n                while j < n and t[j] == '1':\n                    j += 1\n                if i > 0 and j < n:\n                    u = t[:i] + '0' * (j - i) + t[j:]\n                    a = 0\n                    while a < n:\n                        if u[a] == '0':\n                            b = a\n                            while b < n and u[b] == '0':\n                                b += 1\n                            best = max(best, u.count('1') + (b - a))\n                            a = b\n                        else:\n                            a += 1\n                i = j\n            else:\n                i += 1\n        res.append(ones - (base - 2) + best - 2)\n    return res\ndef ok():\n    for _ in range(300):\n        n = random.randint(1, 14)\n        s = ''.join(random.choice('01') for _ in range(n))\n        qs = []\n        for _ in range(8):\n            l = random.randrange(n)\n            r = random.randrange(l, n)\n            qs.append([l, r])\n        if Solution().maxActiveSectionsAfterTrade(s, qs) != slow(s, qs):\n            return False\n    return True",
+   "call": "ok()",
+   "expect": true
+  },
+  {
+   "prelude": "import random\nrandom.seed(11)\ns = ''.join(random.choice('01') for _ in range(100000))\nqs = []\nfor _ in range(100000):\n    l = random.randrange(100000)\n    qs.append([l, random.randrange(l, 100000)])\ns2 = '01' * 50000\ndef fine():\n    got = Solution().maxActiveSectionsAfterTrade(s, qs)\n    full = Solution().maxActiveSectionsAfterTrade(s2, [[0, 99999], [1, 3]])\n    return len(got) == 100000 and full == [50002, 50000]",
+   "call": "fine()",
+   "expect": true
+  }
+ ]
+}

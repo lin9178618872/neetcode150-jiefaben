@@ -1,0 +1,302 @@
+{
+ "id": "ext-range-module",
+ "var": {
+  "was": "只能加入和删掉范围，做错了就没法反悔",
+  "now": "再多一个本领 `undo`：撤销最近一次加入或删除，可以连着撤销好几次",
+  "title": "可以撤销的记范围",
+  "ask": "做一个记数字范围的盒子：`addRange` 加入 [left, right) 这一段，`removeRange` 删掉这一段，`queryRange` 问这一段是不是整段都记着，再多一个 `undo`：撤销最近一次还没被撤销的加入或删除（哪怕那次什么也没改变，也算一步）。没有可撤销的就什么也不做。",
+  "fn": "RangeModule",
+  "tests": [
+   {
+    "ops": [
+     "RangeModule",
+     "addRange",
+     "removeRange",
+     "queryRange",
+     "undo",
+     "queryRange"
+    ],
+    "args": [
+     [],
+     [
+      10,
+      20
+     ],
+     [
+      14,
+      16
+     ],
+     [
+      10,
+      20
+     ],
+     [],
+     [
+      10,
+      20
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     false,
+     null,
+     true
+    ]
+   },
+   {
+    "ops": [
+     "RangeModule",
+     "addRange",
+     "addRange",
+     "addRange",
+     "undo",
+     "queryRange",
+     "removeRange",
+     "removeRange",
+     "undo",
+     "undo",
+     "queryRange",
+     "queryRange",
+     "undo",
+     "undo",
+     "undo",
+     "queryRange"
+    ],
+    "args": [
+     [],
+     [
+      1,
+      5
+     ],
+     [
+      8,
+      12
+     ],
+     [
+      4,
+      9
+     ],
+     [],
+     [
+      1,
+      12
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      20,
+      30
+     ],
+     [],
+     [],
+     [
+      8,
+      12
+     ],
+     [
+      1,
+      5
+     ],
+     [],
+     [],
+     [],
+     [
+      1,
+      2
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     false,
+     null,
+     null,
+     null,
+     null,
+     true,
+     true,
+     null,
+     null,
+     null,
+     false
+    ]
+   },
+   {
+    "ops": [
+     "RangeModule",
+     "undo",
+     "addRange",
+     "undo",
+     "undo",
+     "queryRange"
+    ],
+    "args": [
+     [],
+     [],
+     [
+      3,
+      6
+     ],
+     [],
+     [],
+     [
+      3,
+      4
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     false
+    ]
+   },
+   {
+    "ops": [
+     "RangeModule",
+     "addRange",
+     "removeRange",
+     "removeRange",
+     "undo",
+     "queryRange",
+     "queryRange"
+    ],
+    "args": [
+     [],
+     [
+      1,
+      10
+     ],
+     [
+      3,
+      5
+     ],
+     [
+      4,
+      8
+     ],
+     [],
+     [
+      3,
+      5
+     ],
+     [
+      5,
+      9
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     false,
+     true
+    ]
+   }
+  ],
+  "hint": "每次 `addRange`、`removeRange` 都只是把 `starts[i:j]` 换成别的，把被换掉的旧段记进 `history`，撤销时换回去。",
+  "code": "import bisect\n\n\nclass RangeModule:\n\n    def __init__(self):\n\n        self.starts = []\n        self.ends = []\n        self.history = []\n\n    def addRange(self, left: int, right: int) -> None:\n\n        i = bisect.bisect_left(self.ends, left)\n        j = bisect.bisect_right(self.starts, right)\n        self.history.append((i, 1, self.starts[i:j], self.ends[i:j]))\n        if i < j:\n            left = min(left, self.starts[i])\n            right = max(right, self.ends[j - 1])\n\n        self.starts[i:j] = [left]\n        self.ends[i:j] = [right]\n\n    def queryRange(self, left: int, right: int) -> bool:\n\n        i = bisect.bisect_right(self.starts, left) - 1\n        if i < 0:\n            return False\n        return self.ends[i] >= right\n\n    def removeRange(self, left: int, right: int) -> None:\n\n        i = bisect.bisect_right(self.ends, left)\n        j = bisect.bisect_left(self.starts, right)\n        if i >= j:\n            self.history.append((i, 0, [], []))\n            return\n        new_starts = []\n        new_ends = []\n\n        if self.starts[i] < left:\n            new_starts.append(self.starts[i])\n            new_ends.append(left)\n\n        if self.ends[j - 1] > right:\n            new_starts.append(right)\n            new_ends.append(self.ends[j - 1])\n        self.history.append((i, len(new_starts), self.starts[i:j], self.ends[i:j]))\n        self.starts[i:j] = new_starts\n        self.ends[i:j] = new_ends\n\n    def undo(self) -> None:\n        if not self.history:\n            return\n        i, size, old_starts, old_ends = self.history.pop()\n        self.starts[i:i + size] = old_starts\n        self.ends[i:i + size] = old_ends",
+  "bridge": "`bisect` 找 i、j 和切片 `[i:j]` 换段的写法都是原题的。新加的是 `history`：每次改动前先记下位置 `i`、新段占几格、被换掉的旧起点和旧终点，`undo` 里用 `pop` 取出最后一页，反着换回去。",
+  "idea": "还是原题那一招：每次加入或删除，都只是把第 i 到 j-1 段换成别的几段。所以不用整份抄一遍，只记「从第几格起、换进去几格、被换掉的旧段」，撤销时反着换回去。例子里先加 [10,20)，再删 [14,16)，这时问 [10,20) 是 False；undo 撤销删除，[10,20) 回来，再问就是 True，所以交出 [None, None, None, False, None, True]。",
+  "ex": [
+   "和原题一样：借来工具箱 `bisect`，在排好序的一排数里用猜中间的办法很快找位置。",
+   "",
+   "",
+   "和原题一样：盒子的名字，还是 `RangeModule`。",
+   "",
+   "和原题一样：盒子刚造好时自动做的准备工作。",
+   "",
+   "和原题一样：存每一段的起点，一开始是空的。",
+   "和原题一样：存每一段的终点，和 `starts` 一格对一格。",
+   "新加的：`history` 是「后悔本」，一页记一次操作，一开始是空的。",
+   "",
+   "和原题一样：加入 [left, right) 这一段的本领。",
+   "",
+   "和原题一样：数一数有几段的终点比 left 小，第 i 段是第一个可能碰到新段的。",
+   "和原题一样：数一数有几段的起点不超过 right，从第 j 段起碰不到了。",
+   "新加的：先在后悔本上记一页：从第 i 格起，换进去 1 格，被换掉的旧起点和旧终点是 `self.starts[i:j]`、`self.ends[i:j]`。例子里加 [10,20) 时记下 (0, 1, [], [])，因为什么也没换掉。",
+   "和原题一样：如果中间真有碰到的段……",
+   "和原题一样：……起点往左扩到第 i 段的起点……",
+   "和原题一样：……终点往右扩到第 j-1 段的终点。",
+   "",
+   "和原题一样：把第 i 到 j-1 格的起点换成一个 left。",
+   "和原题一样：终点那排也换成 right。",
+   "",
+   "和原题一样：问 [left, right) 是不是整段都记着的本领。",
+   "",
+   "和原题一样：找起点不超过 left 的最后一段。",
+   "和原题一样：如果没有这样的段，left 没被记着……",
+   "和原题一样：……交出 `False`。",
+   "和原题一样：看这段的终点有没有盖到 right。",
+   "",
+   "和原题一样：删掉 [left, right) 这一段的本领。",
+   "",
+   "和原题一样：数有几段的终点不超过 left，它们在左边不受影响。",
+   "和原题一样：数有几段的起点比 right 小，从第 j 段起在右边不受影响。",
+   "和原题一样：如果中间一段都没有碰到，这次什么也没删。",
+   "新加的：还是要记一页：从第 i 格起换进去 0 格，被换掉的是空的。这样 undo 才会把这次空操作也算一步，比如只有 [1,5) 时删 [20,30)，也记下 (1, 0, [], [])。",
+   "和原题一样：什么都没删，直接结束。",
+   "和原题一样：放删完后留下的边角段的起点，先是空的。",
+   "和原题一样：放这些边角段的终点，先是空的。",
+   "",
+   "和原题一样：如果第一段从左边伸出去……",
+   "和原题一样：……留下它的起点……",
+   "和原题一样：……和终点 left。",
+   "",
+   "和原题一样：如果最后一段从右边伸出去……",
+   "和原题一样：……留下起点 right……",
+   "和原题一样：……和它原来的终点。",
+   "新加的：记一页：从第 i 格起换进去 `len(new_starts)` 格，被换掉的旧起点和旧终点是 `self.starts[i:j]`、`self.ends[i:j]`。例子删 [14,16) 时记下 (0, 2, [10], [20])。",
+   "和原题一样：把第 i 到 j-1 格的起点换成留下的边角段。",
+   "和原题一样：终点那排也换好。",
+   "",
+   "新加的：撤销最近一次 `addRange` 或 `removeRange` 的本领，可以连着撤销。",
+   "新加的：后悔本空了，说明没有可撤销的，什么也不做。",
+   "新加的：空本子上没有页可翻，直接结束这个本领。",
+   "新加的：翻开最后一页，拆成四样：从第几格起 `i`、现在占了几格 `size`、旧起点 `old_starts`、旧终点 `old_ends`。`pop` 同时把这一页撕掉。例子里撕下 (0, 2, [10], [20])。",
+   "新加的：反着换回去：把第 i 格起的 size 格起点，换回旧起点。例子里 `starts[i:i + size]` 里的 2 格换回 [10]。",
+   "新加的：终点那排也换回旧的。例子里 `ends[i:i + size]` 里的 2 格换回 [20]，又是整段 [10,20)。"
+  ],
+  "q": "如果还要支持撤销最近一次操作，而且可以连着撤销，怎么做才不用每次把整份记录抄一遍？",
+  "talk": "最直接的是每次改动前把 starts 和 ends 整份抄一遍存起来，撤销时换回去，每次要多花 O(m) 的时间和空间（m 是现有段数）。关键一招是：加入和删除都只改第 i 到 j-1 格，所以只记位置、新段占几格和被换掉的旧段，撤销时反着换回去。查找是 O(log m)，列表搬格子最多 O(m)，后悔本总共占 O(操作次数 + 被换掉的段数) 的空间。",
+  "why": [
+   "一共五步：先加 [10,20)，再删 [14,16)，问一下，然后撤销一次，再问一下。\n1. addRange(10, 20)：什么都没有，i=0，j=0，后悔本记下 (0, 1, [], [])，然后 starts=[10]，ends=[20]。\n2. removeRange(14, 16)：第 0 段 [10,20) 被碰到，起点 10 比 14 小，留下 [10,14)；终点 20 比 16 大，留下 [16,20)。后悔本记下 (0, 2, [10], [20])，现在 starts=[10, 16]，ends=[14, 20]。\n3. queryRange(10, 20)：起点不超过 10 的最后一段是 [10,14)，它的终点 14 比 20 小，是 False。\n4. undo()：翻开最后一页 (0, 2, [10], [20])，把第 0 格起的 2 格换回 [10] 和 [20]，又变回 [10,20)。\n5. queryRange(10, 20)：终点 20 不比 20 小，是 True。\n所以答案是 [None, None, None, False, None, True]",
+   "操作一共十五个，后悔本一页对应一次加入或删除。\n1. addRange(1, 5)，addRange(8, 12)：现在是 [1,5) 和 [8,12)，后悔本有两页。\n2. addRange(4, 9)：碰到了两段，合成 [1,12)，后悔本多一页 (0, 1, [1, 8], [5, 12])。\n3. undo()：撤销这一页，换回 [1,5) 和 [8,12)。queryRange(1, 12) 中间有空缺 [5,8)，是 False。\n4. removeRange(2, 3)：把 [1,5) 切成 [1,2) 和 [3,5)，后悔本记一页。removeRange(20, 30)：什么也没碰到，但也记一页 (3, 0, [], [])。\n5. undo() 两次：先撤销 (20,30) 这个空操作，再撤销 (2,3)，回到 [1,5) 和 [8,12)。queryRange(8, 12) 和 queryRange(1, 5) 都是 True。\n6. undo() 三次：第一次撤销加入 [8,12)，第二次撤销加入 [1,5)，后悔本空了，第三次什么也不做。\n7. queryRange(1, 2)：什么也没有，是 False。\n所以答案是 [None, None, None, None, None, False, None, None, None, None, True, True, None, None, None, False]"
+  ],
+  "s2": "原题的 `addRange` 和 `removeRange` 都只是把第 i 到 j-1 格换成别的几段。现在要支持 `undo`，就在每次改动前往 `history` 记一页：位置 `i`、新段占几格、被换掉的旧起点和旧终点。`undo` 翻开最后一页，反着换回去。加入、删除、查询的找位置部分都没变，没碰到任何段的操作也要记一页，这样每次操作都正好对应一次撤销。",
+  "en": {
+   "title": "Range Module with Undo",
+   "ask": "Build a range-tracking box `RangeModule`: `addRange(left, right)` adds the half-open range [left, right), `removeRange(left, right)` removes it, `queryRange(left, right)` asks whether the whole range is tracked, and a new `undo()` cancels the latest `addRange` or `removeRange` call that has not been undone yet (even if that call changed nothing, it still counts as one step). If there is nothing to undo, do nothing.",
+   "hint": "Every `addRange` or `removeRange` only replaces `starts[i:j]` with something else: record the old pieces in `history` and swap them back on undo.",
+   "was": "You can only add and remove ranges; there is no way to take a mistake back",
+   "now": "Add an `undo` operation that cancels the latest add or remove, and it can be repeated many times",
+   "q": "If the module must also support undoing the latest operation, repeatedly, how do you avoid copying all the data every time?",
+   "talk": "The direct way copies all of starts and ends before every change and restores them on undo, which costs an extra O(m) time and space each time (m is the number of pieces). The key idea: an add or remove only changes cells i to j-1, so record just the position, how many cells were put in, and the old pieces that were replaced, then swap them back on undo. Searching is O(log m), shifting list cells is at most O(m), and the history uses O(operations + replaced pieces) space."
+  },
+  "nick": {
+   "left": "左边界",
+   "right": "右边界",
+   "i": "起点位",
+   "j": "终点位",
+   "new_starts": "新起点",
+   "new_ends": "新终点",
+   "size": "新占格数",
+   "old_starts": "旧起点",
+   "old_ends": "旧终点",
+   "starts": "起点排",
+   "ends": "终点排",
+   "history": "后悔本"
+  }
+ }
+}

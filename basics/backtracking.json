@@ -1,0 +1,100 @@
+{
+ "id": "backtracking",
+ "title": "回溯",
+ "why": "回溯题看着很多，其实就一个模板；先把模板和「撤销」这件事搞懂，后面子集、组合、排列、切割都是同一套。",
+ "time": "约 35 分钟",
+ "sections": [
+  {
+   "h": "回溯就是「带撤销的暴力搜索」",
+   "body": "回溯没有什么高深的地方，它就是暴力枚举所有可能。\n不同点在于：它不是一次性把所有答案写出来，而是「一步一步往下走，走到底就记下来，然后退回一步，换另一条路」。\n「退回一步」就是撤销，英文叫 backtrack，中文叫回溯。名字就是从这里来的。\n想象你在走迷宫：走到死路就退回上一个路口，把刚才走过的那步擦掉，再试别的方向。代码里也一样。",
+   "code": "# 从 [1, 2] 里选出所有排列：手动模拟「走一步、退一步」\npath = []\npath.append(1)\nprint('走一步:', path)\npath.append(2)\nprint('走到底:', path)\npath.pop()\nprint('撤销一步:', path)\npath.pop()\nprint('回到起点:', path)",
+   "out": "走一步: [1]\n走到底: [1, 2]\n撤销一步: [1]\n回到起点: []"
+  },
+  {
+   "h": "模板三件套：路径、选择列表、结束条件",
+   "body": "所有回溯代码都可以套进同一个骨架，只需要想清楚三件事：\n1. 路径 `path`：我现在已经做过的选择，也就是半成品答案。\n2. 选择列表：站在当前这一步，我还能选哪些东西（用一个 `for` 循环表示）。\n3. 结束条件：什么时候这个半成品变成了完整答案，要放进结果里。\n骨架长这样：进入循环 → 做选择（`path.append`）→ 递归进入下一层 → 撤销选择（`path.pop`）。\n写题的时候先把骨架抄下来，再往里面填这三样，比从零想要容易得多。",
+   "code": "def backtrack(path, choices, res):\n    if len(path) == 2:          # 结束条件\n        res.append(path[:])     # 收集答案\n        return\n    for c in choices:           # 选择列表\n        path.append(c)          # 做选择\n        backtrack(path, choices, res)\n        path.pop()              # 撤销选择\nres = []\nbacktrack([], ['a', 'b'], res)\nprint(res)",
+   "out": "[['a', 'a'], ['a', 'b'], ['b', 'a'], ['b', 'b']]"
+  },
+  {
+   "h": "子集、组合、排列：差别只在三个小地方",
+   "body": "这三类题的代码 90% 一样，记住差别就够了：\n・子集（如 78 题）：每走到一个节点就收一次答案，不管长度。用 `start` 保证不回头选前面的数。\n・组合（如 77、39 题）：只在路径长度（或和）达标时收答案。也用 `start`，因为 [1,2] 和 [2,1] 算同一个组合。\n・排列（如 46 题）：顺序不同算不同答案，所以每层都要从头到尾看一遍所有数，用 `used` 标记哪些已经被用掉了，而不是用 `start`。\n一句话记：要不要顺序 → 决定用 `start` 还是 `used`；什么时候收答案 → 决定放在函数开头还是长度判断里。",
+   "code": "nums = [1, 2, 3]\nsub = []\ndef subsets(start, path):\n    sub.append(path[:])            # 每个节点都收\n    for i in range(start, len(nums)):\n        path.append(nums[i])\n        subsets(i + 1, path)       # i+1: 不回头\n        path.pop()\nsubsets(0, [])\nprint('子集:', sub)\ncomb = []\ndef combine(start, path):\n    if len(path) == 2:             # 只在长度达标时收\n        comb.append(path[:]); return\n    for i in range(start, len(nums)):\n        path.append(nums[i]); combine(i + 1, path); path.pop()\ncombine(0, [])\nprint('长度2的组合:', comb)",
+   "out": "子集: [[], [1], [1, 2], [1, 2, 3], [1, 3], [2], [2, 3], [3]]\n长度2的组合: [[1, 2], [1, 3], [2, 3]]"
+  },
+  {
+   "h": "排列：为什么要 used 而不是 start",
+   "body": "排列里 [1,2] 和 [2,1] 是两个不同答案，所以每一层都必须能看到所有数字，不能像组合那样只往后看。\n但同一个数不能在一条路径里用两次，所以要有个 `used` 列表记录「这个位置的数已经在路径里了」。\n注意 `used` 也要撤销：递归回来后把 `used[i]` 改回 `False`，否则后面的分支会以为这个数还被占用。",
+   "code": "nums = [1, 2, 3]\nres = []\nused = [False] * len(nums)\ndef permute(path):\n    if len(path) == len(nums):\n        res.append(path[:]); return\n    for i in range(len(nums)):      # 每层都从 0 开始看\n        if used[i]:\n            continue\n        used[i] = True; path.append(nums[i])\n        permute(path)\n        path.pop(); used[i] = False  # 两个都要撤销\npermute([])\nprint(res)",
+   "out": "[[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]"
+  },
+  {
+   "h": "为什么 append 之后一定要 pop",
+   "body": "关键点：整棵递归树共用同一个 `path` 列表。它像一块可擦写的白板，不是每层各有一块。\n所以你在这一层写上去的东西，必须在离开这一层之前擦掉，否则下一个分支拿到的白板是脏的。\n忘了 `pop()` 的典型症状：结果越来越长，路径里塞了一堆不该有的数。\n口诀：`append` 和 `pop` 必须成对出现，一个在递归前，一个在递归后。",
+   "code": "def bad(start, path, out):\n    out.append(path[:])\n    for i in range(start, 3):\n        path.append(i)\n        bad(i + 1, path, out)\n        # 故意不 pop\nout1 = []\nbad(0, [], out1)\nprint('忘记 pop:', out1)\ndef good(start, path, out):\n    out.append(path[:])\n    for i in range(start, 3):\n        path.append(i)\n        good(i + 1, path, out)\n        path.pop()\nout2 = []\ngood(0, [], out2)\nprint('正确:', out2)",
+   "out": "忘记 pop: [[], [0], [0, 1], [0, 1, 2], [0, 1, 2, 2], [0, 1, 2, 2, 1], [0, 1, 2, 2, 1, 2], [0, 1, 2, 2, 1, 2, 2]]\n正确: [[], [0], [0, 1], [0, 1, 2], [0, 2], [1], [1, 2], [2]]"
+  },
+  {
+   "h": "为什么要 res.append(path[:]) 而不是 res.append(path)",
+   "body": "在 Python 里，列表是「引用」：`res.append(path)` 放进去的不是当时的内容快照，而是指向那块白板的箭头。\n白板后面还会被 `append`、`pop` 改来改去，等回溯全部结束，白板通常变回空的，于是结果里全是空列表。\n`path[:]` 会复制一份当前内容（也叫浅拷贝），等价于 `list(path)` 或 `path.copy()`，这样存进去的就是快照。\n只要 `path` 里装的是数字、字符串这类不可变的东西，浅拷贝就够用了。",
+   "code": "path = [1, 2]\nwrong, right = [], []\nwrong.append(path)      # 存的是引用\nright.append(path[:])   # 存的是快照\npath.pop()\npath.pop()\nprint('存引用:', wrong)\nprint('存快照:', right)\nprint('是同一个对象吗:', wrong[0] is path, right[0] is path)",
+   "out": "存引用: [[]]\n存快照: [[1, 2]]\n是同一个对象吗: True False"
+  },
+  {
+   "h": "去重写法一：排序后跳过相邻相同的数",
+   "body": "当输入里有重复数字（如 40、47 题），同一层里选两个一样的数会产生一模一样的答案。\n最常用的解法：先 `nums.sort()`，让相同的数挨在一起；然后在 `for` 循环里判断\n`if i > start and nums[i] == nums[i-1]: continue`。\n注意是 `i > start`，意思是「同一层里，这个数和左边那个一样，就跳过」。如果写成 `i > 0` 就会把树往下走的重复也误杀。\n记法：树的同一层去重（横向去重），不是同一条路径上去重（纵向可以重复用）。",
+   "code": "nums = sorted([1, 1, 2])\nres = []\ndef dfs(start, path):\n    res.append(path[:])\n    for i in range(start, len(nums)):\n        if i > start and nums[i] == nums[i - 1]:\n            continue                      # 同一层跳过重复\n        path.append(nums[i])\n        dfs(i + 1, path)\n        path.pop()\ndfs(0, [])\nprint(res)",
+   "out": "[[], [1], [1, 1], [1, 1, 2], [1, 2], [2]]"
+  },
+  {
+   "h": "去重写法二：用 used 数组判断同层重复",
+   "body": "排列题没有 `start`，所以改用 `used` 来表达同一个意思：\n`if i > 0 and nums[i] == nums[i-1] and not used[i-1]: continue`。\n`not used[i-1]` 是关键：说明左边那个相同的数在这一层刚被撤销过，也就是同一层已经试过它了，现在再选就是重复。\n如果 `used[i-1]` 是 `True`，说明它在当前路径上（是上一层选的），这属于纵向使用，是允许的。\n两种写法都必须先排序，否则相同的数不相邻，判断就失效了。",
+   "code": "nums = sorted([1, 1, 2])\nused = [False] * len(nums)\nres = []\ndef dfs(path):\n    if len(path) == len(nums):\n        res.append(path[:]); return\n    for i in range(len(nums)):\n        if used[i]:\n            continue\n        if i > 0 and nums[i] == nums[i - 1] and not used[i - 1]:\n            continue                      # 同层重复\n        used[i] = True; path.append(nums[i])\n        dfs(path)\n        path.pop(); used[i] = False\ndfs([])\nprint(res)",
+   "out": "[[1, 1, 2], [1, 2, 1], [2, 1, 1]]"
+  },
+  {
+   "h": "剪枝：提前掉头，别走没希望的路",
+   "body": "剪枝就是在进入下一层之前先判断「这条路还有可能成功吗」，没可能就直接 `continue` 或 `break`。\n两个最常见的剪枝：\n・和已经超了目标（组合总和类）：排序后一旦 `path 的和 + nums[i] > target` 就 `break`，因为后面的数更大，更没戏。\n・剩下的数不够凑出需要的长度（组合类）：`for i in range(start, n - (k - len(path)) + 2)`。\n剪枝只影响速度，不影响答案对不对。所以先写出能跑对的版本，再加剪枝。",
+   "code": "nums = [2, 3, 5]\ntarget = 5\nres, tried = [], 0\ndef dfs(start, path, total):\n    global tried\n    if total == target:\n        res.append(path[:]); return\n    for i in range(start, len(nums)):\n        tried += 1\n        if total + nums[i] > target:\n            break                       # 已排序，后面只会更大\n        path.append(nums[i])\n        dfs(i, path, total + nums[i])   # i: 同一个数可重复用\n        path.pop()\ndfs(0, [], 0)\nprint(res, '试过的分支数:', tried)",
+   "out": "[[2, 3], [5]] 试过的分支数: 8"
+  },
+  {
+   "h": "时间复杂度为什么是指数级",
+   "body": "回溯本质是枚举，代价就等于「答案空间有多大」。\n・子集：每个数都有「选 / 不选」两种情况，n 个数就是 2 的 n 次方 种，记作 O(2^n)。\n・排列：第一个位置有 n 种选法，第二个 n-1 种……乘起来是 n!（阶乘），比 2^n 还快。\n・再加上每找到一个答案要复制一份路径，所以常写成 O(n * 2^n) 或 O(n * n!)。\n所以这类题的 n 通常很小（十几、二十以内）。看到题目给的 n 很小，就该想到回溯。",
+   "code": "import math\nfor n in [3, 5, 10, 15]:\n    print(n, '个数 -> 子集数', 2 ** n, '排列数', math.factorial(n))",
+   "out": "3 个数 -> 子集数 8 排列数 6\n5 个数 -> 子集数 32 排列数 120\n10 个数 -> 子集数 1024 排列数 3628800\n15 个数 -> 子集数 32768 排列数 1307674368000"
+  },
+  {
+   "h": "卡住的时候：把递归树画在纸上",
+   "body": "回溯最容易「代码看着对、结果就是不对」。这时候不要盯着代码猜，画树最快：\n1. 用小输入，比如 `[1,2]` 或 `[1,1,2]`。\n2. 纸上画出每一层的选择，写下进入每层时 `path` 的内容。\n3. 或者直接在代码里加一行 `print`，把缩进和 `path` 打出来，一眼就能看出多收了什么、少撤销了什么。\n这个习惯比背模板更有用，它让你真的「看见」递归在干什么。",
+   "code": "nums = [1, 2]\ndef dfs(start, path, depth):\n    print('  ' * depth + '进入 path=' + str(path))\n    for i in range(start, len(nums)):\n        path.append(nums[i])\n        dfs(i + 1, path, depth + 1)\n        path.pop()\n        print('  ' * depth + '撤销后 path=' + str(path))\ndfs(0, [], 0)",
+   "out": "进入 path=[]\n  进入 path=[1]\n    进入 path=[1, 2]\n  撤销后 path=[1]\n撤销后 path=[]\n  进入 path=[2]\n撤销后 path=[]"
+  }
+ ],
+ "checks": [
+  {
+   "q": "为什么 `path.append(x)` 后面必须配一个 `path.pop()`？",
+   "a": "因为整棵递归树共用同一个 `path` 列表。不撤销的话，这一层留下的数会污染兄弟分支，结果会越走越长。"
+  },
+  {
+   "q": "`res.append(path)` 和 `res.append(path[:])` 有什么区别？",
+   "a": "前者存的是同一个列表的引用，后面 `path` 被改动，存进去的内容也跟着变，最后往往全是空列表；后者复制了一份当前快照，才是我们要的答案。"
+  },
+  {
+   "q": "组合题用 `start`，排列题用 `used`，为什么？",
+   "a": "组合不看顺序，`start` 保证只往后选，避免 [1,2] 和 [2,1] 重复；排列看顺序，每层都要能选到所有数，所以只能用 `used` 标记哪个已经在路径里。"
+  },
+  {
+   "q": "去重时写 `i > start` 和写 `i > 0` 有什么不同？",
+   "a": "`i > start` 只在同一层（横向）跳过相同的数，是对的；`i > 0` 会把纵向（同一条路径上继续用相同的数）也跳掉，会漏答案。"
+  }
+ ],
+ "problems": [
+  78,
+  77,
+  46,
+  39,
+  40,
+  131
+ ]
+}

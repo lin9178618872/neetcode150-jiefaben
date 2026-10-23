@@ -1,0 +1,346 @@
+=== ID: zt-parallel-courses-iii
+大厂真题 · Parallel Courses III（并行课程 III）
+题意：n 门课，有的课要等先修课上完才能开始，几门课可以同时上，上完所有课最少要几个月？
+解题总结：按先修顺序排队上课：一门课上完的时间 `finish` 是最早开始加上要上的月数，后面的课取先修课里最晚的 `finish` 开始；所有课里最晚的 `all_done` 就是答案。
+步骤：`next_courses` 记上完我才能上的课，`waiting` 记每门课还要等几门；编号都减 1 / 不用等任何课的，先排进队伍 `ready` / 拿出 `course`，上完时间 `finish` 是最早开始的月份加上它要上的月数，用 `max` 更新 `all_done` / 后面每门 `next_course` 的开始时间取更晚的 `finish`，要等的课少一门 / 要等的课一门不剩，就排进 `ready`；全部处理完，交出 `all_done`
+技巧：拓扑排序（先修课都上完才轮到我的排队法）：要等的课减到 0 才排进队伍 / 取最晚：一门课要等所有先修课，开始时间是它们里最晚上完的那个 / 并行（好几门课同时上）：答案是所有课里最晚上完的，不是把时间加起来
+关键行：第 19 行 后面的课要等所有先修课都上完，所以开始时间取它们里最晚上完的那个；第 21 行 要等的先修课一门都不剩了，这门课才能排进队伍去上；第 17 行 好几门课可以同时上，所有课里最晚上完的时间才是答案
+主解法代码（Python）：
+  1 | from collections import deque
+  4 | class Solution:
+  5 |     def minimumTime(self, n: int, relations: List[List[int]], time: List[int]) -> int:
+  6 |         next_courses = [[] for _ in range(n)]
+  7 |         waiting = [0] * n
+  8 |         for before, after in relations:
+  9 |             next_courses[before - 1].append(after - 1)
+ 10 |             waiting[after - 1] += 1
+ 11 |         earliest_start = [0] * n
+ 12 |         ready = deque(course for course in range(n) if waiting[course] == 0)
+ 13 |         all_done = 0
+ 14 |         while ready:
+ 15 |             course = ready.popleft()
+ 16 |             finish = earliest_start[course] + time[course]
+ 17 |             all_done = max(all_done, finish)
+ 18 |             for next_course in next_courses[course]:
+ 19 |                 earliest_start[next_course] = max(earliest_start[next_course], finish)
+ 20 |                 waiting[next_course] -= 1
+ 21 |                 if waiting[next_course] == 0:
+ 22 |                     ready.append(next_course)
+ 23 |         return all_done
+
+=== ID: zt-find-the-safest-path-in-a-grid
+大厂真题 · Find the Safest Path in a Grid（找出最安全路径）
+题意：n×n 格子里有小偷，从左上角走到右下角，要让路上离小偷最近的距离尽量大，最大能是多少？
+解题总结：先让所有小偷一起排进 `queue` 往外扩，算出每格离小偷多远 `distance`；再用堆（每次先拿最安全格子的袋子）`heap` 找路，安全值取路上最小的，第一次到右下角就交出。
+步骤：`distance` 先全是 -1；有小偷的格子写 0，全部一起排进 `queue` / 一圈圈往外扩：没算过的邻居，`distance` 是现在这格加 1 / 堆 `heap` 放进起点 `(-distance[0][0], 0, 0)`，`visited` 记放进过的格子 / 每次 `heappop` 拿出最安全的格子，是右下角就交出 `-negative_safe` / 没放进过的邻居：安全值 `safe` 取原来的和它的 `distance` 里小的，存成负数放进堆
+技巧：多起点广度优先搜索（好几颗石子同时丢进水里）：所有小偷一起往外扩 / 堆存负数：Python 的堆先出最小的，安全值存负数，最安全的先出来 / 看最弱的一格：一条路的安全值看最危险的那一格，所以用 `min`
+关键行：第 13 行 所有小偷一开始就一起排进队伍当第 0 圈，同时一圈圈往外扩，扩到的圈数就是距离；第 30 行 走到下一格，整条路的安全值就是一路上离小偷最近的那个距离，所以取小的；第 25 行 堆每次先拿安全值最大的格子（存成负数），第一次拿到右下角，它的安全值就是最大的
+主解法代码（Python）：
+  1 | import heapq
+  2 | from collections import deque
+  4 | class Solution:
+  5 |     def maximumSafenessFactor(self, grid: List[List[int]]) -> int:
+  6 |         n = len(grid)
+  7 |         distance = [[-1] * n for _ in range(n)]
+  8 |         queue = deque()
+  9 |         for row in range(n):
+ 10 |             for col in range(n):
+ 11 |                 if grid[row][col] == 1:
+ 12 |                     distance[row][col] = 0
+ 13 |                     queue.append((row, col))
+ 14 |         while queue:
+ 15 |             row, col = queue.popleft()
+ 16 |             for next_row, next_col in ((row + 1, col), (row - 1, col), (row, col + 1), (row, col - 1)):
+ 17 |                 if 0 <= next_row < n and 0 <= next_col < n and distance[next_row][next_col] == -1:
+ 18 |                     distance[next_row][next_col] = distance[row][col] + 1
+ 19 |                     queue.append((next_row, next_col))
+ 20 |         heap = [(-distance[0][0], 0, 0)]
+ 21 |         visited = [[False] * n for _ in range(n)]
+ 22 |         visited[0][0] = True
+ 23 |         while heap:
+ 24 |             negative_safe, row, col = heapq.heappop(heap)
+ 25 |             if row == n - 1 and col == n - 1:
+ 26 |                 return -negative_safe
+ 27 |             for next_row, next_col in ((row + 1, col), (row - 1, col), (row, col + 1), (row, col - 1)):
+ 28 |                 if 0 <= next_row < n and 0 <= next_col < n and not visited[next_row][next_col]:
+ 29 |                     visited[next_row][next_col] = True
+ 30 |                     safe = min(-negative_safe, distance[next_row][next_col])
+ 31 |                     heapq.heappush(heap, (-safe, next_row, next_col))
+ 32 |         return 0
+
+=== ID: zt-partition-array-for-maximum-sum
+大厂真题 · Partition Array for Maximum Sum（分隔数组以得到最大和）
+题意：把一排数切成连在一起的几段，每段最多 k 个数，每段的数都变成段里最大的，变完后总和最大是多少？
+解题总结：`best[end]` 记前 `end` 个数切好的最大和。只想最后一段长 `size`：和是 `biggest * size`，加上前面的 `best[end - size]`，挑最大的。
+步骤：`best` 做 `n + 1` 格，开头那格是一个数都没有，和是 0 / `end` 从 1 数到 `n`，一个个算前 `end` 个数的最好结果 / 最后一段长 `size`，从 1 试到 `min(k, end)` / 每多包进一个数 `arr[end - size]`，顺手更新段里最大的 `biggest` / 这样切的和是 `best[end - size] + biggest * size`，用 `max` 留下大的；最后交出 `best[n]`
+技巧：动态规划（大问题拆成小问题，小答案记在表里）：`best` 从前往后一格格填 / 只想最后一段：最后一段定了，前面剩下的直接查表 / 边走边记最大：段往左多包一个数，顺手更新 `biggest`
+关键行：第 9 行 最后一段有 size 个数，全变成段里最大的：前面剩下的查 best，再加最大数 × size；第 8 行 最后一段往左多包一个数，顺手更新段里最大的数，不用每次重新找；第 7 行 最后一段最多 k 个数，也不能比现在一共有的 end 个数还多
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxSumAfterPartitioning(self, arr: list[int], k: int) -> int:
+  3 |         n = len(arr)
+  4 |         best = [0] * (n + 1)
+  5 |         for end in range(1, n + 1):
+  6 |             biggest = 0
+  7 |             for size in range(1, min(k, end) + 1):
+  8 |                 biggest = max(biggest, arr[end - size])
+  9 |                 best[end] = max(best[end], best[end - size] + biggest * size)
+ 10 |         return best[n]
+
+=== ID: zt-total-waviness-of-numbers-in-range-ii
+大厂真题 · Total Waviness of Numbers in Range II（范围内总波动值 II）
+题意：从 num1 到 num2 的每个数，数一数中间有几位比左右两边都大或都小，全部加起来是多少？
+解题总结：到 `num2` 的总波动减去到 `num1 - 1` 的。`fill` 一位位填数字，只记最后两位；中间那位是峰或谷，就加上后面能填出的 `count` 个。
+步骤：答案是到 `num2` 的总波动减去到 `num1 - 1` 的，只要会算「1 到 `limit`」 / `digits` 把 `limit` 拆成一位位，`fill` 从第 0 位填起，记住最后两位 `second_last`、`last` / 这一位最多填到 `highest`：还贴着上限（`tight`）就到 `digits[pos]`，否则到 9 / 还没开始写数又填 0，当作没写；否则最后两位变成 `last`、`digit`，接着往下填 / `last` 比两边都大（`is_peak`）或都小（`is_valley`），后面每个数多一个波动：`waves += count` / 每种填法的 `count`、`waves` 加起来交出；最后取 `[1]` 拿到波动总和
+技巧：数位动态规划（一位一位填数字，同样的局面只算一次）：用 `@cache` 记住答案 / 前缀相减：范围里的总和 = 到大数的总和 - 到小数前一个的总和 / 一次算一批：一个峰或谷在后面每个数里都有，所以直接加 `count`
+关键行：第 26 行 中间那位是峰或谷，后面还能填出 count 个数，这个波动每个数里都有，所以一次加 count；第 5 行 范围里的总和 = 到 num2 的总和减去到 num1 - 1 的总和，只要会算「1 到 limit」就行；第 14 行 前面每位都和 limit 一样，这一位最多只能填到 limit 的这一位；否则 0 到 9 随便填
+主解法代码（Python）：
+  1 | from functools import cache
+  3 | class Solution:
+  4 |     def totalWaviness(self, num1: int, num2: int) -> int:
+  5 |         return self.wave_up_to(num2) - self.wave_up_to(num1 - 1)
+  7 |     def wave_up_to(self, limit: int) -> int:
+  8 |         digits = [int(char) for char in str(limit)]
+ 10 |         @cache
+ 11 |         def fill(pos, second_last, last, tight, started):
+ 12 |             if pos == len(digits):
+ 13 |                 return 1, 0
+ 14 |             highest = digits[pos] if tight else 9
+ 15 |             how_many = 0
+ 16 |             wave_sum = 0
+ 17 |             for digit in range(highest + 1):
+ 18 |                 next_tight = tight and digit == highest
+ 19 |                 if not started and digit == 0:
+ 20 |                     count, waves = fill(pos + 1, -1, -1, next_tight, False)
+ 21 |                 else:
+ 22 |                     count, waves = fill(pos + 1, last, digit, next_tight, True)
+ 23 |                     is_peak = second_last < last > digit
+ 24 |                     is_valley = second_last > last < digit
+ 25 |                     if second_last != -1 and (is_peak or is_valley):
+ 26 |                         waves += count
+ 27 |                 how_many += count
+ 28 |                 wave_sum += waves
+ 29 |             return how_many, wave_sum
+ 31 |         return fill(0, -1, -1, True, False)[1]
+
+=== ID: zt-largest-divisible-subset
+大厂真题 · Largest Divisible Subset（最大整除子集）
+题意：从一堆不同的正整数里挑出尽量多的数，让挑出的任意两个数里，大的都能被小的整除。
+解题总结：排好 `nums`，`size[i]` 记以 `nums[i]` 结尾、一个接一个都是倍数的最长串有几个，`prev[i]` 记前一个是谁；最后从最长串的结尾顺着 `prev` 往回找出整串。
+步骤：`sorted` 把 `nums` 从小到大排好：能整除 `nums[i]` 的数只会在它前面 / `size` 全填 1（只有自己也算一串），`prev` 全填 -1（前面没有了） / `i` 从左往右走，每个 `i` 都试它前面的每个 `j` / `nums[i] % nums[j] == 0`（能整除）又更长，就接上去：改 `size[i]`，`prev[i]` 记 `j` / 算完一个 `i`，它比 `size[best_end]` 还长，就把 `best_end` 改成 `i` / `at` 从 `best_end` 顺着 `prev` 走到 -1，数放进 `answer`，再 `answer[::-1]` 倒过来交出
+技巧：动态规划（大问题拆小，算过的答案记在表里）：`size[i]` 靠前面的 `size[j]` 加 1 / 倍数串：排好后挨着的都是倍数，整串就两两整除，因为倍数的倍数还是倍数 / 记路标再倒着找：`prev` 一路指回开头，就能把整串数找出来
+关键行：第 11 行 nums[i] 是 nums[j] 的倍数，就能接在 j 那串后面，长度是 j 的长度加 1；第 3 行 先从小到大排好，后一个是前一个的倍数时，倍数的倍数还是倍数，整串都能两两整除；第 12 行 记下 i 前面接的是谁，最后才能从结尾顺着往回，把整串数找出来
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def largestDivisibleSubset(self, nums: list[int]) -> list[int]:
+  3 |         nums = sorted(nums)
+  4 |         n = len(nums)
+  5 |         size = [1] * n
+  6 |         prev = [-1] * n
+  7 |         best_end = 0
+  8 |         for i in range(n):
+  9 |             for j in range(i):
+ 10 |                 if nums[i] % nums[j] == 0 and size[j] + 1 > size[i]:
+ 11 |                     size[i] = size[j] + 1
+ 12 |                     prev[i] = j
+ 13 |             if size[i] > size[best_end]:
+ 14 |                 best_end = i
+ 15 |         answer = []
+ 16 |         at = best_end
+ 17 |         while at != -1:
+ 18 |             answer.append(nums[at])
+ 19 |             at = prev[at]
+ 20 |         return answer[::-1]
+
+=== ID: zt-count-palindromic-subsequences
+大厂真题 · Count Palindromic Subsequences（统计回文子序列数目）
+题意：在一串数字里按原来的顺序跳着挑 5 个，挑出来正着读、倒着读都一样，有几种挑法？
+解题总结：长度 5 的回文是「外、内、中、内、外」：让每个数字轮流当中间，左边「外、内」的对数乘右边「内、外」的对数，同样搭配的相乘再全加起来。
+步骤：先倒着走一遍 `digits`，填好右边的计数板 `right_count` 和对数表 `right_pairs` / 再从左往右，让每个 `digit` 轮流当中间：先把它从 `right_count` 拿掉 / 右边以它当「内」的对子也减掉：`right_pairs[outer][digit] -= right_count[outer]` / 外、内各 10 种两两搭配：左边对数乘右边对数，加进 `total` / 当完中间搬进左边：和左边每个 `outer` 配成「先外后内」，`left_count[digit]` 再加 1 / 全部走完，交出 `total % (10**9 + 7)`
+技巧：枚举中间（让每个位置轮流当正中间）：长度 5 的回文就拆成左边一对 + 右边一对 / 乘法原理（两边各挑一个就相乘）：左边的挑法 × 右边的挑法 = 凑法 / 边走边改：中间往右挪一步，只把一个数字从右边搬到左边，不用重新数
+关键行：第 19 行 同一种外、内搭配：左边的挑法乘右边的挑法，就是这个中间能凑出的回文个数；第 16 行 中间走到这个数，先把它从右边拿掉：右边以它当「内」的那些对也要减掉；第 21 行 它当完中间就归到左边：前面每个能当「外」的数都能和它配成一对
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def countPalindromes(self, s: str) -> int:
+  3 |         digits = [int(ch) for ch in s]
+  4 |         right_count = [0] * 10
+  5 |         right_pairs = [[0] * 10 for _ in range(10)]
+  6 |         for digit in reversed(digits):
+  7 |             for outer in range(10):
+  8 |                 right_pairs[outer][digit] += right_count[outer]
+  9 |             right_count[digit] += 1
+ 10 |         left_count = [0] * 10
+ 11 |         left_pairs = [[0] * 10 for _ in range(10)]
+ 12 |         total = 0
+ 13 |         for digit in digits:
+ 14 |             right_count[digit] -= 1
+ 15 |             for outer in range(10):
+ 16 |                 right_pairs[outer][digit] -= right_count[outer]
+ 17 |             for outer in range(10):
+ 18 |                 for inner in range(10):
+ 19 |                     total += left_pairs[outer][inner] * right_pairs[outer][inner]
+ 20 |             for outer in range(10):
+ 21 |                 left_pairs[outer][digit] += left_count[outer]
+ 22 |             left_count[digit] += 1
+ 23 |         return total % (10**9 + 7)
+
+=== ID: zt-frog-jump
+大厂真题 · Frog Jump（青蛙过河）
+题意：青蛙踩着石子过河，第一跳 1 格，之后每跳只能比上一跳少 1、一样或多 1 格，能跳到最后一块吗？
+解题总结：字典 `jumps_to`（记事本）给每块石子一个袋子，装「跳到这里的最后一跳是几格」；从左往右，下一跳试少 1、一样、多 1 格，落点有石子就放进去，最后看终点袋子空不空。
+步骤：`jumps_to` 给每块石子配一个空集合 `set()`（不装重复的袋子），起点的袋子放进 0 / 从左往右看每块 `stone`，拿出它袋子里的每个 `last_jump` / 下一跳试 `last_jump - 1`、`last_jump`、`last_jump + 1` 三种格数 `step` / `step > 0` 而且落点 `stone + step` 有石子，就把 `step` 放进落点的袋子 / 最后一块 `stones[-1]` 的袋子里有东西，就是跳得到，交出 True
+技巧：哈希表（字典，像记事本）：石子位置当钥匙，一问就知道落点有没有石子 / 集合（不装重复东西的袋子）：同样格数跳到同一块石子好几次，只记一次 / 动态规划（算过的结果记下来接着用）：从左往右，轮到一块石子时它的袋子已装齐
+关键行：第 8 行 跳的格数要大于 0，而且落点上真有石子（在字典里查得到）才能跳；第 9 行 跳过去了，就把这一跳的格数放进落点石子的袋子，那块石子的下一跳要靠它；第 4 行 起点袋子里放 0，当作「上一跳 0 格」，这样第一跳只能是 1 格
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def canCross(self, stones: List[int]) -> bool:
+  3 |         jumps_to = {stone: set() for stone in stones}
+  4 |         jumps_to[0].add(0)
+  5 |         for stone in stones:
+  6 |             for last_jump in jumps_to[stone]:
+  7 |                 for step in (last_jump - 1, last_jump, last_jump + 1):
+  8 |                     if step > 0 and stone + step in jumps_to:
+  9 |                         jumps_to[stone + step].add(step)
+ 10 |         return len(jumps_to[stones[-1]]) > 0
+
+=== ID: zt-predict-the-winner
+大厂真题 · Predict the Winner（预测赢家）
+题意：两人轮流从一排数的最左或最右拿走一个数加进自己的分，玩家 1 先拿，玩家 1 能赢吗？
+解题总结：表 `lead[left][right]` 记只剩这一段时轮到的人最多领先几分：拿一头的数，减掉对手在剩下那段的领先，两头挑大的；最后看整排时玩家 1 的领先是否 ≥ 0。
+步骤：做 n×n 的表 `lead`，每格记「只剩这一段时，轮到的人最多领先几分」 / `left` 从右往左倒着走；只剩一个数时，领先就是 `nums[left]` / `right` 从 `left + 1` 往右：拿左边 `take_left` = 拿到的数 − 对手在剩下那段的领先 / 拿右边 `take_right` 同理，`max` 挑领先多的写进 `lead[left][right]` / 交出 `lead[0][n - 1] >= 0`：整排时玩家 1 不落后就算赢
+技巧：只记差值：不分开记两人的分，只记「轮到的人比对手多几分」 / 博弈动态规划（两人都用最好的拿法，小段答案记在表里）：我的领先 = 我拿的 − 对手的领先 / 区间表（一段一段地算）：短的段先算好，长的段直接查表
+关键行：第 8 行 拿走最左边的数后轮到对手，对手在剩下那段也会尽量领先，所以我的领先要减掉它；第 10 行 拿左边、拿右边两种都算一下，挑领先更多的，因为轮到的人会用最聪明的拿法；第 5 行 left 从右往左倒着走，算一段时，它里面更短的那几段早就算好了
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def predictTheWinner(self, nums: list[int]) -> bool:
+  3 |         n = len(nums)
+  4 |         lead = [[0] * n for _ in range(n)]
+  5 |         for left in range(n - 1, -1, -1):
+  6 |             lead[left][left] = nums[left]
+  7 |             for right in range(left + 1, n):
+  8 |                 take_left = nums[left] - lead[left + 1][right]
+  9 |                 take_right = nums[right] - lead[left][right - 1]
+ 10 |                 lead[left][right] = max(take_left, take_right)
+ 11 |         return lead[0][n - 1] >= 0
+
+=== ID: zt-stone-game
+大厂真题 · Stone Game（石子游戏）
+题意：Alice 和 Bob 轮流从一排石子堆的两头拿走一整堆，Alice 先拿，都用最好的拿法，Alice 能赢吗？
+解题总结：表 `lead[left][right]` 记只剩这几堆时轮到的人最多领先几颗：拿左堆或右堆，减掉对手在剩下那段的领先，挑大的；按长度从短到长填，看 Alice 最后是否领先。
+步骤：做 n×n 的表 `lead`；只剩一堆时轮到的人全拿走：`lead[i][i] = piles[i]` / `length` 从 2 堆算到 n 堆，`left` 往右挪，`right = left + length - 1` / 拿左边：`take_left` = `piles[left]` 减对手在剩下那段的领先 / 拿右边：`take_right` = `piles[right]` 减对手的领先，`max` 挑大的填表 / `lead[0][n - 1] > 0` 说明 Alice 拿得比 Bob 多，交出 True
+技巧：只记差值：不分开记两人拿了多少，只记轮到的人比对手多几颗 / 区间动态规划（一段一段算，小段答案记在表里）：长段由去掉一头的短段算出
+关键行：第 10 行 拿最左边一堆：自己得 piles[left]，剩下那段轮到对手，减掉他能领先的颗数；第 12 行 两种拿法里挑领先更多的那个，因为两人都用最好的拿法；第 7 行 按长度从短到长算，算长的一段时，里面短的一段已经算好了
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def stoneGame(self, piles: list[int]) -> bool:
+  3 |         n = len(piles)
+  4 |         lead = [[0] * n for _ in range(n)]
+  5 |         for i in range(n):
+  6 |             lead[i][i] = piles[i]
+  7 |         for length in range(2, n + 1):
+  8 |             for left in range(n - length + 1):
+  9 |                 right = left + length - 1
+ 10 |                 take_left = piles[left] - lead[left + 1][right]
+ 11 |                 take_right = piles[right] - lead[left][right - 1]
+ 12 |                 lead[left][right] = max(take_left, take_right)
+ 13 |         return lead[0][n - 1] > 0
+
+=== ID: zt-minimum-cost-to-cut-a-stick
+大厂真题 · Minimum Cost to Cut a Stick（切棍子的最小成本）
+题意：一根长 n 的棍子要在几个指定位置切开，每切一刀花「当时这段的长度」，顺序随你定，最少花多少？
+解题总结：头 0、尾 `n` 和排好的 `cuts` 拼成记号 `marks`；`best[left][right]` 记两个记号间切完最少花多少：按段从短到长，试每个中间记号当第一刀，挑最省的再加这段长度。
+步骤：`marks = [0] + sorted(cuts) + [n]`：头尾也当记号，和要切的位置一起排好 / 表 `best` 先全是 0：挨着的两个记号中间没得切，花费本来就是 0 / `gap` 从 2 开始变大，`left` 往右挪，`right = left + gap` / 试中间每个记号 `middle` 当第一刀：左右两小段的花费相加，留最小的 `cheapest` / 再加上这段的长度 `marks[right] - marks[left]`，最后交出 `best[0][count - 1]`
+技巧：区间动态规划（一段一段算，小段答案记在表里）：长段的答案用短段拼出来 / 加哨兵（头尾两个假记号）：0 和 `n` 也当记号，每段长度直接相减 / 枚举第一刀：先切哪刀都试一遍，挑最省的
+关键行：第 6 行 按段从短到长来算，算长段的时候，里面的短段都已经算好了；第 11 行 把每个中间记号都试成第一刀：左右两小段各自用最省的办法切完，挑最省的；第 12 行 第一刀不管切在哪，都要花这段的长度 marks[right] - marks[left]，再加上最省的左右两段
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minCost(self, n: int, cuts: list[int]) -> int:
+  3 |         marks = [0] + sorted(cuts) + [n]
+  4 |         count = len(marks)
+  5 |         best = [[0] * count for _ in range(count)]
+  6 |         for gap in range(2, count):
+  7 |             for left in range(count - gap):
+  8 |                 right = left + gap
+  9 |                 cheapest = float('inf')
+ 10 |                 for middle in range(left + 1, right):
+ 11 |                     cheapest = min(cheapest, best[left][middle] + best[middle][right])
+ 12 |                 best[left][right] = cheapest + marks[right] - marks[left]
+ 13 |         return best[0][count - 1]
+
+=== ID: zt-minimum-difficulty-of-a-job-schedule
+大厂真题 · Minimum Difficulty of a Job Schedule（工作计划的最低难度）
+题意：一串工作要按顺序做，分成 d 天做完，每天至少一份，一天的难度是当天最难那份，总难度最小是多少？
+解题总结：表 `best[day][end]` 记 `day` 天做完前 `end` 份的最小难度：试最后一天从第 `start` 份做起，前面几天查表，加上今天最难那份 `hardest`，挑最小的。
+步骤：工作比天数还少（`n < d`）就分不了，直接交出 -1 / 表 `best` 先全填无穷大 `float('inf')`（还做不到），`best[0][0] = 0` / `day` 从 1 到 `d`，`end` 从 `day` 到 `n`：`day` 天至少要做 `day` 份 / `start` 从 `end - 1` 往前挪，边挪边用 `max` 更新今天最难那份 `hardest` / 前几天查 `best[day - 1][start]`，加上 `hardest` 得 `total`，`min` 留最小的 / 最后交出 `best[d][n]`：`d` 天做完全部 `n` 份
+技巧：动态规划（大问题拆小，小答案记在表里）：前几天的最好分法直接查表 / 边挪边更新最大值：`start` 往前挪一格，只要和新加的那份比一次 / 无穷大占位：`float('inf')` 表示还做不到，`min` 一比就换掉
+关键行：第 13 行 最后一天做位置 start 到 end-1 的工作：前 day-1 天做完前 start 份查表，再加今天最难那份；第 11 行 start 从后往前挪，最后一天的工作一份份变多，今天最难那份就能边挪边更新；第 7 行 0 天做完 0 份工作难度是 0；表里其他格先是无穷大，表示还做不到
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minDifficulty(self, jobDifficulty: list[int], d: int) -> int:
+  3 |         n = len(jobDifficulty)
+  4 |         if n < d:
+  5 |             return -1
+  6 |         best = [[float('inf')] * (n + 1) for _ in range(d + 1)]
+  7 |         best[0][0] = 0
+  8 |         for day in range(1, d + 1):
+  9 |             for end in range(day, n + 1):
+ 10 |                 hardest = 0
+ 11 |                 for start in range(end - 1, day - 2, -1):
+ 12 |                     hardest = max(hardest, jobDifficulty[start])
+ 13 |                     total = best[day - 1][start] + hardest
+ 14 |                     best[day][end] = min(best[day][end], total)
+ 15 |         return best[d][n]
+
+=== ID: zt-number-of-zigzag-arrays-i
+大厂真题 · Number of ZigZag Arrays I（锯齿形数组的总数 I）
+题意：长度为 n、每个数在 l 到 r 之间，挨着的不相等、连着三个不能一直变大或变小，这样的数组有几个？
+解题总结：两本账 `go_up`、`go_down` 记最后一个数是谁、下一步该往上或往下的数组各几个；每加一个数，用边走边加的 `below`、`above` 算出新账，最后两本全加起来。
+步骤：`size = r - l + 1` 是能用几个数；只有一个数时往哪走都行，两本账每格先记 1 / 再加 `n - 1` 次数，每次先做两本全是 0 的新账 / `value` 从小到大走：从更小的数往上来的有 `below` 个，记进 `new_go_down` / `value` 从大到小走：从更大的数往下来的有 `above` 个，记进 `new_go_up` / 两个总数都是用完才把 `value` 自己那格加进去，每次加完 `% MOD` / 新账换掉旧账；最后 `sum(go_up) + sum(go_down)` 取余数交出
+技巧：动态规划（记账，每步只用上一步的账）：只记最后一个数和下一步方向 / 前缀和（边走边加的总数）：`below`、`above` 一路累加，不用每次重算 / 只看有几个数：[4,5] 和 [1,2] 答案一样，用 0、1、2…… 代替真正的数
+关键行：第 12 行 从比 value 小的数往上走到 value，下一步就该往下；这种数组的个数正好是 below；第 13 行 用完才把 value 自己的往上账加进 below：below 只装比下一个数小的，相等的不算；第 16 行 倒着走：从比 value 大的数往下走到 value，下一步就该往上，个数就是 above
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def zigZagArrays(self, n: int, l: int, r: int) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         size = r - l + 1
+  5 |         go_up = [1] * size
+  6 |         go_down = [1] * size
+  7 |         for _ in range(n - 1):
+  8 |             new_go_up = [0] * size
+  9 |             new_go_down = [0] * size
+ 10 |             below = 0
+ 11 |             for value in range(size):
+ 12 |                 new_go_down[value] = below
+ 13 |                 below = (below + go_up[value]) % MOD
+ 14 |             above = 0
+ 15 |             for value in range(size - 1, -1, -1):
+ 16 |                 new_go_up[value] = above
+ 17 |                 above = (above + go_down[value]) % MOD
+ 18 |             go_up = new_go_up
+ 19 |             go_down = new_go_down
+ 20 |         return (sum(go_up) + sum(go_down)) % MOD
+
+=== ID: zt-stone-game-ii
+大厂真题 · Stone Game II（石子游戏 II）
+题意：一排石子堆，两人轮流从最前面拿 1 到 2M 堆（M 从 1 开始，会变大），Alice 先拿，她最多能拿到几颗？
+解题总结：`best[i][m]` 记从第 `i` 堆开始拿、M 是 `m` 时最多拿几颗。从后往前算：能拿完就全拿，否则试每个 `x`，剩下总数 `suffix[i]` 减对手的 `rival`，挑最大。
+步骤：从后往前算 `suffix[i]`：第 `i` 堆到最后一共几颗 / 表 `best` 先全是 0；`i` 从最后一堆往前，`m` 从 1 试到 `n` / `i + 2 * m >= n` 一次就能拿完：`best[i][m] = suffix[i]`，全拿走 / 否则试拿 `x` 堆：对手从 `i + x` 开始、M 变成 `max(m, x)`，查表得 `rival` / 我能拿 `suffix[i] - rival`，`max` 留最多的；最后交出 `best[0][1]`
+技巧：后缀和（从某处到最后的总数）：`suffix[i]` 一下就知道还剩几颗 / 博弈动态规划（两人都用最好的拿法，答案记在表里）：我拿的 = 剩下总数 − 对手最多拿的
+关键行：第 15 行 剩下的石子总数是定的，对手拿走他最多能拿的，其余全归我；挑让我拿最多的 x；第 14 行 我拿走 x 堆后，轮到对手从第 i + x 堆开始拿，他的 M 变成 max(m, x)；第 11 行 2M 堆就能把剩下的全拿完，那就全拿走，剩下的石子全是我的
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def stoneGameII(self, piles: list[int]) -> int:
+  3 |         n = len(piles)
+  4 |         suffix = [0] * (n + 1)
+  5 |         for i in range(n - 1, -1, -1):
+  6 |             suffix[i] = suffix[i + 1] + piles[i]
+  7 |         best = [[0] * (n + 1) for _ in range(n + 1)]
+  8 |         for i in range(n - 1, -1, -1):
+  9 |             for m in range(1, n + 1):
+ 10 |                 if i + 2 * m >= n:
+ 11 |                     best[i][m] = suffix[i]
+ 12 |                 else:
+ 13 |                     for x in range(1, 2 * m + 1):
+ 14 |                         rival = best[i + x][max(m, x)]
+ 15 |                         best[i][m] = max(best[i][m], suffix[i] - rival)
+ 16 |         return best[0][1]

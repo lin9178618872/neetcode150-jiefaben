@@ -1,0 +1,512 @@
+=== ID: ext-longest-substring-of-one-repeating-character
+LeetCode #2213 · Longest Substring of One Repeating Character（由单个字符重复的最长子字符串）· Hard · 分类：滑动窗口
+题意：给你一个字符串，每次把某个位置换成新字母；每换一次，都要说出此刻同一个字母连在一起的最长一段有多长。
+整体思路：像学校分组：把整串字母对半分、再对半分……直到每组只剩一个字母，每一组是一个「箱子」，大箱子里装着两个小箱子。每个箱子记三个数：从左头起连着一样的有几个、到右头为止连着一样的有几个、里面最长的一段有几个。大箱子的三个数，用两个小箱子的数再看看中间接缝就能算出来。每换一个字母，只要把管着它的那一串箱子从下往上重算，最顶上的 1 号箱子就知道全串最长的一段。
+代码：
+  1| class Solution:
+  2|     def longestRepeating(self, s: str, queryCharacters: str, queryIndices: list[int]) -> list[int]:
+  3|         n = len(s)
+  4|         letters = list(s)
+  5|         # each box of the tree remembers three numbers about its piece of the string
+  6|         from_left = [0] * (4 * n)
+  7|         from_right = [0] * (4 * n)
+  8|         longest = [0] * (4 * n)
+  9| 
+ 10|         def pull_up(box, lo, mid, hi):
+ 11|             left_box = box * 2
+ 12|             right_box = box * 2 + 1
+ 13|             left_size = mid - lo + 1
+ 14|             right_size = hi - mid
+ 15|             joined = letters[mid] == letters[mid + 1]
+ 16|             from_left[box] = from_left[left_box]
+ 17|             if joined and from_left[left_box] == left_size:
+ 18|                 from_left[box] = left_size + from_left[right_box]
+ 19|             from_right[box] = from_right[right_box]
+ 20|             if joined and from_right[right_box] == right_size:
+ 21|                 from_right[box] = right_size + from_right[left_box]
+ 22|             longest[box] = max(longest[left_box], longest[right_box])
+ 23|             if joined:
+ 24|                 longest[box] = max(longest[box], from_right[left_box] + from_left[right_box])
+ 25| 
+ 26|         def build(box, lo, hi):
+ 27|             if lo == hi:
+ 28|                 from_left[box] = 1
+ 29|                 from_right[box] = 1
+ 30|                 longest[box] = 1
+ 31|                 return
+ 32|             mid = (lo + hi) // 2
+ 33|             build(box * 2, lo, mid)
+ 34|             build(box * 2 + 1, mid + 1, hi)
+ 35|             pull_up(box, lo, mid, hi)
+ 36| 
+ 37|         def update(box, lo, hi, pos):
+ 38|             if lo == hi:
+ 39|                 return
+ 40|             mid = (lo + hi) // 2
+ 41|             if pos <= mid:
+ 42|                 update(box * 2, lo, mid, pos)
+ 43|             else:
+ 44|                 update(box * 2 + 1, mid + 1, hi, pos)
+ 45|             pull_up(box, lo, mid, hi)
+ 46| 
+ 47|         build(1, 0, n - 1)
+ 48|         answer = []
+ 49|         for i in range(len(queryIndices)):
+ 50|             pos = queryIndices[i]
+ 51|             letters[pos] = queryCharacters[i]
+ 52|             update(1, 0, n - 1, pos)
+ 53|             answer.append(longest[1])
+ 54|         return answer
+
+=== ID: ext-minimum-difference-in-sums-after-removal-of-elements
+LeetCode #2163 · Minimum Difference in Sums After Removal of Elements（删除元素后和的最小差值）· Hard · 分类：数组与哈希
+题意：一排有 3n 个数，删掉其中任意 n 个，剩下的数里前一半的和减去后一半的和，最小能是多少？
+整体思路：想象在这排数中间画一条分界线：线左边挑 n 个数当第一部分，线右边挑 n 个数当第二部分，其余的删掉。想让「第一部分的和 − 第二部分的和」最小，左边就挑最小的 n 个，右边就挑最大的 n 个。分界线可以画在第 n 个到第 2n 个数后面。先从左往右，用堆（会自动把最小的放最上面的盒子）算出每条线左边最小的 n 个数之和；再从右往左，算出线右边最大的 n 个数之和，两边一减，留下最小的。
+代码：
+  1| import heapq
+  2| 
+  3| class Solution:
+  4|     def minimumDifference(self, nums: List[int]) -> int:
+  5|         n = len(nums) // 3
+  6|         # 左边：在前面一段里挑 n 个最小的数
+  7|         left_heap = []
+  8|         left_sum = 0
+  9|         for i in range(n):
+ 10|             heapq.heappush(left_heap, -nums[i])
+ 11|             left_sum += nums[i]
+ 12|         left_min = [0] * (n + 1)
+ 13|         left_min[0] = left_sum
+ 14|         for i in range(n, 2 * n):
+ 15|             heapq.heappush(left_heap, -nums[i])
+ 16|             left_sum += nums[i]
+ 17|             biggest = -heapq.heappop(left_heap)
+ 18|             left_sum -= biggest
+ 19|             left_min[i - n + 1] = left_sum
+ 20|         # 右边：在后面一段里挑 n 个最大的数
+ 21|         right_heap = []
+ 22|         right_sum = 0
+ 23|         for i in range(2 * n, 3 * n):
+ 24|             heapq.heappush(right_heap, nums[i])
+ 25|             right_sum += nums[i]
+ 26|         answer = left_min[n] - right_sum
+ 27|         for i in range(2 * n - 1, n - 1, -1):
+ 28|             heapq.heappush(right_heap, nums[i])
+ 29|             right_sum += nums[i]
+ 30|             smallest = heapq.heappop(right_heap)
+ 31|             right_sum -= smallest
+ 32|             answer = min(answer, left_min[i - n] - right_sum)
+ 33|         return answer
+
+=== ID: ext-substring-with-largest-variance
+LeetCode #2272 · Substring With Largest Variance（最大波动的子字符串）· Hard · 分类：贪心
+题意：一段连续字母里「最多的字母个数 − 最少的字母个数」叫波动：在所有连续片段里，最大的波动是多少？
+整体思路：波动就是「出现最多的字母个数 − 出现最少的字母个数」。我们把字母两个两个配对来试：一个当「多的」a，一个当「少的」b。从左往右看，遇到 a 加 1 分，遇到 b 扣 1 分，别的字母不管。这就像「最大子数组和」那题：分数变成负的就从头再来。不过这一段里至少要有一个 b，所以另外记一个「含 b 的分数」。所有配对里最高的分就是答案。
+代码：
+  1| class Solution:
+  2|     def largestVariance(self, s: str) -> int:
+  3|         # where[c]：字母 c 在 s 里出现的所有位置
+  4|         where = {}
+  5|         for i in range(len(s)):
+  6|             ch = s[i]
+  7|             if ch not in where:
+  8|                 where[ch] = []
+  9|             where[ch].append(i)
+ 10|         best = 0
+ 11|         for a in where:
+ 12|             for b in where:
+ 13|                 if a == b:
+ 14|                     continue
+ 15|                 # a 算 +1 分，b 算 -1 分，找分数最高的一段（这段里至少要有一个 b）
+ 16|                 spots = sorted(where[a] + where[b])
+ 17|                 total = 0
+ 18|                 total_with_b = float('-inf')
+ 19|                 for i in spots:
+ 20|                     if s[i] == a:
+ 21|                         total += 1
+ 22|                         total_with_b += 1
+ 23|                     else:
+ 24|                         total -= 1
+ 25|                         total_with_b = total
+ 26|                         if total < 0:
+ 27|                             total = 0
+ 28|                     if total_with_b > best:
+ 29|                         best = total_with_b
+ 30|         return best
+
+=== ID: ext-detonate-the-maximum-bombs
+LeetCode #2101 · Detonate the Maximum Bombs（引爆最多的炸弹）· Medium · 分类：图
+题意：每个炸弹有位置和爆炸半径，被炸到的炸弹也会跟着爆炸。只能亲手点燃一个炸弹，最多能让几个炸弹爆炸？
+整体思路：把炸弹想成地图上的城市：炸弹 i 的圆圈能碰到炸弹 j，就画一条从 i 通到 j 的单行路（j 不一定碰得到 i）。然后轮流试着只点燃一个炸弹，像排队传话一样，一圈一圈找出所有会被连着引爆的炸弹，数一数有几个。所有试法里最多的那个就是答案。判断碰不碰得到，用「左右差×左右差 + 上下差×上下差 ≤ 半径×半径」，不用开根号。
+代码：
+  1| from collections import deque
+  2| 
+  3| 
+  4| class Solution:
+  5|     def maximumDetonation(self, bombs: List[List[int]]) -> int:
+  6|         n = len(bombs)
+  7|         reach = [[] for _ in range(n)]
+  8|         for i in range(n):
+  9|             xi, yi, ri = bombs[i]
+ 10|             for j in range(n):
+ 11|                 if i != j:
+ 12|                     dx = bombs[j][0] - xi
+ 13|                     dy = bombs[j][1] - yi
+ 14|                     if dx * dx + dy * dy <= ri * ri:
+ 15|                         reach[i].append(j)
+ 16|         best = 0
+ 17|         for start in range(n):
+ 18|             exploded = {start}
+ 19|             queue = deque([start])
+ 20|             while queue:
+ 21|                 bomb = queue.popleft()
+ 22|                 for nxt in reach[bomb]:
+ 23|                     if nxt not in exploded:
+ 24|                         exploded.add(nxt)
+ 25|                         queue.append(nxt)
+ 26|             best = max(best, len(exploded))
+ 27|         return best
+
+=== ID: ext-sum-of-prefix-scores-of-strings
+LeetCode #2416 · Sum of Prefix Scores of Strings（字符串的前缀分数和）· Hard · 分类：字典树
+题意：给你一堆单词。单词的每个开头（比如 abc 的 a、ab、abc）各数一数有几个单词是这样开头的，全加起来就是它的得分，求每个单词的得分。
+整体思路：搭一棵「字母树」（前缀树）：从树根出发，每走一步经过一个字母，走过的路就拼出一个开头。每个路口挂一块计数牌 `count`，记有几个单词经过这里，也就是有几个单词这样开头。第一遍：每个单词沿着树走一遍，没有路就修路，经过的路口计数牌都加 1。第二遍：每个单词再走一遍，把沿路的计数牌加起来，就是它的得分。例子里 a、ab 路口都是 2，abc 是 1，所以 abc 得 5 分。
+代码：
+  1| class TrieNode:
+  2|     def __init__(self):
+  3|         self.children = {}
+  4|         self.count = 0
+  5| 
+  6| 
+  7| class Solution:
+  8|     def sumPrefixScores(self, words: list[str]) -> list[int]:
+  9|         root = TrieNode()
+ 10|         for word in words:
+ 11|             node = root
+ 12|             for letter in word:
+ 13|                 if letter not in node.children:
+ 14|                     node.children[letter] = TrieNode()
+ 15|                 node = node.children[letter]
+ 16|                 node.count += 1
+ 17|         answer = []
+ 18|         for word in words:
+ 19|             node = root
+ 20|             total = 0
+ 21|             for letter in word:
+ 22|                 node = node.children[letter]
+ 23|                 total += node.count
+ 24|             answer.append(total)
+ 25|         return answer
+
+=== ID: ext-minimum-number-of-operations-to-satisfy-conditions
+LeetCode #3122 · Minimum Number of Operations to Satisfy Conditions（使矩阵满足条件的最少操作次数）· Medium · 分类：贪心
+题意：可以随便改格子里的数，要让每个格子和下面的格子相等、和右边的格子不相等。最少要改几个格子？
+整体思路：先把条件翻译成大白话：上下要相等，所以每一列要整列变成同一个数；左右要不等，所以相邻两列的数要不一样。每列选哪个数（用 0~9 就够了）？把小问题的答案记在表格里：一列一列往右看，`prev[v]` 记着「前一列整列是 v 时，目前最少改几格」。这一列选 v 的花费 = 这列里不是 v 的格子数 + 前一列选别的数时的最少花费。
+代码：
+  1| class Solution:
+  2|     def minimumOperations(self, grid: List[List[int]]) -> int:
+  3|         m = len(grid)
+  4|         n = len(grid[0])
+  5|         # prev[v]: fewest changes so far if the previous column is all v
+  6|         prev = [0] * 10
+  7|         for j in range(n):
+  8|             # count how many times each number 0~9 appears in column j
+  9|             count = [0] * 10
+ 10|             for i in range(m):
+ 11|                 count[grid[i][j]] += 1
+ 12|             cur = [0] * 10
+ 13|             for v in range(10):
+ 14|                 # make column j all v: change every cell that is not v
+ 15|                 change = m - count[v]
+ 16|                 # the previous column must use a different number
+ 17|                 best_before = float('inf')
+ 18|                 for u in range(10):
+ 19|                     if u != v:
+ 20|                         best_before = min(best_before, prev[u])
+ 21|                 cur[v] = change + best_before
+ 22|             prev = cur
+ 23|         return min(prev)
+
+=== ID: ext-take-k-of-each-character-from-left-and-right
+LeetCode #2516 · Take K of Each Character From Left and Right（每种字符至少取 K 个）· Medium · 分类：链表
+题意：一串只有 a、b、c 的字母，每分钟从最左边或最右边拿走一个；每种字母都至少拿到 k 个，最少要几分钟？拿不够就交出 -1。
+整体思路：从两头拿走一些，就等于在中间留下一段不拿。想拿得最少，就要让中间留下的那段最长。条件是：留下的那段外面，每种字母还要至少有 `k` 个。用滑动窗口（一个能伸缩的框）框住中间这段：右边一格一格往外扩；一旦某种字母框进来太多、外面不够 `k` 个了，就把左边往里缩。记下框最长有多长，用总长度减掉它就是答案。
+代码：
+  1| class Solution:
+  2|     def takeCharacters(self, s: str, k: int) -> int:
+  3|         total = {'a': 0, 'b': 0, 'c': 0}
+  4|         for ch in s:
+  5|             total[ch] += 1
+  6|         if total['a'] < k or total['b'] < k or total['c'] < k:
+  7|             return -1
+  8| 
+  9|         # find the longest middle part we can leave behind
+ 10|         window = {'a': 0, 'b': 0, 'c': 0}
+ 11|         left = 0
+ 12|         longest = 0
+ 13|         for right in range(len(s)):
+ 14|             ch = s[right]
+ 15|             window[ch] += 1
+ 16|             # too few ch would be left outside: shrink the window from the left
+ 17|             while total[ch] - window[ch] < k:
+ 18|                 window[s[left]] -= 1
+ 19|                 left += 1
+ 20|             longest = max(longest, right - left + 1)
+ 21|         return len(s) - longest
+
+=== ID: ext-minimum-cost-to-split-an-array
+LeetCode #2547 · Minimum Cost to Split an Array（拆分数组的最小代价）· Hard · 分类：动态规划
+题意：把一排数字切成几段连续的小段，每段的花费 = k + 这段里「出现不止一次的数」一共有几个；怎么切，总花费最少？
+整体思路：把小问题的答案记在表格里：`best[i]` 是「前 i 个数切好」的最少花费。要算 `best[end]`，就想最后一段从哪里开始：让最后一段从右往左一格一格变长，一边数每个数出现几次，一边算出这段里重复的数一共几个（`trimmed`）。这样切的花费 = 前面部分的最少花费 + k + trimmed，挑最小的。大问题就靠小问题的答案拼出来。
+代码：
+  1| class Solution:
+  2|     def minCost(self, nums: List[int], k: int) -> int:
+  3|         n = len(nums)
+  4|         best = [float('inf')] * (n + 1)
+  5|         best[0] = 0
+  6|         for end in range(1, n + 1):
+  7|             count = [0] * n
+  8|             trimmed = 0
+  9|             # the last piece is nums[start:end]; grow it to the left
+ 10|             for start in range(end - 1, -1, -1):
+ 11|                 x = nums[start]
+ 12|                 count[x] += 1
+ 13|                 if count[x] == 2:
+ 14|                     trimmed += 2
+ 15|                 elif count[x] > 2:
+ 16|                     trimmed += 1
+ 17|                 cost = best[start] + k + trimmed
+ 18|                 if cost < best[end]:
+ 19|                     best[end] = cost
+ 20|         return best[n]
+
+=== ID: ext-beautiful-towers-i
+LeetCode #2865 · Beautiful Towers I（美丽塔 I）· Medium · 分类：数组与哈希
+题意：一排塔，第 i 座最多有 heights[i] 块砖，只能拆不能加。要让高度先不降、再不升（像一座山），最多能留下多少块砖？
+整体思路：塔最多只有 1000 座，可以放心地一个一个试：让每座塔轮流当山顶。山顶保持原来的高度，然后往左走，每座塔既不能比右边邻居高，也不能超过自己最多的砖数，所以取这两个里小的那个；往右走也一样。把这座山的砖数加起来，所有山顶里最大的那个就是答案。比如例 1 山顶在第 0 座时，得到 5+3+3+1+1=13。
+代码：
+  1| class Solution:
+  2|     def maximumSumOfHeights(self, heights: List[int]) -> int:
+  3|         n = len(heights)
+  4|         best = 0
+  5|         for peak in range(n):
+  6|             total = heights[peak]
+  7|             # walk left: a tower can never be taller than the one on its right
+  8|             limit = heights[peak]
+  9|             for i in range(peak - 1, -1, -1):
+ 10|                 limit = min(limit, heights[i])
+ 11|                 total += limit
+ 12|             # walk right: a tower can never be taller than the one on its left
+ 13|             limit = heights[peak]
+ 14|             for i in range(peak + 1, n):
+ 15|                 limit = min(limit, heights[i])
+ 16|                 total += limit
+ 17|             best = max(best, total)
+ 18|         return best
+
+=== ID: ext-string-compression
+LeetCode #443 · String Compression（压缩字符串）· Medium · 分类：数组与哈希
+题意：把字符数组里连续相同的字符写成「字符+个数」（只有 1 个就不写个数），直接写回原数组，并交出新长度。
+整体思路：用两根手指在同一排格子上干活：`read` 在前面读，`write` 在后面写。`read` 每次数出一组连续一样的字符有几个，`write` 就写下这个字符；个数大于 1 时，再把个数一位一位写上（12 写成「1」「2」）。压缩后只会变短或一样长，所以写的手指永远追不上读的手指，不用另外准备格子。最后 `write` 停在哪里，新长度就是几。
+代码：
+  1| class Solution:
+  2|     def compress(self, chars: List[str]) -> int:
+  3|         write = 0
+  4|         read = 0
+  5|         while read < len(chars):
+  6|             letter = chars[read]
+  7|             count = 0
+  8|             while read < len(chars) and chars[read] == letter:
+  9|                 read += 1
+ 10|                 count += 1
+ 11|             chars[write] = letter
+ 12|             write += 1
+ 13|             if count > 1:
+ 14|                 for digit in str(count):
+ 15|                     chars[write] = digit
+ 16|                     write += 1
+ 17|         return write
+
+=== ID: ext-find-the-maximum-length-of-a-good-subsequence-ii
+LeetCode #3177 · Find the Maximum Length of a Good Subsequence II（求出最长好子序列 II）· Hard · 分类：动态规划
+题意：从一排数字里按原来的顺序挑一些数排成一队，队里相邻两个数「不一样」的地方最多 k 处；最多能挑几个数？
+整体思路：挑出来的数排成一队，相邻两人不一样就算「换一次」，最多换 k 次。从左到右一个一个看数字 x，用两张表：`ends_with[x][j]` 记「最后一个是 x、最多换 j 次」的最长队伍；`best[j]` 记「最多换 j 次」的最长队伍（最后是谁都行）。x 来了有两种排法：接在同样以 x 结尾的队伍后面（不用换），或接在「最多换 j-1 次」的最长队伍后面（最多多换一次）。选更长的。
+代码：
+  1| class Solution:
+  2|     def maximumLength(self, nums: List[int], k: int) -> int:
+  3|         # ends_with[x][j]: longest good subsequence ending with x, using at most j changes
+  4|         ends_with = {}
+  5|         best = [0] * (k + 1)
+  6|         for x in nums:
+  7|             if x not in ends_with:
+  8|                 ends_with[x] = [0] * (k + 1)
+  9|             row = ends_with[x]
+ 10|             for j in range(k, -1, -1):
+ 11|                 length = row[j] + 1
+ 12|                 if j > 0 and best[j - 1] + 1 > length:
+ 13|                     length = best[j - 1] + 1
+ 14|                 row[j] = length
+ 15|                 if length > best[j]:
+ 16|                     best[j] = length
+ 17|         return best[k]
+
+=== ID: ext-minimum-addition-to-make-integer-beautiful
+LeetCode #2457 · Minimum Addition to Make Integer Beautiful（美丽整数的最小增量）· Medium · 分类：数学与几何
+题意：给你正整数 n 和 target：最少要给 n 加上多少，才能让它各位数字加起来不超过 target？
+整体思路：往上加一点点，各位数字的和一般只会变大；只有末尾「进位变成 0」时，和才会变小。所以办法是：只要数字和还太大，就把个位变成 0、向十位进 1（16 变成 20）；还太大，就把十位也变成 0、向百位进 1（470 变成 500）……一位一位往前做，每次都是让和变小的最省办法。和够小了，新数减去原来的数就是答案。例子 467 → 470 → 500，要加 33。
+代码：
+  1| class Solution:
+  2|     def makeIntegerBeautiful(self, n: int, target: int) -> int:
+  3|         number = n
+  4|         place = 10
+  5|         while self.digit_sum(number) > target:
+  6|             # 把 place 以下的位都变成 0，再向前一位进 1
+  7|             number = (number // place + 1) * place
+  8|             place = place * 10
+  9|         return number - n
+ 10| 
+ 11|     def digit_sum(self, number: int) -> int:
+ 12|         total = 0
+ 13|         while number > 0:
+ 14|             total += number % 10
+ 15|             number = number // 10
+ 16|         return total
+
+=== ID: ext-convert-date-to-binary
+LeetCode #3280 · Convert Date to Binary（将日期转换为二进制表示）· Easy · 分类：位运算
+题意：日期写成「年-月-日」，把年、月、日三个数分别换成二进制（前面不补 0），再用「-」连起来。
+整体思路：先用「-」把日期切成年、月、日三块，每块变成数字。把一个数变成二进制，就像不停地「除以 2」：每次记下余数（0 或 1），写在最前面，再把数除以 2（只要整数部分），一直除到 0 为止。写下来的就是二进制。三块都变好，再用「-」连回去。
+代码：
+  1| class Solution:
+  2|     def convertDateToBinary(self, date: str) -> str:
+  3|         parts = date.split('-')
+  4|         answer = []
+  5|         for part in parts:
+  6|             number = int(part)
+  7|             answer.append(self.to_binary(number))
+  8|         return '-'.join(answer)
+  9| 
+ 10|     def to_binary(self, number: int) -> str:
+ 11|         digits = ''
+ 12|         while number > 0:
+ 13|             digits = str(number % 2) + digits
+ 14|             number = number // 2
+ 15|         return digits
+
+=== ID: ext-minimum-rectangles-to-cover-points
+LeetCode #3111 · Minimum Rectangles to Cover Points（覆盖所有点的最少矩形数目）· Medium · 分类：堆
+题意：平面上有一些点，用底边贴着 x 轴、宽度不超过 w 的矩形把它们全部盖住，最少要几个矩形？
+整体思路：矩形的底边贴着地面，想拉多高就多高，所以点的高低不用管，只看横坐标 x。把所有 x 从小到大排好，从左往右走：遇到一个还没被盖住的点，就放一个新矩形，让它的左边正好贴着这个点，往右盖住宽度 w。每个矩形都从最左边没盖住的点开始，尽量往右多盖，这样用的矩形最少。
+代码：
+  1| class Solution:
+  2|     def minRectanglesToCoverPoints(self, points: List[List[int]], w: int) -> int:
+  3|         # 矩形可以一直往上拉高，所以只用看每个点的横坐标 x
+  4|         xs = []
+  5|         for point in points:
+  6|             xs.append(point[0])
+  7|         xs.sort()
+  8|         count = 0
+  9|         covered_until = -1
+ 10|         for x in xs:
+ 11|             if x > covered_until:
+ 12|                 count += 1
+ 13|                 covered_until = x + w
+ 14|         return count
+
+=== ID: ext-smallest-missing-integer-greater-than-sequential-prefix-sum
+LeetCode #2996 · Smallest Missing Integer Greater Than Sequential Prefix Sum（大于等于顺序前缀和的最小缺失整数）· Easy · 分类：栈
+题意：从开头起，每个数都比前一个大 1 的最长一段叫顺序前缀。算出它的和，再找不在数组里、又不小于这个和的最小整数。
+整体思路：分两步。第一步：从开头往后看，只要每个数都正好比前一个大 1，就一直加起来；一断就停，得到顺序前缀的和。第二步：从这个和开始往上一个一个试，碰到数组里有的数就跳过，第一个没出现过的数就是答案。数组里的数先装进袋子（集合，不装重复东西的袋子），查得快。
+代码：
+  1| class Solution:
+  2|     def missingInteger(self, nums: List[int]) -> int:
+  3|         total = nums[0]
+  4|         for i in range(1, len(nums)):
+  5|             if nums[i] != nums[i - 1] + 1:
+  6|                 break
+  7|             total += nums[i]
+  8|         # from total upward, find the first number that is not in nums
+  9|         seen = set(nums)
+ 10|         answer = total
+ 11|         while answer in seen:
+ 12|             answer += 1
+ 13|         return answer
+
+=== ID: ext-intersection-of-multiple-arrays
+LeetCode #2248 · Intersection of Multiple Arrays（多个数组求交集）· Easy · 分类：数组与哈希
+题意：给你好几个数组，找出在每一个数组里都出现过的数字，从小到大排好交出来。
+整体思路：每个小数组里的数字都不重复，所以一个数字要是在每个小数组里都出现过，它一共出现的次数就正好等于小数组的个数。准备一本记事本，数一数每个数字出现了几次；次数正好等于小数组个数的，就是大家都有的数字。最后从小到大排好交出去。例子 1 有 3 个小数组，3 和 4 各出现 3 次，所以交出 [3,4]。
+代码：
+  1| class Solution:
+  2|     def intersection(self, nums: List[List[int]]) -> List[int]:
+  3|         count = {}
+  4|         for row in nums:
+  5|             for x in row:
+  6|                 count[x] = count.get(x, 0) + 1
+  7|         answer = []
+  8|         for x in count:
+  9|             if count[x] == len(nums):
+ 10|                 answer.append(x)
+ 11|         answer.sort()
+ 12|         return answer
+
+=== ID: ext-count-special-quadruplets
+LeetCode #1995 · Count Special Quadruplets（统计特殊四元组）· Easy · 分类：数组与哈希
+题意：在数组里挑四个位置 a<b<c<d，要求前三个位置上的数加起来，正好等于第四个位置上的数。这样的挑法有几种？
+整体思路：最多只有 50 个数，那就老老实实把所有 a<b<c<d 的挑法都试一遍：四层循环，像四根手指从左往右依次站好，每根都在前一根的右边。前三个数加起来等于第四个，就数一个。50 个数里挑 4 个位置也只有二十多万种，一下就试完了。
+代码：
+  1| class Solution:
+  2|     def countQuadruplets(self, nums: List[int]) -> int:
+  3|         n = len(nums)
+  4|         count = 0
+  5|         for a in range(n):
+  6|             for b in range(a + 1, n):
+  7|                 for c in range(b + 1, n):
+  8|                     for d in range(c + 1, n):
+  9|                         if nums[a] + nums[b] + nums[c] == nums[d]:
+ 10|                             count += 1
+ 11|         return count
+
+=== ID: ext-delete-and-earn
+LeetCode #740 · Delete and Earn（删除并获得点数）· Medium · 分类：动态规划
+题意：每次拿走一个数 x 就得 x 分，但所有等于 x-1 和 x+1 的数都会被扔掉；最多能得多少分？
+整体思路：拿了一个 x，别的 x 不会被扔掉，干脆全拿，能得「x × 它的个数」分；代价是 x-1 和 x+1 一分都拿不到。先把每个数能得的总分记在 `points` 里，按 1、2、3……排好，就变成「小偷偷一排房子，不能偷相邻两家」。用表格 `best` 记「只看 1 到 v 时最多几分」：不拿 v，就是 `best[v-1]`；拿 v，就是 `best[v-2]` 加上 v 的总分。两个选大的。
+代码：
+  1| class Solution:
+  2|     def deleteAndEarn(self, nums: list[int]) -> int:
+  3|         biggest = max(nums)
+  4|         points = [0] * (biggest + 1)
+  5|         for x in nums:
+  6|             points[x] += x
+  7|         best = [0] * (biggest + 1)
+  8|         best[1] = points[1]
+  9|         for v in range(2, biggest + 1):
+ 10|             best[v] = max(best[v - 1], best[v - 2] + points[v])
+ 11|         return best[biggest]
+
+=== ID: ext-points-that-intersect-with-cars
+LeetCode #2848 · Points That Intersect With Cars（与车相交的点）· Easy · 分类：区间
+题意：数轴上停着一些车，每辆车盖住从起点到终点的一段。数一数，一共有多少个整数点被至少一辆车盖住？
+整体思路：准备一个不装重复东西的袋子（集合）。把每辆车盖住的每个整数点都丢进袋子，同一个点丢好几次也只算一个。最后数一数袋子里有几个点，就是答案。坐标最大只有 100，这样一个一个丢很快。比如例 1 的三辆车合起来盖住 1 到 7，袋子里正好 7 个点。
+代码：
+  1| class Solution:
+  2|     def numberOfPoints(self, nums: List[List[int]]) -> int:
+  3|         covered = set()
+  4|         for car in nums:
+  5|             start = car[0]
+  6|             end = car[1]
+  7|             for point in range(start, end + 1):
+  8|                 covered.add(point)
+  9|         return len(covered)
+
+=== ID: ext-reverse-words-in-a-string-iii
+LeetCode #557 · Reverse Words in a String III（反转字符串中的单词 III）· Easy · 分类：字符串
+题意：一句话里的单词用一个空格隔开：把每个单词自己的字母倒过来写，单词的先后顺序和空格都不变。
+整体思路：先按空格把句子切成一个个单词，就像把糖葫芦一颗一颗取下来。再把每个单词倒过来写，比如 Mr 变成 rM。最后用空格把它们按原来的顺序串回去。
+代码：
+  1| class Solution:
+  2|     def reverseWords(self, s: str) -> str:
+  3|         words = s.split(' ')
+  4|         flipped = []
+  5|         for word in words:
+  6|             flipped.append(word[::-1])
+  7|         return ' '.join(flipped)

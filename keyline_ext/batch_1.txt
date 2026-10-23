@@ -1,0 +1,508 @@
+=== ID: ext-minimum-operations-to-make-elements-within-k-subarrays-equal
+LeetCode #3505 · Minimum Operations to Make Elements Within K Subarrays Equal（使 K 个子数组内元素相等的最少操作数）· Hard · 分类：堆
+题意：每次能把一个数加 1 或减 1。最少改几次，才能让数组里有 k 段不重叠、长度都是 x、段内数字全相等的连续片段？
+整体思路：分两步。第一步：算出每个长度为 x 的框「全改成一样」要几步。把一堆数改成同一个数，最省事的是都改成中间数（排好队后站中间的那个）。框往右滑时用两个堆（会自动把最小的放最上面的盒子）：`small` 装小的一半，`large` 装大的一半，`small` 最上面就是中间数。第二步：把小问题的答案记在表格里（动态规划）：`best[i]` 记前 i 个数里挑好几段的最少步数，每个位置要么不当段尾，要么让一段在这里结束。
+代码：
+  1| import heapq
+  2| 
+  3| 
+  4| class Solution:
+  5|     def minOperations(self, nums: List[int], x: int, k: int) -> int:
+  6|         n = len(nums)
+  7|         costs = self.window_costs(nums, x)
+  8|         # best[i]: fewest steps for the groups made so far, using only the first i numbers
+  9|         best = [0] * (n + 1)
+ 10|         for group in range(1, k + 1):
+ 11|             new_best = [float('inf')] * (n + 1)
+ 12|             for i in range(group * x, n + 1):
+ 13|                 skip = new_best[i - 1]
+ 14|                 take = best[i - x] + costs[i - x]
+ 15|                 new_best[i] = min(skip, take)
+ 16|             best = new_best
+ 17|         return best[n]
+ 18| 
+ 19|     def window_costs(self, nums, x):
+ 20|         n = len(nums)
+ 21|         small = []
+ 22|         large = []
+ 23|         in_small = [False] * n
+ 24|         small_count = 0
+ 25|         small_sum = 0
+ 26|         large_sum = 0
+ 27|         costs = []
+ 28|         for i in range(n):
+ 29|             start = i - x + 1
+ 30|             # the number at start - 1 has just left the window
+ 31|             if start > 0:
+ 32|                 old = start - 1
+ 33|                 if in_small[old]:
+ 34|                     small_count -= 1
+ 35|                     small_sum -= nums[old]
+ 36|                 else:
+ 37|                     large_sum -= nums[old]
+ 38|             # throw away heap tops that are no longer in the window
+ 39|             while len(small) > 0 and small[0][1] < start:
+ 40|                 heapq.heappop(small)
+ 41|             while len(large) > 0 and large[0][1] < start:
+ 42|                 heapq.heappop(large)
+ 43|             # put the new number into one of the two heaps
+ 44|             value = nums[i]
+ 45|             if len(small) > 0 and value <= -small[0][0]:
+ 46|                 heapq.heappush(small, (-value, i))
+ 47|                 in_small[i] = True
+ 48|                 small_count += 1
+ 49|                 small_sum += value
+ 50|             else:
+ 51|                 heapq.heappush(large, (value, i))
+ 52|                 large_sum += value
+ 53|             # small should hold half of the window (one more if the size is odd)
+ 54|             want = (min(i + 1, x) + 1) // 2
+ 55|             if small_count > want:
+ 56|                 j = heapq.heappop(small)[1]
+ 57|                 heapq.heappush(large, (nums[j], j))
+ 58|                 in_small[j] = False
+ 59|                 small_count -= 1
+ 60|                 small_sum -= nums[j]
+ 61|                 large_sum += nums[j]
+ 62|             elif small_count < want:
+ 63|                 j = heapq.heappop(large)[1]
+ 64|                 heapq.heappush(small, (-nums[j], j))
+ 65|                 in_small[j] = True
+ 66|                 small_count += 1
+ 67|                 small_sum += nums[j]
+ 68|                 large_sum -= nums[j]
+ 69|             # the window is full: work out its cost
+ 70|             if start >= 0:
+ 71|                 while small[0][1] < start:
+ 72|                     heapq.heappop(small)
+ 73|                 middle = -small[0][0]
+ 74|                 large_count = x - small_count
+ 75|                 cost = middle * small_count - small_sum + large_sum - middle * large_count
+ 76|                 costs.append(cost)
+ 77|         return costs
+
+=== ID: ext-add-two-numbers-ii
+LeetCode #445 · Add Two Numbers II（两数相加 II）· Medium · 分类：链表
+题意：两个数一位一位存在链表里，最高位在最前面（比如 7→2→4→3 表示 7243）：把它们相加，答案也用这样的链表交出来。
+整体思路：列竖式要从个位加起，可链表（一节一节的火车车厢）只能从车头往后走，车头偏偏是最高位。办法：先把两列火车的数字分别放进两个栈（一摞盘子），最后放进去的个位在最上面，一拿就是它。然后每次从两摞各拿一个，加上进位，这一位写和的个位数，满十进一。算出的数字造成一节新车厢，挂在答案火车的最前面，最后正好最高位在前。
+代码：
+  1| # Definition for singly-linked list.
+  2| # class ListNode:
+  3| #     def __init__(self, val=0, next=None):
+  4| #         self.val = val
+  5| #         self.next = next
+  6| class Solution:
+  7|     def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:
+  8|         # copy the digits of each number into a stack
+  9|         stack1 = []
+ 10|         while l1:
+ 11|             stack1.append(l1.val)
+ 12|             l1 = l1.next
+ 13|         stack2 = []
+ 14|         while l2:
+ 15|             stack2.append(l2.val)
+ 16|             l2 = l2.next
+ 17|         head = None
+ 18|         carry = 0
+ 19|         # the tops of the stacks are the ones digits: add from there
+ 20|         while stack1 or stack2 or carry:
+ 21|             total = carry
+ 22|             if stack1:
+ 23|                 total += stack1.pop()
+ 24|             if stack2:
+ 25|                 total += stack2.pop()
+ 26|             carry = total // 10
+ 27|             # the new digit goes in front of the digits we already have
+ 28|             node = ListNode(total % 10)
+ 29|             node.next = head
+ 30|             head = node
+ 31|         return head
+
+=== ID: ext-largest-number-after-digit-swaps-by-parity
+LeetCode #2231 · Largest Number After Digit Swaps by Parity（按奇偶性交换后的最大数字）· Easy · 分类：双指针
+题意：给你一个正整数，里面的奇数数字只能和奇数数字互换位置，偶数数字只能和偶数数字互换，换多少次都行。能换出的最大的数是多少？
+整体思路：奇数只能和奇数换，偶数只能和偶数换，所以每个座位是「奇数座」还是「偶数座」永远不会变。想让数最大，越靠前（越高位）的座位就要坐越大的数字。做法：先把数字拆成一位一位的，奇数和偶数分成两堆，各自从大到小排好。再从最高位开始重新拼：原来是奇数的座位，拿奇数堆里剩下最大的；原来是偶数的座位，拿偶数堆里剩下最大的。例子 1234 拼成 3412。
+代码：
+  1| class Solution:
+  2|     def largestInteger(self, num: int) -> int:
+  3|         digits = []
+  4|         for ch in str(num):
+  5|             digits.append(int(ch))
+  6|         # put odd digits and even digits into two separate piles
+  7|         odds = []
+  8|         evens = []
+  9|         for d in digits:
+ 10|             if d % 2 == 1:
+ 11|                 odds.append(d)
+ 12|             else:
+ 13|                 evens.append(d)
+ 14|         # biggest first
+ 15|         odds.sort(reverse=True)
+ 16|         evens.sort(reverse=True)
+ 17|         # rebuild: an odd seat takes the biggest odd digit left, an even seat the biggest even one
+ 18|         answer = 0
+ 19|         odd_index = 0
+ 20|         even_index = 0
+ 21|         for d in digits:
+ 22|             if d % 2 == 1:
+ 23|                 answer = answer * 10 + odds[odd_index]
+ 24|                 odd_index += 1
+ 25|             else:
+ 26|                 answer = answer * 10 + evens[even_index]
+ 27|                 even_index += 1
+ 28|         return answer
+
+=== ID: ext-paths-in-matrix-whose-sum-is-divisible-by-k
+LeetCode #2435 · Paths in Matrix Whose Sum Is Divisible by K（矩阵中和能被 K 整除的路径）· Hard · 分类：动态规划（二维）
+题意：从左上角走到右下角，每步只能往右或往下。有多少条路线，路上的数加起来能被 k 整除？（答案对 10^9+7 取余）
+整体思路：路线的和有很多种，但我们只关心和除以 k 的余数，余数只有 0 到 k-1 这几种。把小问题的答案记在表格里（动态规划）：每个格子准备一排小格子 `ways`，`ways[r]` 表示走到这里、和除以 k 余 r 的路线有几条。一个格子只能从上面或左边走来，把这两边的记录合起来，再加上本格的数、算出新的余数就行。一行一行算到右下角，看余数为 0 的有几条。
+代码：
+  1| class Solution:
+  2|     def numberOfPaths(self, grid: List[List[int]], k: int) -> int:
+  3|         MOD = 10 ** 9 + 7
+  4|         rows = len(grid)
+  5|         cols = len(grid[0])
+  6|         zeros = [0] * k
+  7|         # above[j][r]: paths that reach the cell above, whose sum leaves remainder r
+  8|         above = [zeros] * cols
+  9|         for i in range(rows):
+ 10|             current = []
+ 11|             for j in range(cols):
+ 12|                 value = grid[i][j]
+ 13|                 ways = [0] * k
+ 14|                 if i == 0 and j == 0:
+ 15|                     ways[value % k] = 1
+ 16|                 else:
+ 17|                     from_up = above[j]
+ 18|                     if j > 0:
+ 19|                         from_left = current[j - 1]
+ 20|                     else:
+ 21|                         from_left = zeros
+ 22|                     for r in range(k):
+ 23|                         new_r = (r + value) % k
+ 24|                         ways[new_r] = (from_up[r] + from_left[r]) % MOD
+ 25|                 current.append(ways)
+ 26|             above = current
+ 27|         return above[cols - 1][0]
+
+=== ID: ext-count-substrings-that-can-be-rearranged-to-contain-a-string-i
+LeetCode #3297 · Count Substrings That Can Be Rearranged to Contain a String I（统计重新排列后包含另一个字符串的子字符串数目 I）· Medium · 分类：滑动窗口
+题意：数一数 word1 里有多少个连续片段，把字母打乱重排后能以 word2 开头（也就是字母够拼出 word2）。
+整体思路：一个片段只要「字母够用」就合格：word2 里的每个字母，它都至少有那么多个，重排后就能把 word2 放在最前面。用一个能伸缩的框（滑动窗口）：右边一个一个往里加字母；一旦够用了，就把左边往右缩，缩到刚好不够为止。这时，起点在 0 到 `left`-1、终点在 `right` 的片段都够用（起点越靠左，字母只会更多），一共 `left` 个，全部加进答案。
+代码：
+  1| from collections import Counter
+  2| 
+  3| class Solution:
+  4|     def validSubstringCount(self, word1: str, word2: str) -> int:
+  5|         need = Counter(word2)
+  6|         have = Counter()
+  7|         missing = len(word2)
+  8|         answer = 0
+  9|         left = 0
+ 10|         for right in range(len(word1)):
+ 11|             ch = word1[right]
+ 12|             if have[ch] < need[ch]:
+ 13|                 missing -= 1
+ 14|             have[ch] += 1
+ 15|             # 框里的字母够了：左边往右缩，直到刚好不够
+ 16|             while missing == 0:
+ 17|                 out = word1[left]
+ 18|                 have[out] -= 1
+ 19|                 if have[out] < need[out]:
+ 20|                     missing += 1
+ 21|                 left += 1
+ 22|             # 起点在 0 到 left-1、终点在 right 的片段，字母都够用
+ 23|             answer += left
+ 24|         return answer
+
+=== ID: ext-count-prefix-and-suffix-pairs-ii
+LeetCode #3045 · Count Prefix and Suffix Pairs II（统计前后缀下标对 II）· Hard · 分类：字典树
+题意：一串单词，挑一前一后两个：前面那个既是后面那个的开头，又是它的结尾。这样的一对一共有几对？
+整体思路：把每个单词变成一串卡片：第 1 张写（第 1 个字母, 倒数第 1 个字母），第 2 张写（第 2 个, 倒数第 2 个）……。短单词既是长单词的开头又是结尾，正好就是：短单词的整串卡片 = 长单词最前面那几张。把卡片串放进一棵字典树（像家谱一样一层层分叉的路）。每个单词沿着自己的卡片往下走，路口上记着「有几个更早的单词在这里走完」，全加进答案；走完后在终点记上自己。
+代码：
+  1| class TrieNode:
+  2|     def __init__(self):
+  3|         self.children = {}
+  4|         self.count = 0
+  5| 
+  6| 
+  7| class Solution:
+  8|     def countPrefixSuffixPairs(self, words: List[str]) -> int:
+  9|         root = TrieNode()
+ 10|         answer = 0
+ 11|         for word in words:
+ 12|             node = root
+ 13|             n = len(word)
+ 14|             for i in range(n):
+ 15|                 # pair the i-th letter from the front with the i-th letter from the back
+ 16|                 pair = (word[i], word[n - 1 - i])
+ 17|                 if pair not in node.children:
+ 18|                     node.children[pair] = TrieNode()
+ 19|                 node = node.children[pair]
+ 20|                 answer += node.count
+ 21|             node.count += 1
+ 22|         return answer
+
+=== ID: ext-maximum-star-sum-of-a-graph
+LeetCode #2497 · Maximum Star Sum of a Graph（图中最大星和）· Medium · 分类：其他
+题意：图里每个点有一个值：挑一个中心点，再挑最多 k 个和它直接相连的邻居，这些点的值加起来最大是多少？
+整体思路：图像地图上的城市和路。让每个点都试着当一次星星的中心：星和 = 中心的值 + 选中的邻居的值。邻居最多选 `k` 个，而且只选值是正数的（负数和 0 只会拖后腿或没用，不选更好）。所以对每个中心：把正数邻居从大到小排好，拿最大的 `k` 个加上去。所有中心里最大的星和就是答案。
+代码：
+  1| class Solution:
+  2|     def maxStarSum(self, vals: list[int], edges: list[list[int]], k: int) -> int:
+  3|         n = len(vals)
+  4|         # good_neighbors[i]: values of i's neighbors that are bigger than 0
+  5|         good_neighbors = []
+  6|         for i in range(n):
+  7|             good_neighbors.append([])
+  8|         for a, b in edges:
+  9|             if vals[b] > 0:
+ 10|                 good_neighbors[a].append(vals[b])
+ 11|             if vals[a] > 0:
+ 12|                 good_neighbors[b].append(vals[a])
+ 13|         best = float('-inf')
+ 14|         for center in range(n):
+ 15|             friends = good_neighbors[center]
+ 16|             friends.sort(reverse=True)
+ 17|             star = vals[center]
+ 18|             for value in friends[:k]:
+ 19|                 star += value
+ 20|             best = max(best, star)
+ 21|         return best
+
+=== ID: ext-ugly-number-ii
+LeetCode #264 · Ugly Number II（丑数 II）· Medium · 分类：链表
+题意：只用 2、3、5 乘出来的正整数叫丑数（1 也算）。把丑数从小到大排好，第 n 个是几？
+整体思路：除了 1，每个丑数都是一个更小的丑数乘 2、乘 3 或乘 5 得来的。想象三台机器：×2 机、×3 机、×5 机，每台用一根手指指着「下一个要拿来乘的丑数」。每次三台机器各算出一个候选，挑最小的排到队伍最后；是谁算出来的，谁的手指就往后挪一格（几台算出同一个数就一起挪，这样不会重复）。排满 n 个，最后那个就是答案。
+代码：
+  1| class Solution:
+  2|     def nthUglyNumber(self, n: int) -> int:
+  3|         ugly = [1]
+  4|         i2 = 0   # position of the ugly number that will be multiplied by 2 next
+  5|         i3 = 0
+  6|         i5 = 0
+  7|         while len(ugly) < n:
+  8|             next2 = ugly[i2] * 2
+  9|             next3 = ugly[i3] * 3
+ 10|             next5 = ugly[i5] * 5
+ 11|             smallest = min(next2, next3, next5)
+ 12|             ugly.append(smallest)
+ 13|             if smallest == next2:
+ 14|                 i2 += 1
+ 15|             if smallest == next3:
+ 16|                 i3 += 1
+ 17|             if smallest == next5:
+ 18|                 i5 += 1
+ 19|         return ugly[n - 1]
+
+=== ID: ext-next-greater-element-iv
+LeetCode #2454 · Next Greater Element IV（下一个更大元素 IV）· Hard · 分类：栈
+题意：对每个数，往它右边看，找到第二个比它大的数是几；找不到就写 -1。
+整体思路：每个数都在等「比我大的数」出现两次。准备两摞盘子（栈）：`wait_first` 放还没遇到更大的数的位置，`wait_second` 放已经遇到一个、在等第二个的位置。来一个新数 `x`：`wait_second` 里比 `x` 小的都等到了第二个，答案是 `x`；`wait_first` 里比 `x` 小的刚遇到第一个，搬去 `wait_second`；最后自己放进 `wait_first`。上面的盘子都不比下面的大，只看最上面。
+代码：
+  1| class Solution:
+  2|     def secondGreaterElement(self, nums: List[int]) -> List[int]:
+  3|         n = len(nums)
+  4|         answer = [-1] * n
+  5|         wait_first = []
+  6|         wait_second = []
+  7|         for i in range(n):
+  8|             x = nums[i]
+  9|             while wait_second and nums[wait_second[-1]] < x:
+ 10|                 j = wait_second.pop()
+ 11|                 answer[j] = x
+ 12|             moved = []
+ 13|             while wait_first and nums[wait_first[-1]] < x:
+ 14|                 moved.append(wait_first.pop())
+ 15|             for j in reversed(moved):
+ 16|                 wait_second.append(j)
+ 17|             wait_first.append(i)
+ 18|         return answer
+
+=== ID: ext-jump-game-vi
+LeetCode #1696 · Jump Game VI（跳跃游戏 VI）· Medium · 分类：滑动窗口
+题意：从第一格出发，每次最多往前跳 k 格，最后要落在最后一格。踩过的格子上的数都加起来，最多能得几分？
+整体思路：把答案记在表格里：`score[i]` 是「跳到第 i 格最多能有几分」。跳到第 i 格，一定是从前面 k 格里的某一格跳来的，所以挑其中分数最高的那格，再加上 `nums[i]`。为了马上知道「前 k 格里谁最高」，用一个能伸缩的框 `window`：框里的格子分数从前往后越来越小，最前面的就是最高分；太远的从前面扔掉，分数不比新格子高的从后面扔掉（以后再也用不上）。
+代码：
+  1| from collections import deque
+  2| 
+  3| 
+  4| class Solution:
+  5|     def maxResult(self, nums: List[int], k: int) -> int:
+  6|         n = len(nums)
+  7|         score = [0] * n
+  8|         score[0] = nums[0]
+  9|         window = deque([0])
+ 10|         for i in range(1, n):
+ 11|             while window[0] < i - k:
+ 12|                 window.popleft()
+ 13|             score[i] = score[window[0]] + nums[i]
+ 14|             while window and score[window[-1]] <= score[i]:
+ 15|                 window.pop()
+ 16|             window.append(i)
+ 17|         return score[n - 1]
+
+=== ID: ext-reverse-vowels-of-a-string
+LeetCode #345 · Reverse Vowels of a String（反转字符串中的元音字母）· Easy · 分类：字符串
+题意：只把字符串里的元音字母（a、e、i、o、u，大小写都算）的顺序倒过来，其他字符原地不动。
+整体思路：用两根手指：左手指从最左边往右找，右手指从最右边往左找。左手指指的不是元音，就往右走；右手指指的不是元音，就往左走；两根手指都指着元音时，把这两个元音互换，然后两根手指都往中间走一步。两根手指碰头就结束。这样第一个元音和最后一个元音换、第二个和倒数第二个换……正好把元音的顺序倒过来。
+代码：
+  1| class Solution:
+  2|     def reverseVowels(self, s: str) -> str:
+  3|         vowels = set('aeiouAEIOU')
+  4|         letters = list(s)
+  5|         left = 0
+  6|         right = len(letters) - 1
+  7|         while left < right:
+  8|             if letters[left] not in vowels:
+  9|                 left += 1
+ 10|             elif letters[right] not in vowels:
+ 11|                 right -= 1
+ 12|             else:
+ 13|                 letters[left], letters[right] = letters[right], letters[left]
+ 14|                 left += 1
+ 15|                 right -= 1
+ 16|         return ''.join(letters)
+
+=== ID: ext-maximize-number-of-subsequences-in-a-string
+LeetCode #2207 · Maximize Number of Subsequences in a String（字符串中最多数目的子序列）· Medium · 分类：动态规划（二维）
+题意：往 text 里插一个字母（只能是 pattern 的两个字母之一），让「前面一个 pattern[0]、后面一个 pattern[1]」这样的配对最多。最多能有几对？
+整体思路：先数原来有多少对：从左往右走，每遇到一个 `second`，它前面有几个 `first`，就能配成几对。再想插哪个字母：插 `first` 最好插在最前面，它能和所有的 `second` 配对；插 `second` 最好插在最后面，它能和所有的 `first` 配对。两种里挑配对多的，加到原来的对数上。
+代码：
+  1| class Solution:
+  2|     def maximumSubsequenceCount(self, text: str, pattern: str) -> int:
+  3|         first = pattern[0]
+  4|         second = pattern[1]
+  5|         count_first = 0
+  6|         count_second = 0
+  7|         pairs = 0
+  8|         for ch in text:
+  9|             # look at `second` before counting `first`, in case both letters are the same
+ 10|             if ch == second:
+ 11|                 pairs += count_first
+ 12|                 count_second += 1
+ 13|             if ch == first:
+ 14|                 count_first += 1
+ 15|         # insert `first` at the very front, or `second` at the very end
+ 16|         return pairs + max(count_first, count_second)
+
+=== ID: ext-maximum-value-of-k-coins-from-piles
+LeetCode #2218 · Maximum Value of K Coins From Piles（从栈中取出 K 个硬币的最大面值和）· Hard · 分类：动态规划
+题意：桌上有好几摞硬币，每次只能从某一摞的最上面拿 1 个。一共正好拿 k 个，拿到的钱最多是多少？
+整体思路：把小问题的答案记在表格里（这叫动态规划）。表格 `best[j]` 记着：从已经看过的几摞里一共拿 j 个硬币，最多能拿多少钱。一摞一摞地看：对每个 j，试试从这一摞顶上拿 t 个（把顶上 t 个的钱加起来），剩下 j-t 个交给以前的表格去拿，挑钱最多的那种。看完所有的摞，`best[k]` 就是答案。
+代码：
+  1| class Solution:
+  2|     def maxValueOfCoins(self, piles: list[list[int]], k: int) -> int:
+  3|         # best[j] = most money from j coins, using the piles seen so far
+  4|         best = [0] * (k + 1)
+  5|         for pile in piles:
+  6|             new_best = best[:]
+  7|             for j in range(1, k + 1):
+  8|                 total = 0
+  9|                 # take t coins from the top of this pile
+ 10|                 for t in range(1, min(len(pile), j) + 1):
+ 11|                     total += pile[t - 1]
+ 12|                     if best[j - t] + total > new_best[j]:
+ 13|                         new_best[j] = best[j - t] + total
+ 14|             best = new_best
+ 15|         return best[k]
+
+=== ID: ext-number-of-great-partitions
+LeetCode #2518 · Number of Great Partitions（好分区的数目）· Hard · 分类：动态规划
+题意：把一排正整数分成两组（每个数进其中一组），两组的和都至少是 k 才算好分法：一共有几种？答案很大，只要除以 10^9+7 的余数。
+整体思路：像把一排数字卡片分成 A、B 两组：每张卡片有 2 种去处，一共 2 的 n 次方种分法。总和不到 2k 时，两组不可能都够 k，答案是 0。否则反过来数「坏分法」：A 组的和不到 k，或 B 组的和不到 k（两件事不会同时发生）。A 组不到 k 的分法数，就是挑出一些卡片、和小于 k 的挑法数，用表格 `ways` 一张一张算出来；B 组也一样多。答案 = 全部 − 2 × 这个数。
+代码：
+  1| class Solution:
+  2|     def countPartitions(self, nums: list[int], k: int) -> int:
+  3|         MOD = 10**9 + 7
+  4|         if sum(nums) < 2 * k:
+  5|             return 0
+  6|         # ways[s] = how many ways to pick some numbers whose sum is exactly s
+  7|         ways = [0] * k
+  8|         ways[0] = 1
+  9|         for num in nums:
+ 10|             for s in range(k - 1, num - 1, -1):
+ 11|                 ways[s] = (ways[s] + ways[s - num]) % MOD
+ 12|         small = sum(ways) % MOD
+ 13|         total = pow(2, len(nums), MOD)
+ 14|         return (total - 2 * small) % MOD
+
+=== ID: ext-count-good-meals
+LeetCode #1711 · Count Good Meals（大餐计数）· Medium · 分类：数组与哈希
+题意：给你每道菜的美味值，挑两道不同的菜，加起来正好是 1、2、4、8…这样的 2 的幂就算一顿大餐：一共能配出几顿？答案只要除以 10^9+7 的余数。
+整体思路：像 Two Sum 的「找朋友」：两道菜的美味值最多各是 2 的 20 次方，所以大餐的和只可能是 2 的 0 次方到 21 次方，一共 22 种。每拿到一道菜，就把这 22 种和都试一遍：算出好朋友应该是几，翻记事本看前面出现过几道这样的菜，每一道都能和它配成大餐。然后把自己也记进记事本，等后面的菜来找。
+代码：
+  1| class Solution:
+  2|     def countPairs(self, deliciousness: List[int]) -> int:
+  3|         MOD = 10**9 + 7
+  4|         seen = {}   # value -> how many dishes with this value we have met so far
+  5|         pairs = 0
+  6|         for value in deliciousness:
+  7|             for i in range(22):
+  8|                 need = 2 ** i - value
+  9|                 if need in seen:
+ 10|                     pairs += seen[need]
+ 11|             seen[value] = seen.get(value, 0) + 1
+ 12|         return pairs % MOD
+
+=== ID: ext-sort-characters-by-frequency
+LeetCode #451 · Sort Characters By Frequency（根据字符出现频率排序）· Medium · 分类：数组与哈希
+题意：把一串字符重新排：出现次数多的字符排在前面，同一个字符要挨在一起（大写和小写算不同的字符）。
+整体思路：像整理一袋糖果：先数清每种糖各有几颗（用会自动数数的记事本 `Counter`）。然后按数量从多到少排队，最多的那种先出场，把它的所有颗一次性排在一起，再轮到下一种。这样同一种字符都挨在一起，出现得多的排在前面。
+代码：
+  1| from collections import Counter
+  2| 
+  3| 
+  4| class Solution:
+  5|     def frequencySort(self, s: str) -> str:
+  6|         counts = Counter(s)
+  7|         answer = ''
+  8|         # most_common() lines the characters up from most to fewest
+  9|         for ch, count in counts.most_common():
+ 10|             answer = answer + ch * count
+ 11|         return answer
+
+=== ID: ext-left-and-right-sum-differences
+LeetCode #2574 · Left and Right Sum Differences（左右元素和的差值）· Easy · 分类：数组与哈希
+题意：给你一排数字：对每个位置，算出它左边所有数的和与右边所有数的和相差多少。
+整体思路：像一排小朋友手里拿着糖：每个人都想知道，自己左边的人一共有几颗、右边的人一共有几颗，差多少。不用每次都从头数：先数出全部的糖，当作「右边」。然后从左往右走，走到一个人时，先把他的糖从右边拿掉，算一下左右差多少；走过他以后，再把他的糖算进左边。走一遍就全算好了。
+代码：
+  1| class Solution:
+  2|     def leftRightDifference(self, nums: List[int]) -> List[int]:
+  3|         left_sum = 0
+  4|         right_sum = sum(nums)
+  5|         answer = []
+  6|         for num in nums:
+  7|             right_sum -= num
+  8|             answer.append(abs(left_sum - right_sum))
+  9|             left_sum += num
+ 10|         return answer
+
+=== ID: ext-count-number-of-pairs-with-absolute-difference-k
+LeetCode #2006 · Count Number of Pairs With Absolute Difference K（差的绝对值为 K 的数对数目）· Easy · 分类：数组与哈希
+题意：数一数有多少对位置 (i, j)，i 在 j 前面，而且这两个位置上的数正好相差 k。
+整体思路：像玩「找朋友」：两个数相差 k 就是一对朋友。从左往右一个一个看，用记事本 `seen` 记下前面每个数出现了几次。看到 x 时，前面能和它做朋友的只有 x-k 和 x+k，翻记事本查它们各出现过几次，加起来就是 x 能新凑出的对数。然后把 x 也记进本子，等后面的数来找它。
+代码：
+  1| class Solution:
+  2|     def countKDifference(self, nums: List[int], k: int) -> int:
+  3|         seen = {}
+  4|         pairs = 0
+  5|         for x in nums:
+  6|             pairs += seen.get(x - k, 0)
+  7|             pairs += seen.get(x + k, 0)
+  8|             seen[x] = seen.get(x, 0) + 1
+  9|         return pairs
+
+=== ID: ext-maximum-product-of-three-numbers
+LeetCode #628 · Maximum Product of Three Numbers（三个数的最大乘积）· Easy · 分类：动态规划
+题意：从一排整数（可能有负数）里挑三个数相乘，乘积最大能是多少？
+整体思路：先把数字从小到大排好。最大的乘积只可能来自两种挑法：①最大的三个数相乘；②最小的两个数乘最大的数——因为两个负数相乘会变成正数，负得越多，乘出来越大。两种都算一算，挑大的那个。
+代码：
+  1| class Solution:
+  2|     def maximumProduct(self, nums: List[int]) -> int:
+  3|         nums.sort()
+  4|         # choice 1: the three biggest numbers
+  5|         three_big = nums[-1] * nums[-2] * nums[-3]
+  6|         # choice 2: the two smallest (maybe two negatives) times the biggest
+  7|         two_small_one_big = nums[0] * nums[1] * nums[-1]
+  8|         return max(three_big, two_small_one_big)

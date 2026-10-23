@@ -1,0 +1,569 @@
+=== ID: ext-shortest-palindrome
+原题：接着刷 · Shortest Palindrome（最短回文串）
+原题题意：只能在字符串 s 的前面加字母，把它变成回文（正着读倒着读都一样），交出最短的结果。
+原题例子：shortestPalindrome(s="aacecaaa") → "aaacecaaa" 
+解题总结：找 `s` 开头最长的回文（正读反读一样）：`s`、隔板、倒过来的 `s` 接成一串填接龙表 `match`，最后一格就是它的长度，剩下的尾巴倒过来补到前面。
+技巧：接龙表（KMP 前缀表：开头和结尾一样最长多长）：对不上就退到更短的一段接着比 / 隔板：中间放 '#'，找到的一段就不会跨过中间
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「口令接得上吗」；🧩 热身小题「开头结尾一样长」
+原题的解法（变式的 code 就在它上面改；16 行，其中 16 行不是空行）：
+  1 | class Solution:
+  2 |     def shortestPalindrome(self, s: str) -> str:
+  3 |         reversed_s = s[::-1]
+  4 |         combined = s + '#' + reversed_s
+  5 |         # match[i]：前 i+1 个字母里，开头一段和结尾一段一样，最长多长
+  6 |         match = [0] * len(combined)
+  7 |         for i in range(1, len(combined)):
+  8 |             length = match[i - 1]
+  9 |             while length > 0 and combined[i] != combined[length]:
+ 10 |                 length = match[length - 1]
+ 11 |             if combined[i] == combined[length]:
+ 12 |                 length += 1
+ 13 |             match[i] = length
+ 14 |         keep = match[-1]
+ 15 |         add = reversed_s[:len(s) - keep]
+ 16 |         return add + s
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `shortestPalindrome`，`s` 是原来的字符串，交出的也是字符串。类型标注只是说明书。
+  3 | `[::-1]` 把字符串倒过来。例子「abcd」倒过来是「dcba」。
+  4 | 把三段接成一长串，`+` 用在字符串上就是接起来。「#」是隔板：`s` 里只有小写字母，它和谁都不一样，找到的一段就不会跨过中间。
+  5 | 这是写给人看的说明：`match` 表每一格记的是，到这里为止，开头一段和结尾一段一样最长多长（不算整段自己）。
+  6 | 做一张全是 0 的表，格数和长串一样。`[0] * m` 就是 m 个 0 排成一排，`len()` 是数一数有几个。
+  7 | 从第 1 格开始一格一格填（第 0 格一定是 0）。`range(1, m)` 就是 1, 2, …, m-1。
+  8 | 先拿上一格的长度：上一格已经对上了这么长，这次试着再多对上一个字母。
+  9 | `while` 是「只要…就一直做」：只要新字母接不上开头那段的下一个字母（`!=` 是「不相等」），就要退回更短的一段。
+ 10 | 退到多短？表里早就记好了：`match[length - 1]`。像背课文卡住了，退回到还能接上的地方重来。
+ 11 | 现在如果新字母能接上（`==` 是问「相等吗」）。
+ 12 | 对上的长度再加 1。`+=` 就是在原来的基础上加。
+ 13 | 把这一格的答案写进表里。
+ 14 | `[-1]` 是最后一格，它就是 `s` 开头最长回文的长度。例子「abcd」是 1（只有「a」）。
+ 15 | 剩下没用上的尾巴，倒过来正好是 `reversed_s` 的前几个字母，用切片剪下来。例子「abcd」要补「dcb」。
+ 16 | 把补的字母放在前面，交出答案。例子得到「dcbabcd」。`return` 就是交出答案，函数马上结束。
+
+=== ID: ext-palindrome-pairs
+原题：接着刷 · Palindrome Pairs（回文对）
+原题题意：在一组各不相同的单词里，找出所有配对 [i, j]，让第 i 个单词接上第 j 个后是回文（正着读倒着读都一样）。
+原题例子：palindromePairs(words=["abcd", "dcba", "lls", "s", "sssll"]) → [[1, 0], [0, 1], [3, 2], [2, 4]] 
+解题总结：先用记事本 `position` 记住每个单词的位置；再把每个单词在每处切成 `left` 和 `right`，一半自己对称（回文），就查本子找另一半倒过来的单词来拼。
+技巧：回文（正读反读一样）：左半对称时，前面放右半倒过来的单词，整串就对称 / 哈希表（一翻就到的记事本）：用单词查位置，不用一个个去找
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「正读反读一样吗」；🧩 热身小题「切一刀找搭档」
+原题的解法（变式的 code 就在它上面改；25 行，其中 25 行不是空行）：
+  1 | class Solution:
+  2 |     def palindromePairs(self, words: list[str]) -> list[list[int]]:
+  3 |         # remember where each word is
+  4 |         position = {}
+  5 |         for i in range(len(words)):
+  6 |             position[words[i]] = i
+  7 |         result = []
+  8 |         for i in range(len(words)):
+  9 |             word = words[i]
+ 10 |             # cut the word into left + right, at every possible place
+ 11 |             for cut in range(len(word) + 1):
+ 12 |                 left = word[:cut]
+ 13 |                 right = word[cut:]
+ 14 |                 # left reads the same both ways: put the reverse of right in front
+ 15 |                 if left == left[::-1]:
+ 16 |                     wanted = right[::-1]
+ 17 |                     if wanted in position and position[wanted] != i:
+ 18 |                         result.append([position[wanted], i])
+ 19 |                 # right reads the same both ways: put the reverse of left behind
+ 20 |                 # (skip the cut at the very end, or the same pair is found twice)
+ 21 |                 if cut < len(word) and right == right[::-1]:
+ 22 |                     wanted = left[::-1]
+ 23 |                     if wanted in position and position[wanted] != i:
+ 24 |                         result.append([i, position[wanted]])
+ 25 |         return result
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `palindromePairs`：`words` 是一排各不相同的单词。`self` 是这个盒子自己；`list[str]` 这些只是说明书，不影响运行。
+  3 | 这是写给人看的说明：先记住每个单词在第几个位置。
+  4 | `position` 是一本空记事本（字典，`{}`）：单词 → 它的位置编号。以后找单词，一翻就到。
+  5 | `for … in` 是一个一个拿出来；`range(len(words))` 是 0, 1, 2 … 单词个数减 1（`len()` 是数一数有几个）。`i` 是位置编号。
+  6 | 把第 `i` 个单词记进本子。比如第一个例子：「abcd」→ 0，「dcba」→ 1。
+  7 | 准备空列表 `result`（`[]`），收集找到的每一对位置。
+  8 | 再把每个位置 `i` 拿出来一遍，看看这个单词能和谁配对。
+  9 | `word` 就是第 `i` 个单词。比如 i=4 时，`word` 是「sssll」。
+ 10 | 这是写给人看的说明：在每一个可能的地方，把单词切成「左半」和「右半」。
+ 11 | `cut` 是下刀的位置，从 0 到单词长度都试（可以切在最前面或最后面），所以要 `len(word) + 1`。
+ 12 | `word[:cut]` 是切片：前 `cut` 个字母，叫 `left`。比如「sssll」在 cut=2 处切，`left` 是「ss」。
+ 13 | `word[cut:]` 是从第 `cut` 个字母到最后，叫 `right`。上面的例子里 `right` 是「sll」。
+ 14 | 这是写给人看的说明：左半正读反读一样，就把「右半倒过来」的单词放在前面。
+ 15 | `left[::-1]` 是把 `left` 倒过来写。倒过来还一样，说明它正读反读都一样（回文），比如「ss」。
+ 16 | 要找的搭档 `wanted` 是右半倒过来。比如「sll」倒过来是「lls」。
+ 17 | 翻本子看有没有这个单词，而且不能是自己（`!=` 是「不等于」）。`and` 是「并且」，两个都要成立。
+ 18 | 找到了！搭档放前面、自己放后面：「lls」+「sssll」=「llssssll」，正读反读一样，记下 [2, 4]。
+ 19 | 这是写给人看的说明：右半正读反读一样，就把「左半倒过来」的单词放在后面。
+ 20 | 这是写给人看的说明：切在最末尾的那一刀跳过，不然同一对会被找到两次。
+ 21 | `cut` 不在末尾，并且 `right` 正读反读都一样，才继续找。
+ 22 | 要找的搭档 `wanted` 是左半倒过来。
+ 23 | 翻本子看有没有这个单词，而且不是自己。
+ 24 | 自己放前面、搭档放后面。比如第三个例子：「a」切成「」和「a」，搭档是空单词「」，记下 [0, 1]。
+ 25 | `return` 交出找到的所有配对，函数马上结束。
+
+=== ID: ext-decode-ways-ii
+原题：接着刷 · Decode Ways II（解码方法 II）
+原题题意：一串数字按 1→A、2→B……26→Z 变回字母，* 可以当 1～9 里任意一个数字，一共有多少种变法？
+原题例子：numDecodings(s="*") → 9 
+解题总结：像爬楼梯：最后 1 个字符单独变（`count_one` 数几种）乘前 i-1 个的变法，加上最后 2 个合起来变（`count_two`）乘前 i-2 个的，填进 `ways`。
+技巧：动态规划（把小问题的答案记在表格里）：每格只看前一格和前两格 / 乘法原理：最后能变几种字母，就乘前面有几种变法 / 分情况数：`*` 不能当 0，两个 `*` 只有 11~19 和 21~26，共 15 种
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「两张卡拼字母」；🧩 热身小题「两个字符当一个字母」
+原题的解法（变式的 code 就在它上面改；44 行，其中 42 行不是空行）：
+  1 | class Solution:
+  2 |     def numDecodings(self, s: str) -> int:
+  3 |         MOD = 10 ** 9 + 7
+  4 |         n = len(s)
+  5 |         # ways[i]: how many ways to decode the first i characters
+  6 |         ways = [0] * (n + 1)
+  7 |         ways[0] = 1
+  8 |         for i in range(1, n + 1):
+  9 |             # the last character alone becomes one letter
+ 10 |             one = self.count_one(s[i - 1])
+ 11 |             ways[i] = one * ways[i - 1]
+ 12 |             # the last two characters together become one letter
+ 13 |             if i >= 2:
+ 14 |                 two = self.count_two(s[i - 2], s[i - 1])
+ 15 |                 ways[i] = ways[i] + two * ways[i - 2]
+ 16 |             ways[i] = ways[i] % MOD
+ 17 |         return ways[n]
+ 18 | 
+ 19 |     def count_one(self, c):
+ 20 |         # how many letters (1~9) one character can mean
+ 21 |         if c == '*':
+ 22 |             return 9
+ 23 |         if c == '0':
+ 24 |             return 0
+ 25 |         return 1
+ 26 | 
+ 27 |     def count_two(self, a, b):
+ 28 |         # how many letters (10~26) two characters can mean
+ 29 |         if a == '*' and b == '*':
+ 30 |             return 15
+ 31 |         if a == '*':
+ 32 |             if b <= '6':
+ 33 |                 return 2
+ 34 |             return 1
+ 35 |         if b == '*':
+ 36 |             if a == '1':
+ 37 |                 return 9
+ 38 |             if a == '2':
+ 39 |                 return 6
+ 40 |             return 0
+ 41 |         number = int(a + b)
+ 42 |         if 10 <= number <= 26:
+ 43 |             return 1
+ 44 |         return 0
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `numDecodings`：`s` 是一串数字和 `*`，要交出变法的个数。`self` 是这个盒子自己；`str`、`int` 只是说明书。
+  3 | `MOD` 是 10 的 9 次方加 7（`**` 是几次方）。答案太大，题目只要它除以 `MOD` 的余数。
+  4 | `len(s)` 是数一数有几个字符（一个数字或一个 `*` 就是一个字符），叫它 `n`。
+  5 | 这是写给人看的说明：`ways[i]` 表示前 i 个字符一共有几种变法。
+  6 | `ways` 是一排 n+1 个格子，先都写 0，这就是记答案的表格。
+  7 | 前 0 个字符（什么都没有）算 1 种变法：什么都不做。后面的格子都靠它算出来。
+  8 | `range(1, n + 1)` 是 1,2,…,n。`for i in` 把它们一个一个拿出来，从短到长把表格填满。
+  9 | 这是写给人看的说明：让最后 1 个字符自己变成一个字母。
+ 10 | `s[i - 1]` 是第 i 个字符（位置从 0 开始数）。问小帮手 `count_one` 它能变几种字母，比如 `*` 能变 9 种。
+ 11 | 每种字母都能接在前 i-1 个字符的任何一种变法后面，所以相乘。例子 1：`*` 是 9×1=9。
+ 12 | 这是写给人看的说明：让最后 2 个字符合起来变成一个字母。
+ 13 | `if` 是「如果」：至少有 2 个字符，才能两个合起来。
+ 14 | 问小帮手 `count_two`：最后两个字符合起来能变几种字母？比如 `1*` 能是 11~19，共 9 种。
+ 15 | 这些字母接在前 i-2 个字符的每种变法后面，也相乘，再加进 `ways[i]`。例子 2：`1*` 是 9×1 + 9×1 = 18。
+ 16 | `%` 是求余数：只留下除以 `MOD` 的余数，数字就不会变得太大。
+ 17 | `return` 交出整串 `s` 的变法数 `ways[n]`，函数马上结束。
+ 19 | 小帮手 `count_one`：看一个字符 `c` 自己能变成几种字母（1~9 对应 A~I）。
+ 20 | 这是写给人看的说明：一个字符能当几种 1~9 的字母。
+ 21 | 如果 `c` 是 `*`……
+ 22 | ……它能当 1~9 里任意一个，所以有 9 种。
+ 23 | 如果 `c` 是 0……
+ 24 | ……没有字母对应 0，所以 0 种。
+ 25 | 剩下的 1~9 各自正好对应 1 个字母，1 种。
+ 27 | 小帮手 `count_two`：看两个字符 `a`、`b` 合起来能变成几种字母（10~26 对应 J~Z）。
+ 28 | 这是写给人看的说明：两个字符合起来能当几种 10~26 的字母。
+ 29 | `and` 是「并且」：如果两个都是 `*`……
+ 30 | ……能凑成 11~19（9 种）和 21~26（6 种），一共 15 种。`*` 不能当 0，所以没有 10 和 20。
+ 31 | 如果只有前面的 `a` 是 `*`（`b` 是数字）……
+ 32 | ……再看 `b`：数字字符也能比大小。如果 `b` 是 0~6，前面当 1 或 2 都行，比如 16 和 26……
+ 33 | ……所以有 2 种。
+ 34 | `b` 是 7~9 时，前面只能当 1（比如 17），只有 1 种。
+ 35 | 如果只有后面的 `b` 是 `*`（`a` 是数字）……
+ 36 | ……`a` 是 1 时，能凑成 11~19……
+ 37 | ……一共 9 种。
+ 38 | `a` 是 2 时，能凑成 21~26……
+ 39 | ……一共 6 种。例子 3：`2*` 就是 9×1 + 6×1 = 15。
+ 40 | `a` 是 0 或 3~9 时，要么以 0 开头，要么超过 26，0 种。
+ 41 | 走到这里，两个都是普通数字。`a + b` 把两个字符接起来，`int()` 把它变成真正的数，比如 2 和 6 变成 26。
+ 42 | 如果这个数在 10 到 26 之间……
+ 43 | ……正好对应一个字母，1 种。
+ 44 | 否则（比如 06、27）没有字母对应，0 种。
+
+=== ID: ext-number-of-ways-to-separate-numbers
+原题：接着刷 · Number of Ways to Separate Numbers（划分数字的方案数）
+原题题意：一串数字是几个正整数连着写成的，逗号忘加了。这些数后一个不比前一个小、都不以 0 开头，有几种分法？
+原题例子：numberOfCombinations(num="327") → 2 
+解题总结：从后往前填表：`at_least[i][length]` 是从第 i 位切、第一个数至少 length 位的切法；下一个数更长就直接查表，一样长就用 `same` 比大小，以 0 开头的不要。
+技巧：动态规划（把小问题的答案记在表格里）：从后往前填，用到的后面格子都算好了 / 「至少」表：至少 length 位 = 正好 length 位 + 至少多一位，一减就得正好 / 开头相同几位 `same`：比两个一样长的数，跳过相同的开头，只比第一个不同的
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「开头几位一样」；🧩 热身小题「不用 int 比大小」
+原题的解法（变式的 code 就在它上面改；33 行，其中 33 行不是空行）：
+  1 | class Solution:
+  2 |     def numberOfCombinations(self, num: str) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         n = len(num)
+  5 |         # at_least[i][length]: ways to cut num[i:] if its first number has >= length digits
+  6 |         at_least = [None] * n
+  7 |         # same[b]: how many digits in a row match, reading from i and from b
+  8 |         same = [0] * (n + 1)
+  9 |         for i in range(n - 1, -1, -1):
+ 10 |             new_same = [0] * (n + 1)
+ 11 |             for b in range(i + 1, n):
+ 12 |                 if num[i] == num[b]:
+ 13 |                     new_same[b] = same[b + 1] + 1
+ 14 |             same = new_same
+ 15 |             size = n - i
+ 16 |             row = [0] * (size + 2)
+ 17 |             if num[i] != "0":
+ 18 |                 half = size // 2
+ 19 |                 # first number longer than half: the only way is to take everything
+ 20 |                 for length in range(half + 1, size + 1):
+ 21 |                     row[length] = 1
+ 22 |                 for length in range(half, 0, -1):
+ 23 |                     next_start = i + length
+ 24 |                     # a longer next number is always bigger
+ 25 |                     ways = at_least[next_start][length + 1]
+ 26 |                     common = same[next_start]
+ 27 |                     if common >= length or num[i + common] < num[next_start + common]:
+ 28 |                         # a next number with exactly `length` digits is not smaller either
+ 29 |                         exact = at_least[next_start][length] - at_least[next_start][length + 1]
+ 30 |                         ways = ways + exact
+ 31 |                     row[length] = (row[length + 1] + ways) % MOD
+ 32 |             at_least[i] = row
+ 33 |         return at_least[0][1]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | Solution 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法，收到一串数字 `num`（它是文字）。`str`、`-> int` 只是说明书，不影响运行。
+  3 | 答案可能特别大，题目要交出除以 `MOD` 的余数。`10**9` 是 10 的 9 次方，所以 MOD 是 1000000007。
+  4 | `len()` 是数一数有几个：`n` 是一共有几位数字。
+  5 | 这是写给人看的说明：`at_least[i][length]` 是从第 i 位切到最后、第一个数至少有 length 位的切法数。
+  6 | `at_least` 是一排格子，每个位置一格，以后每格放一整排数（表格的一行）。`None` 表示「还没放东西」。
+  7 | 这是写给人看的说明：`same[b]` 是从第 i 位和从第 b 位往后读，开头连着几位一样。
+  8 | `same` 先放 n+1 个 0。比如 num=「1212」，从第 0 位读「1212」、从第 2 位读「12」，开头 2 位一样。
+  9 | `for … in` 是一个一个拿出来；`range(n - 1, -1, -1)` 是 n-1, n-2 … 0。所以是从最后一位往前，一个位置一个位置地填表。
+ 10 | 准备新的一排 `new_same`，算「从第 i 位读」和「从后面各个位置读」开头一样几位。
+ 11 | `b` 走过 i 后面的每个位置。
+ 12 | `if` 是「如果……就……」：如果第 i 位和第 b 位的数字一样……
+ 13 | ……一样的长度 = 往后挪一位（从 i+1 和 b+1 读）时一样的长度再加 1。那个数上一轮刚算好，就在 `same` 里。
+ 14 | 把 `same` 换成新算好的这一排，下面就用它。
+ 15 | `size` 是从第 i 位到最后还剩几位数字。
+ 16 | `row` 就是 `at_least[i]` 这一行，先都放 0。多留两格，查「更长」的时候不会找不到格子。
+ 17 | `!=` 是「不等于」。数不能以 0 开头，所以第 i 位不是 0 才有切法；是 0 的话，这一行全是 0。
+ 18 | `half` 是剩下位数的一半，`//` 是除完只要整数部分。比如剩 3 位，half=1。
+ 19 | 这是写给人看的说明：第一个数比一半还长时，只剩「全部拿走当一个数」这 1 种切法。
+ 20 | `length` 从 half+1 数到 size。第一个数这么长时，后面剩的位数比它少，下一个数只会更小，接不上。
+ 21 | 所以只能把剩下的全部当成这一个数：「至少这么长」的切法都只有 1 种。
+ 22 | 再让 `length` 从 half 往下数到 1。从长往短算，是因为「至少 length 位」要用到刚算好的「至少 length+1 位」。
+ 23 | 下一个数从 `next_start` 开始。例子 1「327」：i=0、length=1 时，第一个数是 3，下一个数从第 1 位开始。
+ 24 | 这是写给人看的说明：下一个数比第一个数长，就一定更大。
+ 25 | `ways` 先记：下一个数至少有 length+1 位的切法，全都可以，直接查表拿来。例子 1：3 后面接 27，有 1 种。
+ 26 | `common` 是第一个数和下一个数，开头连着几位一样。
+ 27 | `or` 是「或者」：两个数整整 length 位全一样（相等），或者第一个不同的数字是前面的小，那就不比后面的大。例子 1：3 比 2 大，不行。
+ 28 | 这是写给人看的说明：这时下一个数正好也是 length 位，也可以。
+ 29 | 下一个数「正好 length 位」的切法 = 它至少 length 位的 − 它至少 length+1 位的。
+ 30 | 把这些切法也加进 `ways`。比如 i=1、length=1 时，2 后面接 7 可以，加 1 种。
+ 31 | 现在 `ways` 是第一个数正好 length 位的切法数。「至少 length 位」=「至少 length+1 位」+ `ways`。`%` 取余数，相减出现的负数也会被拉回 0 到 MOD-1。
+ 32 | 这一行填好了，放进 `at_least` 的第 i 格。
+ 33 | `return` 交出答案，函数马上结束：从第 0 位切到最后、第一个数至少 1 位，就是全部切法。例子 1 是 2。
+
+=== ID: ext-minimum-cost-for-tickets
+原题：接着刷 · Minimum Cost For Tickets（最低票价）
+原题题意：一年里有些日子要坐火车，票有 1 天、7 天、30 天三种。怎么买才能让每个出行日都有票，又花钱最少？
+原题例子：mincostTickets(days=[1, 4, 6, 7, 8, 20], costs=[2, 7, 15]) → 11 
+解题总结：表格 `cost[d]` 记到第 d 天为止最少花多少钱：不出门就和前一天一样；出门就试 1 天、7 天、30 天三种票，挑最便宜的，最后一天那格就是答案。
+技巧：动态规划（把小问题的答案记在表格里）：每天的最少花费靠前面的天算出来 / 倒着想票：今天到期的票管住最后几天，前面的花费查表就行
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「电梯往下三层」；🧩 热身小题「买 1 天票还是 3 天票」
+原题的解法（变式的 code 就在它上面改；15 行，其中 15 行不是空行）：
+  1 | class Solution:
+  2 |     def mincostTickets(self, days: List[int], costs: List[int]) -> int:
+  3 |         last_day = days[-1]
+  4 |         travel_days = set(days)
+  5 |         # cost[d] = the least money to cover every trip from day 1 to day d
+  6 |         cost = [0] * (last_day + 1)
+  7 |         for d in range(1, last_day + 1):
+  8 |             if d not in travel_days:
+  9 |                 cost[d] = cost[d - 1]
+ 10 |             else:
+ 11 |                 one_day = cost[d - 1] + costs[0]
+ 12 |                 seven_days = cost[max(0, d - 7)] + costs[1]
+ 13 |                 thirty_days = cost[max(0, d - 30)] + costs[2]
+ 14 |                 cost[d] = min(one_day, seven_days, thirty_days)
+ 15 |         return cost[last_day]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `mincostTickets`：`days` 是要坐火车的日子，`costs` 是 1 天、7 天、30 天票的价钱。`self` 是这个盒子自己；类型说明不影响运行。
+  3 | `[-1]` 是最后一个：最后一个出行日。示例 1 是第 20 天。
+  4 | 把出行日装进集合（不装重复东西的袋子），查某一天要不要出门特别快。
+  5 | 这是写给人看的说明：`cost[d]` 记下「第 1 天到第 d 天的出行都有票」最少要花多少钱。
+  6 | 做一排格子，第 0 格到第 `last_day` 格，每格先写 0。第 0 天什么都不用买，就是 0。
+  7 | `for … in range(…)` 一个一个拿出来：`d` 从第 1 天一天一天算到最后一天。
+  8 | `if` 是如果：如果第 d 天不用出门（`not in` 是「不在里面」）……
+  9 | ……今天不用买票，花的钱和昨天一样。
+ 10 | `else` 是否则：今天要出门，三种票都试一试。
+ 11 | 今天买一张 1 天票：昨天为止最少的花费，再加 `costs[0]`。
+ 12 | 买一张正好今天到期的 7 天票：它管第 d-6 到第 d 天，前面只要算到第 d-7 天。`max(0, …)` 取大的，防止算到第 0 天之前。
+ 13 | 30 天票也一样：加上第 d-30 天为止的花费（最早就从第 0 天算）。
+ 14 | `min` 是取最小的：三种办法里最省钱的，就是今天这格的答案。
+ 15 | `return` 交出最后一天那格：所有出行都有票的最少花费。示例 1 是 11。
+
+=== ID: ext-maximum-value-of-k-coins-from-piles
+原题：接着刷 · Maximum Value of K Coins From Piles（从栈中取出 K 个硬币的最大面值和）
+原题题意：桌上有好几摞硬币，每次只能从某一摞的最上面拿 1 枚。正好拿 k 次，拿到的面值加起来最多是多少？
+原题例子：maxValueOfCoins(piles=[[1, 100, 3], [7, 8, 9]], k=2) → 101 
+解题总结：表格 `best[j]` 记从看过的几摞里拿 j 个最多多少钱；每来一摞，试着从顶上拿 t 个，剩下 j-t 个交给旧表，钱更多就记进 `new_best`。
+技巧：分组背包（每组只能挑一种拿法）：每一摞是一组，拿 0 个、1 个……挑一种 / 边拿边加：从顶上往下拿，`total` 就是拿 t 个的钱 / 新旧两张表：用旧表算、写进新表，同一摞不会被拿两次
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「从顶上拿硬币」；🧩 热身小题「两摞硬币拿 k 枚」
+原题的解法（变式的 code 就在它上面改；15 行，其中 15 行不是空行）：
+  1 | class Solution:
+  2 |     def maxValueOfCoins(self, piles: list[list[int]], k: int) -> int:
+  3 |         # best[j] = most money from j coins, using the piles seen so far
+  4 |         best = [0] * (k + 1)
+  5 |         for pile in piles:
+  6 |             new_best = best[:]
+  7 |             for j in range(1, k + 1):
+  8 |                 total = 0
+  9 |                 # take t coins from the top of this pile
+ 10 |                 for t in range(1, min(len(pile), j) + 1):
+ 11 |                     total += pile[t - 1]
+ 12 |                     if best[j - t] + total > new_best[j]:
+ 13 |                         new_best[j] = best[j - t] + total
+ 14 |             best = new_best
+ 15 |         return best[k]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`piles` 是好几摞硬币，每摞从上到下写着面值；`k` 是一共要拿几个。`self` 是这个盒子自己；`list[list[int]]` 只是说明书。
+  3 | 这是写给人看的说明：`best[j]` 表示用看过的几摞拿 j 个硬币，最多能拿多少钱。
+  4 | 准备一排 k+1 个格子（第 0 格到第 k 格），先都写 0。`[0] * (k + 1)` 就是把 0 复制 k+1 份。
+  5 | `for … in` 是一个一个拿出来：把每一摞硬币轮流拿来看。例子 1 里先看 [1,100,3]。
+  6 | `best[:]` 是把整排格子抄一份，叫 `new_best`，用来写「加上这一摞以后」的新答案。
+  7 | `range(1, k + 1)` 是 1, 2, …, k：对每个「一共拿 j 个」都算一遍。
+  8 | `total` 记从这一摞顶上拿走的钱，一开始还没拿，是 0。
+  9 | 这是写给人看的说明：试试从这一摞顶上拿 t 个。
+ 10 | `t` 从 1 开始试。`min` 挑小的：最多试到这一摞的个数和 `j` 里小的那个，不能拿得比这摞有的还多，也不能超过 j。
+ 11 | 把第 t 个硬币的钱加进 `total`。第 t 个在位置 t-1（位置从 0 开始数）。例子里拿 2 个：1 + 100 = 101。
+ 12 | `if` 是「如果」：剩下 j-t 个从以前的几摞拿，最多是 `best[j - t]` 钱；再加上 `total`，如果比现在记的还多……
+ 13 | ……就把更多的钱写进 `new_best[j]`。
+ 14 | 这一摞看完了，新表格变成正式的表格，接着看下一摞。
+ 15 | `return` 是交出答案，函数马上结束：一共拿 k 个时最多的钱。例子 1 交出 101。
+
+=== ID: ext-minimum-number-of-operations-to-convert-time
+原题：接着刷 · Minimum Number of Operations to Convert Time（转化时间需要的最少操作数）
+原题题意：每次可以把时间 current 往后调 1、5、15 或 60 分钟，最少调几次能变成 correct？
+原题例子：convertTime(current="02:30", correct="04:35") → 3 
+解题总结：先把两个时间都换成从 0 点起的分钟，相减得到 `gap`；再像付钱先用大面额，60、15、5、1 分钟依次能用几次就用几次，加起来就是 `steps`。
+技巧：贪心（先挑最大的）：像付钱先用大面额，次数最少 / 整除和余数：`//` 算能用几次，`%` 算还剩几分钟
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「一种硬币用几枚」；🧩 热身小题「先用大硬币」
+原题的解法（变式的 code 就在它上面改；12 行，其中 12 行不是空行）：
+  1 | class Solution:
+  2 |     def convertTime(self, current: str, correct: str) -> int:
+  3 |         # turn "HH:MM" into minutes after midnight
+  4 |         start = int(current[:2]) * 60 + int(current[3:])
+  5 |         end = int(correct[:2]) * 60 + int(correct[3:])
+  6 |         gap = end - start
+  7 |         steps = 0
+  8 |         # use the biggest step first, like paying with the biggest coins first
+  9 |         for size in [60, 15, 5, 1]:
+ 10 |             steps += gap // size
+ 11 |             gap = gap % size
+ 12 |         return steps
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | Solution 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：收到现在的时间 `current` 和正确的时间 `correct`（都是「时:分」的文字）。`str`、`-> int` 只是说明书。
+  3 | 这是写给人看的说明：把「时:分」换成从 0 点开始过了几分钟。
+  4 | `current[:2]` 是前两个字符（小时），`current[3:]` 是冒号后面的（分钟），`int()` 把文字变成数字。例子 1：2×60+30=150。
+  5 | 正确的时间也这样换算。例子 1：「04:35」是 4×60+35=275 分钟。
+  6 | `gap` 是还差几分钟。例子 1：275-150=125。
+  7 | `steps` 数一共调了几次，先设好为 0。
+  8 | 这是写给人看的说明：先用最大的一步，就像付钱时先用大面额。
+  9 | `for … in` 是一个一个拿出来：依次试 60、15、5、1 分钟这几种步子 `size`。
+ 10 | `//` 是除完只要整数部分：这种步子最多能用几次，全用上。例子 1：125//60=2。
+ 11 | `%` 是余数：用完以后还剩几分钟，交给更小的步子。例子 1：125%60=5，后面正好用一次 5 分钟。
+ 12 | `return` 交出答案，函数马上结束。例子 1：2+0+1+0=3。
+
+=== ID: ext-minimum-cost-to-split-an-array
+原题：接着刷 · Minimum Cost to Split an Array（拆分数组的最小代价）
+原题题意：把 nums 切成几段连着的小段，每段花费是 k 加上「去掉只出现一次的数后还剩几个数」，总花费最少多少？
+原题例子：minCost(nums=[1, 2, 1, 2, 1, 3, 3], k=2) → 8 
+解题总结：表格 `best` 记前几个数切好的最少花费：最后一段从右往左一格格变长，边数重复的个数 `trimmed`，前面的花费加 `k` 加 `trimmed`，取最小。
+技巧：动态规划（把小问题的答案记在表格里）：想最后一段从哪开始，前面的直接查表 / 边扩边数：最后一段往左变长时，重复个数接着上次数，不用从头数
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「唱票数次数」；🧩 热身小题「边加边数重复的数」
+原题的解法（变式的 code 就在它上面改；20 行，其中 20 行不是空行）：
+  1 | class Solution:
+  2 |     def minCost(self, nums: List[int], k: int) -> int:
+  3 |         n = len(nums)
+  4 |         best = [float('inf')] * (n + 1)
+  5 |         best[0] = 0
+  6 |         for end in range(1, n + 1):
+  7 |             count = [0] * n
+  8 |             trimmed = 0
+  9 |             # the last piece is nums[start:end]; grow it to the left
+ 10 |             for start in range(end - 1, -1, -1):
+ 11 |                 x = nums[start]
+ 12 |                 count[x] += 1
+ 13 |                 if count[x] == 2:
+ 14 |                     trimmed += 2
+ 15 |                 elif count[x] > 2:
+ 16 |                     trimmed += 1
+ 17 |                 cost = best[start] + k + trimmed
+ 18 |                 if cost < best[end]:
+ 19 |                     best[end] = cost
+ 20 |         return best[n]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `minCost`：`nums` 是一排数字，`k` 是每一段都要付的固定花费。交出最少的总花费。
+  3 | `len()` 是数一数有几个：`n` 是一共几个数字。
+  4 | 做一排 n+1 个格子 `best`，`best[i]` 是前 i 个数切好的最少花费。`float('inf')` 是比任何数都大的数，表示「还没算」。
+  5 | 前 0 个数（什么都没有）不用切，花费是 0。
+  6 | `for … in` 是一个一个拿出来：依次算前 1 个、前 2 个……前 n 个数的答案，`end` 是这次看前几个数。
+  7 | `count` 是一排计数格子，`count[x]` 记数字 x 在最后一段里出现了几次。题目说数字都比 n 小，正好放得下。
+  8 | `trimmed` 记最后一段里「出现不止一次的数」一共几个，先是 0。
+  9 | 这是写给人看的说明：最后一段是 `nums[start:end]`，让它往左一格一格变长。
+ 10 | `range(end - 1, -1, -1)` 是倒着数：end-1, end-2, …, 0。`start` 是最后一段的开头位置。
+ 11 | 把新加入最后一段的数字拿出来，叫它 `x`。
+ 12 | `x` 的出现次数加 1。`+=` 就是在原来的基础上加上。
+ 13 | 如果 `x` 刚好出现第 2 次……
+ 14 | ……原来那个 x 和新来的 x 现在都算重复的，一下加 2。
+ 15 | `elif` 是「否则如果」：如果 `x` 已经出现 3 次或更多……
+ 16 | ……只有新来的这一个要算上，加 1。
+ 17 | 这样切的花费 = 前 start 个数的最少花费 + 最后一段的 k + trimmed。
+ 18 | 如果比目前记下的更便宜……
+ 19 | ……就更新 `best[end]`。
+ 20 | `return` 是交出答案：整排数字的最少花费。例子 1 是 8：[1,2] 花 2，[1,2,1,3,3] 花 2+4=6。
+
+=== ID: ext-count-of-sub-multisets-with-bounded-sum
+原题：接着刷 · Count of Sub-Multisets With Bounded Sum（和带限制的子多重集合的数目）
+原题题意：从 nums 里挑一些数（每种数最多挑它出现的次数），只看每种挑了几个。和在 l 到 r 之间的挑法有几种？
+原题例子：countSubMultisets(nums=[1, 2, 2, 3], l=6, r=6) → 1 
+解题总结：像用硬币凑钱：`ways[s]` 记凑出 s 有几种办法；一种数一种数加进来，借前一格的结果，补上新的一项、减掉超了的一项；0 最后单独乘上。
+技巧：多重背包（每种东西有好几个）：每种数能挑 0 到 times 个 / 滑动窗口（往前滑的框）：借前一格的和，补上新的一项、减掉最远的一项 / 0 单独算：0 不改变和，能挑 0 个到全部，共个数加 1 种，最后相乘
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「抄一份再改」；🧩 热身小题「加进一种有限的硬币」
+原题的解法（变式的 code 就在它上面改；25 行，其中 25 行不是空行）：
+  1 | class Solution:
+  2 |     def countSubMultisets(self, nums: List[int], l: int, r: int) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         count = Counter(nums)
+  5 |         ways = [0] * (r + 1)
+  6 |         ways[0] = 1
+  7 |         reach = 0
+  8 |         for value in sorted(count):
+  9 |             if value == 0:
+ 10 |                 continue
+ 11 |             times = count[value]
+ 12 |             reach = min(r, reach + value * times)
+ 13 |             new_ways = ways[:]
+ 14 |             for s in range(value, reach + 1):
+ 15 |                 new_ways[s] = new_ways[s - value] + ways[s]
+ 16 |                 too_far = s - (times + 1) * value
+ 17 |                 if too_far >= 0:
+ 18 |                     new_ways[s] -= ways[too_far]
+ 19 |                 new_ways[s] %= MOD
+ 20 |             ways = new_ways
+ 21 |         total = 0
+ 22 |         for s in range(l, r + 1):
+ 23 |             total += ways[s]
+ 24 |         total = total * (count[0] + 1)
+ 25 |         return total % MOD
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `countSubMultisets`：`nums` 是一串数，`l` 和 `r` 是和的最小值和最大值。`List[int]`、`-> int` 只是说明书。
+  3 | `MOD` 是 10 亿零 7（`**` 是乘方，10**9 就是 10 亿）。办法会多到数不过来，所以只留除以它的余数。
+  4 | `Counter` 是 Python 自带的数数工具，LeetCode 已经准备好了：数出每种数各有几个。例子 1 里 2 有 2 个，1 和 3 各 1 个。
+  5 | `ways` 是一排格子（列表），`ways[s]` 记「凑出和 s 有几种办法」。`[0] * (r + 1)` 就是 r+1 个 0，对应和 0 到 r。
+  6 | 什么都不挑，和就是 0，这算 1 种办法，所以 `ways[0]` 设成 1。
+  7 | `reach` 记目前最多能凑到多大的和，一开始是 0。比它大的格子一定是 0，不用算。
+  8 | 把每种数从小到大拿出来（`sorted` 是排好队），一种一种加进表格。
+  9 | `if` 是「如果」：如果这种数是 0……
+ 10 | ……先跳过（`continue` 是跳过这一轮，直接看下一个）。0 不改变和，最后再单独算。
+ 11 | `times` 是这种数有几个，也就是最多能挑几个。
+ 12 | 这种数全挑上，最多能凑到多大；超过 `r` 的和用不着，所以用 `min` 取两个里小的那个。
+ 13 | `ways[:]` 是从头到尾复印一份表格，叫 `new_ways`，用来写加进这种数以后的新答案。
+ 14 | 和从 `value` 开始往大算。比 `value` 小的和用不上这种数，照抄旧表就对了。
+ 15 | 先借前一格：凑出 s−value 的每种办法再添一个 `value` 就凑成了 s；再补上一个都不用的 `ways[s]`。
+ 16 | 可是借来的办法里，有的会用到 times+1 个 `value`，超了！`too_far` 算出这种超了的办法在旧表的哪一格。
+ 17 | 如果这一格存在（位置不小于 0）……
+ 18 | ……就把它减掉（`-=` 是减去）。前面补一项、后面去一项，就像一个往前滑的框。
+ 19 | 只留除以 `MOD` 的余数（`%` 是余数，`%=` 就是变成余数）。减完是负数也不怕，`%` 会变回正确的余数。
+ 20 | 这种数加完了，新表格换上来，成为下一轮的旧表格。
+ 21 | `total` 用来把符合要求的办法加起来，先设成 0。
+ 22 | 把和从 `l` 到 `r` 一个一个看：`range(l, r + 1)` 就是 l, l+1 … r。
+ 23 | 把凑出这个和的办法数加进 `total`（`+=` 是加上）。
+ 24 | 每个 0 都不改变和：有 z 个 0，就能挑 0 个、1 个……z 个，共 z+1 种，所以乘上 `count[0] + 1`。没有 0 时乘 1。
+ 25 | 交出除以 `MOD` 的余数（`return` 是交出答案）。例子 1 只有 {1,2,3} 的和是 6，交出 1。
+
+=== ID: ext-length-of-the-longest-subsequence-that-sums-to-target
+原题：接着刷 · Length of the Longest Subsequence That Sums to Target（和为目标值的最长子序列的长度）
+原题题意：从 nums 里挑出一些数（不改变先后顺序），让它们的和正好等于 target，最多能挑几个？挑不出就交 -1。
+原题例子：lengthOfLongestSubsequence(nums=[1, 2, 3, 4, 5], target=9) → 3 
+解题总结：背包问题（每个数要么放进去、要么不放）：`best[s]` 记凑出和 s 最多用几个数；每来一个 `num`，和从大往小看，能凑出 `s - num` 就放进它，个数加 1。
+技巧：0/1 背包（每个东西只能放一次）：每个数要么放进去，要么不放 / 倒着更新：和从大往小算，看到的 `best[s - num]` 还没用过这个数
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「用上新钞票」；🧩 热身小题「凑不凑得出」
+原题的解法（变式的 code 就在它上面改；12 行，其中 12 行不是空行）：
+  1 | class Solution:
+  2 |     def lengthOfLongestSubsequence(self, nums: List[int], target: int) -> int:
+  3 |         # best[s]：凑出和 s，最多能用几个数；-1 表示凑不出来
+  4 |         best = [-1] * (target + 1)
+  5 |         best[0] = 0
+  6 |         for num in nums:
+  7 |             # 从大往小算，保证每个数最多用一次
+  8 |             for s in range(target, num - 1, -1):
+  9 |                 if best[s - num] != -1:
+ 10 |                     if best[s - num] + 1 > best[s]:
+ 11 |                         best[s] = best[s - num] + 1
+ 12 |         return best[target]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `lengthOfLongestSubsequence`，`nums` 是一排数，`target` 是要凑的和。类型标注只是说明书。
+  3 | 这是写给人看的说明：`best[s]` 表示凑出和 s 最多能用几个数，-1 表示凑不出来。
+  4 | 准备 target+1 个格子（和 0 到 target），先都写 -1，表示还凑不出来。
+  5 | 和为 0 不用挑任何数就能凑出来，用 0 个数。
+  6 | `for … in` 是一个一个拿出来：每个数都来决定放不放进背包。
+  7 | 这是写给人看的说明：从大往小算，这样看到的 `best[s - num]` 还没用过这个数，每个数最多用一次。
+  8 | `range(target, num - 1, -1)` 是从 target 倒着数到 num。比 num 小的和装不下它，不用看。
+  9 | `if` 是「如果」，`!=` 是「不等于」：如果「和 s-num」凑得出来……
+ 10 | ……而且再放进 `num` 以后，个数比 `best[s]` 现在记的还多……
+ 11 | ……就更新：凑出 s 最多能用 `best[s - num] + 1` 个数。例子 1 里 1+3+5 用 3 个数凑出 9。
+ 12 | `return` 交出凑出 target 最多用几个数；凑不出来就还是 -1。例子 1 交出 3。
+
+=== ID: ext-minimum-number-of-coins-to-be-added
+原题：接着刷 · Minimum Number of Coins to be Added（需要添加的硬币的最小数量）
+原题题意：手里有一些硬币，要让 1 到 target 的每个金额都能挑几枚凑出来，最少还要补几枚硬币（面值随便选）？
+原题例子：minimumAddedCoins(coins=[1, 4, 10], target=19) → 2 
+解题总结：硬币从小到大排好，`reach` 表示 1 到 reach 都能凑出来：下一枚不超过 reach+1 就用上，接不上就补一枚 reach+1 的硬币，`added` 加 1。
+技巧：贪心（每次挑最划算的）：补就补能用上的最大一枚 reach+1 / 能凑范围：1 到 reach 都能凑，加一枚不超过 reach+1 的 x，就能凑到 reach+x
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「有没有缺口」；🧩 热身小题「能凑到多少钱」
+原题的解法（变式的 code 就在它上面改；14 行，其中 14 行不是空行）：
+  1 | class Solution:
+  2 |     def minimumAddedCoins(self, coins: List[int], target: int) -> int:
+  3 |         coins.sort()
+  4 |         reach = 0
+  5 |         added = 0
+  6 |         i = 0
+  7 |         while reach < target:
+  8 |             if i < len(coins) and coins[i] <= reach + 1:
+  9 |                 reach += coins[i]
+ 10 |                 i += 1
+ 11 |             else:
+ 12 |                 reach += reach + 1
+ 13 |                 added += 1
+ 14 |         return added
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `minimumAddedCoins`：`coins` 是手里的硬币面值，`target` 是要凑到的最大金额。`List[int]` 这些只是说明书。
+  3 | `sort` 是排队：把硬币从小到大排好，比如 [1,4,10]。
+  4 | `reach` 表示 1 到 `reach` 的金额都能凑出来。一枚都还没用，所以是 0。
+  5 | `added` 数一数补了几枚硬币，一开始是 0。
+  6 | `i` 像一根手指，指着下一枚还没用上的硬币。
+  7 | `while` 是「只要…就一直做」：只要还有金额凑不出来（`reach` 还没到 `target`），就继续。
+  8 | `if` 是「如果」：如果还有硬币（`len()` 是数一数有几个），而且它不超过 `reach` + 1（`<=` 是小于或等于）……
+  9 | ……就用上它（`+=` 就是加上）：原来能凑 0 到 `reach`，每个再加上这枚，就能凑到 `reach` + 这枚的面值。
+ 10 | 手指挪到下一枚硬币。
+ 11 | `else` 是「否则」：没硬币了，或者下一枚太大，`reach` + 1 这个金额凑不出来……
+ 12 | ……只好补一枚面值 `reach` + 1 的硬币，范围扩大到 2 × `reach` + 1。比如能凑到 1 时补 2，就能凑到 3。
+ 13 | 补的硬币数加 1。
+ 14 | `return` 就是交出答案，函数马上结束。比如例子 1 补了 2 和 8，交出 2。

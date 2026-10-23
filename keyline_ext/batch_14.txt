@@ -1,0 +1,521 @@
+=== ID: ext-longest-increasing-subsequence-ii
+LeetCode #2407 · Longest Increasing Subsequence II（最长递增子序列 II）· Hard · 分类：动态规划
+题意：从一排数字里按原来的顺序挑出一串，要越来越大，而且相邻两个最多差 k。这串最长能有几个数？
+整体思路：一个一个看数字。以 x 结尾的最长一串 = 以 x-k 到 x-1 这些数结尾的最长一串，再接上 x（长度加 1）。为了很快查出一段数值里最长的长度，我们用一张「淘汰赛晋级表」：最底层每格对应一个数值，记着以它结尾的最长长度；上面每格只留下面两格里大的那个。查一段时从两头往上爬，改一格时顺着往上更新，都只要爬十几层。
+代码：
+  1| class Solution:
+  2|     def lengthOfLIS(self, nums: List[int], k: int) -> int:
+  3|         biggest = max(nums)
+  4|         size = 1
+  5|         while size <= biggest:
+  6|             size *= 2
+  7|         # tree[size + v] = longest chain ending with value v
+  8|         # every box above keeps the bigger of its two boxes below
+  9|         tree = [0] * (2 * size)
+ 10|         answer = 0
+ 11|         for x in nums:
+ 12|             low = max(x - k, 0)
+ 13|             high = x - 1
+ 14|             best = self.ask(tree, size, low, high)
+ 15|             length = best + 1
+ 16|             if length > answer:
+ 17|                 answer = length
+ 18|             # write the length at value x, then fix every box above it
+ 19|             pos = size + x
+ 20|             tree[pos] = max(tree[pos], length)
+ 21|             while pos > 1:
+ 22|                 pos //= 2
+ 23|                 tree[pos] = max(tree[2 * pos], tree[2 * pos + 1])
+ 24|         return answer
+ 25| 
+ 26|     def ask(self, tree, size, low, high):
+ 27|         # the biggest number stored for values low .. high
+ 28|         best = 0
+ 29|         left = size + low
+ 30|         right = size + high
+ 31|         while left <= right:
+ 32|             if left % 2 == 1:
+ 33|                 best = max(best, tree[left])
+ 34|                 left += 1
+ 35|             if right % 2 == 0:
+ 36|                 best = max(best, tree[right])
+ 37|                 right -= 1
+ 38|             left //= 2
+ 39|             right //= 2
+ 40|         return best
+
+=== ID: ext-maximum-sum-of-3-non-overlapping-subarrays
+LeetCode #689 · Maximum Sum of 3 Non-Overlapping Subarrays（三个无重叠子数组的最大和）· Hard · 分类：动态规划
+题意：在一排数字里挑三段互不重叠、每段都是连着的 k 个数，让三段加起来的和最大，交出三段的开头位置（一样大时要最靠前的那组）。
+整体思路：先用滑动窗口（一个能伸缩的框，这里框的大小固定是 k）算出每个位置开头的 k 个数之和。三个框里先定下中间那个：它左边挑一个最大的框，右边也挑一个最大的框。提前做两张表：`best_left` 记「到这里为止最大的框在哪」，`best_right` 记「从这里往后最大的框在哪」。让中间的框从左往右试一遍，三个加起来最大的就是答案；一样大时留下先找到的，位置最靠前。
+代码：
+  1| class Solution:
+  2|     def maxSumOfThreeSubarrays(self, nums: list[int], k: int) -> list[int]:
+  3|         count = len(nums) - k + 1
+  4|         # window[i] = sum of the k numbers that start at position i
+  5|         window = [0] * count
+  6|         current = sum(nums[:k])
+  7|         window[0] = current
+  8|         for i in range(1, count):
+  9|             current = current + nums[i + k - 1] - nums[i - 1]
+ 10|             window[i] = current
+ 11|         # best_left[i]: where the biggest window among 0..i starts (earliest one if tied)
+ 12|         best_left = [0] * count
+ 13|         for i in range(1, count):
+ 14|             if window[i] > window[best_left[i - 1]]:
+ 15|                 best_left[i] = i
+ 16|             else:
+ 17|                 best_left[i] = best_left[i - 1]
+ 18|         # best_right[i]: where the biggest window among i..end starts (earliest one if tied)
+ 19|         best_right = [0] * count
+ 20|         best_right[count - 1] = count - 1
+ 21|         for i in range(count - 2, -1, -1):
+ 22|             if window[i] >= window[best_right[i + 1]]:
+ 23|                 best_right[i] = i
+ 24|             else:
+ 25|                 best_right[i] = best_right[i + 1]
+ 26|         answer = []
+ 27|         best_total = -1
+ 28|         for middle in range(k, count - k):
+ 29|             left = best_left[middle - k]
+ 30|             right = best_right[middle + k]
+ 31|             total = window[left] + window[middle] + window[right]
+ 32|             if total > best_total:
+ 33|                 best_total = total
+ 34|                 answer = [left, middle, right]
+ 35|         return answer
+
+=== ID: ext-shortest-common-supersequence
+LeetCode #1092 · Shortest Common Supersequence （最短公共超序列）· Hard · 分类：动态规划（二维）
+题意：找一个最短的字符串，让 str1 和 str2 都能从它里面删掉一些字母（不改顺序）得到。
+整体思路：两个字符串里能按顺序对上的共同字母，答案里只写一次，其余字母都得写。所以对上的越多，答案越短。先用表格 `dp`（动态规划：把小问题的答案记在表格里）从后往前算：从 `str1` 第 i 个、`str2` 第 j 个字母往后，最多能对上几个。再用两根手指从头走：字母一样就写一次、一起往前；不一样就看表格，先写下跳过后不影响对上个数的那个字母。最后接上剩下的尾巴。
+代码：
+  1| class Solution:
+  2|     def shortestCommonSupersequence(self, str1: str, str2: str) -> str:
+  3|         n = len(str1)
+  4|         m = len(str2)
+  5|         # dp[i][j] = longest common subsequence of str1[i:] and str2[j:]
+  6|         dp = []
+  7|         for i in range(n + 1):
+  8|             dp.append([0] * (m + 1))
+  9|         for i in range(n - 1, -1, -1):
+ 10|             for j in range(m - 1, -1, -1):
+ 11|                 if str1[i] == str2[j]:
+ 12|                     dp[i][j] = dp[i + 1][j + 1] + 1
+ 13|                 else:
+ 14|                     dp[i][j] = max(dp[i + 1][j], dp[i][j + 1])
+ 15|         # walk from the front and build the answer
+ 16|         result = []
+ 17|         i = 0
+ 18|         j = 0
+ 19|         while i < n and j < m:
+ 20|             if str1[i] == str2[j]:
+ 21|                 result.append(str1[i])
+ 22|                 i += 1
+ 23|                 j += 1
+ 24|             elif dp[i + 1][j] >= dp[i][j + 1]:
+ 25|                 result.append(str1[i])
+ 26|                 i += 1
+ 27|             else:
+ 28|                 result.append(str2[j])
+ 29|                 j += 1
+ 30|         result.append(str1[i:])
+ 31|         result.append(str2[j:])
+ 32|         return ''.join(result)
+
+=== ID: ext-reverse-odd-levels-of-binary-tree
+LeetCode #2415 · Reverse Odd Levels of Binary Tree（反转二叉树的奇数层）· Medium · 分类：二叉树
+题意：给你一棵每层都排满的二叉树，把第 1、3、5……层（奇数层）上的数字左右倒过来，其他层不动。
+整体思路：像看家谱一样一层一层往下看（树就像家谱，最上面的树根是第 0 层）。用一排格子 `level` 装着这一层所有的节点（节点就是树上的一个位置）。如果这一层是奇数层，就用两根手指从两头往中间走，把两边的数字互相交换，这一层就倒过来了。注意只换数字，不动节点本身。然后把这一层每个节点的孩子按从左到右的顺序排好，就是下一层。
+代码：
+  1| # Definition for a binary tree node.
+  2| # class TreeNode:
+  3| #     def __init__(self, val=0, left=None, right=None):
+  4| #         self.val = val
+  5| #         self.left = left
+  6| #         self.right = right
+  7| class Solution:
+  8|     def reverseOddLevels(self, root: TreeNode | None) -> TreeNode | None:
+  9|         level = [root]
+ 10|         depth = 0
+ 11|         while len(level) > 0:
+ 12|             if depth % 2 == 1:
+ 13|                 # swap values from both ends toward the middle
+ 14|                 i = 0
+ 15|                 j = len(level) - 1
+ 16|                 while i < j:
+ 17|                     level[i].val, level[j].val = level[j].val, level[i].val
+ 18|                     i += 1
+ 19|                     j -= 1
+ 20|             next_level = []
+ 21|             for node in level:
+ 22|                 if node.left is not None:
+ 23|                     next_level.append(node.left)
+ 24|                     next_level.append(node.right)
+ 25|             level = next_level
+ 26|             depth += 1
+ 27|         return root
+
+=== ID: ext-search-in-rotated-sorted-array-ii
+LeetCode #81 · Search in Rotated Sorted Array II（搜索旋转排序数组 II）· Medium · 分类：二分查找
+题意：一排从小到大的数字（可能有重复）被从某处切开、前后对调了，判断 target 在不在里面。
+整体思路：像猜数字游戏，每次看正中间，扔掉一半。这排数本来从小到大，但被从某处切开、前后对调了。从中间劈开时，总有一半是排好序的：比一比左端和中间就知道是哪一半。`target` 在排好序那一半的范围里，就去那一半找；不在，就去另一半。麻烦的是有重复数字：左端、中间、右端一样大时看不出来，就把两头各缩一格再猜。
+代码：
+  1| class Solution:
+  2|     def search(self, nums: list[int], target: int) -> bool:
+  3|         left = 0
+  4|         right = len(nums) - 1
+  5|         while left <= right:
+  6|             mid = (left + right) // 2
+  7|             if nums[mid] == target:
+  8|                 return True
+  9|             # both ends equal the middle: can't tell which half is in order, so shrink both ends
+ 10|             if nums[left] == nums[mid] and nums[mid] == nums[right]:
+ 11|                 left += 1
+ 12|                 right -= 1
+ 13|             # the left half (left..mid) is in order
+ 14|             elif nums[left] <= nums[mid]:
+ 15|                 if nums[left] <= target < nums[mid]:
+ 16|                     right = mid - 1
+ 17|                 else:
+ 18|                     left = mid + 1
+ 19|             # otherwise the right half (mid..right) is in order
+ 20|             else:
+ 21|                 if nums[mid] < target <= nums[right]:
+ 22|                     left = mid + 1
+ 23|                 else:
+ 24|                     right = mid - 1
+ 25|         return False
+
+=== ID: ext-encrypt-and-decrypt-strings
+LeetCode #2227 · Encrypt and Decrypt Strings（加密解密字符串）· Hard · 分类：字典树
+题意：做一个加密器：加密时把每个字母换成对应的两个字母；解密时问一串密文能变回多少个字典里的词。
+整体思路：加密很简单：翻「密码本」把每个字母换成两个字母。解密反过来会有好多种可能，一种一种去试太慢。聪明的办法是倒过来想：一开始就把字典里每个词都加密一遍，在记事本上记下「这串密文是由几个字典里的词变来的」。以后问某串密文能解出几个字典里的词，直接翻记事本就知道了。
+代码：
+  1| class Encrypter:
+  2| 
+  3|     def __init__(self, keys: list[str], values: list[str], dictionary: list[str]):
+  4|         # code_of: letter -> its 2-letter code
+  5|         self.code_of = {}
+  6|         for i in range(len(keys)):
+  7|             self.code_of[keys[i]] = values[i]
+  8|         # count: secret text -> how many dictionary words turn into it
+  9|         self.count = {}
+ 10|         for word in dictionary:
+ 11|             secret = self.encrypt(word)
+ 12|             if secret != '':
+ 13|                 self.count[secret] = self.count.get(secret, 0) + 1
+ 14| 
+ 15|     def encrypt(self, word1: str) -> str:
+ 16|         pieces = []
+ 17|         for ch in word1:
+ 18|             if ch not in self.code_of:
+ 19|                 return ''
+ 20|             pieces.append(self.code_of[ch])
+ 21|         return ''.join(pieces)
+ 22| 
+ 23|     def decrypt(self, word2: str) -> int:
+ 24|         return self.count.get(word2, 0)
+
+=== ID: ext-count-anagrams
+LeetCode #2514 · Count Anagrams（统计同位异构字符串数目）· Hard · 分类：数组与哈希
+题意：句子里每个单词都可以把自己的字母随便换位置（单词的先后顺序不变），一共能变出多少种不同的句子（答案取余数）？
+整体思路：像给字母排队。一个单词的字母如果都不一样，排法有「长度的阶乘」种（阶乘：3 的阶乘 = 3×2×1 = 6）。可是一样的字母互相换位置看不出来，所以还要除以每种字母个数的阶乘：「too」 是 6 ÷ 2 = 3 种。每个单词各排各的，把所有单词的排法乘起来：「too hot」 是 3 × 6 = 18。数太大，只留余数：要乘的放 `top`，要除的放 `bottom`，最后用费马的办法做除法。
+代码：
+  1| from collections import Counter
+  2| 
+  3| 
+  4| class Solution:
+  5|     def countAnagrams(self, s: str) -> int:
+  6|         MOD = 10**9 + 7
+  7|         # factorial[i] = 1 x 2 x ... x i (we only keep the remainder)
+  8|         factorial = [1] * (len(s) + 1)
+  9|         for i in range(1, len(s) + 1):
+ 10|             factorial[i] = factorial[i - 1] * i % MOD
+ 11|         top = 1  # all the numbers we multiply
+ 12|         bottom = 1  # all the numbers we must divide by
+ 13|         for word in s.split(' '):
+ 14|             # if every letter were different: len(word)! orders
+ 15|             top = top * factorial[len(word)] % MOD
+ 16|             # equal letters swapping places look the same: divide those out
+ 17|             letter_count = Counter(word)
+ 18|             for letter in letter_count:
+ 19|                 bottom = bottom * factorial[letter_count[letter]] % MOD
+ 20|         # remainders can't be divided directly; multiplying by this number does it
+ 21|         return top * pow(bottom, MOD - 2, MOD) % MOD
+
+=== ID: ext-largest-submatrix-with-rearrangements
+LeetCode #1727 · Largest Submatrix With Rearrangements（重新排列后的最大子矩阵）· Medium · 分类：图
+题意：一个只有 0 和 1 的表格，可以随意调换列的顺序：换完后，全是 1 的长方形最大能有多大面积？
+整体思路：把每一列连着的 1 想成一根根柱子：一行一行往下看，算出以这一行为底，每列往上连着有几个 1，就是柱子的高度。列可以随便换位置，那就把柱子从高到矮排好。排在第 k 位（从 0 数）的柱子，和它前面那些不比它矮的柱子，能拼出一个宽 k+1、高等于它的全 1 长方形。每一行都这样试一遍，最大的面积就是答案。
+代码：
+  1| class Solution:
+  2|     def largestSubmatrix(self, matrix: List[List[int]]) -> int:
+  3|         rows = len(matrix)
+  4|         cols = len(matrix[0])
+  5|         # heights[c]：从这一行往上数，第 c 列连着有几个 1
+  6|         heights = [0] * cols
+  7|         best = 0
+  8|         for r in range(rows):
+  9|             for c in range(cols):
+ 10|                 if matrix[r][c] == 1:
+ 11|                     heights[c] += 1
+ 12|                 else:
+ 13|                     heights[c] = 0
+ 14|             # 列可以随便换位置：把柱子从高到矮排好
+ 15|             ordered = sorted(heights, reverse=True)
+ 16|             for k in range(cols):
+ 17|                 area = ordered[k] * (k + 1)
+ 18|                 if area > best:
+ 19|                     best = area
+ 20|         return best
+
+=== ID: ext-minimum-ascii-delete-sum-for-two-strings
+LeetCode #712 · Minimum ASCII Delete Sum for Two Strings（两个字符串的最小ASCII删除和）· Medium · 分类：动态规划
+题意：从两个字符串里删掉一些字母，让它们变得一模一样。每删一个字母，就要付它的 ASCII 编号那么多分，最少要付多少？
+整体思路：把小问题的答案记在表格里（动态规划）。`cost[i][j]` 表示：只看 s1 的前 i 个字母和 s2 的前 j 个字母，让它们变一样最少花多少。如果两边最后一个字母一样，就留着它们，花费和两边都少这个字母时一样；如果不一样，就只能删掉其中一个：删 s1 的，或删 s2 的，挑便宜的那种。一行一行把表格填满，右下角就是答案。
+代码：
+  1| class Solution:
+  2|     def minimumDeleteSum(self, s1: str, s2: str) -> int:
+  3|         n1 = len(s1)
+  4|         n2 = len(s2)
+  5|         # cost[i][j]: cheapest way to make s1[:i] and s2[:j] the same
+  6|         cost = [[0] * (n2 + 1) for _ in range(n1 + 1)]
+  7|         for i in range(1, n1 + 1):
+  8|             cost[i][0] = cost[i - 1][0] + ord(s1[i - 1])
+  9|         for j in range(1, n2 + 1):
+ 10|             cost[0][j] = cost[0][j - 1] + ord(s2[j - 1])
+ 11|         for i in range(1, n1 + 1):
+ 12|             for j in range(1, n2 + 1):
+ 13|                 if s1[i - 1] == s2[j - 1]:
+ 14|                     cost[i][j] = cost[i - 1][j - 1]
+ 15|                 else:
+ 16|                     delete_from_s1 = cost[i - 1][j] + ord(s1[i - 1])
+ 17|                     delete_from_s2 = cost[i][j - 1] + ord(s2[j - 1])
+ 18|                     cost[i][j] = min(delete_from_s1, delete_from_s2)
+ 19|         return cost[n1][n2]
+
+=== ID: ext-find-players-with-zero-or-one-losses
+LeetCode #2225 · Find Players With Zero or One Losses（找出输掉零场或一场比赛的玩家）· Medium · 分类：二叉树
+题意：给你很多场比赛的结果（谁赢了谁）：找出一场都没输过的选手，和正好输了一场的选手，两组都从小到大交出来。
+整体思路：准备一本记事本（字典 `losses`），记下每个选手输了几场。一场一场看比赛：赢家和输家第一次出现时，都先写进记事本记 0 场（没输过的人也要算进来），然后给输家加 1。全部记完后，把选手号码从小到大排好，一个一个看：输了 0 场的放进第一组，正好输了 1 场的放进第二组，输了 2 场以上的都不要。最后把两组一起交出去。
+代码：
+  1| class Solution:
+  2|     def findWinners(self, matches: List[List[int]]) -> List[List[int]]:
+  3|         # losses[player] = how many games this player lost
+  4|         losses = {}
+  5|         for winner, loser in matches:
+  6|             if winner not in losses:
+  7|                 losses[winner] = 0
+  8|             if loser not in losses:
+  9|                 losses[loser] = 0
+ 10|             losses[loser] += 1
+ 11|         never_lost = []
+ 12|         lost_once = []
+ 13|         for player in sorted(losses):
+ 14|             if losses[player] == 0:
+ 15|                 never_lost.append(player)
+ 16|             elif losses[player] == 1:
+ 17|                 lost_once.append(player)
+ 18|         return [never_lost, lost_once]
+
+=== ID: ext-maximum-candies-allocated-to-k-children
+LeetCode #2226 · Maximum Candies Allocated to K Children（每个小孩最多能分到多少糖果）· Medium · 分类：二分查找
+题意：糖果堆可以拆成小堆但不能合并，要分给 k 个小孩，每人拿一堆而且一样多，每人最多能拿几颗？
+整体思路：像玩猜数字游戏（二分查找：每次猜正中间）。猜「每个小孩分 `middle` 颗」行不行：一堆有 `pile` 颗，最多能切出 pile // middle 份，把每堆能切出的份数加起来，够 `k` 个小孩就行。行，说明答案至少这么大，去更大的一半接着猜；不行，就去更小的一半猜。每人分得越多越难分够，所以这样一定能找到最大的那个「行」。
+代码：
+  1| class Solution:
+  2|     def maximumCandies(self, candies: List[int], k: int) -> int:
+  3|         low = 1
+  4|         high = max(candies)
+  5|         answer = 0
+  6|         while low <= high:
+  7|             middle = (low + high) // 2
+  8|             # how many children can get middle candies each?
+  9|             children = 0
+ 10|             for pile in candies:
+ 11|                 children += pile // middle
+ 12|             if children >= k:
+ 13|                 answer = middle
+ 14|                 low = middle + 1
+ 15|             else:
+ 16|                 high = middle - 1
+ 17|         return answer
+
+=== ID: ext-minimum-time-to-repair-cars
+LeetCode #2594 · Minimum Time to Repair Cars（修车的最少时间）· Medium · 分类：二分查找
+题意：每位师傅有能力值 r，修 n 辆车要 r×n×n 分钟，大家可以同时修：修完所有车最少要多少分钟？
+整体思路：像猜数字游戏，每次猜正中间：猜一个时间 `middle`，问「这么多分钟够不够修完所有车？」能力值 r 的师傅在 T 分钟里最多修 √(T÷r) 辆（只要整数部分），把所有师傅能修的加起来。够了，说明答案不会更大，往小的一半猜；不够，就往大的一半猜。每猜一次范围少一半，很快就找到「刚好够」的最短时间。例子 1 是 16 分钟。
+代码：
+  1| import math
+  2| 
+  3| class Solution:
+  4|     def repairCars(self, ranks: List[int], cars: int) -> int:
+  5|         low = 1
+  6|         high = min(ranks) * cars * cars
+  7|         while low < high:
+  8|             middle = (low + high) // 2
+  9|             fixed = 0
+ 10|             for r in ranks:
+ 11|                 fixed += math.isqrt(middle // r)
+ 12|             if fixed >= cars:
+ 13|                 high = middle
+ 14|             else:
+ 15|                 low = middle + 1
+ 16|         return low
+
+=== ID: ext-count-and-say
+LeetCode #38 · Count and Say（外观数列）· Medium · 分类：数组与哈希
+题意：从「1」开始，每一项都是把上一项「读」出来（几个几），比如「21」读成「1211」。问第 n 项是什么？
+整体思路：就是「看着说」：看上一项，一小串一小串地数连在一起的相同数字，说出「几个几」。比如「21」是一个 2、一个 1，所以下一项是「1211」。从「1」开始，这样读 n-1 次就得到第 n 项。读的时候用一根手指从左往右走，遇到一串一样的数字就一直数，数完把「个数」和「数字」写下来，再接着往后读。
+代码：
+  1| class Solution:
+  2|     def countAndSay(self, n: int) -> str:
+  3|         current = "1"
+  4|         for step in range(n - 1):
+  5|             next_text = ""
+  6|             i = 0
+  7|             while i < len(current):
+  8|                 digit = current[i]
+  9|                 count = 0
+ 10|                 while i < len(current) and current[i] == digit:
+ 11|                     count += 1
+ 12|                     i += 1
+ 13|                 next_text += str(count) + digit
+ 14|             current = next_text
+ 15|         return current
+
+=== ID: ext-shortest-subarray-with-or-at-least-k-i
+LeetCode #3095 · Shortest Subarray With OR at Least K I（或值至少为 K 的最短子数组 I）· Easy · 分类：数组与哈希
+题意：在一排数里找连续的一段，让这段数「按位或」起来至少是 k；这一段最短有多长？找不到就交出 -1。
+整体思路：数字很少（最多 50 个），可以把每一段都试一遍。固定起点，一格一格往右加长，边走边把数「按位或」起来（二进制每一位只要有一个 1，结果这一位就是 1，所以结果只会越来越大）。一旦结果不小于 k，这个起点最短的一段就找到了，记下长度，马上换下一个起点。一段都没找到就交出 -1。
+代码：
+  1| class Solution:
+  2|     def minimumSubarrayLength(self, nums: List[int], k: int) -> int:
+  3|         n = len(nums)
+  4|         best = n + 1
+  5|         for start in range(n):
+  6|             value = 0
+  7|             for end in range(start, n):
+  8|                 value = value | nums[end]
+  9|                 if value >= k:
+ 10|                     best = min(best, end - start + 1)
+ 11|                     break
+ 12|         if best == n + 1:
+ 13|             return -1
+ 14|         return best
+
+=== ID: ext-binary-watch
+LeetCode #401 · Binary Watch（二进制手表）· Easy · 分类：回溯
+题意：手表用一排灯表示时间（亮是 1、灭是 0，小时 0–11，分钟 0–59）；已知亮了几盏灯，列出所有可能的时间。
+整体思路：手表上一共只有 12×60 = 720 种时间，很少，可以全部试一遍。二进制就是只用 0 和 1 来写数，比如 5 写成 101，每个 1 就是一盏亮着的灯。对每个时间，数一数小时和分钟写成二进制后一共有几个 1。正好等于 `turnedOn` 的，就按「小时:两位分钟」的样子写下来。
+代码：
+  1| class Solution:
+  2|     def readBinaryWatch(self, turnedOn: int) -> List[str]:
+  3|         times = []
+  4|         for hour in range(12):
+  5|             for minute in range(60):
+  6|                 # bin(5) is '0b101': every 1 is a light that is on
+  7|                 hour_lights = bin(hour).count('1')
+  8|                 minute_lights = bin(minute).count('1')
+  9|                 if hour_lights + minute_lights == turnedOn:
+ 10|                     if minute < 10:
+ 11|                         times.append(str(hour) + ':0' + str(minute))
+ 12|                     else:
+ 13|                         times.append(str(hour) + ':' + str(minute))
+ 14|         return times
+
+=== ID: ext-rearrange-array-elements-by-sign
+LeetCode #2149 · Rearrange Array Elements by Sign（按符号重排数组）· Medium · 分类：双指针
+题意：一串数里正数和负数一样多，把它们排成「正、负、正、负……」，同是正数（或同是负数）的要保持原来的先后顺序。
+整体思路：像排队时男生女生交替站：正数站 0、2、4…号位置，负数站 1、3、5…号位置。准备一排空格子和两根手指：一根指着下一个正数该站的格子，一根指着下一个负数该站的格子。从头到尾看原来的数，是正数就放到正数手指那格，手指往后跳两格；是负数就放到负数手指那格，也跳两格。因为是按原来的顺序放的，同号的数先后不变。
+代码：
+  1| class Solution:
+  2|     def rearrangeArray(self, nums: List[int]) -> List[int]:
+  3|         answer = [0] * len(nums)
+  4|         pos_index = 0
+  5|         neg_index = 1
+  6|         for num in nums:
+  7|             if num > 0:
+  8|                 answer[pos_index] = num
+  9|                 pos_index += 2
+ 10|             else:
+ 11|                 answer[neg_index] = num
+ 12|                 neg_index += 2
+ 13|         return answer
+
+=== ID: ext-minimum-consecutive-cards-to-pick-up
+LeetCode #2260 · Minimum Consecutive Cards to Pick Up（必须拿起的最小连续卡牌数）· Medium · 分类：滑动窗口
+题意：一排卡牌，要连续拿起一段，让里面至少有两张数字一样的牌，最少要拿几张？做不到就返回 -1。
+整体思路：像玩翻牌配对：从左往右一张张翻，用一本记事本记下每个数字最近一次出现在哪。翻到一张牌时，如果本子里有同样的数字，就算算从那张拿到这张一共几张，留下最少的。本子里只留最近的位置就行，因为离得越近，要拿的牌越少。全部翻完都没有配对，就返回 -1。
+代码：
+  1| class Solution:
+  2|     def minimumCardPickup(self, cards: List[int]) -> int:
+  3|         last_seen = {}
+  4|         best = float('inf')
+  5|         for i, card in enumerate(cards):
+  6|             if card in last_seen:
+  7|                 length = i - last_seen[card] + 1
+  8|                 best = min(best, length)
+  9|             last_seen[card] = i
+ 10|         if best == float('inf'):
+ 11|             return -1
+ 12|         return best
+
+=== ID: ext-check-balanced-string
+LeetCode #3340 · Check Balanced String（检查平衡字符串）· Easy · 分类：二叉树
+题意：一串数字：把位置是偶数（0,2,4…）的数字加起来，再把位置是奇数的数字加起来，两个和一样吗？
+整体思路：准备两个存钱罐：`even_sum` 装偶数位置上的数字，`odd_sum` 装奇数位置上的数字（位置从 0 开始数）。从左到右一个一个看，位置除以 2 余 0 就放进第一个罐子，余 1 就放进第二个。最后比一比两个罐子里是不是一样多。比如 24123：2+1+3=6，4+2=6，一样多，所以是平衡的。
+代码：
+  1| class Solution:
+  2|     def isBalanced(self, num: str) -> bool:
+  3|         even_sum = 0
+  4|         odd_sum = 0
+  5|         for i in range(len(num)):
+  6|             digit = int(num[i])
+  7|             if i % 2 == 0:
+  8|                 even_sum += digit
+  9|             else:
+ 10|                 odd_sum += digit
+ 11|         return even_sum == odd_sum
+
+=== ID: ext-number-of-laser-beams-in-a-bank
+LeetCode #2125 · Number of Laser Beams in a Bank（银行中的激光束数量）· Medium · 分类：数学与几何
+题意：银行平面图每行有一些设备（1）：激光连在上下相邻的两个「有设备的行」之间，每对设备一条，一共几条激光？
+整体思路：激光只会连在「上下挨着的两个有设备的行」之间，中间的空行会被直接穿过去。所以一行一行往下看，数出每行有几个设备，空行跳过；每遇到一个有设备的行，就和上一个有设备的行配对：上一行的每个设备都和这一行的每个设备连一条激光，条数就是两个个数相乘。全部加起来就是答案。
+代码：
+  1| class Solution:
+  2|     def numberOfBeams(self, bank: List[str]) -> int:
+  3|         total = 0
+  4|         previous = 0
+  5|         for row in bank:
+  6|             devices = row.count('1')
+  7|             if devices > 0:
+  8|                 total += previous * devices
+  9|                 previous = devices
+ 10|         return total
+
+=== ID: ext-number-of-arithmetic-triplets
+LeetCode #2367 · Number of Arithmetic Triplets（等差三元组的数目）· Easy · 分类：双指针
+题意：在一串从小到大排好的数字里，数一数有几组三个数，后一个都正好比前一个大 diff。
+整体思路：要找的三个数一个比一个大 `diff`，像 1、4、7。把每个数都当成三个数里最小的那个 x，只要看看 x+diff 和 x+2×diff 在不在数组里就行。为了查得快，先把所有数字放进一个不装重复东西的袋子（集合）。数组是从小到大排好、没有重复的，所以找到的三个数，位置一定是从左到右排的。例子 1 找到 (1,4,7) 和 (4,7,10)，一共 2 组。
+代码：
+  1| class Solution:
+  2|     def arithmeticTriplets(self, nums: List[int], diff: int) -> int:
+  3|         numbers = set(nums)
+  4|         count = 0
+  5|         for x in nums:
+  6|             if x + diff in numbers and x + 2 * diff in numbers:
+  7|                 count += 1
+  8|         return count
+
+=== ID: ext-minimize-string-length
+LeetCode #2716 · Minimize String Length（最小化字符串长度）· Easy · 分类：栈
+题意：可以反复选一个字母，删掉它左右最近的同样字母：这样删下去，字符串最短能剩几个字母？
+整体思路：每次操作都是删掉和选中字母一样的「邻居」。只要某个字母出现了 2 次以上，就能选中其中一个，把它旁边一样的删掉，一直删到只剩 1 个；但最后那 1 个没有同伴，删不掉。所以每种字母最后正好剩 1 个，答案就是「有几种不同的字母」。把字母倒进不装重复东西的袋子（集合），数一数就行。
+代码：
+  1| class Solution:
+  2|     def minimizedStringLength(self, s: str) -> int:
+  3|         # 一样的字母最后只剩 1 个，所以答案就是有几种不同的字母
+  4|         different = set(s)
+  5|         return len(different)

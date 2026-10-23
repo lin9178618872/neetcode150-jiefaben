@@ -1,0 +1,619 @@
+{
+ "id": "lru-cache",
+ "ups": [
+  {
+   "from": "v0",
+   "was": "只有一个小柜子，放不下就扔掉最久没用的，`get` 查到东西后东西还留在柜子里",
+   "now": "两层柜子：一层放不下的东西降到二层，二层查到就拿走并升回一层，二层放不下才真扔掉",
+   "title": "两层的小柜子",
+   "ask": "设计两层的小柜子 `TwoLevelCache`：一层最多放 `cap1` 样，二层最多放 `cap2` 样，每层都扔掉最久没用的。put(key, value)：先把二层里同名的拿走，再放进一层；一层放不下，被挤出的那样降到二层，二层再放不下就扔掉。get(key)：一层有就交出并算刚用过；一层没有、二层有，就从二层拿走，升到一层（可能把一层的挤下去），交出值；都没有交出 -1。",
+   "fn": "TwoLevelCache",
+   "tests": [
+    {
+     "ops": [
+      "TwoLevelCache",
+      "put",
+      "put",
+      "get",
+      "put",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       10
+      ],
+      [
+       2,
+       20
+      ],
+      [
+       1
+      ],
+      [
+       3,
+       30
+      ],
+      [
+       2
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      10,
+      null,
+      -1,
+      10
+     ]
+    },
+    {
+     "ops": [
+      "TwoLevelCache",
+      "put",
+      "put",
+      "put",
+      "put",
+      "get",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       2,
+       1
+      ],
+      [
+       1,
+       10
+      ],
+      [
+       2,
+       20
+      ],
+      [
+       3,
+       30
+      ],
+      [
+       4,
+       40
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       3
+      ],
+      [
+       4
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      -1,
+      20,
+      30,
+      40
+     ]
+    },
+    {
+     "ops": [
+      "TwoLevelCache",
+      "put",
+      "put",
+      "put",
+      "get",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       10
+      ],
+      [
+       2,
+       20
+      ],
+      [
+       1,
+       11
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      11,
+      20,
+      11
+     ]
+    },
+    {
+     "ops": [
+      "TwoLevelCache",
+      "get",
+      "put",
+      "get",
+      "get"
+     ],
+     "args": [
+      [
+       1,
+       1
+      ],
+      [
+       7
+      ],
+      [
+       7,
+       70
+      ],
+      [
+       7
+      ],
+      [
+       7
+      ]
+     ],
+     "out": [
+      null,
+      -1,
+      null,
+      70,
+      70
+     ]
+    }
+   ],
+   "hint": "一层、二层各是一个原题的 `LRUCache`。二层要能 `take`（查到就拿走）；一层的 `put` 要把被挤出的编号和值交出来，让二层接住。",
+   "bridge": "原来 `LRUCache` 的链表和记事本都没动。新加 `take`：查到就拆下车厢并从记事本划掉；`put` 在挤出东西时多交出 `lru_node.key, lru_node.val`。再用新类 `TwoLevelCache` 把两个 `LRUCache` 拼起来：`top` 是一层、`low` 是二层，`get` 在二层命中时用 `take` 拿走，再 `put` 回一层。",
+   "idea": "两层就是两个原题的小柜子叠起来：一层挤出来的东西不扔，降到二层；二层里被查到的东西不留在二层，拿走再升回一层。所以二层要有「查到就拿走」的 `take`，一层的 `put` 要把被挤出的东西交出来。例子里两层都只能放 1 样：放 1、放 2，1 降到二层；get(1) 把 1 升回、2 降下；放 3 时 1 降下、2 被挤掉。最后交出 [None, None, None, 10, None, -1, 10]。",
+   "q": "刚才是 get 查到就拿走，如果设计成两层柜子：一层挤出的东西降到二层，二层查到就拿走并升回一层，怎么做？",
+   "talk": "单层 LRU 是一个双向链表加一个记事本，挤出去的东西就扔了。两层就是两个这样的小柜子：一层的 put 把被挤出的东西交出来，降到二层；二层多一个 take（查到就拿走），get 在二层命中时拿走再 put 回一层。放新东西前先把二层同名的拿走，避免重复。每个操作只做常数次链表和字典操作，时间 O(1)，空间 O(cap1 + cap2)。",
+   "why": [
+    "两层容量都是 1。\n1. put(1, 10)：一层 [1]。\n2. put(2, 20)：一层放不下，1 被挤到二层：一层 [2]，二层 [1]。\n3. get(1)：一层没有，二层 `take` 出 10；放回一层，2 被挤到二层：一层 [1]，二层 [2]，交出 10。\n4. put(3, 30)：一层变成 [3]，1 被挤到二层，二层放不下，扔掉 2：二层 [1]。\n5. get(2)：两层都没有，交出 -1。\n6. get(1)：二层 `take` 出 10，放回一层，3 降到二层，交出 10。\n所以答案是 [None, None, None, 10, None, -1, 10]",
+    "一层容量 2，二层容量 1。\n1. put(1)、put(2)、put(3)：一层 [2, 3]，1 被挤到二层：二层 [1]。\n2. put(4, 40)：一层放不下，2 被挤到二层，二层放不下，扔掉 1：一层 [3, 4]，二层 [2]。\n3. get(1)：两层都没有，交出 -1。\n4. get(2)：二层 `take` 出 20，放回一层，3 被挤到二层：一层 [4, 2]，二层 [3]，交出 20。\n5. get(3)：二层 `take` 出 30，放回一层，4 降到二层，交出 30；get(4) 同理，交出 40。\n所以答案是 [None, None, None, None, None, -1, 20, 30, 40]"
+   ],
+   "s2": "原来是一个小柜子，`get` 查到东西后留在里面。现在叠成两层：新加 `take`（查到就拿走），让一层的 `put` 交出被挤出的东西，再用 `TwoLevelCache` 把两个 `LRUCache` 拼起来：一层挤出的降到二层，二层查到的拿走升回一层。",
+   "en": {
+    "title": "A Two Level Cabinet",
+    "ask": "Design a two level cabinet `TwoLevelCache`: the top level holds at most `cap1` things, the lower level at most `cap2`, and each level throws away its least recently used thing. put(key, value): first take the same key out of the lower level, then put it in the top level; if the top is full, the thing pushed out drops to the lower level, and if that is full too, its least recently used thing is thrown away. get(key): if the top has it, return it and mark it used; otherwise if the lower level has it, take it out of the lower level, move it up to the top (this may push something down) and return its value; otherwise return -1.",
+    "hint": "Each level is an original `LRUCache`. The lower one needs `take` (read and remove), and the top one's `put` must hand back the pushed-out key and value so the lower level can catch it.",
+    "was": "One cabinet that throws away the least recently used thing, and get leaves the thing in the cabinet",
+    "now": "Two levels: things pushed out of the top drop to the lower level, a hit in the lower level is taken out and moved up, and only the lower level really throws things away",
+    "q": "The earlier twist made get take the thing away. If I want two levels, where the top pushes things down and a hit in the lower level moves the thing back up, how do you build it?",
+    "talk": "A single LRU is a doubly linked list plus a dictionary, and what it pushes out is just gone. Two levels are two of those cabinets: the top put hands back what it pushed out and it drops into the lower level; the lower level gets a take that reads and removes, and get on a lower hit takes the thing and puts it back into the top. Before putting a key I remove the same key from the lower level to avoid duplicates. Every operation does a constant number of list and dictionary steps, so time O(1) and space O(cap1 + cap2)."
+   },
+   "nick": {
+    "key": "编号",
+    "val": "值",
+    "capacity": "容量",
+    "node": "车厢",
+    "prev_node": "前一节",
+    "next_node": "后一节",
+    "value": "要放的值",
+    "new_node": "新车厢",
+    "cap1": "一层容量",
+    "cap2": "二层容量",
+    "out": "被挤出的",
+    "old_node": "旧车厢",
+    "lru_node": "最久没用"
+   },
+   "code": "class Node:\n    def __init__(self, key, val):\n        self.key = key\n        self.val = val\n        self.prev = None\n        self.next = None\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.cap = capacity\n        self.cache = {}\n        self.left = Node(0, 0)\n        self.right = Node(0, 0)\n        self.left.next = self.right\n        self.right.prev = self.left\n\n    def remove(self, node):\n        prev_node = node.prev\n        next_node = node.next\n        prev_node.next = next_node\n        next_node.prev = prev_node\n\n    def insert(self, node):\n        prev_node = self.right.prev\n        next_node = self.right\n        prev_node.next = node\n        node.prev = prev_node\n        node.next = next_node\n        next_node.prev = node\n\n    def get(self, key: int) -> int:\n        if key in self.cache:\n            node = self.cache[key]\n            self.remove(node)\n            self.insert(node)\n            return node.val\n        return -1\n\n    def take(self, key: int) -> int:\n        if key in self.cache:\n            node = self.cache[key]\n            self.remove(node)\n            del self.cache[key]\n            return node.val\n        return -1\n\n    def put(self, key: int, value: int):\n        if key in self.cache:\n            old_node = self.cache[key]\n            self.remove(old_node)\n\n        new_node = Node(key, value)\n        self.cache[key] = new_node\n        self.insert(new_node)\n\n        if len(self.cache) > self.cap:\n            lru_node = self.left.next\n            self.remove(lru_node)\n            del self.cache[lru_node.key]\n            return lru_node.key, lru_node.val\n\nclass TwoLevelCache:\n    def __init__(self, cap1: int, cap2: int):\n        self.top = LRUCache(cap1)\n        self.low = LRUCache(cap2)\n\n    def get(self, key: int) -> int:\n        val = self.top.get(key)\n        if val == -1:\n            val = self.low.take(key)\n            if val != -1:\n                self.put(key, val)\n        return val\n\n    def put(self, key: int, value: int) -> None:\n        self.low.take(key)\n        out = self.top.put(key, value)\n        if out:\n            self.low.put(out[0], out[1])\n",
+   "ex": [
+    "和原题一样：`class` 是做东西的模板。这里定义 `Node`：小火车上的一节车厢，每节装一条数据。",
+    "和原题一样：`__init__` 在造新车厢时自动运行；`key` 是编号，`val` 是值。",
+    "和原题一样：把编号 `key` 写在车厢上，以后扔掉这节车厢时，靠它去记事本里划掉。",
+    "和原题一样：把值 `val` 放进车厢。",
+    "和原题一样：`prev` 是往前连的钩子，指向前一节车厢，刚造好时还没挂上。",
+    "和原题一样：`next` 是往后连的钩子，指向后一节车厢，一开始也是空的。",
+    "",
+    "和原题一样：`LRUCache` 是一层小柜子，要会 `get`（取）和 `put`（放）。",
+    "和原题一样：造柜子时自动运行的准备工作，`capacity` 是柜子最多放几样东西。",
+    "和原题一样：把容量记在柜子身上，叫 `self.cap`。",
+    "和原题一样：准备一本空记事本（字典）`cache`，写上编号 `key` 就能查到它的车厢。",
+    "和原题一样：造一节假车厢 `left` 放在最左边当门卫，紧挨它右边的就是最久没用的东西。",
+    "和原题一样：再造一节假车厢 `right` 放在最右边当门卫，紧挨它左边的就是刚刚用过的东西。",
+    "和原题一样：把 `left` 往后的钩子挂到 `right` 上。",
+    "和原题一样：把 `right` 往前的钩子挂到 `left` 上。两个门卫手拉手，火车现在是空的。",
+    "",
+    "和原题一样：帮手方法 `remove`：把车厢 `node` 从火车里拆出来。",
+    "和原题一样：先记住它前面那节车厢 `prev_node`。",
+    "和原题一样：再记住它后面那节车厢 `next_node`。",
+    "和原题一样：让前面那节往后直接连到后面那节，跳过 `node`。",
+    "和原题一样：让后面那节往前连回前面那节，`node` 就被拆下来了。",
+    "",
+    "和原题一样：帮手方法 `insert`：把车厢 `node` 挂到最右边（右门卫前面），表示刚刚用过。",
+    "和原题一样：`prev_node` 是现在最右边的那节车厢。",
+    "和原题一样：`next_node` 就是右门卫 `right`，新车厢要插在这两节中间。",
+    "和原题一样：让 `prev_node` 往后连到新车厢 `node`。",
+    "和原题一样：新车厢往前连回 `prev_node`。",
+    "和原题一样：新车厢往后连到右门卫。",
+    "和原题一样：右门卫往前连到新车厢，四个钩子都挂好了。",
+    "",
+    "和原题一样：`get`：按编号 `key` 取东西。一层里用它，取到的东西算刚用过。",
+    "和原题一样：如果记事本里有这个编号……",
+    "和原题一样：……就查出它的车厢 `node`。",
+    "和原题一样：先把这节车厢从原来的位置拆下来……",
+    "和原题一样：……再挂到最右边，表示刚刚用过。",
+    "和原题一样：交出车厢里的值。",
+    "和原题一样：记事本里没有这个编号，就交出 -1。",
+    "",
+    "改了：新加的方法 `take`（拿走）：按编号 `key` 取东西，取出来以后柜子里就没有了。二层用它。",
+    "新加的：如果记事本里有这个编号……",
+    "新加的：……查出它的车厢 `node`。",
+    "新加的：把这节车厢从火车上拆下来，不再挂回去。",
+    "新加的：再从记事本里划掉这个编号。`del` 是删掉。",
+    "新加的：交出车厢里的值。例子里二层 take(1) 交出 10，二层里就没有 1 了。",
+    "新加的：没找到就交出 -1。",
+    "",
+    "改了：`put` 的名字和参数没变，只是去掉了 `-> None` 的说明书，因为挤出东西时它要交出那样东西。",
+    "和原题一样：如果这个编号以前已经放过……",
+    "和原题一样：……就查出旧车厢 `old_node`……",
+    "和原题一样：……把旧车厢从火车上拆掉。",
+    "",
+    "和原题一样：造一节新车厢，装上这次的 `key` 和 `value`。",
+    "和原题一样：在记事本里写上：这个 `key` 对应新车厢。",
+    "和原题一样：把新车厢挂到最右边，因为它刚刚用过。",
+    "",
+    "和原题一样：如果记事本里的东西比容量还多，就要挤出一样。",
+    "和原题一样：左门卫后面那节，就是最久没用的车厢 `lru_node`。",
+    "和原题一样：把它从火车上拆下来。",
+    "和原题一样：用车厢上写的编号，把它从记事本里也划掉。",
+    "新加的：把被挤出去的这样东西（编号和值）交出来，让二层接住。没挤出东西时这一句走不到，方法什么都不交出（`None`）。",
+    "",
+    "新加的：新的柜子 `TwoLevelCache`，由两个 `LRUCache` 叠成：一层在上、二层在下。",
+    "新加的：造柜子时给两个容量：`cap1` 是一层最多放几样，`cap2` 是二层最多放几样。例子里都是 1。",
+    "新加的：`self.top` 是一层，就是一个容量 `cap1` 的小柜子。",
+    "新加的：`self.low` 是二层，容量 `cap2`。",
+    "",
+    "新加的：`get` 先查一层，再查二层。",
+    "新加的：先在一层找。找到了，一层的 `get` 会把它挪到最右边，算刚用过。",
+    "新加的：一层没找到（交出 -1），就去二层找。",
+    "新加的：在二层用 `take`：找到就拿走，二层里就没有它了。例子里 get(1) 时 1 在二层，交出 10。",
+    "新加的：二层找到了，它要升回一层。`!=` 是「不等于」。",
+    "新加的：调用下面的 `put` 把它放回一层；一层放不下时，别的东西会降到二层。例子里 2 被挤下去。",
+    "新加的：交出值（一层、二层都没找到时就是 -1）。例子里这次交出 10。",
+    "",
+    "新加的：`put` 放东西。",
+    "新加的：先把二层里同名的拿走（没有也没关系），免得两层都有同一个编号。",
+    "新加的：放进一层。如果一层放不下，被挤出的那样东西（编号和值）就记在 `out` 里；没挤出东西时 `out` 是 `None`。",
+    "新加的：真有东西被挤出来的话……",
+    "新加的：……就把它降到二层：`out[0]` 是编号，`out[1]` 是值。二层放不下时，二层最久没用的那样会被扔掉。例子里放 3 时，1 降下来，2 被扔掉。",
+    ""
+   ]
+  },
+  {
+   "from": "v7",
+   "was": "柜子里的东西只有编号和值，只有 `get` 和 `put` 两个操作",
+   "now": "每样东西多一个种类 `kind`，多一个 O(1) 的 `pick`：从某个种类里按 `r` 取一个编号",
+   "title": "按种类抽一个",
+   "ask": "原题的小柜子做两处改动。一是 put 多一个种类 `kind`（一个字母），同一个编号的种类不变。二是新加 `pick`：同种类的东西按搬进来的先后排成一排格子（0 号格、1 号格……），新编号放最后一格，重新 put 已有的编号格子不动，扔掉一样东西时同种类最后一格的编号搬过去补空位。`pick` 交出这个种类里第 `r` 除以个数的余数号格的编号，没有这个种类的东西就交出 -1，不算用过。要 O(1)。",
+   "fn": "LRUCache",
+   "tests": [
+    {
+     "ops": [
+      "LRUCache",
+      "put",
+      "put",
+      "put",
+      "put",
+      "pick",
+      "pick"
+     ],
+     "args": [
+      [
+       3
+      ],
+      [
+       1,
+       10,
+       "a"
+      ],
+      [
+       2,
+       20,
+       "a"
+      ],
+      [
+       3,
+       30,
+       "a"
+      ],
+      [
+       4,
+       40,
+       "b"
+      ],
+      [
+       "a",
+       0
+      ],
+      [
+       "b",
+       5
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      3,
+      4
+     ]
+    },
+    {
+     "ops": [
+      "LRUCache",
+      "put",
+      "put",
+      "get",
+      "put",
+      "pick",
+      "pick",
+      "pick",
+      "pick"
+     ],
+     "args": [
+      [
+       2
+      ],
+      [
+       1,
+       10,
+       "a"
+      ],
+      [
+       2,
+       20,
+       "b"
+      ],
+      [
+       1
+      ],
+      [
+       3,
+       30,
+       "a"
+      ],
+      [
+       "a",
+       0
+      ],
+      [
+       "a",
+       1
+      ],
+      [
+       "b",
+       3
+      ],
+      [
+       "c",
+       0
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      10,
+      null,
+      1,
+      3,
+      -1,
+      -1
+     ]
+    },
+    {
+     "ops": [
+      "LRUCache",
+      "pick",
+      "put",
+      "put",
+      "pick",
+      "put",
+      "pick",
+      "pick"
+     ],
+     "args": [
+      [
+       1
+      ],
+      [
+       "a",
+       0
+      ],
+      [
+       5,
+       50,
+       "a"
+      ],
+      [
+       6,
+       60,
+       "b"
+      ],
+      [
+       "a",
+       0
+      ],
+      [
+       5,
+       51,
+       "a"
+      ],
+      [
+       "b",
+       0
+      ],
+      [
+       "a",
+       9
+      ]
+     ],
+     "out": [
+      null,
+      -1,
+      null,
+      null,
+      -1,
+      null,
+      -1,
+      5
+     ]
+    }
+   ],
+   "hint": "给每个种类各开一排格子 `keys`，`slot` 记每个编号在自己那排的第几格，`kind` 记每个编号是哪个种类。",
+   "bridge": "链表、记事本 `cache`、`remove`、`insert`、`get` 都和原题一样。新加三样：`keys`（每个种类一排格子）、`slot`（编号在自己那排的格子号）、`kind`（编号的种类）。`put` 放进新编号时，把它排进自己种类的那排；扔掉东西时，`drop` 用同排最后一个编号补空位。`pick` 只看对应种类的那一排。",
+   "idea": "O(1) 随机取的老办法：把编号排在数组里，取第几格就是下标，删除时拿最后一个补空位。现在要按种类取，就给每个种类单独一个数组，`slot` 记编号在自己那排的位置。扔掉东西时 `drop` 先找到它所在的那排，再用那排最后一个补空位。例子里柜子装 3 样，放 4 号时扔掉 1 号，a 排从 [1, 2, 3] 变成 [3, 2]，取 a 种类的 0 号格是 3，取 b 种类是 4，所以交出 [None, None, None, None, None, 3, 4]。",
+   "q": "刚才 pick 是在整个柜子里取一个，如果东西分了种类，要求从指定的种类里取一个，还是 O(1)，怎么改？",
+   "talk": "O(1) 取一个靠「数组 + 记事本」：编号排在数组里，取就是按下标，删除时拿最后一个补空位。分种类就是每个种类一个自己的数组，记事本 slot 记编号在自己那排的位置，再用 kind 记编号的种类，扔掉东西时才知道该动哪一排。get、put、pick 都是 O(1)，空间 O(n)。",
+   "why": [
+    "柜子容量 3。\n1. put 1、2、3 号（都是种类 a）：a 排依次是 [1]、[1, 2]、[1, 2, 3]。\n2. put(4, 40, b)：b 排是 [4]。柜子里有 4 样，超过 3，最久没用的是 1 号，要扔掉。\n3. 扔 1 号：它在 a 排的 0 号格，a 排最后一个是 3，搬过去补空位，a 排变成 [3, 2]。\n4. 取 a 种类，r 是 0：a 排有 2 个，0 % 2 = 0，0 号格是 3。\n5. 取 b 种类，r 是 5：b 排只有 1 个，5 % 1 = 0，0 号格是 4。\n所以答案是 [None, None, None, None, None, 3, 4]",
+    "柜子容量 2。\n1. put(1, 10, a)、put(2, 20, b)：a 排 [1]，b 排 [2]。\n2. get(1) 交出 10，1 号变成刚用过的，最久没用的是 2 号。\n3. put(3, 30, a)：有 3 样，超过 2，扔掉 2 号，b 排变空，a 排变成 [1, 3]。\n4. 取 a 种类，r 是 0 和 1：交出 1 号和 3 号。\n5. 取 b 种类：b 排是空的，交出 -1；取 c 种类：没有这个种类，也交出 -1。\n所以答案是 [None, None, None, 10, None, 1, 3, -1, -1]"
+   ],
+   "s2": "原题的小柜子只有 `get` 和 `put`。要在 O(1) 内取一个编号，就把编号排在数组里，用 `slot` 记位置，扔掉时拿最后一个补空位；现在东西有种类，改成每个种类一排格子：`keys` 是「种类 → 一排编号」，多一本 `kind` 记每个编号的种类，`pick` 只看对应种类的那一排。",
+   "en": {
+    "title": "Pick One By Type",
+    "ask": "Change the original cabinet in two ways. First, `put(key, value, kind)` takes a type `kind` (one letter), and the type of a key never changes. Second, add `pick(kind, r)`: things of one type sit in a row of slots (slot 0, slot 1, ...) in the order they came in: a new key goes into the last slot; putting an existing key again leaves its slot alone; when a thing is thrown away, the key in the last slot of that type moves into the gap. `pick` returns the key in slot `r` modulo the count of that type, or -1 if that type has nothing, and does not count as use. It must be O(1).",
+    "hint": "Give each type its own row of slots in `keys`; `slot` records each key's slot in its own row and `kind` records each key's type.",
+    "was": "Things in the cabinet have only a key and a value, and there are only `get` and `put`",
+    "now": "Each thing also has a type `kind`, and a new O(1) `pick` returns a key of a given type chosen by `r`",
+    "q": "The earlier pick chose among the whole cabinet. If things have types and I need to pick from a given type, still in O(1), how do you change it?",
+    "talk": "O(1) random pick works with an array plus a dictionary: keys sit in an array, picking is an index, and deleting moves the last key into the gap. With types, each type gets its own array, the dictionary slot records a key's position in its own row, and kind records its type, so when a thing is thrown away I know which row to touch. get, put and pick are all O(1), space O(n)."
+   },
+   "nick": {
+    "key": "编号",
+    "val": "值",
+    "capacity": "容量",
+    "node": "车厢",
+    "prev_node": "前一节",
+    "next_node": "后一节",
+    "row": "这一排",
+    "i": "格子号",
+    "last": "最后一格",
+    "kind": "种类",
+    "r": "取第几个",
+    "value": "要放的值",
+    "new_node": "新车厢",
+    "old_node": "旧车厢",
+    "lru_node": "最久没用"
+   },
+   "code": "class Node:\n    def __init__(self, key, val):\n        self.key = key\n        self.val = val\n        self.prev = None\n        self.next = None\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.cap = capacity\n        self.cache = {}\n        self.keys = defaultdict(list)\n        self.slot = {}\n        self.kind = {}\n        self.left = Node(0, 0)\n        self.right = Node(0, 0)\n        self.left.next = self.right\n        self.right.prev = self.left\n\n    def remove(self, node):\n        prev_node = node.prev\n        next_node = node.next\n        prev_node.next = next_node\n        next_node.prev = prev_node\n\n    def insert(self, node):\n        prev_node = self.right.prev\n        next_node = self.right\n        prev_node.next = node\n        node.prev = prev_node\n        node.next = next_node\n        next_node.prev = node\n\n    def drop(self, key):\n        row = self.keys[self.kind[key]]\n        i = self.slot[key]\n        last = row[-1]\n        row[i] = last\n        self.slot[last] = i\n        row.pop()\n        del self.slot[key]\n        del self.kind[key]\n\n    def pick(self, kind: str, r: int) -> int:\n        row = self.keys.get(kind)\n        if not row:\n            return -1\n        return row[r % len(row)]\n\n    def get(self, key: int) -> int:\n        if key in self.cache:\n            node = self.cache[key]\n            self.remove(node)\n            self.insert(node)\n            return node.val\n        return -1\n\n    def put(self, key: int, value: int, kind: str) -> None:\n        if key in self.cache:\n            old_node = self.cache[key]\n            self.remove(old_node)\n        else:\n            row = self.keys[kind]\n            self.slot[key] = len(row)\n            row.append(key)\n            self.kind[key] = kind\n\n        new_node = Node(key, value)\n        self.cache[key] = new_node\n        self.insert(new_node)\n\n        if len(self.cache) > self.cap:\n            lru_node = self.left.next\n            self.remove(lru_node)\n            del self.cache[lru_node.key]\n            self.drop(lru_node.key)\n",
+   "ex": [
+    "和原题一样：`class` 是做东西的模板。这里定义 `Node`：小火车上的一节车厢，每节装一条数据。",
+    "和原题一样：`__init__` 在造新车厢时自动运行；`key` 是编号，`val` 是值。",
+    "和原题一样：把编号 `key` 写在车厢上，以后扔掉这节车厢时，靠它去记事本里划掉。",
+    "和原题一样：把值 `val` 放进车厢。",
+    "和原题一样：`prev` 是往前连的钩子，指向前一节车厢，刚造好时还没挂上。",
+    "和原题一样：`next` 是往后连的钩子，指向后一节车厢，一开始也是空的。",
+    "",
+    "和原题一样：`LRUCache` 是题目要做的小柜子，要会 `get`（取）和 `put`（放）。",
+    "和原题一样：造柜子时自动运行的准备工作，`capacity` 是柜子最多放几样东西。",
+    "和原题一样：把容量记在柜子身上，叫 `self.cap`。",
+    "和原题一样：准备一本空记事本（字典）`cache`，写上编号 `key` 就能查到它的车厢。",
+    "新加的：`self.keys` 是「各种类的格子」：每个种类一排，用种类就能查到那一排编号。`defaultdict(list)` 是查不到时自动给一个空列表的字典。",
+    "新加的：`self.slot` 记每个编号在自己那一排的第几格。",
+    "新加的：`self.kind` 记每个编号是哪个种类，扔掉东西时要靠它找到那一排。",
+    "和原题一样：造一节假车厢 `left` 放在最左边当门卫，紧挨它右边的就是最久没用的东西。",
+    "和原题一样：再造一节假车厢 `right` 放在最右边当门卫，紧挨它左边的就是刚刚用过的东西。",
+    "和原题一样：把 `left` 往后的钩子挂到 `right` 上。",
+    "和原题一样：把 `right` 往前的钩子挂到 `left` 上。两个门卫手拉手，火车现在是空的。",
+    "",
+    "和原题一样：帮手方法 `remove`：把车厢 `node` 从火车里拆出来。",
+    "和原题一样：先记住它前面那节车厢 `prev_node`。",
+    "和原题一样：再记住它后面那节车厢 `next_node`。",
+    "和原题一样：让前面那节往后直接连到后面那节，跳过 `node`。",
+    "和原题一样：让后面那节往前连回前面那节，`node` 就被拆下来了。",
+    "",
+    "和原题一样：帮手方法 `insert`：把车厢 `node` 挂到最右边（右门卫前面），表示刚刚用过。",
+    "和原题一样：`prev_node` 是现在最右边的那节车厢。",
+    "和原题一样：`next_node` 就是右门卫 `right`，新车厢要插在这两节中间。",
+    "和原题一样：让 `prev_node` 往后连到新车厢 `node`。",
+    "和原题一样：新车厢往前连回 `prev_node`。",
+    "和原题一样：新车厢往后连到右门卫。",
+    "和原题一样：右门卫往前连到新车厢，四个钩子都挂好了。",
+    "",
+    "新加的：帮手方法 `drop`：一样东西被扔掉时，把它的编号从格子里拿走，并补上空位。",
+    "新加的：先找到它所在的那一排 `row`。例子里扔的是 1 号，种类 a，a 排是 [1, 2, 3]。",
+    "新加的：`i` 是它在这一排的格子号。例子里 1 号在 0 号格。",
+    "新加的：`last` 是这一排最后一格的编号，例子里是 3。",
+    "新加的：让最后一个编号搬到空位上，这排暂时是 [3, 2, 3]。",
+    "新加的：记事本也要改：3 号现在在 0 号格。",
+    "新加的：`pop` 去掉这一排的最后一格，这排变成 [3, 2]。",
+    "新加的：把被扔掉的编号从 `slot` 里划掉。如果它自己就是最后一格，这一句也能正确收尾。",
+    "新加的：也从 `kind` 里划掉。",
+    "",
+    "新加的：新方法 `pick`：按种类 `kind` 和数 `r` 取一个编号，要 O(1)。",
+    "新加的：找到这个种类的那一排。`get` 是「有就读出来，没有就是 `None`」，不会像方括号那样顺手造出一排空的。",
+    "新加的：这个种类没有东西（没有这一排，或者这一排是空的），不算用过……",
+    "新加的：……直接交出 -1。",
+    "新加的：`%` 是求余数，`r % len(row)` 就是 `r` 除以个数的余数号格，`len` 是数一数有几个。例子里 a 排有 2 个，0 % 2 = 0，交出 3。",
+    "",
+    "和原题一样：`get`：按编号 `key` 取东西。",
+    "和原题一样：如果记事本里有这个编号……",
+    "和原题一样：……就查出它的车厢 `node`。",
+    "和原题一样：先把这节车厢从原来的位置拆下来……",
+    "和原题一样：……再挂到最右边，表示刚刚用过。",
+    "和原题一样：交出车厢里的值。",
+    "和原题一样：记事本里没有这个编号，就交出 -1。",
+    "",
+    "改了：`put` 多收一个种类 `kind`（例子里是一个字母）。",
+    "和原题一样：如果这个编号以前已经放过……",
+    "和原题一样：……就查出旧车厢 `old_node`……",
+    "和原题一样：……把旧车厢从火车上拆掉，格子不动（种类也不变）。",
+    "新加的：否则它是全新的东西，要排进自己种类的那一排。",
+    "新加的：找到它种类的那一排（没有就自动给一排空的）。",
+    "新加的：新编号放在最后一格，格子号就是现在的个数。例子里 2 号放进 a 排时，`len(row)` 是 1。",
+    "新加的：把编号放进这一排最后一格。",
+    "新加的：记下这个编号的种类。",
+    "",
+    "和原题一样：造一节新车厢，装上这次的 `key` 和 `value`。",
+    "和原题一样：在记事本里写上：这个 `key` 对应新车厢。",
+    "和原题一样：把新车厢挂到最右边，因为它刚刚用过。",
+    "",
+    "和原题一样：如果记事本里的东西比容量还多，就要扔一样。例子里放 4 号时有 4 样，超过 3。",
+    "和原题一样：左门卫后面那节，就是最久没用的车厢 `lru_node`。例子里是 1 号。",
+    "和原题一样：把它从火车上拆下来。",
+    "和原题一样：用车厢上写的编号，把它从记事本里也划掉。",
+    "新加的：被扔掉的东西，也要从格子里拿走并补空位。例子里扔掉 1 号后 a 排变成 [3, 2]。",
+    ""
+   ]
+  }
+ ]
+}

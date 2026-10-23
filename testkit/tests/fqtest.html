@@ -1,0 +1,75 @@
+<style>*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important}</style>
+<script>
+/* 🏢 大厂考频: every problem has p.fq and draws its row (level word = data, the count, chips, no sideways overflow); 看每家
+   opens one row per company and stays open on the next problem (saved); 🔥N in the list = problems at 偶尔考 or more;
+   the 考频 filter keeps exactly the problems of its level. ?mob=1 手机版, ?only=id1,id2 */
+(async function(){
+  const out = {errs: []};
+  window.addEventListener('error', e => out.errs.push(e.message + ' @' + e.lineno));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const T = window.__T, Q = new URLSearchParams(location.search), $1 = s => document.querySelector(s);
+  const LVW = ['没有记录', '以前考过', '偶尔考', '常考', '高频', '超高频'];
+  const go = async id => { location.hash = '#/' + id; for (let k = 0; k < 200 && (!T.curP() || T.curP().id !== id); k++) await wait(5); await wait(5); };
+  try {
+    if (Q.get('mob')) { $1('#mobSw').click(); await wait(50); }
+    try { localStorage.removeItem('nc150.fqOpen'); } catch (e) {}
+    const D = T.DATA;
+    out.withFq = D.filter(p => p.fq).length; out.total = D.length;
+    const ids = Q.get('only') ? Q.get('only').split(',') : D.map(p => p.id);
+    const bad = [], over = [], skipped = [], lvN = [0, 0, 0, 0, 0, 0];
+    for (const id of ids) {
+      await go(id);
+      const p = T.curP(), f = p.fq, box = $1('#detail .fq');
+      if (p.id !== id) { skipped.push(id); continue; }
+      if (!f) { bad.push(id + ': no data'); continue; }
+      lvN[f.lv]++;
+      if (!box) { bad.push(id + ': no row'); continue; }
+      const lvT = box.querySelector('.fq-lv').textContent, on = box.querySelectorAll('.fq-m i.on').length;
+      if (lvT !== LVW[f.lv] || on !== f.lv) bad.push(id + ': level ' + lvT + ' ' + on + ' vs ' + f.lv);
+      const sum = box.querySelector('.fq-sum').textContent;
+      if (f.n && !sum.includes('有 ' + f.n + ' 家考过')) bad.push(id + ': sum ' + sum);
+      const chips = box.querySelectorAll('.fq-co:not(.more)').length, recent = f.c.filter(r => r[2] != null).length;
+      if (chips !== Math.min(6, recent || f.c.length)) bad.push(id + ': chips ' + chips);
+      if (box.scrollWidth > box.clientWidth + 1 || box.getBoundingClientRect().right > document.documentElement.clientWidth + 1) over.push(id);
+    }
+    out.checked = ids.length - skipped.length; out.skipped = skipped; out.levels = lvN; out.levelsData = [0, 1, 2, 3, 4, 5].map(k => D.filter(p => p.fq && p.fq.lv === k).length); out.bad = bad.slice(0, 12); out.badN = bad.length; out.overflow = over.slice(0, 12); out.overN = over.length;
+    // 看每家
+    await go('lru-cache');
+    let box = $1('#detail .fq'), btn = box.querySelector('.fq-more'), panel = box.querySelector('.fq-panel');
+    const drawn = el => !!el.getClientRects().length;
+    out.closedAtStart = panel.hidden && !drawn(panel) && btn.getAttribute('aria-expanded') === 'false';
+    const y0 = $1('#detail').scrollTop;
+    btn.click(); await wait(30);
+    out.open = {shown: !panel.hidden && drawn(panel), rows: box.querySelectorAll('.fq-t tbody tr').length, want: T.curP().fq.c.length, btn: btn.textContent,
+      saved: localStorage.getItem('nc150.fqOpen'), noJump: $1('#detail').scrollTop === y0,
+      panelOverflow: panel.scrollWidth > panel.clientWidth + 1, howLink: !!panel.querySelector('.fq-how a[href^="https://github.com/"]')};
+    await go('two-integer-sum');
+    box = $1('#detail .fq'); panel = box.querySelector('.fq-panel');
+    out.staysOpen = !panel.hidden && box.querySelectorAll('.fq-t tbody tr').length === T.curP().fq.c.length;
+    const sayB = box.querySelector('[data-say="fq"]');
+    out.sayBtn = !!sayB;
+    box.querySelector('.fq-more').click(); await wait(30);
+    out.closedAgain = panel.hidden && !drawn(panel) && localStorage.getItem('nc150.fqOpen') === 'false';
+    const moreChip = box.querySelector('.fq-co.more');
+    if (moreChip) { moreChip.click(); await wait(30); out.moreChipOpens = drawn(panel) && box.querySelector('.fq-more').textContent === '收起 ▴'; box.querySelector('.fq-more').click(); await wait(30); }
+    // a problem with no record at all
+    const none = D.find(p => p.fq && !p.fq.all);
+    if (none) { await go(none.id); const b2 = $1('#detail .fq'); out.noRecord = {id: none.id, text: b2 && b2.textContent.slice(0, 60), btn: !!(b2 && b2.querySelector('.fq-more'))}; }
+    // the list: 🔥N for 偶尔考 or more
+    const listP = D.filter(p => p.src === T.S.list);
+    out.listFire = {shown: document.querySelectorAll('#list .fq-b').length, want: listP.filter(p => p.fq && p.fq.lv >= 2).length};
+    // the filter
+    const chip = v => $1('#fFreq .chip[data-v="' + v + '"]');
+    out.filterChips = [...document.querySelectorAll('#fFreq .chip')].map(c => c.textContent);
+    const want = {hot: f => f.lv >= 4, common: f => f.lv >= 3, cold: f => f.lv <= 1, all: () => true};
+    out.filter = {};
+    for (const v of ['hot', 'common', 'cold', 'all']) {
+      chip(v).click(); await wait(30);
+      const rows = [...document.querySelectorAll('#list .row')].map(r => r.dataset.id);
+      const w = listP.filter(p => want[v](p.fq || {lv: 0})).map(p => p.id);
+      out.filter[v] = {rows: rows.length, want: w.length, same: rows.length === w.length && rows.every(id => w.includes(id)), pressed: chip(v).getAttribute('aria-pressed'), count: $1('#count').textContent};
+    }
+  } catch (e) { out.errs.push('test: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); }
+  const pre = document.createElement('pre'); pre.id = 'testout'; pre.textContent = 'TESTOUT' + JSON.stringify(out) + 'TESTEND'; document.body.appendChild(pre);
+})();
+</script>

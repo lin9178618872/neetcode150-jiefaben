@@ -1,0 +1,194 @@
+{
+ "id": "zt-design-auction-system",
+ "var": {
+  "q": "如果还要随时说出一件商品现在有几个人在出价，你怎么加？",
+  "was": "拍卖本只能查一件商品出价最高的人",
+  "now": "再加一个方法 `countBidders`：随时说出一件商品现在有几个人在出价",
+  "title": "有几个人在出价",
+  "ask": "在原题的拍卖本上再加一个方法 `countBidders`：交出商品 `itemId` 现在有几个用户的出价还有效（撤掉的不算，改过价的还是算一个人）。`addBid`、`updateBid`、`removeBid`、`getHighestBidder` 和原题一样。保证改价、撤价时这个用户已经给这件商品出过价、还没撤。",
+  "fn": "AuctionSystem",
+  "tests": [
+   {
+    "ops": [
+     "AuctionSystem",
+     "addBid",
+     "addBid",
+     "countBidders",
+     "removeBid",
+     "countBidders"
+    ],
+    "args": [
+     [],
+     [
+      1,
+      7,
+      5
+     ],
+     [
+      2,
+      7,
+      6
+     ],
+     [
+      7
+     ],
+     [
+      2,
+      7
+     ],
+     [
+      7
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     2,
+     null,
+     1
+    ]
+   },
+   {
+    "ops": [
+     "AuctionSystem",
+     "addBid",
+     "updateBid",
+     "countBidders",
+     "getHighestBidder",
+     "countBidders"
+    ],
+    "args": [
+     [],
+     [
+      1,
+      7,
+      5
+     ],
+     [
+      1,
+      7,
+      8
+     ],
+     [
+      7
+     ],
+     [
+      7
+     ],
+     [
+      3
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     1,
+     1,
+     0
+    ]
+   },
+   {
+    "ops": [
+     "AuctionSystem",
+     "addBid",
+     "addBid",
+     "addBid",
+     "removeBid",
+     "getHighestBidder",
+     "countBidders",
+     "addBid",
+     "countBidders"
+    ],
+    "args": [
+     [],
+     [
+      1,
+      4,
+      3
+     ],
+     [
+      2,
+      4,
+      9
+     ],
+     [
+      3,
+      5,
+      2
+     ],
+     [
+      2,
+      4
+     ],
+     [
+      4
+     ],
+     [
+      4
+     ],
+     [
+      2,
+      4,
+      1
+     ],
+     [
+      4
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     1,
+     1,
+     null,
+     2
+    ]
+   }
+  ],
+  "hint": "给每件商品再配一个集合（不会装重复东西的袋子）`self.users_of`，出价时放进用户，撤价时拿出来，数袋子里有几个就行。",
+  "code": "import heapq\n\n\nclass AuctionSystem:\n\n    def __init__(self):\n        self.bid_of = {}\n        self.heap_of = defaultdict(list)\n        self.users_of = defaultdict(set)\n\n    def addBid(self, userId: int, itemId: int, bidAmount: int) -> None:\n        self.bid_of[(userId, itemId)] = bidAmount\n        self.users_of[itemId].add(userId)\n        heapq.heappush(self.heap_of[itemId], (-bidAmount, -userId))\n\n    def updateBid(self, userId: int, itemId: int, newAmount: int) -> None:\n        self.addBid(userId, itemId, newAmount)\n\n    def removeBid(self, userId: int, itemId: int) -> None:\n        del self.bid_of[(userId, itemId)]\n        self.users_of[itemId].discard(userId)\n\n    def countBidders(self, itemId: int) -> int:\n        return len(self.users_of[itemId])\n\n    def getHighestBidder(self, itemId: int) -> int:\n        heap = self.heap_of[itemId]\n        while heap:\n            amount, user = heap[0]\n            if self.bid_of.get((-user, itemId)) == -amount:\n                return -user\n            heapq.heappop(heap)\n        return -1",
+  "bridge": "堆和真账本 `bid_of` 都没动。新加 `self.users_of = defaultdict(set)`：`addBid` 里 `self.users_of[itemId].add(userId)`，`removeBid` 里用 `discard` 拿掉；新方法 `countBidders` 直接 `return len(self.users_of[itemId])`。改价走的还是 `addBid`，同一个人放两次也只算一个。",
+  "idea": "还是原题的设计：真账本记现在的价，堆负责找最高的。数人数用不着堆，只要每件商品一个集合 `self.users_of`：出价放进去、撤价拿出来，集合里有几个人就是答案，同一个人只装一次。例子里 1 号和 2 号给商品 7 出价，有 2 人；2 号撤价后剩 1 人，所以交出 [None, None, None, 2, None, 1]。",
+  "talk": "可以这样说：堆里有过期纸条，不能拿堆的大小当人数，所以另外给每件商品维护一个用户集合，出价、撤价时一起改。每个操作只多花 O(1)，查人数也是 O(1)，多用的空间是 O(出价条数)。也可以用一个计数字典，新出价加 1、撤价减 1。",
+  "ex": [
+   "和原题一样：要用 Python 自带的堆工具 `heapq`，先拿进来。",
+   "",
+   "",
+   "和原题一样：`AuctionSystem` 是拍卖本的盒子，本领都写在这里面。",
+   "",
+   "和原题一样：造新拍卖本时自动做的准备，`self` 是拍卖本自己。",
+   "和原题一样：真账本 `bid_of`，用（用户，商品）当钥匙记现在的价。",
+   "和原题一样：每个商品配一个堆，装出价纸条。",
+   "新加的：每个商品再配一个集合（不会装重复东西的袋子），装现在还在出价的用户。`defaultdict(set)` 查不到时自动给一个空集合。",
+   "",
+   "和原题一样：`addBid`：用户给商品出价，出过就换成新价。",
+   "和原题一样：在真账本上写下这个价。",
+   "新加的：把这个用户放进这件商品的集合，`add` 是放进去，已经在里面就不会多出一个。例子里 1 号、2 号先后放进商品 7 的袋子。",
+   "和原题一样：往堆里丢一张纸条，价钱和编号变负数，最高的在堆顶。",
+   "",
+   "和原题一样：`updateBid`：改价。",
+   "和原题一样：直接请 `addBid` 帮忙，人还是那个人，集合里不会多。",
+   "",
+   "和原题一样：`removeBid`：撤掉出价。",
+   "和原题一样：`del` 把真账本上这一条删掉。",
+   "新加的：把这个用户从集合里拿掉，`discard` 是「有就拿掉」。例子里 2 号撤价后，商品 7 的袋子只剩 1 号。",
+   "",
+   "新加的：新方法 `countBidders`：说出商品 `itemId` 现在有几个人在出价。",
+   "新加的：`len` 数集合里有几个用户，就是答案。例子里第一次数是 2，撤价后是 1。",
+   "",
+   "和原题一样：`getHighestBidder`：说出出价最高的用户。",
+   "和原题一样：拿出这个商品的堆。",
+   "和原题一样：堆里还有纸条就看堆顶。",
+   "和原题一样：拆开堆顶纸条，得到负的价钱和负的编号。",
+   "和原题一样：和真账本对得上，纸条就没过期……",
+   "和原题一样：……去掉负号交出用户编号。",
+   "和原题一样：对不上就是过期纸条，扔掉再看下一张。",
+   "和原题一样：纸条扔光了，没人出价，交出 -1。"
+  ]
+ }
+}

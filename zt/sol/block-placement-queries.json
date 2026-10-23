@@ -1,0 +1,348 @@
+{
+ "slug": "block-placement-queries",
+ "cat": "区间",
+ "brief": "数轴从 0 往右无限长，会陆续在一些位置放障碍物。每次问：在 0 到 x 之间，能不能放下一块长 sz 的物块（不能压住障碍，贴着可以）？",
+ "code": "class Solution:\n    def getResults(self, queries: List[List[int]]) -> List[bool]:\n        size = max(query[1] for query in queries) + 1\n        walls = [0] + sorted(query[1] for query in queries if query[0] == 1) + [size]\n        group_best = [0] * (size + 1)\n        def record_gap(spot, gap):\n            while spot <= size:\n                group_best[spot] = max(group_best[spot], gap)\n                spot += spot & -spot\n        def longest_gap(spot):\n            best = 0\n            while spot > 0:\n                best = max(best, group_best[spot])\n                spot -= spot & -spot\n            return best\n        points_to = [spot - 1 for spot in range(size)]\n        def nearest_wall(spot):\n            while points_to[spot] != spot:\n                points_to[spot] = points_to[points_to[spot]]\n                spot = points_to[spot]\n            return spot\n        next_wall = {}\n        for left, right in zip(walls, walls[1:]):\n            points_to[left] = left\n            next_wall[left] = right\n            record_gap(right, right - left)\n        answers = []\n        for query in reversed(queries):\n            spot = query[1]\n            if query[0] == 1:\n                points_to[spot] = spot - 1\n                before = nearest_wall(spot)\n                after = next_wall[spot]\n                next_wall[before] = after\n                record_gap(after, after - before)\n            else:\n                room = max(longest_gap(spot), spot - nearest_wall(spot))\n                answers.append(room >= query[2])\n        return answers[::-1]",
+ "cx": "时间 O((n + m) log m) · 空间 O(n + m)（n 是操作个数，m 是最大的位置）",
+ "idea": "物块只能放在两个障碍之间的空当里（0 也算一个障碍），所以只要看 0 到 x 里最长的空当够不够 sz。倒着做最省事：先把障碍全放好，再从最后一个操作往回看，遇到「放障碍」就把它拿走，左右两个空当合成一个。这样空当只会变长，用一排小组长（树状数组）记最长的很方便；再用路牌（并查集）找 x 左边最近的障碍，算出最后那一段。最后把答案倒回来。例子 1：障碍在 2，0 到 3 里最长空当是 2，答 [false,true,true]。",
+ "lines": {
+  "1": "`Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。",
+  "2": "定义方法：`queries` 是一串操作，[1, x] 是在 x 放障碍，[2, x, sz] 是问能不能放物块；交出每个问题的答案（`True` 或 `False`）。类型标注只是说明书。",
+  "3": "所有操作里最大的位置再加 1，叫 `size`，我们只要管 0 到 `size` 这些位置。`max(… for …)` 把每个操作的位置看一遍，挑最大的。例子 1 是 3 + 1 = 4。",
+  "4": "`walls` 是最后会有的全部障碍，`sorted` 从小到大排好。前面加上 0（物块不能越过原点，0 就像一堵墙），后面加上 `size` 当一堵假墙，省得单独处理最后一段。例子 1 是 [0, 2, 4]。",
+  "5": "`group_best` 是一排小组长（这叫树状数组）：第 i 个小组长管着 i 和它前面的一小段位置，记住这些位置上的墙左边最长的空当。一开始都是 0。",
+  "6": "小帮手 `record_gap`：告诉小组长们「`spot` 这堵墙的左边有一个长 `gap` 的空当」。",
+  "7": "管着 `spot` 的小组长不止一个，一个个通知过去，直到超出 `size`。",
+  "8": "小组长只留下更长的那个（`max` 取大的）。倒着做时空当只会变长，所以记住最长的就够了。",
+  "9": "跳到下一个也管着这里的小组长。`spot & -spot` 是 `spot` 写成二进制后最右边那个 1 代表的数，比如 6 是 110，得 2，6 + 2 = 8。",
+  "10": "小帮手 `longest_gap`：问「位置 1 到 `spot` 之间的墙，它们左边的空当最长是多少」。",
+  "11": "`best` 记问到的最长空当，先是 0。",
+  "12": "从 `spot` 开始往左，一段一段地问，问到位置 0 为止。",
+  "13": "问这一段的小组长，`max` 留下更长的。",
+  "14": "减掉这个小组长管的那一段，跳到更左边。比如 7 → 6 → 4 → 0，只问 3 个小组长就问完了。",
+  "15": "交出最长的空当。",
+  "16": "`points_to` 是每个位置上的路牌，先都指向左边一格（`spot - 1`）。顺着路牌一直走，就能走到左边最近的墙。",
+  "17": "小帮手 `nearest_wall`：找 `spot` 或它左边最近的那堵墙（这种路牌的办法叫并查集）。",
+  "18": "墙上的路牌指向自己。只要路牌还指向别处（`!=` 是「不等于」），就还没走到墙。",
+  "19": "顺手把路牌改成「下一块路牌指的地方」，一下跳过一格，下次再来走得更快。",
+  "20": "顺着路牌往左走一步。",
+  "21": "走到墙了，交出它的位置。",
+  "22": "`next_wall` 是一本字典，记下每堵墙右边的下一堵墙是谁。",
+  "23": "`zip` 把相邻的两堵墙配成一对：`left` 是左边那堵，`right` 是右边那堵。例子 1 配出 (0, 2) 和 (2, 4)。",
+  "24": "墙上的路牌指向自己。",
+  "25": "记下 `left` 右边的下一堵墙是 `right`。",
+  "26": "两堵墙之间的空当长 `right - left`，记在右边那堵墙的位置上。例子 1：2 号位置记 2，4 号位置也记 2。",
+  "27": "`answers` 装答案，先是空的。我们倒着做，所以答案也是倒着装进去的。",
+  "28": "`reversed` 从最后一个操作往前看。倒着看，「放障碍」就变成了「拿走障碍」，空当只会变长。",
+  "29": "`spot` 是这个操作说的位置 x。",
+  "30": "如果这个操作是放障碍（倒着看就是把它拿走）……",
+  "31": "……这里不再是墙了，路牌改成指向左边一格。",
+  "32": "找到它左边最近的墙，叫 `before`。",
+  "33": "查字典，找到它右边的下一堵墙，叫 `after`。",
+  "34": "拿走以后，`before` 右边的下一堵墙就变成了 `after`。",
+  "35": "左右两个空当合成一个，从 `before` 到 `after`，记在 `after` 上。以前记的短空当也还空着，留着不碍事。例子 2 拿走 2 以后，7 号位置记下 7。",
+  "36": "`else` 是「否则」：这个操作是问能不能放物块。",
+  "37": "能用的空当有两种：x 左边墙和墙之间最长的，和最后一堵墙到 x 的这一段。`max` 取长的，叫 `room`。",
+  "38": "最长的空当够不够 sz（`>=` 是「大于或等于」），把 `True` 或 `False` 装进答案。例子 1 最后一问：`room` 是 2，sz 是 2，放得下。",
+  "39": "`[::-1]` 把答案倒过来，变回原来的顺序再交出。例子 1 交出 [False, True, True]。"
+ },
+ "tests": [
+  {
+   "args": {
+    "queries": [
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      3,
+      3
+     ],
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      2,
+      2,
+      2
+     ]
+    ]
+   },
+   "expect": [
+    false,
+    true,
+    true
+   ]
+  },
+  {
+   "args": {
+    "queries": [
+     [
+      1,
+      7
+     ],
+     [
+      2,
+      7,
+      6
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      7,
+      5
+     ],
+     [
+      2,
+      7,
+      6
+     ]
+    ]
+   },
+   "expect": [
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "args": {
+    "queries": [
+     [
+      2,
+      1,
+      1
+     ]
+    ]
+   },
+   "expect": [
+    true
+   ]
+  },
+  {
+   "args": {
+    "queries": [
+     [
+      2,
+      1,
+      2
+     ]
+    ]
+   },
+   "expect": [
+    false
+   ]
+  },
+  {
+   "args": {
+    "queries": [
+     [
+      2,
+      4,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      2,
+      4,
+      4
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      4,
+      4
+     ],
+     [
+      2,
+      4,
+      3
+     ],
+     [
+      2,
+      1,
+      1
+     ]
+    ]
+   },
+   "expect": [
+    true,
+    true,
+    false,
+    true,
+    true
+   ]
+  },
+  {
+   "args": {
+    "queries": [
+     [
+      1,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      2,
+      3,
+      2
+     ],
+     [
+      2,
+      6,
+      3
+     ],
+     [
+      2,
+      6,
+      4
+     ]
+    ]
+   },
+   "expect": [
+    true,
+    false,
+    true,
+    false
+   ]
+  },
+  {
+   "args": {
+    "queries": [
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      6
+     ],
+     [
+      2,
+      6,
+      3
+     ],
+     [
+      2,
+      6,
+      4
+     ],
+     [
+      2,
+      5,
+      3
+     ],
+     [
+      2,
+      5,
+      2
+     ],
+     [
+      2,
+      2,
+      2
+     ],
+     [
+      2,
+      2,
+      3
+     ]
+    ]
+   },
+   "expect": [
+    true,
+    false,
+    true,
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "args": {
+    "queries": [
+     [
+      1,
+      5
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      1,
+      8
+     ],
+     [
+      2,
+      9,
+      3
+     ],
+     [
+      2,
+      9,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      2,
+      9,
+      3
+     ],
+     [
+      2,
+      10,
+      2
+     ]
+    ]
+   },
+   "expect": [
+    true,
+    false,
+    true,
+    true
+   ]
+  },
+  {
+   "prelude": "import random\nrandom.seed(3161)\ndef slow(queries):\n    walls = [0]\n    out = []\n    for q in queries:\n        if q[0] == 1:\n            walls.append(q[1])\n        else:\n            inside = sorted(w for w in walls if w <= q[1])\n            room = q[1] - inside[-1]\n            for a, b in zip(inside, inside[1:]):\n                room = max(room, b - a)\n            out.append(room >= q[2])\n    return out\ncases = []\nfor _ in range(500):\n    count = random.randint(1, 25)\n    m = min(20, 3 * count)\n    free = list(range(1, m + 1))\n    random.shuffle(free)\n    queries = []\n    for _ in range(count - 1):\n        if free and random.random() < 0.4:\n            queries.append([1, free.pop()])\n        else:\n            queries.append([2, random.randint(1, m), random.randint(1, m)])\n    queries.append([2, random.randint(1, m), random.randint(1, m)])\n    cases.append(queries)\nanswers = [slow(q) for q in cases]\nyes = sum(sum(a) for a in answers)\nno = sum(len(a) for a in answers) - yes",
+   "call": "yes > 300 and no > 300 and all(Solution().getResults([q[:] for q in c]) == a for c, a in zip(cases, answers))",
+   "expect": true
+  },
+  {
+   "prelude": "import random\nrandom.seed(7)\nm = 50000\nqueries = [[2, m, random.randint(1, m)] for _ in range(50000)]\norder = list(range(1, m + 1))\nrandom.shuffle(order)\nqueries += [[1, x] for x in order]\nqueries += [[2, random.randint(1, m), random.randint(1, 2)] for _ in range(50000)]\nexpected = [True] * 50000 + [q[2] == 1 for q in queries[100000:]]",
+   "call": "Solution().getResults(queries) == expected",
+   "expect": true
+  },
+  {
+   "prelude": "import random\nrandom.seed(11)\nevens = list(range(2, 50001, 2))\nrandom.shuffle(evens)\nqueries = []\nexpected = []\ninner_missing = 24999\nfor wall in evens:\n    queries.append([1, wall])\n    if wall < 50000:\n        inner_missing -= 1\n    for need in (2, 3):\n        queries.append([2, 50000, need])\n        expected.append(need == 2 or inner_missing > 0)",
+   "call": "Solution().getResults(queries) == expected",
+   "expect": true
+  }
+ ]
+}

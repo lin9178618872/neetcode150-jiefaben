@@ -1,0 +1,404 @@
+{
+ "id": "zt-power-grid-maintenance",
+ "vars": [
+  {
+   "was": "电站下线时，找电网里在线的编号最小的电站来处理",
+   "now": "改成找电网里在线的编号最大的电站来处理",
+   "title": "交给编号最大的",
+   "ask": "有 `c` 个电站（编号 1 到 `c`），`connections` 是电缆，连在一起的算一个电网。`queries` 里 [1, x] 是检查电站 x：x 在线就交 x，不在线就交同一电网里在线的编号最大的电站，没有就交 -1；[2, x] 是 x 下线。按顺序交出每次检查的结果。",
+   "fn": "processQueriesMax",
+   "tests": [
+    {
+     "in": {
+      "c": 5,
+      "connections": [
+       [
+        1,
+        2
+       ],
+       [
+        2,
+        3
+       ],
+       [
+        3,
+        4
+       ],
+       [
+        4,
+        5
+       ]
+      ],
+      "queries": [
+       [
+        1,
+        3
+       ],
+       [
+        2,
+        5
+       ],
+       [
+        1,
+        5
+       ],
+       [
+        2,
+        4
+       ],
+       [
+        1,
+        5
+       ]
+      ]
+     },
+     "out": [
+      3,
+      4,
+      3
+     ]
+    },
+    {
+     "in": {
+      "c": 3,
+      "connections": [],
+      "queries": [
+       [
+        1,
+        1
+       ],
+       [
+        2,
+        1
+       ],
+       [
+        1,
+        1
+       ]
+      ]
+     },
+     "out": [
+      1,
+      -1
+     ]
+    },
+    {
+     "in": {
+      "c": 6,
+      "connections": [
+       [
+        1,
+        2
+       ],
+       [
+        3,
+        4
+       ],
+       [
+        4,
+        6
+       ]
+      ],
+      "queries": [
+       [
+        2,
+        6
+       ],
+       [
+        1,
+        3
+       ],
+       [
+        1,
+        6
+       ],
+       [
+        2,
+        2
+       ],
+       [
+        1,
+        2
+       ]
+      ]
+     },
+     "out": [
+      3,
+      4,
+      1
+     ]
+    }
+   ],
+   "hint": "小顶堆只会把最小的放最上面；把编号变成负数放进去，最小的负数就是最大的编号，拿出来再变回正数。",
+   "code": "import heapq\n\nclass Solution:\n    def processQueriesMax(self, c: int, connections: List[List[int]], queries: List[List[int]]) -> List[int]:\n        parent = list(range(c + 1))\n        def find(x):\n            while parent[x] != x:\n                parent[x] = parent[parent[x]]\n                x = parent[x]\n            return x\n        for u, v in connections:\n            root_u = find(u)\n            root_v = find(v)\n            if root_u != root_v:\n                parent[root_u] = root_v\n        heaps = {}\n        for station in range(c, 0, -1):\n            root = find(station)\n            if root not in heaps:\n                heaps[root] = []\n            heaps[root].append(-station)\n        online = [True] * (c + 1)\n        answer = []\n        for kind, x in queries:\n            if kind == 2:\n                online[x] = False\n                continue\n            if online[x]:\n                answer.append(x)\n                continue\n            heap = heaps[find(x)]\n            while heap and not online[-heap[0]]:\n                heapq.heappop(heap)\n            if heap:\n                answer.append(-heap[0])\n            else:\n                answer.append(-1)\n        return answer",
+   "bridge": "并查集、懒删除都没变。原题 `heaps[root].append(station)` 放编号；这题放 `-station`，堆顶就是编号最大的。从大到小放（`range(c, 0, -1)`），负数就从小到大，清单天然是小顶堆。用的时候 `online[-heap[0]]`、`answer.append(-heap[0])` 再变回正数。",
+   "idea": "还是原题的「每个电网一个堆，下线了先不管，用到时才把堆顶扔掉」。不同的是要最大的编号：放进堆的是负数，-5 比 -4 小，所以 5 号站在最上面。例子里 5 号下线后检查 5，答 4；4 号也下线后再检查 5，轮到 3，所以交出 [3, 4, 3]。",
+   "ex": [
+    "和原题一样：拿来 `heapq` 工具箱，它能把一个清单当成「小顶堆」：最小的数永远站在最前面 `heap[0]`。",
+    "",
+    "和原题一样：`Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。",
+    "改了：方法改名叫 `processQueriesMax`（交给最大的），`c` 个电站、`connections` 电缆、`queries` 命令。",
+    "和原题一样：并查集：`parent[x]` 是 x 的「带头大哥」，一开始每个电站自己当自己的大哥。`list(range(c + 1))` 是 0 到 c 排一排。",
+    "和原题一样：小帮手 `find`：找到 x 所在电网的总头领。",
+    "和原题一样：只要 x 的大哥不是它自己，就还没到头……",
+    "和原题一样：……顺手让 x 直接认大哥的大哥，下次找得更快（这叫路径压缩）。",
+    "和原题一样：往上走一步。",
+    "和原题一样：走到头了，交出总头领。",
+    "和原题一样：一根根电缆看，`u` 和 `v` 是电缆两头的电站。",
+    "和原题一样：找 `u` 的总头领。",
+    "和原题一样：找 `v` 的总头领。",
+    "和原题一样：两个总头领不一样，说明还是两个电网……",
+    "和原题一样：……让一个头领认另一个当大哥，两个电网合成一个。",
+    "和原题一样：字典 `heaps`：每个电网（用总头领当名字）一个小顶堆，装这个电网里的电站编号。",
+    "改了：从大到小放电站，`range(c, 0, -1)` 是 c、c-1……一直到 1。例子里是 5、4、3、2、1。",
+    "和原题一样：找它的总头领。",
+    "和原题一样：这个电网还没有堆……",
+    "和原题一样：……就给它一个空清单。",
+    "改了：放进去的是 `-station`（负数）。例子里依次放 -5、-4、-3、-2、-1，从小到大，天然是小顶堆，-5 在最上面就是 5 号。",
+    "和原题一样：每个电站在不在线，一开始全都在线（`True`）。",
+    "和原题一样：答案清单。",
+    "和原题一样：一条条命令看，`kind` 是命令种类，`x` 是电站编号。",
+    "和原题一样：种类 2：电站 `x` 下线……",
+    "和原题一样：……记成不在线（`False`）。",
+    "和原题一样：这条命令处理完，`continue` 去看下一条。",
+    "和原题一样：种类 1（检查）：如果 `x` 自己在线……",
+    "和原题一样：它自己解决，答案就是 `x`。例子第一条命令答 3。",
+    "和原题一样：处理完，看下一条。",
+    "和原题一样：`x` 不在线：拿出它所在电网的那个堆。",
+    "改了：堆顶 `heap[0]` 是负数，`-heap[0]` 才是电站编号，看它下没下线。例子里检查 5 时，堆顶 -5 就是 5 号，已经下线。",
+    "和原题一样：……`heappop` 把它扔掉，永远不用再看它。",
+    "和原题一样：扔完以后堆里还有电站，那堆顶就是在线的、编号最小的……",
+    "改了：堆顶变回正数 `-heap[0]`，就是在线的最大编号。例子里扔掉 -5 后答 4。",
+    "和原题一样：堆空了，这个电网没有在线的电站了……",
+    "和原题一样：……答 -1。",
+    "和原题一样：交出所有检查的结果。例子里交出 [3, 4, 3]。"
+   ]
+  },
+  {
+   "was": "下线的电站再也不会回来",
+   "now": "多了第 3 种命令 [3, x]：电站 x 修好了，重新上线",
+   "title": "电站修好再上线",
+   "ask": "有 `c` 个电站（编号 1 到 `c`），`connections` 是电缆，连起来的算一个电网。`queries` 里 [1, x] 是检查：x 在线交 x，否则交同电网在线的最小编号，没有交 -1；[2, x] 是 x 下线；[3, x] 是 x 重新上线。按顺序交出每次检查的结果。",
+   "fn": "processQueriesBack",
+   "tests": [
+    {
+     "in": {
+      "c": 3,
+      "connections": [
+       [
+        1,
+        2
+       ],
+       [
+        2,
+        3
+       ]
+      ],
+      "queries": [
+       [
+        2,
+        1
+       ],
+       [
+        1,
+        1
+       ],
+       [
+        3,
+        1
+       ],
+       [
+        2,
+        2
+       ],
+       [
+        1,
+        2
+       ]
+      ]
+     },
+     "out": [
+      2,
+      1
+     ]
+    },
+    {
+     "in": {
+      "c": 5,
+      "connections": [
+       [
+        1,
+        2
+       ],
+       [
+        2,
+        3
+       ],
+       [
+        3,
+        4
+       ],
+       [
+        4,
+        5
+       ]
+      ],
+      "queries": [
+       [
+        1,
+        3
+       ],
+       [
+        2,
+        1
+       ],
+       [
+        1,
+        1
+       ],
+       [
+        2,
+        2
+       ],
+       [
+        1,
+        2
+       ]
+      ]
+     },
+     "out": [
+      3,
+      2,
+      3
+     ]
+    },
+    {
+     "in": {
+      "c": 3,
+      "connections": [],
+      "queries": [
+       [
+        2,
+        2
+       ],
+       [
+        1,
+        2
+       ],
+       [
+        3,
+        2
+       ],
+       [
+        1,
+        2
+       ]
+      ]
+     },
+     "out": [
+      -1,
+      2
+     ]
+    },
+    {
+     "in": {
+      "c": 4,
+      "connections": [
+       [
+        1,
+        2
+       ],
+       [
+        2,
+        3
+       ]
+      ],
+      "queries": [
+       [
+        2,
+        1
+       ],
+       [
+        2,
+        2
+       ],
+       [
+        1,
+        3
+       ],
+       [
+        3,
+        1
+       ],
+       [
+        1,
+        2
+       ],
+       [
+        2,
+        3
+       ],
+       [
+        1,
+        3
+       ]
+      ]
+     },
+     "out": [
+      3,
+      1,
+      1
+     ]
+    }
+   ],
+   "hint": "懒删除会把下线的电站从堆里扔掉，所以电站重新上线时，要用 `heappush` 把它放回它电网的堆里。",
+   "code": "import heapq\n\nclass Solution:\n    def processQueriesBack(self, c: int, connections: List[List[int]], queries: List[List[int]]) -> List[int]:\n        parent = list(range(c + 1))\n        def find(x):\n            while parent[x] != x:\n                parent[x] = parent[parent[x]]\n                x = parent[x]\n            return x\n        for u, v in connections:\n            root_u = find(u)\n            root_v = find(v)\n            if root_u != root_v:\n                parent[root_u] = root_v\n        heaps = {}\n        for station in range(1, c + 1):\n            root = find(station)\n            if root not in heaps:\n                heaps[root] = []\n            heaps[root].append(station)\n        online = [True] * (c + 1)\n        answer = []\n        for kind, x in queries:\n            if kind == 2:\n                online[x] = False\n                continue\n            if kind == 3:\n                online[x] = True\n                heapq.heappush(heaps[find(x)], x)\n                continue\n            if online[x]:\n                answer.append(x)\n                continue\n            heap = heaps[find(x)]\n            while heap and not online[heap[0]]:\n                heapq.heappop(heap)\n            if heap:\n                answer.append(heap[0])\n            else:\n                answer.append(-1)\n        return answer",
+   "bridge": "原题下线是永久的，扔出堆就再也不管；这题多了 `if kind == 3:`：把 `online[x]` 改回 `True`，再用 `heapq.heappush(heaps[find(x)], x)` 放回堆里。堆里多放一份也没关系，重复的在线电站照样答对。并查集、懒删除都没变。",
+   "idea": "还是原题的「每个电网一个小顶堆，用到时才扔掉下线的堆顶」。麻烦在于：扔掉的电站可能又上线，所以上线时要 `heappush` 放回去。例子里 1 号下线，检查 1 答 2，这时 1 被扔出堆；1 号上线又放回去，2 号下线后检查 2，堆顶又是 1，所以交出 [2, 1]。",
+   "ex": [
+    "和原题一样：拿来 `heapq` 工具箱，它能把一个清单当成「小顶堆」：最小的数永远站在最前面 `heap[0]`。",
+    "",
+    "和原题一样：`Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。",
+    "改了：方法改名叫 `processQueriesBack`（还能回来），`c` 个电站、`connections` 电缆、`queries` 命令。",
+    "和原题一样：并查集：`parent[x]` 是 x 的「带头大哥」，一开始每个电站自己当自己的大哥。`list(range(c + 1))` 是 0 到 c 排一排。",
+    "和原题一样：小帮手 `find`：找到 x 所在电网的总头领。",
+    "和原题一样：只要 x 的大哥不是它自己，就还没到头……",
+    "和原题一样：……顺手让 x 直接认大哥的大哥，下次找得更快（这叫路径压缩）。",
+    "和原题一样：往上走一步。",
+    "和原题一样：走到头了，交出总头领。",
+    "和原题一样：一根根电缆看，`u` 和 `v` 是电缆两头的电站。",
+    "和原题一样：找 `u` 的总头领。",
+    "和原题一样：找 `v` 的总头领。",
+    "和原题一样：两个总头领不一样，说明还是两个电网……",
+    "和原题一样：……让一个头领认另一个当大哥，两个电网合成一个。",
+    "和原题一样：字典 `heaps`：每个电网（用总头领当名字）一个小顶堆，装这个电网里的电站编号。",
+    "和原题一样：从小到大把每个电站放进它电网的堆里。",
+    "和原题一样：找它的总头领。",
+    "和原题一样：这个电网还没有堆……",
+    "和原题一样：……就给它一个空清单。",
+    "和原题一样：放进去。因为是从小到大放的，清单本来就排好了队，天然就是一个小顶堆。",
+    "和原题一样：每个电站在不在线，一开始全都在线（`True`）。",
+    "和原题一样：答案清单。",
+    "和原题一样：一条条命令看，`kind` 是命令种类，`x` 是电站编号。",
+    "和原题一样：种类 2：电站 `x` 下线……",
+    "和原题一样：……记成不在线（`False`）。",
+    "和原题一样：这条命令处理完，`continue` 去看下一条。",
+    "新加的：种类 3：电站 `x` 修好了，重新上线……",
+    "新加的：……记成在线（`True`）。",
+    "新加的：`heappush` 把 `x` 放回它电网的堆里，因为它可能早就被扔掉了。例子里 1 号被扔掉过，这里又放了回去。",
+    "新加的：这条命令处理完，`continue` 去看下一条。",
+    "和原题一样：种类 1（检查）：如果 `x` 自己在线……",
+    "和原题一样：它自己解决，答案就是 `x`。",
+    "和原题一样：处理完，看下一条。",
+    "和原题一样：`x` 不在线：拿出它所在电网的那个堆。",
+    "和原题一样：堆顶（编号最小的）如果已经下线了，就没用了……",
+    "和原题一样：……`heappop` 把它扔掉，永远不用再看它。",
+    "和原题一样：扔完以后堆里还有电站，那堆顶就是在线的、编号最小的……",
+    "和原题一样：把它放进答案。例子里第一次检查答 2，第二次答 1。",
+    "和原题一样：堆空了，这个电网没有在线的电站了……",
+    "和原题一样：……答 -1。",
+    "和原题一样：交出所有检查的结果。例子里交出 [2, 1]。"
+   ]
+  }
+ ]
+}

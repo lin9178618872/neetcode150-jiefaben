@@ -1,0 +1,654 @@
+=== ID: zt-sort-items-by-groups-respecting-dependencies
+大厂真题 · Sort Items by Groups Respecting Dependencies（项目管理）
+题意：给 n 个项目排顺序：同一个小组的要挨在一起，有些项目要等别的先做完；排不出来就交空列表。
+整体思路：排两次队。先给没有小组的项目各发一个自己的新小组。然后：项目和项目之间有「谁先谁后」，小组和小组之间也有（项目 a 要在 b 前面、又不同组，那 a 的组就要在 b 的组前面）。用「先做没人等的，做完把后面的等待数减 1」的办法，分别给项目和小组排好队；谁排不完就说明绕成了圈，交空列表。最后按小组的顺序，把每组的项目按项目顺序依次放出来。例子 2：4 要在 6 前，6 又要在 3 前、3 在 4 前，绕圈了，答案 []。
+复杂度（页面上标的）：时间 O(n + m + e) · 空间 O(n + m + e)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def sortItems(self, n: int, m: int, group: List[int], beforeItems: List[List[int]]) -> List[int]:    ← 定义方法：`n` 个项目，`m` 个小组，`group` 说每个项目属于哪组，`beforeItems` 说每个项目要等哪些项目，交出排好的顺序。
+  3 |         for item in range(n):    ← 先一个一个看项目。
+  4 |             if group[item] == -1:    ← 如果它不属于任何小组（-1）。
+  5 |                 group[item] = m    ← 就给它发一个新的小组编号 `m`，让它自己一个人一组，这样后面就不用特殊照顾它。
+  6 |                 m += 1    ← 小组数量多了一个，`m` 加 1，下一个新组用下一个编号。
+  7 |         item_next = defaultdict(list)    ← `item_next` 是项目的「后面的人」名单：`defaultdict(list)` 是一个字典，没记过的项目自动给一个空列表。
+  8 |         item_need = [0] * n    ← `item_need[x]` 记项目 x 还要等几个项目做完，一开始都是 0。
+  9 |         group_next = defaultdict(list)    ← `group_next` 是小组的「后面的组」名单。
+ 10 |         group_need = [0] * m    ← `group_need[g]` 记小组 g 还要等几个小组做完。
+ 11 |         for item in range(n):    ← 再一个一个看项目，把等待关系记下来。
+ 12 |             for earlier in beforeItems[item]:    ← `earlier` 是要排在 `item` 前面的项目。
+ 13 |                 item_next[earlier].append(item)    ← 在 `earlier` 的名单上写下：你后面有 `item` 等着。
+ 14 |                 item_need[item] += 1    ← `item` 要等的项目多了一个。
+ 15 |                 if group[earlier] != group[item]:    ← 如果这两个项目不在同一组。
+ 16 |                     group_next[group[earlier]].append(group[item])    ← 那 `earlier` 的组也要排在 `item` 的组前面，记到小组的名单上。
+ 17 |                     group_need[group[item]] += 1    ← `item` 的组要等的小组多了一个。
+ 18 |         item_order = self.topo(n, item_next, item_need)    ← 用下面的 `topo` 小帮手给所有项目排队。
+ 19 |         group_order = self.topo(m, group_next, group_need)    ← 再用同一个小帮手给所有小组排队。
+ 20 |         if len(item_order) < n or len(group_order) < m:    ← 如果有项目或小组没排进队（`len` 是数个数），说明有一圈互相等，谁也做不了。
+ 21 |             return []    ← 排不出来，交出空列表。
+ 22 |         items_in_group = defaultdict(list)    ← 准备一个字典 `items_in_group`，每组一个列表。
+ 23 |         for item in item_order:    ← 按项目排好的顺序一个一个看项目。
+ 24 |             items_in_group[group[item]].append(item)    ← 把项目放进它所在小组的列表，这样每组里面的顺序也是对的。
+ 25 |         answer = []    ← 准备一个空列表 `answer` 装最后的顺序。
+ 26 |         for group_id in group_order:    ← 按小组排好的顺序一组一组看。
+ 27 |             answer.extend(items_in_group[group_id])    ← `extend` 把这一组的项目一次全部接到 `answer` 后面，同组的就挨在一起了。
+ 28 |         return answer    ← 交出排好的顺序。
+ 30 |     def topo(self, count, next_nodes, need):    ← 小帮手 `topo`：有 `count` 个东西，`next_nodes` 是「后面的人」名单，`need` 是每个还要等几个，交出排好的队。
+ 31 |         ready = deque()    ← `deque` 是一个两头都能进出的队伍，`ready` 里放「现在就能做」的东西。
+ 32 |         for node in range(count):    ← 一个一个看所有东西。
+ 33 |             if need[node] == 0:    ← 如果它一个都不用等。
+ 34 |                 ready.append(node)    ← 就放进能做的队伍里。
+ 35 |         order = []    ← `order` 记下排好的顺序。
+ 36 |         while ready:    ← 只要还有能做的东西就继续。
+ 37 |             node = ready.popleft()    ← `popleft` 从队伍最前面拿出一个。
+ 38 |             order.append(node)    ← 把它排进顺序里，表示做完了。
+ 39 |             for later in next_nodes[node]:    ← 看所有等着它的东西 `later`。
+ 40 |                 need[later] -= 1    ← 它做完了，`later` 要等的数量少 1。
+ 41 |                 if need[later] == 0:    ← 如果 `later` 不用再等了。
+ 42 |                     ready.append(later)    ← 它也能做了，放进队伍。
+ 43 |         return order    ← 交出排好的顺序。如果有圈，圈里的东西永远进不了队，顺序就会比总数短。
+
+=== ID: zt-power-grid-maintenance
+大厂真题 · Power Grid Maintenance（电网维护）
+题意：很多电站用电缆连成几个电网，电站会一个个下线；每次检查一个电站时，答出由哪个电站来处理。
+整体思路：电网的样子不会变，所以先用并查集把连在一起的电站分成一个个电网。每个电网准备一个小顶堆，装它所有电站的编号，最小的在最上面。下线时只在本子上记一下。检查时，如果自己在线就答自己；否则看它电网的堆顶，堆顶已经下线就扔掉，直到堆顶在线或者堆空了（答 -1）。每个电站最多被扔一次，很快。例子 1：1 下线后检查 1 答 2；2 也下线后检查 2 答 3，答案 [3,2,3]。
+复杂度（页面上标的）：时间 O((c + n + q) log c) · 空间 O(c)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | import heapq    ← 拿来 `heapq` 工具箱，它能把一个清单当成「小顶堆」：最小的数永远站在最前面 `heap[0]`。
+  3 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  4 |     def processQueries(self, c: int, connections: List[List[int]], queries: List[List[int]]) -> List[int]:    ← 定义方法：`c` 个电站，`connections` 是电缆，`queries` 是一条条命令；交出每个「检查」命令的结果。
+  5 |         parent = list(range(c + 1))    ← 并查集：`parent[x]` 是 x 的「带头大哥」，一开始每个电站自己当自己的大哥。`list(range(c + 1))` 是 0 到 c 排一排。
+  6 |         def find(x):    ← 小帮手 `find`：找到 x 所在电网的总头领。
+  7 |             while parent[x] != x:    ← 只要 x 的大哥不是它自己，就还没到头……
+  8 |                 parent[x] = parent[parent[x]]    ← ……顺手让 x 直接认大哥的大哥，下次找得更快（这叫路径压缩）。
+  9 |                 x = parent[x]    ← 往上走一步。
+ 10 |             return x    ← 走到头了，交出总头领。
+ 11 |         for u, v in connections:    ← 一根根电缆看，`u` 和 `v` 是电缆两头的电站。
+ 12 |             root_u = find(u)    ← 找 `u` 的总头领。
+ 13 |             root_v = find(v)    ← 找 `v` 的总头领。
+ 14 |             if root_u != root_v:    ← 两个总头领不一样，说明还是两个电网……
+ 15 |                 parent[root_u] = root_v    ← ……让一个头领认另一个当大哥，两个电网合成一个。
+ 16 |         heaps = {}    ← 字典 `heaps`：每个电网（用总头领当名字）一个小顶堆，装这个电网里的电站编号。
+ 17 |         for station in range(1, c + 1):    ← 从小到大把每个电站放进它电网的堆里。
+ 18 |             root = find(station)    ← 找它的总头领。
+ 19 |             if root not in heaps:    ← 这个电网还没有堆……
+ 20 |                 heaps[root] = []    ← ……就给它一个空清单。
+ 21 |             heaps[root].append(station)    ← 放进去。因为是从小到大放的，清单本来就排好了队，天然就是一个小顶堆。
+ 22 |         online = [True] * (c + 1)    ← 每个电站在不在线，一开始全都在线（`True`）。
+ 23 |         answer = []    ← 答案清单。
+ 24 |         for kind, x in queries:    ← 一条条命令看，`kind` 是命令种类，`x` 是电站编号。
+ 25 |             if kind == 2:    ← 种类 2：电站 `x` 下线……
+ 26 |                 online[x] = False    ← ……记成不在线（`False`）。
+ 27 |                 continue    ← 这条命令处理完，`continue` 去看下一条。
+ 28 |             if online[x]:    ← 种类 1（检查）：如果 `x` 自己在线……
+ 29 |                 answer.append(x)    ← ……它自己解决，答案就是 `x`。例子 1 第一条命令答 3。
+ 30 |                 continue    ← 处理完，看下一条。
+ 31 |             heap = heaps[find(x)]    ← `x` 不在线：拿出它所在电网的那个堆。
+ 32 |             while heap and not online[heap[0]]:    ← 堆顶（编号最小的）如果已经下线了，就没用了……
+ 33 |                 heapq.heappop(heap)    ← ……`heappop` 把它扔掉，永远不用再看它。
+ 34 |             if heap:    ← 扔完以后堆里还有电站，那堆顶就是在线的、编号最小的……
+ 35 |                 answer.append(heap[0])    ← ……把它放进答案。例子 1：1 下线后检查 1，答 2。
+ 36 |             else:    ← 堆空了，这个电网没有在线的电站了……
+ 37 |                 answer.append(-1)    ← ……答 -1。
+ 38 |         return answer    ← 交出所有检查的结果。例子 1 是 [3,2,3]。
+
+=== ID: zt-find-minimum-time-to-reach-last-room-i
+大厂真题 · Find Minimum Time to Reach Last Room I（到达最后一个房间的最少时间 I）
+题意：一个格子地窖，每个房间要到某个时刻才能进。从左上角出发，每走一步花 1 秒，最早什么时候能到右下角？
+整体思路：这是「找最快路线」的题，用 Dijkstra 方法：每次从还没处理的房间里挑最早到达的那个（用小顶堆，它总能马上拿出最小的），从它出发去上下左右的邻居。去邻居要先等到邻居开门（现在时刻和开门时刻取大的），再走 1 秒。如果这样到邻居比以前记的更早，就更新并放进堆里。第一次从堆里拿出右下角时，就是最早时刻。例子 [[0,4],[4,4]]：等到 4 秒走到下面，5 秒到达，再走到右下角是 6 秒，答案 6。
+复杂度（页面上标的）：时间 O(n·m·log(n·m)) · 空间 O(n·m)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | import heapq    ← 要用小顶堆，先把 `heapq` 工具箱拿进来。
+  3 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  4 |     def minTimeToReach(self, moveTime: List[List[int]]) -> int:    ← 定义方法：`moveTime` 是一张表，记着每个房间几秒开门，交出到右下角的最早时刻。类型标注只是说明书。
+  5 |         rows = len(moveTime)    ← `rows` 是有几行。
+  6 |         cols = len(moveTime[0])    ← `cols` 是有几列。
+  7 |         best = []    ← 准备一张表 `best`，记到每个房间的最早时刻。
+  8 |         for r in range(rows):    ← 一行一行地做。
+  9 |             best.append([float('inf')] * cols)    ← 每一行先全填「无穷大」`float('inf')`，意思是还没到过。
+ 10 |         best[0][0] = 0    ← 起点左上角在 0 秒就到了。
+ 11 |         heap = [(0, 0, 0)]    ← 小顶堆 `heap` 里放（到达时刻, 行, 列），先放起点。
+ 12 |         while heap:    ← 只要堆里还有房间没处理，就继续。
+ 13 |             now, r, c = heapq.heappop(heap)    ← `heappop` 拿出到达时刻最早的房间：`now` 是时刻，`r`、`c` 是行和列。
+ 14 |             if r == rows - 1 and c == cols - 1:    ← 如果拿出来的是右下角。
+ 15 |                 return now    ← 它是最早到达的，直接交出这个时刻。
+ 16 |             if now > best[r][c]:    ← 如果这个记录比表上记的晚，说明是过时的旧记录。
+ 17 |                 continue    ← `continue` 跳过它，去拿下一个。
+ 18 |             for nr, nc in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):    ← 看上、下、左、右四个邻居，`nr`、`nc` 是邻居的行和列。
+ 19 |                 if 0 <= nr < rows and 0 <= nc < cols:    ← 邻居要在地窖里面，不能走出边界（`0 <= nr < rows` 是「在 0 和 rows 之间」）。
+ 20 |                     arrive = max(now, moveTime[nr][nc]) + 1    ← 要等邻居开门：现在时刻和开门时刻取大的，再加走路的 1 秒。例子 1：max(0, 4) + 1 = 5。
+ 21 |                     if arrive < best[nr][nc]:    ← 如果比以前记的到达时刻更早。
+ 22 |                         best[nr][nc] = arrive    ← 就把邻居的最早时刻改成它。
+ 23 |                         heapq.heappush(heap, (arrive, nr, nc))    ← `heappush` 把邻居放进堆里，等着以后从它出发。
+ 24 |         return -1    ← 到不了右下角（其实不会发生）就交出 -1。
+
+=== ID: zt-minimum-cost-to-make-at-least-one-valid-path-in-a-grid
+大厂真题 · Minimum Cost to Make at Least One Valid Path in a Grid（使网格图至少有一条有效路径的最小代价）
+题意：每个格子画着一个箭头（右、左、下、上），要从左上角顺着箭头走到右下角，最少要改几个箭头？
+整体思路：把每个格子看成一个小站：顺着箭头走到邻居不花钱（0），往别的方向走就要改箭头，花 1。问题变成「从左上角到右下角最少花多少」。用一条两头都能进的队伍：花 0 的邻居插到队伍最前面，花 1 的排到最后面，这样总是先处理花得少的格子，每个格子记下目前最少花费，变小了才再排一次。例子 1：每一行走到头都要改一次箭头往下，一共改 3 次，答案是 3。
+复杂度（页面上标的）：时间 O(m·n) · 空间 O(m·n)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def minCost(self, grid: List[List[int]]) -> int:    ← 定义方法 `minCost`：`grid` 是画着箭头的表格（1 右、2 左、3 下、4 上），交出最少要改几个箭头。类型标注只是说明书。
+  3 |         rows = len(grid)    ← `rows` 是表格有几行，`len` 是数一数有几个。
+  4 |         cols = len(grid[0])    ← `cols` 是有几列：数一数第 0 行有几个格子。
+  5 |         moves = [(0, 1), (0, -1), (1, 0), (-1, 0)]    ← 四个方向的走法，顺序正好对上箭头 1、2、3、4：右是列加 1，左是列减 1，下是行加 1，上是行减 1。
+  6 |         best = []    ← `best` 是一张表，记下走到每个格子目前最少要花多少，下面一行一行做出来。
+  7 |         for r in range(rows):    ← `range(rows)` 是 0、1……一直到 `rows - 1`，一行一行来。
+  8 |             best.append([float('inf')] * cols)    ← 每一行先填上 `cols` 个「无穷大」（`float('inf')` 比任何数都大），表示还不知道怎么走到。
+  9 |         best[0][0] = 0    ← 起点左上角不用花钱，写 0。
+ 10 |         queue = deque()    ← `queue` 是一条两头都能进出的队伍（`deque`），排着等着往外走的格子。
+ 11 |         queue.append((0, 0))    ← 先把起点 `(0, 0)` 排进去。
+ 12 |         while queue:    ← `while queue` 是「只要队伍里还有格子，就一直做」。
+ 13 |             r, c = queue.popleft()    ← `popleft` 从队伍最前面拿出一个格子，`r, c` 是它的行和列。
+ 14 |             for index in range(4):    ← 四个方向一个一个试，`index` 是 0、1、2、3。
+ 15 |                 dr, dc = moves[index]    ← 拿出这个方向的走法：`dr` 是行要变多少，`dc` 是列要变多少。
+ 16 |                 nr = r + dr    ← `nr` 是邻居的行号。
+ 17 |                 nc = c + dc    ← `nc` 是邻居的列号。
+ 18 |                 if nr < 0 or nr >= rows or nc < 0 or nc >= cols:    ← 邻居跑到表格外面了（`or` 是「或者」，有一个成立就算）……
+ 19 |                     continue    ← ……`continue` 跳过这个方向，试下一个。
+ 20 |                 extra = 1    ← 先假设往这边走要改箭头，花 1。
+ 21 |                 if grid[r][c] == index + 1:    ← 如果这个格子的箭头正好指向这个方向（方向编号是 `index + 1`）……
+ 22 |                     extra = 0    ← ……顺着箭头走，不用改，花 0。
+ 23 |                 if best[r][c] + extra < best[nr][nc]:    ← 如果从这格走过去，比邻居原来记的花费还少（`<` 是「小于」）……
+ 24 |                     best[nr][nc] = best[r][c] + extra    ← ……就把邻居的最少花费改成这个更小的数。
+ 25 |                     if extra == 0:    ← 如果这一步不花钱……
+ 26 |                         queue.appendleft((nr, nc))    ← ……`appendleft` 把邻居插到队伍最前面，马上处理，因为它和现在这格花得一样少。
+ 27 |                     else:    ← `else` 是「不然」：这一步花了 1……
+ 28 |                         queue.append((nr, nc))    ← ……就把邻居排到队伍最后面，等花得少的格子都处理完再轮到它。
+ 29 |         return best[rows - 1][cols - 1]    ← 交出右下角的最少花费。例子 1 是 3：前三行走到头都要改一次箭头往下。
+
+=== ID: zt-regions-cut-by-slashes
+大厂真题 · Regions Cut By Slashes（由斜杠划分区域）
+题意：一个方格图，每格里是 /、\ 或空格，这些斜线把整张图切成了好几块，一共有几块？
+整体思路：把每个小方格沿两条对角线切成 4 个小三角：上 0、右 1、下 2、左 3。用「找组长」的办法（并查集）把连在一起的小三角拉进同一组：`/` 把上和左连起来、右和下连起来；`\` 把上和右、下和左连起来；空格四个全连。相邻格子之间，这格的下三角和下面那格的上三角相连，这格的右三角和右边那格的左三角相连。最后数有几个组长，就是几块。例子 [" /","/ "]：两条斜线把图切成左上和右下 2 块。
+复杂度（页面上标的）：时间 O(n²·α(n)) · 空间 O(n²)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def regionsBySlashes(self, grid: List[str]) -> int:    ← 定义方法：`grid` 是一行一行的字符串，交出区域的块数。类型标注只是说明书。
+  3 |         size = len(grid)    ← `size` 是方格图的边长 n。
+  4 |         parent = list(range(size * size * 4))    ← 每格 4 个小三角，一共 n×n×4 个。`parent` 记每个小三角的「上级」，一开始每个都是自己的上级（自己当组长）。
+  5 |         def find(part):    ← 定义小工具 `find`：找某个小三角所在组的组长。
+  6 |             while parent[part] != part:    ← 上级不是自己，说明它还不是组长，要往上找。
+  7 |                 parent[part] = parent[parent[part]]    ← 顺手让它直接指向爷爷，下次找得更快（路径压缩）。
+  8 |                 part = parent[part]    ← 往上走一层。
+  9 |             return part    ← 走到上级是自己的那个，就是组长，交出去。
+ 10 |         def union(first, second):    ← 定义小工具 `union`：把两个小三角所在的组合并成一组。
+ 11 |             parent[find(first)] = find(second)    ← 让第一组的组长认第二组的组长当上级，两组就并成一组了。
+ 12 |         for row in range(size):    ← 一行一行看，`row` 是第几行。
+ 13 |             for col in range(size):    ← 一列一列看，`col` 是第几列。
+ 14 |                 base = (row * size + col) * 4    ← 算出这个格子的 4 个小三角从几号开始：`base` 是上，`base+1` 右，`base+2` 下，`base+3` 左。
+ 15 |                 char = grid[row][col]    ← `char` 是这个格子里的字符。
+ 16 |                 if char == "/":    ← 如果是 `/`（从左下到右上的斜线）……
+ 17 |                     union(base, base + 3)    ← 上三角和左三角在斜线左上边，连起来。
+ 18 |                     union(base + 1, base + 2)    ← 右三角和下三角在斜线右下边，连起来。
+ 19 |                 elif char == "\\":    ← 如果是反斜杠（Python 里要写成两个 `\\` 才表示一个）……
+ 20 |                     union(base, base + 1)    ← 上三角和右三角在斜线右上边，连起来。
+ 21 |                     union(base + 2, base + 3)    ← 下三角和左三角在斜线左下边，连起来。
+ 22 |                 else:    ← 否则是空格，格子没被切开……
+ 23 |                     union(base, base + 1)    ← 上和右连起来。
+ 24 |                     union(base + 1, base + 2)    ← 右和下连起来。
+ 25 |                     union(base + 2, base + 3)    ← 下和左连起来，这样 4 个全在一组。
+ 26 |                 if row + 1 < size:    ← 如果下面还有一行……
+ 27 |                     union(base + 2, base + 4 * size)    ← 这格的下三角和下面格子的上三角挨着，连起来（下面格子编号多 `4 * size`）。
+ 28 |                 if col + 1 < size:    ← 如果右边还有一列……
+ 29 |                     union(base + 1, base + 4 + 3)    ← 这格的右三角和右边格子（编号多 4）的左三角（再加 3）挨着，连起来。
+ 30 |         regions = 0    ← `regions` 用来数有几块，先是 0。
+ 31 |         for part in range(size * size * 4):    ← 把每个小三角都看一遍。
+ 32 |             if find(part) == part:    ← 如果它自己就是组长，说明找到了一个新的块。
+ 33 |                 regions += 1    ← 块数加 1。
+ 34 |         return regions    ← 交出块数。例子 ["/\\","\\/"] 中间围出一个菱形，一共 5 块。
+
+=== ID: zt-minimize-maximum-component-cost
+大厂真题 · Minimize Maximum Component Cost（最小化连通分量的最大成本）
+题意：一张连通的图，可以删掉一些边，让它最多分成 k 块；每块的成本是块里最重的边，让最大的成本尽量小。
+整体思路：反过来想：一开始把所有边都拿掉，每个点自己一块，一共 `n` 块。再从最轻的边开始一条一条装回去，每装一条能连起两块的边，块数就少 1。块数第一次降到 `k` 时，刚装的那条边就是用到的最重的边，也就是答案。如果一开始 `n` 块就不超过 `k`，一条边都不用留，答案是 0。用「并查集」快速知道两个点是不是已经在同一块。例子 1：装上 2、3、4 三条边后剩 2 块，答案是 4。
+复杂度（页面上标的）：时间 O(E·log E) · 空间 O(n+E)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def minCost(self, n: int, edges: List[List[int]], k: int) -> int:    ← 定义方法：`n` 个点，`edges` 里每项是「点 u、点 v、边重」，`k` 是最多几块，交出最小的最大代价。类型标注只是说明书。
+  3 |         if n <= k:    ← 如果点数本来就不超过 `k`（`<=` 是「小于或等于」）……
+  4 |             return 0    ← ……所有边都删掉，每块都没有边，代价都是 0。
+  5 |         parent = list(range(n))    ← `parent` 是并查集：每个点记着自己的「带头人」，一开始每个点自己带头（`list(range(n))` 是 [0, 1, ……, n-1]）。
+  6 |         def find(x):    ← 定义小帮手 `find`：找到点 `x` 所在那一块的总带头人。
+  7 |             while parent[x] != x:    ← 只要 `x` 不是自己的带头人，就一直往上找。
+  8 |                 parent[x] = parent[parent[x]]    ← 顺手让 `x` 直接指向带头人的带头人，路变短，下次找得更快。
+  9 |                 x = parent[x]    ← 往上走一步。
+ 10 |             return x    ← 交出总带头人。
+ 11 |         by_weight = []    ← `by_weight` 用来按边重排边，先是空的。
+ 12 |         for u, v, weight in edges:    ← 一条一条边拿出来，`u`、`v` 是两头的点，`weight` 是边重。
+ 13 |             by_weight.append((weight, u, v))    ← 把边重放在最前面包成一组放进去，这样排序就按边重排。
+ 14 |         by_weight.sort()    ← `sort` 从轻到重排好。
+ 15 |         groups = n    ← `groups` 是现在一共几块，一开始每个点自己一块，`n` 块。
+ 16 |         for weight, u, v in by_weight:    ← 从最轻的边开始，一条一条装回去。
+ 17 |             root_u = find(u)    ← 找到 `u` 那一块的带头人。
+ 18 |             root_v = find(v)    ← 找到 `v` 那一块的带头人。
+ 19 |             if root_u != root_v:    ← 如果两个带头人不一样，说明这条边能连起两块……
+ 20 |                 parent[root_u] = root_v    ← ……让 `u` 那块跟着 `v` 那块，合成一块。
+ 21 |                 groups -= 1    ← 块数少 1（`-=` 是「减去」）。
+ 22 |                 if groups <= k:    ← 如果块数已经不超过 `k` 了……
+ 23 |                     return weight    ← ……刚装上的这条最重，交出它的边重。例子 1：装上 2、3、4 后剩 2 块，答案是 4。
+ 24 |         return 0    ← 题目保证图是连通的，一定会在上面交出答案，这一行只是保险。
+
+=== ID: zt-minimum-cost-walk-in-weighted-graph
+大厂真题 · Minimum Cost Walk in Weighted Graph（带权图里旅途的最小代价）
+题意：一张每条边有数字的图，问从 s 走到 t（可以绕圈、重复走），路上所有边的数「按位与」起来最小是多少。
+整体思路：「按位与」越与越小，从不变大。所以既然可以随便绕圈，最好的走法就是把同一个连通块里的每条边都走一遍，代价就是这一块所有边权全部与起来。用并查集把连在一起的点分到同一组，每组记下组里所有边权与起来的结果。查询时：两个点不在同一组就答 -1，在同一组就答这组的结果。例子 1：0、1、2、3 一组，7&7&1=1；4 自己一组，所以答 [1,-1]。
+复杂度（页面上标的）：时间 O((n + m + q) · α(n)) · 空间 O(n)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面。
+  2 |     def minimumCost(self, n: int, edges: List[List[int]], query: List[List[int]]) -> List[int]:    ← 定义方法：`n` 是点的个数，`edges` 是边（两个点和边权），`query` 是要回答的问题，交出一串答案。类型标注只是说明书。
+  3 |         parent = list(range(n))    ← 并查集的「找老大」本子：`list(range(n))` 得到 [0,1,2,…]，一开始每个点自己就是自己的老大。
+  4 |         def find(x):    ← 写一个小帮手 `find`：找出点 `x` 所在组的总老大。
+  5 |             while parent[x] != x:    ← 只要 `x` 的老大还不是它自己，就继续往上找。
+  6 |                 parent[x] = parent[parent[x]]    ← 顺手把 `x` 直接挂到「老大的老大」下面，让以后找得更快（这叫路径压缩）。
+  7 |                 x = parent[x]    ← 往上走一步，`x` 换成它的老大。
+  8 |             return x    ← 找到了总老大，交出去。
+  9 |         group_and = [-1] * n    ← 每组记一个「与」的结果。-1 在二进制里全是 1，和任何数与都等于那个数，所以拿它当起点最合适。
+ 10 |         for u, v, w in edges:    ← 一条一条看边：`u`、`v` 是两头的点，`w` 是边权。
+ 11 |             root_u = find(u)    ← 找出 `u` 那组的老大。
+ 12 |             root_v = find(v)    ← 找出 `v` 那组的老大。
+ 13 |             if root_u != root_v:    ← 如果两个老大不一样，说明这两组还没连在一起。
+ 14 |                 parent[root_v] = root_u    ← 把 `v` 那组挂到 `u` 那组下面，两组合成一组。
+ 15 |                 group_and[root_u] = group_and[root_u] & group_and[root_v]    ← 合组后，新组的结果是两组结果再「与」起来（`&` 是按位与）。
+ 16 |             group_and[root_u] = group_and[root_u] & w    ← 再把这条边的权 `w` 也与进去。例子 1：7&7&1 最后得到 1。
+ 17 |         answer = []    ← 准备一个空列表 `answer` 装每个问题的答案。
+ 18 |         for start, end in query:    ← 一个一个看问题：`start` 是起点，`end` 是终点。
+ 19 |             root_s = find(start)    ← 找起点所在组的老大。
+ 20 |             root_t = find(end)    ← 找终点所在组的老大。
+ 21 |             if root_s != root_t:    ← 老大不一样，说明根本走不过去。
+ 22 |                 answer.append(-1)    ← 走不到就答 -1。例子 1 里 3 到 4 就是这样。
+ 23 |             else:    ← 否则就是在同一组里。
+ 24 |                 answer.append(group_and[root_s])    ← 答这组所有边权与起来的结果，这是能做到的最小代价。
+ 25 |         return answer    ← 所有问题都答完，交出答案列表。
+
+=== ID: zt-lexicographically-smallest-equivalent-string
+大厂真题 · Lexicographically Smallest Equivalent String（按字典序排列最小的等效字符串）
+题意：两串字符串一对一对告诉你哪些字母算一样，把第三串的每个字母都换成和它一样的字母里最小的那个。
+整体思路：把一样的字母拉到同一组，用「带头大哥」的办法（并查集）：每组选一个总大哥，合并两组时永远让更小的字母当总大哥。这样每组的总大哥就是组里最小的字母。最后把 baseStr 里每个字母换成它那组的总大哥，就是最小的结果。例子 1：[m,p]、[a,o]、[k,r,s]、[e,i] 四组，"parser" 变成 "makkek"。
+复杂度（页面上标的）：时间 O((n + m) · 26) · 空间 O(26)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def smallestEquivalentString(self, s1: str, s2: str, baseStr: str) -> str:    ← 定义方法：`s1`、`s2` 一对一对告诉我们哪些字母一样，`baseStr` 是要变小的字符串，交出变完的字符串。
+  3 |         parent = {}    ← `parent` 是字典，记每个字母的「带头大哥」。
+  4 |         for letter in "abcdefghijklmnopqrstuvwxyz":    ← 26 个小写字母一个一个拿出来。
+  5 |             parent[letter] = letter    ← 一开始每个字母自己当自己的大哥。
+  7 |         def find(letter):    ← 小帮手 `find`：找到这个字母所在小组的总大哥。
+  8 |             while parent[letter] != letter:    ← 大哥不是自己，说明上面还有人，继续往上找。
+  9 |                 letter = parent[letter]    ← 往上走一层。
+ 10 |             return letter    ← 找到总大哥，交出它；每组的总大哥都是这组里最小的字母。
+ 12 |         for i in range(len(s1)):    ← 一对一对看 `s1[i]` 和 `s2[i]`，它们是一样的字母。
+ 13 |             root_a = find(s1[i])    ← 找第一个字母的总大哥。
+ 14 |             root_b = find(s2[i])    ← 找第二个字母的总大哥。
+ 15 |             if root_a < root_b:    ← 字母能直接比大小，`<` 是「排在字母表前面」。如果第一组的大哥更小……
+ 16 |                 parent[root_b] = root_a    ← ……就让第二组的大哥认它当大哥，两组合并，总大哥还是最小的那个。
+ 17 |             elif root_b < root_a:    ← 反过来第二组的大哥更小（`elif` 是「否则如果」）……
+ 18 |                 parent[root_a] = root_b    ← ……就让第一组的大哥认它；两个大哥一样说明本来就是一组，什么都不做。
+ 19 |         answer = []    ← `answer` 用来一个一个装新字母。
+ 20 |         for letter in baseStr:    ← 看 `baseStr` 的每个字母。
+ 21 |             answer.append(find(letter))    ← 换成它那组里最小的字母（就是总大哥）。
+ 22 |         return "".join(answer)    ← `"".join` 把字母粘成字符串交出。例子 2：o 和 d、e 一组，最小是 d，"hold" 变成 "hdld"。
+
+=== ID: zt-similar-string-groups
+大厂真题 · Similar String Groups（相似字符串组）
+题意：一堆字母相同的单词，对调两个字母就能变成对方的算「相似」，相似的连成一组，问一共几组。
+整体思路：把每个单词当成一个人，相似的两个人拉手，拉到一起的人算一组。用「带头大哥」的办法（并查集）：每组有一个总大哥，两人相似就把两组的大哥合并，组数减 1。看两个单词相似，只要数不一样的位置：最多 2 个就相似。例子：tars 和 rats 相似，rats 和 arts 相似，三个成一组；star 跟谁都不相似，自己一组，答 2。
+复杂度（页面上标的）：时间 O(n²·m) · 空间 O(n)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def numSimilarGroups(self, strs: list[str]) -> int:    ← 定义方法：`strs` 是一串单词，交出能分成几组。类型标注只是说明书。
+  3 |         count = len(strs)    ← `count` 是单词的个数，`len` 用来数个数。
+  4 |         parent = list(range(count))    ← `parent` 记每个单词的「带头大哥」，一开始每个人自己当自己的大哥：[0, 1, 2, …]。
+  6 |         def find(x):    ← 小帮手 `find`：找到第 `x` 个单词所在小组的总大哥。
+  7 |             while parent[x] != x:    ← 只要 `x` 的大哥不是自己，说明上面还有人，继续往上找。
+  8 |                 parent[x] = parent[parent[x]]    ← 顺手让 `x` 直接认爷爷当大哥，下次找得更快（路径变短）。
+  9 |                 x = parent[x]    ← 往上走一层。
+ 10 |             return x    ← 走到大哥是自己的人，他就是这组的总大哥，交出他。
+ 12 |         def is_similar(a, b):    ← 小帮手 `is_similar`：看两个单词 `a`、`b` 是不是「相似」。
+ 13 |             diff = 0    ← `diff` 数两个单词有几个位置的字母不一样。
+ 14 |             for i in range(len(a)):    ← `range(len(a))` 一个位置一个位置地比。
+ 15 |                 if a[i] != b[i]:    ← 这个位置的字母不一样（`!=` 是「不等于」）。
+ 16 |                     diff += 1    ← 不一样的位置多数一个。
+ 17 |                     if diff > 2:    ← 超过 2 个位置不一样，换一次（只能动两个位置）肯定变不过去。
+ 18 |                         return False    ← 马上交出「不相似」，不用再比后面了。
+ 19 |             return True    ← 最多 2 个位置不一样就相似：0 个是一模一样；字母本来就一样多，所以不一样正好是 2 个时，交换这两个就相等了。
+ 21 |         groups = count    ← `groups` 先当每个单词自己一组，一共 `count` 组，之后每合并一次就少一组。
+ 22 |         for i in range(count):    ← 外层 `i` 选一个单词。
+ 23 |             for j in range(i + 1, count):    ← 内层 `j` 选它后面的每个单词，这样每一对只看一次。
+ 24 |                 root_i = find(i)    ← 找 `i` 的总大哥。
+ 25 |                 root_j = find(j)    ← 找 `j` 的总大哥。
+ 26 |                 if root_i == root_j:    ← 两个已经在同一组了……
+ 27 |                     continue    ← ……`continue` 跳过这一对，不用再比字母，省时间。
+ 28 |                 if is_similar(strs[i], strs[j]):    ← 如果这两个单词相似。例子："tars" 和 "rats" 只有第 0、2 位不一样，相似。
+ 29 |                     parent[root_i] = root_j    ← 让 `i` 组的总大哥认 `j` 组的总大哥当大哥，两组合成一组。
+ 30 |                     groups -= 1    ← 合成一组后，组数少 1。
+ 31 |         return groups    ← 交出最后剩几组。例子 ["tars","rats","arts","star"] 交出 2。
+
+=== ID: zt-super-egg-drop
+大厂真题 · Super Egg Drop（鸡蛋掉落）
+题意：有 k 个鸡蛋和 n 层楼，最坏情况下最少扔几次，才能确定鸡蛋不会碎的最高楼层？
+整体思路：把问题倒过来问：如果只能扔 `moves` 次、手里有 `eggs` 个鸡蛋，最多能搞定多高的楼？记成 `floors[eggs]`。多给一次机会时，先在某层扔一个蛋：碎了，就用剩下的蛋和剩下的次数查下面那些层；没碎，就用同样多的蛋和剩下的次数查上面那些层；再加上这一层本身。所以新的楼高 = 碎了能查的 + 没碎能查的 + 1。次数一次一次加，直到 k 个蛋能搞定的楼高够 n 层为止。例子 k=2、n=6：扔 1 次能查 1 层，2 次能查 3 层，3 次能查 6 层，答案 3。
+复杂度（页面上标的）：时间 O(k·n) · 空间 O(k)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def superEggDrop(self, k: int, n: int) -> int:    ← 定义方法：`k` 是鸡蛋个数，`n` 是楼层数，交出最少要扔几次。类型标注只是说明书。
+  3 |         floors = [0] * (k + 1)    ← 准备一排格子 `floors`，`floors[eggs]` 表示有 `eggs` 个蛋时、用现在的次数最多能查清多高的楼。一开始一次都没扔，全是 0。
+  4 |         moves = 0    ← `moves` 记已经用了几次机会，一开始是 0。
+  5 |         while floors[k] < n:    ← 只要 k 个蛋能查清的楼还不够 `n` 层，就继续多给一次机会。
+  6 |             moves += 1    ← 机会多加 1 次。
+  7 |             for eggs in range(k, 0, -1):    ← 从 `k` 个蛋倒着算到 1 个蛋（`range(k, 0, -1)` 是 k、k-1……1）。倒着算是为了让 `floors[eggs - 1]` 还是上一轮的旧数字。
+  8 |                 floors[eggs] = floors[eggs] + floors[eggs - 1] + 1    ← 新楼高 = 没碎时上面能查的 `floors[eggs]` + 碎了时下面能查的 `floors[eggs - 1]` + 扔的这一层自己。例子 2 个蛋：0→1→3→6。
+  9 |         return moves    ← 楼高够了，交出用掉的次数。例子 k=2、n=6 交出 3。
+
+=== ID: zt-all-possible-full-binary-trees
+大厂真题 · All Possible Full Binary Trees（所有可能的真二叉树）
+题意：用 n 个值为 0 的节点，搭出所有可能的真二叉树（每个节点要么没孩子、要么正好 2 个孩子）。
+整体思路：这种树的节点数一定是单数：根加上左右两棵同样的树，每棵也是单数。要搭 n 个节点的树，先拿 1 个当根，剩下 n-1 个分给左右两边，左边分 1、3、5……个。左边每种搭法配右边每种搭法，就是一棵新树。小的树会被反复用到，搭好一次就记在本子上。例子 n=7：左右分法 1+5、3+3、5+1，一共 2+1+2=5 棵，答 5 棵树。
+复杂度（页面上标的）：时间 O(2^n) · 空间 O(2^n)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def allPossibleFBT(self, n: int) -> list[TreeNode | None]:    ← 定义方法：`n` 是节点个数，交出所有树的根节点列表。`TreeNode` 是题目准备好的树节点。
+  3 |         if n % 2 == 0:    ← `%` 是求余数，余数是 0 说明 `n` 是双数……
+  4 |             return []    ← ……双数个节点搭不出这种树，交出空列表。
+  5 |         memo = {1: [TreeNode(0)]}    ← 记事本 `memo`：几个节点 → 能搭出的所有树。1 个节点只有一种：一个孤零零的节点 `TreeNode(0)`。
+  7 |         def build(count):    ← 小帮手 `build`：交出用 `count` 个节点能搭出的所有树。
+  8 |             if count in memo:    ← 如果记事本里已经有答案了（`in` 是问「有没有」）……
+  9 |                 return memo[count]    ← ……直接拿出来用，不用重新搭。
+ 10 |             trees = []    ← 准备一个空篮子 `trees` 装搭好的树。
+ 11 |             for left_count in range(1, count, 2):    ← 左边分到的节点数从 1 开始，每次加 2（只能是单数），`range(1, count, 2)` 就是 1、3、5……
+ 12 |                 right_count = count - 1 - left_count    ← 右边分到的是剩下的：总数减去根的 1 个再减去左边的。例子 7 个：左 1 右 5、左 3 右 3、左 5 右 1。
+ 13 |                 for left_tree in build(left_count):    ← 左边的每一种搭法……
+ 14 |                     for right_tree in build(right_count):    ← ……配上右边的每一种搭法……
+ 15 |                         trees.append(TreeNode(0, left_tree, right_tree))    ← ……新做一个根 `TreeNode(0, 左, 右)`，把它们接上，放进篮子。
+ 16 |             memo[count] = trees    ← 搭完了，记到记事本上，下次直接用。
+ 17 |             return trees    ← 交出这些树。
+ 19 |         return build(n)    ← 从 `n` 个节点开始搭，交出所有树。例子 n=7 交出 5 棵，n=3 交出 1 棵。
+
+=== ID: zt-greatest-sum-divisible-by-three
+大厂真题 · Greatest Sum Divisible by Three（可被三整除的最大和）
+题意：从一串数里挑一些加起来，和要能被 3 整除，求这个和最大是多少。
+整体思路：准备三个格子：`best[0]`、`best[1]`、`best[2]` 分别记「除以 3 余 0、余 1、余 2 的最大和」，-1 表示还凑不出来。每来一个数，就试着把它加到三个格子的和上，看新的和余几，比那个格子记的大就更新。最后余 0 的那个格子就是答案。例子 [3,6,5,1,8]：选 3、6、1、8，和是 18。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面。
+  2 |     def maxSumDivThree(self, nums: list[int]) -> int:    ← 定义方法：`nums` 是一串正整数，交出能被 3 整除的最大和。类型标注只是说明书。
+  3 |         best = [0, -1, -1]    ← 三个格子：余 0 的最大和一开始是 0（一个都不选），余 1、余 2 还凑不出来，先写 -1。
+  4 |         for number in nums:    ← 一个一个看数字 `number`。
+  5 |             new_best = best.copy()    ← `copy()` 抄一份新格子，免得这一轮刚更新的结果又被拿来用，把同一个数加两次。
+  6 |             for remainder in range(3):    ← 试三个旧格子，`remainder` 是 0、1、2。
+  7 |                 if best[remainder] == -1:    ← 这个格子还凑不出来（是 -1）……
+  8 |                     continue    ← ……就跳过它，`continue` 是直接看下一个。
+  9 |                 total = best[remainder] + number    ← 把这个数加到这个格子的和上，得到新的和 `total`。
+ 10 |                 if total > new_best[total % 3]:    ← `%` 是求余数，`total % 3` 告诉我们新的和该放进哪个格子；比那里记的大吗？
+ 11 |                     new_best[total % 3] = total    ← 大就换成新的和。
+ 12 |             best = new_best    ← 这个数看完了，用新格子换掉旧格子。
+ 13 |         return best[0]    ← 全部看完，余 0 的格子就是答案。例子 [4]：只能一个都不选，答 0。
+
+=== ID: zt-find-the-original-typed-string-ii
+大厂真题 · Find the Original Typed String II（找到初始输入字符串 II）
+题意：屏幕上的字可能有字母被多按了几下，原来的字至少有 k 个字母，问原来的字有几种可能。
+整体思路：把连在一起的相同字母分成一组，每组原来可以是 1 个到整组那么多个，所以不管长度的话，总方案数就是每组大小乘起来。可是原来的字至少要 k 个字母，所以要减掉「太短」的方案。如果组数已经不少于 k，每种方案都够长，直接交出乘积。否则用一张表 `ways[j]` 记「前面几组凑出长度 j 的方案数」，一组一组往里加，算出所有长度小于 k 的方案，再从总数里减掉。例子 "aabbccdd"、k=7：4 组每组 2 个，总共 16 种，长度 4、5、6 的共 11 种，答案 16-11=5。
+复杂度（页面上标的）：时间 O(n + k²) · 空间 O(n + k)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def possibleStringCount(self, word: str, k: int) -> int:    ← 定义方法：`word` 是屏幕上的字，`k` 是原来最少的字母个数，交出方案数。类型标注只是说明书。
+  3 |         MOD = 10**9 + 7    ← 答案可能特别大，题目要我们除以 `MOD` 取余数（`10**9` 就是 10 的 9 次方）。
+  4 |         groups = []    ← 一个空列表 `groups`，用来记每一组连在一起的相同字母有几个。
+  5 |         run = 1    ← `run` 记当前这一组已经数到几个，第一个字母先算 1 个。
+  6 |         for i in range(1, len(word)):    ← 从第 2 个字母（位置 1）开始一个个往后看。
+  7 |             if word[i] == word[i - 1]:    ← 如果这个字母和前一个一样，说明还在同一组里。
+  8 |                 run += 1    ← 这一组的个数加 1。
+  9 |             else:    ← 否则就是换了一个新字母，上一组结束了。
+ 10 |                 groups.append(run)    ← 把上一组的个数放进 `groups`。
+ 11 |                 run = 1    ← 新的一组从 1 个开始数。
+ 12 |         groups.append(run)    ← 循环结束后，最后一组还没放进去，补上。例子 "aabbccdd" 得到 [2,2,2,2]。
+ 13 |         total = 1    ← `total` 准备算「不管长度时一共几种」，从 1 开始乘。
+ 14 |         for size in groups:    ← 一组一组看，`size` 是这组的个数。
+ 15 |             total = total * size % MOD    ← 这组原来可能是 1 到 `size` 个，有 `size` 种选法，乘进去再取余数。例子 2×2×2×2=16。
+ 16 |         if len(groups) >= k:    ← 如果组数不少于 `k`：每组最少留 1 个，长度也够 `k` 了。
+ 17 |             return total    ← 那所有方案都合格，直接交出 `total`。
+ 18 |         ways = [0] * k    ← 否则准备一张表 `ways`，`ways[j]` 表示凑出长度正好是 `j` 的方案数，只记比 `k` 短的长度。
+ 19 |         ways[0] = 1    ← 一组都还没放时，长度 0 有 1 种方案（什么都没有）。
+ 20 |         for size in groups:    ← 把每一组依次加进来，`size` 是这组的个数。
+ 21 |             prefix = [0] * (k + 1)    ← 准备前缀和表 `prefix`：`prefix[j]` 是 `ways` 前 `j` 个格子加起来的和，方便很快算一段的和。
+ 22 |             for j in range(k):    ← `j` 从 0 走到 `k-1`，把前缀和一格一格算出来。
+ 23 |                 prefix[j + 1] = (prefix[j] + ways[j]) % MOD    ← 前 `j+1` 个的和 = 前 `j` 个的和 + `ways[j]`，记得取余数。
+ 24 |             new_ways = [0] * k    ← 新的一张表 `new_ways`，记加上这一组以后的方案数。
+ 25 |             for j in range(1, k):    ← 新长度 `j` 至少是 1（这组至少留 1 个字母），所以从 1 开始。
+ 26 |                 left = max(0, j - size)    ← 这组留 1 到 `size` 个，所以以前的长度在 `j-size` 到 `j-1` 之间；`max` 保证左边不小于 0。
+ 27 |                 new_ways[j] = (prefix[j] - prefix[left]) % MOD    ← 这一段的方案数之和 = `prefix[j] - prefix[left]`，一下子就算出来，`%` 让结果不变成负数。
+ 28 |             ways = new_ways    ← 新表算好了，换掉旧表。
+ 29 |         too_short = 0    ← `too_short` 用来数所有「长度不够 `k`」的方案。
+ 30 |         for j in range(k):    ← 把长度 0 到 `k-1` 的方案都看一遍。
+ 31 |             too_short = (too_short + ways[j]) % MOD    ← 加起来，记得取余数。例子 k=7 时，长度 4、5、6 分别有 1、4、6 种，共 11 种。
+ 32 |         return (total - too_short) % MOD    ← 总数减掉太短的，就是答案；`%` 让结果保持不是负数。例子 16-11=5。
+
+=== ID: zt-number-of-ways-to-paint-n-3-grid
+大厂真题 · Number of Ways to Paint N × 3 Grid（给 N x 3 网格图涂色的方案数）
+题意：给 n 行 3 列的格子涂红、黄、绿三色，挨着的格子不能同色，一共几种涂法？
+整体思路：一行 3 个格子的涂法只有两种样子：「两头一样」像 红黄红（6 种），和「三个都不同」像 红黄绿（6 种）。一行一行往下涂：上一行是「两头一样」时，下一行有 3 种「两头一样」和 2 种「三个都不同」可以接；上一行是「三个都不同」时，下一行有 2 种「两头一样」和 2 种「三个都不同」可以接。只要记住两种样子各有多少种，一行一行算下去，最后加起来。例子 n=2：6×3+6×2=30，6×2+6×2=24，合起来 54。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def numOfWays(self, n: int) -> int:    ← 定义方法：`n` 是格子有几行，交出涂法的数量。类型标注只是说明书。
+  3 |         mod = 10**9 + 7    ← `mod` 是 1000000007，答案太大时要除以它取余数（`**` 是乘方，10**9 就是 10 的 9 次方）。
+  4 |         two_color = 6    ← `two_color`：第一行用「两头一样」的样子（像 红黄红），一共有 6 种。
+  5 |         three_color = 6    ← `three_color`：第一行用「三个都不同」的样子（像 红黄绿），也有 6 种。
+  6 |         for _ in range(n - 1):    ← 第一行算好了，还要再涂 `n - 1` 行；`_` 表示这个数字我们用不到，只是数次数。
+  7 |             new_two = (two_color * 3 + three_color * 2) % mod    ← 新一行是「两头一样」的数量：上一行两头一样的每种能接 3 种，三个不同的每种能接 2 种；`%` 是取余数，防止数字太大。
+  8 |             new_three = (two_color * 2 + three_color * 2) % mod    ← 新一行是「三个都不同」的数量：两种样子的每一种都能接 2 种。
+  9 |             two_color = new_two    ← 把新算出的「两头一样」数量存回去，给下一行用。
+ 10 |             three_color = new_three    ← 把新算出的「三个都不同」数量也存回去。例子 n=2 时变成 30 和 24。
+ 11 |         return (two_color + three_color) % mod    ← 两种样子加起来就是全部涂法，再取一次余数交出去。例子 n=2：30 + 24 = 54。
+
+=== ID: zt-maximum-total-damage-with-spell-casting
+大厂真题 · Maximum Total Damage With Spell Casting（施咒的最大总伤害）
+题意：一堆咒语各有伤害值，用了伤害 x 的咒语就不能用伤害差 1 或差 2 的，求最大总伤害。
+整体思路：相同伤害的咒语要用就全用，所以先数每个伤害值有几个，再把不同的伤害值从小到大排好。`best[k]` 表示只看前 `k` 个伤害值时最多能打多少。轮到第 `i` 个值时有两个选择：不用它，就是 `best[i]`；用它，就只能接上比它小 3 以上的那些值，用一根指针 `j` 找到这条分界线，得到 `best[j]` 加上它的全部伤害。两个选大的。例子 [1,1,3,4]：用两个 1 和 4，答 6。
+复杂度（页面上标的）：时间 O(n log n) · 空间 O(n)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def maximumTotalDamage(self, power: List[int]) -> int:    ← 定义方法：`power` 是每个咒语的伤害，交出最大总伤害。类型标注只是说明书。
+  3 |         count = Counter(power)    ← `Counter` 是数数机：数出每个伤害值出现了几次。例子 [1,1,3,4]：1 有 2 个，3 和 4 各 1 个。
+  4 |         values = sorted(count)    ← 把不同的伤害值从小到大排好：[1,3,4]。
+  5 |         best = [0] * (len(values) + 1)    ← `best[k]` 记「只用前 `k` 个伤害值最多能打多少」，`best[0]` 是一个都不看，等于 0。
+  6 |         j = 0    ← `j` 是一根指针，指向第一个「离现在的值太近、不能一起用」的伤害值。
+  7 |         for i in range(len(values)):    ← 一个一个看排好的伤害值，`i` 是第几个。
+  8 |             while values[j] < values[i] - 2:    ← 比现在的值小 3 以上的值可以一起用，就把指针往右挪，挪到第一个太近的值。
+  9 |                 j += 1    ← 指针右移一格。因为值越来越大，指针只会往右走，不用回头。
+ 10 |             take = best[j] + values[i] * count[values[i]]    ← 用这个值：前 `j` 个值能打的最多伤害，加上这个值乘它的个数。例子用 4 时：`best[1]` = 2，加 4 等于 6。
+ 11 |             skip = best[i]    ← 不用这个值：就等于前 `i` 个值的最好结果。
+ 12 |             best[i + 1] = max(take, skip)    ← `max` 选两种里大的，记作前 `i + 1` 个值的最好结果。
+ 13 |         return best[len(values)]    ← 看完全部伤害值的最好结果就是答案。例子答 6。
+
+=== ID: zt-knight-dialer
+大厂真题 · Knight Dialer（骑士拨号器）
+题意：国际象棋的马在电话键盘上按「日」字跳，跳 n-1 次，能拨出几种不同的 n 位号码？
+整体思路：先把每个数字能跳到哪些数字列出来（比如 1 能跳到 6 和 8，5 哪也去不了）。然后用一张小表 `ways` 记住：号码最后一位停在每个数字上，有几种拨法。一开始每个数字各 1 种（只拨一位）。每多跳一步，就把每个数字的拨法数「送」给它能跳到的数字，得到新表。跳完 n-1 步，把 10 个数字的拨法加起来就是答案，数太大就一路取余。例子 n=2：每个数字能跳的地方加起来是 20 个，答案 20。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def knightDialer(self, n: int) -> int:    ← 定义方法：`n` 是号码长度，交出拨法的个数。类型标注只是说明书。
+  3 |         MOD = 10 ** 9 + 7    ← 题目要我们对 10 的 9 次方加 7 取余，`**` 是乘方，先把这个数存起来。
+  4 |         jumps = [[4, 6], [6, 8], [7, 9], [4, 8], [0, 3, 9], [], [0, 1, 7], [2, 6], [1, 3], [2, 4]]    ← 列一张跳跃表：第几个格子就是从数字几出发能跳到哪里。比如 `jumps[0]` 是 [4, 6]，5 是空的，哪也跳不了。
+  5 |         ways = [1] * 10    ← `ways` 是 10 个 1（`[1] * 10` 把 1 复制 10 份）：只拨一位时，停在每个数字上各有 1 种拨法。
+  6 |         for step in range(n - 1):    ← 要再跳 `n - 1` 次，每次算一张新表。`step` 只是数次数。
+  7 |             new_ways = [0] * 10    ← 新表先全是 0。
+  8 |             for digit in range(10):    ← 看每个出发的数字 `digit`。
+  9 |                 for next_digit in jumps[digit]:    ← 看它能跳到的每个数字 `next_digit`。
+ 10 |                     new_ways[next_digit] = (new_ways[next_digit] + ways[digit]) % MOD    ← 把出发数字的拨法数加到落脚数字上，`%` 取余让数字别太大。
+ 11 |             ways = new_ways    ← 这一步算完，新表变成现在的表。
+ 12 |         total = 0    ← 最后来加总，`total` 一开始 0。
+ 13 |         for count in ways:    ← 把 10 个数字上的拨法一个个拿出来。
+ 14 |             total = (total + count) % MOD    ← 加进总数，同样取余。
+ 15 |         return total    ← 交出总数。例子 n=2 交出 20。
+
+=== ID: zt-maximum-earnings-from-taxi
+大厂真题 · Maximum Earnings From Taxi（出租车的最大盈利）
+题意：开出租车只能往前走，一次只拉一位乘客，挑哪些订单接才能赚最多钱？
+整体思路：开车只能往前，所以从地点 1 一个一个往后算：开到每个地点最多能赚多少。到一个地点时，要么这里没人下车，钱和上一个地点一样；要么有人在这里下车，那就是「到他上车点时最多的钱 + 这一单的钱」。几种情况取最大的。先把订单按下车点分好，算起来就快。例子 2：3→10 赚 9，10→12 赚 5，13→18 赚 6，一共 20。
+复杂度（页面上标的）：时间 O(n + m) · 空间 O(n + m)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def maxTaxiEarnings(self, n: int, rides: List[List[int]]) -> int:    ← 定义方法：`n` 是路上有几个地点，`rides` 里每单是 [上车点, 下车点, 小费]，交出最多赚多少钱。
+  3 |         rides_ending_at = defaultdict(list)    ← `defaultdict(list)` 是一本字典，查一个没记过的地点会自动给一个空列表；这里按下车点把订单分好。
+  4 |         for start, end, tip in rides:    ← 一单一单拿出来，拆成上车点 `start`、下车点 `end`、小费 `tip`。
+  5 |             rides_ending_at[end].append((start, end - start + tip))    ← 在下车点 `end` 那一页记上：从哪上车、这单能赚多少（路程 `end - start` 加小费）。
+  6 |         best = [0] * (n + 1)    ← `best[place]` 表示开到地点 `place` 时最多已经赚了多少，一开始都是 0。
+  7 |         for place in range(1, n + 1):    ← 从地点 1 一路开到地点 `n`。
+  8 |             best[place] = best[place - 1]    ← 第一种可能：在这里没有乘客下车，钱和上一个地点一样多。
+  9 |             for start, money in rides_ending_at[place]:    ← 第二种可能：有乘客在这里下车，看每一单在这里下车的订单。
+ 10 |                 best[place] = max(best[place], best[start] + money)    ← 到上车点时最多赚的钱加上这一单的钱，和现在的比，留大的。
+ 11 |         return best[n]    ← 交出开到终点时最多赚的钱。例子 1：在 2 上车到 5，赚 5 - 2 + 4 = 7。
+
+=== ID: zt-minimum-swaps-to-make-sequences-increasing
+大厂真题 · Minimum Swaps To Make Sequences Increasing（使序列递增的最小交换次数）
+题意：两排一样长的数，可以对调同一位置的上下两个数，最少几次让两排都严格递增（越来越大）？
+整体思路：从左往右一个位置一个位置看，只记两个数：`keep` 是「这个位置不对调」时前面最少对调了几次，`swap` 是「这个位置对调」时最少对调了几次。到下一个位置时看两种情况：如果不对调就已经顺了，那么前一个怎样，这一个就跟着怎样；如果交叉着也顺，那么前一个对调、这一个不对调（或反过来）也行。每次都挑次数少的。最后两种里挑小的。例子 [1,3,5,4] 和 [1,2,3,7]：只要把最后一个位置对调，答案是 1。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def minSwap(self, nums1: list[int], nums2: list[int]) -> int:    ← 定义方法：`nums1`、`nums2` 是上下两排数字，交出最少对调次数。类型标注只是说明书。
+  3 |         keep = 0    ← `keep`：第 0 个位置不对调，用了 0 次。
+  4 |         swap = 1    ← `swap`：第 0 个位置对调，用了 1 次。
+  5 |         for i in range(1, len(nums1)):    ← 从第 1 个位置看到最后，`range(1, len(nums1))` 就是 1、2、3……，`i` 是现在的位置。
+  6 |             new_keep = len(nums1)    ← 先把「这个位置不对调」的次数设成一个很大的数（总长度，不可能用这么多次），表示还没找到办法。
+  7 |             new_swap = len(nums1)    ← 「这个位置对调」的次数也先设成很大的数。
+  8 |             if nums1[i - 1] < nums1[i] and nums2[i - 1] < nums2[i]:    ← 情况一：上排和下排各自都比前一个大（`and` 是「并且」），说明两个位置的做法可以一样。
+  9 |                 new_keep = keep    ← 前一个不对调、这一个也不对调：次数和 `keep` 一样。
+ 10 |                 new_swap = swap + 1    ← 前一个对调、这一个也对调：次数是 `swap` 再加 1。
+ 11 |             if nums1[i - 1] < nums2[i] and nums2[i - 1] < nums1[i]:    ← 情况二：交叉着比也是变大的（前一个上排小于这一个下排，前一个下排小于这一个上排），说明两个位置的做法可以不一样。
+ 12 |                 new_keep = min(new_keep, swap)    ← 前一个对调、这一个不对调：用 `swap` 次，和原来的比，`min` 留下小的。
+ 13 |                 new_swap = min(new_swap, keep + 1)    ← 前一个不对调、这一个对调：用 `keep + 1` 次，也和原来的比，留下小的。
+ 14 |             keep = new_keep    ← 这个位置算完了，把新的「不对调」次数存进 `keep`，给下一个位置用。
+ 15 |             swap = new_swap    ← 把新的「对调」次数存进 `swap`。
+ 16 |         return min(keep, swap)    ← 最后一个位置对不对调都行，交出两个里小的那个。例子 1：最后 `keep` 是 2、`swap` 是 1，答案 1。
+
+=== ID: zt-maximum-subarray-sum-with-one-deletion
+大厂真题 · Maximum Subarray Sum with One Deletion（删除一次得到子数组最大和）
+题意：选一段连续的数，可以删掉其中最多一个（删完不能空），让剩下的和最大。
+整体思路：从左往右走，每到一个数记两个账：一个是「到这里为止、一个没删」的一段最大和，一个是「到这里为止、已经删了一个」的一段最大和。没删的：要么接上前面，要么从自己重新开始。删了一个的：要么以前删过、现在接上自己，要么现在把自己删掉、留下前面没删过的那段。每一步都拿这两个数和答案比一比。因为至少要留一个数，答案一开始取第一个数。例子 1：[1,-2,0,3] 删掉 -2 得 4。
+复杂度（页面上标的）：时间 O(n) · 空间 O(1)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def maximumSum(self, arr: list[int]) -> int:    ← 定义方法：`arr` 是一串整数，交出（最多删一个数后）一段连续数字的最大和。
+  3 |         keep_all = arr[0]    ← `keep_all`：以当前这个数结尾、一个都没删的一段，最大和是多少。只有第一个数时就是它自己。
+  4 |         deleted_one = 0    ← `deleted_one`：以当前位置结尾、已经删掉了一个数的一段，最大和。开头删掉第一个数时和是 0（后面一定会再接上数字，不会是空的）。
+  5 |         best = arr[0]    ← 目前最好的答案，先是第一个数自己。
+  6 |         for i in range(1, len(arr)):    ← 从第二个数开始往后看（`range(1, ...)` 从 1 数起）。
+  7 |             number = arr[i]    ← `number` 是现在这个数。
+  8 |             deleted_one = max(deleted_one + number, keep_all)    ← 已删一个的最好结果有两条路：以前就删过，现在接上 `number`；或者现在删掉 `number`，前面没删过的那段直接留下。取大的（`max`）。
+  9 |             keep_all = max(keep_all + number, number)    ← 没删的最好结果：接在前面那段后面，或者干脆从 `number` 重新开始，取大的。
+ 10 |             if keep_all > best:    ← 没删的这段比目前最好的大……
+ 11 |                 best = keep_all    ← ……就更新答案。
+ 12 |             if deleted_one > best:    ← 删过一个的这段比目前最好的大……
+ 13 |                 best = deleted_one    ← ……也更新答案。
+ 14 |         return best    ← 交出最大和。例子 1：[1,-2,0,3] 删掉 -2，1 + 0 + 3 = 4。
+
+=== ID: zt-the-earliest-and-latest-rounds-where-players-compete
+大厂真题 · The Earliest and Latest Rounds Where Players Compete（最佳运动员的比拼回合）
+题意：一排选手每轮头尾两两比赛，两位最强选手最早和最晚会在第几轮碰面？
+整体思路：我们只关心三件事：这一轮还剩几个人，两位高手分别站第几。如果两人站的位置正好头尾对称（位置相加等于人数加 1），这一轮就碰面。否则把下一轮所有可能的站法都试一遍：高手左边的人留下几个、两人中间的人留下几个，算出下一轮他俩的新位置，再问同样的问题，取最早和最晚。同样的问题算过就记下来不再算。例子 n=11、2 号和 4 号：最早第 3 轮、最晚第 4 轮，答 [3,4]。
+复杂度（页面上标的）：时间 O(n^4 log n) · 空间 O(n^3)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | from functools import cache    ← 从 `functools` 工具箱拿出 `cache`，它能让函数把算过的答案记住，下次同样的问题直接拿答案。
+  4 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  5 |     def earliestAndLatest(self, n: int, firstPlayer: int, secondPlayer: int) -> List[int]:    ← 定义方法：`n` 是人数，`firstPlayer` 和 `secondPlayer` 是两位高手的编号，交出 [最早, 最晚] 两个数。
+  6 |         @cache    ← `@cache` 贴在下面的函数头上，让它自动记住算过的答案。
+  7 |         def best(count, left, right):    ← 小帮手 `best`：现在有 `count` 个人，两位高手站在第 `left` 和第 `right` 位（`left` 在前），交出（最早, 最晚）。
+  8 |             if left + right == count + 1:    ← 如果两人位置相加等于人数加 1，说明他们正好头尾对称，这一轮就碰面。例子 n=5、1 号和 5 号：1+5=6，第 1 轮就碰。
+  9 |                 return (1, 1)    ← 那最早和最晚都是第 1 轮，交出 (1, 1)。
+ 10 |             if left + right > count + 1:    ← 如果两人都偏右边（位置相加比人数加 1 还大）……
+ 11 |                 return best(count, count + 1 - right, count + 1 - left)    ← ……就把整排左右翻过来看，第 k 位变成第 count+1-k 位，问题一模一样，这样后面只用想「偏左」的情况。
+ 12 |             next_count = (count + 1) // 2    ← 下一轮剩下的人数：每两人比一场留一个，单数时中间那人轮空也留下，所以是 (count+1)//2（`//` 是除完只要整数部分）。
+ 13 |             earliest = count    ← 最早轮数先设成一个很大的数 `count`，后面找到更小的就换掉。
+ 14 |             latest = 0    ← 最晚轮数先设成 0，后面找到更大的就换掉。
+ 15 |             if right <= next_count:    ← 如果第二位高手也在前半边（或者正好站中间）……
+ 16 |                 right_mirror = right    ← ……那他的对手在后半边，我们只需要看两人之间的那些人，`right_mirror` 就是 `right` 本身。
+ 17 |                 middle_keep = 0    ← 两人后面那段人不会影响他俩的新位置，所以记 0。
+ 18 |             else:    ← 否则第二位高手在后半边……
+ 19 |                 right_mirror = count + 1 - right    ← ……找出和他对打的那个人的位置 `right_mirror`（对称的位置），这个人一定输给高手。
+ 20 |                 middle_keep = (right - right_mirror) // 2    ← `right_mirror` 和 `right` 之间的人是自己人打自己人，一半留下（中间多一个也留下），留下 (right-right_mirror)//2 个。
+ 21 |             for before in range(left):    ← 第一位高手前面有 `left-1` 个人，他们可以留下 0 个、1 个……一直到全留下，`range(left)` 正好是 0 到 left-1。
+ 22 |                 for between in range(right_mirror - left):    ← 两位高手（或高手和 `right_mirror`）之间的人，可以留下 0 个到全部留下，一个一个试。
+ 23 |                     new_left = before + 1    ← 下一轮第一位高手的位置：前面留下 `before` 个人，所以他排第 before+1。
+ 24 |                     new_right = new_left + between + middle_keep + 1    ← 第二位高手的位置：第一位后面接着中间留下的人、再接后半段自己人留下的人，然后才是他。
+ 25 |                     result = best(next_count, new_left, new_right)    ← 问下一轮的情况：人数 `next_count`，两人新位置，拿到（最早, 最晚）。
+ 26 |                     earliest = min(earliest, result[0] + 1)    ← 这一轮也算一轮，所以加 1；用 `min` 留下更早的那个。
+ 27 |                     latest = max(latest, result[1] + 1)    ← 同样加 1，用 `max` 留下更晚的那个。
+ 28 |             return (earliest, latest)    ← 所有可能都试完，交出（最早, 最晚）。
+ 30 |         answer = best(n, firstPlayer, secondPlayer)    ← 从一开始的整排问起：n 个人，两位高手站在原来的编号位置。
+ 31 |         return [answer[0], answer[1]]    ← 把（最早, 最晚）变成列表交出去。例子 n=11、2 和 4，答 [3,4]。
+
+=== ID: zt-count-partitions-with-max-min-difference-at-most-k
+大厂真题 · Count Partitions With Max-Min Difference at Most K（统计极差最大为 K 的分割方式数）
+题意：把一串数切成几段连续的小段，每段最大数减最小数不超过 k，一共几种切法？
+整体思路：`ways[i]` 表示前 i 个数有几种切法。最后一段如果是从位置 j 到 i-1，那切法数就加上 `ways[j]`。最后一段越短越容易合格，所以合格的 j 是连在一起的一段：从某个最左的 `left` 一直到 i-1。用滑动窗口找 `left`：两个单调队列随时告诉我们窗口里的最大数和最小数，差太大就把 `left` 右挪。再用前缀和（把 `ways` 一路加起来）一减就得到这一段 `ways` 的总和。例子 [3,3,4]、k=0：最后一段只能是 [4]，前面 [3,3] 有 2 种切法，答案 2。
+复杂度（页面上标的）：时间 O(n) · 空间 O(n)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def countPartitions(self, nums: List[int], k: int) -> int:    ← 定义方法：`nums` 是一串数字，`k` 是允许的最大差，交出切法数。类型标注只是说明书。
+  3 |         MOD = 10**9 + 7    ← 答案要对这个大数取余，`10**9` 是 10 的 9 次方。
+  4 |         ways = [1]    ← `ways[i]` 是前 i 个数的切法数；0 个数算 1 种切法（什么都不切）。
+  5 |         prefix = [0, 1]    ← `prefix[i]` 是 `ways[0]` 到 `ways[i-1]` 加起来的和，现在 `prefix[1]` 就是 1。
+  6 |         big_queue = deque()    ← `deque` 是两头都能进出的队伍。`big_queue` 存位置，队头总是窗口里最大数的位置。
+  7 |         small_queue = deque()    ← `small_queue` 也存位置，队头总是窗口里最小数的位置。
+  8 |         left = 0    ← `left` 是最后一段最左能从哪里开始，一开始是 0。
+  9 |         for right in range(len(nums)):    ← `right` 是最后一段的右端，从左到右一个一个看。
+ 10 |             while big_queue and nums[big_queue[-1]] <= nums[right]:    ← 队尾的数如果不比新来的数大，它以后不可能当最大值了。
+ 11 |                 big_queue.pop()    ← `pop` 把它从队尾赶走。
+ 12 |             big_queue.append(right)    ← 把新来的位置排到队尾。
+ 13 |             while small_queue and nums[small_queue[-1]] >= nums[right]:    ← 同样：队尾的数如果不比新来的数小，它以后不可能当最小值了。
+ 14 |                 small_queue.pop()    ← 把它从队尾赶走。
+ 15 |             small_queue.append(right)    ← 把新来的位置排到队尾。
+ 16 |             while nums[big_queue[0]] - nums[small_queue[0]] > k:    ← 只要窗口里最大数减最小数超过了 `k`，这一段就太长了。
+ 17 |                 left += 1    ← 把左边界往右挪一格。
+ 18 |                 if big_queue[0] < left:    ← 如果最大值的位置已经在窗口外面了。
+ 19 |                     big_queue.popleft()    ← `popleft` 把它从队头赶走。
+ 20 |                 if small_queue[0] < left:    ← 如果最小值的位置已经在窗口外面了。
+ 21 |                     small_queue.popleft()    ← 也从队头赶走。
+ 22 |             count = (prefix[right + 1] - prefix[left]) % MOD    ← 最后一段可以从 `left` 到 `right` 任意位置开始，切法数是 `ways[left]` 到 `ways[right]` 的和，用前缀和一减就得到。
+ 23 |             ways.append(count)    ← 记下前 `right + 1` 个数的切法数。
+ 24 |             prefix.append((prefix[right + 1] + count) % MOD)    ← 前缀和也往后多加一项，留给后面用。
+ 25 |         return ways[-1]    ← 最后一项就是整串数字的切法数。例子 1 交出 6。
+
+=== ID: zt-arithmetic-slices-ii-subsequence
+大厂真题 · Arithmetic Slices II - Subsequence（等差数列划分 II - 子序列）
+题意：从一串数里按原顺序挑出至少 3 个，相邻两个的差都一样，一共有几种挑法？
+整体思路：给每个位置准备一本字典：记下「以这个数结尾、差是多少」的小队（至少 2 个数）有几支。看第 `i` 个数时，和前面每个数 `j` 配对，差是 `gap`：`j` 那里差为 `gap` 的小队都能接上第 `i` 个数，变成至少 3 个数的等差队伍，加进答案；再把它们连同新的两人队「`j`、`i`」一起记到 `i` 的字典里。例子 1：[2,4,6,8,10] 一共 7 种。
+复杂度（页面上标的）：时间 O(n²) · 空间 O(n²)
+这题的关键：（无）
+代码（行号 | 代码 | 这一行的解析）：
+  1 | class Solution:    ← `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 |     def numberOfArithmeticSlices(self, nums: List[int]) -> int:    ← 定义方法：`nums` 是一串数字，交出能挑出多少个等差的队伍。类型标注只是说明书。
+  3 |         total = 0    ← `total` 是答案，数到的至少 3 个数的等差队伍有几个，先是 0。
+  4 |         counts = []    ← `counts` 是一排字典，第 `i` 本记下：以第 `i` 个数结尾、差为某个数的小队（至少 2 个数）有几支。
+  5 |         for i in range(len(nums)):    ← `range(len(nums))` 是 0、1、2……，`i` 是现在看到的位置。
+  6 |             here = {}    ← 给第 `i` 个数准备一本空字典 `here`（`{}` 是空字典）。
+  7 |             for j in range(i):    ← 再看它前面每一个位置 `j`（`range(i)` 是 0 到 `i - 1`）。
+  8 |                 gap = nums[i] - nums[j]    ← `gap` 是两个数的差。例子 1 里 6 减 4 等于 2。
+  9 |                 before = counts[j].get(gap, 0)    ← 去 `j` 的字典里查：以 `j` 结尾、差也是 `gap` 的小队有几支。`get(gap, 0)` 是「查不到就当 0」。
+ 10 |                 total += before    ← 这些小队接上第 `i` 个数，就都变成至少 3 个数的等差队伍了，全部加进答案（`+=` 是「加上」）。
+ 11 |                 here[gap] = here.get(gap, 0) + before + 1    ← 记到 `here` 里：接上来的这些小队，再加上新的两人队「`j`、`i`」（`+ 1`），都以 `i` 结尾、差为 `gap`。
+ 12 |             counts.append(here)    ← 第 `i` 个数的字典做好了，放到 `counts` 最后面。
+ 13 |         return total    ← 交出答案。例子 2：[7,7,7,7,7] 里挑出 3 个、4 个、5 个数都行，10 + 5 + 1 = 16。

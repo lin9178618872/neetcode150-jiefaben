@@ -1,0 +1,201 @@
+# Builds neetcode150.html from template.html + data_sorted.json + explain/*.json
+# usage: ruby -Eutf-8 -rjson build.rb
+data = JSON.parse(File.read("data_sorted.json", encoding: "utf-8"))
+added = 0
+data.each do |p|
+  p["sols"].each_with_index do |s, i|
+    f = "explain/#{p["id"]}__#{i}.json"
+    next unless s["l"] == "py" && File.exist?(f)
+    j = JSON.parse(File.read(f, encoding: "utf-8"))
+    lines = j["lines"] || {}
+    s["ex"] = s["c"].split("\n", -1).each_index.map { |k| (lines[(k + 1).to_s] || "").strip }
+    s["idea"] = j["idea"].to_s.strip
+    s["cx"] = j["cx"].to_s.strip
+    added += 1
+  end
+end
+# attach LeetCode number + similar problems
+exts = File.exist?("ext.json") ? JSON.parse(File.read("ext.json", encoding: "utf-8")) : {}
+withext = 0
+data.each do |p|
+  e = exts[p["id"]]
+  next unless e
+  p["n"] = e["n"]
+  p["ext"] = e["sims"]
+  withext += 1 unless (e["sims"] || []).empty?
+end
+
+# attach each problem's recorded run (NeetCode Example 1, newest Python solution)
+traces = File.exist?("traces.json") ? JSON.parse(File.read("traces.json", encoding: "utf-8")) : {}
+traced = 0
+data.each do |p|
+  tr = traces[p["id"]]
+  next unless tr && tr["steps"]
+  pys = p["sols"].select { |s| s["l"] == "py" }
+  next if pys.empty?
+  pys.max_by { |s| [s["d2"], s["d"]] }["tr"] = tr
+  traced += 1
+end
+
+# the 代码随想录 problems you haven't done (my own solutions, clearly labelled in the page)
+data.each { |p| p["src"] ||= "nc" }
+extra = File.exist?("newprobs.json") ? JSON.parse(File.read("newprobs.json", encoding: "utf-8")) : []
+data.concat(extra)
+# the third list, 「接着刷」: unsolved 「做完这题，接着刷」 problems with reference solutions (make_ext_set.py)
+ext_set = File.exist?("ext3/newset.json") ? JSON.parse(File.read("ext3/newset.json", encoding: "utf-8")) : []
+ext_tr = File.exist?("ext3/traces.json") ? JSON.parse(File.read("ext3/traces.json", encoding: "utf-8")) : {}
+ext_set.each { |p| t = ext_tr[p["id"]]; p["sols"][0]["tr"] = t if t }
+puts "接着刷 animations: #{ext_set.count { |p| p["sols"][0]["tr"] }}"
+data.concat(ext_set)
+puts "接着刷 problems: #{ext_set.size}"
+# every 「做完这题，接着刷」 item: done in your 150 / has a page in one of the lists / needs LeetCode Premium
+slug_of = ->(p) { p["lc"].to_s[%r{problems/([^/]+)}, 1] }
+nc_by_slug, page_by_slug = {}, {}
+data.each do |p|
+  s = slug_of.(p) or next
+  if p["src"] == "nc" then nc_by_slug[s] = p["id"] else page_by_slug[s] = p["id"] end
+end
+paid = {}
+if File.exist?("ext3/lc_all.json")
+  JSON.parse(File.read("ext3/lc_all.json", encoding: "utf-8"))["stat_status_pairs"].each { |x| paid[x["stat"]["question__title_slug"]] = true if x["paid_only"] }
+end
+data.each do |p|
+  (p["ext"] || []).each do |x|
+    x["done"] = nc_by_slug[x["s"]] if nc_by_slug[x["s"]]
+    x["go"] = page_by_slug[x["s"]] if page_by_slug[x["s"]] && !x["done"]
+    x["paid"] = true if paid[x["s"]]
+  end
+end
+
+# the 小学生版 line explanations (explain_kid/<id>.json) replace the old ones on each problem's main solution;
+# the old ones stay in explain/ and newprobs.json
+kid_n = 0
+data.each do |p|
+  f = "explain_kid/#{p['id']}.json"
+  next unless File.exist?(f)
+  pys = p["sols"].select { |s| s["l"] == "py" }
+  next if pys.empty?
+  target = p["src"] == "carl" ? pys.first : pys.max_by { |s| [s["d2"].to_s, s["d"].to_s] }
+  j = JSON.parse(File.read(f, encoding: "utf-8"))
+  lines = j["lines"] || {}
+  target["ex"] = target["c"].split("\n", -1).each_index.map { |k| (lines[(k + 1).to_s] || "").strip }
+  target["idea"] = j["idea"].to_s.strip unless j["idea"].to_s.strip.empty?
+  kid_n += 1
+end
+puts "kid explanations: #{kid_n}"
+# the older Python versions of each NeetCode problem (tabs 第 2 版…): explain_kid/<id>__<solution index>.json
+kid_old = 0
+data.each do |p|
+  next unless p["src"] == "nc"
+  p["sols"].each_with_index do |s, i|
+    f = "explain_kid/#{p['id']}__#{i}.json"
+    next unless s["l"] == "py" && File.exist?(f)
+    j = JSON.parse(File.read(f, encoding: "utf-8"))
+    lines = j["lines"] || {}
+    s["ex"] = s["c"].split("\n", -1).each_index.map { |k| (lines[(k + 1).to_s] || "").strip }
+    s["idea"] = j["idea"].to_s.strip unless j["idea"].to_s.strip.empty?
+    kid_old += 1
+  end
+end
+puts "kid explanations (older versions): #{kid_old}"
+
+# the 入门基础 modules, in learning order
+BASICS_ORDER = %w[py-basics py-collections complexity arrays-strings two-pointers-window binary-search
+                  hash-stack-queue linked-list tree-recursion backtracking dp graph-greedy-heap
+                  how-to-practice roadmap]
+basics = BASICS_ORDER.map do |id|
+  f = "basics/#{id}.json"
+  File.exist?(f) ? JSON.parse(File.read(f, encoding: "utf-8")) : nil
+end.compact
+# each teaching point carries the exact problems that use it
+mapped = 0
+basics.each do |m|
+  f = "secmap/#{m['id']}.json"
+  next unless File.exist?(f)
+  (JSON.parse(File.read(f, encoding: "utf-8"))["sections"] || {}).each do |idx, items|
+    sec = (m["sections"] || [])[idx.to_i]
+    next unless sec
+    sec["probs"] = items
+    mapped += 1
+  end
+end
+
+basics_json = JSON.generate(basics).gsub("</", "<\\/")
+btraces = File.exist?("basics_traces.json") ? JSON.parse(File.read("basics_traces.json", encoding: "utf-8")) : {}
+btraces_json = JSON.generate(btraces).gsub("</", "<\\/")
+
+# attach the memorisation skeletons (derived from each solution own syntax tree)
+skels = File.exist?("skeletons.json") ? JSON.parse(File.read("skeletons.json", encoding: "utf-8")) : {}
+skel_n = 0
+data.each do |p|
+  sk = skels[p["id"]]
+  next unless sk
+  pys = p["sols"].select { |s| s["l"] == "py" }
+  next if pys.empty?
+  target = p["src"] == "carl" ? pys.first : pys.max_by { |s| [s["d2"].to_s, s["d"].to_s] }
+  target["sk"] = sk
+  skel_n += 1
+end
+
+# attach the key lines (the 1-3 lines that carry the idea) to the same solution as the skeleton
+# which shared trick each key line uses (keypat/assign.json: "<id>#<line>" => trick id)
+pat_of = File.exist?("keypat/assign.json") ? JSON.parse(File.read("keypat/assign.json", encoding: "utf-8")) : {}
+pats_json = (File.exist?("keypat/patterns.json") ? File.read("keypat/patterns.json", encoding: "utf-8") : "{}").then { |s| JSON.generate(JSON.parse(s)).gsub("</", "<\\/") }
+kl_code = File.exist?("keyline_all.json") ? JSON.parse(File.read("keyline_all.json", encoding: "utf-8")).to_h { |r| [r["id"], r["code"]] } : {}
+data.each { |p| kl_code[p["id"]] = p["sols"][0]["c"] if p["src"] == "ext" }
+pat_ids = JSON.parse(pats_json.gsub("<\\/", "</")).keys
+keyed = 0
+key_skipped = []
+data.each do |p|
+  f = "keylines/#{p['id']}.json"
+  next unless File.exist?(f)
+  pys = p["sols"].select { |s| s["l"] == "py" }
+  next if pys.empty?
+  target = p["src"] == "carl" ? pys.first : pys.max_by { |s| [s["d2"].to_s, s["d"].to_s] }
+  if kl_code[p["id"]] != target["c"]
+    key_skipped << p["id"]
+    next
+  end
+  lines = target["c"].split("\n", -1)
+  kj = JSON.parse(File.read(f, encoding: "utf-8"))
+  keys = (kj["key"] || []).select { |k| k["l"].is_a?(Integer) && k["l"].between?(1, lines.size) && !lines[k["l"] - 1].strip.empty? }
+  next if keys.empty?
+  target["key"] = keys.map { |k| h = {"l" => k["l"], "why" => k["why"].to_s.strip}; pt = (pat_ids.include?(k["p"]) ? k["p"] : nil) || pat_of["#{p["id"]}#" + k["l"].to_s]; h["p"] = pt if pt; h }
+  target["keysum"] = kj["summary"].to_s.strip.sub(/\A关键(?:就一句|就是|是|在于)?[：:，,]?\s*/, "")  # the card label already says 这题的关键
+  keyed += 1
+end
+puts "key lines: #{keyed}" + (key_skipped.empty? ? "" : "; skipped (code changed): #{key_skipped.join(', ')}")
+
+# the 小学生版 「题目在说什么」 card of every problem (tiyi/out/<id>.json, written from the leetcode.cn / NeetCode statement)
+ti_n = 0
+data.each do |p|
+  f = "tiyi/out/#{p['id']}.json"
+  next unless File.exist?(f)
+  p["ti"] = JSON.parse(File.read(f, encoding: "utf-8")).reject { |k, _| k == "id" }
+  p["ti"]["story"] = p["ti"]["story"].to_s.sub(/\A(?:打个比方|打比方|比方说)[：:，,]\s*/, "")   # the row label already says 打个比方
+  ti_n += 1
+end
+# the NeetCode problems' Chinese titles (leetcode.cn), so they show and can be searched like the other two lists
+cn_n = 0
+data.each do |p|
+  next if p["cn"] && !p["cn"].empty?
+  slug = p["lc"].to_s[%r{problems/([^/]+)}, 1]
+  f = "tiyi/q/#{slug}.json"
+  next unless slug && File.exist?(f)
+  cn = JSON.parse(File.read(f, encoding: "utf-8"))["cn"].to_s.strip
+  next if cn.empty?
+  p["cn"] = cn
+  cn_n += 1
+end
+puts "Chinese titles added: #{cn_n}"
+puts "题意 cards: #{ti_n}"
+json = JSON.generate(data).gsub("</", "<\\/")
+# video links beside problems and 入门基础 chapters (videos/build_videos.py)
+videos_json = (File.exist?("videos/videos.json") ? File.read("videos/videos.json", encoding: "utf-8") : "{}").then { |s| JSON.generate(JSON.parse(s)).gsub("</", "<\\/") }
+puts "video links: #{JSON.parse(videos_json.gsub("<\\/", "</"))["v"]&.size || 0}"
+html = File.read("template.html", encoding: "utf-8").sub("__DATA__") { json }.sub("__BASICS__") { basics_json }.sub("__BTRACES__") { btraces_json }.sub("__PATS__") { pats_json }.sub("__VIDEOS__") { videos_json }
+File.write("neetcode150.html", html)
+puts "skeletons: #{skel_n}"
+puts "basics modules: #{basics.size}"
+puts "extra problems: #{extra.size}"
+puts "explained solutions: #{added}; traces attached: #{traced}; extensions: #{withext}; page bytes: #{html.bytesize}"

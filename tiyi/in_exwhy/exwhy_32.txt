@@ -1,0 +1,2031 @@
+=== ID: ext-count-integers-in-intervals
+原题：接着刷 · Count Integers in Intervals（统计区间中的整数数目）
+
+--- 🍼 宝宝题「胶带盖住几个数」  （写进 JSON 的 baby）
+题目：尺子上贴着几段胶带 `pieces`，每段是 [起点, 终点]，两头的整数都算盖住了，几段胶带互不重叠。一共盖住几个整数？
+例子 1：total_covered([[2, 3], [7, 10]])  →  6
+例子 2：total_covered([[5, 5]])  →  1
+参考答案代码（只给你核对答案用）：
+def total_covered(pieces: list[list[int]]) -> int:
+    total = 0
+    for s, e in pieces:
+        total += e - s + 1
+    return total
+
+--- 🧩 热身小题「撕旧胶带贴新的」  （写进 JSON 的 mini）
+题目：pieces 是几段排好、不重叠的胶带 [起点, 终点]（两头都算）。再贴一段 [left, right]，碰到的旧胶带都撕下来，和它合成一段贴回去。盖住的整数一共多了几个？
+例子 1：newly_covered([[2, 3], [7, 10]], 5, 8)  →  2
+例子 2：newly_covered([], 1, 4)  →  4
+参考答案代码（只给你核对答案用）：
+def newly_covered(pieces: list[list[int]], left: int, right: int) -> int:
+    change = 0
+    for s, e in pieces:
+        if s <= right and e >= left:
+            left = min(left, s)
+            right = max(right, e)
+            change -= e - s + 1
+    return change + right - left + 1
+
+--- 🔀 变形题 1「会议室订了几小时」  （写进 JSON 的 vary[0]）
+原题是：加进来的一段两头都算：从 `left` 到 `right` 一共有 `right - left + 1` 个整数 ；这道改成：右边那头不算：像订会议室，从 `left` 点订到 `right` 点，一共是 `right - left` 个小时
+题目：做一个记会议室预订的盒子 `CountIntervals`：add(left, right) 是从 left 点订到 right 点（保证 left 比 right 小），一共 right - left 个小时，right 点一到就不算了。count() 交出一共有几个小时被订了，同一个小时被订好几次也只算一次。
+例子 1：CountIntervals(), add(2, 5), add(4, 7), count(), add(7, 8), count()  →  [None, None, None, 5, None, 6]
+例子 2：CountIntervals(), count(), add(1, 2), add(10, 12), count()  →  [None, 0, None, None, 3]
+参考答案代码（只给你核对答案用）：
+import bisect
+
+
+class CountIntervals:
+
+    def __init__(self):
+        self.starts = []
+        self.ends = []
+        self.covered = 0
+
+    def add(self, left: int, right: int) -> None:
+        # the first saved piece that ends at or after `left`
+        i = bisect.bisect_left(self.ends, left)
+        j = i
+        while j < len(self.starts) and self.starts[j] <= right:
+            left = min(left, self.starts[j])
+            right = max(right, self.ends[j])
+            self.covered -= self.ends[j] - self.starts[j]
+            j += 1
+        del self.starts[i:j]
+        del self.ends[i:j]
+        self.starts.insert(i, left)
+        self.ends.insert(i, right)
+        self.covered += right - left
+
+    def count(self) -> int:
+        return self.covered
+
+--- 🔀 变形题 2「最长的一段胶带」  （写进 JSON 的 vary[1]）
+原题是：`count` 问被胶带盖住的整数一共有几个 ；这道改成：改成 `longest`：问最长的那一段胶带盖住几个整数（碰到的胶带会合成一段）
+题目：盒子 `CountIntervals` 记尺子上贴的胶带：add(left, right) 盖住从 left 到 right 的整数，两头都算。有共同整数的胶带合成一段；像 [2, 3] 和 [4, 5] 没有共同的整数，还是两段。longest() 交出最长的一段盖住几个整数，还没贴就交出 0。
+例子 1：CountIntervals(), add(2, 3), add(7, 10), longest(), add(5, 8), longest()  →  [None, None, None, 4, None, 6]
+例子 2：CountIntervals(), longest(), add(1, 2), add(4, 5), longest()  →  [None, 0, None, None, 2]
+参考答案代码（只给你核对答案用）：
+import bisect
+
+
+class CountIntervals:
+
+    def __init__(self):
+        self.starts = []
+        self.ends = []
+        self.best = 0
+
+    def add(self, left: int, right: int) -> None:
+        # the first saved piece that ends at or after `left`
+        i = bisect.bisect_left(self.ends, left)
+        j = i
+        while j < len(self.starts) and self.starts[j] <= right:
+            left = min(left, self.starts[j])
+            right = max(right, self.ends[j])
+            j += 1
+        del self.starts[i:j]
+        del self.ends[i:j]
+        self.starts.insert(i, left)
+        self.ends.insert(i, right)
+        self.best = max(self.best, right - left + 1)
+
+    def longest(self) -> int:
+        return self.best
+
+--- 🏢 大厂面试追问「这个数被盖住没」  （写进 JSON 的 vary[2]）
+面试官追问：如果除了数一共盖住几个，还要随时回答某个数有没有被盖住呢？
+原题是：只问一共盖住了几个整数（`count`） ；这道改成：再多一个本领 `covers`：随时问一个整数 `x` 有没有被胶带盖住
+题目：和原题一样的盒子 `CountIntervals`：`add` 贴上一段胶带 [left, right]（两头都算），`count` 交出一共盖住了几个整数。再多一个本领 `covers`：给一个整数 `x`，它被至少一段胶带盖住就交出 True，否则交出 False。
+例子 1：CountIntervals(), add(2, 3), add(7, 10), covers(3), covers(5), count()  →  [None, None, None, True, False, 6]
+例子 2：CountIntervals(), add(2, 3), add(5, 8), covers(4), count()  →  [None, None, None, False, 6]
+参考答案代码（只给你核对答案用）：
+import bisect
+
+
+class CountIntervals:
+
+    def __init__(self):
+        self.starts = []
+        self.ends = []
+        self.covered = 0
+
+    def add(self, left: int, right: int) -> None:
+        # the first saved piece that ends at or after `left`
+        i = bisect.bisect_left(self.ends, left)
+        j = i
+        while j < len(self.starts) and self.starts[j] <= right:
+            left = min(left, self.starts[j])
+            right = max(right, self.ends[j])
+            self.covered -= self.ends[j] - self.starts[j] + 1
+            j += 1
+        del self.starts[i:j]
+        del self.ends[i:j]
+        self.starts.insert(i, left)
+        self.ends.insert(i, right)
+        self.covered += right - left + 1
+
+    def count(self) -> int:
+        return self.covered
+
+    def covers(self, x: int) -> bool:
+        # the first saved piece that ends at or after `x`
+        i = bisect.bisect_left(self.ends, x)
+        return i < len(self.starts) and self.starts[i] <= x
+
+=== ID: ext-teemo-attacking
+原题：接着刷 · Teemo Attacking（提莫攻击）
+
+--- 🍼 宝宝题「薄荷糖凉几秒」  （写进 JSON 的 baby）
+题目：吃一颗薄荷糖，嘴里会凉 `d` 秒。`times` 是从小到大排好的吃糖时间（秒）。第 `i` 颗到下一颗隔了几秒？凉最多只有 `d` 秒，隔得再久也只算 `d`，交出这个数。
+例子 1：one_gap([1, 4, 5], 0, 2)  →  2
+例子 2：one_gap([1, 4, 5], 1, 2)  →  1
+参考答案代码（只给你核对答案用）：
+def one_gap(times: list[int], i: int, d: int) -> int:
+    gap = times[i + 1] - times[i]
+    return min(gap, d)
+
+--- 🧩 热身小题「间隔太长就截短」  （写进 JSON 的 mini）
+题目：times 是从小到大排好的攻击时间，d 是中毒秒数。算出每两次相邻攻击隔了几秒，比 d 长就只算 d，按顺序交出这些数。
+例子 1：capped_gaps([1, 4, 5], 2)  →  [2, 1]
+例子 2：capped_gaps([1, 2], 2)  →  [1]
+参考答案代码（只给你核对答案用）：
+def capped_gaps(times: list[int], d: int) -> list[int]:
+    answer = []
+    for i in range(len(times) - 1):
+        answer.append(min(times[i + 1] - times[i], d))
+    return answer
+
+--- 🔀 变形题 1「每次的毒不一样长」  （写进 JSON 的 vary[0]）
+原题是：每次攻击都让艾希中毒一样长：都是 `duration` 秒 ；这道改成：每次攻击的毒不一样长：第 i 次攻击让艾希中毒 `durations[i]` 秒
+题目：提莫在 `timeSeries` 这些秒攻击艾希（从小到大排好，至少一次），第 i 次攻击让艾希中毒 durations[i] 秒。毒没结束又被打，就按新的这次重新计时，原来剩下的不算了。交出艾希一共中毒几秒。
+例子 1：findPoisonedDuration(timeSeries=[1, 2, 6], durations=[3, 2, 1])  →  4
+例子 2：findPoisonedDuration(timeSeries=[1, 4], durations=[2, 2])  →  4
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def findPoisonedDuration(self, timeSeries: list[int], durations: list[int]) -> int:
+        total = 0
+        for i in range(len(timeSeries) - 1):
+            gap = timeSeries[i + 1] - timeSeries[i]
+            total += min(gap, durations[i])
+        total += durations[-1]   # the last attack always lasts the full time
+        return total
+
+--- 🔀 变形题 2「最长的一次中毒」  （写进 JSON 的 vary[1]）
+原题是：交出艾希一共中毒几秒 ；这道改成：交出最长的一次连续中毒有几秒（中间有一秒没中毒就算断开）
+题目：提莫在 `timeSeries` 这些秒攻击艾希（从小到大排好，至少一次）。第 t 秒被打，第 t 秒到第 t + duration - 1 秒都中毒；毒没结束又被打，就重新计时。中间只要有一秒没中毒，就算断开了。交出最长的一次连续中毒有几秒。
+例子 1：longestPoison(timeSeries=[1, 2, 6, 8], duration=2)  →  4
+例子 2：longestPoison(timeSeries=[1, 4], duration=2)  →  2
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def longestPoison(self, timeSeries: list[int], duration: int) -> int:
+        total = 0
+        best = 0
+        for i in range(len(timeSeries) - 1):
+            gap = timeSeries[i + 1] - timeSeries[i]
+            total += min(gap, duration)
+            if gap > duration:
+                best = max(best, total)
+                total = 0
+        total += duration   # the last attack always lasts the full time
+        return max(best, total)
+
+--- 🏢 大厂面试追问「毒最少要几秒」  （写进 JSON 的 vary[2]）
+面试官追问：如果反过来，告诉你想让艾希一共中毒多少秒，每次的毒最少要持续几秒才够？
+原题是：给你每次中毒几秒 `duration`，算艾希一共中毒几秒 ；这道改成：反过来：给你想要的总中毒秒数 `need`，问 `duration` 最小是几，才能让艾希一共至少中毒 `need` 秒
+题目：提莫在 `timeSeries` 这些时刻攻击（从小到大排好），每次攻击让艾希中毒 `duration` 秒，毒没结束又被打就重新计时（和原题一样）。现在 `duration` 由你来定：要让艾希一共至少中毒 `need` 秒，`duration` 最少是几？保证 `need` 至少是 1。
+例子 1：minDuration(timeSeries=[1, 4], need=4)  →  2
+例子 2：minDuration(timeSeries=[1, 2], need=3)  →  2
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def minDuration(self, timeSeries: list[int], need: int) -> int:
+        low, high = 1, need
+        while low < high:
+            duration = (low + high) // 2
+            total = 0
+            for i in range(len(timeSeries) - 1):
+                gap = timeSeries[i + 1] - timeSeries[i]
+                total += min(gap, duration)
+            total += duration   # the last attack always lasts the full time
+            if total >= need:
+                high = duration
+            else:
+                low = duration + 1
+        return low
+
+=== ID: ext-interval-list-intersections
+原题：接着刷 · Interval List Intersections（区间列表的交集）
+
+--- 🍼 宝宝题「约好几点开玩」  （写进 JSON 的 baby）
+题目：小明的空闲时间是 `x`，小红的是 `y`，都写成 [开始, 结束]（几点到几点）。两个人要一起玩，得等两个人都有空才能开始：最早几点能开始？先不管结束。
+例子 1：play_start([9, 12], [10, 15])  →  10
+例子 2：play_start([13, 14], [8, 20])  →  13
+参考答案代码（只给你核对答案用）：
+def play_start(x: list[int], y: list[int]) -> int:
+    return max(x[0], y[0])
+
+--- 🧩 热身小题「两段的重叠部分」  （写进 JSON 的 mini）
+题目：给你两个区间 x 和 y（像 [1, 5]，两头都算）。交出它们重叠的那一段 [开头, 结尾]；没有重叠就交出空列表 []。
+例子 1：overlap([1, 5], [3, 8])  →  [3, 5]
+例子 2：overlap([1, 2], [2, 4])  →  [2, 2]
+参考答案代码（只给你核对答案用）：
+def overlap(x: list[int], y: list[int]) -> list[int]:
+    start = max(x[0], y[0])
+    end = min(x[1], y[1])
+    if start <= end:
+        return [start, end]
+    return []
+
+--- 🔀 变形题 1「碰一下不算重叠」  （写进 JSON 的 vary[0]）
+原题是：开头不超过结尾就算重叠（`start <= end`），只碰在一个点上也算 ；这道改成：只碰在一个点上不算重叠：重叠的部分要有长度（`start < end`）才记下
+题目：两份清单 `firstList`、`secondList` 里各有一些排好序、互不重叠的区间 [开头, 结尾]。找出两份之间所有重叠的部分，从小到大交出。这次只碰在一个点上的不算重叠，像 [0, 2] 和 [2, 6] 只碰在 2 上，不要记。
+例子 1：intervalIntersection(firstList=[[0, 2], [5, 10]], secondList=[[2, 6], [8, 12]])  →  [[5, 6], [8, 10]]
+例子 2：intervalIntersection(firstList=[[0, 2], [5, 10], [13, 23], [24, 25]], secondList=[[1, 5], [8, 12], [15, 24], [25, 26]])  →  [[1, 2], [8, 10], [15, 23]]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def intervalIntersection(self, firstList: List[List[int]], secondList: List[List[int]]) -> List[List[int]]:
+        result = []
+        i = 0
+        j = 0
+        while i < len(firstList) and j < len(secondList):
+            start = max(firstList[i][0], secondList[j][0])
+            end = min(firstList[i][1], secondList[j][1])
+            if start < end:
+                result.append([start, end])
+            if firstList[i][1] < secondList[j][1]:
+                i += 1
+            else:
+                j += 1
+        return result
+
+--- 🔀 变形题 2「约个时间开会」  （写进 JSON 的 vary[1]）
+原题是：交出两份清单之间所有重叠的部分 ；这道改成：要约一个开 `duration` 分钟的会：只交出最早的、两个人都有空的那一段
+题目：小明和小红的空闲时间清单 `firstList`、`secondList` 都排好序、互不重叠，每段是 [开始, 结束]。要约一个开 `duration` 分钟（至少 1 分钟）的会，两个人都要有空。交出最早能开的会 [开始, 开始 + duration]；约不成就交出 []。
+例子 1：meetingSlot(firstList=[[10, 50], [60, 120]], secondList=[[0, 15], [60, 70]], duration=8)  →  [60, 68]
+例子 2：meetingSlot(firstList=[[10, 50], [60, 120]], secondList=[[0, 15], [60, 70]], duration=12)  →  []
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def meetingSlot(self, firstList: List[List[int]], secondList: List[List[int]], duration: int) -> List[int]:
+        i = 0
+        j = 0
+        while i < len(firstList) and j < len(secondList):
+            start = max(firstList[i][0], secondList[j][0])
+            end = min(firstList[i][1], secondList[j][1])
+            if end - start >= duration:
+                return [start, start + duration]
+            if firstList[i][1] < secondList[j][1]:
+                i += 1
+            else:
+                j += 1
+        return []
+
+--- 🏢 大厂面试追问「k 份清单的交集」  （写进 JSON 的 vary[2]）
+面试官追问：如果不是两份清单，而是 k 个人各有一份空闲时间表，要找大家都有空的时间呢？
+原题是：只有两份清单 `firstList` 和 `secondList`，找它们重叠的部分 ；这道改成：有 k 份清单放在 `lists` 里，要找出被每一份清单都盖住的部分
+题目：给你 `lists`，里面有 k 份清单（至少 1 份），每份都是排好序、互不重叠的区间 [开头, 结尾]（两头都算）。找出被每一份清单都盖住的部分，按从小到大交出这些区间；一段也没有就交出 []。
+例子 1：intervalIntersectionAll(lists=[[[1, 5], [8, 12]], [[2, 9]], [[0, 3], [4, 10]]])  →  [[2, 3], [4, 5], [8, 9]]
+例子 2：intervalIntersectionAll(lists=[[[0, 2], [5, 10], [13, 23], [24, 25]], [[1, 5], [8, 12], [15, 24], [25, 26]]])  →  [[1, 2], [5, 5], [8, 10], [15, 23], [24, 24], [25, 25]]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def intervalIntersectionAll(self, lists: List[List[List[int]]]) -> List[List[int]]:
+        result = lists[0]
+        for secondList in lists[1:]:
+            firstList = result
+            result = []
+            i = 0
+            j = 0
+            while i < len(firstList) and j < len(secondList):
+                start = max(firstList[i][0], secondList[j][0])
+                end = min(firstList[i][1], secondList[j][1])
+                if start <= end:
+                    result.append([start, end])
+                if firstList[i][1] < secondList[j][1]:
+                    i += 1
+                else:
+                    j += 1
+        return result
+
+=== ID: ext-determine-if-two-events-have-conflict
+原题：接着刷 · Determine if Two Events Have Conflict（判断两个事件是否存在冲突）
+
+--- 🍼 宝宝题「谁先到公园」  （写进 JSON 的 baby）
+题目：你在时间 `a` 到公园，朋友在时间 `b` 到，时间都写成「两位:两位」，像 09:59。你不比朋友晚（早到或一起到）就交出 True，不然交出 False。直接比文字就行。
+例子 1：not_later("09:59", "10:00")  →  True
+例子 2：not_later("10:30", "10:05")  →  False
+参考答案代码（只给你核对答案用）：
+def not_later(a: str, b: str) -> bool:
+    return a <= b
+
+--- 🧩 热身小题「这个时刻碰上没」  （写进 JSON 的 mini）
+题目：event 是一件事的 [开始, 结束]，时间都写成「两位:两位」，像 10:05，两头都算。问时刻 t 在不在这件事的时间里。不用换成数字，直接比文字就行。
+例子 1：inside(["10:00", "11:30"], "10:45")  →  True
+例子 2：inside(["10:00", "11:30"], "09:59")  →  False
+参考答案代码（只给你核对答案用）：
+def inside(event: list[str], t: str) -> bool:
+    return event[0] <= t <= event[1]
+
+--- 🔀 变形题 1「刚好接上不算冲突」  （写进 JSON 的 vary[0]）
+原题是：两件事正好碰上（一件结束的那一刻另一件开始）也算冲突 ；这道改成：正好碰上不算冲突：一件刚结束另一件就开始，没关系
+题目：同一天的两件事 `event1`、`event2` 各有 [开始, 结束] 时间，写成「两位:两位」像 01:15，开始都比结束早。这次一件事结束的那一刻另一件正好开始，不算冲突（像接力，前一个刚走后一个就来）。有冲突交出 True，没有交出 False。
+例子 1：haveConflict(event1=["01:15", "02:00"], event2=["02:00", "03:00"])  →  False
+例子 2：haveConflict(event1=["01:00", "02:00"], event2=["01:20", "03:00"])  →  True
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def haveConflict(self, event1: List[str], event2: List[str]) -> bool:
+        start1 = event1[0]
+        end1 = event1[1]
+        start2 = event2[0]
+        end2 = event2[1]
+        # times look like 01:15, so comparing them as text is the same as comparing the clock
+        if start1 < end2 and start2 < end1:
+            return True
+        return False
+
+--- 🔀 变形题 2「重叠的那段时间」  （写进 JSON 的 vary[1]）
+原题是：只问两件事有没有冲突，交出 True 或 False ；这道改成：交出两件事重叠的那段时间 [开始, 结束]，没有重叠就交出 []
+题目：同一天的两件事 `event1`、`event2` 各有 [开始, 结束] 时间，写成「两位:两位」像 01:15，两头都算。交出两件事都在进行的那段时间 [开始, 结束]，也写成「两位:两位」；正好碰上一刻，就交出 [那一刻, 那一刻]；没有重叠就交出 []。
+例子 1：overlapTime(event1=["01:00", "02:30"], event2=["01:45", "03:00"])  →  ["01:45", "02:30"]
+例子 2：overlapTime(event1=["01:15", "02:00"], event2=["02:00", "03:00"])  →  ["02:00", "02:00"]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def overlapTime(self, event1: List[str], event2: List[str]) -> List[str]:
+        start1 = event1[0]
+        end1 = event1[1]
+        start2 = event2[0]
+        end2 = event2[1]
+        # times look like 01:15, so comparing them as text is the same as comparing the clock
+        if start1 <= end2 and start2 <= end1:
+            return [max(start1, start2), min(end1, end2)]
+        return []
+
+--- 🏢 大厂面试追问「很多件事有冲突吗」  （写进 JSON 的 vary[2]）
+面试官追问：如果不是两件事，而是一天里有很多件事，问有没有任意两件冲突呢？
+原题是：只有两件事 `event1` 和 `event2`，问它们冲不冲突 ；这道改成：有很多件事放在 `events` 里，问其中有没有任意两件事时间重叠
+题目：给你同一天的很多件事 `events`，每件事是 [开始, 结束]，时间写成 01:15 这样（两头都算，正好碰上也算冲突）。只要有任意两件事时间重叠，就交出 True，否则交出 False。至少有 1 件事。
+例子 1：anyConflict(events=[["10:00", "11:00"], ["08:00", "09:30"], ["09:00", "09:45"]])  →  True
+例子 2：anyConflict(events=[["01:00", "02:00"], ["03:00", "04:00"], ["02:30", "02:45"]])  →  False
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def anyConflict(self, events: List[List[str]]) -> bool:
+        events.sort()
+        for k in range(1, len(events)):
+            event1 = events[k - 1]
+            event2 = events[k]
+            start1 = event1[0]
+            end1 = event1[1]
+            start2 = event2[0]
+            end2 = event2[1]
+            # times look like 01:15, so comparing them as text is the same as comparing the clock
+            if start1 <= end2 and start2 <= end1:
+                return True
+        return False
+
+=== ID: ext-meeting-rooms-iii
+原题：接着刷 · Meeting Rooms III（会议室 III）
+
+--- 🍼 宝宝题「前台拿最小号」  （写进 JSON 的 baby）
+题目：宾馆前台有一摞空房号 `free_rooms`，它是一个堆（号最小的总在最上面）。刚有人退房，空出了 `room` 号房。先把它放回这摞里，再拿出号最小的那间给下一位客人，交出这个号。
+例子 1：next_room([2, 5], 1)  →  1
+例子 2：next_room([2, 5], 3)  →  2
+参考答案代码（只给你核对答案用）：
+import heapq
+def next_room(free_rooms: list[int], room: int) -> int:
+    heapq.heappush(free_rooms, room)
+    return heapq.heappop(free_rooms)
+
+--- 🧩 热身小题「空房先给小号」  （写进 JSON 的 mini）
+题目：n 间房编号 0 到 n-1，会议 [开始, 结束) 已按开始时间排好，保证每场开始时都有空房。每场用空房里编号最小的那间，按顺序交出每场用的房间号。
+例子 1：rooms_used(2, [[0, 5], [1, 3], [4, 9], [6, 7]])  →  [0, 1, 1, 0]
+例子 2：rooms_used(3, [[0, 2], [1, 3], [2, 4]])  →  [0, 1, 0]
+参考答案代码（只给你核对答案用）：
+import heapq
+def rooms_used(n: int, meetings: list[list[int]]) -> list[int]:
+    free_rooms = list(range(n))
+    busy_rooms = []
+    answer = []
+    for start, end in meetings:
+        while busy_rooms and busy_rooms[0][0] <= start:
+            free_time, room = heapq.heappop(busy_rooms)
+            heapq.heappush(free_rooms, room)
+        room = heapq.heappop(free_rooms)
+        heapq.heappush(busy_rooms, (end, room))
+        answer.append(room)
+    return answer
+
+--- 🔀 变形题 1「一样多交出大号房」  （写进 JSON 的 vary[0]）
+原题是：两间房开会一样多时，交出编号小的那间 ；这道改成：两间房开会一样多时，交出编号大的那间
+题目：有 `n` 间会议室，编号 0 到 n-1。会议 `meetings` 的开始时间都不一样，每场是 [开始, 结束)，结束那一刻房间就空了。照原来的规则排：按开始时间一场场排，有空房就用编号最小的；没空房就等最早空出的那间，会议往后推，时长不变。交出开会最多的房间；一样多时交出编号大的。
+例子 1：mostBooked(n=2, meetings=[[0, 10], [1, 5], [2, 7], [3, 4]])  →  1
+例子 2：mostBooked(n=3, meetings=[[1, 20], [2, 10], [3, 5], [4, 9], [6, 8]])  →  2
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def mostBooked(self, n: int, meetings: List[List[int]]) -> int:
+        meetings.sort()
+        free_rooms = list(range(n))   # free room numbers, the smallest on top
+        busy_rooms = []               # (time the room becomes free, room number)
+        count = [0] * n
+        for start, end in meetings:
+            while busy_rooms and busy_rooms[0][0] <= start:
+                free_time, room = heapq.heappop(busy_rooms)
+                heapq.heappush(free_rooms, room)
+            if free_rooms:
+                room = heapq.heappop(free_rooms)
+                heapq.heappush(busy_rooms, (end, room))
+            else:
+                free_time, room = heapq.heappop(busy_rooms)
+                new_end = free_time + (end - start)
+                heapq.heappush(busy_rooms, (new_end, room))
+            count[room] += 1
+        best_room = 0
+        for room in range(n):
+            if count[room] >= count[best_room]:
+                best_room = room
+        return best_room
+
+--- 🔀 变形题 2「开完会要打扫」  （写进 JSON 的 vary[1]）
+原题是：会议一结束，房间马上就能给下一场用 ；这道改成：每场会开完，房间要打扫 `clean` 个时间单位，打扫完才能再用
+题目：有 `n` 间会议室（编号 0 到 n-1），会议 `meetings` 的开始时间都不一样，每场是 [开始, 结束)。每场会开完，房间还要打扫 `clean` 个时间单位才空出来。照原来的规则排：有空房就用编号最小的；没空房就等最早空出的那间，会议往后推，时长不变。交出开会最多的房间，一样多交出编号小的。
+例子 1：mostBooked(n=2, meetings=[[0, 3], [1, 2], [3, 4]], clean=1)  →  1
+例子 2：mostBooked(n=2, meetings=[[0, 10], [1, 5], [2, 7], [3, 4]], clean=1)  →  0
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def mostBooked(self, n: int, meetings: List[List[int]], clean: int) -> int:
+        meetings.sort()
+        free_rooms = list(range(n))   # free room numbers, the smallest on top
+        busy_rooms = []               # (time the room becomes free, room number)
+        count = [0] * n
+        for start, end in meetings:
+            while busy_rooms and busy_rooms[0][0] <= start:
+                free_time, room = heapq.heappop(busy_rooms)
+                heapq.heappush(free_rooms, room)
+            if free_rooms:
+                room = heapq.heappop(free_rooms)
+                heapq.heappush(busy_rooms, (end + clean, room))
+            else:
+                free_time, room = heapq.heappop(busy_rooms)
+                new_end = free_time + (end - start)
+                heapq.heappush(busy_rooms, (new_end + clean, room))
+            count[room] += 1
+        best_room = 0
+        for room in range(n):
+            if count[room] > count[best_room]:
+                best_room = room
+        return best_room
+
+--- 🏢 大厂面试追问「每场会排进哪间房」  （写进 JSON 的 vary[2]）
+面试官追问：如果不只要开会最多的房间，还要交出每场会议具体排进了哪间房呢？
+原题是：只交出开会最多的那间房的编号 ；这道改成：交出具体安排：按开始时间从早到晚，交出每场会议最后用的是哪间房
+题目：有 `n` 间会议室（编号 0 到 n-1），会议 `meetings` 按原题的规则安排：有空房就用编号最小的，没有就等最早空出来的那间，会议往后推、时长不变。会议的开始时间都不一样。按开始时间从早到晚，交出每场会议用的房间号。
+例子 1：roomOfEachMeeting(n=2, meetings=[[0, 10], [1, 5], [2, 7], [3, 4]])  →  [0, 1, 1, 0]
+例子 2：roomOfEachMeeting(n=3, meetings=[[1, 20], [2, 10], [3, 5], [4, 9], [6, 8]])  →  [0, 1, 2, 2, 1]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def roomOfEachMeeting(self, n: int, meetings: List[List[int]]) -> List[int]:
+        meetings.sort()
+        free_rooms = list(range(n))   # free room numbers, the smallest on top
+        busy_rooms = []               # (time the room becomes free, room number)
+        used = []
+        for start, end in meetings:
+            while busy_rooms and busy_rooms[0][0] <= start:
+                free_time, room = heapq.heappop(busy_rooms)
+                heapq.heappush(free_rooms, room)
+            if free_rooms:
+                room = heapq.heappop(free_rooms)
+                heapq.heappush(busy_rooms, (end, room))
+            else:
+                free_time, room = heapq.heappop(busy_rooms)
+                new_end = free_time + (end - start)
+                heapq.heappush(busy_rooms, (new_end, room))
+            used.append(room)
+        return used
+
+=== ID: ext-points-that-intersect-with-cars
+原题：接着刷 · Points That Intersect With Cars（与车相交的点）
+
+--- 🍼 宝宝题「贴纸有几种」  （写进 JSON 的 baby）
+题目：你有一排贴纸 `stickers`，有的贴纸一模一样。一共有几种不同的贴纸？试试用集合（只装不重复东西的袋子）。
+例子 1：kinds(["猫", "狗", "猫"])  →  2
+例子 2：kinds(["兔"])  →  1
+参考答案代码（只给你核对答案用）：
+def kinds(stickers: list[str]) -> int:
+    seen = set()
+    for s in stickers:
+        seen.add(s)
+    return len(seen)
+
+--- 🧩 热身小题「不重复数一数」  （写进 JSON 的 mini）
+题目：groups 里有好几组点，同一个点可能出现好几次。一共有几个不同的点？试试把所有点都丢进一个集合（set），重复的只算一个。
+例子 1：count_points([[1, 2, 3], [3, 4], [4, 5]])  →  5
+例子 2：count_points([[7, 7, 7]])  →  1
+参考答案代码（只给你核对答案用）：
+def count_points(groups: list[list[int]]) -> int:
+    seen = set()
+    for group in groups:
+        for p in group:
+            seen.add(p)
+    return len(seen)
+
+--- 🔀 变形题 1「空着的点有几个」  （写进 JSON 的 vary[0]）
+原题是：数被车盖住的整数点有几个 ；这道改成：数轴只看 1 到 `limit`：数没被任何车盖住的点有几个
+题目：数轴上从 1 到 `limit` 一共有 limit 个整数点。`nums` 里每辆车是 [起点, 终点]，盖住从起点到终点的每个整数点（两头都算），车都停在 1 到 limit 之间。数一数没被任何车盖住的点有几个。
+例子 1：emptyPoints(nums=[[2, 4], [3, 5]], limit=8)  →  4
+例子 2：emptyPoints(nums=[[1, 3], [5, 8]], limit=8)  →  1
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def emptyPoints(self, nums: List[List[int]], limit: int) -> int:
+        covered = set()
+        for car in nums:
+            start = car[0]
+            end = car[1]
+            for point in range(start, end + 1):
+                covered.add(point)
+        return limit - len(covered)
+
+--- 🔀 变形题 2「被两辆车盖住的点」  （写进 JSON 的 vary[1]）
+原题是：至少被一辆车盖住的点都要数 ；这道改成：只数至少被两辆车同时盖住的点（两辆车叠在一起的地方）
+题目：数轴上停着几辆车，`nums` 里每辆车是 [起点, 终点]，盖住从起点到终点的每个整数点（两头都算）。有的地方好几辆车叠在一起。数一数至少被两辆车同时盖住的点有几个。
+例子 1：overlapPoints(nums=[[3, 6], [1, 5], [4, 7]])  →  4
+例子 2：overlapPoints(nums=[[1, 3], [5, 8]])  →  0
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def overlapPoints(self, nums: List[List[int]]) -> int:
+        covered = set()
+        twice = set()
+        for car in nums:
+            start = car[0]
+            end = car[1]
+            for point in range(start, end + 1):
+                if point in covered:
+                    twice.add(point)
+                covered.add(point)
+        return len(twice)
+
+--- 🏢 大厂面试追问「坐标很大怎么数」  （写进 JSON 的 vary[2]）
+面试官追问：如果坐标很大（到 10 亿），没法把每个点都丢进袋子里，该怎么数？
+原题是：坐标最多到 100，可以把每个点都丢进袋子里 ；这道改成：坐标最大到 10 亿，一辆车可能盖住好几亿个点，不能一个一个点去数
+题目：数轴上停着几辆车，`nums` 里每一项是一辆车的 [起点, 终点]（两头都算，1 ≤ 起点 ≤ 终点 ≤ 1000000000）。数一数至少被一辆车盖住的整数点一共有几个。坐标很大，不能把每个点都放进袋子里数。
+例子 1：numberOfPoints(nums=[[3, 6], [1, 5], [10, 1000000000]])  →  999999997
+例子 2：numberOfPoints(nums=[[3, 6], [1, 5], [4, 7]])  →  7
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def numberOfPoints(self, nums: List[List[int]]) -> int:
+        nums.sort()
+        total = 0
+        last = 0          # the rightmost point counted so far
+        for car in nums:
+            start = car[0]
+            end = car[1]
+            start = max(start, last + 1)
+            if start <= end:
+                total += end - start + 1
+                last = end
+        return total
+
+=== ID: ext-car-pooling
+原题：接着刷 · Car Pooling（拼车）
+
+--- 🍼 宝宝题「公交车上几人」  （写进 JSON 的 baby）
+题目：公交车每到一站，车上人数的变化是 `change` 里的一个数（上车多几人是正数，下车走几人是负数）。车出发时是空的，按顺序交出每站开走时车上有几人。
+例子 1：on_bus([2, 0, 3, -2])  →  [2, 2, 5, 3]
+例子 2：on_bus([1, -1])  →  [1, 0]
+参考答案代码（只给你核对答案用）：
+def on_bus(change: list[int]) -> list[int]:
+    answer = []
+    in_car = 0
+    for c in change:
+        in_car += c
+        answer.append(in_car)
+    return answer
+
+--- 🧩 热身小题「每站车上几人」  （写进 JSON 的 mini）
+题目：地点 0 到 n-1。trips 里每趟是 [人数, 上车点, 下车点]，到下车点就下车了、不算在车上。交出每个地点车上有几人。试试只在上车点、下车点立牌子记变化。
+例子 1：riders(6, [[2, 1, 4], [3, 3, 5]])  →  [0, 2, 2, 5, 3, 0]
+例子 2：riders(3, [[1, 0, 2]])  →  [1, 1, 0]
+参考答案代码（只给你核对答案用）：
+def riders(n: int, trips: list[list[int]]) -> list[int]:
+    change = [0] * (n + 1)
+    for people, start, end in trips:
+        change[start] += people
+        change[end] -= people
+    answer = []
+    in_car = 0
+    for spot in range(n):
+        in_car += change[spot]
+        answer.append(in_car)
+    return answer
+
+--- 🔀 变形题 1「哪里第一次坐不下」  （写进 JSON 的 vary[0]）
+原题是：问能不能把所有人都接送完，交出 True 或 False ；这道改成：交出第一个坐不下的地点；一路都坐得下，就交出 -1
+题目：一辆车只往东开，`trips` 里每趟是 [人数, 上车地点, 下车地点]，到了下车地点就下车。车有 `capacity` 个座位，地点从 0 到 1000。交出第一个「车上人数比座位还多」的地点；一路都坐得下，就交出 -1。
+例子 1：firstOverload(trips=[[2, 1, 5], [3, 3, 7]], capacity=4)  →  3
+例子 2：firstOverload(trips=[[2, 1, 5], [3, 3, 7]], capacity=5)  →  -1
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def firstOverload(self, trips: list[list[int]], capacity: int) -> int:
+        change = [0] * 1001   # change[x] = people getting on (+) or off (-) at spot x
+        for people, start, end in trips:
+            change[start] += people
+            change[end] -= people
+        in_car = 0
+        for spot in range(1001):
+            in_car += change[spot]
+            if in_car > capacity:
+                return spot
+        return -1
+
+--- 🔀 变形题 2「最少要几个座位」  （写进 JSON 的 vary[1]）
+原题是：车有 `capacity` 个座位，问坐不坐得下 ；这道改成：不给座位数，问这辆车最少要几个座位，才能把所有人都接送完
+题目：一辆车只往东开，`trips` 里每趟是 [人数, 上车地点, 下车地点]（地点在 0 到 1000 之间），到了下车地点就下车。这辆车最少要有几个座位，才能把所有人都接送完？也就是车上最多同时有几个人。
+例子 1：minSeats(trips=[[2, 1, 5], [3, 3, 7]])  →  5
+例子 2：minSeats(trips=[[2, 1, 5], [3, 5, 7]])  →  3
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def minSeats(self, trips: list[list[int]]) -> int:
+        change = [0] * 1001   # change[x] = people getting on (+) or off (-) at spot x
+        for people, start, end in trips:
+            change[start] += people
+            change[end] -= people
+        in_car = 0
+        most = 0
+        for spot in range(1001):
+            in_car += change[spot]
+            most = max(most, in_car)
+        return most
+
+--- 🏢 大厂面试追问「地点很远怎么办」  （写进 JSON 的 vary[2]）
+面试官追问：如果地点的编号很大（到 10 亿），开不了那么长的一排牌子，该怎么办？
+原题是：地点编号最多到 1000，可以开 1001 块牌子 ；这道改成：地点编号最大到 10 亿，不能给每个地点都立一块牌子
+题目：车只往东开，`trips` 里每趟行程是 [人数, 上车地点, 下车地点]，车有 `capacity` 个座位（和原题一样）。不同的是地点编号很大：0 ≤ 上车地点 < 下车地点 ≤ 1000000000。能把所有人都接送完就交出 True，否则交出 False。
+例子 1：carPooling(trips=[[2, 1, 5], [3, 5, 1000000000]], capacity=3)  →  True
+例子 2：carPooling(trips=[[2, 1, 5], [3, 3, 7]], capacity=4)  →  False
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def carPooling(self, trips: list[list[int]], capacity: int) -> bool:
+        change = defaultdict(int)   # change[x] = people getting on (+) or off (-) at spot x
+        for people, start, end in trips:
+            change[start] += people
+            change[end] -= people
+        in_car = 0
+        for spot in sorted(change):
+            in_car += change[spot]
+            if in_car > capacity:
+                return False
+        return True
+
+=== ID: ext-number-of-flowers-in-full-bloom
+原题：接着刷 · Number of Flowers in Full Bloom（花期内花的数目）
+
+--- 🍼 宝宝题「开过几朵花」  （写进 JSON 的 baby）
+题目：花园门口贴着一排开花日 `days`，已经从小到大排好。到第 `t` 天，已经开过花的（开花日不超过 `t`）有几朵？试试用 `bisect.bisect_right`。
+例子 1：opened_count([1, 2, 5], 4)  →  2
+例子 2：opened_count([1, 2, 5], 5)  →  3
+参考答案代码（只给你核对答案用）：
+import bisect
+def opened_count(days: list[int], t: int) -> int:
+    return bisect.bisect_right(days, t)
+
+--- 🧩 热身小题「这天开着几朵」  （写进 JSON 的 mini）
+题目：starts 是排好的开花日，ends 是排好的最后一天（这天还开着）。第 t 天有几朵花正开着？试试：开过的（开花日 ≤ t）减去谢了的（最后一天 < t）。
+例子 1：blooming([1, 2, 5], [3, 6, 8], 4)  →  1
+例子 2：blooming([1, 3, 4, 9], [6, 7, 12, 13], 7)  →  2
+参考答案代码（只给你核对答案用）：
+import bisect
+def blooming(starts: list[int], ends: list[int], t: int) -> int:
+    opened = bisect.bisect_right(starts, t)
+    finished = bisect.bisect_left(ends, t)
+    return opened - finished
+
+--- 🔀 变形题 1「谢花日就不开了」  （写进 JSON 的 vary[0]）
+原题是：花期两头都算：最后一天花还开着 ；这道改成：谢花日那天花就谢了：花只在开花日到谢花日的前一天开着
+题目：`flowers` 里每朵花是 [开花日, 谢花日]：从开花日那天开始开，到谢花日那天就谢了，那天不算开着（开花日比谢花日早）。`people` 是每个人来看花的日子。按顺序交出每个人来的那天有几朵花正开着。
+例子 1：fullBloomFlowers(flowers=[[1, 6], [3, 7], [9, 12], [4, 13]], people=[2, 3, 7, 11])  →  [1, 2, 1, 2]
+例子 2：fullBloomFlowers(flowers=[[1, 2], [2, 3]], people=[1, 2, 3])  →  [1, 1, 0]
+参考答案代码（只给你核对答案用）：
+import bisect
+
+
+class Solution:
+    def fullBloomFlowers(self, flowers: List[List[int]], people: List[int]) -> List[int]:
+        starts = []
+        ends = []
+        for flower in flowers:
+            starts.append(flower[0])
+            ends.append(flower[1])
+        starts.sort()
+        ends.sort()
+        answer = []
+        for t in people:
+            # flowers opened by day t, minus flowers already gone by day t
+            opened = bisect.bisect_right(starts, t)
+            finished = bisect.bisect_right(ends, t)
+            answer.append(opened - finished)
+        return answer
+
+--- 🔀 变形题 2「待几天能看几朵」  （写进 JSON 的 vary[1]）
+原题是：每个人只在某一天来看花 ；这道改成：每个人待一段日子 [来的那天, 走的那天]，数他能看到几朵花（有一天开着就算）
+题目：`flowers` 里每朵花是 [开花日, 最后一天]，两头都算开着。`people` 里每个人是 [来的那天, 走的那天]，这几天他天天来看花。只要有一天碰上花开着，就算看到了这朵。按顺序交出每个人能看到几朵花。
+例子 1：flowersSeen(flowers=[[1, 6], [3, 7], [9, 12], [4, 13]], people=[[2, 3], [5, 10], [14, 15]])  →  [2, 4, 0]
+例子 2：flowersSeen(flowers=[[1, 2], [5, 6]], people=[[3, 4], [2, 5]])  →  [0, 2]
+参考答案代码（只给你核对答案用）：
+import bisect
+
+
+class Solution:
+    def flowersSeen(self, flowers: List[List[int]], people: List[List[int]]) -> List[int]:
+        starts = []
+        ends = []
+        for flower in flowers:
+            starts.append(flower[0])
+            ends.append(flower[1])
+        starts.sort()
+        ends.sort()
+        answer = []
+        for come, leave in people:
+            # flowers opened by the day he leaves, minus flowers gone before the day he comes
+            opened = bisect.bisect_right(starts, leave)
+            finished = bisect.bisect_left(ends, come)
+            answer.append(opened - finished)
+        return answer
+
+--- 🏢 大厂面试追问「最多同时开几朵」  （写进 JSON 的 vary[2]）
+面试官追问：如果不问每个人看到几朵，只问花园里最热闹的那天，最多同时开着几朵花？
+原题是：每个人在某一天来看花，交出每个人来时开着几朵 ；这道改成：不再给来看花的人，只问：所有日子里，同时开着的花最多是几朵
+题目：给你每朵花的花期 `flowers`，每一项是 [开花日, 最后一天]（两头都算，最后一天花还开着）。在所有的日子里，同时开着的花最多是几朵？交出这个数。至少有 1 朵花。
+例子 1：mostFlowersInBloom(flowers=[[1, 6], [3, 7], [9, 12], [4, 13]])  →  3
+例子 2：mostFlowersInBloom(flowers=[[1, 10], [3, 3]])  →  2
+参考答案代码（只给你核对答案用）：
+import bisect
+
+
+class Solution:
+    def mostFlowersInBloom(self, flowers: List[List[int]]) -> int:
+        starts = []
+        ends = []
+        for flower in flowers:
+            starts.append(flower[0])
+            ends.append(flower[1])
+        starts.sort()
+        ends.sort()
+        most = 0
+        for t in starts:
+            # flowers opened by day t, minus flowers already gone before day t
+            opened = bisect.bisect_right(starts, t)
+            finished = bisect.bisect_left(ends, t)
+            most = max(most, opened - finished)
+        return most
+
+=== ID: ext-total-cost-to-hire-k-workers
+原题：接着刷 · Total Cost to Hire K Workers（雇佣 K 位工人的总代价）
+
+--- 🍼 宝宝题「队伍两头挑一个」  （写进 JSON 的 baby）
+题目：一排工人排好队，`costs` 是每人要的工钱。只能从队伍最左边或最右边挑一个人：挑工钱少的那个，一样少就挑左边的。交出要付的工钱。
+例子 1：cheaper_end([3, 9, 8, 2])  →  2
+例子 2：cheaper_end([5, 1, 5])  →  5
+参考答案代码（只给你核对答案用）：
+def cheaper_end(costs: list[int]) -> int:
+    left = 0
+    right = len(costs) - 1
+    if costs[left] <= costs[right]:
+        return costs[left]
+    return costs[right]
+
+--- 🧩 热身小题「两头挑便宜的」  （写进 JSON 的 mini）
+题目：一排工人的工钱 costs，雇 k 轮。每轮只看最左和最右两个还没雇的人，雇更便宜的；一样便宜就雇左边的。交出一共花多少钱。
+例子 1：hire_ends([3, 9, 8, 2], 2)  →  5
+例子 2：hire_ends([5, 1, 5], 2)  →  6
+参考答案代码（只给你核对答案用）：
+def hire_ends(costs: list[int], k: int) -> int:
+    left = 0
+    right = len(costs) - 1
+    total = 0
+    for _ in range(k):
+        if costs[left] <= costs[right]:
+            total += costs[left]
+            left += 1
+        else:
+            total += costs[right]
+            right -= 1
+    return total
+
+--- 🔀 变形题 1「一样贵雇后面的」  （写进 JSON 的 vary[0]）
+原题是：两组最便宜的一样贵时，雇前面那组的 ；这道改成：两组最便宜的一样贵时，雇后面那组的
+题目：一排工人的工钱 `costs`，要雇 `k` 轮，每轮雇一个人。每轮只从前面 `candidates` 个和后面 `candidates` 个还没雇的人里挑（不够就从剩下的全部人里挑），雇工钱最少的。这次一样便宜时，雇排得靠后的那个。交出一共花多少钱。
+例子 1：totalCost(costs=[2, 1, 9, 2], k=2, candidates=1)  →  4
+例子 2：totalCost(costs=[17, 12, 10, 2, 7, 2, 11, 20, 8], k=3, candidates=4)  →  11
+参考答案代码（只给你核对答案用）：
+import heapq
+
+
+class Solution:
+    def totalCost(self, costs: List[int], k: int, candidates: int) -> int:
+        front = []
+        back = []
+        left = 0
+        right = len(costs) - 1
+        # fill the front group and the back group; nobody may be in both
+        while len(front) < candidates and left <= right:
+            heapq.heappush(front, costs[left])
+            left += 1
+        while len(back) < candidates and left <= right:
+            heapq.heappush(back, costs[right])
+            right -= 1
+        total = 0
+        for _ in range(k):
+            # on a tie the back group wins now
+            if len(front) > 0 and (len(back) == 0 or front[0] < back[0]):
+                total += heapq.heappop(front)
+                if left <= right:
+                    heapq.heappush(front, costs[left])
+                    left += 1
+            else:
+                total += heapq.heappop(back)
+                if left <= right:
+                    heapq.heappush(back, costs[right])
+                    right -= 1
+        return total
+
+--- 🔀 变形题 2「每轮雇最贵的」  （写进 JSON 的 vary[1]）
+原题是：每轮雇两组里工钱最少的人 ；这道改成：每轮雇两组里工钱最多的人（两组最贵的一样多时，雇前面那组的）
+题目：一排工人的工钱 `costs`，要雇 `k` 轮，每轮雇一个人。每轮只从前面 `candidates` 个和后面 `candidates` 个还没雇的人里挑（不够就从剩下的全部人里挑）。这次老板想要最有经验的，每轮雇工钱最多的；一样多时雇排得靠前的那个。交出一共花多少钱。
+例子 1：totalCost(costs=[3, 9, 1, 8, 2], k=2, candidates=2)  →  17
+例子 2：totalCost(costs=[17, 12, 10, 2, 7, 2, 11, 20, 8], k=3, candidates=4)  →  49
+参考答案代码（只给你核对答案用）：
+import heapq
+
+
+class Solution:
+    def totalCost(self, costs: List[int], k: int, candidates: int) -> int:
+        front = []
+        back = []
+        left = 0
+        right = len(costs) - 1
+        # fill the front group and the back group; nobody may be in both
+        while len(front) < candidates and left <= right:
+            heapq.heappush(front, -costs[left])
+            left += 1
+        while len(back) < candidates and left <= right:
+            heapq.heappush(back, -costs[right])
+            right -= 1
+        total = 0
+        for _ in range(k):
+            # on a tie the front group wins, because its workers stand further forward
+            if len(front) > 0 and (len(back) == 0 or front[0] <= back[0]):
+                total -= heapq.heappop(front)
+                if left <= right:
+                    heapq.heappush(front, -costs[left])
+                    left += 1
+            else:
+                total -= heapq.heappop(back)
+                if left <= right:
+                    heapq.heappush(back, -costs[right])
+                    right -= 1
+        return total
+
+--- 🏢 大厂面试追问「雇了哪几位工人」  （写进 JSON 的 vary[2]）
+面试官追问：如果不只要总价钱，还要交出每一轮雇的是哪位工人呢？
+原题是：只交出雇 `k` 个人一共要花多少钱 ；这道改成：交出具体方案：按雇的先后，交出每一轮雇的工人原来站在第几个（从 0 开始数）
+题目：和原题一样：一排工人的工钱是 `costs`，要雇 `k` 轮，每轮只从剩下的人里最前面 `candidates` 个和最后面 `candidates` 个中，雇工钱最少的；一样少就雇站得靠前的。按雇的先后，交出每一轮雇的工人原来的位置（从 0 开始数）。
+例子 1：hiredWorkers(costs=[17, 12, 10, 2, 7, 2, 11, 20, 8], k=3, candidates=4)  →  [3, 5, 4]
+例子 2：hiredWorkers(costs=[1, 2, 4, 1], k=3, candidates=3)  →  [0, 3, 1]
+参考答案代码（只给你核对答案用）：
+import heapq
+
+
+class Solution:
+    def hiredWorkers(self, costs: List[int], k: int, candidates: int) -> List[int]:
+        front = []
+        back = []
+        left = 0
+        right = len(costs) - 1
+        # fill the front group and the back group; nobody may be in both
+        while len(front) < candidates and left <= right:
+            heapq.heappush(front, (costs[left], left))
+            left += 1
+        while len(back) < candidates and left <= right:
+            heapq.heappush(back, (costs[right], right))
+            right -= 1
+        hired = []
+        for _ in range(k):
+            # on a tie the front group wins, because its workers stand further forward
+            if len(front) > 0 and (len(back) == 0 or front[0] <= back[0]):
+                hired.append(heapq.heappop(front)[1])
+                if left <= right:
+                    heapq.heappush(front, (costs[left], left))
+                    left += 1
+            else:
+                hired.append(heapq.heappop(back)[1])
+                if left <= right:
+                    heapq.heappush(back, (costs[right], right))
+                    right -= 1
+        return hired
+
+=== ID: ext-determine-whether-matrix-can-be-obtained-by-rotation
+原题：接着刷 · Determine Whether Matrix Can Be Obtained By Rotation（判断矩阵经轮转后是否一致）
+
+--- 🍼 宝宝题「一列从下往上读」  （写进 JSON 的 baby）
+题目：方格表 `mat` 有 n 行 n 列，第 0 行在最上面。把第 `r` 列从最下面一格往上读到最上面一格，读到的数按顺序放进列表交出。
+例子 1：column_up([[1, 2], [3, 4]], 0)  →  [3, 1]
+例子 2：column_up([[1, 2], [3, 4]], 1)  →  [4, 2]
+参考答案代码（只给你核对答案用）：
+def column_up(mat: list[list[int]], r: int) -> list[int]:
+    n = len(mat)
+    answer = []
+    for c in range(n):
+        answer.append(mat[n - 1 - c][r])
+    return answer
+
+--- 🧩 热身小题「顺时针转一下」  （写进 JSON 的 mini）
+题目：给你一个方格表 mat（几行就有几列）。把它顺时针转 90 度，交出转好的新表。
+例子 1：turn([[1, 2], [3, 4]])  →  [[3, 1], [4, 2]]
+例子 2：turn([[1, 2, 3], [4, 5, 6], [7, 8, 9]])  →  [[7, 4, 1], [8, 5, 2], [9, 6, 3]]
+参考答案代码（只给你核对答案用）：
+def turn(mat: list[list[int]]) -> list[list[int]]:
+    n = len(mat)
+    turned = []
+    for r in range(n):
+        new_row = []
+        for c in range(n):
+            new_row.append(mat[n - 1 - c][r])
+        turned.append(new_row)
+    return turned
+
+--- 🔀 变形题 1「最少转几次」  （写进 JSON 的 vary[0]）
+原题是：问能不能转成 `target`，交出 True 或 False ；这道改成：交出最少要顺时针转几次才能变成 `target`，怎么转都不行就交出 -1
+题目：给你两个 n 行 n 列的方格表 `mat` 和 `target`。每次可以把 `mat` 顺时针转 90 度。最少转几次，能变得和 `target` 一模一样？一开始就一样，交出 0；怎么转都不行，交出 -1。
+例子 1：minRotations(mat=[[0, 1], [1, 0]], target=[[1, 0], [0, 1]])  →  1
+例子 2：minRotations(mat=[[1, 2], [3, 4]], target=[[4, 3], [2, 1]])  →  2
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def minRotations(self, mat: List[List[int]], target: List[List[int]]) -> int:
+        n = len(mat)
+        for times in range(4):
+            if mat == target:
+                return times
+            # turn mat 90 degrees clockwise
+            turned = []
+            for r in range(n):
+                new_row = []
+                for c in range(n):
+                    new_row.append(mat[n - 1 - c][r])
+                turned.append(new_row)
+            mat = turned
+        return -1
+
+--- 🔀 变形题 2「照镜子能变成吗」  （写进 JSON 的 vary[1]）
+原题是：每次把 `mat` 顺时针转 90 度，转几次都行 ；这道改成：每次把 `mat` 左右翻过来（像照镜子），翻几次都行
+题目：给你两个 n 行 n 列的方格表 `mat` 和 `target`。每次可以把 `mat` 左右翻过来，像照镜子：每一行都倒过来，最左边一列和最右边一列换位置。翻几次都行，能不能变得和 `target` 一模一样？能交出 True，不能交出 False。
+例子 1：canMirror(mat=[[1, 2], [3, 4]], target=[[2, 1], [4, 3]])  →  True
+例子 2：canMirror(mat=[[1, 2], [3, 4]], target=[[3, 1], [4, 2]])  →  False
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def canMirror(self, mat: List[List[int]], target: List[List[int]]) -> bool:
+        n = len(mat)
+        for times in range(2):
+            if mat == target:
+                return True
+            # flip mat left to right, like a mirror
+            turned = []
+            for r in range(n):
+                new_row = []
+                for c in range(n):
+                    new_row.append(mat[r][n - 1 - c])
+                turned.append(new_row)
+            mat = turned
+        return False
+
+--- 🏢 大厂面试追问「长方形也能转」  （写进 JSON 的 vary[2]）
+面试官追问：如果方格表不是正方形，而是长方形（行数和列数不一样）呢？
+原题是：`mat` 和 `target` 都是 n×n 的正方形 ；这道改成：`mat` 和 `target` 可以是长方形（行数和列数不一样），转一次行数和列数会对调
+题目：给你两个方格表 `mat` 和 `target`，它们可以是长方形（行数和列数不一样，两个表的大小也可以不一样）。每次把 `mat` 顺时针转 90 度，转几次都行，能不能变得和 `target` 一模一样？能就交出 True，不能就交出 False。
+例子 1：findRotation(mat=[[1, 2, 3]], target=[[1], [2], [3]])  →  True
+例子 2：findRotation(mat=[[1, 2, 3]], target=[[3], [2], [1]])  →  True
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def findRotation(self, mat: List[List[int]], target: List[List[int]]) -> bool:
+        for times in range(4):
+            if mat == target:
+                return True
+            # turn mat 90 degrees clockwise
+            n = len(mat)
+            m = len(mat[0])
+            turned = []
+            for r in range(m):
+                new_row = []
+                for c in range(n):
+                    new_row.append(mat[n - 1 - c][r])
+                turned.append(new_row)
+            mat = turned
+        return False
+
+=== ID: ext-spiral-matrix-iii
+原题：接着刷 · Spiral Matrix III（螺旋矩阵 III）
+
+--- 🍼 宝宝题「机器人走一步」  （写进 JSON 的 baby）
+题目：小机器人站在第 `row` 行第 `col` 列，面朝 `facing`（0 东、1 南、2 西、3 北）。往东走列号加 1，往南走行号加 1。往前走一步，交出新的 [行, 列]。
+例子 1：step(0, 0, 1)  →  [1, 0]
+例子 2：step(2, 3, 0)  →  [2, 4]
+参考答案代码（只给你核对答案用）：
+def step(row: int, col: int, facing: int) -> list[int]:
+    directions = [[0, 1], [1, 0], [0, -1], [-1, 0]]
+    row += directions[facing][0]
+    col += directions[facing][1]
+    return [row, col]
+
+--- 🧩 热身小题「点蚊香往外绕」  （写进 JSON 的 mini）
+题目：从 (0, 0) 出发、面朝东，像点蚊香一样顺时针往外绕：东 1 步、南 1 步、西 2 步、北 2 步、东 3 步……往南走行号加 1。按走到的先后，交出前 count 格的 [行, 列]。
+例子 1：spiral_walk(6)  →  [[0, 0], [0, 1], [1, 1], [1, 0], [1, -1], [0, -1]]
+例子 2：spiral_walk(1)  →  [[0, 0]]
+参考答案代码（只给你核对答案用）：
+def spiral_walk(count: int) -> list[list[int]]:
+    directions = [[0, 1], [1, 0], [0, -1], [-1, 0]]
+    answer = [[0, 0]]
+    row, col, steps, facing = 0, 0, 1, 0
+    while len(answer) < count:
+        for _ in range(2):
+            for _ in range(steps):
+                row += directions[facing][0]
+                col += directions[facing][1]
+                answer.append([row, col])
+            facing = (facing + 1) % 4
+        steps += 1
+    return answer[:count]
+
+--- 🔀 变形题 1「逆时针绕圈」  （写进 JSON 的 vary[0]）
+原题是：面朝东出发，往右转着绕（顺时针）：东、南、西、北 ；这道改成：面朝东出发，往左转着绕（逆时针）：东、北、西、南
+题目：方格有 `rows` 行、`cols` 列，从第 `rStart` 行、第 `cStart` 列出发，面朝东。这次往左转着绕（逆时针）：东、北、西、南轮流换，步数还是 1、1、2、2、3、3……走到方格外面也照样走。按走到的先后，交出方格里每一格的坐标。
+例子 1：spiralMatrixIII(rows=2, cols=2, rStart=1, cStart=0)  →  [[1, 0], [1, 1], [0, 1], [0, 0]]
+例子 2：spiralMatrixIII(rows=3, cols=3, rStart=1, cStart=1)  →  [[1, 1], [1, 2], [0, 2], [0, 1], [0, 0], [1, 0], [2, 0], [2, 1], [2, 2]]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def spiralMatrixIII(self, rows: int, cols: int, rStart: int, cStart: int) -> list[list[int]]:
+        # east, north, west, south
+        directions = [[0, 1], [-1, 0], [0, -1], [1, 0]]
+        answer = [[rStart, cStart]]
+        row = rStart
+        col = cStart
+        steps = 1
+        facing = 0
+        while len(answer) < rows * cols:
+            # every length is walked twice, then it grows by 1
+            for _ in range(2):
+                row_step = directions[facing][0]
+                col_step = directions[facing][1]
+                for _ in range(steps):
+                    row += row_step
+                    col += col_step
+                    if 0 <= row < rows and 0 <= col < cols:
+                        answer.append([row, col])
+                facing = (facing + 1) % 4
+            steps += 1
+        return answer
+
+--- 🔀 变形题 2「给每格编号」  （写进 JSON 的 vary[1]）
+原题是：按走到的先后，交出每一格的坐标 ；这道改成：交出一张和方格一样大的表，每格写上它是第几个被走到的（起点是 1）
+题目：方格有 `rows` 行、`cols` 列，从第 `rStart` 行、第 `cStart` 列出发，像原题一样面朝东、往右转着一圈圈往外绕。这次不交出坐标，而是交出一张 `rows` 行 `cols` 列的表：每格写上它是第几个被走到的，起点写 1。
+例子 1：spiralNumberGrid(rows=2, cols=2, rStart=0, cStart=0)  →  [[1, 2], [4, 3]]
+例子 2：spiralNumberGrid(rows=1, cols=4, rStart=0, cStart=0)  →  [[1, 2, 3, 4]]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def spiralNumberGrid(self, rows: int, cols: int, rStart: int, cStart: int) -> list[list[int]]:
+        # east, south, west, north
+        directions = [[0, 1], [1, 0], [0, -1], [-1, 0]]
+        answer = [[0] * cols for _ in range(rows)]
+        count = 1
+        answer[rStart][cStart] = count
+        row = rStart
+        col = cStart
+        steps = 1
+        facing = 0
+        while count < rows * cols:
+            # every length is walked twice, then it grows by 1
+            for _ in range(2):
+                row_step = directions[facing][0]
+                col_step = directions[facing][1]
+                for _ in range(steps):
+                    row += row_step
+                    col += col_step
+                    if 0 <= row < rows and 0 <= col < cols:
+                        count += 1
+                        answer[row][col] = count
+                facing = (facing + 1) % 4
+            steps += 1
+        return answer
+
+--- 🏢 大厂面试追问「第 k 个走到的格子」  （写进 JSON 的 vary[2]）
+面试官追问：如果方格很大，只要第 k 个走到的格子，不想把走过的格子都存下来呢？
+原题是：按走到的先后，把每一格的坐标都存下来交出 ；这道改成：只交出第 `k` 个走到的格子的坐标，不把走过的格子都存下来，只数个数
+题目：方格有 `rows` 行、`cols` 列，从第 `rStart` 行第 `cStart` 列出发，像原题一样面朝东、顺时针一圈圈往外绕（走出方格也照样绕，但只算方格里的格子）。交出第 `k` 个走到的格子的坐标 [行, 列]（起点是第 1 个）。保证 1 ≤ `k` ≤ 格子总数。
+例子 1：spiralKth(rows=2, cols=3, rStart=0, cStart=1, k=4)  →  [1, 1]
+例子 2：spiralKth(rows=1, cols=4, rStart=0, cStart=0, k=4)  →  [0, 3]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def spiralKth(self, rows: int, cols: int, rStart: int, cStart: int, k: int) -> list[int]:
+        # east, south, west, north
+        directions = [[0, 1], [1, 0], [0, -1], [-1, 0]]
+        answer = [rStart, cStart]
+        count = 1
+        row = rStart
+        col = cStart
+        steps = 1
+        facing = 0
+        while count < k:
+            # every length is walked twice, then it grows by 1
+            for _ in range(2):
+                row_step = directions[facing][0]
+                col_step = directions[facing][1]
+                for _ in range(steps):
+                    row += row_step
+                    col += col_step
+                    if 0 <= row < rows and 0 <= col < cols and count < k:
+                        count += 1
+                        answer = [row, col]
+                facing = (facing + 1) % 4
+            steps += 1
+        return answer
+
+=== ID: ext-spiral-matrix-iv
+原题：接着刷 · Spiral Matrix IV（螺旋矩阵 IV）
+
+--- 🍼 宝宝题「蜗牛右转」  （写进 JSON 的 baby）
+题目：蜗牛面朝 `turn`（0 右、1 下、2 左、3 上），按顺时针右转一次，面朝几号？朝上（3）再右转，就回到朝右（0）。
+例子 1：turn_right(3)  →  0
+例子 2：turn_right(0)  →  1
+参考答案代码（只给你核对答案用）：
+def turn_right(turn: int) -> int:
+    return (turn + 1) % 4
+
+--- 🧩 热身小题「撞墙就右转」  （写进 JSON 的 mini）
+题目：蜗牛在表格 grid 的 (row, col)，面朝 turn（0 右、1 下、2 左、3 上）。前面那格出界了或已经写过数（不是 -1），就先右转一次。交出蜗牛下一步的 [行, 列, 朝向]。
+例子 1：next_step([[1, 2, 3], [-1, -1, -1]], 0, 2, 0)  →  [1, 2, 1]
+例子 2：next_step([[1, 2, -1], [-1, -1, -1]], 0, 1, 0)  →  [0, 2, 0]
+参考答案代码（只给你核对答案用）：
+def next_step(grid: list[list[int]], row: int, col: int, turn: int) -> list[int]:
+    moves = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+    r, c = row + moves[turn][0], col + moves[turn][1]
+    if r < 0 or r >= len(grid) or c < 0 or c >= len(grid[0]) or grid[r][c] != -1:
+        turn = (turn + 1) % 4
+        r, c = row + moves[turn][0], col + moves[turn][1]
+    return [r, c, turn]
+
+--- 🔀 变形题 1「逆时针的蜗牛」  （写进 JSON 的 vary[0]）
+原题是：按顺时针绕：从左上角先往右走，方向的顺序是右、下、左、上 ；这道改成：按逆时针绕：从左上角先往下走，方向的顺序变成下、右、上、左
+题目：给你 `m`、`n` 和一串链表车厢 `head`（车厢数不超过 m×n）。从左上角开始先往下走，按逆时针一圈圈往里绕（下、右、上、左），把车厢里的数一个一个填进 m 行 n 列的表格，没填到的格子写 -1，交出表格。
+例子 1：spiralMatrix(m=2, n=3, head=[1, 2, 3, 4, 5])  →  [[1, -1, 5], [2, 3, 4]]
+例子 2：spiralMatrix(m=3, n=3, head=[1, 2, 3, 4, 5, 6, 7, 8, 9])  →  [[1, 8, 7], [2, 9, 6], [3, 4, 5]]
+参考答案代码（只给你核对答案用）：
+# Definition for singly-linked list.
+# class ListNode:
+#     def __init__(self, val=0, next=None):
+#         self.val = val
+#         self.next = next
+class Solution:
+    def spiralMatrix(self, m: int, n: int, head: ListNode | None) -> list[list[int]]:
+        grid = []
+        for r in range(m):
+            grid.append([-1] * n)
+        # down, right, up, left
+        moves = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+        turn = 0
+        row = 0
+        col = 0
+        node = head
+        while node is not None:
+            grid[row][col] = node.val
+            node = node.next
+            next_row = row + moves[turn][0]
+            next_col = col + moves[turn][1]
+            outside = next_row < 0 or next_row >= m or next_col < 0 or next_col >= n
+            if outside or grid[next_row][next_col] != -1:
+                turn = (turn + 1) % 4
+                next_row = row + moves[turn][0]
+                next_col = col + moves[turn][1]
+            row = next_row
+            col = next_col
+        return grid
+
+--- 🔀 变形题 2「车厢循环填满」  （写进 JSON 的 vary[1]）
+原题是：车厢用完就停下，没填到的格子写 -1 ；这道改成：车厢用完了就回到第一节接着用，一直填到表格每一格都写满
+题目：给你 `m`、`n` 和一串链表车厢 `head`（至少一节）。还是从左上角开始按顺时针一圈圈往里绕，把车厢里的数填进 m 行 n 列的表格。车厢用完了，就回到第一节接着用，一直填到每一格都写满；表格先满了，多的车厢就不用了。交出表格。
+例子 1：spiralMatrixRepeat(m=2, n=3, head=[1, 2])  →  [[1, 2, 1], [2, 1, 2]]
+例子 2：spiralMatrixRepeat(m=3, n=3, head=[1, 2, 3, 4])  →  [[1, 2, 3], [4, 1, 4], [3, 2, 1]]
+参考答案代码（只给你核对答案用）：
+# Definition for singly-linked list.
+# class ListNode:
+#     def __init__(self, val=0, next=None):
+#         self.val = val
+#         self.next = next
+class Solution:
+    def spiralMatrixRepeat(self, m: int, n: int, head: ListNode | None) -> list[list[int]]:
+        grid = []
+        for r in range(m):
+            grid.append([-1] * n)
+        # right, down, left, up
+        moves = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+        turn = 0
+        row = 0
+        col = 0
+        node = head
+        for step in range(m * n):
+            grid[row][col] = node.val
+            node = node.next
+            if node is None:
+                node = head
+            next_row = row + moves[turn][0]
+            next_col = col + moves[turn][1]
+            outside = next_row < 0 or next_row >= m or next_col < 0 or next_col >= n
+            if outside or grid[next_row][next_col] != -1:
+                turn = (turn + 1) % 4
+                next_row = row + moves[turn][0]
+                next_col = col + moves[turn][1]
+            row = next_row
+            col = next_col
+        return grid
+
+--- 🏢 大厂面试追问「车厢里也有 -1」  （写进 JSON 的 vary[2]）
+面试官追问：如果车厢里的数也可能是 -1，你用 -1 来判断格子写没写过，还对吗？
+原题是：车厢里的数都在 0 到 1000 之间，不会是 -1，所以格子是 -1 就说明还没写过 ；这道改成：车厢里的数可以是任何整数，也可能是 -1，所以格子里是 -1 不一定代表还没写过
+题目：给你 `m`、`n` 和一串链表车厢 `head`（车厢数不超过 m×n）。车厢里的数可以是任何整数，也可能是 -1。还是从左上角开始按顺时针一圈圈往里绕，把车厢里的数一个一个填进 m 行 n 列的表格，没填到的格子写 -1，交出表格。
+例子 1：spiralMatrix(m=3, n=3, head=[-1, 2, 3, 4, 5, 6, 7, 8, 9])  →  [[-1, 2, 3], [8, 9, 4], [7, 6, 5]]
+例子 2：spiralMatrix(m=4, n=4, head=[-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 5, 6])  →  [[-1, -1, -1, -1], [-1, 5, 6, -1], [-1, -1, -1, -1], [-1, -1, -1, -1]]
+参考答案代码（只给你核对答案用）：
+# Definition for singly-linked list.
+# class ListNode:
+#     def __init__(self, val=0, next=None):
+#         self.val = val
+#         self.next = next
+class Solution:
+    def spiralMatrix(self, m: int, n: int, head: ListNode | None) -> list[list[int]]:
+        grid = []
+        filled = []
+        for r in range(m):
+            grid.append([-1] * n)
+            filled.append([False] * n)
+        # right, down, left, up
+        moves = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+        turn = 0
+        row = 0
+        col = 0
+        node = head
+        while node is not None:
+            grid[row][col] = node.val
+            filled[row][col] = True
+            node = node.next
+            next_row = row + moves[turn][0]
+            next_col = col + moves[turn][1]
+            outside = next_row < 0 or next_row >= m or next_col < 0 or next_col >= n
+            if outside or filled[next_row][next_col]:
+                turn = (turn + 1) % 4
+                next_row = row + moves[turn][0]
+                next_col = col + moves[turn][1]
+            row = next_row
+            col = next_col
+        return grid
+
+=== ID: ext-game-of-life
+原题：接着刷 · Game of Life（生命游戏）
+
+--- 🍼 宝宝题「这盏灯亮着吗」  （写进 JSON 的 baby）
+题目：灯板 `board` 上 1 是亮着的灯、0 是灭着的灯。看第 `r` 行第 `c` 列（从 0 开始数）：这一格在灯板里面、而且灯亮着，就交出 True；出界了或者灯灭着，就交出 False。
+例子 1：is_live([[0, 1], [1, 1]], 0, 1)  →  True
+例子 2：is_live([[0, 1], [1, 1]], 0, 0)  →  False
+参考答案代码（只给你核对答案用）：
+def is_live(board: list[list[int]], r: int, c: int) -> bool:
+    if 0 <= r < len(board) and 0 <= c < len(board[0]):
+        return board[r][c] == 1
+    return False
+
+--- 🧩 热身小题「数一数活邻居」  （写进 JSON 的 mini）
+题目：面板 board 里 1 是活细胞、0 是死细胞。数一数第 r 行第 c 列这一格周围的 8 个邻居里有几个活的（出了面板的不算）。
+例子 1：live_neighbors([[0, 1, 0], [0, 0, 1], [1, 1, 1]], 1, 1)  →  5
+例子 2：live_neighbors([[0, 1, 0], [0, 0, 1], [1, 1, 1]], 0, 0)  →  1
+参考答案代码（只给你核对答案用）：
+def live_neighbors(board: list[list[int]], r: int, c: int) -> int:
+    live = 0
+    for dr in [-1, 0, 1]:
+        for dc in [-1, 0, 1]:
+            if dr == 0 and dc == 0:
+                continue
+            nr = r + dr
+            nc = c + dc
+            if 0 <= nr < len(board) and 0 <= nc < len(board[0]) and board[nr][nc] == 1:
+                live += 1
+    return live
+
+--- 🔀 变形题 1「只看四个邻居」  （写进 JSON 的 vary[0]）
+原题是：数邻居时看周围 8 格：上下左右，再加四个斜角 ；这道改成：只看上下左右 4 格，斜角的格子不算邻居
+题目：面板 `board` 上 1 是活细胞，0 是死细胞。这次每个细胞只有上、下、左、右 4 个邻居（斜角的不算）。规则不变：活细胞的活邻居少于 2 个或多于 3 个就死，死细胞正好有 3 个活邻居就复活。所有细胞同时变一次，直接改 `board`，改完把它交出来。
+例子 1：gameOfLife(board=[[1, 1], [1, 0]])  →  [[1, 0], [0, 0]]
+例子 2：gameOfLife(board=[[1, 1, 1]])  →  [[0, 1, 0]]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def gameOfLife(self, board: list[list[int]]) -> list[list[int]]:
+        # change board itself, then return it
+        rows = len(board)
+        cols = len(board[0])
+        # copy the old board first, because every cell changes at the same moment
+        old = []
+        for row in board:
+            old.append(row[:])
+        for r in range(rows):
+            for c in range(cols):
+                # count the live cells among the 4 neighbors of (r, c): up, down, left, right
+                live = 0
+                for dr in [-1, 0, 1]:
+                    for dc in [-1, 0, 1]:
+                        if abs(dr) == abs(dc):
+                            continue
+                        nr = r + dr
+                        nc = c + dc
+                        if 0 <= nr < rows and 0 <= nc < cols and old[nr][nc] == 1:
+                            live += 1
+                if old[r][c] == 1 and (live < 2 or live > 3):
+                    board[r][c] = 0
+                if old[r][c] == 0 and live == 3:
+                    board[r][c] = 1
+        return board
+
+--- 🔀 变形题 2「连着变 k 次」  （写进 JSON 的 vary[1]）
+原题是：所有细胞同时变 1 次 ；这道改成：一共变 `k` 次，交出变了 k 次以后的面板
+题目：面板 `board` 上 1 是活细胞，0 是死细胞，规则和原题一样：看周围 8 个邻居，活细胞的活邻居少于 2 个或多于 3 个就死，死细胞正好 3 个活邻居就复活。所有细胞同时变一次算一轮，一共变 `k` 轮（`k` 可能是 0）。直接改 `board`，变完把它交出来。
+例子 1：gameOfLifeK(board=[[0, 1, 0], [0, 1, 0], [0, 1, 0]], k=2)  →  [[0, 1, 0], [0, 1, 0], [0, 1, 0]]
+例子 2：gameOfLifeK(board=[[0, 1, 0], [0, 1, 0], [0, 1, 0]], k=1)  →  [[0, 0, 0], [1, 1, 1], [0, 0, 0]]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def gameOfLifeK(self, board: list[list[int]], k: int) -> list[list[int]]:
+        # change board itself k times, then return it
+        rows = len(board)
+        cols = len(board[0])
+        for step in range(k):
+            # copy the old board first, because every cell changes at the same moment
+            old = []
+            for row in board:
+                old.append(row[:])
+            for r in range(rows):
+                for c in range(cols):
+                    # count the live cells among the 8 neighbors of (r, c)
+                    live = 0
+                    for dr in [-1, 0, 1]:
+                        for dc in [-1, 0, 1]:
+                            if dr == 0 and dc == 0:
+                                continue
+                            nr = r + dr
+                            nc = c + dc
+                            if 0 <= nr < rows and 0 <= nc < cols and old[nr][nc] == 1:
+                                live += 1
+                    if old[r][c] == 1 and (live < 2 or live > 3):
+                        board[r][c] = 0
+                    if old[r][c] == 0 and live == 3:
+                        board[r][c] = 1
+        return board
+
+--- 🏢 大厂面试追问「不抄面板也能变」  （写进 JSON 的 vary[2]）
+面试官追问：如果内存很小，不许把整个面板抄一份，你还能让所有细胞同时变吗？
+原题是：额外的空间随便用：原题的解法先把面板抄一份 `old`，数邻居只看旧的 ；这道改成：不许抄面板（额外的空间只能用一点点），直接在 `board` 上改，还要像所有细胞同时变一样
+题目：面板 `board` 上 1 是活细胞，0 是死细胞，规则和原题一样：看周围 8 个邻居，活细胞的活邻居少于 2 个或多于 3 个就死，死细胞正好 3 个活邻居就复活，所有细胞同时变一次。这次不许把面板抄一份，只能直接改 `board`，改完把它交出来。
+例子 1：gameOfLife(board=[[1, 1, 1]])  →  [[0, 1, 0]]
+例子 2：gameOfLife(board=[[0, 1, 0], [0, 0, 1], [1, 1, 1], [0, 0, 0]])  →  [[0, 0, 0], [1, 0, 1], [0, 1, 1], [0, 1, 0]]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def gameOfLife(self, board: list[list[int]]) -> list[list[int]]:
+        # change board itself, then return it
+        rows = len(board)
+        cols = len(board[0])
+        # no copy: 2 means alive now but will die, 3 means dead now but will live
+        for r in range(rows):
+            for c in range(cols):
+                # count the live cells among the 8 neighbors of (r, c)
+                live = 0
+                for dr in [-1, 0, 1]:
+                    for dc in [-1, 0, 1]:
+                        if dr == 0 and dc == 0:
+                            continue
+                        nr = r + dr
+                        nc = c + dc
+                        if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] in (1, 2):
+                            live += 1
+                if board[r][c] == 1 and (live < 2 or live > 3):
+                    board[r][c] = 2
+                if board[r][c] == 0 and live == 3:
+                    board[r][c] = 3
+        # turn 2 back into 0 and 3 into 1
+        for r in range(rows):
+            for c in range(cols):
+                board[r][c] = board[r][c] % 2
+        return board
+
+=== ID: ext-number-of-laser-beams-in-a-bank
+原题：接着刷 · Number of Laser Beams in a Bank（银行中的激光束数量）
+
+--- 🍼 宝宝题「记住最后的人数」  （写进 JSON 的 baby）
+题目：一排教室 `counts`，每格是这间教室里有几个人，0 是空教室。从左往右走一遍，交出最后一间有人的教室里有几个人；全是空教室就交出 0。
+例子 1：last_nonzero([3, 0, 2, 0])  →  2
+例子 2：last_nonzero([0, 0])  →  0
+参考答案代码（只给你核对答案用）：
+def last_nonzero(counts: list[int]) -> int:
+    previous = 0
+    for devices in counts:
+        if devices > 0:
+            previous = devices
+    return previous
+
+--- 🧩 热身小题「相邻两排连线」  （写进 JSON 的 mini）
+题目：counts[i] 是第 i 排有几个设备，0 表示空排。每个设备都和下一个不空的排里的每个设备连一条线，空排直接跳过。一共有几条线？
+例子 1：beams([3, 0, 2, 1])  →  8
+例子 2：beams([0, 4, 0])  →  0
+参考答案代码（只给你核对答案用）：
+def beams(counts: list[int]) -> int:
+    total = 0
+    previous = 0
+    for devices in counts:
+        if devices > 0:
+            total += previous * devices
+            previous = devices
+    return total
+
+--- 🔀 变形题 1「所有行都连上」  （写进 JSON 的 vary[0]）
+原题是：每个设备只和下一个有设备的行连激光 ；这道改成：每个设备和下面所有行的设备都连激光（同一行的不连）
+题目：银行平面图 `bank` 是一排字符串，每个字符串是一行，'1' 是设备，'0' 是空地。这次激光能穿过任何一行：不在同一行的任意两个设备之间都有一条激光（同一行的设备不连）。交出一共有几条激光。
+例子 1：numberOfBeams(bank=["110", "001", "010"])  →  5
+例子 2：numberOfBeams(bank=["011001", "000000", "010100", "001000"])  →  11
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def numberOfBeams(self, bank: List[str]) -> int:
+        total = 0
+        previous = 0
+        for row in bank:
+            devices = row.count('1')
+            if devices > 0:
+                total += previous * devices
+                previous += devices
+        return total
+
+--- 🔀 变形题 2「最多穿过一个空行」  （写进 JSON 的 vary[1]）
+原题是：激光可以穿过任意多个空行（没有设备的行） ；这道改成：激光最多只能穿过 1 个空行，中间隔了 2 个或更多空行就连不上
+题目：银行平面图 `bank` 是一排字符串，'1' 是设备，'0' 是空地。和原题一样，每个有设备的行只和下一个有设备的行连激光，两行的设备两两相连。但激光变弱了，最多只能穿过 1 个空行：两行中间隔了 2 个或更多空行，就一条也连不上。交出一共有几条激光。
+例子 1：numberOfBeams(bank=["11", "00", "11", "00", "00", "10"])  →  4
+例子 2：numberOfBeams(bank=["011001", "000000", "010100", "001000"])  →  8
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def numberOfBeams(self, bank: List[str]) -> int:
+        total = 0
+        previous = 0
+        empty = 0
+        for row in bank:
+            devices = row.count('1')
+            if devices > 0:
+                if empty <= 1:
+                    total += previous * devices
+                previous = devices
+                empty = 0
+            else:
+                empty += 1
+        return total
+
+--- 🏢 大厂面试追问「一行一行报总数」  （写进 JSON 的 vary[2]）
+面试官追问：如果平面图是一行一行传过来的，每来一行就要马上报出现在一共有几条激光呢？
+原题是：整张平面图一下子都给你，最后交出一共有几条激光 ；这道改成：平面图一行一行传过来，每来一行都要报一次：到这一行为止一共有几条激光
+题目：银行平面图 `bank` 是一排字符串，一行一行传过来，'1' 是设备，'0' 是空地。连激光的规则和原题一样：每个有设备的行只和上一个有设备的行连，两行的设备两两相连。每来一行，都要报出到这一行为止一共有几条激光。交出所有报过的数（一行一个）。
+例子 1：numberOfBeamsStream(bank=["011001", "000000", "010100", "001000"])  →  [0, 0, 6, 8]
+例子 2：numberOfBeamsStream(bank=["11", "00", "10", "11"])  →  [0, 0, 2, 4]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def numberOfBeamsStream(self, bank: List[str]) -> List[int]:
+        total = 0
+        previous = 0
+        answers = []
+        for row in bank:
+            devices = row.count('1')
+            if devices > 0:
+                total += previous * devices
+                previous = devices
+            answers.append(total)
+        return answers
+
+=== ID: ext-add-digits
+原题：接着刷 · Add Digits（各位相加）
+
+--- 🍼 宝宝题「掰下最后一位」  （写进 JSON 的 baby）
+题目：门牌号 `num`，把它的最后一位掰下来：交出 [最后一位, 剩下的数]。比如 38 掰成 [8, 3]；只有一位时，剩下的数是 0。
+例子 1：split_last(38)  →  [8, 3]
+例子 2：split_last(5)  →  [5, 0]
+参考答案代码（只给你核对答案用）：
+def split_last(num: int) -> list[int]:
+    last = num % 10
+    rest = num // 10
+    return [last, rest]
+
+--- 🧩 热身小题「各位加一遍」  （写进 JSON 的 mini）
+题目：给你一个不小于 0 的整数 num，把它每一位上的数字加起来，交出和。比如 38 → 3 + 8 = 11。试试用 % 10 拿最后一位、// 10 去掉最后一位。
+例子 1：digit_sum(38)  →  11
+例子 2：digit_sum(0)  →  0
+参考答案代码（只给你核对答案用）：
+def digit_sum(num: int) -> int:
+    total = 0
+    while num > 0:
+        total += num % 10
+        num = num // 10
+    return total
+
+--- 🔀 变形题 1「各位相乘」  （写进 JSON 的 vary[0]）
+原题是：把各位上的数字加起来，一直加到只剩一位数 ；这道改成：把各位上的数字乘起来，一直乘到只剩一位数
+题目：给你一个不小于 0 的整数 `num`。把它各位上的数字乘起来，得到一个新数；新数要是不止一位，就接着把它的各位乘起来，直到只剩一位数，交出这个一位数。
+例子 1：multiplyDigits(num=39)  →  4
+例子 2：multiplyDigits(num=25)  →  0
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def multiplyDigits(self, num: int) -> int:
+        while num >= 10:
+            # multiply all the digits of num
+            total = 1
+            while num > 0:
+                total *= num % 10
+                num = num // 10
+            num = total
+        return num
+
+--- 🔀 变形题 2「要加几轮」  （写进 JSON 的 vary[1]）
+原题是：交出最后剩下的那个一位数 ；这道改成：交出一共要加几轮，才能变成一位数
+题目：给你一个不小于 0 的整数 `num`。把它各位上的数字加起来算一轮；结果不止一位，就再加一轮，直到只剩一位数。这次不交出那个一位数，而是交出一共加了几轮（本来就是一位数，就是 0 轮）。
+例子 1：addDigitsRounds(num=199)  →  3
+例子 2：addDigitsRounds(num=38)  →  2
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def addDigitsRounds(self, num: int) -> int:
+        rounds = 0
+        while num >= 10:
+            # add up all the digits of num
+            total = 0
+            while num > 0:
+                total += num % 10
+                num = num // 10
+            num = total
+            rounds += 1
+        return rounds
+
+--- 🏢 大厂面试追问「换个进制来加」  （写进 JSON 的 vary[2]）
+面试官追问：如果不是十进制，而是 k 进制（比如八进制），一直把各位加起来，最后剩几？
+原题是：十进制：用 `% 10` 拿最后一位、`// 10` 去掉它，一直加到比 10 小 ；这道改成：换成 `base` 进制（满 `base` 进一）：各位也按 `base` 进制拆，一直加到比 `base` 小
+题目：给你一个不小于 0 的整数 `num` 和一个进制 `base`（2 到 16）。把 `num` 写成 `base` 进制（满 `base` 进一），把各位上的数字加起来；结果要是还不比 `base` 小（不止一位），就接着这样加，直到只剩一位，交出它（用平常的十进制写）。
+例子 1：addDigitsBase(num=38, base=8)  →  3
+例子 2：addDigitsBase(num=38, base=10)  →  2
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def addDigitsBase(self, num: int, base: int) -> int:
+        while num >= base:
+            # add up all the digits of num
+            total = 0
+            while num > 0:
+                total += num % base
+                num = num // base
+            num = total
+        return num
+
+=== ID: ext-ugly-number
+原题：接着刷 · Ugly Number（丑数）
+
+--- 🍼 宝宝题「糖果能平分吗」  （写进 JSON 的 baby）
+题目：`n` 颗糖平分给 `k` 个小朋友，每人一样多。正好分完、一颗不剩，就交出 True；会剩下几颗，就交出 False。
+例子 1：can_share(12, 3)  →  True
+例子 2：can_share(10, 4)  →  False
+参考答案代码（只给你核对答案用）：
+def can_share(n: int, k: int) -> bool:
+    return n % k == 0
+
+--- 🧩 热身小题「把因数除干净」  （写进 JSON 的 mini）
+题目：给你正整数 n 和一个因数 factor。只要 n 能被 factor 整除，就一直除下去，交出除不动时剩下的数。比如 40 和 2：40→20→10→5，交出 5。
+例子 1：divide_out(40, 2)  →  5
+例子 2：divide_out(81, 3)  →  1
+参考答案代码（只给你核对答案用）：
+def divide_out(n: int, factor: int) -> int:
+    while n % factor == 0:
+        n = n // factor
+    return n
+
+--- 🔀 变形题 1「每个因数用一次」  （写进 JSON 的 vary[0]）
+原题是：2、3、5 可以用好多次（比如 12 = 2×2×3 用了两个 2） ；这道改成：2、3、5 每个最多只能用一次
+题目：给你一个整数 `n`。如果 `n` 是正数，而且能从 2、3、5 里挑几个乘出来（每个最多用一次，一个都不挑就是 1），就交出 True，否则交出 False。比如 30 = 2×3×5 可以；18 = 2×3×3 用了两个 3，不行。
+例子 1：isUglyOnce(n=12)  →  False
+例子 2：isUglyOnce(n=30)  →  True
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def isUglyOnce(self, n: int) -> bool:
+        if n <= 0:
+            return False
+        for factor in [2, 3, 5]:
+            if n % factor == 0:
+                n = n // factor
+        return n == 1
+
+--- 🔀 变形题 2「用了几个因数」  （写进 JSON 的 vary[1]）
+原题是：只问是不是丑数，交出 True 或 False ；这道改成：是丑数就交出它是几个 2、3、5 乘出来的，不是就交出 -1
+题目：给你一个整数 `n`。如果 `n` 是正数，而且只用 2、3、5 相乘就能得到（可以重复用），就交出一共用了几个数相乘：比如 12 = 2×2×3 用了 3 个，1 一个都不用是 0 个。不然就交出 -1。
+例子 1：countFactors(n=12)  →  3
+例子 2：countFactors(n=1)  →  0
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countFactors(self, n: int) -> int:
+        if n <= 0:
+            return -1
+        count = 0
+        for factor in [2, 3, 5]:
+            while n % factor == 0:
+                n = n // factor
+                count += 1
+        if n == 1:
+            return count
+        return -1
+
+--- 🏢 大厂面试追问「自己挑的质因数」  （写进 JSON 的 vary[2]）
+面试官追问：如果允许的质因数不只是 2、3、5，而是给你一串质数 `primes`，又怎么判断呢？
+原题是：只能用 2、3、5 这三个质数相乘 ；这道改成：能用的质数换成交进来的一串 `primes`（有几个、是哪些都由题目给）
+题目：给你一个整数 `n` 和一串不一样的质数 `primes`（质数：只能被 1 和自己整除的数，比如 2、3、7）。如果 `n` 是正数，而且只用 `primes` 里的数相乘就能得到（可以重复用，一个都不用就是 1），交出 True，否则交出 False。
+例子 1：isUglyPrimes(n=14, primes=[2, 7])  →  True
+例子 2：isUglyPrimes(n=6, primes=[2, 7])  →  False
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def isUglyPrimes(self, n: int, primes: list[int]) -> bool:
+        if n <= 0:
+            return False
+        for factor in primes:
+            while n % factor == 0:
+                n = n // factor
+        return n == 1
+
+=== ID: ext-sum-of-digits-of-string-after-convert
+原题：接着刷 · Sum of Digits of String After Convert（字符串转化后的各位数字之和）
+
+--- 🍼 宝宝题「字母排第几」  （写进 JSON 的 baby）
+题目：小写字母 `letter` 在字母表里排第几？a 是 1，b 是 2，……z 是 26，交出这个号码。
+例子 1：letter_rank("c")  →  3
+例子 2：letter_rank("a")  →  1
+参考答案代码（只给你核对答案用）：
+def letter_rank(letter: str) -> int:
+    return ord(letter) - ord('a') + 1
+
+--- 🧩 热身小题「字母换成号码」  （写进 JSON 的 mini）
+题目：小写字母串 s，把每个字母换成它在字母表里的号码（a 是 1，b 是 2……z 是 26），按顺序接成一串数字交出。比如 abz → 1226。
+例子 1：to_numbers("abz")  →  "1226"
+例子 2：to_numbers("zbax")  →  "262124"
+参考答案代码（只给你核对答案用）：
+def to_numbers(s: str) -> str:
+    digits = ''
+    for letter in s:
+        digits += str(ord(letter) - ord('a') + 1)
+    return digits
+
+--- 🔀 变形题 1「字母倒着编号」  （写进 JSON 的 vary[0]）
+原题是：字母按字母表编号：a 是 1，b 是 2……z 是 26 ；这道改成：字母倒着编号：z 是 1，y 是 2……a 是 26
+题目：给你一串小写字母 `s` 和一个数 `k`。这次字母倒着编号：z 是 1，y 是 2……a 是 26。把每个字母换成号码，按顺序拼成一个大数；再把它的各位数字加起来，换成这个和，一共做 `k` 次，交出最后的数。
+例子 1：getLucky(s="ab", k=1)  →  15
+例子 2：getLucky(s="zz", k=1)  →  2
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def getLucky(self, s: str, k: int) -> int:
+        digits = ''
+        for letter in s:
+            position = ord('z') - ord(letter) + 1
+            digits += str(position)
+        number = int(digits)
+        for step in range(k):
+            total = 0
+            for d in str(number):
+                total += int(d)
+            number = total
+        return number
+
+--- 🔀 变形题 2「加到只剩一位」  （写进 JSON 的 vary[1]）
+原题是：各位数字加起来，正好做 `k` 次 ；这道改成：不给 `k` 了：一直加下去，直到只剩一位数为止
+题目：给你一串小写字母 `s`。把每个字母换成号码（a 是 1，z 是 26），按顺序拼成一个大数。然后把它的各位数字加起来，换成这个和；只要还不止一位数，就接着加，直到只剩一位数，交出这个一位数。
+例子 1：luckyOneDigit(s="zz")  →  7
+例子 2：luckyOneDigit(s="iiii")  →  9
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def luckyOneDigit(self, s: str) -> int:
+        digits = ''
+        for letter in s:
+            position = ord(letter) - ord('a') + 1
+            digits += str(position)
+        number = int(digits)
+        while number >= 10:
+            total = 0
+            for d in str(number):
+                total += int(d)
+            number = total
+        return number
+
+--- 🏢 大厂面试追问「特别长的字母串」  （写进 JSON 的 vary[2]）
+面试官追问：如果 `s` 特别长，有 10 万个字母，拼出来的数有 20 万位，还能这样算吗？
+原题是：`s` 不长（最多 100 个字母），拼出来的数可以直接用 `int(digits)` 变成整数来算 ；这道改成：`s` 可能特别长（10 万个字母），拼出来的数有 20 万位，不能再把它变成整数来算
+题目：给你一串小写字母 `s`（可能特别长，比如 10 万个字母）和一个数 `k`（至少是 1）。规则和原题一样：字母换成号码（a 是 1，z 是 26）按顺序拼起来，把各位数字加起来换成这个和，一共做 `k` 次，交出结果。拼出来的数太长，不能真的把它变成一个整数来算。
+例子 1：getLucky(s="zbax", k=2)  →  8
+例子 2：getLucky(s="leetcode", k=2)  →  6
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def getLucky(self, s: str, k: int) -> int:
+        number = 0
+        for letter in s:
+            position = ord(letter) - ord('a') + 1
+            number += position // 10 + position % 10
+        for step in range(k - 1):
+            total = 0
+            for d in str(number):
+                total += int(d)
+            number = total
+        return number
+
+=== ID: ext-minimum-addition-to-make-integer-beautiful
+原题：接着刷 · Minimum Addition to Make Integer Beautiful（美丽整数的最小增量）
+
+--- 🍼 宝宝题「跳到下一个整十」  （写进 JSON 的 baby）
+题目：小明跳绳跳了 `n` 下，想再跳到下一个整十就休息。下一个整十是多少？就是比 `n` 大、个位是 0 的数里最小的，比如 467 → 470，50 → 60。
+例子 1：next_ten(467)  →  470
+例子 2：next_ten(23)  →  30
+参考答案代码（只给你核对答案用）：
+def next_ten(n: int) -> int:
+    tens = n // 10
+    return (tens + 1) * 10
+
+--- 🧩 热身小题「抹零往前进一」  （写进 JSON 的 mini）
+题目：给你 n 和 times。第 1 次把个位清成 0、往前进 1（467 → 470），第 2 次把十位以下都清成 0、再进 1（→ 500），以此类推。做 times 次，按顺序交出每次得到的数。
+例子 1：round_ups(467, 3)  →  [470, 500, 1000]
+例子 2：round_ups(16, 2)  →  [20, 100]
+参考答案代码（只给你核对答案用）：
+def round_ups(n: int, times: int) -> list[int]:
+    answer = []
+    place = 10
+    for _ in range(times):
+        n = (n // place + 1) * place
+        answer.append(n)
+        place = place * 10
+    return answer
+
+--- 🔀 变形题 1「每一位都不大」  （写进 JSON 的 vary[0]）
+原题是：美丽的数：各位数字加起来不超过 `target` ；这道改成：美丽的数：每一位数字都不超过 `target`（最大的那一位不超过它）
+题目：给你正整数 `n` 和 `target`（`target` 在 1 到 9 之间）。如果一个数的每一位数字都不超过 `target`，就说它是美丽的。给 `n` 加上一个最小的数 x（可以是 0），让 n + x 是美丽的，交出 x。
+例子 1：makeIntegerBeautiful(n=467, target=5)  →  33
+例子 2：makeIntegerBeautiful(n=16, target=6)  →  0
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def makeIntegerBeautiful(self, n: int, target: int) -> int:
+        number = n
+        place = 10
+        while self.max_digit(number) > target:
+            # 把 place 以下的位都变成 0，再向前一位进 1
+            number = (number // place + 1) * place
+            place = place * 10
+        return number - n
+
+    def max_digit(self, number: int) -> int:
+        total = 0
+        while number > 0:
+            total = max(total, number % 10)
+            number = number // 10
+        return total
+
+--- 🔀 变形题 2「二进制的美丽数」  （写进 JSON 的 vary[1]）
+原题是：十进制：看各位数字加起来（每一位代表 1、10、100……） ；这道改成：二进制（只用 0 和 1 写数）：二进制里 1 的个数不超过 `target` 才美丽
+题目：给你正整数 `n` 和 `target`。把一个数写成二进制（只用 0 和 1，每一位代表 1、2、4、8……），里面 1 的个数不超过 `target`，就说它是美丽的。给 `n` 加上一个最小的数 x（可以是 0），让 n + x 是美丽的，交出 x。
+例子 1：makeBinaryBeautiful(n=5, target=1)  →  3
+例子 2：makeBinaryBeautiful(n=7, target=2)  →  1
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def makeBinaryBeautiful(self, n: int, target: int) -> int:
+        number = n
+        place = 2
+        while self.digit_sum(number) > target:
+            # 把 place 以下的位都变成 0，再向前一位进 1
+            number = (number // place + 1) * place
+            place = place * 2
+        return number - n
+
+    def digit_sum(self, number: int) -> int:
+        total = 0
+        while number > 0:
+            total += number % 2
+            number = number // 2
+        return total
+
+--- 🏢 大厂面试追问「各位和正好相等」  （写进 JSON 的 vary[2]）
+面试官追问：如果要各位数字加起来正好等于 `target`，不能小也不能大，最少要加多少呢？
+原题是：各位数字加起来不超过 `target` 就算美丽 ；这道改成：各位数字加起来要正好等于 `target`，比它小也不行
+题目：给你正整数 `n` 和 `target`。给 `n` 加上一个最小的数 x（可以是 0），让 n + x 的各位数字加起来正好等于 `target`（比它大不行，比它小也不行），交出 x。
+例子 1：makeIntegerExact(n=16, target=6)  →  8
+例子 2：makeIntegerExact(n=467, target=6)  →  34
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def makeIntegerExact(self, n: int, target: int) -> int:
+        number = n
+        place = 10
+        while self.digit_sum(number) > target:
+            # 把 place 以下的位都变成 0，再向前一位进 1
+            number = (number // place + 1) * place
+            place = place * 10
+        # 和还不够 target：从个位开始往上补，每一位最多补到 9
+        need = target - self.digit_sum(number)
+        place = 1
+        while need > 0:
+            digit = number // place % 10
+            add = min(9 - digit, need)
+            number += add * place
+            need -= add
+            place *= 10
+        return number - n
+
+    def digit_sum(self, number: int) -> int:
+        total = 0
+        while number > 0:
+            total += number % 10
+            number = number // 10
+        return total
+
+=== ID: ext-smallest-value-after-replacing-with-sum-of-prime-factors
+原题：接着刷 · Smallest Value After Replacing With Sum of Prime Factors（使用质因数之和替换后可以取到的最小值）
+
+--- 🍼 宝宝题「能除几次」  （写进 JSON 的 baby）
+题目：给你两个正整数 `n` 和 `factor`。只要 `n` 能被 `factor` 整除，就除一次，一直除到除不动。一共除了几次？比如 12 和 2：12 → 6 → 3，除了 2 次。
+例子 1：times_divided(12, 2)  →  2
+例子 2：times_divided(12, 3)  →  1
+参考答案代码（只给你核对答案用）：
+def times_divided(n: int, factor: int) -> int:
+    count = 0
+    while n % factor == 0:
+        count += 1
+        n = n // factor
+    return count
+
+--- 🧩 热身小题「质因数加起来」  （写进 JSON 的 mini）
+题目：给你 n（n ≥ 2），把它拆成质因数相乘，再把这些质因数加起来交出，重复的也要加。比如 12 = 2 × 2 × 3，交出 2 + 2 + 3 = 7。
+例子 1：prime_sum(12)  →  7
+例子 2：prime_sum(15)  →  8
+参考答案代码（只给你核对答案用）：
+def prime_sum(n: int) -> int:
+    total = 0
+    factor = 2
+    while factor * factor <= n:
+        while n % factor == 0:
+            total += factor
+            n = n // factor
+        factor += 1
+    if n > 1:
+        total += n
+    return total
+
+--- 🔀 变形题 1「换了几次」  （写进 JSON 的 vary[0]）
+原题是：一直换下去，交出最后停下来的那个最小值 ；这道改成：一直换下去，交出一共换了几次才停下来（换完没变的那一次不算）
+题目：给你一个正整数 `n`（至少是 2）。把 `n` 换成它所有质因数（只能被 1 和自己整除的因数，重复的也要加）的和，一直换下去，直到换完和原来一样就停。交出一共换了几次：最后换完没变的那一次不算。
+例子 1：countReplacements(n=15)  →  3
+例子 2：countReplacements(n=3)  →  0
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countReplacements(self, n: int) -> int:
+        steps = 0
+        while True:
+            # break n into prime factors and add them up
+            total = 0
+            rest = n
+            factor = 2
+            while factor * factor <= rest:
+                while rest % factor == 0:
+                    total += factor
+                    rest = rest // factor
+                factor += 1
+            if rest > 1:
+                total += rest
+            # no change any more (n is prime, or n is 4): this is the smallest
+            if total == n:
+                return steps
+            n = total
+            steps += 1
+
+--- 🔀 变形题 2「质因数只加一次」  （写进 JSON 的 vary[1]）
+原题是：重复的质因数要加好几次（比如 8 = 2×2×2，加三次 2） ；这道改成：相同的质因数只加一次（比如 8 只加一个 2）
+题目：给你一个正整数 `n`（至少是 2）。把 `n` 换成它的质因数（只能被 1 和自己整除的因数）加起来的和，但相同的只加一次，比如 12 = 2×2×3 换成 2 + 3 = 5。一直换下去，直到换完和原来一样就停，交出这时的 `n`。
+例子 1：smallestValue(n=12)  →  5
+例子 2：smallestValue(n=8)  →  2
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def smallestValue(self, n: int) -> int:
+        while True:
+            # break n into prime factors and add each different one once
+            total = 0
+            rest = n
+            factor = 2
+            while factor * factor <= rest:
+                if rest % factor == 0:
+                    total += factor
+                while rest % factor == 0:
+                    rest = rest // factor
+                factor += 1
+            if rest > 1:
+                total += rest
+            # no change any more (n is prime): this is the smallest
+            if total == n:
+                return n
+            n = total
+
+--- 🏢 大厂面试追问「每个数都算一遍」  （写进 JSON 的 vary[2]）
+面试官追问：如果要你把 2 到 `limit` 每个数的答案都算出来，怎样少做重复的事？
+原题是：只问一个数 `n`：一直换下去，交出它最后变成的最小值 ；这道改成：要把 2、3、……、`limit` 每个数的最小值都算出来，交出一排答案
+题目：给你一个正整数 `limit`（至少是 2）。对 2 到 `limit` 的每个数，都像原题那样：一直把它换成它所有质因数（重复的也要加）的和，直到不再变，得到它的最小值。按 2、3、……、`limit` 的顺序交出这些最小值。
+例子 1：smallestValues(limit=6)  →  [2, 3, 4, 5, 5]
+例子 2：smallestValues(limit=15)  →  [2, 3, 4, 5, 5, 7, 5, 5, 7, 11, 7, 13, 5, 5]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def smallestValues(self, limit: int) -> list[int]:
+        best = [0, 0]
+        for n in range(2, limit + 1):
+            # break n into prime factors and add them up
+            total = 0
+            rest = n
+            factor = 2
+            while factor * factor <= rest:
+                while rest % factor == 0:
+                    total += factor
+                    rest = rest // factor
+                factor += 1
+            if rest > 1:
+                total += rest
+            # no change any more (n is prime, or n is 4): this is the smallest
+            if total == n:
+                best.append(n)
+            else:
+                best.append(best[total])
+        return best[2:]
+
+=== ID: ext-count-the-digits-that-divide-a-number
+原题：接着刷 · Count the Digits That Divide a Number（统计能整除数字的位数）
+
+--- 🍼 宝宝题「十位上是几」  （写进 JSON 的 baby）
+题目：门牌号 `num` 的十位上是几？比如 1248 的十位是 4。只有一位数时，十位就是 0。
+例子 1：tens_digit(1248)  →  4
+例子 2：tens_digit(35)  →  3
+参考答案代码（只给你核对答案用）：
+def tens_digit(num: int) -> int:
+    rest = num // 10
+    return rest % 10
+
+--- 🧩 热身小题「一位一位拆出来」  （写进 JSON 的 mini）
+题目：给你正整数 num，从个位开始一位一位拆出它的数字，按拆出来的顺序放进列表交出。比如 1248 → [8, 4, 2, 1]。
+例子 1：digits(1248)  →  [8, 4, 2, 1]
+例子 2：digits(7)  →  [7]
+参考答案代码（只给你核对答案用）：
+def digits(num: int) -> list[int]:
+    answer = []
+    while num > 0:
+        answer.append(num % 10)
+        num = num // 10
+    return answer
+
+--- 🔀 变形题 1「数位里有 0」  （写进 JSON 的 vary[0]）
+原题是：题目保证 `num` 的每一位都不是 0 ；这道改成：`num` 的数位里可能有 0：0 不能拿来除，碰到 0 就跳过，不算
+题目：给你一个正整数 `num`，它的数位里可能有 0。看它的每一位数字，数一数有几位能整除 `num` 本身（一样的数字分别算）。0 不能拿来除，碰到 0 就跳过，不算。
+例子 1：countDigits(num=102)  →  2
+例子 2：countDigits(num=10)  →  1
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countDigits(self, num: int) -> int:
+        count = 0
+        rest = num
+        while rest > 0:
+            digit = rest % 10
+            if digit != 0 and num % digit == 0:
+                count += 1
+            rest = rest // 10
+        return count
+
+--- 🔀 变形题 2「两位两位看」  （写进 JSON 的 vary[1]）
+原题是：看每一位数字，能不能整除 `num` ；这道改成：看每两个挨着的数位拼成的两位数，能不能整除 `num`
+题目：给你一个正整数 `num`，它的每一位都不是 0。把每两个挨着的数位拼成一个两位数（比如 1224 拼出 12、22、24），数一数有几个两位数能整除 `num`（一样的分别算）。`num` 只有一位时交出 0。
+例子 1：countTwoDigits(num=1224)  →  2
+例子 2：countTwoDigits(num=36)  →  1
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countTwoDigits(self, num: int) -> int:
+        count = 0
+        rest = num
+        while rest > 9:
+            digit = rest % 100
+            if num % digit == 0:
+                count += 1
+            rest = rest // 10
+        return count
+
+--- 🏢 大厂面试追问「一样的只算一次」  （写进 JSON 的 vary[2]）
+面试官追问：如果一样的数字只能算一次，比如 121 里的两个 1 只算一个呢？
+原题是：一样的数字分别算：121 里的两个 1 算两次 ；这道改成：一样的数字只算一次：只数有几种不同的数字能整除 `num`
+题目：给你一个正整数 `num`，它的每一位都不是 0。看它的每一位数字，数一数有几种不同的数字能整除 `num`：一样的数字不管出现几次，都只算一次。
+例子 1：countDistinctDigits(num=121)  →  1
+例子 2：countDistinctDigits(num=1248)  →  4
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countDistinctDigits(self, num: int) -> int:
+        count = 0
+        rest = num
+        seen = set()
+        while rest > 0:
+            digit = rest % 10
+            if num % digit == 0 and digit not in seen:
+                count += 1
+            seen.add(digit)
+            rest = rest // 10
+        return count

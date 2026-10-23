@@ -1,0 +1,435 @@
+=== ID: zt-count-the-number-of-inversions
+原题：大厂真题 · Count the Number of Inversions（统计逆序对的数目）
+原题题意：把 0 到 n-1 排成一排，要满足每条「前面几个数里有几对前大后小」的要求，数一数有几种排法。
+原题例子：numberOfPermutations(n=3, requirements=[[2, 2], [0, 0]]) → 2 
+解题总结：一个位置一个位置放数，`ways[j]` 记正好 j 个逆序对的排法数；新数前面比它大的有 0 到 `i` 个，用累加和 `running` 一减算出新的 `ways`。
+技巧：逆序对（前面的数比后面的大，就算一对）：新数只看它前面有几个比它大 / 累加和（前缀和：从头加到这里的总数）：一段的和用两个累加和一减就有
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「存钱罐记账」；🧩 热身小题「一段一段加起来」
+原题的解法（变式的 code 就在它上面改；19 行，其中 19 行不是空行）：
+  1 | class Solution:
+  2 |     def numberOfPermutations(self, n: int, requirements: List[List[int]]) -> int:
+  3 |         MOD = 10 ** 9 + 7
+  4 |         need = [-1] * n
+  5 |         for end, count in requirements:
+  6 |             need[end] = count
+  7 |         top = max(need)
+  8 |         ways = [1] + [0] * top
+  9 |         for i in range(n):
+ 10 |             running = [0] * (top + 2)
+ 11 |             for j in range(top + 1):
+ 12 |                 running[j + 1] = (running[j] + ways[j]) % MOD
+ 13 |             for j in range(top + 1):
+ 14 |                 ways[j] = (running[j + 1] - running[max(0, j - i)]) % MOD
+ 15 |             if need[i] >= 0:
+ 16 |                 keep = ways[need[i]]
+ 17 |                 ways = [0] * (top + 1)
+ 18 |                 ways[need[i]] = keep
+ 19 |         return ways[need[n - 1]]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`n` 是要排的数的个数（0 到 n-1），`requirements` 里每条要求是 [末尾位置, 逆序对个数]，交出符合要求的排法有几种。类型标注只是说明书。
+  3 | `MOD` 是 10 的 9 次方加 7（`**` 是几次方）。排法多得数不过来，题目只要它除以 `MOD` 的余数。
+  4 | `need` 是一排格子，第 i 格记「位置 0 到 i 这几个数里要有几个逆序对」。`[-1] * n` 先放好 n 个 -1，-1 表示这里没有要求。
+  5 | 把每条要求拿出来：`end` 是末尾位置，`count` 是要几个逆序对。
+  6 | 记进 `need` 的第 `end` 格。例子 1：`need` 变成 [0, -1, 2]。
+  7 | `top` 是要求里最大的逆序对个数（`max` 挑最大的）。逆序对只会越放越多，超过 `top` 的排法后面一定不合格，不用记。
+  8 | `ways[j]` 记「已经放好的数里正好 j 个逆序对」有几种排法。`[1] + [0] * top` 是一个 1 后面接 `top` 个 0：还没放数时，0 个逆序对有 1 种。
+  9 | 一个位置一个位置往后放数：`i` 是这次要放的位置，它前面已经放好了 `i` 个数。
+ 10 | `running` 是一排「累加和」：`running[j]` 等于 `ways[0]` 一直加到 `ways[j-1]`，先全填 0。
+ 11 | `j` 从 0 走到 `top`……
+ 12 | ……下一格 = 这一格 + `ways[j]`，一路往后加。`%` 是取余数，每次都取余，数字就不会大到算不动。
+ 13 | 现在算放好位置 `i` 以后新的 `ways`，`j` 还是从 0 走到 `top`。
+ 14 | 新数前面有几个数比它大，就多出几个逆序对，可能是 0 到 `i` 个。所以新的 `ways[j]` 是旧的 `ways[j-i]` 到 `ways[j]` 加起来，两个累加和一减就有；`max(0, …)` 防止位置变成负数。
+ 15 | 如果这个位置有要求（`>=` 是「大于或等于」，不是 -1 就是有要求）……
+ 16 | ……先把「正好是要求的个数」的排法数拿出来，记在 `keep`；
+ 17 | ……别的个数都不合格，整排换成新的 0；
+ 18 | ……只把要求的那一格放回去。例子 1：放好位置 2 时 `ways` 是 [1, 2, 2]，要求 2 个，只留下 2。
+ 19 | 题目保证最后一个位置有要求，交出那一格。例子 1 交出 2，例子 2 交出 1。
+
+=== ID: zt-scramble-string
+原题：大厂真题 · Scramble String（扰乱字符串）
+原题题意：一个字符串可以一刀切两半、选择换不换位置，再对每半继续这么做，问 s1 能不能变成 s2。
+原题例子：isScramble(s1="great", s2="rgeat") → True 
+解题总结：帮手 `can(i, j, size)` 问两段能不能互变：一样就能，字母个数不同就不能，否则每个切口试不换和交换两种对法，`@cache` 记住答案。
+技巧：记忆化搜索（算过的答案记在本子上）：`@cache` 帮你记 / 剪枝（提前停掉没希望的路）：字母个数对不上马上不算了
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「字母一样多吗」；🧩 热身小题「找对得上的刀口」
+原题的解法（变式的 code 就在它上面改；21 行，其中 18 行不是空行）：
+  1 | from functools import cache
+  2 | 
+  3 | 
+  4 | class Solution:
+  5 |     def isScramble(self, s1: str, s2: str) -> bool:
+  6 |         @cache
+  7 |         def can(i, j, size):
+  8 |             part1 = s1[i:i + size]
+  9 |             part2 = s2[j:j + size]
+ 10 |             if part1 == part2:
+ 11 |                 return True
+ 12 |             if Counter(part1) != Counter(part2):
+ 13 |                 return False
+ 14 |             for cut in range(1, size):
+ 15 |                 if can(i, j, cut) and can(i + cut, j + cut, size - cut):
+ 16 |                     return True
+ 17 |                 if can(i, j + size - cut, cut) and can(i + cut, j, size - cut):
+ 18 |                     return True
+ 19 |             return False
+ 20 | 
+ 21 |         return can(0, 0, len(s1))
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | 从 `functools` 工具箱里拿出 `cache`：它能给函数配一本记事本，同样的问题问第二次，直接翻出答案。
+  4 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  5 | 定义方法：`s1`、`s2` 是两个一样长的字符串，交出 `True`（`s1` 能变成 `s2`）或 `False`（不能）。类型标注只是说明书。
+  6 | `@cache` 贴在下面的函数头上：每算出一个答案就记进记事本，以后同样的 `i`、`j`、`size` 再来，直接拿答案，不用重算。
+  7 | 定义帮手 `can`：问 `s1` 从第 `i` 个字母起的 `size` 个字母，能不能变成 `s2` 从第 `j` 个字母起的 `size` 个字母（都从 0 开始数）。
+  8 | 切片 `s1[i:i + size]` 拿出 `s1` 从第 `i` 个起的 `size` 个字母（不含第 `i + size` 个），叫它 `part1`。
+  9 | 同样拿出 `s2` 从第 `j` 个起的 `size` 个字母，叫它 `part2`。
+ 10 | 如果两段一模一样……
+ 11 | ……什么都不用换就已经一样了，交出「能」。
+ 12 | `Counter` 是现成的数数工具，数出每种字母各有几个。`!=` 是「不相等」：如果两段的字母个数对不上……
+ 13 | ……怎么切怎么换都变不过去（切和换只改位置，不改字母），交出「不能」。比如 "ab" 和 "ac"。只剩 1 个字母又不一样时也在这里停下。
+ 14 | `cut` 是切口：左块拿前 `cut` 个字母，右块拿剩下的 `size - cut` 个。`range(1, size)` 从 1 试到 `size - 1`，保证两块都不空。
+ 15 | 没交换的情况：左块对 `part2` 的前 `cut` 个，右块对 `part2` 后面的，两边都能变（`and` 是「并且」）……
+ 16 | ……就能，交出「能」。例子 1："great" 切成 "gr" 和 "eat"，"gr" 能变成 "rg"，"eat" 本来就一样。
+ 17 | 交换过的情况：左块跑到了后面，对 `part2` 的最后 `cut` 个（在 `s2` 里从第 `j + size - cut` 个开始）；右块跑到前面，对 `part2` 的前 `size - cut` 个。
+ 18 | 两边都能变，也交出「能」。比如 "ab" 切成 "a" 和 "b"，交换后就是 "ba"。
+ 19 | 每个切口、换和不换都试过了都不行，交出「不能」。
+ 21 | 问整串：`s1` 从第 0 个起的全部字母能不能变成 `s2` 的全部字母，交出答案。例子 1 交出 `True`，例子 2 交出 `False`。
+
+=== ID: zt-knight-probability-in-chessboard
+原题：大厂真题 · Knight Probability in Chessboard（骑士在棋盘上的概率）
+原题题意：骑士在 n×n 棋盘上随机跳 k 步，跳出棋盘就停，求最后还留在棋盘上的可能性。
+原题例子：knightProbability(n=3, k=2, row=0, column=0) → 0.0625 
+解题总结：表 `chance` 每格写骑士在那里的可能性，每走一步把每格平分 8 份分给跳到的格子，跳出去的丢掉，最后全加起来。
+技巧：概率动态规划（一步一步更新每格的可能性）：每步只看上一步的表 / 平分 8 份：每种走法被挑中的机会都是八分之一
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「棋子还在棋盘上吗」；🧩 热身小题「骑士跳一步留下几种」
+原题的解法（变式的 code 就在它上面改；18 行，其中 18 行不是空行）：
+  1 | class Solution:
+  2 |     def knightProbability(self, n: int, k: int, row: int, column: int) -> float:
+  3 |         moves = ((1, 2), (2, 1), (2, -1), (1, -2), (-1, -2), (-2, -1), (-2, 1), (-1, 2))
+  4 |         chance = [[0.0] * n for _ in range(n)]
+  5 |         chance[row][column] = 1.0
+  6 |         for _ in range(k):
+  7 |             after = [[0.0] * n for _ in range(n)]
+  8 |             for r in range(n):
+  9 |                 for c in range(n):
+ 10 |                     if chance[r][c] == 0:
+ 11 |                         continue
+ 12 |                     for dr, dc in moves:
+ 13 |                         nr = r + dr
+ 14 |                         nc = c + dc
+ 15 |                         if 0 <= nr < n and 0 <= nc < n:
+ 16 |                             after[nr][nc] += chance[r][c] / 8
+ 17 |             chance = after
+ 18 |         return sum(sum(line) for line in chance)
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`n` 是棋盘边长，`k` 是要走几步，`row`、`column` 是骑士开始的行和列，交出最后还在棋盘上的可能性（小数）。类型标注只是说明书。
+  3 | `moves` 是骑士的 8 种走法：一个方向走 2 格、另一个方向走 1 格，每一对是（行变多少, 列变多少）。
+  4 | `chance` 是一张 `n` × `n` 的表：每格写「骑士现在正好在这一格」的可能性，先全写 0.0。
+  5 | 一开始骑士一定在出发格，可能性是 1.0（百分之百）。
+  6 | 走 `k` 步，每走一步把表更新一次。`_` 表示用不上第几步。
+  7 | `after` 是走完这一步后的新表，先全写 0.0。
+  8 | 一行一行看，`r` 是行号。
+  9 | 一列一列看，`c` 是列号。
+ 10 | 如果骑士不可能在这一格……
+ 11 | ……就跳过它（`continue` 是「这一格不管了，直接看下一格」），省点时间。
+ 12 | 试 8 种走法，`dr`、`dc` 是行和列各变多少。
+ 13 | `nr` 是走完后的行。
+ 14 | `nc` 是走完后的列。
+ 15 | 如果没走出棋盘（`0 <= nr < n` 是「不小于 0，并且小于 `n`」）……
+ 16 | ……每种走法被挑中的机会是八分之一，所以把这一格的可能性分 1/8 给新格子（`+=` 是加上再存回去）。走出棋盘的那份就丢掉了。
+ 17 | 这一步走完，新表变成现在的表。
+ 18 | 把整张表所有格子的可能性加起来，就是还在棋盘上的可能性。例子 1：两步后是 0.0625。
+
+=== ID: zt-remove-boxes
+原题：大厂真题 · Remove Boxes（移除盒子）
+原题题意：一排彩色盒子，每次拿走连在一起的同色盒子 k 个得 k×k 分，拿完最多得几分。
+原题例子：removeBoxes(boxes=[1, 3, 2, 2, 2, 3, 4, 3, 1]) → None 
+解题总结：`best(left, right, extra)` 算一段盒子最多得几分，`extra` 是最右盒子后面粘着的同色个数；要么马上拿走，要么找同色盒子先清中间攒大堆。
+技巧：记忆化搜索（算过的答案记在本子上）：同样的三个数再来直接查 / 多记一个状态：光知道段落不够，还要记后面粘着几个同色盒子
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「数一堆同色盒子」；🧩 热身小题「一堆一堆拿盒子」
+原题的解法（变式的 code 就在它上面改；19 行，其中 17 行不是空行）：
+  1 | from functools import lru_cache
+  2 | 
+  3 | class Solution:
+  4 |     def removeBoxes(self, boxes: list[int]) -> int:
+  5 |         @lru_cache(maxsize=None)
+  6 |         def best(left, right, extra):
+  7 |             if left > right:
+  8 |                 return 0
+  9 |             while right > left and boxes[right - 1] == boxes[right]:
+ 10 |                 right -= 1
+ 11 |                 extra += 1
+ 12 |             score = best(left, right - 1, 0) + (extra + 1) ** 2
+ 13 |             for middle in range(left, right):
+ 14 |                 if boxes[middle] == boxes[right]:
+ 15 |                     merged = best(left, middle, extra + 1) + best(middle + 1, right - 1, 0)
+ 16 |                     score = max(score, merged)
+ 17 |             return score
+ 18 | 
+ 19 |         return best(0, len(boxes) - 1, 0)
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | 从 `functools` 工具箱里拿来 `lru_cache`，它能把算过的答案记下来。
+  3 | `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面。
+  4 | 定义方法：`boxes` 是一排盒子的颜色，交出最多的分数。类型标注只是说明书。
+  5 | 给下面的函数戴上「记忆帽子」：同样的问题第二次问时，直接翻本子给答案，不用再算。
+  6 | `best` 算的是：只看 `left` 到 `right` 这段盒子，最右边的盒子后面还粘着 `extra` 个同色盒子，最多能得多少分。
+  7 | 如果这一段里一个盒子都没有（左边跑到右边后面了），就没分可拿。
+  8 | 交出 0 分。
+  9 | 如果最右边盒子的左邻居和它同色，就把左邻居也算进「粘着的一堆」里（`and` 是「并且」）。
+ 10 | 右边界往左挪一格（`-=` 是「减掉再存回去」）。
+ 11 | 粘着的盒子多了一个。
+ 12 | 办法一：把最右边这一堆（自己加上粘着的 `extra` 个）马上拿走，得 (extra+1) 的平方分（`**` 是乘方），再加上左边剩下的部分最多能得的分。
+ 13 | 办法二：在左边一个一个找盒子 `middle`。
+ 14 | 如果它和最右边的盒子同色，就可以想办法让它们贴到一起。
+ 15 | 先把 `middle` 后面到右边之前的盒子都拿光（另算），这样最右边那一堆就粘到了 `middle` 后面，粘着的数量多了 1。
+ 16 | 两种办法比一比，留下分数大的（`max` 选大的那个）。
+ 17 | 交出这一段的最好分数。
+ 19 | 从整排盒子开始算，一开始后面没有粘着的盒子。例子 [1,3,2,2,2,3,4,3,1] 交出 23。
+
+=== ID: zt-maximize-cyclic-partition-score
+原题：大厂真题 · Maximize Cyclic Partition Score（循环划分的最大得分）
+原题题意：一圈首尾相连的数，切成最多 k 段，每段得分是最大减最小，总分最多是多少。
+原题例子：maximumScore(nums=[1, 3, 4], k=2) → 3 
+解题总结：把「最大减最小」看成挑一个加一个减，用 `best_line` 从左往右记三种状态挑最多 `pieces` 对；从最大数处剪开圈，放头或放尾各算一次取大的。
+技巧：状态机动态规划（把每一步分成几种情况各记最高分）：做完、等大数、等小数 / 破环成链（把一圈剪成一排）：从最大的数那里剪开 / 倒着更新 `j`：用到的 `done[j - 1]` 还是老分数
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「一路记住最大」；🧩 热身小题「先买后卖赚最多」
+原题的解法（变式的 code 就在它上面改；19 行，其中 18 行不是空行）：
+  1 | class Solution:
+  2 |     def maximumScore(self, nums: List[int], k: int) -> int:
+  3 |         def best_line(values, pieces):
+  4 |             no_way = float("-inf")
+  5 |             done = [0] + [no_way] * pieces
+  6 |             low_open = [no_way] * (pieces + 1)
+  7 |             high_open = [no_way] * (pieces + 1)
+  8 |             for x in values:
+  9 |                 for j in range(pieces, 0, -1):
+ 10 |                     done[j] = max(done[j], low_open[j] + x, high_open[j] - x)
+ 11 |                     low_open[j] = max(low_open[j], done[j - 1] - x)
+ 12 |                     high_open[j] = max(high_open[j], done[j - 1] + x)
+ 13 |             return max(done)
+ 14 | 
+ 15 |         pieces = min(k, len(nums) // 2)
+ 16 |         top = nums.index(max(nums))
+ 17 |         start_at_top = nums[top:] + nums[:top]
+ 18 |         end_at_top = nums[top + 1:] + nums[:top + 1]
+ 19 |         return max(best_line(start_at_top, pieces), best_line(end_at_top, pieces))
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`nums` 是一圈数字，`k` 是最多切几段，交出最高总分。类型标注只是说明书。
+  3 | 先写一个小帮手 `best_line`：把一排（不是一圈）数字 `values` 挑最多 `pieces` 对，算最高分。
+  4 | `no_way` 是负无穷 `float("-inf")`，比谁都小，表示「这种情况还做不到」。
+  5 | `done[j]` 是「已经做完 j 对」时的最高分。做完 0 对是 0 分，其他先填做不到。`[a] * 3` 是把 a 抄 3 份。
+  6 | `low_open[j]` 是「第 j 对已经挑了要减掉的小数，还在等要加上的大数」时的最高分。
+  7 | `high_open[j]` 是「第 j 对已经挑了要加上的大数，还在等要减掉的小数」时的最高分。小数大数谁先谁后都行。
+  8 | 从左往右一个一个看数字 `x`。
+  9 | `j` 从大往小数（`range(pieces, 0, -1)` 是 pieces、pieces-1……1），这样用到的 `done[j - 1]` 还是看 `x` 之前的老分数。
+ 10 | 第 j 对可以在 `x` 这里做完：在等大数的就加上 `x`，在等小数的就减掉 `x`；也可以不动。三个里取最大的（`max`）。
+ 11 | 也可以拿 `x` 当第 j 对要减的小数，开一对新的：做完 j-1 对的分数减去 `x`。
+ 12 | 或者拿 `x` 当第 j 对要加的大数：做完 j-1 对的分数加上 `x`。
+ 13 | 看完整排，做完几对都行（最多 `pieces` 对），交出最大的那个。
+ 15 | 长度是 1 的段得 0 分，有用的段至少 2 个数，所以最多 `len(nums) // 2` 对就够了（`//` 是除完只留整数）。例子 [1] 就是 0 对、0 分。
+ 16 | `max(nums)` 找最大的数，`index` 找它第一次出现的位置 `top`。例子 [1,2,3,3]：`top` 是 2。
+ 17 | 从最大数这里剪开，它放在最前面：`nums[top:]` 是从 `top` 到结尾，`nums[:top]` 是开头到 `top` 前面，接起来。例子变成 [3,3,1,2]。
+ 18 | 再剪一次，让最大数放在最后面：从它后面一个开始。例子变成 [3,1,2,3]。
+ 19 | 两种剪法各算一遍，交出大的那个。例子 [1,2,3,3]、k=2：第二种剪法分成 [3,1] 和 [2,3]，得 3。
+
+=== ID: zt-allocate-mailboxes
+原题：大厂真题 · Allocate Mailboxes（安排邮筒）
+原题题意：一条街上有几栋房子，放 k 个邮筒，让每栋房子到最近邮筒的距离加起来最小。
+原题例子：minDistance(houses=[1, 4, 8, 10, 20], k=3) → 5 
+解题总结：排好房子，先算 `cost[left][right]`（一个邮筒放正中管这段要走多少路），再放 `k` 轮邮筒，每轮让新邮筒管最后一段，挑最省的。
+技巧：中位数（排好后正中间那个）：邮筒放正中间，大家走的路加起来最少 / 分段动态规划（一段一段分，记每种分法的最少值）：新邮筒只管最后一段
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「找正中间那栋」；🧩 热身小题「一个邮筒放正中」
+原题的解法（变式的 code 就在它上面改；19 行，其中 19 行不是空行）：
+  1 | class Solution:
+  2 |     def minDistance(self, houses: list[int], k: int) -> int:
+  3 |         houses.sort()
+  4 |         n = len(houses)
+  5 |         cost = [[0] * n for _ in range(n)]
+  6 |         for left in range(n - 1, -1, -1):
+  7 |             for right in range(left + 1, n):
+  8 |                 cost[left][right] = cost[left + 1][right - 1] + houses[right] - houses[left]
+  9 |         INF = float('inf')
+ 10 |         best = [0] + [INF] * n
+ 11 |         for _ in range(k):
+ 12 |             new_best = [0] + [INF] * n
+ 13 |             for end in range(1, n + 1):
+ 14 |                 for start in range(end):
+ 15 |                     candidate = best[start] + cost[start][end - 1]
+ 16 |                     if candidate < new_best[end]:
+ 17 |                         new_best[end] = candidate
+ 18 |             best = new_best
+ 19 |         return best[n]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`houses` 是每栋房子的位置，`k` 是邮筒个数，交出最短的总路程。类型标注只是说明书。
+  3 | 先把房子按位置从小到大排好，这样一个邮筒管的就是连在一起的一段。`sort` 会直接改好原来的列表。
+  4 | `n` 记下一共有几栋房子。
+  5 | 做一张 n 行 n 列的表 `cost`，先全填 0。`cost[left][right]` 表示一个邮筒管第 `left` 到第 `right` 栋要走多少路。
+  6 | `left` 从最后一栋往前数（`range(n - 1, -1, -1)` 是倒着数到 0），因为算它要用到 `left + 1` 那一行。
+  7 | `right` 是这一段最右边那栋，从 `left` 右边一栋开始。
+  8 | 邮筒放正中间：最左和最右这两栋走的路加起来正好是它们的距离，再加上里面那一段（去掉两头）的路程。例子 1、4：0 + 4 - 1 = 3。
+  9 | `INF` 是「无穷大」，表示「还做不到」。
+ 10 | `best[j]` 表示前 `j` 栋房子用目前的邮筒最少走多少路。一个邮筒都没有时，只有 0 栋房子能做到（路程 0），其他都是无穷大。
+ 11 | 一共要放 `k` 个邮筒，每次循环多放一个。`_` 表示这个数用不着。
+ 12 | 新的一张表 `new_best`，表示多放一个邮筒以后的结果，同样先填好。
+ 13 | `end` 表示看前 `end` 栋房子。
+ 14 | 新邮筒管第 `start` 栋到第 `end - 1` 栋（最后一段），前 `start` 栋交给原来的邮筒。
+ 15 | 这样分的总路程：前面的最少路程 + 新邮筒管这段的路程。
+ 16 | 如果比目前记下的更少……
+ 17 | ……就把更少的记下来。
+ 18 | 这一轮算完，用新表换掉旧表，准备再放下一个邮筒。
+ 19 | 放完 `k` 个邮筒后，`best[n]` 就是全部房子的最少总路程。例子 1 答 5。
+
+=== ID: zt-guess-number-higher-or-lower-ii
+原题：大厂真题 · Guess Number Higher or Lower II（猜数字大小 II）
+原题题意：从 1 到 n 里猜对方想的数，猜错 x 就付 x 元，问最少带多少钱才能保证一定猜中。
+原题例子：getMoneyAmount(n=10) → None 
+解题总结：表 `cost[low][high]` 记这段最少带多少钱；每个 `guess` 都试一遍，付 `guess` 元再加左右两段更贵的那段，用 `min` 挑最省。
+技巧：区间动态规划（大范围的答案靠小范围拼出来）：小范围先算好 / 最小化最坏情况：每次按更贵的那边准备，再挑最省的猜法
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「这种猜法最坏花多少」；🧩 热身小题「挑最省的猜法」
+原题的解法（变式的 code 就在它上面改；11 行，其中 11 行不是空行）：
+  1 | class Solution:
+  2 |     def getMoneyAmount(self, n: int) -> int:
+  3 |         cost = [[0] * (n + 2) for _ in range(n + 2)]
+  4 |         for low in range(n - 1, 0, -1):
+  5 |             for high in range(low + 1, n + 1):
+  6 |                 best = float("inf")
+  7 |                 for guess in range(low, high + 1):
+  8 |                     worst = guess + max(cost[low][guess - 1], cost[guess + 1][high])
+  9 |                     best = min(best, worst)
+ 10 |                 cost[low][high] = best
+ 11 |         return cost[1][n]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`n` 说明要猜的数在 1 到 n 之间，交出保证能猜中最少要带多少钱。类型标注只是说明书。
+  3 | `cost` 是一张表，`cost[low][high]` 记「答案在 low 到 high 之间时，最少带多少钱能保证猜中」，先全填 0（`for _ in range(n + 2)` 做出一行一行新的格子）。多留两格，范围空了也能直接查到 0。
+  4 | 范围的左端 `low` 从 n-1 倒着数到 1（`range(n - 1, 0, -1)`）。倒着算，是因为要用到左端更靠右的小范围，它们已经先算好了。
+  5 | 范围的右端 `high` 从 `low + 1` 走到 `n`，范围越来越大。只有一个数时直接猜中，不花钱，表里已经是 0。
+  6 | `best` 记这个范围里最省钱的猜法要带多少钱，先设成无穷大（`float("inf")`，比什么数都大），等着被更小的换掉。
+  7 | `guess` 把这个范围里每个数都试一遍，当作这次要猜的数。
+  8 | 猜错要先付 `guess` 元，答案可能在左边那段（`low` 到 `guess - 1`），也可能在右边那段（`guess + 1` 到 `high`）。要保证赢，得按更贵的那段准备（`max` 挑大的）。
+  9 | `min` 留下更省钱的猜法。
+ 10 | 把这个范围最少要带的钱记进表里。例子 3：范围 1 到 2，先猜 1，最多付 1 元，记下 1。
+ 11 | 交出整个范围 1 到 n 的答案。例子 1：n = 10 交出 16。
+
+=== ID: zt-profitable-schemes
+原题：大厂真题 · Profitable Schemes（盈利计划）
+原题题意：n 个员工挑几份工作来做，人数够用、赚的钱至少 minProfit 的挑法有几种。
+原题例子：profitableSchemes(n=5, minProfit=3, group=[2, 2], profit=[2, 3]) → 2 
+解题总结：表 `ways[people][target]` 记最多用这么多人、至少赚这么多钱的计划数；每份工作做或不做，把两种计划数加起来。
+技巧：0-1 背包（每样东西只能选一次，选或不选）：人数倒着走保证只用一次 / 「至少」用 0 封底：钱超过要求也算满足，所以减到负数就当 0
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「还差几块钱」；🧩 热身小题「至少赚够的挑法」
+原题的解法（变式的 code 就在它上面改；13 行，其中 13 行不是空行）：
+  1 | class Solution:
+  2 |     def profitableSchemes(self, n: int, minProfit: int, group: list[int], profit: list[int]) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         ways = [[0] * (minProfit + 1) for _ in range(n + 1)]
+  5 |         for people in range(n + 1):
+  6 |             ways[people][0] = 1
+  7 |         for need, gain in zip(group, profit):
+  8 |             for people in range(n, need - 1, -1):
+  9 |                 for target in range(minProfit + 1):
+ 10 |                     rest_target = max(0, target - gain)
+ 11 |                     with_this_job = ways[people - need][rest_target]
+ 12 |                     ways[people][target] = (ways[people][target] + with_this_job) % MOD
+ 13 |         return ways[n][minProfit]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`n` 是员工数，`minProfit` 是至少要赚的钱，`group`、`profit` 是每份工作要几个人、赚多少，交出计划数。类型标注只是说明书。
+  3 | 答案可能特别大，题目要交出除以 `MOD` 的余数。`**` 是乘方，`10**9 + 7` 就是 10 亿零 7。
+  4 | 做一张 `n + 1` 行、`minProfit + 1` 列的表，先全填 0（`_` 表示用不到这个名字）。`ways[people][target]` 记「最多用 `people` 个人、至少赚 `target` 块」的计划有几种。
+  5 | 一份工作都还没考虑时，只有「什么都不做」这一种计划。让 `people` 从 0 走到 `n`。
+  6 | 「什么都不做」用 0 个人、赚 0 块，正好满足「至少赚 0 块」，所以每一行的第 0 格写 1。
+  7 | `zip` 把两串一对一对拿出来：`need` 是这份工作要几个人，`gain` 是它赚多少。一份一份地考虑。
+  8 | 人数从 `n` 倒着数到 `need`（`range` 第三个数 -1 表示倒着走），不到 `need` 个人就做不了。倒着走，读到的还是没算这份工作的旧数，同一份工作不会做两次。
+  9 | `target` 从 0 试到 `minProfit`，每种「至少赚多少」的格子都更新一遍。
+ 10 | 要是做这份工作，前面的工作只需再赚 `target - gain`；不到 0 就算 0（`max` 挑大的），因为「至少赚 0 块」谁都满足。
+ 11 | 做这份工作的计划数：旧表里「最多 `people - need` 个人、至少赚 `rest_target`」的每个计划，加上这份工作都成了新计划。
+ 12 | 不做它的计划（格子里原来的数）加上做它的计划，就是新的数；`% MOD` 只留余数，让数不会太大。
+ 13 | 全部工作考虑完，「最多 `n` 个人、至少赚 `minProfit`」这一格就是答案。例子 1 交出 2。
+
+=== ID: zt-count-submatrices-with-top-left-element-and-sum-less-than-k
+原题：大厂真题 · Count Submatrices with Top-Left Element and Sum Less Than k（元素和小于等于 k 的子矩阵的数目）
+原题题意：一个数字表格里，数一数有几个从左上角开始的长方形，里面的数加起来不超过 k。
+原题例子：countSubmatrices(grid=[[7, 6, 3], [6, 6, 1]], k=18) → 4 
+解题总结：每个格子当右下角，`corner_sum[col]` 接着上一行加上这一行的 `row_sum`，就是左上角长方形的和，不超过 `k` 就数一个。
+技巧：二维前缀和（从左上角加到这里的总数）：上一行的长方形加上这一行这段 / 只留一排：`corner_sum` 一行一行往下更新，不用整张表
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「一行一路加起来」；🧩 热身小题「左上角长方形的和」
+原题的解法（变式的 code 就在它上面改；12 行，其中 12 行不是空行）：
+  1 | class Solution:
+  2 |     def countSubmatrices(self, grid: List[List[int]], k: int) -> int:
+  3 |         corner_sum = [0] * len(grid[0])
+  4 |         count = 0
+  5 |         for row in grid:
+  6 |             row_sum = 0
+  7 |             for col, value in enumerate(row):
+  8 |                 row_sum += value
+  9 |                 corner_sum[col] += row_sum
+ 10 |                 if corner_sum[col] <= k:
+ 11 |                     count += 1
+ 12 |         return count
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`grid` 是数字表格（列表里装着列表，一个小列表是一行），`k` 是上限，交出有几个长方形。类型标注只是说明书。
+  3 | `corner_sum[col]` 记下「从左上角到当前行第 `col` 列」这个长方形的和；`[0] * 列数` 先做一排 0。
+  4 | `count` 是数到几个，先是 0。
+  5 | 一行一行往下看，`row` 是这一行。
+  6 | `row_sum` 是这一行从最左边加到当前格的和，每行重新从 0 开始。
+  7 | `enumerate` 一边数列号一边拿数：`col` 是第几列，`value` 是格子里的数。
+  8 | 把这一格加进这一行的和。
+  9 | 上一行的长方形和再加上这一行这一段，就是到这一格的长方形和。例子 1 第二行第一列：7 + 6 = 13。
+ 10 | 如果这个长方形的和不超过 `k`（`<=` 是「小于或等于」）……
+ 11 | ……就数上 1 个。
+ 12 | 交出个数。例子 1：7、13、16、13 不超过 18，答 4。
+
+=== ID: zt-find-all-possible-stable-binary-arrays-ii
+原题：大厂真题 · Find All Possible Stable Binary Arrays II（找出所有稳定的二进制数组 II）
+原题题意：用正好 zero 个 0 和 one 个 1 排成一排，同一个数字连着不能超过 limit 个，有几种排法。
+原题例子：numberOfStableArrays(zero=1, one=1, limit=2) → 2 
+解题总结：表 `last_zero`、`last_one` 记以 0 或 1 结尾的好排法数；最后放 0 就拿少一个 0 的全部排法，再减掉连着 0 太多的坏情况，1 也一样。
+技巧：动态规划（用小问题的答案拼出大问题）：按最后一个数字分两张表 / 减掉坏情况：坏排法正好是好排法后面接 limit+1 个同样数字
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「走法翻一倍」；🧩 热身小题「走台阶减掉坏走法」
+原题的解法（变式的 code 就在它上面改；20 行，其中 20 行不是空行）：
+  1 | class Solution:
+  2 |     def numberOfStableArrays(self, zero: int, one: int, limit: int) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         last_zero = [[0] * (one + 1) for _ in range(zero + 1)]
+  5 |         last_one = [[0] * (one + 1) for _ in range(zero + 1)]
+  6 |         for zeros in range(1, min(zero, limit) + 1):
+  7 |             last_zero[zeros][0] = 1
+  8 |         for ones in range(1, min(one, limit) + 1):
+  9 |             last_one[0][ones] = 1
+ 10 |         for zeros in range(1, zero + 1):
+ 11 |             for ones in range(1, one + 1):
+ 12 |                 ways = last_zero[zeros - 1][ones] + last_one[zeros - 1][ones]
+ 13 |                 if zeros > limit:
+ 14 |                     ways -= last_one[zeros - limit - 1][ones]
+ 15 |                 last_zero[zeros][ones] = ways % MOD
+ 16 |                 ways = last_zero[zeros][ones - 1] + last_one[zeros][ones - 1]
+ 17 |                 if ones > limit:
+ 18 |                     ways -= last_zero[zeros][ones - limit - 1]
+ 19 |                 last_one[zeros][ones] = ways % MOD
+ 20 |         return (last_zero[zero][one] + last_one[zero][one]) % MOD
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`zero` 是 0 的个数，`one` 是 1 的个数，`limit` 是同一个数字最多连着几个，交出排法数。类型标注只是说明书。
+  3 | `MOD` 是 1000000007，答案很大，每次算完都取它的余数，数字就不会大得吓人。`**` 是乘方。
+  4 | 第一张表 `last_zero`：有 `zero + 1` 行、`one + 1` 列，先全填 0。第 i 行第 j 列表示「i 个 0、j 个 1、最后是 0」的排法数。
+  5 | 第二张表 `last_one`：一样大，表示最后是 1 的排法数。
+  6 | 只有 0 没有 1 的时候：0 的个数不超过 `limit`，全是 0 的那一种排法才是好的。`min` 取两个数里小的。
+  7 | 这种排法以 0 结尾，记 1 种。
+  8 | 只有 1 没有 0 的时候也一样：1 的个数不超过 `limit`……
+  9 | ……全是 1 的那一种排法是好的，记 1 种。
+ 10 | `zeros` 是用了几个 0，从 1 开始一个一个加。
+ 11 | `ones` 是用了几个 1，也从 1 开始。两层循环把表格一格一格填满。
+ 12 | 想以 0 结尾：拿「少一个 0」的所有好排法（不管最后是 0 还是 1），后面接上一个 0。
+ 13 | 如果 0 的个数超过了 `limit`，可能会出现连着 `limit + 1` 个 0 的坏排法……
+ 14 | ……坏排法就是「以 1 结尾的好排法，后面接 `limit + 1` 个 0」，一共 `last_one[zeros - limit - 1][ones]` 种，减掉。
+ 15 | 取余数后写进表格。`%` 是取余数，减出负数也会变回正的。
+ 16 | 想以 1 结尾：拿「少一个 1」的所有好排法，后面接上一个 1。
+ 17 | 如果 1 的个数超过了 `limit`……
+ 18 | ……减掉「以 0 结尾的好排法后面接 `limit + 1` 个 1」的坏排法。
+ 19 | 取余数后写进表格。
+ 20 | 用完所有 0 和 1，以 0 结尾和以 1 结尾的加起来，取余数交出。例子 2：1 个 0、2 个 1、limit=1，只有 [1,0,1] 一种。

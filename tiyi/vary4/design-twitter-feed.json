@@ -1,0 +1,580 @@
+{
+ "id": "design-twitter-feed",
+ "vars": [
+  {
+   "was": "看动态一次交出最新的 10 条",
+   "now": "看动态要分页：每页 3 条，交出第 `page` 页（从 0 开始）",
+   "title": "动态要翻页",
+   "ask": "做一个迷你推特，能发推 `postTweet`、关注 `follow`、取消关注 `unfollow`。看动态 `getNewsFeed` 时多给一个页码 `page`：把自己和关注的人的推按从新到旧排好，每页 3 条，交出第 `page` 页（`page` 从 0 开始）；那一页没有推就交出 []。",
+   "fn": "Twitter",
+   "tests": [
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       5
+      ],
+      [
+       1,
+       6
+      ],
+      [
+       1,
+       7
+      ],
+      [
+       1,
+       8
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "follow",
+      "postTweet",
+      "getNewsFeed",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       10
+      ],
+      [
+       2,
+       20
+      ],
+      [
+       1,
+       11
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       21
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       21,
+       11,
+       20
+      ],
+      [
+       10
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "getNewsFeed",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       3,
+       9
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       5
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      [
+       9
+      ],
+      []
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "getNewsFeed",
+      "getNewsFeed",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       1,
+       4
+      ],
+      [
+       1,
+       5
+      ],
+      [
+       1,
+       6
+      ],
+      [
+       1,
+       7
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       2
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       7,
+       6,
+       5
+      ],
+      [
+       4,
+       3,
+       2
+      ],
+      [
+       1
+      ]
+     ]
+    }
+   ],
+   "hint": "多收一个 `page`；`while` 改成先找出前 `page + 1` 页，最后只交出 `result[3 * page:]`。",
+   "code": "from collections import defaultdict\nimport heapq\nfrom typing import List\n\nclass Twitter:\n    def __init__(self):\n        self.time = 0\n\n        self.tweets = defaultdict(list)\n\n        self.follows = defaultdict(set)\n\n    def postTweet(self, userId: int, tweetId: int) -> None:\n        self.tweets[userId].append([self.time, tweetId])\n\n        self.time -= 1\n\n    def getNewsFeed(self, userId: int, page: int) -> List[int]:\n        result = []\n\n        heap = []\n\n        self.follows[userId].add(userId)\n\n        for who in self.follows[userId]:\n\n            if len(self.tweets[who]) == 0:\n                continue\n\n            last_index = len(self.tweets[who]) - 1\n            t, tid = self.tweets[who][last_index]\n\n            heapq.heappush(heap, [t, tid, who, last_index - 1])\n\n        while heap and len(result) < 3 * (page + 1):\n            t, tid, who, next_index = heapq.heappop(heap)\n            result.append(tid)\n\n            if next_index >= 0:\n                t2, tid2 = self.tweets[who][next_index]\n                heapq.heappush(heap, [t2, tid2, who, next_index - 1])\n\n        return result[3 * page:]\n\n    def follow(self, followerId: int, followeeId: int) -> None:\n        self.follows[followerId].add(followeeId)\n\n    def unfollow(self, followerId: int, followeeId: int) -> None:\n        self.follows[followerId].discard(followeeId)",
+   "bridge": "原题 `while heap and len(result) < 10:` 找最新的 10 条；这题要第 `page` 页，所以先找出前 `page + 1` 页共 `3 * (page + 1)` 条，最后 `return result[3 * page:]` 只交出最后一页。发推、关注、堆的做法都没变。",
+   "idea": "还是原题的做法：每个人最新的一条放进堆，一条一条拿出最新的，再把他下一条放进去。不同的是不止拿 10 条，而是拿到第 `page` 页为止，最后只交出这一页。例子里 1 号发了 5、6、7、8，第 0 页是 8、7、6，第 1 页只有 5，所以交出 [None, None, None, None, None, [5]]。",
+   "ex": [
+    "和原题一样：请出 `defaultdict`（查不到就自动给一个空的）。",
+    "和原题一样：请出 `heapq`，用来做堆。",
+    "和原题一样：`List` 只是类型说明。",
+    "",
+    "和原题一样：整个迷你推特装在 `Twitter` 这个盒子里。",
+    "和原题一样：开张的时候，先准备三样东西。",
+    "和原题一样：`time` 是发推的时钟，从 0 开始，越小表示越新。",
+    "",
+    "和原题一样：`tweets` 记每个人发过的推：人 → 一串 [时间, 推号]。",
+    "",
+    "和原题一样：`follows` 记每个人关注了谁（用袋子装，不会重复）。",
+    "",
+    "和原题一样：发推：谁发的是 `userId`，推号是 `tweetId`。",
+    "和原题一样：把 [时间, 推号] 记到这个人名下。",
+    "",
+    "和原题一样：时钟减 1，下一条推就更新。",
+    "",
+    "改了：看动态多收一个页码 `page`（从 0 开始，每页 3 条）。第 0 页是最新的 3 条，第 1 页是接下来的 3 条。",
+    "和原题一样：空列表 `result`，装要看的推号。",
+    "",
+    "和原题一样：空列表 `heap`，当堆用，时间最小（最新）的在最上面。",
+    "",
+    "和原题一样：把自己也算进要看的人里。",
+    "",
+    "和原题一样：把要看的人一个一个拿出来，叫 `who`。",
+    "",
+    "和原题一样：这个人从没发过推……",
+    "和原题一样：……就跳过他，看下一个人。",
+    "",
+    "和原题一样：这个人最新的一条在列表最后，位置是 `last_index`。",
+    "和原题一样：取出这条推的时间 `t` 和推号 `tid`。",
+    "",
+    "和原题一样：放进堆里，同时记下这个人下一条要看的位置 `last_index - 1`。",
+    "",
+    "改了：原来凑够 10 条就停；现在要先把前 `page + 1` 页都找出来，也就是 `3 * (page + 1)` 条。例子里要第 1 页，就先找 6 条（只有 4 条就找到 4 条为止）。",
+    "和原题一样：从堆顶拿出最新的一条推。",
+    "和原题一样：把它的推号放进 `result`。",
+    "",
+    "和原题一样：这个人还有更旧的推吗？",
+    "和原题一样：取出他下一条推。",
+    "和原题一样：放回堆里，继续比较。",
+    "",
+    "改了：前面几页不要，只交出最后一页。`result[3 * page:]` 是从第 `3 * page` 个往后。例子里 4 条推是 [8, 7, 6, 5]，第 1 页从第 3 个起，交出 [5]。",
+    "",
+    "和原题一样：关注：`followerId` 关注 `followeeId`。",
+    "和原题一样：把对方放进他关注的袋子。",
+    "",
+    "和原题一样：取消关注。",
+    "和原题一样：从袋子里拿掉对方，不在也不会出错。"
+   ],
+   "q": "如果动态很长，要一页一页地翻（每页固定条数）呢？",
+   "talk": "还是用堆合并每个人的推：每个人只放最新一条进堆，拿出一条再补他的下一条。要第 page 页，只用拿出前 3×(page+1) 条，再切出最后一页。设关注了 f 个人，时间 O(f + 3×page×log f)，空间 O(f)。",
+   "why": [
+    "看动态，每页 `3` 条，页码从 0 开始。\n1. `Twitter()` 建好，交出 `None`\n2. 1 号依次发推 `5`、`6`、`7`、`8`，每次交出 `None`\n3. 看 1 号的第 `1` 页：从新到旧是 `8`、`7`、`6`、`5`，第 0 页是 `8`、`7`、`6`，第 1 页只剩 `5`，交出 `[5]`\n所以答案是 `[None, None, None, None, None, [5]]`。",
+    "还是每页 `3` 条。\n1. `Twitter()` 建好，1 号发推 `10`，2 号发推 `20`，1 号发推 `11`，各交出 `None`\n2. 1 号关注 2 号，2 号再发推 `21`，各交出 `None`\n3. 1 号能看到的从新到旧：`21`、`11`、`20`、`10`\n4. 第 0 页是前 3 条 `[21, 11, 20]`，第 1 页是 `[10]`\n所以答案是 `[None, None, None, None, None, None, [21, 11, 20], [10]]`。"
+   ],
+   "s2": "原题看动态一次拿最新的 10 条，这题要分页，每页 3 条，交出第 `page` 页。所以 `getNewsFeed` 多收一个 `page`，`while` 改成先找出前 `page + 1` 页，最后只交出最后一页 `result[3 * page:]`。发推、关注、取消关注和用堆合并推的做法都没变。",
+   "en": {
+    "title": "Paging the News Feed",
+    "ask": "Build a mini Twitter with `postTweet`, `follow` and `unfollow`. `getNewsFeed(userId, page)` puts your own tweets and those of the people you follow in order from newest to oldest, 3 tweets per page, and returns page number `page` (`page` starts from 0); if that page has no tweets, return [].",
+    "hint": "Take one more argument `page`; change the `while` to first find the first `page + 1` pages, and finally return only `result[3 * page:]`.",
+    "was": "The feed returns the newest 10 tweets at once",
+    "now": "The feed is paged: 3 tweets per page, and `page` (from 0) says which page to return",
+    "q": "What if the feed is long and has to be shown page by page (a fixed number per page)?",
+    "talk": "I still merge everyone's tweets with a heap: each person puts only their newest tweet in, and after each pop I add that person's next one. For page p, I only pop the first 3×(p+1) tweets and cut out the last page. With f followed people, the time is O(f + 3×p×log f) and the space is O(f)."
+   },
+   "nick": {
+    "userId": "用户号",
+    "page": "页码",
+    "tweetId": "发的推号",
+    "followerId": "关注的人",
+    "followeeId": "被关注的人",
+    "result": "动态",
+    "heap": "堆",
+    "who": "这个人",
+    "last_index": "最新位置",
+    "t": "这条时间",
+    "tid": "这条推号",
+    "next_index": "下一条位置",
+    "t2": "旧条时间",
+    "tid2": "旧条推号"
+   }
+  },
+  {
+   "was": "关注的人，他们的推一定会出现在动态里",
+   "now": "新增 `mute`：静音某人，他的推从动态里消失（还是关注着），`unmute` 可以取消静音",
+   "title": "可以静音某人",
+   "ask": "做一个迷你推特，能发推、关注、取消关注，看动态 `getNewsFeed` 交出最新的 10 条。新增 `mute`：用户 `userId` 静音 `whoId`，之后 `userId` 的动态里不再出现 `whoId` 的推（还是关注着）；再新增 `unmute` 取消静音。保证不会有人静音自己。",
+   "fn": "Twitter",
+   "tests": [
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "follow",
+      "getNewsFeed",
+      "mute",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       5
+      ],
+      [
+       2,
+       6
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      [
+       6,
+       5
+      ],
+      null,
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "postTweet",
+      "postTweet",
+      "follow",
+      "mute",
+      "getNewsFeed",
+      "unmute",
+      "getNewsFeed",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       2,
+       7
+      ],
+      [
+       3,
+       8
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      [],
+      null,
+      [
+       7
+      ],
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "ops": [
+      "Twitter",
+      "follow",
+      "follow",
+      "postTweet",
+      "postTweet",
+      "postTweet",
+      "mute",
+      "getNewsFeed"
+     ],
+     "args": [
+      [],
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       1,
+       5
+      ],
+      [
+       2,
+       6
+      ],
+      [
+       3,
+       7
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       1
+      ]
+     ],
+     "out": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       6,
+       5
+      ]
+     ]
+    }
+   ],
+   "hint": "新加袋子 `muted`；动态里把要看的人拿出来时，静音的就 `continue`；再写 `mute` 和 `unmute`。",
+   "code": "from collections import defaultdict\nimport heapq\nfrom typing import List\n\nclass Twitter:\n    def __init__(self):\n        self.time = 0\n\n        self.tweets = defaultdict(list)\n\n        self.follows = defaultdict(set)\n\n        self.muted = defaultdict(set)\n\n    def postTweet(self, userId: int, tweetId: int) -> None:\n        self.tweets[userId].append([self.time, tweetId])\n\n        self.time -= 1\n\n    def getNewsFeed(self, userId: int) -> List[int]:\n        result = []\n\n        heap = []\n\n        self.follows[userId].add(userId)\n\n        for who in self.follows[userId]:\n\n            if len(self.tweets[who]) == 0 or who in self.muted[userId]:\n                continue\n\n            last_index = len(self.tweets[who]) - 1\n            t, tid = self.tweets[who][last_index]\n\n            heapq.heappush(heap, [t, tid, who, last_index - 1])\n\n        while heap and len(result) < 10:\n            t, tid, who, next_index = heapq.heappop(heap)\n            result.append(tid)\n\n            if next_index >= 0:\n                t2, tid2 = self.tweets[who][next_index]\n                heapq.heappush(heap, [t2, tid2, who, next_index - 1])\n\n        return result\n\n    def follow(self, followerId: int, followeeId: int) -> None:\n        self.follows[followerId].add(followeeId)\n\n    def unfollow(self, followerId: int, followeeId: int) -> None:\n        self.follows[followerId].discard(followeeId)\n\n    def mute(self, userId: int, whoId: int) -> None:\n        self.muted[userId].add(whoId)\n\n    def unmute(self, userId: int, whoId: int) -> None:\n        self.muted[userId].discard(whoId)",
+   "bridge": "原题没有静音。这题在 `__init__` 里新加 `self.muted = defaultdict(set)`，`getNewsFeed` 拿出每个人 `who` 时，如果 `who in self.muted[userId]` 就 `continue` 跳过，再新写 `mute` 和 `unmute` 两个方法。发推和合并推的行都没变。",
+   "idea": "还是原题的做法：每个要看的人最新一条放进堆，一条一条拿最新的。不同的是多了一个静音袋子 `muted`：拿要看的人时，被静音的人直接跳过，他的推就进不了堆。例子里 1 号关注 2 号，动态是 [6, 5]；静音 2 号以后只剩自己的 5，所以交出 [None, None, None, None, [6, 5], None, [5]]。",
+   "ex": [
+    "和原题一样：请出 `defaultdict`（查不到就自动给一个空的）。",
+    "和原题一样：请出 `heapq`，用来做堆。",
+    "和原题一样：`List` 只是类型说明。",
+    "",
+    "和原题一样：整个迷你推特装在 `Twitter` 这个盒子里。",
+    "和原题一样：开张的时候，先准备三样东西。",
+    "和原题一样：`time` 是发推的时钟，从 0 开始，越小表示越新。",
+    "",
+    "和原题一样：`tweets` 记每个人发过的推：人 → 一串 [时间, 推号]。",
+    "",
+    "和原题一样：`follows` 记每个人关注了谁（用袋子装，不会重复）。",
+    "",
+    "新加的：`muted` 记每个人静音了谁（也用袋子装，和 `follows` 一样）。",
+    "",
+    "和原题一样：发推：谁发的是 `userId`，推号是 `tweetId`。",
+    "和原题一样：把 [时间, 推号] 记到这个人名下。",
+    "",
+    "和原题一样：时钟减 1，下一条推就更新。",
+    "",
+    "和原题一样：看动态：交出 `userId` 能看到的最新推号。",
+    "和原题一样：空列表 `result`，装要看的推号。",
+    "",
+    "和原题一样：空列表 `heap`，当堆用，时间最小（最新）的在最上面。",
+    "",
+    "和原题一样：把自己也算进要看的人里。",
+    "",
+    "和原题一样：把要看的人一个一个拿出来，叫 `who`。",
+    "",
+    "改了：除了「没发过推」，还要看这个人是不是被我静音了：`who in self.muted[userId]`。两种情况都跳过，他的推进不了堆。例子里静音 2 号后，2 号的 6 就被跳过。",
+    "和原题一样：……就跳过他，看下一个人。",
+    "",
+    "和原题一样：这个人最新的一条在列表最后，位置是 `last_index`。",
+    "和原题一样：取出这条推的时间 `t` 和推号 `tid`。",
+    "",
+    "和原题一样：放进堆里，同时记下这个人下一条要看的位置 `last_index - 1`。",
+    "",
+    "和原题一样：堆里还有推，并且还没凑够 10 条，就继续。",
+    "和原题一样：从堆顶拿出最新的一条推。",
+    "和原题一样：把它的推号放进 `result`。",
+    "",
+    "和原题一样：这个人还有更旧的推吗？",
+    "和原题一样：取出他下一条推。",
+    "和原题一样：放回堆里，继续比较。",
+    "",
+    "和原题一样：交出 `result`。",
+    "",
+    "和原题一样：关注：`followerId` 关注 `followeeId`。",
+    "和原题一样：把对方放进他关注的袋子。",
+    "",
+    "和原题一样：取消关注。",
+    "和原题一样：从袋子里拿掉对方，不在也不会出错。",
+    "",
+    "新加的：静音：`userId` 把 `whoId` 静音。",
+    "新加的：把对方放进静音的袋子。例子里 1 号把 2 号放进去，动态里就没有 6 了。",
+    "",
+    "新加的：取消静音：`userId` 不再静音 `whoId`。",
+    "新加的：从静音的袋子里拿掉对方，不在也不会出错。拿掉以后 2 号的推又能出现了。"
+   ],
+   "why": [
+    "1. `Twitter()` 建好，交出 `None`\n2. 1 号发推 `5`，2 号发推 `6`，1 号关注 2 号，各交出 `None`\n3. 1 号看动态：自己的 `5` 和 2 号的 `6`，从新到旧，交出 `[6, 5]`\n4. 1 号静音 2 号，交出 `None`\n5. 1 号再看动态：2 号被静音，`6` 不出现，只剩 `5`，交出 `[5]`\n所以答案是 `[None, None, None, None, [6, 5], None, [5]]`。",
+    "1. `Twitter()` 建好，2 号发推 `7`，3 号发推 `8`，1 号关注 2 号，1 号静音 2 号，各交出 `None`\n2. 1 号看动态：2 号被静音，自己没发过推，3 号没关注，交出 `[]`\n3. 1 号取消静音，交出 `None`\n4. 1 号再看动态：2 号的 `7` 回来了，交出 `[7]`\n5. 2 号看自己的动态：自己的 `7`，交出 `[7]`\n所以答案是 `[None, None, None, None, None, [], None, [7], [7]]`。"
+   ],
+   "s2": "原题里关注的人的推一定会出现在动态里，这题可以静音。所以多准备一个袋子 `muted`，记每个人静音了谁；看动态时遇到被静音的人就 `continue` 跳过，再新写 `mute`、`unmute` 两个方法。发推、关注、用堆合并推的做法都没变。",
+   "en": {
+    "title": "Mute Someone",
+    "ask": "Build a mini Twitter with posting, following and unfollowing, where `getNewsFeed` returns the newest 10 tweets. Add `mute(userId, whoId)`: `userId` mutes `whoId`, and from then on `whoId`'s tweets no longer show in `userId`'s feed (the follow stays); `unmute` cancels the mute. Nobody mutes themselves.",
+    "hint": "Add a bag `muted`; when taking each person for the feed, `continue` if they are muted; then write `mute` and `unmute`.",
+    "was": "Tweets of the people you follow always show in your feed",
+    "now": "New `mute`: muting someone hides their tweets from your feed (the follow stays); `unmute` cancels it"
+   },
+   "nick": {
+    "userId": "用户号",
+    "whoId": "被静音的人",
+    "tweetId": "发的推号",
+    "followerId": "关注的人",
+    "followeeId": "被关注的人",
+    "result": "动态",
+    "heap": "堆",
+    "who": "这个人",
+    "last_index": "最新位置",
+    "t": "这条时间",
+    "tid": "这条推号",
+    "next_index": "下一条位置",
+    "t2": "旧条时间",
+    "tid2": "旧条推号"
+   }
+  }
+ ]
+}

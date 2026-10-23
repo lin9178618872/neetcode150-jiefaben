@@ -1,0 +1,189 @@
+{
+ "id": "ext-count-of-smaller-numbers-after-self",
+ "ups": [
+  {
+   "from": "v7",
+   "was": "每个起点用同一个范围，先算前缀和，分治合并时两根手指一路往前滑，数段和落在范围里的段",
+   "now": "每个起点有自己的范围 `lows`、`highs`，窗口不再单调，两根手指滑不动了，要换成二分",
+   "title": "每个起点有自己的范围",
+   "ask": "给你一个整数数组 `nums`（可以有负数），还有两个和它一样长的数组 `lows`、`highs`。对每个位置 i 当起点，数一数有多少个终点，使得从 i 到终点这一段连着的数加起来，落在 lows[i] 和 highs[i] 之间（含两头）。按起点的顺序交出这些个数。比如 [2, -1, 3]，三个起点的范围依次是 1 到 3、0 到 2、3 到 5，交出 [2, 1, 1]。",
+   "fn": "countRangeSums",
+   "tests": [
+    {
+     "in": {
+      "nums": [
+       2,
+       -1,
+       3
+      ],
+      "lows": [
+       1,
+       0,
+       3
+      ],
+      "highs": [
+       3,
+       2,
+       5
+      ]
+     },
+     "out": [
+      2,
+      1,
+      1
+     ]
+    },
+    {
+     "in": {
+      "nums": [
+       1,
+       2,
+       -3,
+       4
+      ],
+      "lows": [
+       0,
+       2,
+       -3,
+       4
+      ],
+      "highs": [
+       3,
+       2,
+       0,
+       4
+      ]
+     },
+     "out": [
+      3,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "in": {
+      "nums": [
+       5
+      ],
+      "lows": [
+       6
+      ],
+      "highs": [
+       9
+      ]
+     },
+     "out": [
+      0
+     ]
+    },
+    {
+     "in": {
+      "nums": [
+       -2,
+       -2,
+       5
+      ],
+      "lows": [
+       -4,
+       -4,
+       -4
+      ],
+      "highs": [
+       -2,
+       0,
+       6
+      ]
+     },
+     "out": [
+      2,
+      1,
+      1
+     ]
+    }
+   ],
+   "hint": "前缀和、分治排序都不变；只有数范围这一步变了：每个起点的上下限不同，窗口不再单调，就在右半边排好序的前缀和上用 `bisect` 二分。",
+   "code": "class Solution:\n    def countRangeSums(self, nums: list[int], lows: list[int], highs: list[int]) -> list[int]:\n        prefix = [0]\n        for x in nums:\n            prefix.append(prefix[-1] + x)\n        counts = [0] * len(prefix)\n\n\n        def sort_and_count(positions):\n            if len(positions) <= 1:\n                return positions\n            middle = len(positions) // 2\n            left = sort_and_count(positions[:middle])\n            right = sort_and_count(positions[middle:])\n            values = [prefix[r] for r in right]\n            for a in left:\n                low = bisect.bisect_left(values, prefix[a] + lows[a])\n                high = bisect.bisect_right(values, prefix[a] + highs[a])\n                counts[a] += high - low\n            merged = []\n            i = 0\n            j = 0\n            while i < len(left) and j < len(right):\n                if prefix[left[i]] <= prefix[right[j]]:\n\n                    merged.append(left[i])\n                    i += 1\n                else:\n                    merged.append(right[j])\n                    j += 1\n            while i < len(left):\n                merged.append(left[i])\n                i += 1\n            while j < len(right):\n                merged.append(right[j])\n                j += 1\n            return merged\n\n        sort_and_count(list(range(len(prefix))))\n        return counts[:-1]",
+   "bridge": "`counts`、`sort_and_count`、`middle`、`left`、`right`、`merged` 和 `i`、`j` 都是原题的。变的是：先算前缀和 `prefix`，排队的是前缀和；合并之前，对左边每个 `a`，在右边排好序的 `values` 里用 `bisect` 数出落在 `prefix[a] + lows[a]` 到 `prefix[a] + highs[a]` 的个数。合并时不再数数。",
+   "idea": "还是原题的分治：先排好左右两半，再用「左半边的位置都在右半边的左边」来数。所有起点范围一样时，两根手指一路往前滑；现在每个起点有自己的范围，窗口不再单调，所以对每个起点单独在右半边排好序的前缀和里二分，数出落在范围里的个数。例子里前缀和是 0、2、1、4：起点 0 的段和是 2、1、4，范围 1 到 3，有 2 个；起点 1 有 1 个；起点 2 有 1 个，所以交出 [2, 1, 1]。",
+   "ex": [
+    "和原题一样：`Solution` 是装解法的盒子，照着写就行。",
+    "改了：方法叫 `countRangeSums`，多收两个数组：第 i 个起点的下限 lows[i]、上限 highs[i]。交出的还是一排个数。",
+    "新加的：`prefix` 是前缀和，第 k 个是前 k 个数的和，先放 0。例子里最后是 [0, 2, 1, 4]。",
+    "新加的：把 `nums` 里的数一个一个拿出来叫 `x`。",
+    "新加的：每次把上一个前缀和加上 `x`，放到最后。从位置 a 到 b-1 这一段的和，就是 prefix[b] - prefix[a]。",
+    "改了：`counts` 还是答案表，但长度是 `prefix` 的长度（比 `nums` 多 1）；最后一位用不到，到最后去掉。",
+    "",
+    "",
+    "和原题一样：小帮手 `sort_and_count`，把一组位置按前缀和从小到大排好，顺便数数。",
+    "和原题一样：只有 0 个或 1 个位置，不用排……",
+    "和原题一样：……直接交回去。",
+    "和原题一样：找中间，把队伍分成左右两半。",
+    "和原题一样：请更小的自己把左半边排好。",
+    "和原题一样：再请更小的自己把右半边排好。",
+    "新加的：`values` 是右半边每个位置的前缀和，已经从小到大排好，可以拿来二分。",
+    "新加的：左半边的位置 `a` 一个一个拿出来，它们都在右半边的左边，所以右半边的位置都能当它的终点。",
+    "新加的：`bisect_left` 找到第一个不小于下限 `prefix[a] + lows[a]` 的位置，也就是范围的左端。",
+    "新加的：`bisect_right` 找到第一个大于上限 `prefix[a] + highs[a]` 的位置，也就是范围的右端。",
+    "新加的：两个位置之间的个数，就是段和落在 `a` 自己范围里的终点数，加到 `counts[a]`。例子里起点 0 是 2 个。",
+    "和原题一样：`merged` 是合并后的新队伍，先是空的。",
+    "和原题一样：左手指 `i` 指着左队的排头。",
+    "和原题一样：右手指 `j` 指着右队的排头。",
+    "和原题一样：只要两队都还有人，就比一比两个排头。",
+    "改了：比的是前缀和，不再是 `nums` 里的数。左队排头的前缀和不比右队大……",
+    "",
+    "和原题一样：……左队排头先走进新队伍。原题在这里数数，现在数数已经在上面做完了。",
+    "和原题一样：左手指往后挪一个。",
+    "和原题一样：否则右队排头更小……",
+    "和原题一样：……右队排头先走进新队伍。",
+    "和原题一样：右手指往后挪一个。",
+    "和原题一样：右队走完了，左队还剩人……",
+    "和原题一样：……直接走进新队伍，原题在这里还要数数，现在不用了。",
+    "和原题一样：左手指往后挪。",
+    "和原题一样：左队走完了，右队还剩人……",
+    "和原题一样：……直接走进新队伍。",
+    "和原题一样：右手指往后挪。",
+    "和原题一样：交出排好的新队伍。",
+    "",
+    "改了：从所有位置开始排，位置是前缀和的位置 `range(len(prefix))`。",
+    "改了：交出 `counts` 去掉最后一位（最后一个前缀位置不能当起点）。例子里交出 [2, 1, 1]。"
+   ],
+   "q": "刚才那题如果每个起点的范围各不相同（有各自的下限和上限），两根手指滑不动了，怎么办？",
+   "talk": "范围一样时，窗口的两端只会往前走，两根手指就够。每个起点各有范围后，窗口不再单调，改成在右半边排好序的前缀和 `values` 上，对每个起点用两次二分找到范围的两端。每一层 O(n log n)，一共 log n 层，总时间 O(n log^2 n)，空间 O(n)。",
+   "why": [
+    "`nums` 是 2、-1、3，前缀和是 0、2、1、4（第 k 个是前 k 个数的和）。起点 a 到终点 b-1 的段和是 `prefix[b] - prefix[a]`。\n1. 起点 0，范围 1 到 3：段和是 2、1、4，其中 2 和 1 在范围里，共 2 个。\n2. 起点 1，范围 0 到 2：段和是 -1、2，只有 2 在范围里，共 1 个。\n3. 起点 2，范围 3 到 5：段和是 3，在范围里，共 1 个。\n分治合并只是把这些数加快，结果一样。\n所以答案是 `[2, 1, 1]`。",
+    "`nums` 是 1、2、-3、4，前缀和是 0、1、3、0、4。\n1. 起点 0，范围 0 到 3：段和是 1、3、0、4，其中 1、3、0 在范围里，共 3 个。\n2. 起点 1，范围 2 到 2：段和是 2、-1、3，只有 2，共 1 个。\n3. 起点 2，范围 -3 到 0：段和是 -3、1，只有 -3，共 1 个。\n4. 起点 3，范围 4 到 4：段和是 4，共 1 个。\n所以答案是 `[3, 1, 1, 1]`。"
+   ],
+   "s2": "原题是数每个数右边有几个数比它小，用分治合并时顺便数。上一张卡把「比它小」换成「段和落在一个范围里」，先算前缀和，所有起点共用一个范围，两根手指就能数。现在每个起点有自己的 `lows`、`highs`，窗口不再单调，改成对每个起点在右半边排好序的前缀和里用 `bisect` 二分。",
+   "en": {
+    "title": "Every Start Has Its Own Range",
+    "ask": "You get an integer array `nums` (negatives allowed) and two arrays `lows` and `highs` of the same length. For each position i as a start, count how many ends make the sum of the numbers from i to that end lie between lows[i] and highs[i] (both included). Return these counts in the order of the starts. For example, for [2, -1, 3] with the ranges 1 to 3, 0 to 2 and 3 to 5, the answer is [2, 1, 1].",
+    "hint": "Prefix sums and the divide-and-merge sort stay the same; only the counting step changes. Each start has its own bounds, so the window is no longer monotone: use `bisect` on the sorted prefix sums of the right half.",
+    "was": "Every start shares one range; compute prefix sums and, while merging, slide two fingers forward to count the segments whose sum falls in the range",
+    "now": "Each start has its own range (`lows`, `highs`), the window is no longer monotone, so two fingers cannot slide and binary search is needed",
+    "q": "What if every start has its own range, with its own lower and upper limits, so two fingers can no longer slide - what do you do?",
+    "talk": "With one shared range the two ends of the window only move forward, so two fingers are enough. With a range per start the window is no longer monotone, so for each start I binary search twice in the sorted prefix sums `values` of the right half to find the two ends of its range. Each level costs O(n log n) and there are log n levels, so time O(n log^2 n) and space O(n)."
+   },
+   "nick": {
+    "nums": "数组",
+    "lows": "各自下限",
+    "highs": "各自上限",
+    "prefix": "前缀和",
+    "x": "这个数",
+    "counts": "个数表",
+    "positions": "一队位置",
+    "middle": "中间",
+    "left": "左队",
+    "right": "右队",
+    "values": "右队前缀和",
+    "a": "左队位置",
+    "r": "右队位置",
+    "low": "范围左端",
+    "high": "范围右端",
+    "merged": "新队伍",
+    "i": "左手指",
+    "j": "右手指"
+   }
+  }
+ ]
+}

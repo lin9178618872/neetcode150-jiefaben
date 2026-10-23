@@ -1,0 +1,1545 @@
+=== ID: zt-maximize-active-section-with-trade-ii
+原题：大厂真题 · Maximize Active Section with Trade II（操作后最大活跃区段数 II）
+[🍼 宝宝题 → "baby"]
+  title: 相邻两坑最大和
+  ask: 一排水坑的长度 `sizes`（每块连着的 0 有多长）。把相邻两块加起来，挑最大的交出；不到两块就交出 0。
+  hint: `for k in range(len(sizes) - 1)` 一个个看，`sizes[k] + sizes[k + 1]` 是第 k 块和下一块加起来。
+  code（只给你看，不用翻译）:
+    def best_pair(sizes: list[int]) -> int:
+        best = 0
+        for k in range(len(sizes) - 1):
+            best = max(best, sizes[k] + sizes[k + 1])
+        return best
+[🧩 热身小题 → "mini"]
+  title: 两块 0 合起来
+  ask: 一串 0 和 1 组成的 s。数出 1 有几个，再把每块连着的 0 的长度记下来，挑相邻两块 0 长度加起来最大的，加到 1 的个数上交出；不到两块 0 就只交出 1 的个数。
+  hint: 是 0 时看前一个也是 0 就 sizes[-1] += 1，不然 sizes.append(1)；再看 sizes[k] + sizes[k + 1]。
+  code（只给你看，不用翻译）:
+    def best_ones(s: str) -> int:
+        sizes = []
+        for i, ch in enumerate(s):
+            if ch == '0':
+                if i > 0 and s[i - 1] == '0':
+                    sizes[-1] += 1
+                else:
+                    sizes.append(1)
+        pair = [sizes[k] + sizes[k + 1] for k in range(len(sizes) - 1)]
+        return s.count('1') + max(pair, default=0)
+[🔀 变式 1 → "vary"[0]]
+  title: 只数这一段的 1
+  ask: 给你一个 0 和 1 组成的字符串 `s` 和很多个问题 `queries`，每个是 [左, 右]。在这一段里最多做一次：先把一块两边都是 0 的 1 全变成 0，再把一块两边都是 1 的 0 全变成 1（段的两头外面当成 1）。交出每个问题里，这一段最多能有几个 1。
+  hint: 能多出几个 1 的算法全不用改，只改「原来有几个 1」：先做一个前缀和，问哪一段就数那一段的 1。
+  was: 交出做完操作后，整串 `s` 最多有几个 1
+  now: 只数问的那一段里面：做完操作后，这一段最多有几个 1
+  code（只给你看，不用翻译）:
+    from bisect import bisect_left, bisect_right
+    class Solution:
+        def maxActiveSectionsAfterTrade(self, s: str, queries: List[List[int]]) -> List[int]:
+            ones = [0]
+            for ch in s:
+                ones.append(ones[-1] + int(ch))
+            starts = []
+            sizes = []
+            for i, ch in enumerate(s):
+                if ch == '0':
+                    if i > 0 and s[i - 1] == '0':
+                        sizes[-1] += 1
+                    else:
+                        starts.append(i)
+                        sizes.append(1)
+            ends = [starts[k] + sizes[k] - 1 for k in range(len(starts))]
+            pair = [sizes[k] + sizes[k + 1] for k in range(len(sizes) - 1)]
+            table = [pair]
+            step = 1
+            while step * 2 <= len(pair):
+                prev = table[-1]
+                table.append([max(prev[k], prev[k + step]) for k in range(len(prev) - step)])
+                step *= 2
+            answer = []
+            for left, right in queries:
+                first = bisect_left(ends, left)
+                last = bisect_right(starts, right) - 1
+                best = 0
+                if last > first:
+                    head = ends[first] - max(starts[first], left) + 1
+                    tail = min(ends[last], right) - starts[last] + 1
+                    best = head + tail if last == first + 1 else max(head + sizes[first + 1], sizes[last - 1] + tail)
+                    if last - first >= 3:
+                        level = (last - first - 2).bit_length() - 1
+                        best = max(best, table[level][first + 1], table[level][last - 1 - (1 << level)])
+                answer.append(ones[right + 1] - ones[left] + best)
+            return answer
+[🔀 变式 2 → "vary"[1]]
+  title: 只开一块 0
+  ask: 给你一个 0 和 1 组成的字符串 `s` 和很多个问题 `queries`，每个是 [左, 右]。每个问题最多做一次：在这一段里挑一块连着的 0（只算段里面的部分），把它全变成 1。交出每个问题做完后，整串 `s` 最多有几个 1。
+  hint: 多出的 1 不再是「相邻两块 0 加起来」，而是「一块 0 本身」：倍增表改成存 `sizes`，查一段里最长的那块 0。
+  was: 先关掉一块 1，再把连起来的一大块 0 打开
+  now: 不用先关 1：在这一段里只把一整块连着的 0 全变成 1
+  code（只给你看，不用翻译）:
+    from bisect import bisect_left, bisect_right
+    class Solution:
+        def maxActiveAfterFill(self, s: str, queries: List[List[int]]) -> List[int]:
+            ones = s.count('1')
+            starts = []
+            sizes = []
+            for i, ch in enumerate(s):
+                if ch == '0':
+                    if i > 0 and s[i - 1] == '0':
+                        sizes[-1] += 1
+                    else:
+                        starts.append(i)
+                        sizes.append(1)
+            ends = [starts[k] + sizes[k] - 1 for k in range(len(starts))]
+            table = [sizes]
+            step = 1
+            while step * 2 <= len(sizes):
+                prev = table[-1]
+                table.append([max(prev[k], prev[k + step]) for k in range(len(prev) - step)])
+                step *= 2
+            answer = []
+            for left, right in queries:
+                first = bisect_left(ends, left)
+                last = bisect_right(starts, right) - 1
+                best = 0
+                if last >= first:
+                    head = min(ends[first], right) - max(starts[first], left) + 1
+                    tail = min(ends[last], right) - max(starts[last], left) + 1
+                    best = max(head, tail)
+                    if last - first >= 2:
+                        level = (last - first - 1).bit_length() - 1
+                        best = max(best, table[level][first + 1], table[level][last - (1 << level)])
+                answer.append(ones + best)
+            return answer
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 关掉的 1 有长度限制
+  ask: `s` 是 0 和 1 组成的字符串，每个问题 [左, 右] 和原题一样：只在这一段里最多做一次「先把一块被 0 夹着的 1 全变成 0，再把一块被 1 夹着的 0 全变成 1」，问整串最多有几个 1。新的条件：先关掉的那块 1 最多只能有 `limit` 个（`limit` 至少是 1）。交出每个问题的答案。
+  hint: 先给每两块相邻的 0 看一看中间那块 1 有多长，记在 `ok` 里；合不了的两块，在 `pair` 里和两头的算法里都当成多出 0 个。
+  was: 夹在两块 0 中间的那块 1，多长都可以先关掉
+  now: 先关掉的那块 1 最多只能有 `limit` 个，比它长的那块 1 不能关
+  q: 如果中间要先关掉的那块 1 最长只能有 limit 个，答案怎么变？
+  talk: 可以这样说：还是「多出的 1 等于相邻两块 0 的长度之和」，只是把中间那块 1 太长的相邻对的值设成 0，再建稀疏表（倍增表）。预处理 O(n log n)，每个询问 O(log n)，空间 O(n log n)。如果再追问最多做两次操作，就要换更复杂的做法了。
+  code（只给你看，不用翻译）:
+    from bisect import bisect_left, bisect_right
+    class Solution:
+        def maxActiveSectionsWithLimit(self, s: str, queries: List[List[int]], limit: int) -> List[int]:
+            ones = s.count('1')
+            starts = []
+            sizes = []
+            for i, ch in enumerate(s):
+                if ch == '0':
+                    if i > 0 and s[i - 1] == '0':
+                        sizes[-1] += 1
+                    else:
+                        starts.append(i)
+                        sizes.append(1)
+            ends = [starts[k] + sizes[k] - 1 for k in range(len(starts))]
+            ok = [starts[k + 1] - ends[k] - 1 <= limit for k in range(len(sizes) - 1)]
+            pair = [sizes[k] + sizes[k + 1] if ok[k] else 0 for k in range(len(sizes) - 1)]
+            table = [pair]
+            step = 1
+            while step * 2 <= len(pair):
+                prev = table[-1]
+                table.append([max(prev[k], prev[k + step]) for k in range(len(prev) - step)])
+                step *= 2
+            answer = []
+            for left, right in queries:
+                first = bisect_left(ends, left)
+                last = bisect_right(starts, right) - 1
+                best = 0
+                if last > first:
+                    head = ends[first] - max(starts[first], left) + 1
+                    tail = min(ends[last], right) - starts[last] + 1
+                    if last == first + 1:
+                        best = head + tail if ok[first] else 0
+                    else:
+                        best = max(head + sizes[first + 1] if ok[first] else 0, sizes[last - 1] + tail if ok[last - 1] else 0)
+                    if last - first >= 3:
+                        level = (last - first - 2).bit_length() - 1
+                        best = max(best, table[level][first + 1], table[level][last - 1 - (1 << level)])
+                answer.append(ones + best)
+            return answer
+
+=== ID: zt-kth-smallest-product-of-two-sorted-arrays
+原题：大厂真题 · Kth Smallest Product of Two Sorted Arrays（两个有序数组的第 K 小乘积）
+[🍼 宝宝题 → "baby"]
+  title: 数一数几个搭档
+  ask: `nums2` 从小到大排好，`first` 是一个正数。`nums2` 里有几个数乘上 `first` 不超过 `limit`？也就是数一数有几个数不超过 `limit // first`。
+  hint: `bisect.bisect_right(nums2, limit // first)` 一下就数出有几个不超过它。
+  code（只给你看，不用翻译）:
+    import bisect
+    def partners(nums2: list[int], first: int, limit: int) -> int:
+        return bisect.bisect_right(nums2, limit // first)
+[🧩 热身小题 → "mini"]
+  title: 数一数不超过的乘积
+  ask: nums1 里都是正数，nums2 从小到大排好。从两边各拿一个相乘，有几个乘积不超过 limit？试试对 nums1 的每个数，用 bisect 在 nums2 里数一数。
+  hint: 第一个数 first 是正数时，nums2 里不超过 limit // first 的都行，用 bisect_right 一下数出来。
+  code（只给你看，不用翻译）:
+    import bisect
+    def count_at_most(nums1: list[int], nums2: list[int], limit: int) -> int:
+        total = 0
+        for first in nums1:
+            total += bisect.bisect_right(nums2, limit // first)
+        return total
+[🔀 变式 1 → "vary"[0]]
+  title: 第 k 大的乘积
+  ask: 给你两串从小到大排好的整数 `nums1`、`nums2` 和一个数 `k`。从两边各拿一个数相乘，所有乘积（位置不同就算不同的）从大到小排好，交出第 `k` 个。保证 `k` 不超过乘积的个数。
+  hint: 第 `k` 大就是倒过来数，从小往大数是第几个？一共有 `len(nums1) * len(nums2)` 个乘积，只改二分里比较的那个数。
+  was: 所有乘积从小到大排，交出第 `k` 个
+  now: 所有乘积从大到小排，交出第 `k` 个（第 `k` 大）
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    class Solution:
+        def kthLargestProduct(self, nums1: List[int], nums2: List[int], k: int) -> int:
+            def count_at_most(limit):
+                total = 0
+                for first in nums1:
+                    if first > 0:
+                        total += bisect.bisect_right(nums2, limit // first)
+                    elif first < 0:
+                        smallest_ok = -(limit // -first)
+                        total += len(nums2) - bisect.bisect_left(nums2, smallest_ok)
+                    elif limit >= 0:
+                        total += len(nums2)
+                return total
+    
+            low = -10 ** 10
+            high = 10 ** 10
+            while low < high:
+                middle = (low + high) // 2
+                if count_at_most(middle) >= len(nums1) * len(nums2) - k + 1:
+                    high = middle
+                else:
+                    low = middle + 1
+            return low
+[🔀 变式 2 → "vary"[1]]
+  title: 第 k 小的和
+  ask: 给你两串从小到大排好的整数 `nums1`、`nums2` 和一个数 `k`。从两边各拿一个数加起来，所有的和（位置不同就算不同的）从小到大排好，交出第 `k` 个。保证 `k` 不超过和的个数。
+  hint: 只改小帮手：相加不会把大小翻过来，不用分正数、负数、0 三种情况，第二个数不超过 `limit - first` 就行。
+  was: 从两边各拿一个数相乘，排的是乘积
+  now: 从两边各拿一个数相加，交出第 `k` 小的和
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    class Solution:
+        def kthSmallestSum(self, nums1: List[int], nums2: List[int], k: int) -> int:
+            def count_at_most(limit):
+                total = 0
+                for first in nums1:
+                    total += bisect.bisect_right(nums2, limit - first)
+                return total
+    
+            low = -10 ** 10
+            high = 10 ** 10
+            while low < high:
+                middle = (low + high) // 2
+                if count_at_most(middle) >= k:
+                    high = middle
+                else:
+                    low = middle + 1
+            return low
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 一串数里挑两个
+  ask: 给你一串从小到大排好的整数 `nums`（可能有负数和 0，至少 2 个），还有 `k`。从里面挑两个不同位置的数相乘，每一对位置只算一次。把所有乘积从小到大排好，交出第 `k` 个（保证 `k` 不超过一共的对数）。
+  hint: 让 `nums1` 和 `nums2` 都是 `nums`，原来的数法会多数「自己乘自己」，而且每对都数了两遍；减掉自己乘自己的，再除以 2。
+  was: 从两串数 `nums1`、`nums2` 里各拿一个数相乘
+  now: 只有一串排好序的 `nums`，从里面挑两个不同位置的数相乘（同一对只算一次），交出第 `k` 小的乘积
+  q: 如果只给一串排好序的数，从里面挑两个不同位置的数相乘，第 k 小的乘积是多少？
+  talk: 可以这样说：把同一个数组当成两个数组套进原来的二分答案，数完后去掉自己配自己的情况再除以 2。时间 O(n log n × log V)（V 是乘积的范围），空间 O(1)。如果再追问相同的乘积只算一次，计数就要改成数不同的值，会难很多。
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    class Solution:
+        def kthSmallestPairProduct(self, nums: List[int], k: int) -> int:
+            nums1 = nums2 = nums
+            def count_at_most(limit):
+                total = 0
+                for first in nums1:
+                    if first > 0:
+                        total += bisect.bisect_right(nums2, limit // first)
+                    elif first < 0:
+                        smallest_ok = -(limit // -first)
+                        total += len(nums2) - bisect.bisect_left(nums2, smallest_ok)
+                    elif limit >= 0:
+                        total += len(nums2)
+                itself = sum(1 for first in nums1 if first * first <= limit)
+                return (total - itself) // 2
+    
+            low = -10 ** 10
+            high = 10 ** 10
+            while low < high:
+                middle = (low + high) // 2
+                if count_at_most(middle) >= k:
+                    high = middle
+                else:
+                    low = middle + 1
+            return low
+
+=== ID: zt-maximum-value-at-a-given-index-in-a-bounded-array
+原题：大厂真题 · Maximum Value at a Given Index in a Bounded Array（有界数组中指定下标处的最大值）
+[🍼 宝宝题 → "baby"]
+  title: 叠积木一共几块
+  ask: 搭一座积木塔：最上面一层放 1 块，往下每层多 1 块，一共 `n` 层。算出整座塔一共用了多少块积木（也就是 1 + 2 + … + n）。
+  hint: 首尾配对：1 和 n 一对，2 和 n - 1 一对，每对都是 n + 1，n 个数配成一半那么多对：`n * (n + 1) // 2`。
+  code（只给你看，不用翻译）:
+    def blocks(n: int) -> int:
+        return n * (n + 1) // 2
+[🧩 热身小题 → "mini"]
+  title: 山坡一边最少多少
+  ask: 山顶高 peak，它的一边有 count 个数。从山顶往外，每个数比前一个少 1，但最少是 1，降到 1 以后都放 1。算出这一边 count 个数加起来是多少。试试分两种情况，用等差数列求和。
+  hint: 挨着山顶的是 near = peak - 1。near >= count 就是一段连续变小的数；不够长就先加 1 到 near，剩下的每个放 1。
+  code（只给你看，不用翻译）:
+    def side_sum(peak: int, count: int) -> int:
+        near = peak - 1
+        if near >= count:
+            return (near + near - count + 1) * count // 2
+        return near * (near + 1) // 2 + (count - near)
+[🔀 变式 1 → "vary"[0]]
+  title: 山脚可以是 0
+  ask: 造一排 `n` 个数，每个数都是 0 或正整数，挨着的两个最多差 1，全部加起来不超过 `maxSum`（`maxSum` 不小于 0）。第 `index` 个位置（从 0 开始数）上的数最大能是多少？
+  hint: 山坡往下降到 0 就停，剩下的位置放 0 不花钱：把小帮手里「剩下的都放 1」那一项去掉，山顶也可以猜到 0。
+  was: 数组里的数都要是正整数（最小是 1）
+  now: 数组里的数可以是 0（最小是 0），其他条件不变
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maxValue(self, n: int, index: int, maxSum: int) -> int:
+            def side_sum(peak, count):
+                near = peak - 1
+                if near >= count:
+                    return (near + near - count + 1) * count // 2
+                return near * (near + 1) // 2
+    
+            low, high = 0, maxSum
+            while low < high:
+                middle = (low + high + 1) // 2
+                left_part = side_sum(middle, index)
+                right_part = side_sum(middle, n - index - 1)
+                if middle + left_part + right_part <= maxSum:
+                    low = middle
+                else:
+                    high = middle - 1
+            return low
+[🔀 变式 2 → "vary"[1]]
+  title: 挨着的最多差 gap
+  ask: 造一排 `n` 个正整数，挨着的两个最多差 `gap`，全部加起来不超过 `maxSum`（保证 `maxSum` 不小于 `n`）。第 `index` 个位置（从 0 开始数）上的数最大能是多少？
+  hint: 山坡每走一步少 `gap` 而不是少 1：小帮手里算「能往下降几步」和等差求和的首尾都要跟着改。
+  was: 挨着的两个数最多差 1
+  now: 挨着的两个数最多差 `gap`（`gap` 是给的正整数）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maxValue(self, n: int, index: int, maxSum: int, gap: int) -> int:
+            def side_sum(peak, count):
+                near = (peak - 1) // gap
+                if near >= count:
+                    return (peak - gap + peak - gap * count) * count // 2
+                return (peak - gap + peak - gap * near) * near // 2 + (count - near)
+    
+            low, high = 1, maxSum
+            while low < high:
+                middle = (low + high + 1) // 2
+                left_part = side_sum(middle, index)
+                right_part = side_sum(middle, n - index - 1)
+                if middle + left_part + right_part <= maxSum:
+                    low = middle
+                else:
+                    high = middle - 1
+            return low
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 交出整座小山
+  ask: 和原题一样造一排 `n` 个正整数：挨着的两个最多差 1，总和不超过 `maxSum`，让位置 `index` 上的数尽量大。山顶定下来以后，其他每个位置上的数都要尽量小。把这一排数交出来。
+  hint: 二分找山顶 `low` 一点不改；最后不只交出 `low`，而是从山顶往两边每走一步少 1、最少到 1，把整排写出来。
+  was: 只交出位置 `index` 上的数最大能是多少
+  now: 交出整排数：`index` 上的数尽量大，定下来以后其他位置的数都尽量小
+  q: 如果不光要知道山顶最高能是多少，还要把整排数交出来呢？
+  talk: 可以这样说：先用原来的二分答案求出最高的山顶，再按「离山顶每远一步少 1、最少是 1」直接把数组写出来。二分 O(log maxSum)，写数组 O(n)，答案本身占 O(n) 空间。这种先求最优值、再照着构造方案的套路，面试里很常用。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def maxValueArray(self, n: int, index: int, maxSum: int) -> List[int]:
+            def side_sum(peak, count):
+                near = peak - 1
+                if near >= count:
+                    return (near + near - count + 1) * count // 2
+                return near * (near + 1) // 2 + (count - near)
+    
+            low, high = 1, maxSum
+            while low < high:
+                middle = (low + high + 1) // 2
+                left_part = side_sum(middle, index)
+                right_part = side_sum(middle, n - index - 1)
+                if middle + left_part + right_part <= maxSum:
+                    low = middle
+                else:
+                    high = middle - 1
+            return [max(low - abs(i - index), 1) for i in range(n)]
+
+=== ID: zt-longest-duplicate-substring
+原题：大厂真题 · Longest Duplicate Substring（最长重复子串）
+[🍼 宝宝题 → "baby"]
+  title: 从贴纸串剪一段
+  ask: 一长条贴纸上写着字符串 `s`。从第 `start` 个字开始（从 0 数起），剪下连着的 `length` 个字，交出剪下的这一段。
+  hint: 切片 `s[start:start + length]` 从第 `start` 个拿起，停在第 `start + length` 个前面。
+  code（只给你看，不用翻译）:
+    def cut(s: str, start: int, length: int) -> str:
+        return s[start:start + length]
+[🧩 热身小题 → "mini"]
+  title: 这么长的片段有重复吗
+  ask: 给你一个字符串 s 和长度 length。从左往右看每段长 length 的片段，第一次碰到「以前见过」的片段，就交出它；一段都没重复，交出空字符串 ""。试试用集合 set 记下看过的片段。
+  hint: start 从 0 走到 len(s) - length，切出 s[start:start + length]，在集合里就交出，不在就放进去。
+  code（只给你看，不用翻译）:
+    def repeat(s: str, length: int) -> str:
+        seen = set()
+        for start in range(len(s) - length + 1):
+            piece = s[start:start + length]
+            if piece in seen:
+                return piece
+            seen.add(piece)
+        return ""
+[🔀 变式 1 → "vary"[0]]
+  title: 出现 k 次的最长片段
+  ask: 给你一个字符串 `s` 和一个数 `k`（`k` 至少是 2）。找出在 `s` 里出现了至少 `k` 次的最长的一段（几次出现可以叠在一起），交出这一段；一样长的有好几段时，交出最早凑够 `k` 次的那段；没有就交出空字符串。
+  hint: 小帮手 `find_repeat` 不能一见到第二次就交出，要多一个本子数每个指纹出现了几次，数到 `k` 才交出。
+  was: 找出现了至少两次的最长片段
+  now: 找出现了至少 `k` 次的最长片段（几次出现可以重叠）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def longestRepeatK(self, s: str, k: int) -> str:
+            mod = (1 << 61) - 1
+            base = 131
+            n = len(s)
+            prefix = [0] * (n + 1)
+            power = [1] * (n + 1)
+            for i, ch in enumerate(s):
+                prefix[i + 1] = (prefix[i] * base + ord(ch)) % mod
+                power[i + 1] = power[i] * base % mod
+    
+            def find_repeat(length):
+                seen = {}
+                times = {}
+                for start in range(n - length + 1):
+                    code = (prefix[start + length] - prefix[start] * power[length]) % mod
+                    if code in seen and s[seen[code]:seen[code] + length] == s[start:start + length]:
+                        times[code] += 1
+                        if times[code] == k:
+                            return start
+                    seen.setdefault(code, start)
+                    times.setdefault(code, 1)
+                return -1
+    
+            low, high = 1, n - 1
+            best_start, best_length = 0, 0
+            while low <= high:
+                middle = (low + high) // 2
+                start = find_repeat(middle)
+                if start != -1:
+                    best_start, best_length = start, middle
+                    low = middle + 1
+                else:
+                    high = middle - 1
+            return s[best_start:best_start + best_length]
+[🔀 变式 2 → "vary"[1]]
+  title: 不重叠的重复片段
+  ask: 给你一个字符串 `s`。找出最长的一段，它在 `s` 里出现了至少两次，而且其中有两次互相不叠在一起，交出这一段；一样长的有好几段时，交出「后一次出现」最靠左的那段；没有就交出空字符串。
+  hint: 比对的时候多看一眼：第一次出现的起点加上长度，不能超过这次的起点。最长也只能猜到一半长。
+  was: 两次出现可以叠在一起（像 banana 里的两个 ana）
+  now: 两次出现不能叠在一起：后一次要在前一次结束以后才开始
+  code（只给你看，不用翻译）:
+    class Solution:
+        def longestDupSubstring(self, s: str) -> str:
+            mod = (1 << 61) - 1
+            base = 131
+            n = len(s)
+            prefix = [0] * (n + 1)
+            power = [1] * (n + 1)
+            for i, ch in enumerate(s):
+                prefix[i + 1] = (prefix[i] * base + ord(ch)) % mod
+                power[i + 1] = power[i] * base % mod
+    
+            def find_repeat(length):
+                seen = {}
+                for start in range(n - length + 1):
+                    code = (prefix[start + length] - prefix[start] * power[length]) % mod
+                    if code in seen and seen[code] + length <= start and s[seen[code]:seen[code] + length] == s[start:start + length]:
+                        return start
+                    seen.setdefault(code, start)
+                return -1
+    
+            low, high = 1, n // 2
+            best_start, best_length = 0, 0
+            while low <= high:
+                middle = (low + high) // 2
+                start = find_repeat(middle)
+                if start != -1:
+                    best_start, best_length = start, middle
+                    low = middle + 1
+                else:
+                    high = middle - 1
+            return s[best_start:best_start + best_length]
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最小的最长重复片段
+  ask: 给你一个字符串 `s`。找出出现了至少两次（两次可以叠在一起）的最长片段；如果这么长的重复片段有好几个，交出按字典顺序排在最前面的那个（像查字典一样，先比第一个字母）。一个重复的都没有就交出空字符串。
+  hint: 小帮手 `find_repeat` 找到一个不马上交出，而是全收进 `found`，最后交出 `min` 那个；二分时直接记下这段片段。
+  was: 一样长的重复片段有好几个时，交出哪个都可以
+  now: 一样长的有好几个时，要交出按字典顺序排在最前面的那个（字典序最小）
+  q: 如果一样长的重复片段有好几个，要你交出字典序最小的那个呢？
+  talk: 可以这样说：还是二分长度加滚动哈希（给每段算一个指纹数字），只是固定长度时把所有重复片段都收集起来取最小的。最坏时间 O(n² log n)（要切很多片段来比），空间 O(n²)。如果面试官要更快，可以换成后缀数组（把所有后缀排好队的表）。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def longestDupSubstringSmallest(self, s: str) -> str:
+            mod = (1 << 61) - 1
+            base = 131
+            n = len(s)
+            prefix = [0] * (n + 1)
+            power = [1] * (n + 1)
+            for i, ch in enumerate(s):
+                prefix[i + 1] = (prefix[i] * base + ord(ch)) % mod
+                power[i + 1] = power[i] * base % mod
+    
+            def find_repeat(length):
+                seen = {}
+                found = []
+                for start in range(n - length + 1):
+                    code = (prefix[start + length] - prefix[start] * power[length]) % mod
+                    if code in seen and s[seen[code]:seen[code] + length] == s[start:start + length]:
+                        found.append(s[start:start + length])
+                    seen.setdefault(code, start)
+                return min(found) if found else ""
+    
+            low, high = 1, n - 1
+            best = ""
+            while low <= high:
+                middle = (low + high) // 2
+                piece = find_repeat(middle)
+                if piece != "":
+                    best = piece
+                    low = middle + 1
+                else:
+                    high = middle - 1
+            return best
+
+=== ID: zt-maximize-the-distance-between-points-on-a-square
+原题：大厂真题 · Maximize the Distance Between Points on a Square（正方形上的点之间的最大距离）
+[🍼 宝宝题 → "baby"]
+  title: 找第一个够远的点
+  ask: 一根绳子上有一些点，位置 `positions` 从小到大排好。给你一个位置 `target`，找出第一个不比 `target` 小的点排在第几个（从 0 数起）；都比它小，就交出点的个数。
+  hint: 用 `bisect.bisect_left(positions, target)`，它交出的就是第一个不比 `target` 小的点排第几个。
+  code（只给你看，不用翻译）:
+    import bisect
+    def first_far(positions: list[int], target: int) -> int:
+        return bisect.bisect_left(positions, target)
+[🧩 热身小题 → "mini"]
+  title: 跳着挑够 k 个点
+  ask: 一根绳子上有一些点，位置 positions 从小到大排好。从第一个点开始挑，每次跳到第一个离上一个至少 gap 远的点。问能不能挑够 k 个，能交出 True，不能交出 False。试试用 bisect_left 找下一跳。
+  hint: 下一跳就是 bisect_left(positions, 当前位置 + gap)。跳 k - 1 次，跳出队伍了就是挑不够。
+  code（只给你看，不用翻译）:
+    import bisect
+    def can_pick(positions: list[int], k: int, gap: int) -> bool:
+        current = 0
+        for _ in range(k - 1):
+            current = bisect.bisect_left(positions, positions[current] + gap)
+            if current == len(positions):
+                return False
+        return True
+[🔀 变式 1 → "vary"[0]]
+  title: 一定要挑第一个点
+  ask: 正方形边长 `side`，边上有一些不同的点 `points`。要挑 `k` 个点（4 ≤ `k` ≤ 点的个数），而且第 0 个点一定要挑上。两点的距离是横着差几加竖着差几。让挑出的点里离得最近的两个尽量远，这个最近距离最大是多少？
+  hint: 让「第 0 个点」当绳子的起点：把每个位置都减去它的位置（绕一圈取余），这样它排第一，二分里只试它一个起点。
+  was: 从所有点里随便挑 `k` 个
+  now: 第一个点（`points` 里的第 0 个）一定要挑上，再挑另外 `k - 1` 个
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    class Solution:
+        def maxDistance(self, side: int, points: List[List[int]], k: int) -> int:
+            positions = []
+            for x, y in points:
+                if x == 0:
+                    positions.append(y)
+                elif y == side:
+                    positions.append(side + x)
+                elif x == side:
+                    positions.append(3 * side - y)
+                else:
+                    positions.append(4 * side - x)
+            perimeter = 4 * side
+            positions = sorted((p - positions[0]) % perimeter for p in positions)
+            count = len(positions)
+    
+            def can_pick(gap):
+                jump = [bisect.bisect_left(positions, p + gap) for p in positions]
+                for start in range(1):
+                    current = start
+                    for _ in range(k - 1):
+                        current = jump[current]
+                        if current == count:
+                            return False
+                    if positions[current] - positions[start] <= perimeter - gap:
+                        return True
+                return False
+    
+            low, high = 1, side
+            while low < high:
+                middle = (low + high + 1) // 2
+                if can_pick(middle):
+                    low = middle
+                else:
+                    high = middle - 1
+            return low
+[🔀 变式 2 → "vary"[1]]
+  title: 长方形边上挑点
+  ask: 长方形宽 `width`、高 `height`，左下角在 (0, 0)，边上有一些不同的点 `points`。两点的距离是沿着边走过去的路，绕近的那边走。挑 `k` 个点（2 ≤ `k` ≤ 点的个数），让挑出的点里离得最近的两个尽量远，这个最近距离最大是多少？
+  hint: 拉直成绳子时，左右两条边长 `height`，上下两条边长 `width`：换算位置的式子、一圈总长、猜的上限都跟着改。
+  was: 点在边长 `side` 的正方形边上
+  now: 点在宽 `width`、高 `height` 的长方形边上，距离是沿着边走的路（走近的那边）
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    class Solution:
+        def maxDistance(self, width: int, height: int, points: List[List[int]], k: int) -> int:
+            positions = []
+            for x, y in points:
+                if x == 0:
+                    positions.append(y)
+                elif y == height:
+                    positions.append(height + x)
+                elif x == width:
+                    positions.append(2 * height + width - y)
+                else:
+                    positions.append(2 * height + 2 * width - x)
+            positions.sort()
+            perimeter = 2 * (width + height)
+            count = len(positions)
+    
+            def can_pick(gap):
+                jump = [bisect.bisect_left(positions, p + gap) for p in positions]
+                for start in range(count):
+                    current = start
+                    for _ in range(k - 1):
+                        current = jump[current]
+                        if current == count:
+                            return False
+                    if positions[current] - positions[start] <= perimeter - gap:
+                        return True
+                return False
+    
+            low, high = 1, perimeter // k
+            while low < high:
+                middle = (low + high + 1) // 2
+                if can_pick(middle):
+                    low = middle
+                else:
+                    high = middle - 1
+            return low
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最多挑几个点
+  ask: 边长是 `side` 的正方形边上有一些不同的点 `points`。两点的距离按沿着边走、走近的那一边来算。给你一个正整数 `gap`，要挑出一些点，让挑出的点两两之间的距离都至少是 `gap`。最多能挑几个点？（只挑 1 个点总是可以的。）
+  hint: 不用二分猜距离了，距离直接给了；还是给每个点算好 `jump`，从每个起点一路跳，数能跳几步，同时看绕回来够不够远。
+  was: 给了要挑 `k` 个点，问最近两点的距离最大能是多少
+  now: 给了距离 `gap`：挑出的点两两之间都至少隔 `gap`，问最多能挑几个点
+  q: 如果反过来，给你最近两点至少要隔多远，问最多能挑几个点呢？
+  talk: 可以这样说：还是把正方形拉直成一根首尾相连的绳子，每个点先用二分算好下一个够远的点，再从每个起点贪心地跳。最坏时间 O(n²)（n 是点数），空间 O(n)。如果面试官要更快，可以用倍增（一次跳 2 的几次方步）给每个起点的跳法加速。
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    class Solution:
+        def maxPickedPoints(self, side: int, points: List[List[int]], gap: int) -> int:
+            positions = []
+            for x, y in points:
+                if x == 0:
+                    positions.append(y)
+                elif y == side:
+                    positions.append(side + x)
+                elif x == side:
+                    positions.append(3 * side - y)
+                else:
+                    positions.append(4 * side - x)
+            positions.sort()
+            perimeter = 4 * side
+            count = len(positions)
+    
+            jump = [bisect.bisect_left(positions, p + gap) for p in positions]
+            most = 1
+            for start in range(count):
+                current = start
+                picked = 1
+                while jump[current] < count and positions[jump[current]] - positions[start] <= perimeter - gap:
+                    current = jump[current]
+                    picked += 1
+                most = max(most, picked)
+            return most
+
+=== ID: zt-preimage-size-of-factorial-zeroes-function
+原题：大厂真题 · Preimage Size of Factorial Zeroes Function（阶乘函数后 K 个零）
+[🍼 宝宝题 → "baby"]
+  title: 数一数五的倍数
+  ask: 从 1 数到 `x`，这些数里有几个是 5 的倍数（5、10、15……）？交出个数。
+  hint: 每 5 个数里正好有一个 5 的倍数，所以用整除 `x // 5` 就行。
+  code（只给你看，不用翻译）:
+    def fives(x: int) -> int:
+        return x // 5
+[🧩 热身小题 → "mini"]
+  title: 阶乘末尾几个 0
+  ask: 给你一个数 x，算出 x!（1 × 2 × … × x）末尾有几个 0。不用真的算阶乘：末尾的 0 来自 2 × 5，5 比 2 少，只要数一共有几个因子 5。
+  hint: 不停做 x //= 5，每一轮得到的数都加进 count：先数 5 的倍数，再数 25 的倍数，再数 125 的……
+  code（只给你看，不用翻译）:
+    def zeros(x: int) -> int:
+        count = 0
+        while x > 0:
+            x //= 5
+            count += x
+        return count
+[🔀 变式 1 → "vary"[0]]
+  title: 至少 k 个 0 的最小 x
+  ask: x! 是 1×2×…×x（0! 算 1）。给你一个非负整数 `k`，找出最小的非负整数 x，让 x! 末尾至少有 `k` 个 0，交出这个 x。保证 `k` 不超过 1000。
+  hint: 二分查找本来就找到了「至少 `k` 个 0 的最小 `low`」，最后不用再比 `zeros(low) == k`，直接交出 `low`。
+  was: 数一数有几个 x，让 x! 末尾正好有 k 个 0
+  now: 不数个数了，交出让 x! 末尾至少有 k 个 0 的最小的 x
+  code（只给你看，不用翻译）:
+    class Solution:
+        def smallestWithZeros(self, k: int) -> int:
+            def zeros(x):
+                count = 0
+                while x > 0:
+                    x //= 5
+                    count += x
+                return count
+    
+            low, high = 0, 5 * k
+            while low < high:
+                mid = (low + high) // 2
+                if zeros(mid) < k:
+                    low = mid + 1
+                else:
+                    high = mid
+            return low
+[🔀 变式 2 → "vary"[1]]
+  title: 因子 3 正好 k 个
+  ask: x! 是 1×2×…×x（0! 算 1）。把 x! 一直除以 3，能整除几次就记作 g(x)。给你一个非负整数 `k`，数一数有多少个非负整数 x 能让 g(x) 正好等于 `k`，交出这个个数。保证 `k` 不超过 1000。
+  hint: 小帮手改成数因子 3：`x //= 5` 换成 `x //= 3`；范围上限 `5 * k` 换成 `3 * k`；连着一样的数从 5 个变成 3 个，`return 5` 改成 `return 3`。
+  was: 数的是 x! 末尾有几个 0（也就是 x! 里因子 5 有几个）
+  now: 改成数 x! 里因子 3 有几个（x! 能被 3 整除几次），问有几个 x 让它正好等于 k
+  code（只给你看，不用翻译）:
+    class Solution:
+        def preimageSizeThrees(self, k: int) -> int:
+            def threes(x):
+                count = 0
+                while x > 0:
+                    x //= 3
+                    count += x
+                return count
+    
+            low, high = 0, 3 * k
+            while low < high:
+                mid = (low + high) // 2
+                if threes(mid) < k:
+                    low = mid + 1
+                else:
+                    high = mid
+            if threes(low) == k:
+                return 3
+            return 0
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 列出所有的 x
+  ask: x! 是 1×2×…×x（0! 算 1），它末尾有几个 0 记作 f(x)。给你一个数 `k`，找出所有让 f(x) 正好等于 `k` 的非负整数 x，从小到大放进列表交出；一个也没有就交出 []。
+  hint: 二分查找一点不用改，只改最后两句：找到了就交出 `low` 开头的 5 个数，找不到交出空列表。
+  was: 只数一数有几个 x 能让 x! 末尾正好有 k 个 0，交出 5 或 0
+  now: 把这些 x 全部列出来，从小到大交出；一个也没有就交出空列表
+  q: 如果不只要个数，还要把这些 x 全部列出来呢？
+  talk: 还是二分查找找出让末尾至少有 k 个 0 的最小 low，正好等于 k 就交出 low 到 low + 4 这 5 个数，否则交出空列表。二分要猜 O(log k) 次，每次数 0 要 O(log k)，时间 O(log² k)，空间 O(1)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def preimageList(self, k: int) -> List[int]:
+            def zeros(x):
+                count = 0
+                while x > 0:
+                    x //= 5
+                    count += x
+                return count
+    
+            low, high = 0, 5 * k
+            while low < high:
+                mid = (low + high) // 2
+                if zeros(mid) < k:
+                    low = mid + 1
+                else:
+                    high = mid
+            if zeros(low) == k:
+                return list(range(low, low + 5))
+            return []
+
+=== ID: zt-element-appearing-more-than-25-in-sorted-array
+原题：大厂真题 · Element Appearing More Than 25% In Sorted Array（有序数组中出现次数超过25%的元素）
+[🍼 宝宝题 → "baby"]
+  title: 有几个不比它大
+  ask: 一排数 `arr` 从小到大排好了，再给你一个数 `x`。数一数 `arr` 里有几个数不比 `x` 大（小于或等于 `x`），交出个数。
+  hint: 用 `bisect.bisect_right(arr, x)`：它交出最后一个不比 `x` 大的数后面那一格。
+  code（只给你看，不用翻译）:
+    import bisect
+    def up_to(arr: list[int], x: int) -> int:
+        return bisect.bisect_right(arr, x)
+[🧩 热身小题 → "mini"]
+  title: 排好的数里数几次
+  ask: 一排从小到大排好的数 arr 和一个数 x，数一数 x 出现了几次。不要一个个数，试试用 bisect_left 找 x 第一次出现的位置，用 bisect_right 找最后一次的下一格，一减就是次数。
+  hint: bisect_right(arr, x) - bisect_left(arr, x) 就是 x 占了几格；x 不在里面时两个一样，减出来是 0。
+  code（只给你看，不用翻译）:
+    import bisect
+    def count(arr: list[int], x: int) -> int:
+        first = bisect.bisect_left(arr, x)
+        after_last = bisect.bisect_right(arr, x)
+        return after_last - first
+[🔀 变式 1 → "vary"[0]]
+  title: 超过三分之一的数
+  ask: `arr` 是从小到大排好的一串数，保证正好有一个数出现的次数超过总个数的三分之一（次数 × 3 比总个数大）。把这个数找出来交出去。
+  hint: 超过三分之一长的一段，一定盖住第 n/3、2n/3 格之一；抽查的格子改成 `(n // 3, 2 * n // 3)`，`* 4` 改成 `* 3`。
+  was: 要找的数出现的次数超过总个数的四分之一
+  now: 要找的数出现的次数超过总个数的三分之一
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    class Solution:
+        def findSpecialInteger(self, arr: list[int]) -> int:
+            n = len(arr)
+            for spot in (n // 3, 2 * n // 3):
+                candidate = arr[spot]
+                first = bisect.bisect_left(arr, candidate)
+                after_last = bisect.bisect_right(arr, candidate)
+                if (after_last - first) * 3 > n:
+                    return candidate
+            return -1
+[🔀 变式 2 → "vary"[1]]
+  title: 找出全部超过四分之一的
+  ask: `arr` 是从小到大排好的一串数。出现次数超过总个数四分之一（次数 × 4 比总个数大）的数可能有好几个，也可能一个都没有。把它们全找出来，从小到大放进列表交出去，没有就交出空列表。
+  hint: 找到一个不马上 `return`，而是放进列表 `answer`；三格可能抽到同一个数，放之前先看它在不在 `answer` 里。
+  was: 保证正好有一个数出现超过四分之一，找出它
+  now: 不保证只有一个：找出所有出现超过四分之一的数（可能一个也没有），从小到大交出列表
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    class Solution:
+        def findAllSpecial(self, arr: list[int]) -> list[int]:
+            n = len(arr)
+            answer = []
+            for spot in (n // 4, n // 2, 3 * n // 4):
+                candidate = arr[spot]
+                first = bisect.bisect_left(arr, candidate)
+                after_last = bisect.bisect_right(arr, candidate)
+                if (after_last - first) * 4 > n and candidate not in answer:
+                    answer.append(candidate)
+            return answer
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 没排好序的数
+  ask: 给你一串数 `arr`，顺序是乱的（没有排好）。保证正好有一个数出现的次数超过总个数的四分之一，把它找出来交出。
+  hint: 原来的办法要一样的数挨在一起；先用 `sorted` 把数排好，后面一行都不用改。
+  was: 这串数已经从小到大排好了，一样的数挨在一起
+  now: 这串数是乱序的，没有排好；还是保证正好一个数出现超过四分之一
+  q: 如果这串数没有排好序，还能用你这个办法吗？
+  talk: 原来的抽查三格靠的是一样的数挨在一起，没排序就不成立，所以先排序再用原办法。排序要 O(n log n) 时间、O(n) 空间。也可以说用字典数每个数出现几次，时间 O(n)，空间 O(n)。
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    class Solution:
+        def findSpecialInteger(self, arr: list[int]) -> int:
+            arr = sorted(arr)
+            n = len(arr)
+            for spot in (n // 4, n // 2, 3 * n // 4):
+                candidate = arr[spot]
+                first = bisect.bisect_left(arr, candidate)
+                after_last = bisect.bisect_right(arr, candidate)
+                if (after_last - first) * 4 > n:
+                    return candidate
+            return -1
+
+=== ID: zt-most-beautiful-item-for-each-query
+原题：大厂真题 · Most Beautiful Item for Each Query（每一个查询的最大美丽值）
+[🍼 宝宝题 → "baby"]
+  title: 找出最好看的那件
+  ask: 一排东西的美丽值 `beauties`（都是正数）。从左往右一件件看，用一个数记住「目前见过最大的」，看完交出最大的美丽值；一件都没有就交出 0。
+  hint: 先让 `best = 0`，每拿到一个 `b`，就用 `best = max(best, b)` 留下大的那个。
+  code（只给你看，不用翻译）:
+    def top(beauties: list[int]) -> int:
+        best = 0
+        for b in beauties:
+            best = max(best, b)
+        return best
+[🧩 热身小题 → "mini"]
+  title: 钱够买的最好看
+  ask: 价格 prices 从小到大排好，beauties 是对应的美丽值。给你钱数 limit，问买得起的东西里最大的美丽值，一件都买不起交出 0。试试先记「到这件为止最大的」，再用 bisect_right 数买得起几件。
+  hint: 一路 best = max(best, b) 存进列表；count = bisect_right(prices, limit)，答第 count - 1 格。
+  code（只给你看，不用翻译）:
+    import bisect
+    def best_under(prices: list[int], beauties: list[int], limit: int) -> int:
+        best_so_far = []
+        best = 0
+        for b in beauties:
+            best = max(best, b)
+            best_so_far.append(best)
+        count = bisect.bisect_right(prices, limit)
+        if count == 0:
+            return 0
+        return best_so_far[count - 1]
+[🔀 变式 1 → "vary"[0]]
+  title: 买完还要有剩钱
+  ask: `items` 里每件东西是 [价格, 好看程度]，`queries` 是一个个钱数。这次买东西后钱必须有剩，所以只能买价格严格小于钱数的东西。对每个钱数，交出能买的东西里最大的好看程度，一件都买不了就答 0。
+  hint: `bisect_right` 数的是价格「小于或等于」钱数的件数；改成 `bisect_left`，就只数价格「严格小于」钱数的件数。
+  was: 价格不超过钱数（小于或等于）的东西都能买
+  now: 价格要严格小于钱数才能买（买完钱还要有剩）
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    class Solution:
+        def maximumBeauty(self, items: List[List[int]], queries: List[int]) -> List[int]:
+            items.sort()
+            prices = []
+            best_so_far = []
+            best = 0
+            for price, beauty in items:
+                best = max(best, beauty)
+                prices.append(price)
+                best_so_far.append(best)
+            answer = []
+            for limit in queries:
+                count = bisect.bisect_left(prices, limit)
+                if count == 0:
+                    answer.append(0)
+                else:
+                    answer.append(best_so_far[count - 1])
+            return answer
+[🔀 变式 2 → "vary"[1]]
+  title: 不低于这个价的最好看
+  ask: `items` 里每件东西是 [价格, 好看程度]。`queries` 里每个数 `limit` 是一个最低价格：只看价格大于或等于 `limit` 的东西，交出它们里最大的好看程度；一件都没有就答 0。按 `queries` 的顺序交出答案列表。
+  hint: 要的是「从这件到最贵那件」里最好看的：从贵往便宜走着记 `best`，记完把两个列表倒过来；再用 `bisect_left` 找第一件价格够高的。
+  was: 只能买价格不超过钱数的东西（便宜的）
+  now: 反过来：每次问一个最低价格，只看价格大于或等于它的东西（贵的）
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    class Solution:
+        def maximumBeautyAbove(self, items: List[List[int]], queries: List[int]) -> List[int]:
+            items.sort()
+            prices = []
+            best_so_far = []
+            best = 0
+            for price, beauty in reversed(items):
+                best = max(best, beauty)
+                prices.append(price)
+                best_so_far.append(best)
+            prices.reverse()
+            best_so_far.reverse()
+            answer = []
+            for limit in queries:
+                count = bisect.bisect_left(prices, limit)
+                if count == len(prices):
+                    answer.append(0)
+                else:
+                    answer.append(best_so_far[count])
+            return answer
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最好看那件多少钱
+  ask: `items` 里每件东西写成 [价格, 好看程度]，价格和好看程度都至少是 1。`queries` 是一个个钱数。对每个钱数，在价格不超过它的东西里挑最好看的那件（一样好看就挑最便宜的），交出它的价格；一件都买不起就答 0。
+  hint: 前缀里改记「最好看那件的价格」：遇到严格更好看的才换，`best_so_far` 里放 `best_price`。
+  was: 每次询问交出买得起的东西里最大的美丽值，买不起答 0
+  now: 每次询问交出买得起的东西里最好看那件的价格（一样好看的挑最便宜的），买不起答 0
+  q: 如果不只要最好看是多少，还要告诉我买哪件，也就是它的价格呢？
+  talk: 还是排序加前缀最大值加二分：前缀里不再记最大好看程度，而是记「到这里为止最好看那件的价格」，好看程度一样时留先遇到的便宜那件。排序 O(n log n)，每次询问 O(log n)，空间 O(n)。
+  code（只给你看，不用翻译）:
+    import bisect
+    
+    class Solution:
+        def maximumBeautyPrice(self, items: List[List[int]], queries: List[int]) -> List[int]:
+            items.sort()
+            prices = []
+            best_so_far = []
+            best = 0
+            best_price = 0
+            for price, beauty in items:
+                if beauty > best:
+                    best, best_price = beauty, price
+                prices.append(price)
+                best_so_far.append(best_price)
+            answer = []
+            for limit in queries:
+                count = bisect.bisect_right(prices, limit)
+                if count == 0:
+                    answer.append(0)
+                else:
+                    answer.append(best_so_far[count - 1])
+            return answer
+
+=== ID: zt-minimum-limit-of-balls-in-a-bag
+原题：大厂真题 · Minimum Limit of Balls in a Bag（袋子里最少数目的球）
+[🍼 宝宝题 → "baby"]
+  title: 一袋球拆几次
+  ask: 一袋里有 `balls` 个球，每袋最多只能放 `limit` 个。放不下就把袋子拆开，分成几袋。算出这一袋最少要拆几次（分成几袋，就拆了袋数减 1 次）。
+  hint: 先把球数减 1 再整除：`(balls - 1) // limit` 就是要拆几次。
+  code（只给你看，不用翻译）:
+    def cuts_one(balls: int, limit: int) -> int:
+        return (balls - 1) // limit
+[🧩 热身小题 → "mini"]
+  title: 要拆几次袋子
+  ask: 几袋球 nums，每袋最多只能放 limit 个，放不下就把袋子拆开分成几袋。算一共最少要拆几次。一袋有 balls 个球，要拆 (balls - 1) // limit 次。
+  hint: 9 个球、上限 3：拆成 3 袋要拆 2 次，(9 - 1) // 3 = 2。每袋都这样算，加起来。
+  code（只给你看，不用翻译）:
+    def cuts(nums: list[int], limit: int) -> int:
+        needed = 0
+        for balls in nums:
+            needed += (balls - 1) // limit
+        return needed
+[🔀 变式 1 → "vary"[0]]
+  title: 袋子最多有几个
+  ask: `nums` 是每个袋子里的球数。每次可以把一个袋子拆成两个有球的袋子，想拆几次都行，但拆完后袋子一共不能超过 `maxBags` 个（保证 `maxBags` 不少于现在的袋子数）。想让球最多的那个袋子里的球尽量少，交出最少能是几个。
+  hint: 每拆一次就多一个袋子，拆完的袋子数是 `len(nums) + needed`；判断从 `needed <= maxOperations` 改成拿它和 `maxBags` 比。
+  was: 限制的是拆袋子的次数：最多拆 maxOperations 次
+  now: 限制的是最后的袋子个数：拆完以后一共最多只能有 maxBags 个袋子
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minimumSize(self, nums: List[int], maxBags: int) -> int:
+            low, high = 1, max(nums)
+            while low < high:
+                limit = (low + high) // 2
+                needed = 0
+                for balls in nums:
+                    needed += (balls - 1) // limit
+                if len(nums) + needed <= maxBags:
+                    high = limit
+                else:
+                    low = limit + 1
+            return low
+[🔀 变式 2 → "vary"[1]]
+  title: 一次拆成三袋
+  ask: `nums` 是每个袋子里的球数。每次操作可以挑一个袋子，把里面的球分进三个新袋子（球数随便分，可以有空袋子），最多操作 `maxOperations` 次。想让球最多的那个袋子里的球尽量少，交出最少能是几个。
+  hint: 原来要拆 `(balls - 1) // limit` 刀，一次拆成三袋相当于一次切两刀，次数变成「刀数加 1 再整除 2」，也就是一半往上取整。
+  was: 每次拆袋子是把一个袋子拆成两个
+  now: 每次拆袋子是把一个袋子拆成三个（三袋的球随便分，可以有空袋子）
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minimumSizeThree(self, nums: List[int], maxOperations: int) -> int:
+            low, high = 1, max(nums)
+            while low < high:
+                limit = (low + high) // 2
+                needed = 0
+                for balls in nums:
+                    needed += ((balls - 1) // limit + 1) // 2
+                if needed <= maxOperations:
+                    high = limit
+                else:
+                    low = limit + 1
+            return low
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最小上限和拆几次
+  ask: `nums` 是每个袋子里的球数，最多拆 `maxOperations` 次，每次把一袋分成两袋（每袋至少 1 个球）。交出一个列表 [最小上限, 最少拆几次]：最小上限是拆完后最多那袋最少能是几个球，第二个数是做到这个上限最少要拆几次。
+  hint: 二分一行不动；找到 `low` 后，再用同一句 `(balls - 1) // low` 把要拆的次数加起来，一起交出。
+  was: 只交出拆完以后球最多的那袋最少能是多少
+  now: 交出两个数：最小的上限，和做到这个上限最少要拆几次
+  q: 找到最小的上限以后，能不能再告诉我，要做到它最少拆几次？
+  talk: 还是二分答案找出最小的上限 low，再按 low 把每袋要拆的次数加起来，就是最少要拆几次。二分要猜 O(log m) 次（m 是最多的球数），每次 O(n)，时间 O(n log m)，空间 O(1)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def minimumSizeAndOps(self, nums: List[int], maxOperations: int) -> List[int]:
+            low, high = 1, max(nums)
+            while low < high:
+                limit = (low + high) // 2
+                needed = 0
+                for balls in nums:
+                    needed += (balls - 1) // limit
+                if needed <= maxOperations:
+                    high = limit
+                else:
+                    low = limit + 1
+            needed = 0
+            for balls in nums:
+                needed += (balls - 1) // low
+            return [low, needed]
+
+=== ID: zt-fruits-into-baskets-iii
+原题：大厂真题 · Fruits Into Baskets III（水果成篮 III）
+[🍼 宝宝题 → "baby"]
+  title: 两个孩子挑大的
+  ask: 一棵比大小的树放在列表 `tree` 里：第 `node` 格的两个孩子，在第 2 × node 格和第 2 × node + 1 格。交出这两个孩子里大的那个数。
+  hint: 左孩子是 `tree[2 * node]`，右孩子是 `tree[2 * node + 1]`，用 `max` 挑大的。
+  code（只给你看，不用翻译）:
+    def bigger_child(tree: list[int], node: int) -> int:
+        return max(tree[2 * node], tree[2 * node + 1])
+[🧩 热身小题 → "mini"]
+  title: 搭一棵比大小的树
+  ask: 把篮子容量 baskets 放进一棵比大小的树：size 是不小于篮子数的 2 的几次方，tree 长 2 * size，容量放在 tree[size + i]，空位放 0；每格 tree[node] 记两个孩子里大的那个，tree[0] 不用。交出 tree。
+  hint: 从 size - 1 往下到 1，tree[node] = max(tree[2 * node], tree[2 * node + 1])，孩子先算好，爸爸才能算。
+  code（只给你看，不用翻译）:
+    def build(baskets: list[int]) -> list[int]:
+        size = 1
+        while size < len(baskets):
+            size *= 2
+        tree = [0] * (2 * size)
+        for i, capacity in enumerate(baskets):
+            tree[size + i] = capacity
+        for node in range(size - 1, 0, -1):
+            tree[node] = max(tree[2 * node], tree[2 * node + 1])
+        return tree
+[🔀 变式 1 → "vary"[0]]
+  title: 放进最右边的篮子
+  ask: `fruits` 是每种水果的数量，`baskets` 是每个篮子的容量。按顺序一种一种放：每种水果放进最右边、装得下（容量不小于数量）又没用过的篮子，一个篮子只能装一种。数一数最后有几种放不进去，交出这个数。
+  hint: 往下找的时候反过来：先看右孩子 `2 * node + 1` 装不装得下，装得下就往右走，否则才往左走。
+  was: 每种水果放进最左边装得下的篮子
+  now: 每种水果放进最右边装得下的篮子
+  code（只给你看，不用翻译）:
+    class Solution:
+        def numOfUnplacedFruits(self, fruits: List[int], baskets: List[int]) -> int:
+            n = len(baskets)
+            size = 1
+            while size < n:
+                size *= 2
+            tree = [0] * (2 * size)
+            for i, capacity in enumerate(baskets):
+                tree[size + i] = capacity
+            for node in range(size - 1, 0, -1):
+                tree[node] = max(tree[2 * node], tree[2 * node + 1])
+            unplaced = 0
+            for amount in fruits:
+                if tree[1] < amount:
+                    unplaced += 1
+                    continue
+                node = 1
+                while node < size:
+                    if tree[2 * node + 1] >= amount:
+                        node = 2 * node + 1
+                    else:
+                        node = 2 * node
+                tree[node] = 0
+                node //= 2
+                while node >= 1:
+                    tree[node] = max(tree[2 * node], tree[2 * node + 1])
+                    node //= 2
+            return unplaced
+[🔀 变式 2 → "vary"[1]]
+  title: 篮子能装好几次
+  ask: `fruits` 是每种水果的数量，`baskets` 是每个篮子的容量。按顺序一种一种放：每种水果放进最左边、剩下的地方还装得下它的篮子，放进去后这个篮子剩下的地方就少了这么多，以后还能接着装。数一数有几种放不进去，交出这个数。
+  hint: 用掉篮子时不再把它改成 `0`，而是减掉放进去的数量：`tree[node] = 0` 改成 `tree[node] -= amount`，往上重新算的部分照样用。
+  was: 一个篮子用过一次就不能再用了（容量改成 0）
+  now: 一个篮子可以装好几种水果，只是装进去后剩下的地方变小了
+  code（只给你看，不用翻译）:
+    class Solution:
+        def numOfUnplacedFruits(self, fruits: List[int], baskets: List[int]) -> int:
+            n = len(baskets)
+            size = 1
+            while size < n:
+                size *= 2
+            tree = [0] * (2 * size)
+            for i, capacity in enumerate(baskets):
+                tree[size + i] = capacity
+            for node in range(size - 1, 0, -1):
+                tree[node] = max(tree[2 * node], tree[2 * node + 1])
+            unplaced = 0
+            for amount in fruits:
+                if tree[1] < amount:
+                    unplaced += 1
+                    continue
+                node = 1
+                while node < size:
+                    if tree[2 * node] >= amount:
+                        node = 2 * node
+                    else:
+                        node = 2 * node + 1
+                tree[node] -= amount
+                node //= 2
+                while node >= 1:
+                    tree[node] = max(tree[2 * node], tree[2 * node + 1])
+                    node //= 2
+            return unplaced
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 每种水果放哪里
+  ask: `fruits` 是每种水果的数量，按顺序一种种放；`baskets` 是每个篮子的容量（都至少是 1）。每种水果放进最左边、容量够、又没用过的篮子，每个篮子只能用一次。交出一个列表：第 i 个数是第 i 种水果放进的篮子下标，放不进就写 -1。
+  hint: 计数器 `unplaced` 换成列表；放不进时放 -1，走到底时先记下 `node - size`（篮子的下标）再把它用掉。
+  was: 只交出一共有几种水果放不进去
+  now: 交出每种水果放进了哪个篮子（篮子的下标），放不进的写 -1
+  q: 如果不只数放不进的种数，还要说出每种水果放进了哪个篮子呢？
+  talk: 还是线段树（比大小的树）优先往左走找最左边装得下的篮子，走到底时用位置减去 size 就是篮子的下标，记下来；放不进记 -1。搭树 O(n)，每种水果 O(log n)，时间 O(n log n)，空间 O(n)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def whereFruitsGo(self, fruits: List[int], baskets: List[int]) -> List[int]:
+            n = len(baskets)
+            size = 1
+            while size < n:
+                size *= 2
+            tree = [0] * (2 * size)
+            for i, capacity in enumerate(baskets):
+                tree[size + i] = capacity
+            for node in range(size - 1, 0, -1):
+                tree[node] = max(tree[2 * node], tree[2 * node + 1])
+            where = []
+            for amount in fruits:
+                if tree[1] < amount:
+                    where.append(-1)
+                    continue
+                node = 1
+                while node < size:
+                    if tree[2 * node] >= amount:
+                        node = 2 * node
+                    else:
+                        node = 2 * node + 1
+                where.append(node - size)
+                tree[node] = 0
+                node //= 2
+                while node >= 1:
+                    tree[node] = max(tree[2 * node], tree[2 * node + 1])
+                    node //= 2
+            return where
+
+=== ID: zt-find-right-interval
+原题：大厂真题 · Find Right Interval（寻找右区间）
+[🍼 宝宝题 → "baby"]
+  title: 给起点绑上号码
+  ask: 一排起点 `starts`（乱序），每个起点原来排第几个（从 0 数起）就是它的号码。把每个起点和号码绑成一对 [起点, 号码]，再按起点从小到大排好，交出这些对。
+  hint: `for i, s in enumerate(starts)` 能同时拿到号码 `i` 和起点 `s`，绑成 `[s, i]` 放进去，最后 `pairs.sort()`。
+  code（只给你看，不用翻译）:
+    def tag(starts: list[int]) -> list[list[int]]:
+        pairs = []
+        for i, s in enumerate(starts):
+            pairs.append([s, i])
+        pairs.sort()
+        return pairs
+[🧩 热身小题 → "mini"]
+  title: 找第一个够大的起点
+  ask: 一排起点 starts（乱序）和一个数 end。找出不小于 end 的起点里最小的那个，交出它原来的下标；没有就交出 -1。试试把（起点, 下标）一起排好，再用 bisect_left 找。
+  hint: pairs = sorted((s, i) for i, s in enumerate(starts))，把起点单独抄一排，bisect_left 找到 spot，出界就是 -1。
+  code（只给你看，不用翻译）:
+    from bisect import bisect_left
+    def right_of(starts: list[int], end: int) -> int:
+        pairs = sorted((s, i) for i, s in enumerate(starts))
+        values = [s for s, i in pairs]
+        spot = bisect_left(values, end)
+        if spot == len(pairs):
+            return -1
+        return pairs[spot][1]
+[🔀 变式 1 → "vary"[0]]
+  title: 起点要严格更大
+  ask: `intervals` 是一串区间，每个是 [起点, 终点]，起点都不一样。对每个区间，在起点严格大于它终点的区间里，找起点最小的那个，交出它的下标；找不到就交出 -1。按原来的顺序交出答案列表。
+  hint: `bisect_left` 找的是第一个「大于或等于」终点的起点；换成 `bisect_right`，找到的就是第一个「严格大于」终点的起点。
+  was: 右侧区间的起点要大于或等于这个区间的终点
+  now: 右侧区间的起点要严格大于这个区间的终点（碰在一起不算）
+  code（只给你看，不用翻译）:
+    from bisect import bisect_right
+    
+    
+    class Solution:
+        def findRightInterval(self, intervals: List[List[int]]) -> List[int]:
+            starts = sorted((start, index) for index, (start, end) in enumerate(intervals))
+            start_values = [start for start, index in starts]
+            answer = []
+            for start, end in intervals:
+                spot = bisect_right(start_values, end)
+                if spot == len(starts):
+                    answer.append(-1)
+                else:
+                    answer.append(starts[spot][1])
+            return answer
+[🔀 变式 2 → "vary"[1]]
+  title: 数一数有几个右区间
+  ask: `intervals` 是一串区间，每个是 [起点, 终点]，起点都不一样。对每个区间，数一数有几个区间的起点大于或等于它的终点（区间自己也可能算进去）。按原来的顺序交出这些个数组成的列表。
+  hint: `bisect_left` 找到的位置 `spot` 后面的起点全都够大，个数就是 `len(starts) - spot`；不用再分找没找到两种情况。
+  was: 对每个区间，找出起点最小的那个右侧区间的下标
+  now: 对每个区间，数一数它一共有几个右侧区间（起点大于或等于它终点的区间有几个）
+  code（只给你看，不用翻译）:
+    from bisect import bisect_left
+    
+    
+    class Solution:
+        def countRightIntervals(self, intervals: List[List[int]]) -> List[int]:
+            starts = sorted((start, index) for index, (start, end) in enumerate(intervals))
+            start_values = [start for start, index in starts]
+            answer = []
+            for start, end in intervals:
+                spot = bisect_left(start_values, end)
+                answer.append(len(starts) - spot)
+            return answer
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 最近的 k 个右区间
+  ask: `intervals` 是一串区间，每个写成 [起点, 终点]，起点都不一样。区间 j 的起点大于或等于区间 i 的终点，就是 i 的右侧区间（可以是 i 自己）。对每个区间，按起点从小到大找出最多 `k` 个右侧区间，交出它们的下标列表；一个也没有就是 []。
+  hint: 二分找到的 `spot` 不变；起点排好了，从 `spot` 往后的 k 个就是最小的 k 个，用切片一起拿出来。
+  was: 对每个区间，只找起点最小的那 1 个右侧区间
+  now: 对每个区间，找起点最小的 k 个右侧区间，按起点从小到大交出它们的下标
+  q: 如果每个区间要找的不是 1 个，而是起点最小的 k 个右侧区间呢？
+  talk: 还是带下标排序加二分：bisect_left 找到第一个够格的起点后，后面挨着的就是第二小、第三小的，直接切出 k 个。排序 O(n log n)，每个区间二分 O(log n) 再拿 k 个，时间 O(n log n + n×k)，空间 O(n)。
+  code（只给你看，不用翻译）:
+    from bisect import bisect_left
+    
+    
+    class Solution:
+        def findKRightIntervals(self, intervals: List[List[int]], k: int) -> List[List[int]]:
+            starts = sorted((start, index) for index, (start, end) in enumerate(intervals))
+            start_values = [start for start, index in starts]
+            answer = []
+            for start, end in intervals:
+                spot = bisect_left(start_values, end)
+                if spot == len(starts):
+                    answer.append([])
+                else:
+                    answer.append([pair[1] for pair in starts[spot:spot + k]])
+            return answer
+
+=== ID: zt-merge-in-between-linked-lists
+原题：大厂真题 · Merge In Between Linked Lists（合并两个链表）
+[🍼 宝宝题 → "baby"]
+  title: 留下后面那一截
+  ask: 一排数站成列表 `items`，号码从 0 数起。第 `b` 个和它前面的都不要了，交出第 `b` 个后面还剩下的那一截。
+  hint: 后面那一截从第 b + 1 个开始，切片写 `items[b + 1:]`，冒号后面空着就是一直到最后。
+  code（只给你看，不用翻译）:
+    def after(items: list[int], b: int) -> list[int]:
+        return items[b + 1:]
+[🧩 热身小题 → "mini"]
+  title: 挖掉一段接上新的
+  ask: 用列表当链表：list1 里下标 a 到 b 的那段拆掉，在缺口处接上整个 list2，交出接好的列表。缺口前面那节是下标 a - 1，后面那节是下标 b + 1。试试用切片拼起来。
+  hint: 前面留 list1[:a]，后面留 list1[b + 1:]，中间放 list2，三段加起来。
+  code（只给你看，不用翻译）:
+    def merge(list1: list[int], a: int, b: int, list2: list[int]) -> list[int]:
+        return list1[:a] + list2 + list1[b + 1:]
+[🔀 变式 1 → "vary"[0]]
+  title: 插在第 a 节后面
+  ask: `list1`、`list2` 是两条链表（一节节挂着的火车车厢），`list2` 至少有一节。下标从 0 开始数，`a` 一定是 `list1` 里有的下标。什么都不拆，把整条 `list2` 插到 `list1` 下标 `a` 那节的后面，交出接好后的链表。
+  hint: 缺口前面那节现在是下标 `a` 那节，所以走 `range(a)` 步；不拆车厢，缺口后面那节就是 `before.next`，不用再往后走。
+  was: 把 list1 里下标 a 到 b 的车厢拆掉，缺口处接上 list2
+  now: 什么都不拆，只把整条 list2 插在 list1 下标 a 那节车厢的后面
+  code（只给你看，不用翻译）:
+    class Solution:
+        def insertAfter(self, list1: ListNode, a: int, list2: ListNode) -> ListNode:
+            before = list1
+            for _ in range(a):
+                before = before.next
+            after = before.next
+            before.next = list2
+            tail = list2
+            while tail.next:
+                tail = tail.next
+            tail.next = after
+            return list1
+[🔀 变式 2 → "vary"[1]]
+  title: 火车头也能拆
+  ask: `list1`、`list2` 是两条链表（火车车厢），下标从 0 开始数。把 `list1` 里下标 `a` 到 `b` 的车厢都拆掉，在缺口处接上整条 `list2`。这次 `a` 可以是 0（火车头也拆），保证 0 ≤ `a` ≤ `b` 而且 `b` 后面至少还有一节。交出接好后的链表。
+  hint: 火车头前面加一节假的车厢 `dummy`，让 `before` 从它出发、走 `range(a)` 步；最后交出 `dummy.next`，因为火车头可能换了。
+  was: 保证 a 至少是 1，火车头不会被拆掉
+  now: a 可以是 0：连火车头也可能被拆掉
+  code（只给你看，不用翻译）:
+    class Solution:
+        def mergeInBetween(self, list1: ListNode, a: int, b: int, list2: ListNode) -> ListNode:
+            dummy = ListNode(0, list1)
+            before = dummy
+            for _ in range(a):
+                before = before.next
+            after = before
+            for _ in range(b - a + 2):
+                after = after.next
+            before.next = list2
+            tail = list2
+            while tail.next:
+                tail = tail.next
+            tail.next = after
+            return dummy.next
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 倒过来接进去
+  ask: 给你两条链表 `list1`、`list2` 和两个数 `a`、`b`（1 ≤ a ≤ b，b 比 `list1` 最后一节的下标小）。拆掉 `list1` 里下标 a 到 b 的节点，把 `list2` 倒过来以后接进缺口，交出接好后的链表。
+  hint: 找 `before`、`after` 的两段不用改；接之前先把 `list2` 一节节掉头，反转后的头挂在 `before` 后面，原来的头 `list2` 变成尾巴。
+  was: 整条 list2 按原来的顺序接进缺口
+  now: 把 list2 倒过来（最后一节变成第一节）再接进缺口
+  q: 如果接进去的 list2 要倒过来接，你的代码怎么改？
+  talk: 找缺口两头的办法不变，只是接之前先把 list2 原地反转（一节节把箭头掉头），反转后原来的头变成尾巴，直接挂上缺口后面那节。时间 O(n + m)（两条链表的长度），空间 O(1)。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def mergeReversedInBetween(self, list1: ListNode, a: int, b: int, list2: ListNode) -> ListNode:
+            before = list1
+            for _ in range(a - 1):
+                before = before.next
+            after = before
+            for _ in range(b - a + 2):
+                after = after.next
+            flipped = None
+            node = list2
+            while node:
+                nxt = node.next
+                node.next = flipped
+                flipped = node
+                node = nxt
+            before.next = flipped
+            tail = list2
+            tail.next = after
+            return list1
+
+=== ID: zt-linked-list-components
+原题：大厂真题 · Linked List Components（链表组件）
+[🍼 宝宝题 → "baby"]
+  title: 这盏灯是不是段尾
+  ask: 一排灯的号码是 `values`，`wanted` 里是亮着的号码。看第 `i` 盏：它亮着，并且它是最后一盏或后面那盏不亮，它就是一段的段尾，交出 True；不然交出 False。
+  hint: 先用 `values[i] not in wanted` 看它亮不亮；亮的话再看 `i == len(values) - 1` 或者后面那盏不亮。
+  code（只给你看，不用翻译）:
+    def is_end(values: list[int], wanted: list[int], i: int) -> bool:
+        if values[i] not in wanted:
+            return False
+        return i == len(values) - 1 or values[i + 1] not in wanted
+[🧩 热身小题 → "mini"]
+  title: 数连着的几段
+  ask: 用列表 values 当链表，nums 是一组要找的数。values 里连在一起、而且都在 nums 里的一段算一段，数一共几段。试试把 nums 放进集合，只数每段的结尾：自己在里面，后面没了或不在里面。
+  hint: wanted = set(nums)。看第 i 个：在 wanted 里，并且 i 是最后一个或 values[i + 1] 不在 wanted 里，就加 1。
+  code（只给你看，不用翻译）:
+    def count_parts(values: list[int], nums: list[int]) -> int:
+        wanted = set(nums)
+        parts = 0
+        for i in range(len(values)):
+            if values[i] in wanted and (i == len(values) - 1 or values[i + 1] not in wanted):
+                parts += 1
+        return parts
+[🔀 变式 1 → "vary"[0]]
+  title: 数不在里面的段
+  ask: 链表 `head` 上的数都不一样，`nums` 是链表上的一些数。链表上连在一起、而且都不在 `nums` 里的一段算一段（一个也算），数一数这样的段一共有几段，交出段数。
+  hint: 还是只数每一段的结尾，只是把 `in` 和 `not in` 对调：自己不在 `wanted` 里，后面没了或者后面那个在 `wanted` 里。
+  was: 数的是连在一起、都在 nums 里的段
+  now: 反过来：数连在一起、都不在 nums 里的段有几段
+  code（只给你看，不用翻译）:
+    class Solution:
+        def numOutsideComponents(self, head: ListNode | None, nums: list[int]) -> int:
+            wanted = set(nums)
+            components = 0
+            node = head
+            while node:
+                if node.val not in wanted and (node.next is None or node.next.val in wanted):
+                    components += 1
+                node = node.next
+            return components
+[🔀 变式 2 → "vary"[1]]
+  title: 最长的一段有多长
+  ask: 链表 `head` 上的数都不一样，`nums` 是链表上的一些数。链表上连在一起、而且都在 `nums` 里的一段叫一个组件。这次不数有几段，而是交出最长的那一段有几个节点。
+  hint: 边走边数现在这一段已经连了几个 `length`：在 `wanted` 里就加 1，不在就清零；每一步用 `max` 记下最长的。
+  was: 数一数一共有几段
+  now: 不数段数了，交出最长的那一段有几个节点
+  code（只给你看，不用翻译）:
+    class Solution:
+        def longestComponent(self, head: ListNode | None, nums: list[int]) -> int:
+            wanted = set(nums)
+            longest = 0
+            length = 0
+            node = head
+            while node:
+                if node.val in wanted:
+                    length += 1
+                else:
+                    length = 0
+                longest = max(longest, length)
+                node = node.next
+            return longest
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 交出每一段
+  ask: 给你一条链表 `head`（每个节点的值都不一样）和一组数 `nums`。链表上连在一起、而且都在 `nums` 里的一段算一段。按链表的顺序交出所有的段，每一段是一个列表，里面是这一段的值；一段也没有就交出 []。
+  hint: 多准备一个 `piece` 装正在走的这一段；在里面的数就放进去，走到段尾（原题加 1 的地方）就把整段收进答案。
+  was: 只数一数一共有几段
+  now: 把每一段里的数都按链表顺序交出来，一段是一个列表
+  q: 如果不只数有几段，还要把每一段里的数都交出来呢？
+  talk: 还是一边走一边查集合：在里面的数先放进当前这一段，走到段尾就把这一段收进答案，再换一个新的空段。每个节点看一次，时间 O(n)，集合和答案要 O(n) 空间。
+  code（只给你看，不用翻译）:
+    class Solution:
+        def componentPieces(self, head: ListNode | None, nums: list[int]) -> list[list[int]]:
+            wanted = set(nums)
+            components = []
+            piece = []
+            node = head
+            while node:
+                if node.val in wanted:
+                    piece.append(node.val)
+                if node.val in wanted and (node.next is None or node.next.val not in wanted):
+                    components.append(piece)
+                    piece = []
+                node = node.next
+            return components
+
+=== ID: zt-linked-list-random-node
+原题：大厂真题 · Linked List Random Node（链表随机节点）
+[🍼 宝宝题 → "baby"]
+  title: 跳到下一张纸条
+  ask: 链表用两排数表示：`vals` 记着每一节的值，`nxt` 记着每一节的下一节在哪个位置，-1 表示没有下一节。给你一节的位置 `node`，交出它下一节的值；没有下一节就交出 -1（值都是正数）。
+  hint: 先用 `after = nxt[node]` 找到下一节在哪，是 -1 就交出 -1，不然交出 `vals[after]`。
+  code（只给你看，不用翻译）:
+    def next_value(vals: list[int], nxt: list[int], node: int) -> int:
+        after = nxt[node]
+        if after == -1:
+            return -1
+        return vals[after]
+[🧩 热身小题 → "mini"]
+  title: 顺着链表抄下来
+  ask: 链表用两排数表示：vals[i] 是第 i 节的值，nxt[i] 是它下一节的位置，-1 表示没有下一节；head 是第一节的位置。顺着链表走一遍，把值按顺序抄进列表交出来。
+  hint: 手指 node 从 head 开始，不是 -1 就把 vals[node] 抄下来，再跳到 nxt[node]。
+  code（只给你看，不用翻译）:
+    def to_list(vals: list[int], nxt: list[int], head: int) -> list[int]:
+        values = []
+        node = head
+        while node != -1:
+            values.append(vals[node])
+            node = nxt[node]
+        return values
+[🔀 变式 1 → "vary"[0]]
+  title: 倒数第 k 个是谁
+  ask: 给你一条链表 `head` 和一串问题 `ks`。做一个盒子 `LinkedListBox`：造好时记下整条链表，每次问它一个 k，就交出倒数第 k 个节点的值（倒数第 1 个是最后一个）。保证每个 k 都在 1 到节点个数之间。按顺序交出所有回答组成的列表。
+  hint: 抄进列表这一步照旧；`random.choice` 换成按位置拿：列表的位置可以写负数，`-k` 就是倒数第 k 个。最后加一个 `Solution` 帮忙一个个问。
+  was: 每次随机交出链表里一个节点的值
+  now: 不随机了：每次问一个数 k，交出倒数第 k 个节点的值
+  code（只给你看，不用翻译）:
+    class LinkedListBox:
+    
+        def __init__(self, head: ListNode | None):
+            self.values = []
+            node = head
+            while node:
+                self.values.append(node.val)
+                node = node.next
+    
+        def getFromEnd(self, k: int) -> int:
+            return self.values[-k]
+    
+    
+    class Solution:
+        def askAll(self, head: ListNode | None, ks: List[int]) -> List[int]:
+            box = LinkedListBox(head)
+            return [box.getFromEnd(k) for k in ks]
+[🔀 变式 2 → "vary"[1]]
+  title: 轮流交出节点的值
+  ask: 给你一条链表 `head` 和一个数 `times`。做一个盒子 `TakeTurns`：造好时记下整条链表，每被叫一次 `getNext`，就按顺序交出下一个节点的值，交完最后一个再从第一个开始。叫 `times` 次，把交出的值按顺序放进列表交出去。
+  hint: 抄进列表照旧；再记一个「轮到第几次」的数 `self.turn`，每次用 `%`（除完的余数）算出该拿哪一格，拿完加 1。
+  was: 每次随机交出一个节点的值，每个机会一样大
+  now: 不随机了：按顺序轮流交出，第 1 次交第 1 个节点，走到最后一个后再从头开始
+  code（只给你看，不用翻译）:
+    class TakeTurns:
+    
+        def __init__(self, head: ListNode | None):
+            self.values = []
+            node = head
+            while node:
+                self.values.append(node.val)
+                node = node.next
+            self.turn = 0
+    
+        def getNext(self) -> int:
+            value = self.values[self.turn % len(self.values)]
+            self.turn += 1
+            return value
+    
+    
+    class Solution:
+        def callTimes(self, head: ListNode | None, times: int) -> List[int]:
+            box = TakeTurns(head)
+            return [box.getNext() for _ in range(times)]
+[🏢 大厂面试追问 → "vary"[2]]
+  title: 走一遍就抽好
+  ask: 给你链表的第一个节点 `head`（至少有一个节点，不知道一共多长）。不能把值抄进列表，只能从头到尾走一遍，随机交出一个节点的值，每个节点被抽中的机会要一样大。
+  hint: 不再抄进 `self.values`；走链表时数到第 `count` 个，就用 1/count 的机会把手里的值换成它。
+  was: 先把链表的值全部抄进列表，再从列表里随便挑一个
+  now: 不能另外开列表存值，只能从头到尾走一遍链表，边走边决定抽谁
+  q: 如果链表特别长，不知道有多长，也不能把值都抄下来，还能公平地随机抽一个吗？
+  talk: 用蓄水池抽样（边走边决定换不换）：走到第 count 个节点时，用 1/count 的机会换成它，最后每个节点被留下的机会都是 1/n。每次抽要走一遍，时间 O(n)，只用几个变量，空间 O(1)。
+  code（只给你看，不用翻译）:
+    import random
+    
+    class Solution:
+    
+        def getRandom(self, head: ListNode | None) -> int:
+            chosen = 0
+            count = 0
+            node = head
+            while node:
+                count += 1
+                if random.randint(1, count) == 1:
+                    chosen = node.val
+                node = node.next
+            return chosen

@@ -1,0 +1,291 @@
+{
+ "id": "ext-the-time-when-the-network-becomes-idle",
+ "ups": [
+  {
+   "from": "v7",
+   "was": "要发信的服务器是固定的，全部算完只交出一个数：网络最早从第几秒起变得空闲",
+   "now": "服务器会随时开始或停止发信（`events`），每个事件之后都要马上交出此时网络最早从第几秒起空闲",
+   "title": "服务器随时加入退出",
+   "ask": "服务器编号 0 到 n-1，`edges` 是双向线路，走一条线要 1 秒，0 号是主服务器，每台都能走到它。发信的服务器给主服务器发信、等回信，没等到就每隔 `patience[i]` 秒重发。一开始没人发信。`events` 里每项 [kind, i]：kind 是 1，i 号（不是 0 号）开始发信；是 0，i 号停止发信。每个事件后交出网络最早从第几秒起空闲（没人发信是 0）。",
+   "fn": "networkBecomesIdle",
+   "tests": [
+    {
+     "in": {
+      "edges": [
+       [
+        0,
+        1
+       ],
+       [
+        1,
+        2
+       ]
+      ],
+      "patience": [
+       0,
+       2,
+       1
+      ],
+      "events": [
+       [
+        1,
+        1
+       ],
+       [
+        1,
+        2
+       ],
+       [
+        0,
+        2
+       ],
+       [
+        0,
+        1
+       ]
+      ]
+     },
+     "out": [
+      3,
+      8,
+      3,
+      0
+     ]
+    },
+    {
+     "in": {
+      "edges": [
+       [
+        0,
+        1
+       ],
+       [
+        0,
+        2
+       ],
+       [
+        1,
+        3
+       ],
+       [
+        2,
+        3
+       ]
+      ],
+      "patience": [
+       0,
+       5,
+       2,
+       3
+      ],
+      "events": [
+       [
+        1,
+        3
+       ],
+       [
+        1,
+        1
+       ],
+       [
+        1,
+        2
+       ],
+       [
+        0,
+        3
+       ],
+       [
+        0,
+        2
+       ],
+       [
+        1,
+        3
+       ],
+       [
+        0,
+        1
+       ]
+      ]
+     },
+     "out": [
+      8,
+      8,
+      8,
+      3,
+      3,
+      8,
+      8
+     ]
+    },
+    {
+     "in": {
+      "edges": [
+       [
+        0,
+        1
+       ]
+      ],
+      "patience": [
+       0,
+       1
+      ],
+      "events": [
+       [
+        1,
+        1
+       ],
+       [
+        0,
+        1
+       ],
+       [
+        1,
+        1
+       ]
+      ]
+     },
+     "out": [
+      4,
+      0,
+      4
+     ]
+    },
+    {
+     "in": {
+      "edges": [
+       [
+        0,
+        1
+       ],
+       [
+        1,
+        2
+       ],
+       [
+        2,
+        3
+       ]
+      ],
+      "patience": [
+       0,
+       1,
+       3,
+       2
+      ],
+      "events": [
+       [
+        1,
+        2
+       ],
+       [
+        1,
+        3
+       ],
+       [
+        0,
+        3
+       ],
+       [
+        0,
+        2
+       ]
+      ]
+     },
+     "out": [
+      8,
+      11,
+      8,
+      0
+     ]
+    }
+   ],
+   "hint": "距离只算一次；每台服务器的安静时刻放进堆，停止发信的服务器等它冒到堆顶再弹掉。",
+   "code": "import heapq\nfrom collections import deque\n\nclass Solution:\n    def networkBecomesIdle(self, edges: List[List[int]], patience: List[int], events: List[List[int]]) -> List[int]:\n        n = len(patience)\n        neighbors = []\n        for i in range(n):\n            neighbors.append([])\n        for a, b in edges:\n            neighbors[a].append(b)\n            neighbors[b].append(a)\n\n        distance = [-1] * n\n        distance[0] = 0\n        queue = deque([0])\n        while queue:\n            server = queue.popleft()\n            for nxt in neighbors[server]:\n                if distance[nxt] == -1:\n                    distance[nxt] = distance[server] + 1\n                    queue.append(nxt)\n        active = set()\n        heap = []\n        answer = []\n        for kind, i in events:\n            if kind == 1:\n                round_trip = 2 * distance[i]\n\n                last_send = (round_trip - 1) // patience[i] * patience[i]\n                finish = last_send + round_trip\n                active.add(i)\n                heapq.heappush(heap, (-(finish + 1), i))\n            else:\n                active.discard(i)\n            while heap and heap[0][1] not in active:\n                heapq.heappop(heap)\n            if heap:\n                answer.append(-heap[0][0])\n            else:\n                answer.append(0)\n        return answer",
+   "bridge": "BFS 算 `distance`，以及 `round_trip`、`last_send`、`finish` 这一套算某台服务器几时安静，都是刚才那题的。变的是：算出的 `finish + 1` 不再用 `max` 留一个，而是放进堆 `heap`，用 `active` 记着谁在发信；每个事件之后，把堆顶不在 `active` 里的弹掉，剩下的堆顶就是答案。",
+   "idea": "还是刚才那题「BFS 算距离，再算每台服务器几时安静」。新的是名单随时变：每台服务器的安静时刻算好后放进堆（存成负数，堆顶就是最大的），停止发信的服务器先不删，等它冒到堆顶再弹掉。例子里 1 号安静时刻是 3，2 号是 8：1 号开始交出 3，2 号开始交出 8；2 号停止后它被弹掉，交出 3；1 号也停止，交出 0。所以交出 [3, 8, 3, 0]。",
+   "ex": [
+    "新加的：从工具箱拿出 `heapq`：一个「堆」，每次能最快取出最小的那个。",
+    "和原题一样：从工具箱 `collections` 里拿出 `deque`：一种排队用的队伍，从队头拿人特别快。",
+    "",
+    "和原题一样：`Solution` 是装解法的盒子，照着写就行。",
+    "改了：不再有固定的发信名单，多了 `events`：一串「某台服务器开始或停止发信」的事件，交出的是一排数，每个事件一个。",
+    "和原题一样：`n` 是服务器有几台，也就是 `patience` 有几个数。",
+    "和原题一样：`neighbors` 像一张地图：第 i 格记下和第 i 台直接连线的服务器，先是空列表。",
+    "和原题一样：做 n 次，`range(n)` 就是 0,1,2…n-1。",
+    "和原题一样：每台服务器先放一个空列表 `[]`。",
+    "和原题一样：把每条线拿出来，两头叫 `a` 和 `b`。",
+    "和原题一样：`b` 是 `a` 的邻居，记在 `a` 那一格里。",
+    "和原题一样：线是双向的，`a` 也是 `b` 的邻居。",
+    "",
+    "和原题一样：`distance[i]` 记从 0 号到 i 号要走几条线，先都是 -1，表示还没走到。",
+    "和原题一样：0 号到自己的距离是 0。",
+    "和原题一样：排一个队伍，先让 0 号站进去。",
+    "和原题一样：只要队伍里还有人，就继续。",
+    "和原题一样：`popleft` 让排在最前面的服务器出队。",
+    "和原题一样：看它的每一个邻居 `nxt`。",
+    "和原题一样：如果这个邻居还没走到过……",
+    "和原题一样：……它的距离就是这台再多 1 条线。例子里 1 号距离 1，2 号距离 2。",
+    "和原题一样：让它排到队尾，等会儿再从它往外走。",
+    "新加的：`active` 是个袋子，装现在正在发信的服务器，一开始是空的。",
+    "新加的：`heap` 是堆，里面放（负的安静时刻, 服务器编号）。存成负数，因为堆最快取出的是最小的，负数里最小的就是安静时刻最大的。",
+    "新加的：`answer` 放每个事件之后交出的数。",
+    "新加的：事件一个一个拿出来，拆成类型 `kind` 和服务器编号 `i`。",
+    "新加的：类型是 1：`i` 号开始发信。",
+    "和原题一样：信去了再回来，要走两倍距离，要 `round_trip` 秒。例子里 2 号来回 4 秒。",
+    "",
+    "和原题一样：最后一次发信：比 `round_trip` 小的 `patience[i]` 的倍数（0 也算）里最大的那个。`//` 是除完只要整数部分。例子里 2 号是 3 // 1 * 1 = 3。",
+    "和原题一样：最后那封信的回信，还要再过 `round_trip` 秒才到。例子里 3 + 4 = 7。",
+    "新加的：把 `i` 记进正在发信的袋子。",
+    "改了：原题这里用 max 只留最大的；现在名单会变，所以把 `finish + 1`（再下一秒才安静）取负号，连同 `i` 一起放进堆。例子里 1 号放进 (-3, 1)。",
+    "新加的：否则类型是 0：`i` 号停止发信。",
+    "新加的：把 `i` 从袋子里拿走。堆里它的那一项先不删。",
+    "新加的：堆顶（`heap[0]`）是安静时刻最大的。如果堆顶的服务器已经不在发信了，它的那一项就是过期的……",
+    "新加的：……`heappop` 弹掉它，再看新的堆顶。例子里 2 号停止后，(-8, 2) 冒到堆顶就被弹掉。",
+    "新加的：堆里还有项，说明还有服务器在发信……",
+    "新加的：……堆顶的数取回负号，就是此时网络最早空闲的时刻。",
+    "新加的：否则没有服务器在发信……",
+    "新加的：……网络本来就是空闲的，交出 0。",
+    "和原题一样：`return` 交出一排数，函数马上结束。例子里是 [3, 8, 3, 0]。"
+   ],
+   "q": "刚才发信的名单是固定的。要是服务器会随时开始或停止发信，每次变化之后都要马上说出网络几时空闲，怎么办？",
+   "talk": "刚才名单固定，扫一遍取最大值就行。现在名单一直在变，每次都重扫太慢。关键一招：每台服务器的安静时刻只和它自己有关，BFS 算一次距离就能定下来；用堆放着所有的安静时刻，停止发信时不急着从堆里删，等它冒到堆顶再检查是不是还在发信（懒删除）。BFS 用 O(n + m)，每个事件 O(log E)，空间 O(n + E)。",
+   "why": [
+    "线路 0-1、1-2，`patience` 是 [0, 2, 1]：\n1. BFS：1 号距离 1，2 号距离 2。\n2. 1 号：来回 2 秒，最后一次发信是 (2 - 1) // 2 * 2 = 0，回信到 0 + 2 = 2，下一秒安静，是 3。2 号：来回 4 秒，最后一次发信是 3 // 1 * 1 = 3，回信到 3 + 4 = 7，安静时刻 8。\n3. 事件 [1, 1]：堆里只有 1 号，交出 3。事件 [1, 2]：堆顶是 2 号的 8，交出 8。\n4. 事件 [0, 2]：2 号停止，堆顶 2 号已不在发信，弹掉，新的堆顶是 1 号的 3，交出 3。\n5. 事件 [0, 1]：1 号停止，也被弹掉，堆空了，交出 0。\n所以答案是 [3, 8, 3, 0]",
+    "线路 0-1、0-2、1-3、2-3，`patience` 是 [0, 5, 2, 3]：\n1. BFS：1 号和 2 号距离 1，3 号距离 2。\n2. 1 号安静时刻 3，2 号安静时刻 3，3 号：来回 4 秒，最后一次发信 3 // 3 * 3 = 3，回信到 7，安静时刻 8。\n3. 先后开始的 3、1、2 号：交出 8、8、8。\n4. 3 号停止：剩 1、2 号，交出 3。2 号停止：剩 1 号，交出 3。\n5. 3 号再开始：交出 8。1 号停止：剩 3 号，交出 8。\n所以答案是 [8, 8, 8, 3, 3, 8, 8]"
+   ],
+   "s2": "方向练习是只有一部分服务器要发信，名单是固定的，算一遍取最大值就行。现在名单会随时变：服务器可以开始、也可以停止发信，每个事件之后都要马上交出此时的空闲时刻。每台服务器的安静时刻只和自己有关，算好放进堆里，停止的服务器等它冒到堆顶再弹掉。",
+   "en": {
+    "title": "Servers Joining and Leaving",
+    "ask": "Servers are numbered 0 to n-1, `edges` are two-way links taking 1 second each, server 0 is the master and every server can reach it. `patience[i]` is the resend interval of server i. A sending server sends a message to the master and waits for the reply, resending every `patience[i]` seconds while no reply has come. At the start nobody sends. Each item [kind, i] in `events` means: kind 1, server i (not 0, not sending yet) starts sending; kind 0, server i (currently sending) stops. After each event return the earliest second the network is idle (0 if nobody sends).",
+    "hint": "Compute the distances once; push each server's quiet time into a heap, and when a server stops, pop it only when it reaches the top.",
+    "was": "The set of sending servers is fixed, and we return one number: the earliest second the network is idle",
+    "now": "Servers start and stop sending at any time (`events`), and after every event we return the earliest second the network is idle",
+    "q": "Last time the list of sending servers was fixed. What if servers start and stop sending at any time and after every change you must say when the network becomes idle?",
+    "talk": "With a fixed list one scan and a maximum is enough, but with a changing list rescanning every time is too slow. The key: a server's quiet time depends only on itself, so one BFS fixes it. Keep all quiet times in a heap; when a server stops, do not delete it at once, and only when it reaches the top check whether it is still sending (lazy deletion). BFS is O(n + m), each event O(log E), space O(n + E)."
+   },
+   "nick": {
+    "edges": "线路",
+    "patience": "耐心",
+    "events": "事件",
+    "n": "台数",
+    "neighbors": "邻居",
+    "i": "编号",
+    "a": "一头",
+    "b": "另一头",
+    "distance": "距离",
+    "queue": "队伍",
+    "server": "当前台",
+    "nxt": "下一台",
+    "active": "在发信的",
+    "heap": "堆",
+    "answer": "答案",
+    "kind": "事件类型",
+    "round_trip": "来回时间",
+    "last_send": "最后发信",
+    "finish": "回信时刻"
+   }
+  }
+ ]
+}

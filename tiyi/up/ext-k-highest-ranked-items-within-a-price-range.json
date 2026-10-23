@@ -1,0 +1,284 @@
+{
+ "id": "ext-k-highest-ranked-items-within-a-price-range",
+ "ups": [
+  {
+   "from": "v1",
+   "was": "好几个入口同时开门，每格的步数从离它最近的入口开始数",
+   "now": "入口不是同时开门：每个入口 [行, 列, 开门时间]，人要到开门后才能从那里出发，每格的时间是所有入口里最早能到的那个",
+   "title": "入口不同时开门",
+   "ask": "商店地图 `grid` 里，0 是墙，1 是空地，别的数是物品的价钱；每步上下左右走一格，花 1 个单位时间。入口 `starts` 里每个是 [行, 列, 开门时间]（位置各不相同，都不是墙），从开门时间那一刻才能从这个入口出发。物品的时间是所有入口里最早能到的。只看价钱在 `pricing` 范围里（两头都算）的物品，排名先比时间少，再比价钱低，再比行号小、列号小。按排名交出前 `k` 个物品的位置（不够就全交出）。",
+   "fn": "highestRankedKItems",
+   "tests": [
+    {
+     "in": {
+      "grid": [
+       [
+        1,
+        2,
+        0
+       ],
+       [
+        1,
+        3,
+        1
+       ],
+       [
+        1,
+        4,
+        5
+       ]
+      ],
+      "pricing": [
+       2,
+       5
+      ],
+      "starts": [
+       [
+        0,
+        0,
+        0
+       ],
+       [
+        2,
+        2,
+        1
+       ]
+      ],
+      "k": 3
+     },
+     "out": [
+      [
+       0,
+       1
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       1,
+       1
+      ]
+     ]
+    },
+    {
+     "in": {
+      "grid": [
+       [
+        1,
+        2,
+        0
+       ],
+       [
+        1,
+        3,
+        1
+       ],
+       [
+        1,
+        4,
+        5
+       ]
+      ],
+      "pricing": [
+       2,
+       5
+      ],
+      "starts": [
+       [
+        0,
+        0,
+        0
+       ],
+       [
+        2,
+        2,
+        9
+       ]
+      ],
+      "k": 3
+     },
+     "out": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    {
+     "in": {
+      "grid": [
+       [
+        1,
+        3,
+        0,
+        2
+       ],
+       [
+        0,
+        0,
+        0,
+        4
+       ]
+      ],
+      "pricing": [
+       2,
+       4
+      ],
+      "starts": [
+       [
+        0,
+        0,
+        2
+       ],
+       [
+        1,
+        3,
+        0
+       ]
+      ],
+      "k": 5
+     },
+     "out": [
+      [
+       1,
+       3
+      ],
+      [
+       0,
+       3
+      ],
+      [
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "in": {
+      "grid": [
+       [
+        5,
+        1,
+        1,
+        6
+       ]
+      ],
+      "pricing": [
+       5,
+       6
+      ],
+      "starts": [
+       [
+        0,
+        1,
+        4
+       ]
+      ],
+      "k": 2
+     },
+     "out": [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       3
+      ]
+     ]
+    }
+   ],
+   "hint": "到格子的时间不再是一圈一圈数：把 `queue` 换成按时间排序的堆，每个入口按它的开门时间放进去，每次先取最早的。",
+   "code": "class Solution:\n    def highestRankedKItems(self, grid: List[List[int]], pricing: List[int], starts: List[List[int]], k: int) -> List[List[int]]:\n        rows = len(grid)\n        cols = len(grid[0])\n        low = pricing[0]\n        high = pricing[1]\n\n        steps = []\n        for r in range(rows):\n            steps.append([-1] * cols)\n        queue = []\n        for start in starts:\n            heapq.heappush(queue, (start[2], start[0], start[1]))\n        found = []\n        while queue:\n            arrive, r, c = heapq.heappop(queue)\n            if steps[r][c] != -1:\n                continue\n            steps[r][c] = arrive\n            price = grid[r][c]\n            if low <= price <= high:\n                found.append((steps[r][c], price, r, c))\n            for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:\n                nr = r + dr\n                nc = c + dc\n                if nr < 0 or nr >= rows or nc < 0 or nc >= cols:\n                    continue\n                if grid[nr][nc] == 0 or steps[nr][nc] != -1:\n                    continue\n                heapq.heappush(queue, (arrive + 1, nr, nc))\n\n        found.sort()\n        answer = []\n        for distance, price, r, c in found[:k]:\n            answer.append([r, c])\n        return answer",
+   "bridge": "`steps`、`found`、四个方向和最后排序挑前 `k` 个都没变。变的是出发：每个入口带着开门时间 `start[2]` 放进堆 `queue`，所以不能再用普通队伍，每次取最早的 `heappop`；格子第一次取出时才记下 `steps`，新格子的时间是 `arrive + 1`。",
+   "idea": "入口开门时间不一样，不能再一圈圈往外走，因为晚开的入口一开始就落后。改成按时间排的堆：每次取出时间最早的格子，它第一次被取出的时间就是最早能到的时间，再把四周的格子用 `arrive + 1` 放进去。其余找物品和排名不变。例子里入口 (2,2) 在时间 1 才开，(0,1) 和 (2,2) 时间都是 1，价钱 2 低排前面，(1,1) 是时间 2，所以交出 [[0, 1], [2, 2], [1, 1]]。",
+   "ex": [
+    "和原题一样：`Solution` 是装解法的盒子，照着写就行。",
+    "改了：方法名没变，但 `starts` 里每个入口多了第三个数：开门时间，形如 [行, 列, 开门时间]。",
+    "和原题一样：`rows` 是地图有几行。",
+    "和原题一样：`cols` 是地图有几列。",
+    "和原题一样：`low` 是最低价钱。",
+    "和原题一样：`high` 是最高价钱。",
+    "",
+    "和原题一样：`steps[r][c]` 是人最早什么时候能到这一格，-1 表示还没定下来。",
+    "和原题一样：每一行……",
+    "和原题一样：……放一排 -1，一开始都没定下来。",
+    "改了：`queue` 现在是一个空列表，当「按时间排序的堆」用：时间最早的在最上面（原题是普通队伍）。",
+    "新加的：一个一个看入口。",
+    "改了：把（开门时间, 行, 列）放进堆，开门时间排在最前面，堆就按它排。例子里放进 (0, 0, 0) 和 (1, 2, 2)。",
+    "和原题一样：`found` 记下找到的、价钱合适的物品。",
+    "和原题一样：只要堆里还有东西就继续。",
+    "改了：`heappop` 取出时间最早的一项：`arrive` 是时间，`r`、`c` 是格子（原题是从队伍最前面出队，按先后顺序）。",
+    "新加的：如果这一格已经有时间了，说明更早的人到过……",
+    "新加的：……`continue` 跳过它，晚到的不用算。",
+    "新加的：第一次取出的时间就是最早到这一格的时间，记进 `steps`。例子里 (2, 2) 在时间 1 取出，记 1。",
+    "和原题一样：看看这个格子里的数。",
+    "和原题一样：如果这个数在 low 和 high 之间（两头都算）……",
+    "和原题一样：……就记下（时间, 价钱, 行, 列）这四样。例子里格子 (0, 1) 记成 (1, 2, 0, 1)。",
+    "和原题一样：往下、上、右、左四个方向各试一步。",
+    "和原题一样：算出新格子的行……",
+    "和原题一样：……和新格子的列。",
+    "和原题一样：如果新格子跑到地图外面去了……",
+    "和原题一样：……跳过它，去试下一个方向。",
+    "和原题一样：如果新格子是墙，或者已经有时间了……",
+    "和原题一样：……也跳过。",
+    "改了：新格子要多花 1 个单位时间，所以把（`arrive + 1`, 新行, 新列）放进堆（原题直接记步数、排队尾）。例子里从 (0, 0) 走到 (0, 1) 是 0 + 1 = 1。",
+    "",
+    "和原题一样：`sort()` 排序：先比时间，再比价钱、行、列，正好就是题目的排名规则。",
+    "和原题一样：`answer` 放要交出的位置。",
+    "和原题一样：取排好后的前 `k` 个（不够就全拿）。每个拆成四样。",
+    "和原题一样：只要位置 [行, 列]，放进答案。",
+    "和原题一样：交出答案。例子里是 [[0, 1], [2, 2], [1, 1]]。"
+   ],
+   "q": "刚才的入口是同时开门的，如果每个入口开门的时间不一样，物品的时间要算最早能到的，怎么改？",
+   "talk": "入口同时开门时，把它们一起放进队伍一圈圈往外走就对了。开门时间不同后，晚开的入口一开始就比别的入口落后，队伍的顺序会乱。关键一招：把队伍换成按时间排序的堆，每次取出最早的格子，第一次取出就是最早时间。时间 O(R·C·log(R·C))，空间 O(R·C)。",
+   "why": [
+    "`grid`=[[1,2,0],[1,3,1],[1,4,5]]，`pricing`=[2,5]，`starts`=[[0,0,0],[2,2,1]]，`k`=3。\n1. 入口 (0,0) 时间 0 开，入口 (2,2) 时间 1 开，两个都放进堆。\n2. 取出 (0,0)（时间 0，价钱 1 不在范围），它的邻居 (1,0)、(0,1) 时间是 1。\n3. 时间 1 的格子：(0,1) 价钱 2 记 (1, 2)；(2,2) 价钱 5 记 (1, 5)；(1,0) 价钱 1 不要。\n4. 时间 2 的格子：(1,1) 价钱 3 记 (2, 3)；(2,1) 从 (2,2) 来，价钱 4 记 (2, 4)；别的价钱是 1 不要。\n5. 排名是 (1,2)(0,1)、(1,5)(2,2)、(2,3)(1,1)、(2,4)(2,1)，取前 3 个。\n所以答案是 [[0, 1], [2, 2], [1, 1]]",
+    "`starts`=[[0,0,0],[2,2,9]]，其余和上一个例子一样。\n1. 入口 (2,2) 9 点才开，可是从 (0,0) 出发，时间 4 就已经走到 (2,2) 了：(0,0)→(1,0)→(2,0)→(2,1)→(2,2)。\n2. 所以晚开的入口没起作用，每格的时间都是从 (0,0) 数的。\n3. 物品：(0,1) 时间 1 价钱 2；(1,1) 时间 2 价钱 3；(2,1) 时间 3 价钱 4；(2,2) 时间 4 价钱 5。\n4. 排名取前 3 个。\n所以答案是 [[0, 1], [1, 1], [2, 1]]"
+   ],
+   "s2": "上一张卡的入口同时开门，所以放进队伍一圈圈往外走。入口开门时间不同后，起点带着各自的开门时间，一圈圈走就不对了，把 `queue` 换成按时间排序的堆，每次取最早的格子，第一次取出时的时间就是最早时间，其余的找物品和排名都不变。",
+   "en": {
+    "title": "Entrances Open At Different Times",
+    "ask": "In a shop map `grid`, 0 is a wall, 1 is open ground, and any other number is the price of an item; each step goes up, down, left or right and takes 1 unit of time. Each entry of `starts` is [row, col, opening time] (all different positions, none is a wall); you can only set off from that entrance from the opening time on. An item's time is the earliest time any entrance can reach it. Only items whose price is within `pricing` (both ends included) count; rank by smaller time, then lower price, then smaller row, then smaller column. Return the positions of the first `k` items by rank (all of them if fewer).",
+    "hint": "Arrival times are no longer counted ring by ring: replace `queue` by a heap ordered by time, push each entrance with its opening time, and always take the earliest one.",
+    "was": "Several entrances open at the same moment, and every cell counts its steps from the nearest entrance",
+    "now": "Entrances do not open together: each entrance is [row, col, opening time] and one can only set off after it opens; a cell's time is the earliest over all entrances",
+    "q": "The entrances before all opened at the same time. If every entrance opens at a different time and the item time is the earliest arrival, how do you change it?",
+    "talk": "When all entrances open together, putting them in one queue and spreading ring by ring is right. With different opening times a late entrance starts behind the others, so the queue order breaks. The key step: use a heap ordered by time and always take the earliest cell; its first pop gives its earliest time. Time O(R*C*log(R*C)), space O(R*C)."
+   },
+   "nick": {
+    "grid": "地图",
+    "pricing": "价钱范围",
+    "starts": "入口们",
+    "k": "要几个",
+    "rows": "行数",
+    "cols": "列数",
+    "low": "最低价",
+    "high": "最高价",
+    "steps": "时间表",
+    "r": "行",
+    "queue": "时间堆",
+    "start": "这个入口",
+    "found": "找到的",
+    "arrive": "到的时间",
+    "c": "列",
+    "price": "价钱",
+    "dr": "行变化",
+    "dc": "列变化",
+    "nr": "新行",
+    "nc": "新列",
+    "distance": "时间",
+    "answer": "答案"
+   }
+  }
+ ]
+}

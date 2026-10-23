@@ -1,0 +1,221 @@
+{
+ "id": "ext-sequentially-ordinal-rank-tracker",
+ "var": {
+  "was": "景点只能加进来，加进来的永远在榜上",
+  "now": "多一个 `remove` 操作：可以把某个景点从榜上删掉，之后的查询按剩下的景点排名，查询次数照旧往后数",
+  "title": "可以删景点的排行榜",
+  "ask": "做一个排行榜 `SORTracker`：`add` 加入一个景点（名字不重复，分数高的更好，同分名字按字母顺序靠前的更好）；第 i 次 `get` 交出当前排第 i 好的景点名字。新增 `remove`：把名字为 `name` 的景点删掉（保证它还在榜上）。删景点不影响 `get` 的次数，之后的 `get` 按剩下的景点排名。保证每次 `get` 时景点够多。",
+  "fn": "SORTracker",
+  "tests": [
+   {
+    "ops": [
+     "SORTracker",
+     "add",
+     "add",
+     "add",
+     "get",
+     "remove",
+     "get"
+    ],
+    "args": [
+     [],
+     [
+      "a",
+      5
+     ],
+     [
+      "b",
+      4
+     ],
+     [
+      "c",
+      3
+     ],
+     [],
+     [
+      "b"
+     ],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     "a",
+     null,
+     "c"
+    ]
+   },
+   {
+    "ops": [
+     "SORTracker",
+     "add",
+     "add",
+     "add",
+     "add",
+     "get",
+     "get",
+     "remove",
+     "get",
+     "add",
+     "get"
+    ],
+    "args": [
+     [],
+     [
+      "a",
+      5
+     ],
+     [
+      "b",
+      4
+     ],
+     [
+      "c",
+      3
+     ],
+     [
+      "d",
+      2
+     ],
+     [],
+     [],
+     [
+      "a"
+     ],
+     [],
+     [
+      "e",
+      6
+     ],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     "a",
+     "b",
+     null,
+     "d",
+     null,
+     "d"
+    ]
+   },
+   {
+    "ops": [
+     "SORTracker",
+     "add",
+     "get",
+     "remove",
+     "add",
+     "add",
+     "get"
+    ],
+    "args": [
+     [],
+     [
+      "x",
+      1
+     ],
+     [],
+     [
+      "x"
+     ],
+     [
+      "y",
+      5
+     ],
+     [
+      "z",
+      3
+     ],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     "x",
+     null,
+     null,
+     null,
+     "z"
+    ]
+   }
+  ],
+  "hint": "多记两样：哪些景点已经删了，前排现在还剩几个。删的时候只记账，用到时再扔；查询时前排不够就一直从后排请。",
+  "code": "class Place:\n\n    def __init__(self, score, name):\n        self.score = score\n        self.name = name\n\n    def __lt__(self, other):\n        if self.score != other.score:\n            return self.score < other.score\n        return self.name > other.name\n\n\nclass SORTracker:\n\n    def __init__(self):\n        self.front = []\n        self.back = []\n        self.in_front = set()\n        self.dead = set()\n        self.asked = 0\n\n    def add(self, name: str, score: int) -> None:\n        heapq.heappush(self.front, Place(score, name))\n        self.in_front.add(name)\n        worst = heapq.heappop(self.front)\n        while worst.name in self.dead:\n            worst = heapq.heappop(self.front)\n        self.in_front.discard(worst.name)\n        heapq.heappush(self.back, (-worst.score, worst.name))\n\n    def remove(self, name: str) -> None:\n        self.dead.add(name)\n        self.in_front.discard(name)\n\n    def get(self) -> str:\n        self.asked += 1\n        while len(self.in_front) < self.asked:\n            negative_score, name = heapq.heappop(self.back)\n            if name not in self.dead:\n                heapq.heappush(self.front, Place(-negative_score, name))\n                self.in_front.add(name)\n        return name",
+  "bridge": "`Place` 的比大小、前排后排两个堆、`add` 里「挤进前排再把最差的请到后排」都是原题的。变的是：用 `dead` 记删掉的景点（懒删除），用 `in_front` 数前排还有几个，`get` 改成 `while` 循环，前排不够就一直从后排请，并跳过已删的。",
+  "idea": "原题的两个堆里，前排永远正好有 i 个景点。删掉景点后前排可能不够，堆里又不好直接挖出一个，所以只记在 `dead` 里，遇到再扔。查询时前排不够 `asked` 个，就一直从后排请，最后请进来的就是第 i 好。例子里 a、b、c 中删掉 b，第二次查询请进 c，所以结果是 [None, None, None, None, \"a\", None, \"c\"]。",
+  "ex": [
+   "和原题一样：`Place` 盒子专门装一个景点：分数和名字。",
+   "",
+   "和原题一样：做新盒子时收下分数 `score` 和名字 `name`。",
+   "和原题一样：把分数记在盒子里。",
+   "和原题一样：把名字也记在盒子里。",
+   "",
+   "和原题一样：`__lt__` 是「谁更小」，堆比大小时就问它：更差的景点算「更小」。",
+   "和原题一样：如果两个景点分数不一样……",
+   "和原题一样：……分数低的更差，算「更小」。",
+   "和原题一样：分数一样时，名字按字母顺序排在后面的更差。",
+   "",
+   "",
+   "和原题一样：`SORTracker` 是题目要的排行榜盒子。",
+   "",
+   "和原题一样：做新排行榜时的准备工作。",
+   "和原题一样：`front` 是前排的堆，最上面是前排里最差的那个。先是空的。",
+   "和原题一样：`back` 是后排的堆，最上面是后排里最好的那个。",
+   "新加的：`set()` 是不装重复东西的袋子。`in_front` 装「现在还在前排、没被删掉」的景点名字，数一数它就知道前排还有几个景点。",
+   "新加的：`dead` 装已经被删掉的景点名字。堆里挖出一个景点很费事，所以先记一笔，等它浮到上面再扔（懒删除）。",
+   "新加的：`asked` 记已经查询了几次，也就是前排应该有几个景点。",
+   "",
+   "和原题一样：加入名字是 `name`、分数是 `score` 的景点。",
+   "和原题一样：先把新景点装进 `Place` 盒子，挤进前排。",
+   "新加的：记一笔：它现在在前排。",
+   "和原题一样：拿出前排最上面的，也就是最差的那个，叫它 `worst`。",
+   "新加的：如果拿出来的是已经删掉的景点，它不算数……",
+   "新加的：……扔掉它，再拿下一个最差的，直到拿到没删的。",
+   "新加的：`discard` 是「有就拿掉」。它要被请到后排了，前排名单上划掉它。",
+   "和原题一样：放进后排，存成一对（负分数, 名字），最好的在最上面。",
+   "",
+   "新加的：新操作 `remove`：把名字是 `name` 的景点删掉，不用交出东西。",
+   "新加的：先记进 `dead`，堆里的它不动。例子 2 里删 a。",
+   "新加的：如果它在前排，前排名单上划掉它，前排就少了一个。后排的景点这一步什么也不会发生。",
+   "",
+   "和原题一样：查询第 i 好的景点，交出它的名字。",
+   "新加的：又查询了一次，`+=` 是加上。现在前排应该有 `asked` 个景点。例子 2 里删掉 a 后再查，`asked` 是 3。",
+   "改了：原题每次只请一个；删过景点后前排可能不够，所以改成「只要前排不够，就一直请」。例子 2 里前排只剩 1 个，要请到 3 个。",
+   "和原题一样：从后排拿出最好的，拆成负分数和名字。",
+   "新加的：如果它是已经删掉的景点，就当没看见，继续请下一个。",
+   "和原题一样：把它请到前排（负负得正，分数变回来）。",
+   "新加的：前排名单上记上它。",
+   "和原题一样：交出名字。最后一次请进前排的，正好是第 `asked` 好的景点。例子 2 里请了 c 又请了 d，交出 d。"
+  ],
+  "q": "如果榜上的景点还能被删掉，删完以后第 i 次查询还要交出当前排第 i 好的，两个堆怎么改？",
+  "talk": "堆不能直接删中间的元素。关键一招是懒删除：删的时候只把名字记进集合，真正碰到它（从堆顶拿出来）时才扔掉。再用一个集合记前排还有哪些景点，前排不够查询次数就一直从后排请。每个景点最多进出堆几次，每次 O(log n)，所以 add、remove、get 摊下来都是 O(log n)，空间 O(n)。",
+  "why": [
+   "依次加入 a(5)、b(4)、c(3)，查询，删 b，再查询。\n1. 三个景点加入后，因为一次还没查，全在后排，后排最好的是 a。\n2. 第一次 get：`asked` 是 1，前排 0 个，请进 a，交出 a。\n3. remove b：b 在后排，只在 `dead` 里记一笔。\n4. 第二次 get：`asked` 是 2，前排只有 a，要请进 1 个：后排最好的是 b，已删，扔掉；再请 c，没删，请进前排。交出 c。\n没删的话本来会交出 b，所以答案是 [None, None, None, None, \"a\", None, \"c\"]。",
+   "加入 a(5)、b(4)、c(3)、d(2)，查询两次，删 a，查询，加入 e(6)，再查询。\n1. 两次 get 请进 a、b，交出 a、b。\n2. remove a：a 在前排，前排名单划掉它，前排只剩 b。\n3. 第三次 get：`asked` 是 3，前排要有 3 个，现在 1 个，请进 c、d，交出最后请进的 d。没删 a 的话是 c，删了之后 b、c、d 是第 1、2、3 好。\n4. 加入 e(6)：e 挤进前排，前排最差的 d 被请回后排，前排还是 b、c、e。\n5. 第四次 get：`asked` 是 4，请进 d，交出 d。现在 e、b、c、d 排第 1 到 4，第 4 好是 d。\n所以答案是 [None, None, None, None, None, \"a\", \"b\", None, \"d\", None, \"d\"]。"
+  ],
+  "s2": "原题的前排永远正好有 i 个景点，后排放其余的。现在景点可以删，所以用 `dead` 记删掉的名字（懒删除），用 `in_front` 数前排还有几个，用 `asked` 记查询了几次。`add` 拿最差景点时跳过已删的，`get` 改成 `while` 循环，前排不够就一直从后排请。两个堆和 `Place` 的比大小都没变。",
+  "en": {
+   "title": "Rank Tracker With Removal",
+   "ask": "Build a rank tracker `SORTracker`: `add` inserts a place (names are unique; higher score is better, ties go to the alphabetically smaller name); the i-th `get` returns the name of the place currently ranked i-th best. Add `remove`: delete the place called `name` (it is guaranteed to be on the board). Removing does not change how many `get` calls were made; later calls rank among the remaining places. There are always enough places for each `get`.",
+   "hint": "Track two more things: which places are deleted, and how many are still in the front heap. Delete lazily, and in get keep moving places from the back while the front is short.",
+   "was": "Places can only be added, and every added place stays on the board",
+   "now": "Add a `remove` operation that deletes a place; later queries rank among the remaining places, and the query count keeps going on",
+   "q": "If places on the board can also be deleted, and the i-th query must still return the i-th best now, how do you change the two heaps?",
+   "talk": "A heap cannot delete a middle element directly. The key idea is lazy deletion: when removing, only record the name in a set, and discard it when it actually reaches the top of a heap. A second set tracks which places are in the front heap, so while the front has fewer places than the number of queries, keep moving the best from the back. Each place enters and leaves the heaps a constant number of times, so add, remove and get are O(log n) amortized, with O(n) space."
+  },
+  "nick": {
+   "score": "分数",
+   "name": "名字",
+   "other": "另一个景点",
+   "worst": "最差的",
+   "negative_score": "负分数"
+  }
+ }
+}

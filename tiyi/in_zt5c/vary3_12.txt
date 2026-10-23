@@ -1,0 +1,555 @@
+=== ID: zt-delete-duplicate-folders-in-system
+原题：大厂真题 · Delete Duplicate Folders in System（删除系统中的重复文件夹）
+原题题意：一堆文件夹路径里，里面长得一模一样（而且不空）的文件夹要连同里面的东西一起删掉，交出剩下的路径。
+原题例子：deleteDuplicateFolder(paths=[["a"], ["c"], ["d"], ["a", "b"], ["c", "b"], ["d", "a"]]) → [["d"], ["d", "a"]] 
+解题总结：先把路径搭成文件夹树 `root`，再用 `describe` 给每个文件夹写「长相」描述并计数，最后 `collect` 跳过长相出现 2 次以上的文件夹。
+技巧：字典树（一层套一层的字典）：把路径搭成文件夹树 / 树的序列化（把一棵小树写成一句话）：长得一样的小树写出来的话也一样 / 回溯：走进去时加名字，回来时擦掉
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「」；🧩 热身小题「把文件夹写成一句话」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「三胞胎才删」：原题 长得一模一样的文件夹出现 2 次（有双胞胎）就要删掉 → 改成 一模一样的要出现 3 次或更多（至少三胞胎）才删，只有 2 个的留着；变式 2「名字也要一样才删」：原题 只看文件夹里面长什么样，自己叫什么名字不要紧 → 改成 名字也要一样：名字相同、里面也一模一样（而且不空）的文件夹才算重复
+原题的解法（变式的 code 就在它上面改；33 行，其中 33 行不是空行）：
+  1 | class Solution:
+  2 |     def deleteDuplicateFolder(self, paths: List[List[str]]) -> List[List[str]]:
+  3 |         root = {}
+  4 |         for path in paths:
+  5 |             node = root
+  6 |             for name in path:
+  7 |                 if name not in node:
+  8 |                     node[name] = {}
+  9 |                 node = node[name]
+ 10 |         shape_count = {}
+ 11 |         shape_of = {}
+ 12 |         def describe(node):
+ 13 |             parts = []
+ 14 |             for name in sorted(node):
+ 15 |                 parts.append(name + "(" + describe(node[name]) + ")")
+ 16 |             shape = "".join(parts)
+ 17 |             shape_of[id(node)] = shape
+ 18 |             if shape != "":
+ 19 |                 shape_count[shape] = shape_count.get(shape, 0) + 1
+ 20 |             return shape
+ 21 |         describe(root)
+ 22 |         answer = []
+ 23 |         def collect(node, path):
+ 24 |             for name in node:
+ 25 |                 child = node[name]
+ 26 |                 if shape_count.get(shape_of[id(child)], 0) >= 2:
+ 27 |                     continue
+ 28 |                 path.append(name)
+ 29 |                 answer.append(list(path))
+ 30 |                 collect(child, path)
+ 31 |                 path.pop()
+ 32 |         collect(root, [])
+ 33 |         return answer
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`paths` 是很多条文件夹路径，每条是一串名字；交出删完以后还剩下的路径。类型标注只是说明书。
+  3 | 先搭一棵「文件夹树」：`root` 是最外面的大盒子，用字典 `{}` 表示，里面装着「子文件夹名字 → 子文件夹」。
+  4 | 一条一条路径地看。
+  5 | 每条路径都从最外面的大盒子 `root` 出发往里走。
+  6 | 沿着路径里的名字一层一层往里走，比如 ["a","b"] 先走进 a 再走进 b。
+  7 | 如果当前文件夹里还没有这个名字的子文件夹（`not in` 是「没有」）……
+  8 | ……就新建一个空的子文件夹（空字典）放进去。
+  9 | 走进这个子文件夹，继续下一层。
+ 10 | 记事本 `shape_count`：每种「里面长什么样」出现过几次。
+ 11 | 记事本 `shape_of`：每个文件夹里面长什么样，算一次记下来，后面直接查。
+ 12 | 定义一个小帮手 `describe`：把一个文件夹「里面的样子」写成一串字，比如 `y()` 表示里面只有一个空文件夹 y。
+ 13 | 准备一个空清单 `parts`，装每个子文件夹的描述。
+ 14 | 按名字排好队（`sorted`）一个个看子文件夹，这样两个一模一样的文件夹写出来的字也一模一样。
+ 15 | 每个子文件夹写成「名字(它里面的样子)」，括号里的部分让帮手自己再去算（自己叫自己，叫递归）。
+ 16 | 把所有描述拼成一整串（`"".join` 是「无缝连起来」），就是这个文件夹里面的样子。
+ 17 | 记下来：`id(node)` 是这个文件夹（字典）独一无二的身份证号，用它当钥匙。
+ 18 | 里面不是空的才算数（题目说空文件夹不算相同）……
+ 19 | ……这种样子的次数加 1。`get(shape, 0)` 是「查不到就当 0」。
+ 20 | 把描述交回给上一层用。
+ 21 | 从最外面的大盒子开始，把整棵树里每个文件夹的样子都算一遍。
+ 22 | 答案清单，装还活着的文件夹路径。
+ 23 | 再定义一个小帮手 `collect`：从 `node` 往下走，`path` 是一路走过的名字。
+ 24 | 一个个看当前文件夹里的子文件夹。
+ 25 | `child` 是这个子文件夹本身。
+ 26 | 如果它里面的样子出现了 2 次或更多，说明它有双胞胎，要被删掉……
+ 27 | ……`continue` 跳过它，连它里面的东西也不看了，因为整个都删了。
+ 28 | 没被删：把名字加到路径末尾（`append`）。
+ 29 | 把这条路径抄一份（`list(path)` 是复印一份）放进答案，因为 `path` 后面还会变。
+ 30 | 再钻进这个子文件夹，继续找下面还活着的。
+ 31 | 回来以后把刚才加的名字拿掉（`pop`），好去看下一个兄弟文件夹。
+ 32 | 从最外面的大盒子、空路径开始收集。
+ 33 | 交出所有剩下的路径。例子 1 只剩 ["d"] 和 ["d","a"]。
+
+=== ID: zt-smallest-number-in-infinite-set
+原题：大厂真题 · Smallest Number in Infinite Set（无限集中的最小数字）
+原题题意：做一个装着所有正整数的盒子：能拿出最小的数，也能把拿走的数放回去。
+原题例子：设计题，一串操作：SmallestInfiniteSet(), addBack(2), popSmallest(), popSmallest(), popSmallest(), addBack(1), popSmallest(), popSmallest(), popSmallest() → 各个操作交出 [None, 1, 2, 3, None, 1, 4, 5]
+解题总结：`next_new` 记住没拿过的那一大串从几开始，放回来的小数装进小顶堆 `returned`，用集合 `in_returned` 防重复。
+技巧：小顶堆（最小的永远在最上面的一堆数）：放回来的数里马上拿到最小的 / 集合：问「堆里有没有它」一下就知道，防止放两次
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「」；🧩 热身小题「放回来的数排排队」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「只装偶数的盒子」：原题 盒子里装着所有正整数 1、2、3、4…… → 改成 盒子里只装所有正偶数 2、4、6、8……，放回来的也只会是偶数；变式 2「一次拿走 k 个」：原题 `popSmallest` 每次只拿走最小的一个数 → 改成 `popSmallest` 多了参数 k，一次拿走最小的 k 个数，交出它们加起来的和
+原题的解法（变式的 code 就在它上面改；26 行，其中 21 行不是空行）：
+  1 | import heapq
+  2 | 
+  3 | 
+  4 | class SmallestInfiniteSet:
+  5 | 
+  6 |     def __init__(self):
+  7 |         self.next_new = 1
+  8 |         self.returned = []
+  9 |         self.in_returned = set()
+ 10 | 
+ 11 |     def popSmallest(self) -> int:
+ 12 |         if self.returned:
+ 13 |             smallest = heapq.heappop(self.returned)
+ 14 |             self.in_returned.remove(smallest)
+ 15 |             return smallest
+ 16 |         smallest = self.next_new
+ 17 |         self.next_new += 1
+ 18 |         return smallest
+ 19 | 
+ 20 |     def addBack(self, num: int) -> None:
+ 21 |         if num >= self.next_new:
+ 22 |             return
+ 23 |         if num in self.in_returned:
+ 24 |             return
+ 25 |         heapq.heappush(self.returned, num)
+ 26 |         self.in_returned.add(num)
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `heapq` 是 Python 自带的「小顶堆」工具：堆里最小的数永远在最前面，拿最小的很快。
+  4 | 题目要我们设计的类，名字照 LeetCode 写。
+  6 | `__init__` 在新建对象时自动运行，用来准备东西。
+  7 | `next_new` 是「从这个数开始往后，全都还没被拿走过」。一开始所有正整数都在，所以是 1。
+  8 | 一个空列表当作小顶堆，装被拿走后又放回来的数。
+  9 | 一个空集合 `set()`，记下堆里已经有哪些数，问「在不在」很快。
+ 11 | 拿走并交出集合里最小的数。
+ 12 | 如果堆里有放回来的数（列表不空就算「真」）……
+ 13 | `heappop` 拿出堆里最小的数。放回来的数都比 `next_new` 小，所以它就是全集合最小的。
+ 14 | 它已经被拿走了，从集合里把它划掉。
+ 15 | 交出这个数。例子里放回 1 之后，这里交出 1。
+ 16 | 堆是空的，那最小的就是连续那一串的开头 `next_new`。
+ 17 | 这个数被拿走了，连续那一串的开头往后挪一个。
+ 18 | 交出它。例子一开始连着拿三次，交出 1、2、3。
+ 20 | 把数 `num` 放回集合（如果它本来就在，就什么也不做）。
+ 21 | `num` 不小于 `next_new`，说明它从没被拿走过，本来就在集合里。例子一开始放回 2 就是这样。
+ 22 | 什么也不做，直接结束。
+ 23 | `in` 问它是不是已经放回过、正躺在堆里。
+ 24 | 已经在了，也不用再放。
+ 25 | `heappush` 把它放进小顶堆，堆会自己排好让最小的在最前面。
+ 26 | 在集合里记一笔：这个数现在在堆里。
+
+=== ID: zt-maximum-average-pass-ratio
+原题：大厂真题 · Maximum Average Pass Ratio（最大平均通过率）
+原题题意：每个班有及格人数和总人数，再把几个一定及格的学生分到各班，让各班及格率的平均值尽量大。
+原题例子：maxAverageRatio(classes=[[1, 2], [3, 5], [2, 2]], extraStudents=2) → 0.7833333333333333 
+解题总结：每次把一个学生放到「及格率涨得最多」的班：用堆 `heap` 按涨幅 `gain` 排好，拿出最大的加人再放回，最后算平均。
+技巧：贪心（每一步都挑眼前最划算的）：学生总是给涨幅最大的班 / 大顶堆小技巧：Python 只有小顶堆，把涨幅取负数放进去，最小的就是涨得最多的
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「」；🧩 热身小题「学生给哪个班」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「两人一组分班」：原题 多出来的学生一个一个分，每个人想去哪个班都行 → 改成 多出来的学生两人一组，同一组的两个人必须进同一个班（两人都一定及格）；变式 2「每班最多加一个」：原题 一个班可以分进去好几个多出来的学生 → 改成 每个班最多只能再进 1 个多出来的学生
+原题的解法（变式的 code 就在它上面改；19 行，其中 17 行不是空行）：
+  1 | import heapq
+  2 | 
+  3 | 
+  4 | class Solution:
+  5 |     def maxAverageRatio(self, classes: List[List[int]], extraStudents: int) -> float:
+  6 |         heap = []
+  7 |         for passed, total in classes:
+  8 |             gain = (passed + 1) / (total + 1) - passed / total
+  9 |             heapq.heappush(heap, (-gain, passed, total))
+ 10 |         for _ in range(extraStudents):
+ 11 |             neg_gain, passed, total = heapq.heappop(heap)
+ 12 |             passed += 1
+ 13 |             total += 1
+ 14 |             gain = (passed + 1) / (total + 1) - passed / total
+ 15 |             heapq.heappush(heap, (-gain, passed, total))
+ 16 |         ratio_sum = 0
+ 17 |         for neg_gain, passed, total in heap:
+ 18 |             ratio_sum += passed / total
+ 19 |         return ratio_sum / len(classes)
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `heapq` 是 Python 自带的「小顶堆」工具，能很快拿出最小的那个。
+  4 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  5 | 定义方法：`classes` 是每个班的 [及格人数, 总人数]，`extraStudents` 是额外学生数，交出一个小数。
+  6 | 一个空列表当作堆。
+  7 | 一个班一个班看，把 [及格, 总数] 拆开放进 `passed` 和 `total`。
+  8 | 算涨幅：多一个及格学生后的及格率减去现在的及格率。例子 [1,2]：2/3 - 1/2 ≈ 0.167。
+  9 | 放进堆。堆只会把最小的放最前面，所以存「负的涨幅」，涨幅最大的就排到最前面了。
+ 10 | 一个一个安排额外的学生，`_` 表示这个计数用不到。
+ 11 | `heappop` 拿出涨幅最大的那个班。
+ 12 | 学生放进这个班，他一定及格，及格人数加 1。
+ 13 | 这个班的总人数也加 1。
+ 14 | 这个班变了，重新算它下一次再加人的涨幅。
+ 15 | 把这个班带着新涨幅放回堆里。
+ 16 | 准备把所有班的及格率加起来，先从 0 开始。
+ 17 | 堆其实就是一个列表，挨个看里面每个班。
+ 18 | 加上这个班的及格率（`/` 是会得到小数的除法）。
+ 19 | 总和除以班级数就是平均及格率。例子 1 得到约 0.78333。
+
+=== ID: zt-zero-array-transformation-iii
+原题：大厂真题 · Zero Array Transformation III（零数组变换 III）
+原题题意：每个操作能让一段位置上的数各自最多减 1，最多能扔掉几个操作，剩下的还能把所有数都减成 0？
+原题例子：maxRemoval(nums=[2, 0, 2], queries=[[0, 2], [0, 2], [1, 1]]) → 1 
+解题总结：从左往右走，盖住这里的操作不够时，就从已开始的操作里挑盖得最远的留下；最后堆 `far_ends` 里没挑的都能扔。
+技巧：贪心：不够时挑盖得最远的，它对后面帮助最大 / 差分数组（只在开头和结尾记变化）：`end_change` 记操作在哪里结束 / 大顶堆：终点取负放进小顶堆，弹出的就是最远的
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「」；🧩 热身小题「最少挑几段盖满」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「一次最多减 2」：原题 每个操作能让它那段上的数各自最多减 1 → 改成 每个操作能让它那段上的数各自最多减 2；变式 2「一样的操作有好几个」：原题 每个操作 [l, r] 只有一个 → 改成 操作写成 [l, r, c]：一模一样的 [l, r] 操作有 c 个，可以只扔掉其中几个
+原题的解法（变式的 code 就在它上面改；24 行，其中 23 行不是空行）：
+  1 | import heapq
+  2 | 
+  3 | class Solution:
+  4 |     def maxRemoval(self, nums: List[int], queries: List[List[int]]) -> int:
+  5 |         queries.sort()
+  6 |         n = len(nums)
+  7 |         end_change = [0] * (n + 1)
+  8 |         far_ends = []
+  9 |         used_now = 0
+ 10 |         next_query = 0
+ 11 |         for i in range(n):
+ 12 |             used_now += end_change[i]
+ 13 |             while next_query < len(queries) and queries[next_query][0] <= i:
+ 14 |                 heapq.heappush(far_ends, -queries[next_query][1])
+ 15 |                 next_query += 1
+ 16 |             while used_now < nums[i]:
+ 17 |                 if not far_ends:
+ 18 |                     return -1
+ 19 |                 right = -heapq.heappop(far_ends)
+ 20 |                 if right < i:
+ 21 |                     return -1
+ 22 |                 used_now += 1
+ 23 |                 end_change[right + 1] -= 1
+ 24 |         return len(far_ends)
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `import heapq` 借来「堆」工具：它像一个会自动把最小的放在最上面的盒子。
+  3 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  4 | 定义方法：`nums` 是一串数字，`queries` 是一个个操作 [l, r]，交出最多能扔掉几个。
+  5 | 把操作按开始位置从小到大排好，这样走到哪里就能按顺序拿到已经开始的操作。
+  6 | `n` 记下有几个数字。
+  7 | `end_change[x]` 记「走到位置 x 时，有几个留下的操作刚好结束了」，要从正在用的数量里减掉。
+  8 | `far_ends` 是堆，放「已经开始、还没挑」的操作的结束位置。存成负数，最小的负数就是最远的结束位置。
+  9 | `used_now` 记有几个留下的操作正盖着当前位置。
+ 10 | `next_query` 指着下一个还没放进堆的操作。
+ 11 | 从左往右走每个位置 `i`。
+ 12 | 先把在这里结束了的操作扣掉（`end_change[i]` 是负数或 0）。
+ 13 | 把所有开始位置不超过 `i` 的操作都拿过来。
+ 14 | `heappush` 把它的结束位置（存成负数）放进堆。
+ 15 | 指向下一个操作。
+ 16 | 只要盖住这里的操作还不够把 `nums[i]` 减成 0，就要再留一个。
+ 17 | 如果堆空了，没有操作可挑了。
+ 18 | 做不到，交出 -1。
+ 19 | `heappop` 拿出最小的负数，变回正数，就是结束得最远的位置 `right`。
+ 20 | 如果连最远的都在 `i` 前面就结束了，说明没有操作能盖住这里。
+ 21 | 做不到，交出 -1。
+ 22 | 留下这个操作，盖住这里的数量加 1。
+ 23 | 它在 `right` 之后就不管用了，在 `right + 1` 的地方记一笔减 1。
+ 24 | 走完了都够用。堆里剩下的就是没被挑中的操作，全部能扔掉，交出它们的个数。例子 1 是 1。
+
+=== ID: zt-the-number-of-the-smallest-unoccupied-chair
+原题：大厂真题 · The Number of the Smallest Unoccupied Chair（最小未被占据椅子的编号）
+原题题意：朋友们先后来派对，每人坐编号最小的空椅子，走了就空出来；问指定的那位朋友坐几号椅子。
+原题例子：smallestChair(times=[[1, 4], [2, 3], [4, 6]], targetFriend=1) → 1 
+解题总结：按到达时间排好朋友，用两个小顶堆：`free_chairs` 装空椅子，`busy` 装「何时走、坐几号」，每来一人先请走该走的再坐最小号。
+技巧：小顶堆：最小的永远在最上面，马上拿到号最小的空椅子和最早离开的人 / 按时间排序：先来的先处理，像真的开派对一样
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「」；🧩 热身小题「坐号最小的空椅子」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「走后要擦椅子」：原题 朋友走的那一刻，他的椅子马上就能给刚到的人坐 → 改成 朋友走后要擦一下椅子：离开时间比到达时间早，椅子才能坐，同一刻到的人坐不了；变式 2「每个人坐几号」：原题 只问指定的那一位朋友坐几号椅子 → 改成 问所有朋友：交出一个列表，第 i 个数是第 i 个朋友坐的椅子号
+原题的解法（变式的 code 就在它上面改；24 行，其中 23 行不是空行）：
+  1 | import heapq
+  2 | 
+  3 | class Solution:
+  4 |     def smallestChair(self, times: List[List[int]], targetFriend: int) -> int:
+  5 |         order = []
+  6 |         for friend in range(len(times)):
+  7 |             order.append((times[friend][0], friend))
+  8 |         order.sort()
+  9 |         free_chairs = []
+ 10 |         next_new_chair = 0
+ 11 |         busy = []
+ 12 |         for arrive, friend in order:
+ 13 |             while busy and busy[0][0] <= arrive:
+ 14 |                 leave_time, chair = heapq.heappop(busy)
+ 15 |                 heapq.heappush(free_chairs, chair)
+ 16 |             if free_chairs:
+ 17 |                 chair = heapq.heappop(free_chairs)
+ 18 |             else:
+ 19 |                 chair = next_new_chair
+ 20 |                 next_new_chair += 1
+ 21 |             if friend == targetFriend:
+ 22 |                 return chair
+ 23 |             heapq.heappush(busy, (times[friend][1], chair))
+ 24 |         return -1
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `import heapq` 拿来「小顶堆」工具箱：往里放东西，随时能拿出最小的那个。
+  3 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  4 | 定义方法：`times` 里每一项是一个朋友的「到达时刻, 离开时刻」，`targetFriend` 是要问的朋友，交出他的椅子号。类型标注只是说明书。
+  5 | `order` 用来按到达时间排朋友，先是空的。
+  6 | 一个一个朋友看，`friend` 是朋友的编号。
+  7 | 把「到达时刻, 编号」包成一对放进去。
+  8 | `sort` 从小到大排，到达早的排前面。
+  9 | `free_chairs` 是空出来的椅子号（小顶堆），先是空的。
+ 10 | `next_new_chair` 是还从没用过的下一把椅子的号，从 0 开始。
+ 11 | `busy` 是正坐着的人（小顶堆），每项是「离开时刻, 椅子号」，最早走的在最上面。
+ 12 | 按到达先后，一个一个朋友进门，`arrive` 是到达时刻。
+ 13 | 只要还有人坐着，并且最早走的那个人离开时刻不晚于现在（`busy[0]` 是堆顶，`<=` 是「小于或等于」）……
+ 14 | ……`heappop` 把他请出来，拿到他的椅子号。
+ 15 | ……这把椅子空了，放进空椅子堆。
+ 16 | 如果有空出来的椅子……
+ 17 | ……拿号码最小的那把。
+ 18 | `else` 是「不然」：没有空椅子……
+ 19 | ……就用一把新椅子。
+ 20 | 新椅子号加 1，留给下一次。
+ 21 | 如果这个人就是要问的朋友……
+ 22 | ……交出他的椅子号。例子 1：朋友 1 坐 1 号。
+ 23 | 不然他就坐下：把「离开时刻, 椅子号」放进 `busy`。
+ 24 | 题目保证一定能找到目标朋友，这一行只是保险，不会走到。
+
+=== ID: zt-maximum-subsequence-score
+原题：大厂真题 · Maximum Subsequence Score（最大子序列的分数）
+原题题意：两串一样长的数，挑 k 个位置：第一串挑中的数相加，乘上第二串挑中的数里最小的，求最大得分。
+原题例子：maxScore(nums1=[1, 3, 3, 2], nums2=[2, 1, 3, 4], k=3) → 12 
+解题总结：把两串数配对后按 `nums2` 的数从大到小排，依次让每对的 `multiplier` 当最小乘数，用小顶堆 `chosen` 留住最大的 k 个 `value` 算分。
+技巧：排序 + 贪心：乘数从大到小排，当前这个就是选中的里最小的 / 小顶堆：随时扔掉最小的那个，留住最大的 k 个
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「」；🧩 热身小题「留住最大的 k 个」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「至少挑 k 个」：原题 正好挑 k 个位置 → 改成 至少挑 k 个位置，挑多少个都行（最少 k 个）；变式 2「乘上最大的那个」：原题 得分是加起来的和，乘上第二串挑中的数里最小的 → 改成 得分是加起来的和，乘上第二串挑中的数里最大的
+原题的解法（变式的 code 就在它上面改；20 行，其中 18 行不是空行）：
+  1 | import heapq
+  2 | 
+  3 | 
+  4 | class Solution:
+  5 |     def maxScore(self, nums1: List[int], nums2: List[int], k: int) -> int:
+  6 |         pairs = []
+  7 |         for i in range(len(nums1)):
+  8 |             pairs.append((nums2[i], nums1[i]))
+  9 |         pairs.sort(reverse=True)
+ 10 |         chosen = []
+ 11 |         chosen_sum = 0
+ 12 |         best = 0
+ 13 |         for multiplier, value in pairs:
+ 14 |             heapq.heappush(chosen, value)
+ 15 |             chosen_sum += value
+ 16 |             if len(chosen) > k:
+ 17 |                 chosen_sum -= heapq.heappop(chosen)
+ 18 |             if len(chosen) == k:
+ 19 |                 best = max(best, chosen_sum * multiplier)
+ 20 |         return best
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `heapq` 是 Python 自带的「小顶堆」工具，能很快拿出最小的那个。
+  4 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  5 | 定义方法：`nums1` 和 `nums2` 是两串数，`k` 是要选几个位置，交出最大分数。
+  6 | 一个空列表，用来装每个位置配好的一对数。
+  7 | 一个位置一个位置看。
+  8 | 把这个位置的两个数配成一对，把乘数 `nums2[i]` 放前面，方便按它排序。
+  9 | `reverse=True` 让它从大到小排，乘数大的在前面。例子 1 排完乘数是 4、3、2、1。
+ 10 | 小顶堆，装目前选中的第一串的数。
+ 11 | 选中的数加起来是多少，先是 0。
+ 12 | 目前见过的最高分。
+ 13 | 按乘数从大到小，每次拿出一对：`multiplier` 是乘数，`value` 是要加的数。
+ 14 | 先把这个数放进堆里，它这一轮必须被选（它的乘数要当最小值）。
+ 15 | 和也加上它。
+ 16 | 选的数超过了 `k` 个……
+ 17 | `heappop` 扔掉最小的那个，和也减掉它，留下最大的 `k` 个。
+ 18 | 正好选够 `k` 个时才能算分。
+ 19 | 分数是和乘以当前乘数（它是目前最小的乘数），`max` 留下更高的。例子 1：乘数 2 时和是 6，得 12。
+ 20 | 交出最高分。例子 1 得到 12。
+
+=== ID: zt-find-building-where-alice-and-bob-can-meet
+原题：大厂真题 · Find Building Where Alice and Bob Can Meet（找到 Alice 和 Bob 可以相遇的建筑）
+原题题意：一排高矮不同的楼，人只能往右跳到更高的楼。每次问两个人能在最左边哪栋楼碰面，碰不了答 -1。
+原题例子：leftmostBuildingQueries(heights=[6, 4, 8, 5, 2, 7], queries=[[0, 1], [0, 3], [2, 4], [3, 4], [2, 2]]) → [2, 5, -1, 5, 2] 
+解题总结：能直接跳的问题马上答；不能的挂在右边那栋楼 `bob` 上，从左往右走，用小顶堆 `waiting` 找第一栋够高的楼来回答。
+技巧：离线处理（先把问题收好再一起答）：把问题挂到楼上，走一遍全答完 / 小顶堆：等着的问题里要求最矮的在最上面，先满足它
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「」；🧩 热身小题「排队等高楼」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「一样高也能跳」：原题 人只能往右跳到比自己这栋严格更高的楼 → 改成 人能往右跳到一样高或更高的楼（大于等于就行）；变式 2「往右跳到更矮的楼」：原题 人只能往右跳到更高的楼 → 改成 人只能往右跳到更矮的楼（严格更矮）
+原题的解法（变式的 code 就在它上面改；20 行，其中 20 行不是空行）：
+  1 | import heapq
+  2 | class Solution:
+  3 |     def leftmostBuildingQueries(self, heights: List[int], queries: List[List[int]]) -> List[int]:
+  4 |         answers = [-1] * len(queries)
+  5 |         waiting_at = defaultdict(list)
+  6 |         for index, (alice, bob) in enumerate(queries):
+  7 |             if alice > bob:
+  8 |                 alice, bob = bob, alice
+  9 |             if alice == bob or heights[alice] < heights[bob]:
+ 10 |                 answers[index] = bob
+ 11 |             else:
+ 12 |                 waiting_at[bob].append((heights[alice], index))
+ 13 |         waiting = []
+ 14 |         for position, height in enumerate(heights):
+ 15 |             while waiting and waiting[0][0] < height:
+ 16 |                 need, index = heapq.heappop(waiting)
+ 17 |                 answers[index] = position
+ 18 |             for item in waiting_at[position]:
+ 19 |                 heapq.heappush(waiting, item)
+ 20 |         return answers
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `heapq` 是 Python 自带的「小顶堆」工具，能一直很快拿到最小的那个。
+  2 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  3 | 定义方法：`heights` 是每栋楼的高度，`queries` 是一对一对的楼号，交出每对能碰面的最左边的楼。类型标注只是说明书。
+  4 | 答案本先全部写 -1（碰不了），能碰面再改。
+  5 | `waiting_at` 记「哪些问题挂在哪栋楼上等」，`defaultdict(list)` 让每栋楼自动有一个空列表。
+  6 | `enumerate` 一边数第几个问题，一边拆出两个人站的楼 `alice` 和 `bob`。
+  7 | 如果 Alice 在右边，
+  8 | 两人互换，让 `alice` 永远是左边那栋，后面好想。
+  9 | 同一栋楼，或者右边那栋比左边高（`or` 是「或者」），
+ 10 | 左边的人直接跳到右边那栋就碰面了，答案是 `bob`。例子 2 第一问 [0,7]：5 比 6 矮，答 7。
+ 11 | 否则右边那栋不比左边高，要找它后面更高的楼。
+ 12 | 把「至少要比这个高度高」和问题编号挂在 `bob` 那栋楼上，等走过它以后再找。
+ 13 | `waiting` 是等候的堆，最上面永远是要求最矮的问题。
+ 14 | 从左往右走过每栋楼：`position` 是楼号，`height` 是高度。
+ 15 | 堆里有问题，而且要求最矮的那个比这栋楼矮（`waiting[0]` 是堆顶），这栋楼就够高。
+ 16 | `heappop` 把堆顶拿出来。
+ 17 | 这是走到的第一栋够高的楼，就是最左边能碰面的地方。
+ 18 | 再看挂在这栋楼上的问题，它们要从下一栋楼开始找。
+ 19 | `heappush` 把问题放进等候堆。
+ 20 | 走完所有楼，交出答案本，还在堆里的问题保持 -1。
+
+=== ID: zt-letter-tile-possibilities
+原题：大厂真题 · Letter Tile Possibilities（活字印刷）
+原题题意：一堆刻着字母的小方块，每块最多用一次，能拼出多少种不同的、不空的字母串？
+原题例子：numTilePossibilities(tiles="AAB") → 8 
+解题总结：先用 `counts` 数好每种字母有几块，`build` 每一位都试每种还有剩的字母，放上去就多一个新串，再接着拼，拼完放回去。
+技巧：回溯（试完要复原）：拿走一块试，试完再放回 / 按种类试：同一种字母每一位只试一次，就不会拼出重复的串
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「」；🧩 热身小题「两块拼几种」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「只数一样长的串」：原题 长度不限：所有不空的字母串都算 → 改成 只数长度正好是 length 的字母串；变式 2「相邻字母不一样」：原题 相邻的两块是什么字母都可以 → 改成 相邻的两块不能是同一个字母（比如 AA 不行）
+原题的解法（变式的 code 就在它上面改；13 行，其中 13 行不是空行）：
+  1 | class Solution:
+  2 |     def numTilePossibilities(self, tiles: str) -> int:
+  3 |         counts = Counter(tiles)
+  4 |         def build():
+  5 |             total = 0
+  6 |             for letter in counts:
+  7 |                 if counts[letter] > 0:
+  8 |                     counts[letter] -= 1
+  9 |                     total += 1
+ 10 |                     total += build()
+ 11 |                     counts[letter] += 1
+ 12 |             return total
+ 13 |         return build()
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`tiles` 是所有方块上的字母，交出能拼出的串的个数。
+  3 | `Counter` 帮我们数每种字母有几块，例子 "AAB" 得到 A 有 2 块、B 有 1 块。
+  4 | 定义一个小帮手 `build`：在已经拼好的串后面继续拼，交出还能拼出多少个新串。
+  5 | `total` 记这一次能拼出多少个串，先是 0。
+  6 | 看每一种字母（每种只看一次，所以两个 A 不会算两遍）。
+  7 | 这种字母还有剩的方块，才能用。
+  8 | 拿走一块：这种字母的块数减 1。
+  9 | 把它接上去就得到一个新串，个数加 1。
+ 10 | 再让帮手接着往后拼，把后面能拼出的串也加进来（函数自己叫自己，叫递归）。
+ 11 | 试完了把方块放回去（回溯），好试别的字母。
+ 12 | 交出这一次一共拼出的串数。
+ 13 | 从空串开始拼，交出总数。例子 "AAB" 答案是 8。
+
+=== ID: zt-construct-the-lexicographically-largest-valid-sequence
+原题：大厂真题 · Construct the Lexicographically Largest Valid Sequence（构建字典序最大的可行序列）
+原题题意：排一串数：1 只出现一次，2 到 n 各出现两次，两次之间隔的位置数正好等于这个数，要排出字典序最大的那串。
+原题例子：constructDistancedSequence(n=3) → [3, 1, 2, 3, 2] 
+解题总结：从左往右填 `result` 的空格，每格都先试最大的 `number`：另一半位置 `partner` 也空着才放，填不下去就擦掉换小的。
+技巧：回溯：放上去试，走不通就擦掉换一个 / 贪心顺序：每格先试大的，第一次填满就是字典序最大的
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「」；🧩 热身小题「这格最大能放几」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「排出最小的那串」：原题 要排出字典序最大的那一串 → 改成 要排出字典序最小的那一串（从左往右比，越小越好）；变式 2「1 也出现两次」：原题 1 只出现一次，2 到 n 才各出现两次 → 改成 1 到 n 每个数都出现两次，1 的两次也要差 1（挨着）；排不出来交出空串 []
+原题的解法（变式的 code 就在它上面改；31 行，其中 29 行不是空行）：
+  1 | class Solution:
+  2 |     def constructDistancedSequence(self, n: int) -> List[int]:
+  3 |         size = 2 * n - 1
+  4 |         result = [0] * size
+  5 |         used = [False] * (n + 1)
+  6 | 
+  7 |         def place(index):
+  8 |             if index == size:
+  9 |                 return True
+ 10 |             if result[index] != 0:
+ 11 |                 return place(index + 1)
+ 12 |             for number in range(n, 0, -1):
+ 13 |                 if used[number]:
+ 14 |                     continue
+ 15 |                 partner = index
+ 16 |                 if number > 1:
+ 17 |                     partner = index + number
+ 18 |                 if partner >= size or result[partner] != 0:
+ 19 |                     continue
+ 20 |                 result[index] = number
+ 21 |                 result[partner] = number
+ 22 |                 used[number] = True
+ 23 |                 if place(index + 1):
+ 24 |                     return True
+ 25 |                 result[index] = 0
+ 26 |                 result[partner] = 0
+ 27 |                 used[number] = False
+ 28 |             return False
+ 29 | 
+ 30 |         place(0)
+ 31 |         return result
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：给一个数 `n`，交出排好的一串数（列表）。
+  3 | 1 出现一次、2 到 n 各两次，一共 2n-1 个位置。例子 n=3 有 5 个位置。
+  4 | 先准备一排空格子，0 表示还没填。
+  5 | `used[x]` 记下数字 `x` 有没有放进去过，一开始都没放。多开一格是为了让位置号正好等于数字。
+  7 | 定义一个小帮手 `place`：从位置 `index` 开始往后填，能全部填完就交出 `True`。
+  8 | 走到了最后面，说明所有格子都填好了。
+  9 | 成功！交出「是」。
+ 10 | 这个格子已经被前面某个数的另一半占了。
+ 11 | 那就跳过它，直接去填下一个格子。
+ 12 | 从大到小试每个数（`range(n, 0, -1)` 是 n、n-1 … 1），先试大的才能让结果最大。
+ 13 | 这个数已经放过了……
+ 14 | `continue` 跳过它，试下一个数。
+ 15 | `partner` 是这个数另一半要放的位置。先假设就是这里（数字 1 只放一次，两半是同一个格子）。
+ 16 | 如果数字比 1 大，它要放两次……
+ 17 | 另一半放在往右隔 `number` 个位置的地方。例子 3 放在 0，另一半就在 3。
+ 18 | 另一半超出了格子，或者那里已经有数了，就放不下。
+ 19 | 放不下，换下一个数试试。
+ 20 | 把这个数填进当前格子。
+ 21 | 也填进另一半的格子（数字 1 时是同一个格子，再写一遍没关系）。
+ 22 | 记下：这个数用掉了。
+ 23 | 接着去填下一个格子，看后面能不能全部填完。
+ 24 | 能填完就一路交出「是」，不再试别的，因为这已经是最大的。
+ 25 | 填不完，说明这个数放这儿不行，把格子擦回 0……
+ 26 | 另一半的格子也擦掉……
+ 27 | 这个数又变回没用过，好让后面再试。
+ 28 | 所有数都试过了还填不完，交出「不行」，让前面的格子换个数。
+ 30 | 从第 0 个格子开始填。
+ 31 | 填好的这一串就是答案。例子 n=3 得到 [3,1,2,3,2]。
+
+=== ID: zt-find-the-punishment-number-of-an-integer
+原题：大厂真题 · Find the Punishment Number of an Integer（求一个整数的惩罚数）
+原题题意：从 1 到 n 里找出这样的 i：i 的平方能切成几段数字，加起来正好是 i；把这些 i 的平方加起来交出。
+原题例子：punishmentNumber(n=10) → 182 
+解题总结：从 1 试到 `n`，把 `i * i` 写成数字串，用 `can_split` 回溯试各种切法，能切出加起来正好是 `i` 的，就把平方加进 `total`。
+技巧：回溯：试一种切法，不行再换下一种 / 剪枝（提前放弃没希望的）：切下来的数已经比目标大，就不往长了试
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「」；🧩 热身小题「数字串能不能切出和」
+已经有的两个变式（大厂面试追问不要和它们一样）：变式 1「有几个这样的数」：原题 把符合要求的 i 的平方加起来交出 → 改成 数一数 1 到 n 里一共有几个符合要求的 i；变式 2「切开后可加可减」：原题 切出来的几段只能加起来 → 改成 第一段前面是加号，后面每一段前面可以选加号或减号，算出来正好是 i 就行
+原题的解法（变式的 code 就在它上面改；20 行，其中 19 行不是空行）：
+  1 | class Solution:
+  2 |     def punishmentNumber(self, n: int) -> int:
+  3 |         total = 0
+  4 |         for i in range(1, n + 1):
+  5 |             square = i * i
+  6 |             if self.can_split(str(square), 0, i):
+  7 |                 total += square
+  8 |         return total
+  9 | 
+ 10 |     def can_split(self, digits: str, start: int, target: int) -> bool:
+ 11 |         if start == len(digits):
+ 12 |             return target == 0
+ 13 |         piece = 0
+ 14 |         for end in range(start, len(digits)):
+ 15 |             piece = piece * 10 + int(digits[end])
+ 16 |             if piece > target:
+ 17 |                 break
+ 18 |             if self.can_split(digits, end + 1, target - piece):
+ 19 |                 return True
+ 20 |         return False
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`n` 是上限，交出惩罚数。类型标注只是说明书。
+  3 | `total` 用来累加合格的平方，从 0 开始。
+  4 | `range(1, n + 1)` 让 `i` 从 1 走到 `n`。
+  5 | 算出 `i` 的平方。
+  6 | `str(square)` 把平方变成一串数字字符，问小帮手：能不能从第 0 位开始切成几段，加起来等于 `i`？
+  7 | 能的话，把这个平方加进总数。
+  8 | 交出总数。例子 n=10 得到 182。
+ 10 | 小帮手 `can_split`：从 `start` 位开始切 `digits`，能不能让切出的数加起来正好等于 `target`。
+ 11 | 如果已经切到最后了（没有数字剩下）。
+ 12 | 那就看目标是不是正好减到 0，是就成功。
+ 13 | `piece` 是这一刀切下来的数，从 0 开始。
+ 14 | `end` 是这一段的最后一位，从 `start` 开始一位一位往后延长。
+ 15 | 多拿一位数字：原来的数乘 10 再加上新的这一位，比如 2 变成 29。`int` 把字符变成数字。
+ 16 | 如果这段数已经比目标大了。
+ 17 | 再往长了切只会更大，用 `break` 停止往下试。
+ 18 | 把这段从目标里减掉，剩下的从 `end + 1` 位继续切，如果成功了。
+ 19 | 那就成功，交出 `True`。例子 1296：1 + 29 + 6 = 36。
+ 20 | 所有切法都试过都不行，交出 `False`。

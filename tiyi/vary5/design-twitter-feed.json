@@ -1,0 +1,324 @@
+{
+ "id": "design-twitter-feed",
+ "var": {
+  "was": "发推、关注、取关做了就是做了，没有后悔药",
+  "now": "新增 `undo`：撤销这个用户自己最近做过的一次发推、关注或取关；撤销成功交出 `True`，没有可撤销的交出 `False`",
+  "title": "撤销上一步",
+  "ask": "迷你推特再加一个功能 `undo`：撤销这个用户自己最近做过的一次有效操作（发推、关注、取关），连续撤销就一步一步往前退。撤销发推是删掉那条推，撤销关注是取消关注，撤销取关是重新关注。成功交出 `True`，没得撤销交出 `False`。关注已经关注的人、取关没关注的人不算有效操作。保证没人关注或取关自己。",
+  "fn": "Twitter",
+  "tests": [
+   {
+    "ops": [
+     "Twitter",
+     "postTweet",
+     "postTweet",
+     "undo",
+     "getNewsFeed"
+    ],
+    "args": [
+     [],
+     [
+      1,
+      5
+     ],
+     [
+      1,
+      6
+     ],
+     [
+      1
+     ],
+     [
+      1
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     true,
+     [
+      5
+     ]
+    ]
+   },
+   {
+    "ops": [
+     "Twitter",
+     "postTweet",
+     "follow",
+     "getNewsFeed",
+     "undo",
+     "getNewsFeed",
+     "undo"
+    ],
+    "args": [
+     [],
+     [
+      2,
+      10
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      1
+     ],
+     [
+      1
+     ],
+     [
+      1
+     ],
+     [
+      1
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     [
+      10
+     ],
+     true,
+     [],
+     false
+    ]
+   },
+   {
+    "ops": [
+     "Twitter",
+     "postTweet",
+     "postTweet",
+     "postTweet",
+     "follow",
+     "getNewsFeed",
+     "unfollow",
+     "getNewsFeed",
+     "undo",
+     "getNewsFeed",
+     "undo",
+     "getNewsFeed",
+     "undo",
+     "undo",
+     "getNewsFeed"
+    ],
+    "args": [
+     [],
+     [
+      1,
+      5
+     ],
+     [
+      2,
+      6
+     ],
+     [
+      1,
+      7
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      1
+     ],
+     [
+      1
+     ],
+     [
+      1
+     ],
+     [
+      1
+     ],
+     [
+      1
+     ],
+     [
+      1
+     ],
+     [
+      1
+     ],
+     [
+      1
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     [
+      7,
+      6,
+      5
+     ],
+     null,
+     [
+      7,
+      5
+     ],
+     true,
+     [
+      7,
+      6,
+      5
+     ],
+     true,
+     [
+      7,
+      5
+     ],
+     true,
+     true,
+     []
+    ]
+   }
+  ],
+  "hint": "给每个用户一本账本 `history`，发推、关注、取关时记一笔；撤销时取出最后一笔，反着做一遍。",
+  "code": "from collections import defaultdict\nimport heapq\nfrom typing import List\n\nclass Twitter:\n    def __init__(self):\n\n        self.time = 0\n\n\n\n        self.tweets = defaultdict(list)\n\n\n\n        self.follows = defaultdict(set)\n\n        self.history = defaultdict(list)\n\n    def postTweet(self, userId: int, tweetId: int) -> None:\n\n        self.tweets[userId].append([self.time, tweetId])\n        self.history[userId].append([\"post\", tweetId])\n\n\n        self.time -= 1\n\n    def getNewsFeed(self, userId: int) -> List[int]:\n\n        result = []\n\n\n        heap = []\n\n\n        self.follows[userId].add(userId)\n\n\n        for who in self.follows[userId]:\n\n            if len(self.tweets[who]) == 0:\n                continue\n\n\n            last_index = len(self.tweets[who]) - 1\n            t, tid = self.tweets[who][last_index]\n\n\n\n            heapq.heappush(heap, [t, tid, who, last_index - 1])\n\n\n\n        while heap and len(result) < 10:\n            t, tid, who, next_index = heapq.heappop(heap)\n            result.append(tid)\n\n\n            if next_index >= 0:\n                t2, tid2 = self.tweets[who][next_index]\n                heapq.heappush(heap, [t2, tid2, who, next_index - 1])\n\n        return result\n\n    def follow(self, followerId: int, followeeId: int) -> None:\n\n        if followeeId not in self.follows[followerId]:\n            self.follows[followerId].add(followeeId)\n            self.history[followerId].append([\"follow\", followeeId])\n\n    def unfollow(self, followerId: int, followeeId: int) -> None:\n\n\n        if followeeId in self.follows[followerId]:\n            self.follows[followerId].discard(followeeId)\n            self.history[followerId].append([\"unfollow\", followeeId])\n\n    def undo(self, userId: int) -> bool:\n        if not self.history[userId]:\n            return False\n\n        kind, other = self.history[userId].pop()\n        if kind == \"post\":\n            self.tweets[userId].pop()\n        elif kind == \"follow\":\n            self.follows[userId].discard(other)\n        else:\n            self.follows[userId].add(other)\n        return True",
+  "bridge": "`postTweet`、`getNewsFeed` 里合并最新 10 条的做法都没变，只是 `postTweet`、`follow`、`unfollow` 各多记一笔到 `history`；`follow` 和 `unfollow` 先判断是不是真的改变了关注。新方法 `undo` 取出最后一笔，反着做。",
+  "idea": "原题的设计：每个用户的推按时间放进自己的列表，看动态时用堆合并。要撤销，就得记住每个用户「最近做过什么」，这是后做的先撤销（栈）：每个用户一本 `history`，做一件记一笔，`undo` 取出最后一笔反着做。例子里用户 1 发了 5 和 6，撤销一次去掉 6，动态只剩 5，所以交出 [None, None, None, True, [5]]。",
+  "ex": [
+   "和原题一样：`defaultdict` 是「查不到就自动新建」的字典，关注本、推文本都靠它。",
+   "和原题一样：`heapq` 是堆工具，看动态时用它合并几个人的推。",
+   "和原题一样：`List` 只是类型提示用的名字。",
+   "",
+   "和原题一样：`Twitter` 是迷你推特，每个功能是它里面的一个方法。",
+   "和原题一样：`__init__` 在推特刚建好时运行，准备好下面这些本子。",
+   "",
+   "和原题一样：`time` 是发推的计时器，从 0 开始，每发一条往下减 1，所以越新的推数字越小。",
+   "",
+   "",
+   "",
+   "和原题一样：`tweets` 记每个用户发过的推，每条是 [时间, 推文号]。",
+   "",
+   "",
+   "",
+   "和原题一样：`follows` 记每个用户关注了哪些人（集合，不会重复）。",
+   "",
+   "新加的：`history` 是每个用户的账本，记他做过的有效操作，最后一笔就是最近做的。",
+   "",
+   "和原题一样：发推的方法，收到用户号和推文号。",
+   "",
+   "和原题一样：把 [时间, 推文号] 放进这个用户的推文列表最后面。",
+   "新加的：账本也记一笔 [\"post\", 推文号]。例子里用户 1 发 5、再发 6，账本是 post 5、post 6。",
+   "",
+   "",
+   "和原题一样：计时器减 1，下一条推更新。",
+   "",
+   "和原题一样：看动态的方法，收到用户号，交出最新的 10 条推文号。",
+   "",
+   "和原题一样：`result` 是答案，空列表。",
+   "",
+   "",
+   "和原题一样：`heap` 是堆，装每个人最新一条推。",
+   "",
+   "",
+   "和原题一样：自己也要看自己的推，把自己加进关注集合。",
+   "",
+   "",
+   "和原题一样：把关注的人（包括自己）一个一个拿出来，叫 `who`。",
+   "",
+   "和原题一样：这个人一条推都没发过……",
+   "和原题一样：……就跳过，看下一个人。",
+   "",
+   "",
+   "和原题一样：他最新一条推在列表最后一格，位置是长度减 1。",
+   "和原题一样：取出这条推的时间 `t` 和推文号 `tid`。",
+   "",
+   "",
+   "",
+   "和原题一样：放进堆里，连同「这个人」和「下一条要看的位置」。堆会把时间最小（最新）的放上面。",
+   "",
+   "",
+   "",
+   "和原题一样：堆不空，而且答案还不够 10 条，就继续拿。",
+   "和原题一样：`heappop` 拿出堆里最新的一条。",
+   "和原题一样：把它的推文号放进答案。",
+   "",
+   "",
+   "和原题一样：这个人如果还有更早的推……",
+   "和原题一样：……就取出下一条更早的。",
+   "和原题一样：放进堆里，等着和别人比。",
+   "",
+   "和原题一样：交出答案。例子里用户 1 撤销后只剩推 5，交出 [5]。",
+   "",
+   "和原题一样：关注的方法，收到「谁要关注」和「关注谁」。",
+   "",
+   "改了：先看是不是真的新关注。已经关注过的人再关注一次没有变化，不能记账，不然撤销会出错。",
+   "和原题一样：把对方加进关注集合。",
+   "新加的：记一笔 [\"follow\", 对方]。例子 2 里用户 1 关注 2，账本记 follow 2。",
+   "",
+   "和原题一样：取关的方法，收到「谁要取关」和「取关谁」。",
+   "",
+   "",
+   "改了：先看是不是真的关注着。本来就没关注的人取关没有变化，不能记账。",
+   "和原题一样：把对方从关注集合里拿掉（`discard` 没有也不报错）。",
+   "新加的：记一笔 [\"unfollow\", 对方]，撤销时就知道要重新关注谁。",
+   "",
+   "新加的：新方法 `undo`，撤销这个用户最近做的一次操作，成功交出 `True`。",
+   "新加的：账本是空的，说明没有做过任何有效操作（或者已经全撤销了）……",
+   "新加的：……没得撤销，交出 `False`。例子 2 里第二次 undo 就是这样。",
+   "",
+   "新加的：`pop()` 取出账本最后一笔，也就是最近做的，拆成 `kind`（哪种操作）和 `other`（对方或推文号）。",
+   "新加的：如果最近做的是发推……",
+   "新加的：……用户最新的推就在推文列表的最后面，`pop()` 把它拿掉。例子里 6 被删掉。",
+   "新加的：如果最近做的是关注……",
+   "新加的：……取消关注对方。例子 2 里撤销 follow 2，动态就变成 []。",
+   "新加的：剩下的情况就是取关……",
+   "新加的：……反着做，重新关注对方。",
+   "新加的：撤销成功，交出 `True`。"
+  ],
+  "q": "如果用户还想撤销自己最近做的操作（发推、关注、取关），你的设计要怎么改？",
+  "talk": "给每个用户一本账本 history（用栈，后做的先撤销）：发推、关注、取关各记一笔，只记真的改变了状态的操作。undo 弹出最后一笔反着做：发推就删掉自己最新那条推，关注就取消关注，取关就重新关注。每个操作 O(1)，看动态仍是 O(F + 10 log F)，F 是关注的人数，多占的空间 O(操作数)。",
+  "why": [
+   "用户 1 发了推 5 和 6，然后 `undo(1)`，再看动态。\n1. 发推 5 时，账本 `history` 记一笔 post 5；发推 6 时再记一笔 post 6。\n2. `undo(1)` 取出最后一笔：post 6，反着做就是删掉用户 1 最新的那条推 6，交出 `True`。\n3. 现在用户 1 只剩推 5，看动态只有 [5]。\n所以答案是 `[None, None, None, True, [5]]`。",
+   "用户 2 发了推 10，用户 1 关注了 2。\n1. 用户 1 关注 2 是有效操作，账本记一笔 follow 2；看动态是 [10]。\n2. `undo(1)` 取出 follow 2，反着做就是取消关注，交出 `True`。\n3. 现在用户 1 只看自己的推，自己没发过，动态是 []。\n4. 再 `undo(1)`：账本已经空了，没得撤销，交出 `False`。\n所以答案是 `[None, None, None, [10], True, [], False]`。"
+  ],
+  "s2": "原题是发推、关注、取关、看最新 10 条。现在加一个 `undo`：撤销自己最近做的一次有效操作。做法是给每个用户一本账本 `history`，发推、关注、取关时记一笔（只记真的改变了状态的）；`undo` 取出最后一笔，反着做：删掉最新一条推、取消关注或重新关注。看动态的堆合并完全不用改。",
+  "en": {
+   "title": "Undo the Last Step",
+   "ask": "Add one more feature to the mini Twitter: `undo` undoes the most recent effective action this user did (posting, following, or unfollowing); calling it again goes back one more step. Undoing a post deletes that tweet, undoing a follow unfollows, and undoing an unfollow follows again. Return `True` if something was undone, or `False` if there is nothing to undo. Following someone already followed, or unfollowing someone not followed, does not count. Nobody follows or unfollows themselves.",
+   "hint": "Give every user a ledger `history`: write one entry for each post, follow and unfollow, and when undoing, take the last entry and do the opposite.",
+   "was": "Once you post, follow, or unfollow, it is done; there is no way back",
+   "now": "New `undo`: take back the most recent post, follow, or unfollow of this user; return `True` if it worked, `False` if there is nothing to undo",
+   "q": "What if a user wants to undo their latest actions (post, follow, unfollow); how does your design change?",
+   "talk": "I give every user a ledger history, used as a stack because the latest action is undone first: each post, follow and unfollow writes one entry, but only if it really changed the state. Undo pops the last entry and does the opposite: delete the user's newest tweet, unfollow, or follow again. Every operation is O(1), the news feed is still O(F + 10 log F) for F followed users, and the extra space is O(number of actions)."
+  },
+  "nick": {
+   "userId": "用户",
+   "tweetId": "推文号",
+   "time": "时间",
+   "tweets": "推文本",
+   "follows": "关注本",
+   "history": "账本",
+   "result": "结果",
+   "heap": "堆",
+   "who": "某个人",
+   "last_index": "最后位置",
+   "t": "时间戳",
+   "tid": "推文号牌",
+   "next_index": "下一条位置",
+   "t2": "下条时间",
+   "tid2": "下条号牌",
+   "followerId": "关注的人",
+   "followeeId": "被关注的人",
+   "kind": "哪种操作",
+   "other": "对方"
+  }
+ }
+}

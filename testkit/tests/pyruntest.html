@@ -1,0 +1,48 @@
+<style>*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important}</style>
+<script>
+/* ▶ 运行我的代码: every card's own answer, typed into its box and run with the button, passes all of its tests; a syntax
+   error, an unknown name, a wrong answer and an endless loop each get the right message (?only=ids, ?cards=0 to skip) */
+(async function(){
+  const out = {errs: []};
+  window.addEventListener('error', e => out.errs.push(e.message + ' @' + e.lineno));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const T = window.__T, Q = new URLSearchParams(location.search), $1 = s => document.querySelector(s);
+  const go = async id => { for (let r = 0; r < 3 && T.curP().id !== id; r++) { location.hash = '#/' + id; for (let k = 0; k < 100 && T.curP().id !== id; k++) await wait(10); } await wait(20); return T.curP().id === id; };
+  const run = async (sec, code) => {
+    sec.querySelector('.mini-pad').value = code;
+    const o = sec.querySelector('.mini-run-out');
+    sec.querySelector('.mini-run-b').click();
+    for (let k = 0; k < 9000; k++) { await wait(20); const h = o.querySelector('.pr-head'); if (h && !h.classList.contains('wait')) break; }
+    const h = o.querySelector('.pr-head');
+    return {head: h ? h.textContent : 'no head', ok: !!(h && h.classList.contains('ok')), text: o.textContent.replace(/\s+/g, ' ').slice(0, 260)};
+  };
+  try {
+    const all = JSON.parse(document.getElementById('nc-data').textContent), only = Q.get('only');
+    // the mistakes first, on Two Sum's warm-up
+    await go('two-integer-sum'); await wait(50);
+    const W = $1('#detail .mini.lv-mini'), m = T.curP().mini;
+    const t0 = performance.now();
+    out.firstRun = await run(W, m.code); out.firstRunMs = Math.round(performance.now() - t0);
+    out.syntax = (await run(W, m.code.replace(/:\n/, '\n'))).text;
+    out.name = (await run(W, m.code.replace(/return /, 'return xyz + '))).text;
+    out.wrong = (await run(W, m.code.replace(/return (\w+)/, 'return -999'))).text;
+    out.loop = (await run(W, m.code.replace(/def ([^\n]*)\n/, 'def $1\n    while True: pass\n'))).text;
+    out.afterLoop = (await run(W, m.code)).head;
+    // every card's own answer passes
+    let cards = 0, passed = 0, bad = [];
+    if (Q.get('cards') !== '0') for (const p of all) {
+      if (only && !only.split(',').includes(p.id)) continue;
+      if (!(await go(p.id))) continue;
+      for (const sec of document.querySelectorAll('#detail .mini[data-lv]')) {
+        const mm = T.curP()[sec.dataset.lv] || (sec.dataset.lv[0] === 'v' ? (T.curP().vary || [])[+sec.dataset.lv.slice(1)] : null);
+        if (!mm || !mm.code || !sec.querySelector('.mini-run-b')) continue;
+        cards++;
+        const r = await run(sec, mm.code);
+        if (r.ok) passed++; else bad.push(p.id + ' ' + sec.dataset.lv + ': ' + r.text);
+      }
+    }
+    Object.assign(out, {cards, passed, badCount: bad.length, bad: bad.slice(0, 8)});
+  } catch (e) { out.errs.push('test: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); }
+  const pre = document.createElement('pre'); pre.id = 'testout'; pre.textContent = 'TESTOUT' + JSON.stringify(out) + 'TESTEND'; document.body.appendChild(pre);
+})();
+</script>

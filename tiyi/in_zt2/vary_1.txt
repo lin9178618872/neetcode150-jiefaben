@@ -1,0 +1,341 @@
+=== ID: zt-closest-equal-element-queries
+原题：大厂真题 · Closest Equal Element Queries（距离最小相等元素查询）
+原题题意：一圈首尾相连的数，每次问一个位置：和它数字一样的另一个位置，最近要走几步？没有就答 -1。
+原题例子：solveQueries(nums=[1, 3, 1, 4, 1, 3, 2], queries=[0, 3, 5]) → [2, -1, 3] 
+解题总结：用字典 `spots_of`（数字 → 它出现过的位置名单）记下每个数在哪；在圈上，最近的同伴只会是名单里挨着的前一个或后一个，两边各量几步取近的，问到谁就查谁。
+技巧：取余数绕圈（`%` 是除完剩下的数）：`% n` 让负的差变成绕圈的步数，`% k` 让名单首尾相接 / 负数下标：`spots[t - 1]` 在 `t` 是 0 时，拿到的是名单最后一个 / 先算好再查：每个位置的答案提前存进 `nearest`，问到谁直接查
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「圈上最近走几步」；🧩 热身小题「圈上最近的同伴」
+原题的解法（变式的 code 就在它上面改；19 行，其中 19 行不是空行）：
+  1 | class Solution:
+  2 |     def solveQueries(self, nums: List[int], queries: List[int]) -> List[int]:
+  3 |         n = len(nums)
+  4 |         spots_of = defaultdict(list)
+  5 |         for i, number in enumerate(nums):
+  6 |             spots_of[number].append(i)
+  7 |         nearest = [-1] * n
+  8 |         for spots in spots_of.values():
+  9 |             k = len(spots)
+ 10 |             if k == 1:
+ 11 |                 continue
+ 12 |             for t in range(k):
+ 13 |                 here = spots[t]
+ 14 |                 after = spots[(t + 1) % k]
+ 15 |                 before = spots[t - 1]
+ 16 |                 forward = (after - here) % n
+ 17 |                 backward = (here - before) % n
+ 18 |                 nearest[here] = min(forward, backward)
+ 19 |         return [nearest[q] for q in queries]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`nums` 是围成一圈的数字，`queries` 是要问的位置，交出每个问题的答案。`List[int]` 这些类型标注只是说明书。
+  3 | `n` 是这一圈一共有几个数字（`len()` 数一数）。例子 1 是 7。
+  4 | `spots_of` 是一本字典：数字 → 它出现过的所有位置。`defaultdict(list)` 的好处是第一次碰到一个数字时，自动给它一张空名单。
+  5 | `enumerate` 一边数位置一边拿数字：`i` 是位置（从 0 开始数），`number` 是那里的数字。
+  6 | 把位置 `i` 加到这个数字名单的末尾（`append`）。从左往右加，名单自然从小到大。例子 1：数字 1 的名单是 [0,2,4]。
+  7 | `nearest[i]` 记位置 `i` 的答案。`[-1] * n` 先全部写 -1，意思是「没有同伴」。
+  8 | `.values()` 拿出字典里的每一张名单 `spots`，一个数字一张。
+  9 | `k` 是这个数字一共出现了几次。
+ 10 | 如果只出现一次，它没有同伴……
+ 11 | ……`continue` 直接跳过，答案留着 -1。例子 1 的数字 4 就是这样。
+ 12 | `t` 是名单里的第几个，从 0 数到 `k - 1`。
+ 13 | `here` 是这次要算答案的位置。
+ 14 | `after` 是名单里的下一个：顺着圈往后走，遇到的第一个同伴。`% k` 让最后一个的下一个绕回第 0 个。
+ 15 | `before` 是名单里的上一个：倒着走遇到的第一个同伴。`t - 1` 是 -1 时，Python 会拿名单的最后一个，正好绕回去。
+ 16 | 顺着走到 `after` 要几步。`%` 是取余数：如果绕过了终点，差是负数，`% n` 会把它变成绕着圈走的步数。例子 1 位置 5：(1 - 5) % 7 = 3。
+ 17 | 倒着走到 `before` 要几步，道理一样。例子 1 位置 5：(5 - 1) % 7 = 4。
+ 18 | 两条路里挑近的（`min`），就是这个位置的答案。例子 1 位置 5：min(3, 4) = 3。
+ 19 | `[… for q in queries]` 把每个问题的位置 `q` 换成算好的答案，排成列表交出。例子 1 交出 [2,-1,3]。
+
+=== ID: zt-range-sum-query-immutable
+原题：大厂真题 · Range Sum Query - Immutable（区域和检索 - 数组不可变）
+原题题意：先收好一排不会变的数，之后反复回答：从位置 left 到位置 right（两头都算）加起来是多少。
+原题例子：设计题，一串操作：NumArray([-2, 0, 3, -5, 2, -1]), sumRange(0, 2), sumRange(2, 5), sumRange(0, 5) → 各个操作交出 [1, -1, -3]
+解题总结：提前做好前缀和表 `self.prefix`（前面几个数加起来的和，开头放 0），问第 `left` 到第 `right` 个的和，就拿两个前缀和一减。
+技巧：前缀和（从头加到这里的总数）：一段的和 = 大的前缀和减小的前缀和 / 先准备后回答：花一次功夫做好表，之后每次问只做一次减法
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「账本上记新总数」；🧩 热身小题「做一张前缀和表」
+原题的解法（变式的 code 就在它上面改；9 行，其中 7 行不是空行）：
+  1 | class NumArray:
+  2 | 
+  3 |     def __init__(self, nums: list[int]):
+  4 |         self.prefix = [0]
+  5 |         for number in nums:
+  6 |             self.prefix.append(self.prefix[-1] + number)
+  7 | 
+  8 |     def sumRange(self, left: int, right: int) -> int:
+  9 |         return self.prefix[right + 1] - self.prefix[left]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `class NumArray` 是我们要造的「数字串」的设计图，名字和 LeetCode 给的一样。
+  3 | `__init__` 是造一个新对象时自动做的准备工作：`nums` 是那串数字，`self` 就是这个对象自己。
+  4 | `self.prefix` 是前缀和表，先放一个 0，意思是「一个数都不加，和是 0」。
+  5 | 把 `nums` 里的数一个一个拿出来。
+  6 | `self.prefix[-1]` 是表里最后一个数（`[-1]` 是倒数第一个），也就是前面所有数的和；加上这个数，接到表的后面（`append`）。例子做出 [0,-2,-2,1,-4,-2,-3]。
+  8 | `sumRange` 是问：第 `left` 个到第 `right` 个数（两头都算，位置从 0 开始数）加起来是多少。
+  9 | 前 `right + 1` 个数的和，减掉前 `left` 个数的和，剩下的正好是中间这一段。例子 sumRange(2, 5)：-3 - (-2) = -1。
+
+=== ID: zt-can-make-arithmetic-progression-from-sequence
+原题：大厂真题 · Can Make Arithmetic Progression From Sequence（判断能否形成等差数列）
+原题题意：一串数能不能换个顺序，排成「每相邻两个数的差都一样」的一队（等差数列）？
+原题例子：canMakeArithmeticProgression(arr=[3, 5, 1]) → True 
+解题总结：最小 `smallest` 和最大 `largest` 站两头，台阶高 `step` = 两者的差 ÷ 台阶数 `gaps`；每个数离最小的高度都得是 `step` 的整数倍，还不能两个数站同一级。
+技巧：等差数列（台阶一样高的楼梯）：最小的在最下面，最大的在最上面 / 集合（不装重复东西的袋子）：`seen` 记哪几级台阶有人站了，一问就知道 / 不排序也能判断：只算每个数站第几级，省掉排队的时间
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「站没站在台阶上」；🧩 热身小题「每人站一级台阶」
+原题的解法（变式的 code 就在它上面改；17 行，其中 17 行不是空行）：
+  1 | class Solution:
+  2 |     def canMakeArithmeticProgression(self, arr: list[int]) -> bool:
+  3 |         smallest = min(arr)
+  4 |         largest = max(arr)
+  5 |         gaps = len(arr) - 1
+  6 |         if (largest - smallest) % gaps != 0:
+  7 |             return False
+  8 |         step = (largest - smallest) // gaps
+  9 |         if step == 0:
+ 10 |             return True
+ 11 |         seen = set()
+ 12 |         for number in arr:
+ 13 |             offset = number - smallest
+ 14 |             if offset % step != 0 or offset in seen:
+ 15 |                 return False
+ 16 |             seen.add(offset)
+ 17 |         return True
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`arr` 是一串数字，交出 `True`（能排成等差数列）或 `False`（不能）。类型标注只是说明书。
+  3 | `min` 找出最小的数，排好队以后它在最前面。例子 [3,5,1] 是 1。
+  4 | `max` 找出最大的数，它在最后面。例子是 5。
+  5 | n 个数排成一队，相邻的有 n - 1 对，也就是 n - 1 级台阶（`len` 是数个数）。例子 3 个数有 2 级台阶。
+  6 | 从最小走到最大要上 n - 1 级一样高的台阶，所以总高度要能被 `gaps` 整除。`%` 是求余数，余数不是 0 就是除不尽。例子 [1,2,4]：3 % 2 = 1。
+  7 | 除不尽，台阶没法一样高，交出 False。例子 [1,2,4] 就在这里答 False。
+  8 | 每级台阶的高度 `step`：`//` 是只要整数部分的除法。例子 [3,5,1]：(5-1) // 2 = 2。
+  9 | 如果台阶高是 0，说明最大的数和最小的数一样……
+ 10 | ……所有数都一样，差全是 0，本来就是等差数列，交出 True。
+ 11 | 一本空记事本（集合 `set()`），记下哪几级台阶已经有数站上去了。
+ 12 | 一个一个看每个数 `number`。
+ 13 | `offset` 是这个数比最小的数多多少，也就是它离最低处有多高。例子：3 比 1 多 2。
+ 14 | 这个高度不是台阶高的整数倍（余数不是 0），说明站不到台阶上；或者（`or`）这级台阶已经有数站了（`in` 是问「记过没有」）……
+ 15 | ……都排不成等差数列，交出 False。
+ 16 | 把这级台阶记进记事本（`add` 是放进去）。
+ 17 | 每个数都站到了不同的台阶上：n 个数正好站满第 0 到第 n-1 级，就是等差数列，交出 True。例子 1 的 1、3、5 站在第 0、1、2 级。
+
+=== ID: zt-find-all-numbers-disappeared-in-an-array
+原题：大厂真题 · Find All Numbers Disappeared in an Array（找到所有数组中消失的数字）
+原题题意：有 n 个数，每个都在 1 到 n 之间，可能有重复；找出 1 到 n 里一次都没出现的数。
+原题例子：findDisappearedNumbers(nums=[4, 3, 2, 7, 8, 2, 3, 1]) → [5, 6] 
+解题总结：把 `nums` 自己当打勾的格子：看到数字 k，就把第 k-1 格变成负数；最后还是正数的格子没人勾过，它对应的 `index + 1` 就是没出现的数。
+技巧：原地打勾（把数组自己当记事本）：负号就是勾，不用另外准备地方 / 数字对格子：数字 k 对应第 k-1 号格子，因为位置从 0 开始数
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「数字住在哪一格」；🧩 热身小题「原地打勾」
+原题的解法（变式的 code 就在它上面改；11 行，其中 11 行不是空行）：
+  1 | class Solution:
+  2 |     def findDisappearedNumbers(self, nums: List[int]) -> List[int]:
+  3 |         for number in nums:
+  4 |             spot = abs(number) - 1
+  5 |             if nums[spot] > 0:
+  6 |                 nums[spot] = -nums[spot]
+  7 |         missing = []
+  8 |         for index, number in enumerate(nums):
+  9 |             if number > 0:
+ 10 |                 missing.append(index + 1)
+ 11 |         return missing
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`nums` 是 n 个在 1 到 n 之间的数，交出 1 到 n 里没出现过的数。类型标注只是说明书。
+  3 | 一个一个看 `nums` 里的数 `number`。
+  4 | 数字 k 对应第 k-1 号格子（位置从 0 开始数）。它可能已经被打过勾、变成负数了，`abs` 去掉负号才是原来的数。例子：4 对应 3 号格子。
+  5 | 如果那个格子里还是正数（还没打勾）……
+  6 | ……就给它加个负号，表示「这个数出现过」。已经是负数的不再动，不然负负得正，勾就被擦掉了。
+  7 | `missing` 是一个空列表，用来装没出现过的数。
+  8 | `enumerate` 一边数位置一边拿数：`index` 是位置，`number` 是这格现在的数。
+  9 | 如果这格还是正数，说明没被打过勾……
+ 10 | ……它对应的数字 `index + 1` 一次都没出现过，`append` 放进答案。例子 1 里 4 号、5 号格子是正数，放进 5 和 6。
+ 11 | 交出答案。例子 2 [1,1] 交出 [2]。
+
+=== ID: zt-find-the-highest-altitude
+原题：大厂真题 · Find the Highest Altitude（找到最高海拔）
+原题题意：骑车从海拔 0 出发，知道每一段路升高或降低了多少，问一路上到过的最高海拔是多少。
+原题例子：largestAltitude(gain=[-5, 1, 5, 0, -7]) → 1 
+解题总结：一边骑一边把每段的升降 `change` 加到现在的海拔 `altitude` 上，再和最高纪录 `highest` 比，更高就换掉；纪录从出发点的 0 开始。
+技巧：前缀和（从头加到这里的总数）：每到一处的海拔，就是前面所有变化加起来 / 打擂台（一直留着最大的）：每到一处就和纪录比，更高就换上去
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「再骑一段到多高」；🧩 热身小题「一路记下海拔」
+原题的解法（变式的 code 就在它上面改；8 行，其中 8 行不是空行）：
+  1 | class Solution:
+  2 |     def largestAltitude(self, gain: List[int]) -> int:
+  3 |         altitude = 0
+  4 |         highest = 0
+  5 |         for change in gain:
+  6 |             altitude += change
+  7 |             highest = max(highest, altitude)
+  8 |         return highest
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`gain` 是每一段路的海拔变化（正数是上坡，负数是下坡），交出一路上到过的最高海拔。类型标注只是说明书。
+  3 | `altitude` 是现在的海拔，出发点的海拔是 0。
+  4 | `highest` 记到过的最高海拔。出发点也算到过，所以先是 0。
+  5 | `for` 把每一段路的变化一个一个拿出来，叫它 `change`。
+  6 | `+=` 是在原来的基础上加：骑完这一段，海拔变成多少。例子 1：0-5=-5，-5+1=-4，-4+5=1……
+  7 | `max` 取大的那个：现在的海拔比纪录还高，就更新纪录。
+  8 | 全部骑完，交出最高海拔。例子 1 交出 1；例子 2 一路都比出发点低，交出 0。
+
+=== ID: zt-rank-transform-of-an-array
+原题：大厂真题 · Rank Transform of an Array（数组序号转换）
+原题题意：把一排数里的每个数换成它的名次：最小的是 1，越大名次越大，一样大的名次相同。
+原题例子：arrayRankTransform(arr=[40, 10, 20, 30]) → [4, 1, 2, 3] 
+解题总结：先用 `set` 去重（一样的只留一个）、`sorted` 从小到大排好，排第几就是第几名，记进字典 `rank_of`（一查就知道的记事本），再按原来的顺序把每个数换成名次。
+技巧：去重再排序：一样的数只占一个位置，名次就不会跳号 / 字典查名次：数字 → 名次先记好，换名次时一下就查到
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「去掉重复再排队」；🧩 热身小题「排好名次表」
+原题的解法（变式的 code 就在它上面改；7 行，其中 7 行不是空行）：
+  1 | class Solution:
+  2 |     def arrayRankTransform(self, arr: list[int]) -> list[int]:
+  3 |         different = sorted(set(arr))
+  4 |         rank_of = {}
+  5 |         for rank, number in enumerate(different, start=1):
+  6 |             rank_of[number] = rank
+  7 |         return [rank_of[number] for number in arr]
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`arr` 是一串整数（也可能是空的），交出每个数换成名次以后的新列表。类型标注只是说明书。
+  3 | `set` 把重复的数去掉（每种只留一个），`sorted` 再从小到大排好。例子 3 是 5、9、12、28、37、56、80、100。
+  4 | `rank_of` 是一本空字典（记事本）：以后查一个数，就能知道它是第几名。
+  5 | `enumerate` 一边数名次一边拿数，`start=1` 表示从 1 开始数：`rank` 是名次，`number` 是数。
+  6 | 在字典里记下：这个数是第 `rank` 名。例子 1：10 是第 1 名，40 是第 4 名。
+  7 | 按原来的顺序，把每个数换成字典里查到的名次。`[… for …]` 一口气做出新列表。例子 1 交出 [4,1,2,3]。
+
+=== ID: zt-minimum-moves-to-make-array-complementary
+原题：大厂真题 · Minimum Moves to Make Array Complementary（使数组互补的最少操作次数）
+原题题意：一排偶数个数，每次能把一个数改成 1 到 limit 里的数，最少改几次，能让首尾对称的每一对加起来都一样？
+原题例子：minMoves(nums=[1, 2, 4, 3], limit=4) → 1 
+解题总结：每一对数只在几个分界的和上改变要改几次：把这些变化记在格子 `change` 上（差分数组：只记哪里多几、少几），再从小到大一路加成 `moves`，挑最少的。
+技巧：差分数组（只在分界点记变化）：记下从哪里起多几、少几，一路加起来就是每处的值 / 换个角度数：不去试改哪个数，而是看每个可能的和一共要改几次
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「一段只在两头记」；🧩 热身小题「只在两头做记号」
+原题的解法（变式的 code 就在它上面改；18 行，其中 18 行不是空行）：
+  1 | class Solution:
+  2 |     def minMoves(self, nums: List[int], limit: int) -> int:
+  3 |         n = len(nums)
+  4 |         change = [0] * (2 * limit + 2)
+  5 |         for i in range(n // 2):
+  6 |             small = min(nums[i], nums[n - 1 - i])
+  7 |             big = max(nums[i], nums[n - 1 - i])
+  8 |             change[2] += 2
+  9 |             change[small + 1] -= 1
+ 10 |             change[small + big] -= 1
+ 11 |             change[small + big + 1] += 1
+ 12 |             change[big + limit + 1] += 1
+ 13 |         best = n
+ 14 |         moves = 0
+ 15 |         for target in range(2, 2 * limit + 1):
+ 16 |             moves += change[target]
+ 17 |             best = min(best, moves)
+ 18 |         return best
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`nums` 是一串数字（个数是偶数），`limit` 是能改成的最大数，交出最少要改几次。`List[int]` 这些类型标注只是说明书。
+  3 | `n` 是数字的个数。
+  4 | `change` 是一排格子：`change[t]` 记着「和是 `t` 时比和是 `t - 1` 时多改几次」（少改就记负数）。和最大是 2 × `limit`，多留一格免得出界。`[0] * 个数` 是做一排 0。
+  5 | `range(n // 2)` 只走前一半的位置 `i`（`//` 是除完只要整数），每个 `i` 和对面的 `n - 1 - i` 配成一对。
+  6 | `min` 取两个里小的：`small` 是这一对里小的那个数。例子 1 第一对是 1 和 3，`small` 是 1。
+  7 | `max` 取两个里大的：`big` 是这一对里大的那个数，例子 1 第一对的 `big` 是 3。
+  8 | 先当作两个数都要改：从和是 2 开始，次数多 2。两个都改的话，什么和都凑得出来。
+  9 | 和到了 `small + 1` 以后，只改一个数就够了（比如把大的改成「和减 `small`」），次数少 1。例子 1 第一对：和是 2 时把 3 改成 1 就行。
+ 10 | 和正好是 `small + big` 时一个都不用改，次数再少 1。例子 1 第一对：1 + 3 = 4。
+ 11 | 和一过 `small + big`，又要改 1 次了，次数加回 1。
+ 12 | 和超过 `big + limit` 时，只改一个数凑不出来（最大只能到 `big + limit`），又要改 2 次，次数再加 1。
+ 13 | `best` 记最少的次数，一开始设成 `n`：每个数都改一遍，肯定够了。
+ 14 | `moves` 是当前这个和一共要改几次，从 0 开始，一路加上格子里的变化。
+ 15 | 把每个可能的和 `target` 从 2 试到 2 × `limit`（`range` 不包括最后那个数，所以写 `2 * limit + 1`）。
+ 16 | 加上这个和的变化，`moves` 就变成和是 `target` 时一共要改几次（`+=` 是在原来的基础上加）。
+ 17 | `min` 取小的：如果这个和改得更少，就记下来。
+ 18 | 交出最少的次数。例子 1：和是 4 时，1 + 3 不用改，2 + 4 改 1 次，答案 1。
+
+=== ID: zt-continuous-subarray-sum
+原题：大厂真题 · Continuous Subarray Sum（连续的子数组和）
+原题题意：在一排数里，能不能找到连在一起、至少 2 个数的一段，加起来正好是 k 的倍数？
+原题例子：checkSubarraySum(nums=[23, 2, 4, 6, 7], k=6) → True 
+解题总结：从头一路加，只记总和除以 `k` 的余数 `remainder`；同一个余数又出现，两次位置中间那段的和就是 `k` 的倍数，位置相差至少 2 就找到了。
+技巧：前缀和取余（从头加起的总和，只看除以 k 剩几）：两处余数一样，中间那段就是 k 的倍数 / 字典（一查就知道的记事本）：记每种余数第一次出现的位置
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「跑道上停在哪格」；🧩 热身小题「余数撞上了」
+原题的解法（变式的 code 就在它上面改；12 行，其中 12 行不是空行）：
+  1 | class Solution:
+  2 |     def checkSubarraySum(self, nums: list[int], k: int) -> bool:
+  3 |         first_seen = {0: -1}
+  4 |         remainder = 0
+  5 |         for i, number in enumerate(nums):
+  6 |             remainder = (remainder + number) % k
+  7 |             if remainder in first_seen:
+  8 |                 if i - first_seen[remainder] >= 2:
+  9 |                     return True
+ 10 |             else:
+ 11 |                 first_seen[remainder] = i
+ 12 |         return False
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`nums` 是一串整数，`k` 是除数，交出 `True`（有这样的一段）或 `False`（没有）。类型标注只是说明书。
+  3 | 字典 `first_seen` 记每种余数第一次出现在哪个位置。先放进「余数 0 在位置 -1」，代表一个数都还没加时总和是 0。
+  4 | `remainder` 是从头一路加过来的总和除以 `k` 的余数，先是 0。
+  5 | `enumerate` 一边数位置一边拿数字：`i` 是位置（从 0 开始数），`number` 是数字。
+  6 | 加上这个数再求余数（`%` 是除完剩下的数）。只留余数就够用，数字也不会越加越大。例子 1 里余数依次是 5、1、5。
+  7 | `in` 是问「记过没有」：如果这个余数以前出现过……
+  8 | ……两次余数一样，中间那段的和就是 `k` 的倍数。再看两个位置是不是至少相差 2，也就是中间至少有两个数。
+  9 | 找到了！`return True` 交出「是」。例子 1 在位置 2 又碰到余数 5，和位置 0 相差 2，中间是 [2,4]。
+ 10 | `else` 是「否则」：这个余数是第一次出现……
+ 11 | ……记下它的位置。以后再碰到同样的余数也不改它，因为位置越早，中间那段越长，越容易够两个数。
+ 12 | 全部看完都没找到，交出「不是」。例子 3 就是这样。
+
+=== ID: zt-minimum-absolute-distance-between-mirror-pairs
+原题：大厂真题 · Minimum Absolute Distance Between Mirror Pairs（镜像对之间最小绝对距离）
+原题题意：一排正整数，找前后两个位置，前面的数倒过来写正好等于后面的数，这样的两个位置最近相隔多远？
+原题例子：minMirrorPairDistance(nums=[12, 21, 45, 33, 54]) → 1 
+解题总结：从左往右看，记事本 `wanted` 记着「前面的数倒过来是几」和它最后的位置；每个数先查有没有人在等它、量距离留最小的，再把自己倒过来记进去。
+技巧：字典（一查就知道的记事本）：倒过来的数 → 位置，等后面的数来对上 / 倒着写数字：`str` 变文字，`[::-1]` 倒过来，`int` 变回数，开头的 0 就没了 / 先查后记：查完再把自己记进去，自己就不会和自己配对
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「和上次隔了几格」；🧩 热身小题「最近的两个相同数」
+原题的解法（变式的 code 就在它上面改；10 行，其中 10 行不是空行）：
+  1 | class Solution:
+  2 |     def minMirrorPairDistance(self, nums: List[int]) -> int:
+  3 |         wanted = {}
+  4 |         best = len(nums)
+  5 |         for j, number in enumerate(nums):
+  6 |             if number in wanted:
+  7 |                 best = min(best, j - wanted[number])
+  8 |             mirror = int(str(number)[::-1])
+  9 |             wanted[mirror] = j
+ 10 |         return best if best < len(nums) else -1
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`nums` 是一串正整数，交出最近的镜像对相隔多远，一对都没有就交 -1。类型标注只是说明书。
+  3 | 一本空记事本（字典 `{}`）：`wanted[某个数]` 记着「在等这个数的那个数」最后出现在哪个位置。
+  4 | `best` 记目前最近的距离。先放 `len(nums)`（一共几个数），它比任何真的距离都大，表示「还没找到」。
+  5 | `enumerate` 一边数位置一边拿数：`j` 是位置（从 0 开始数），`number` 是这个数。
+  6 | `in` 是问「记事本里有没有」：如果前面有数在等 `number`，就找到了一个镜像对……
+  7 | ……距离是现在的位置减去它的位置，`min` 留下更近的。例子 1：21 在位置 1，等它的 12 在位置 0，距离 1。
+  8 | 把 `number` 倒过来：`str` 变成文字，`[::-1]` 把文字倒着排，`int` 再变回数，开头的 0 自动不见。例子 2：120 → "021" → 21。
+  9 | 记下：位置 `j` 的数在等 `mirror`。记过的就换成新位置，因为越靠后离后面的数越近。例子 1：12 在位置 0，记下 `wanted[21] = 0`。
+ 10 | `A if 条件 else B` 是「条件成立交 A，否则交 B」：`best` 变小过就交出它；没变过说明一对也没有，交 -1。例子 3 交出 -1。
+
+=== ID: zt-divide-an-array-into-subarrays-with-minimum-cost-i
+原题：大厂真题 · Divide an Array Into Subarrays With Minimum Cost I（将数组分成最小总代价的子数组 I）
+原题题意：把一排数切成连在一起的 3 段，每段的代价是这段的第一个数，三段代价加起来最小是多少？
+原题例子：minimumCost(nums=[1, 2, 3, 12]) → 6 
+解题总结：第一段的开头 `nums[0]` 一定要付；另外两段的开头挑后面最小的两个数，所以从第 1 个数往后走一遍，记住最小 `smallest` 和第二小 `second`，三个加起来。
+技巧：贪心（每次挑眼前最好的）：后面最小的两个数当另外两段的开头 / 一路记前两名：新来的比第一名还小，第一名先降成第二名 / 无穷大当起点：`float('inf')` 比任何数都大，第一个数一定能换掉它
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「冠军先放无穷大」；🧩 热身小题「一路记前两名」
+原题的解法（变式的 code 就在它上面改；11 行，其中 11 行不是空行）：
+  1 | class Solution:
+  2 |     def minimumCost(self, nums: List[int]) -> int:
+  3 |         smallest = float('inf')
+  4 |         second = float('inf')
+  5 |         for i in range(1, len(nums)):
+  6 |             if nums[i] < smallest:
+  7 |                 second = smallest
+  8 |                 smallest = nums[i]
+  9 |             elif nums[i] < second:
+ 10 |                 second = nums[i]
+ 11 |         return nums[0] + smallest + second
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`nums` 是一串数，交出切成 3 段以后最小的代价总和。`List[int]` 只是说明书。
+  3 | `smallest` 记第 0 个数后面最小的数。`float('inf')` 是「无穷大」，比任何数都大，随便来一个数都能换掉它。
+  4 | `second` 记第二小的数，也先是无穷大。
+  5 | `range(1, len(nums))` 让 `i` 从 1 数到最后：跳过第 0 个，因为不管怎么切，它都是第一段的开头，一定要付。
+  6 | 如果这个数比最小的还小（`<` 是「小于」）……
+  7 | ……原来最小的那个就退成第二小……
+  8 | ……这个数当新的最小。
+  9 | `elif` 是「不然，如果」：它不比最小的小，但比第二小的小……
+ 10 | ……它就当新的第二小。例子 [10,3,1,1]：最后最小是 1，第二小也是 1（两个 1 在不同位置，都能当开头）。
+ 11 | 第 0 个数加上后面最小的两个，就是最小的总代价。例子 [1,2,3,12] 交出 1 + 2 + 3 = 6。

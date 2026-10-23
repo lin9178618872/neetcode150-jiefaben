@@ -1,0 +1,1918 @@
+=== ID: zt-design-memory-allocator
+原题：大厂真题 · Design Memory Allocator（设计内存分配器）
+
+--- 🍼 宝宝题「连着几个空座位」  （写进 JSON 的 baby）
+题目：看电影找座位：`free_run` 是你已经数到连着几个空座位。下一个座位上是 `owner`：0 表示空着，别的数表示有人坐了。空着就接着往上数，有人就从 0 重新数。交出新的连着空座位数。
+例子 1：next_run(1, 0)  →  2
+例子 2：next_run(3, 2)  →  0
+参考答案代码（只给你核对答案用）：
+def next_run(free_run: int, owner: int) -> int:
+    if owner == 0:
+        return free_run + 1
+    return 0
+
+--- 🧩 热身小题「最左边的一段空格」  （写进 JSON 的 mini）
+题目：一排格子 `memory`，0 是空格，别的数表示被占了。找出最左边连着 `size` 个空格的那一段，交出它开头的位置；找不到就交出 -1。试试一边走一边数连着几个空格 `free_run`。
+例子 1：first_gap([0, 1, 0, 0, 0, 2, 0], 2)  →  2
+例子 2：first_gap([1, 0, 0, 1, 0, 0, 0], 3)  →  4
+参考答案代码（只给你核对答案用）：
+def first_gap(memory: list[int], size: int) -> int:
+    free_run = 0
+    for index, owner in enumerate(memory):
+        if owner == 0:
+            free_run += 1
+        else:
+            free_run = 0
+        if free_run == size:
+            return index - size + 1
+    return -1
+
+--- 🔀 变形题 1「从最右边放」  （写进 JSON 的 vary[0]）
+原题是：`allocate` 找最左边那一段连着的空格子 ；这道改成：`allocate` 改找最右边那一段连着的空格子
+题目：做一排 `n` 个格子的内存。`allocate` 给编号 `mID` 找最右边那一段连着 `size` 个的空格子，都写上 `mID`，交出这一段开头（最左边那格）的位置，找不到就交出 -1。`freeMemory` 把写着 `mID` 的格子全部变回空的，交出变回了几个。
+例子 1：Allocator(6), allocate(2, 1), allocate(1, 2), allocate(3, 3), freeMemory(1), allocate(2, 4)  →  [None, 4, 3, 0, 2, 4]
+例子 2：Allocator(3), allocate(2, 1), allocate(2, 2), allocate(1, 3)  →  [None, 1, -1, 0]
+参考答案代码（只给你核对答案用）：
+class Allocator:
+
+    def __init__(self, n: int):
+        self.memory = [0] * n
+
+    def allocate(self, size: int, mID: int) -> int:
+        free_run = 0
+        for index in range(len(self.memory) - 1, -1, -1):
+            owner = self.memory[index]
+            if owner == 0:
+                free_run += 1
+            else:
+                free_run = 0
+            if free_run == size:
+                start = index
+                self.memory[start:start + size] = [mID] * size
+                return start
+        return -1
+
+    def freeMemory(self, mID: int) -> int:
+        freed = 0
+        for index, owner in enumerate(self.memory):
+            if owner == mID:
+                self.memory[index] = 0
+                freed += 1
+        return freed
+
+--- 🔀 变形题 2「空格子不用连着」  （写进 JSON 的 vary[1]）
+原题是：`allocate` 要找 `size` 个连在一起的空格子 ；这道改成：`size` 个空格子不用连在一起，从左往右挑最先碰到的那几个
+题目：做一排 `n` 个格子的内存。`allocate` 给编号 `mID` 找 `size` 个空格子，不用连在一起：从左往右挑最先碰到的 `size` 个，都写上 `mID`，交出这些格子的位置（从小到大）；空格子不够就一个都不写，交出空列表。`freeMemory` 和原来一样：把写着 `mID` 的格子变回空的，交出变回了几个。
+例子 1：Allocator(5), allocate(2, 1), allocate(1, 2), freeMemory(1), allocate(3, 3)  →  [None, [0, 1], [2], 2, [0, 1, 3]]
+例子 2：Allocator(3), allocate(2, 1), allocate(2, 2)  →  [None, [0, 1], []]
+参考答案代码（只给你核对答案用）：
+class Allocator:
+
+    def __init__(self, n: int):
+        self.memory = [0] * n
+
+    def allocate(self, size: int, mID: int) -> List[int]:
+        free_cells = []
+        for index, owner in enumerate(self.memory):
+            if owner == 0:
+                free_cells.append(index)
+            if len(free_cells) == size:
+                for cell in free_cells:
+                    self.memory[cell] = mID
+                return free_cells
+        return []
+
+    def freeMemory(self, mID: int) -> int:
+        freed = 0
+        for index, owner in enumerate(self.memory):
+            if owner == mID:
+                self.memory[index] = 0
+                freed += 1
+        return freed
+
+--- 🏢 大厂面试追问「挑最合适的空段」  （写进 JSON 的 vary[2]）
+面试官追问：从最左边放会留下很多小碎片，如果改成挑最合适的那段空格子（够放又最短）呢？
+原题是：`allocate` 放进最左边那段够大的连着的空格子 ；这道改成：`allocate` 在所有放得下的空格段里挑最短的那段（一样短挑最左边），从这段的开头放
+题目：还是 n 个格子的内存 `Allocator`，`freeMemory` 和原题一样。`allocate` 改成：把连着的空格子看成一段一段，在能放下 `size` 个的段里，挑最短的那段（一样短就挑最左边的），从这段的开头起占 `size` 个格子，交出开头的位置；没有能放下的段就交出 -1。
+例子 1：Allocator(6), allocate(3, 1), allocate(1, 2), freeMemory(1), allocate(2, 3), allocate(3, 4)  →  [None, 0, 3, 3, 4, 0]
+例子 2：Allocator(7), allocate(2, 1), allocate(2, 2), allocate(2, 3), freeMemory(1), freeMemory(3), allocate(1, 4), allocate(2, 5)  →  [None, 0, 2, 4, 2, 2, 0, 4]
+参考答案代码（只给你核对答案用）：
+class Allocator:
+
+    def __init__(self, n: int):
+        self.memory = [0] * n
+
+    def allocate(self, size: int, mID: int) -> int:
+        free_run = 0
+        best_start = -1
+        best_run = len(self.memory) + 1
+        for index, owner in enumerate(self.memory + [-1]):
+            if owner == 0:
+                free_run += 1
+            else:
+                if size <= free_run < best_run:
+                    best_start = index - free_run
+                    best_run = free_run
+                free_run = 0
+        if best_start == -1:
+            return -1
+        self.memory[best_start:best_start + size] = [mID] * size
+        return best_start
+
+    def freeMemory(self, mID: int) -> int:
+        freed = 0
+        for index, owner in enumerate(self.memory):
+            if owner == mID:
+                self.memory[index] = 0
+                freed += 1
+        return freed
+
+=== ID: zt-path-existence-queries-in-a-graph-i
+原题：大厂真题 · Path Existence Queries in a Graph I（针对图的路径存在性查询 I）
+
+--- 🍼 宝宝题「比左边高出太多吗」  （写进 JSON 的 baby）
+题目：一排小朋友按身高从矮到高站好，`nums` 是他们的身高（位置从 0 数）。站在第 `i` 个的小朋友（`i` 至少是 1），比左边邻居高出的超过 `maxDiff` 吗？超过就交出 True，不超过（正好一样多也算不超过）交出 False。
+例子 1：too_far([2, 4, 9], 2, 3)  →  True
+例子 2：too_far([2, 4, 9], 1, 3)  →  False
+参考答案代码（只给你核对答案用）：
+def too_far(nums: list[int], i: int, maxDiff: int) -> bool:
+    return nums[i] - nums[i - 1] > maxDiff
+
+--- 🧩 热身小题「给排好的数分组」  （写进 JSON 的 mini）
+题目：`nums` 已经从小到大排好。从左往右给每个数写组号：第一个是 0 组；和左边邻居差得超过 `maxDiff`，就换下一个组号，不然跟左边同组。交出所有组号。
+例子 1：groups([1, 3, 8, 9, 15], 2)  →  [0, 0, 1, 1, 2]
+例子 2：groups([2, 5, 6], 0)  →  [0, 1, 2]
+参考答案代码（只给你核对答案用）：
+def groups(nums: list[int], maxDiff: int) -> list[int]:
+    group = [0] * len(nums)
+    for i in range(1, len(nums)):
+        group[i] = group[i - 1]
+        if nums[i] - nums[i - 1] > maxDiff:
+            group[i] += 1
+    return group
+
+--- 🔀 变形题 1「能走到几个点」  （写进 JSON 的 vary[0]）
+原题是：每个问题问两个点 `u`、`v`：它们之间能不能走到 ；这道改成：每个问题只问一个点 `u`：从它出发能走到的点一共有几个（包括自己）
+题目：`n` 个点，第 i 个点带着数 `nums[i]`（`nums` 已经从小到大排好），两个点的数相差不超过 `maxDiff` 就有一条线。`queries` 里每个问题是一个点 `u`：从它出发沿着线走，能走到的点有几个（包括它自己）？按顺序交出每个问题的答案。
+例子 1：reachableCount(n=5, nums=[1, 3, 8, 9, 10], maxDiff=2, queries=[1, 4])  →  [2, 3]
+例子 2：reachableCount(n=1, nums=[5], maxDiff=0, queries=[0])  →  [1]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def reachableCount(self, n: int, nums: List[int], maxDiff: int, queries: List[int]) -> List[int]:
+        group = [0] * n
+        for i in range(1, n):
+            group[i] = group[i - 1]
+            if nums[i] - nums[i - 1] > maxDiff:
+                group[i] += 1
+        size = [0] * n
+        for g in group:
+            size[g] += 1
+        answer = []
+        for u in queries:
+            answer.append(size[group[u]])
+        return answer
+
+--- 🔀 变形题 2「没排好的数」  （写进 JSON 的 vary[1]）
+原题是：`nums` 已经从小到大排好 ；这道改成：`nums` 没有排好序，点的编号还是原来的位置
+题目：`n` 个点，第 i 个点带着数 `nums[i]`，这次 `nums` 没有排好序。两个点的数相差不超过 `maxDiff` 就有一条线。`queries` 里每个问题是一对点 [u, v]：能沿着线从 u 走到 v 就交出 True，不然交出 False。
+例子 1：pathExistenceQueries(n=5, nums=[5, 1, 7, 3, 20], maxDiff=2, queries=[[1, 2], [0, 4]])  →  [True, False]
+例子 2：pathExistenceQueries(n=4, nums=[5, 1, 9, 2], maxDiff=2, queries=[[1, 3], [0, 1], [0, 2]])  →  [True, False, False]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def pathExistenceQueries(self, n: int, nums: List[int], maxDiff: int, queries: List[List[int]]) -> List[bool]:
+        order = sorted(range(n), key=lambda i: nums[i])
+        group = [0] * n
+        for k in range(1, n):
+            i, left = order[k], order[k - 1]
+            group[i] = group[left]
+            if nums[i] - nums[left] > maxDiff:
+                group[i] += 1
+        answer = []
+        for u, v in queries:
+            answer.append(group[u] == group[v])
+        return answer
+
+--- 🏢 大厂面试追问「最少走几步」  （写进 JSON 的 vary[2]）
+面试官追问：如果不只问能不能走到，还要问最少走几条线才能走到呢？
+原题是：每个问题只问两个点之间有没有路，交出能不能走到 ；这道改成：每个问题问两个点之间最少要走几条线；走不到交出 -1，同一个点交出 0
+题目：`n` 个点，第 i 个点带着数 `nums[i]`，`nums` 已经从小到大排好；两个点的数相差不超过 `maxDiff`，它们之间就有一条线。`queries` 里每个问题是两个点 [u, v]：从 u 到 v 最少要走几条线？走不到交出 -1，u 和 v 是同一个点交出 0。把答案排成一排交出。
+例子 1：pathDistanceQueries(n=5, nums=[1, 3, 4, 6, 7], maxDiff=3, queries=[[0, 4], [1, 0]])  →  [2, 1]
+例子 2：pathDistanceQueries(n=4, nums=[1, 2, 6, 7], maxDiff=2, queries=[[0, 1], [1, 2], [3, 3]])  →  [1, -1, 0]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def pathDistanceQueries(self, n: int, nums: List[int], maxDiff: int, queries: List[List[int]]) -> List[int]:
+        group = [0] * n
+        for i in range(1, n):
+            group[i] = group[i - 1]
+            if nums[i] - nums[i - 1] > maxDiff:
+                group[i] += 1
+        far = [0] * n
+        j = 0
+        for i in range(n):
+            while j + 1 < n and nums[j + 1] - nums[i] <= maxDiff:
+                j += 1
+            far[i] = j
+        answer = []
+        for u, v in queries:
+            if group[u] != group[v]:
+                answer.append(-1)
+                continue
+            u, v = min(u, v), max(u, v)
+            steps = 0
+            while u < v:
+                u = far[u]
+                steps += 1
+            answer.append(steps)
+        return answer
+
+=== ID: zt-find-numbers-with-even-number-of-digits
+原题：大厂真题 · Find Numbers with Even Number of Digits（统计位数为偶数的数字）
+
+--- 🍼 宝宝题「这个数是几位数」  （写进 JSON 的 baby）
+题目：给你一个正整数 `number`，数一数它是几位数，交出这个数。比如 7 是一位数，12 是两位数，345 是三位数。
+例子 1：digit_count(345)  →  3
+例子 2：digit_count(12)  →  2
+参考答案代码（只给你核对答案用）：
+def digit_count(number: int) -> int:
+    return len(str(number))
+
+--- 🧩 热身小题「是偶数位吗」  （写进 JSON 的 mini）
+题目：给你一个正整数 `number`，它的位数是不是偶数（比如两位数、四位数）？是就交出 True，不是交出 False。试试先用 `str` 把它变成文字，再用 `len` 数有几个字符。
+例子 1：even_digits(12)  →  True
+例子 2：even_digits(345)  →  False
+参考答案代码（只给你核对答案用）：
+def even_digits(number: int) -> bool:
+    digits = len(str(number))
+    return digits % 2 == 0
+
+--- 🔀 变形题 1「负号不算一位」  （写进 JSON 的 vary[0]）
+原题是：`nums` 里都是正整数 ；这道改成：`nums` 里可能有负数和 0，负号不算一位
+题目：给你一串整数 `nums`，这次可能有负数和 0。负号不算一位（-12 是两位数），0 是一位数。数一数有几个数的位数是偶数（两位、四位……），交出这个个数。
+例子 1：findNumbers(nums=[-12, 345, 0, 77])  →  2
+例子 2：findNumbers(nums=[12, 345, 2, 6, 7896])  →  2
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def findNumbers(self, nums: list[int]) -> int:
+        even_count = 0
+        for number in nums:
+            if len(str(abs(number))) % 2 == 0:
+                even_count += 1
+        return even_count
+
+--- 🔀 变形题 2「最长连着几个」  （写进 JSON 的 vary[1]）
+原题是：数一数一共有几个偶数位的数 ；这道改成：数一数最多有几个偶数位的数挨在一起（连成一段）
+题目：给你一串正整数 `nums`。位数是偶数的数（两位、四位……）挨在一起能连成一段，最长的一段有几个数？交出这个个数；一个偶数位的数都没有，就交出 0。
+例子 1：longestEvenRun(nums=[12, 3456, 7, 88, 10, 4444])  →  3
+例子 2：longestEvenRun(nums=[1, 2, 3])  →  0
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def longestEvenRun(self, nums: list[int]) -> int:
+        even_count = 0
+        best = 0
+        for number in nums:
+            if len(str(number)) % 2 == 0:
+                even_count += 1
+            else:
+                even_count = 0
+            best = max(best, even_count)
+        return best
+
+--- 🏢 大厂面试追问「不用文字数位数」  （写进 JSON 的 vary[2]）
+面试官追问：如果不许用 `str` 把数变成文字，你还能数出每个数有几位吗？
+原题是：用 `str` 把数变成文字，再用 `len` 数有几个字符，就是几位 ；这道改成：不许把数变成文字，只能用除法一位一位去掉，数出是几位
+题目：给你一串正整数 `nums`，数一数有几个数的位数是偶数（比如两位数、四位数）。这次不许把数变成文字，只能用算术（加减乘除、取余数这些）来数位数。交出个数。
+例子 1：findNumbers(nums=[10, 7, 1000, 555])  →  2
+例子 2：findNumbers(nums=[12, 345, 2, 6, 7896])  →  2
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def findNumbers(self, nums: list[int]) -> int:
+        even_count = 0
+        for number in nums:
+            digits = 0
+            rest = number
+            while rest > 0:
+                rest //= 10
+                digits += 1
+            if digits % 2 == 0:
+                even_count += 1
+        return even_count
+
+=== ID: zt-n-repeated-element-in-size-2n-array
+原题：大厂真题 · N-Repeated Element in Size 2N Array（在长度 2N 的数组中找出重复 N 次的元素）
+
+--- 🍼 宝宝题「口袋里有没有」  （写进 JSON 的 baby）
+题目：保安的口袋 `bag` 里装着已经来过的数。现在又来了一个数 `number`，它在口袋里吗？在就交出 True，不在交出 False。
+例子 1：in_bag([1, 2], 1)  →  True
+例子 2：in_bag([1, 2], 3)  →  False
+参考答案代码（只给你核对答案用）：
+def in_bag(bag: list[int], number: int) -> bool:
+    return number in bag
+
+--- 🧩 热身小题「以前见过吗」  （写进 JSON 的 mini）
+题目：从左往右看 `nums` 里的数，每看一个就问：它在前面出现过吗？出现过记 True，第一次见记 False。交出这一排 True/False。试试用集合 `seen` 当口袋，装已经见过的数。
+例子 1：seen_before([1, 2, 1, 3, 2])  →  [False, False, True, False, True]
+例子 2：seen_before([5, 5, 5])  →  [False, True, True]
+参考答案代码（只给你核对答案用）：
+def seen_before(nums: list[int]) -> list[bool]:
+    seen = set()
+    answer = []
+    for number in nums:
+        answer.append(number in seen)
+        seen.add(number)
+    return answer
+
+--- 🔀 变形题 1「在哪里发现重复」  （写进 JSON 的 vary[0]）
+原题是：交出那个出现了 n 次的数 ；这道改成：交出第一次发现有数重复时，那个数所在的位置（从 0 数）
+题目：`nums` 里有 2n 个数，其中一个数出现了 n 次，别的数都只出现一次。从左往右看，第一次碰到「前面已经出现过」的数时，它在第几个位置？交出这个位置（从 0 数）。
+例子 1：repeatedPosition(nums=[5, 1, 5, 2])  →  2
+例子 2：repeatedPosition(nums=[1, 2, 3, 3])  →  3
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def repeatedPosition(self, nums: List[int]) -> int:
+        seen = set()
+        for i, number in enumerate(nums):
+            if number in seen:
+                return i
+            seen.add(number)
+        return -1
+
+--- 🔀 变形题 2「谁先出现三次」  （写进 JSON 的 vary[1]）
+原题是：找出又出现了一次（出现第二次）的那个数 ；这道改成：数会重复好几次，找出最先出现第三次的那个数
+题目：从左往右看 `nums` 里的数，有的数会出现好几次。哪个数最先凑够第三次出现？交出这个数。保证至少有一个数出现了三次或更多。
+例子 1：firstThirdTime(nums=[1, 2, 1, 2, 2, 1])  →  2
+例子 2：firstThirdTime(nums=[7, 7, 7])  →  7
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def firstThirdTime(self, nums: List[int]) -> int:
+        seen = set()
+        twice = set()
+        for number in nums:
+            if number in seen:
+                if number in twice:
+                    return number
+                twice.add(number)
+            seen.add(number)
+        return -1
+
+--- 🏢 大厂面试追问「只记最近三个数」  （写进 JSON 的 vary[2]）
+面试官追问：如果内存很小，不能把见过的数都装进口袋，只许记住很少几个数呢？
+原题是：口袋 `seen` 是集合，见过的数全都装进去 ；这道改成：内存很小：只许用固定的几格内存，不能把见过的数都装起来
+题目：`nums` 里有 2n 个数（n 至少是 2），其中一个数出现了 n 次，别的数都只出现一次。找出出现 n 次的那个数。这次内存很小：只许用固定的几格内存（不随 n 变大），不能把见过的数全都装起来。
+例子 1：repeatedNTimes(nums=[1, 2, 7, 3, 7, 7])  →  7
+例子 2：repeatedNTimes(nums=[9, 5, 6, 9])  →  9
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def repeatedNTimes(self, nums: List[int]) -> int:
+        seen = []
+        for number in nums:
+            if number in seen:
+                return number
+            seen.append(number)
+            if len(seen) > 3:
+                seen.pop(0)
+        return -1
+
+=== ID: zt-insert-delete-getrandom-o1-duplicates-allowed
+原题：大厂真题 · Insert Delete GetRandom O(1) - Duplicates allowed（O(1) 时间插入、删除和获取随机元素 - 允许重复）
+
+--- 🍼 宝宝题「搬家换门牌」  （写进 JSON 的 baby）
+题目：门牌本 `spots`（字典：字母 → 它住的一排门牌号）。字母 `value` 搬家了：把它的旧号 `old` 划掉，再把新号 `new` 写在它那一排号码的最后面。交出改好的门牌本。
+例子 1：move_spot({"a": [0, 2], "c": [3]}, "c", 3, 1)  →  {"a": [0, 2], "c": [1]}
+例子 2：move_spot({"a": [0, 2, 5]}, "a", 2, 4)  →  {"a": [0, 5, 4]}
+参考答案代码（只给你核对答案用）：
+def move_spot(spots: dict[str, list[int]], value: str, old: int, new: int) -> dict[str, list[int]]:
+    spots[value].remove(old)
+    spots[value].append(new)
+    return spots
+
+--- 🧩 热身小题「搬家后改门牌」  （写进 JSON 的 mini）
+题目：`values` 是一排字母（会重复），`spots` 记每个字母住在哪几格。删掉第 `index` 格：最后一格的字母搬来填坑，再去掉最后一格。改好 `spots` 交出：删掉的号划掉（空了也留着），搬家的字母把旧号换成新号。
+例子 1：remove_at(["a", "b", "a", "c"], {"a": [0, 2], "b": [1], "c": [3]}, 1)  →  {"a": [0, 2], "b": [], "c": [1]}
+例子 2：remove_at(["a", "b", "a", "c"], {"a": [0, 2], "b": [1], "c": [3]}, 3)  →  {"a": [0, 2], "b": [1], "c": []}
+参考答案代码（只给你核对答案用）：
+def remove_at(values: list[str], spots: dict[str, list[int]], index: int) -> dict[str, list[int]]:
+    last_index = len(values) - 1
+    spots[values[index]].remove(index)
+    if index != last_index:
+        last_value = values[last_index]
+        spots[last_value].remove(last_index)
+        spots[last_value].append(index)
+    return spots
+
+--- 🔀 变形题 1「一次全拿走」  （写进 JSON 的 vary[0]）
+原题是：`remove` 一次只拿走一个 `val`，拿走了就交出 True ；这道改成：换成 `removeAll`：把盒子里所有的 `val` 一次全拿走，交出拿走了几个
+题目：还是能装重复数字的盒子 `RandomizedCollection`，`insert` 和 `getRandom` 都和原题一样。把原来的 `remove` 换成 `removeAll`：把盒子里所有等于 `val` 的数一次全拿走，交出拿走了几个（一个都没有就交出 0）。保证 `getRandom` 时盒子不是空的。
+例子 1：RandomizedCollection(), insert(1), insert(1), insert(2), removeAll(1), getRandom()  →  [None, True, False, True, 2, 2]
+例子 2：RandomizedCollection(), insert(5), removeAll(5), removeAll(5), insert(5)  →  [None, True, 1, 0, True]
+参考答案代码（只给你核对答案用）：
+import random
+from collections import defaultdict
+
+class RandomizedCollection:
+
+    def __init__(self):
+        self.values = []
+        self.spots = defaultdict(set)
+
+    def insert(self, val: int) -> bool:
+        self.spots[val].add(len(self.values))
+        self.values.append(val)
+        return len(self.spots[val]) == 1
+
+    def removeAll(self, val: int) -> int:
+        count = 0
+        while self.spots[val]:
+            index = self.spots[val].pop()
+            last_index = len(self.values) - 1
+            if index != last_index:
+                last_value = self.values[last_index]
+                self.values[index] = last_value
+                self.spots[last_value].remove(last_index)
+                self.spots[last_value].add(index)
+            self.values.pop()
+            count += 1
+        return count
+
+    def getRandom(self) -> int:
+        return random.choice(self.values)
+
+--- 🔀 变形题 2「每种数一样公平」  （写进 JSON 的 vary[1]）
+原题是：`getRandom` 按个数抽：一个数放了几个，被抽中的机会就有几份 ；这道改成：盒子还要会 `getRandomKind`：按种类抽，每种数机会一样大，不管它放了几个
+题目：还是能装重复数字的盒子 `RandomizedCollection`，`insert`、`remove`、`getRandom` 都和原题一样。再加一个 `getRandomKind`：从盒子里现有的数里随便抽一种交出来，每种数的机会一样大。比如有 3 个 5 和 1 个 7 时，5 和 7 的机会各一半。保证抽的时候盒子不空。
+例子 1：RandomizedCollection(), insert(5), insert(5), insert(7), remove(7), getRandomKind()  →  [None, True, False, True, True, 5]
+例子 2：RandomizedCollection(), insert(1), insert(2), remove(1), getRandomKind(), insert(2), remove(2), getRandom()  →  [None, True, True, True, 2, False, True, 2]
+参考答案代码（只给你核对答案用）：
+import random
+from collections import defaultdict
+
+class RandomizedCollection:
+
+    def __init__(self):
+        self.values = []
+        self.spots = defaultdict(set)
+        self.kinds = []
+        self.kind_spot = {}
+
+    def insert(self, val: int) -> bool:
+        self.spots[val].add(len(self.values))
+        self.values.append(val)
+        if len(self.spots[val]) == 1:
+            self.kind_spot[val] = len(self.kinds)
+            self.kinds.append(val)
+        return len(self.spots[val]) == 1
+
+    def remove(self, val: int) -> bool:
+        if not self.spots[val]:
+            return False
+        index = self.spots[val].pop()
+        last_index = len(self.values) - 1
+        if index != last_index:
+            last_value = self.values[last_index]
+            self.values[index] = last_value
+            self.spots[last_value].remove(last_index)
+            self.spots[last_value].add(index)
+        self.values.pop()
+        if not self.spots[val]:
+            spot = self.kind_spot.pop(val)
+            last_kind = self.kinds.pop()
+            if last_kind != val:
+                self.kinds[spot] = last_kind
+                self.kind_spot[last_kind] = spot
+        return True
+
+    def getRandom(self) -> int:
+        return random.choice(self.values)
+
+    def getRandomKind(self) -> int:
+        return random.choice(self.kinds)
+
+--- 🏢 大厂面试追问「抽完不放回」  （写进 JSON 的 vary[2]）
+面试官追问：如果抽中的那个数要直接从盒子里拿走，像抽奖一样不放回，怎么改？
+原题是：`getRandom` 抽完以后，抽中的数还留在盒子里，下次还能再抽到它 ；这道改成：新加 `popRandom`：随便抽一个数交出来，同时把抽中的这一个拿出盒子（抽奖不放回）
+题目：还是能装重复数字的盒子 `RandomizedCollection`，`insert`、`remove`、`getRandom` 都和原题一样。再加一个 `popRandom`：像抽奖不放回那样，随便抽一个数交出来，同时把抽中的这一个拿出盒子。一个数有几个，被抽中的机会就有几份。保证抽的时候盒子不空。
+例子 1：RandomizedCollection(), insert(5), insert(5), popRandom(), getRandom(), popRandom(), insert(5)  →  [None, True, False, 5, 5, 5, True]
+例子 2：RandomizedCollection(), insert(1), insert(2), remove(1), popRandom(), insert(2), remove(2), remove(2)  →  [None, True, True, True, 2, True, True, False]
+参考答案代码（只给你核对答案用）：
+import random
+from collections import defaultdict
+
+class RandomizedCollection:
+
+    def __init__(self):
+        self.values = []
+        self.spots = defaultdict(set)
+
+    def insert(self, val: int) -> bool:
+        self.spots[val].add(len(self.values))
+        self.values.append(val)
+        return len(self.spots[val]) == 1
+
+    def remove(self, val: int) -> bool:
+        if not self.spots[val]:
+            return False
+        index = self.spots[val].pop()
+        last_index = len(self.values) - 1
+        if index != last_index:
+            last_value = self.values[last_index]
+            self.values[index] = last_value
+            self.spots[last_value].remove(last_index)
+            self.spots[last_value].add(index)
+        self.values.pop()
+        return True
+
+    def getRandom(self) -> int:
+        return random.choice(self.values)
+
+    def popRandom(self) -> int:
+        val = random.choice(self.values)
+        self.remove(val)
+        return val
+
+=== ID: zt-jewels-and-stones
+原题：大厂真题 · Jewels and Stones（宝石与石头）
+
+--- 🍼 宝宝题「这颗是宝石吗」  （写进 JSON 的 baby）
+题目：`jewels` 里每个字母都是一种宝石，`stone` 是你捡到的一颗石头（一个字母）。它是宝石吗？是就交出 True，不是交出 False。大写和小写算不同的字母。
+例子 1：is_jewel("aA", "A")  →  True
+例子 2：is_jewel("aA", "b")  →  False
+参考答案代码（只给你核对答案用）：
+def is_jewel(jewels: str, stone: str) -> bool:
+    jewel_types = set(jewels)
+    return stone in jewel_types
+
+--- 🧩 热身小题「把宝石挑出来」  （写进 JSON 的 mini）
+题目：`jewels` 里每个字母都是一种宝石，`stones` 是你手里的石头。按原来的顺序，把是宝石的石头都挑出来放进列表交出。大写和小写算不同的字母。试试先把 `jewels` 做成集合（set）。
+例子 1：pick_jewels("aA", "aAAbbbb")  →  ["a", "A", "A"]
+例子 2：pick_jewels("z", "ZZ")  →  []
+参考答案代码（只给你核对答案用）：
+def pick_jewels(jewels: str, stones: str) -> list[str]:
+    jewel_types = set(jewels)
+    picked = []
+    for stone in stones:
+        if stone in jewel_types:
+            picked.append(stone)
+    return picked
+
+--- 🔀 变形题 1「有几种宝石」  （写进 JSON 的 vary[0]）
+原题是：数一数有几颗石头是宝石，同一种宝石有几颗就算几颗 ；这道改成：同一种宝石不管有几颗都只算一次：数你手里有几种宝石
+题目：`jewels` 写着哪些字母是宝石（每个字母只写一次），`stones` 是你手里的石头，大写和小写算不同的字母。数一数你手里一共有几种宝石：同一种宝石不管有几颗，都只算一种。
+例子 1：numJewelKinds(jewels="aA", stones="aAAbbbb")  →  2
+例子 2：numJewelKinds(jewels="z", stones="ZZ")  →  0
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def numJewelKinds(self, jewels: str, stones: str) -> int:
+        jewel_types = set(jewels)
+        found = set()
+        for stone in stones:
+            if stone in jewel_types:
+                found.add(stone)
+        return len(found)
+
+--- 🔀 变形题 2「最长的一串宝石」  （写进 JSON 的 vary[1]）
+原题是：宝石不用挨在一起，数一数一共有几颗宝石 ；这道改成：宝石要一颗挨着一颗：找最长的一段全是宝石的石头，交出有几颗
+题目：`jewels` 写着哪些字母是宝石，`stones` 是排成一排的石头，大写和小写算不同的字母。找出最长的一段：连在一起，而且每一颗都是宝石。交出这一段有几颗石头；一颗宝石都没有就交出 0。
+例子 1：longestJewelRun(jewels="aA", stones="aAbAAAb")  →  3
+例子 2：longestJewelRun(jewels="z", stones="ZZ")  →  0
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def longestJewelRun(self, jewels: str, stones: str) -> int:
+        jewel_types = set(jewels)
+        count = 0
+        best = 0
+        for stone in stones:
+            if stone in jewel_types:
+                count += 1
+                best = max(best, count)
+            else:
+                count = 0
+        return best
+
+--- 🏢 大厂面试追问「宝石值多少钱」  （写进 JSON 的 vary[2]）
+面试官追问：如果每种宝石的价钱不一样，要算出手里的宝石一共值多少钱呢？
+原题是：每颗宝石都只算 1 颗，数一数一共有几颗宝石 ；这道改成：每种宝石有自己的价钱 `prices`，要算出手里的宝石一共值多少钱
+题目：`jewels` 里每个字母是一种宝石（不会重复），`prices` 是它们的价钱：`jewels` 的第 i 个字母那种宝石，一颗值 `prices` 的第 i 个数那么多钱。`stones` 是你手里的石头。算一算手里的宝石一共值多少钱，交出来；一颗宝石都没有就交出 0。大写和小写算不同的字母。
+例子 1：jewelsValue(jewels="aA", prices=[2, 5], stones="aAAbbbb")  →  12
+例子 2：jewelsValue(jewels="z", prices=[7], stones="ZZ")  →  0
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def jewelsValue(self, jewels: str, prices: List[int], stones: str) -> int:
+        price_of = dict(zip(jewels, prices))
+        count = 0
+        for stone in stones:
+            if stone in price_of:
+                count += price_of[stone]
+        return count
+
+=== ID: zt-product-of-the-last-k-numbers
+原题：大厂真题 · Product of the Last K Numbers（最后 K 个数的乘积）
+
+--- 🍼 宝宝题「连乘表再接一格」  （写进 JSON 的 baby）
+题目：连乘表 `prefix` 从 1 开始，后面每一格是从头乘到那里的积。又来了一个数 `num`：用表的最后一格乘上它，把得到的积接在表的最后面。交出接好的表。
+例子 1：add_num([1, 3, 6], 5)  →  [1, 3, 6, 30]
+例子 2：add_num([1], 4)  →  [1, 4]
+参考答案代码（只给你核对答案用）：
+def add_num(prefix: list[int], num: int) -> list[int]:
+    prefix.append(prefix[-1] * num)
+    return prefix
+
+--- 🧩 热身小题「两格一除」  （写进 JSON 的 mini）
+题目：`nums` 里都是正整数（没有 0），`k` 不超过它的个数。先做连乘表 `prefix`：开头放 1，后面每格是从头乘到这个数的积。再用两格一除，算出最后 `k` 个数乘起来是多少。
+例子 1：last_k_product([3, 2, 5, 4], 2)  →  20
+例子 2：last_k_product([3, 2, 5, 4], 4)  →  120
+参考答案代码（只给你核对答案用）：
+def last_k_product(nums: list[int], k: int) -> int:
+    prefix = [1]
+    for num in nums:
+        prefix.append(prefix[-1] * num)
+    return prefix[-1] // prefix[-1 - k]
+
+--- 🔀 变形题 1「前 k 个数的乘积」  （写进 JSON 的 vary[0]）
+原题是：`getProduct` 问的是最后放进去的 `k` 个数乘起来是多少 ；这道改成：`getProduct` 改成问最早放进去的 `k` 个数（从第 1 个数数起）乘起来是多少
+题目：做一个收数字的盒子 `ProductOfNumbers`：`add` 往盒子里放一个数 `num`（0 到 100 的整数）；`getProduct` 交出最早放进去的 `k` 个数（从第 1 个放进去的数数起）乘起来是多少。保证 `k` 不超过已经放进去的个数。
+例子 1：ProductOfNumbers(), add(3), add(2), add(0), add(5), getProduct(2), getProduct(4)  →  [None, None, None, None, None, 6, 0]
+例子 2：ProductOfNumbers(), add(2), getProduct(1), add(4), add(5), getProduct(3), getProduct(2)  →  [None, None, 2, None, None, 40, 8]
+参考答案代码（只给你核对答案用）：
+class ProductOfNumbers:
+
+    def __init__(self):
+        self.prefix = [1]
+
+    def add(self, num: int) -> None:
+        self.prefix.append(self.prefix[-1] * num)
+
+    def getProduct(self, k: int) -> int:
+        return self.prefix[k]
+
+--- 🔀 变形题 2「能撤销的乘积盒」  （写进 JSON 的 vary[1]）
+原题是：盒子只能往里放数，放进去的数就拿不出来了 ；这道改成：多一个 `removeLast`：把最后放进去的那个数拿出来（撤销上一次 `add`）
+题目：做一个收数字的盒子 `ProductOfNumbers`：`add` 放进一个数 `num`（0 到 100），`getProduct` 交出最后放进去的 `k` 个数的积，这两个和原题一样。再加一个 `removeLast`：把最后放进去的那个数拿出来，什么都不交出。保证 `removeLast` 时盒子不空，`k` 不超过盒子里数的个数。
+例子 1：ProductOfNumbers(), add(3), add(0), add(2), getProduct(2), removeLast(), removeLast(), getProduct(1)  →  [None, None, None, None, 0, None, None, 3]
+例子 2：ProductOfNumbers(), add(2), add(5), add(4), getProduct(2), removeLast(), getProduct(2)  →  [None, None, None, None, 20, None, 10]
+参考答案代码（只给你核对答案用）：
+class ProductOfNumbers:
+
+    def __init__(self):
+        self.prefix = [1]
+        self.saved = []
+
+    def add(self, num: int) -> None:
+        if num == 0:
+            self.saved.append(self.prefix)
+            self.prefix = [1]
+        else:
+            self.prefix.append(self.prefix[-1] * num)
+
+    def removeLast(self) -> None:
+        if len(self.prefix) == 1:
+            self.prefix = self.saved.pop()
+        else:
+            self.prefix.pop()
+
+    def getProduct(self, k: int) -> int:
+        if k >= len(self.prefix):
+            return 0
+        return self.prefix[-1] // self.prefix[-1 - k]
+
+--- 🏢 大厂面试追问「乘积是正还是负」  （写进 JSON 的 vary[2]）
+面试官追问：如果数里有负数，乘起来又大得存不下，只问最后 k 个数的乘积是正、是负还是 0 呢？
+原题是：放进去的数都不是负数，`getProduct` 要交出最后 `k` 个数乘起来是多少 ；这道改成：数里可能有负数，乘积会特别大；改用 `getSign` 只说最后 `k` 个数的乘积是正数（交 1）、负数（交 -1）还是 0
+题目：还是收数字的盒子 `ProductOfNumbers`，`add` 和原题一样往里放一个数，只是这次的数可能是负数，也可能是 0。不再问乘积是多少，改问 `getSign`：最后放进去的 `k` 个数乘起来，是正数就交出 1，是负数交出 -1，是 0 就交出 0。保证 `k` 不超过已经放进去的个数。
+例子 1：ProductOfNumbers(), add(-2), add(0), add(-5), add(4), getSign(2), getSign(1), getSign(3)  →  [None, None, None, None, None, -1, 1, 0]
+例子 2：ProductOfNumbers(), add(-1), add(-2), add(-3), getSign(1), getSign(2), getSign(3)  →  [None, None, None, None, -1, 1, -1]
+参考答案代码（只给你核对答案用）：
+class ProductOfNumbers:
+
+    def __init__(self):
+        self.prefix = [0]
+
+    def add(self, num: int) -> None:
+        if num == 0:
+            self.prefix = [0]
+        elif num < 0:
+            self.prefix.append(self.prefix[-1] + 1)
+        else:
+            self.prefix.append(self.prefix[-1])
+
+    def getSign(self, k: int) -> int:
+        if k >= len(self.prefix):
+            return 0
+        if (self.prefix[-1] - self.prefix[-1 - k]) % 2 == 1:
+            return -1
+        return 1
+
+=== ID: zt-number-of-students-unable-to-eat-lunch
+原题：大厂真题 · Number of Students Unable to Eat Lunch（无法吃午餐的学生数量）
+
+--- 🍼 宝宝题「发出一个三明治」  （写进 JSON 的 baby）
+题目：食堂的记录 `wants` 有两格：第 0 格是想要圆形的人数，第 1 格是想要方形的人数。发出一个三明治 `sandwich`（0 是圆形，1 是方形），想要这种的人就少一个。交出改好的 `wants`。（一定还有人想要它。）
+例子 1：give_one([1, 3], 1)  →  [1, 2]
+例子 2：give_one([1, 3], 0)  →  [0, 3]
+参考答案代码（只给你核对答案用）：
+def give_one(wants: list[int], sandwich: int) -> list[int]:
+    wants[sandwich] -= 1
+    return wants
+
+--- 🧩 热身小题「三明治发到卡住」  （写进 JSON 的 mini）
+题目：`wants` = [想要圆形的人数, 想要方形的人数]。三明治从最上面一个个发，`sandwiches` 里 0 是圆形、1 是方形；最上面那个没人要了就卡住，后面的谁也拿不到。交出最后有几个人没吃到。
+例子 1：left_hungry([1, 3], [1, 0, 0, 1])  →  2
+例子 2：left_hungry([2, 2], [0, 1, 0, 1])  →  0
+参考答案代码（只给你核对答案用）：
+def left_hungry(wants: list[int], sandwiches: list[int]) -> int:
+    for sandwich in sandwiches:
+        if wants[sandwich] == 0:
+            break
+        wants[sandwich] -= 1
+    return wants[0] + wants[1]
+
+--- 🔀 变形题 1「三种三明治」  （写进 JSON 的 vary[0]）
+原题是：三明治只有两种：0 是圆形，1 是方形 ；这道改成：三明治有三种：0 圆形、1 方形、2 三角形，学生也各自想要其中一种
+题目：学生排队拿三明治，规则和原题一样：排第一的人喜欢最上面那个就拿走离开，不喜欢就排到队尾。这次三明治有三种：0 是圆形、1 是方形、2 是三角形。`students` 是每个学生想要的种类，`sandwiches` 是一摞三明治（第 0 个在最上面），两个一样多。交出最后有几个学生吃不到。
+例子 1：countStudents(students=[2, 0, 1], sandwiches=[0, 2, 2])  →  1
+例子 2：countStudents(students=[1, 1, 0, 0], sandwiches=[0, 1, 0, 1])  →  0
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countStudents(self, students: List[int], sandwiches: List[int]) -> int:
+        wants = [0, 0, 0]
+        for choice in students:
+            wants[choice] += 1
+        for sandwich in sandwiches:
+            if wants[sandwich] == 0:
+                break
+            wants[sandwich] -= 1
+        return wants[0] + wants[1] + wants[2]
+
+--- 🔀 变形题 2「阿姨能扔几次」  （写进 JSON 的 vary[1]）
+原题是：最上面的三明治没人要就卡住，后面的谁也拿不到 ；这道改成：卡住时阿姨可以把最上面那个扔掉，让大家接着拿，最多扔 `k` 次
+题目：学生排队拿三明治，规则和原题一样（0 圆形、1 方形）。不同的是食堂阿姨有 `k` 次机会：每当最上面的三明治谁也不要、队伍卡住时，她可以把它扔掉，用掉一次机会，大家接着拿。机会用完再卡住，就真的停了。交出最后有几个学生吃不到。
+例子 1：countStudents(students=[1, 1, 0, 0], sandwiches=[0, 0, 0, 1], k=1)  →  1
+例子 2：countStudents(students=[1, 1, 1, 0, 0, 1], sandwiches=[1, 0, 0, 0, 1, 1], k=0)  →  3
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countStudents(self, students: List[int], sandwiches: List[int], k: int) -> int:
+        wants = [0, 0]
+        for choice in students:
+            wants[choice] += 1
+        for sandwich in sandwiches:
+            if wants[sandwich] == 0:
+                if k == 0:
+                    break
+                k -= 1
+                continue
+            wants[sandwich] -= 1
+        return wants[0] + wants[1]
+
+--- 🏢 大厂面试追问「是谁没吃到」  （写进 JSON 的 vary[2]）
+面试官追问：如果不光要说几个人吃不到，还要说出是哪几个学生没吃到呢？
+原题是：只要交出有几个学生吃不到，谁先谁后都不要紧 ；这道改成：要说出是哪几个学生吃不到：交出他们的编号（从 0 开始数），从小到大排好
+题目：学生排队拿三明治，规则和原题一样（0 是圆形、1 是方形）：排第一的人喜欢最上面那个就拿走离开，不喜欢就排到队尾。`students` 是每个学生想要的种类，第 i 个学生的编号就是 i（从 0 开始）；`sandwiches` 是一摞三明治，第 0 个在最上面。交出最后吃不到的学生的编号，从小到大排好；都吃到了就交出 []。
+例子 1：hungryStudents(students=[1, 1, 1, 0, 0, 1], sandwiches=[1, 0, 0, 0, 1, 1])  →  [1, 2, 5]
+例子 2：hungryStudents(students=[1, 1, 0, 0], sandwiches=[0, 1, 0, 1])  →  []
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def hungryStudents(self, students: List[int], sandwiches: List[int]) -> List[int]:
+        wants = [0, 0]
+        for choice in students:
+            wants[choice] += 1
+        queue = deque(range(len(students)))
+        for sandwich in sandwiches:
+            if wants[sandwich] == 0:
+                break
+            while students[queue[0]] != sandwich:
+                queue.append(queue.popleft())
+            queue.popleft()
+            wants[sandwich] -= 1
+        return sorted(queue)
+
+=== ID: zt-longest-balanced-substring-ii
+原题：大厂真题 · Longest Balanced Substring II（最长的平衡子串 II）
+
+--- 🍼 宝宝题「上一步还是下一步」  （写进 JSON 的 baby）
+题目：走楼梯：你现在站在高度 `height`。下一个字母是 `letter`：是 a 就上一步（高度加 1），是 b 就下一步（高度减 1）。交出走完这一步的高度。
+例子 1：step(2, "a")  →  3
+例子 2：step(2, "b")  →  1
+参考答案代码（只给你核对答案用）：
+def step(height: int, letter: str) -> int:
+    if letter == "a":
+        return height + 1
+    return height - 1
+
+--- 🧩 热身小题「a 和 b 一样多」  （写进 JSON 的 mini）
+题目：`s` 里只有 a 和 b。找最长的连在一起的一段，里面 a 和 b 一样多，交出它的长度（没有就交 0）。试试走楼梯：碰到 a 上一步、碰到 b 下一步，用记事本 `first_seen` 记每个高度第一次在哪。
+例子 1：longest_even("abba")  →  4
+例子 2：longest_even("baabab")  →  6
+参考答案代码（只给你核对答案用）：
+def longest_even(s: str) -> int:
+    first_seen = {0: -1}
+    height = 0
+    best = 0
+    for i, letter in enumerate(s):
+        if letter == "a":
+            height += 1
+        else:
+            height -= 1
+        if height in first_seen:
+            best = max(best, i - first_seen[height])
+        else:
+            first_seen[height] = i
+    return best
+
+--- 🔀 变形题 1「有坏格子的平衡串」  （写进 JSON 的 vary[0]）
+原题是：`s` 里只有 a、b、c 三种字母 ；这道改成：`s` 里还会有 # 号（坏掉的格子），平衡的一段里不能有 #
+题目：`s` 里有字母 a、b、c，还有 # 号（坏掉的格子）。找最长的平衡子串：连在一起的一段，里面不能有 #，出现过的每种字母次数都相同。交出它的长度；一个字母都没有（全是 #）就交出 0。
+例子 1：longestBalanced(s="abc#cab")  →  3
+例子 2：longestBalanced(s="aaa#bb")  →  3
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def longestBalanced(self, s: str) -> int:
+        best = 0
+        run = 0
+        for i in range(len(s)):
+            if s[i] == "#":
+                run = 0
+            elif i > 0 and s[i] == s[i - 1]:
+                run += 1
+            else:
+                run = 1
+            best = max(best, run)
+        for x, y in [("a", "b"), ("b", "c"), ("a", "c")]:
+            first_seen = {0: -1}
+            height = 0
+            for i, letter in enumerate(s):
+                if letter == x:
+                    height += 1
+                elif letter == y:
+                    height -= 1
+                else:
+                    first_seen = {0: i}
+                    height = 0
+                if height in first_seen:
+                    best = max(best, i - first_seen[height])
+                else:
+                    first_seen[height] = i
+        first_seen = {(0, 0): -1}
+        count = {"a": 0, "b": 0, "c": 0}
+        for i, letter in enumerate(s):
+            if letter == "#":
+                first_seen = {(0, 0): i}
+                count = {"a": 0, "b": 0, "c": 0}
+                continue
+            count[letter] += 1
+            key = (count["a"] - count["b"], count["b"] - count["c"])
+            if key in first_seen:
+                best = max(best, i - first_seen[key])
+            else:
+                first_seen[key] = i
+        return best
+
+--- 🔀 变形题 2「平衡子串有几个」  （写进 JSON 的 vary[1]）
+原题是：找最长的平衡子串，交出它的长度 ；这道改成：数一数一共有几个平衡子串（开头或结尾的位置不同，就算不同的子串）
+题目：`s` 里只有 a、b、c。连在一起的一段叫子串，如果里面出现过的每种字母次数都相同，它就是平衡的。数一数 `s` 一共有几个平衡子串：开头或结尾的位置不一样，就算不同的子串，内容一样也分开算。
+例子 1：countBalanced(s="aab")  →  5
+例子 2：countBalanced(s="abc")  →  6
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countBalanced(self, s: str) -> int:
+        total = 0
+        run = 0
+        for i in range(len(s)):
+            if i > 0 and s[i] == s[i - 1]:
+                run += 1
+            else:
+                run = 1
+            total += run
+        for x, y in [("a", "b"), ("b", "c"), ("a", "c")]:
+            seen = {0: 1}
+            height = 0
+            for i, letter in enumerate(s):
+                if letter == x:
+                    height += 1
+                elif letter == y:
+                    height -= 1
+                else:
+                    seen = {0: 1}
+                    height = 0
+                    continue
+                if height in seen:
+                    total += seen[height]
+                    seen[height] += 1
+                else:
+                    seen[height] = 1
+        seen = {(0, 0): 1}
+        count = {"a": 0, "b": 0, "c": 0}
+        for i, letter in enumerate(s):
+            count[letter] += 1
+            key = (count["a"] - count["b"], count["b"] - count["c"])
+            if key in seen:
+                total += seen[key]
+                seen[key] += 1
+            else:
+                seen[key] = 1
+        return total
+
+--- 🏢 大厂面试追问「交出最长的那段」  （写进 JSON 的 vary[2]）
+面试官追问：如果不只要长度，还要把最长的那一段平衡子串交出来呢？
+原题是：找最长的平衡子串，只交出它有多长 ；这道改成：把最长的平衡子串本身交出来；一样长的有好几段时，交出开头最靠左的那段
+题目：`s` 里只有 a、b、c 三种字母。平衡子串是连在一起的一段，里面出现过的每种字母次数都一样。找出最长的平衡子串，把这一段交出来（不是交长度）；一样长的有好几段时，交出开头最靠左的那段。`s` 至少有 1 个字母。
+例子 1：longestBalancedPiece(s="abbac")  →  "abba"
+例子 2：longestBalancedPiece(s="abcab")  →  "abc"
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def longestBalancedPiece(self, s: str) -> str:
+        best_at = [0] * len(s)
+        run = 0
+        for i in range(len(s)):
+            if i > 0 and s[i] == s[i - 1]:
+                run += 1
+            else:
+                run = 1
+            best_at[i] = max(best_at[i], run)
+        for x, y in [("a", "b"), ("b", "c"), ("a", "c")]:
+            first_seen = {0: -1}
+            height = 0
+            for i, letter in enumerate(s):
+                if letter == x:
+                    height += 1
+                elif letter == y:
+                    height -= 1
+                else:
+                    first_seen = {0: i}
+                    height = 0
+                if height in first_seen:
+                    best_at[i] = max(best_at[i], i - first_seen[height])
+                else:
+                    first_seen[height] = i
+        first_seen = {(0, 0): -1}
+        count = {"a": 0, "b": 0, "c": 0}
+        for i, letter in enumerate(s):
+            count[letter] += 1
+            key = (count["a"] - count["b"], count["b"] - count["c"])
+            if key in first_seen:
+                best_at[i] = max(best_at[i], i - first_seen[key])
+            else:
+                first_seen[key] = i
+        end = best_at.index(max(best_at))
+        return s[end - best_at[end] + 1:end + 1]
+
+=== ID: zt-matrix-similarity-after-cyclic-shifts
+原题：大厂真题 · Matrix Similarity After Cyclic Shifts（循环移位后的矩阵相似检查）
+
+--- 🍼 宝宝题「排头走到队尾」  （写进 JSON 的 baby）
+题目：一排数 `row` 在排队。排在最前面的那个（排头）走到队尾，其他的都往前挪一格。交出走完以后的这一排。
+例子 1：move_first([1, 2, 3, 4])  →  [2, 3, 4, 1]
+例子 2：move_first([7, 8])  →  [8, 7]
+参考答案代码（只给你核对答案用）：
+def move_first(row: list[int]) -> list[int]:
+    return row[1:] + row[:1]
+
+--- 🧩 热身小题「往左转 k 步」  （写进 JSON 的 mini）
+题目：给你一行数 `row` 和步数 `k`。每一步把最左边的数搬到最右边，转 `k` 步后变成什么样？`k` 可能比 `row` 的长度大很多。试试先用 `k % len(row)` 算出真正要转几步，再用切片拼起来。
+例子 1：turn_left([1, 2, 3, 4], 1)  →  [2, 3, 4, 1]
+例子 2：turn_left([1, 2, 3, 4], 6)  →  [3, 4, 1, 2]
+参考答案代码（只给你核对答案用）：
+def turn_left(row: list[int], k: int) -> list[int]:
+    shift = k % len(row)
+    return row[shift:] + row[:shift]
+
+--- 🔀 变形题 1「有几行变了样」  （写进 JSON 的 vary[0]）
+原题是：问转 `k` 次后整张表格还和原来一样吗，交出 True 或 False ；这道改成：数一数转 `k` 次后有几行和原来不一样了，交出行数
+题目：一张数字表格 `mat`：第 0、2、4……行每次往左转一格，第 1、3、5……行每次往右转一格。转 `k` 次以后，数一数有几行和原来不一样了，交出这个行数（全都没变就交出 0）。
+例子 1：countChangedRows(mat=[[1, 2, 1, 2], [3, 3, 3, 3], [1, 2, 3, 4]], k=2)  →  1
+例子 2：countChangedRows(mat=[[1, 2, 3], [4, 5, 6], [7, 8, 9]], k=4)  →  3
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countChangedRows(self, mat: List[List[int]], k: int) -> int:
+        shift = k % len(mat[0])
+        count = 0
+        for row in mat:
+            if row[shift:] + row[:shift] != row:
+                count += 1
+        return count
+
+--- 🔀 变形题 2「转完像不像目标」  （写进 JSON 的 vary[1]）
+原题是：转 `k` 次后要和原来的表格一样，往左往右都能用同一种办法查 ；这道改成：转 `k` 次后要变成另一张表格 `target`，往左转和往右转就得分开算了
+题目：两张一样大的表格 `mat` 和 `target`。`mat` 的第 0、2、4……行每次往左转一格，第 1、3、5……行每次往右转一格。转 `k` 次以后，`mat` 会不会正好变成 `target`？会就交出 True，不会就交出 False。
+例子 1：canBecome(mat=[[1, 2, 3], [4, 5, 6]], target=[[2, 3, 1], [6, 4, 5]], k=1)  →  True
+例子 2：canBecome(mat=[[1, 2, 3], [4, 5, 6]], target=[[2, 3, 1], [5, 6, 4]], k=1)  →  False
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def canBecome(self, mat: List[List[int]], target: List[List[int]], k: int) -> bool:
+        shift = k % len(mat[0])
+        for i, row in enumerate(mat):
+            if i % 2 == 0:
+                moved = row[shift:] + row[:shift]
+            else:
+                moved = row[-shift:] + row[:-shift]
+            if moved != target[i]:
+                return False
+        return True
+
+--- 🏢 大厂面试追问「最少转几次变回来」  （写进 JSON 的 vary[2]）
+面试官追问：如果不给 k，要你算出最少转几次，表格就又变回原来的样子呢？
+原题是：给你转的次数 `k`，问转完以后还和原来一样吗 ；这道改成：不给 `k` 了：找出最少要转几次（至少转 1 次），整张表格又变回原来的样子
+题目：数字表格 `mat` 的每一行一样长。和原题一样，第 0、2、4……行每次往左转一格，第 1、3、5……行每次往右转一格。最少转几次（至少转 1 次），整张表格又和原来一模一样？交出这个次数。转的次数等于一行的长度时一定会变回来，所以答案一定有。
+例子 1：smallestSimilarStep(mat=[[1, 2, 1, 2], [5, 5, 5, 5]])  →  2
+例子 2：smallestSimilarStep(mat=[[1, 2, 3]])  →  3
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def areSimilar(self, mat: List[List[int]], k: int) -> bool:
+        shift = k % len(mat[0])
+        for row in mat:
+            if row[shift:] + row[:shift] != row:
+                return False
+        return True
+
+    def smallestSimilarStep(self, mat: List[List[int]]) -> int:
+        for k in range(1, len(mat[0]) + 1):
+            if self.areSimilar(mat, k):
+                return k
+
+=== ID: zt-maximum-number-of-balloons
+原题：大厂真题 · Maximum Number of Balloons（“气球” 的最大数量）
+
+--- 🍼 宝宝题「一种材料够做几份」  （写进 JSON 的 baby）
+题目：做一份三明治要 `need` 片面包，你手里有 `have` 片面包。最多能做几份？剩下不够一份的不算，交出这个数。
+例子 1：portions(5, 2)  →  2
+例子 2：portions(3, 1)  →  3
+参考答案代码（只给你核对答案用）：
+def portions(have: int, need: int) -> int:
+    return have // need
+
+--- 🧩 热身小题「最多能做几份」  （写进 JSON 的 mini）
+题目：做一份三明治要好几种材料：第 `i` 种要 `need[i]` 个，你手里有 `have[i]` 个。最多能做几份？先用整除 `//` 算每种材料够做几份，再看最不够的那种（木桶短板）。
+例子 1：most_made([3, 5], [1, 2])  →  2
+例子 2：most_made([10, 1, 7], [2, 1, 1])  →  1
+参考答案代码（只给你核对答案用）：
+def most_made(have: list[int], need: list[int]) -> int:
+    best = have[0] // need[0]
+    for i in range(len(need)):
+        best = min(best, have[i] // need[i])
+    return best
+
+--- 🔀 变形题 1「还要买几个字母」  （写进 JSON 的 vary[0]）
+原题是：问用 `text` 里的字母最多能拼出几个 balloon ；这道改成：要拼正好 `n` 个 balloon，手里的字母不够，问还要买几个字母
+题目：`text` 是一串小写字母，每个字母最多用一次。你要拼出 `n` 个单词 balloon（气球），手里的字母不够就要去买。交出最少还要买几个字母。
+例子 1：lettersToBuy(text="nlaebolko", n=2)  →  7
+例子 2：lettersToBuy(text="balloon", n=1)  →  0
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def lettersToBuy(self, text: str, n: int) -> int:
+        have = Counter(text)
+        need = Counter("balloon")
+        missing = 0
+        for letter, amount in need.items():
+            missing += max(0, amount * n - have[letter])
+        return missing
+
+--- 🔀 变形题 2「有万能问号的气球」  （写进 JSON 的 vary[1]）
+原题是：`text` 里只有普通的小写字母，每个字母只能当它自己用 ；这道改成：`text` 里还有问号 ?，一个问号可以当成任何一个字母用（也只能用一次）
+题目：`text` 里有小写字母和问号 ?。每个字符最多用一次，一个问号可以当成任何一个字母。最多能拼出几个单词 balloon（气球）？交出这个数。
+例子 1：maxNumberOfBalloons(text="balon??")  →  1
+例子 2：maxNumberOfBalloons(text="nlaebolko")  →  1
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def maxNumberOfBalloons(self, text: str) -> int:
+        have = Counter(text)
+        need = Counter("balloon")
+        best = 0
+        while True:
+            missing = 0
+            for letter, amount in need.items():
+                missing += max(0, amount * (best + 1) - have[letter])
+            if missing > have["?"]:
+                return best
+            best += 1
+
+--- 🏢 大厂面试追问「边来边拼气球」  （写进 JSON 的 vary[2]）
+面试官追问：如果字母是一个一个流进来的，每来一个都要马上说出现在最多能拼几个气球呢？
+原题是：一次给你整串 `text`，只问最后最多能拼几个 balloon ；这道改成：字母一个一个送来：每来一个字母，都要说出到现在为止最多能拼几个 balloon，交出一排答案
+题目：`text` 里的小写字母是一个一个送来的。每送来一个字母，都要说出：用到现在为止送来的所有字母（每个字母最多用一次），最多能拼出几个单词 balloon（气球）。把每一次的答案按顺序放进列表交出；`text` 是空的就交出 []。
+例子 1：balloonsSoFar(text="balloon")  →  [0, 0, 0, 0, 0, 0, 1]
+例子 2：balloonsSoFar(text="nlaebolko")  →  [0, 0, 0, 0, 0, 0, 0, 0, 1]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def balloonsSoFar(self, text: str) -> List[int]:
+        have = Counter()
+        need = Counter("balloon")
+        answers = []
+        for ch in text:
+            have[ch] += 1
+            best = len(text)
+            for letter, amount in need.items():
+                best = min(best, have[letter] // amount)
+            answers.append(best)
+        return answers
+
+=== ID: zt-maximum-gap
+原题：大厂真题 · Maximum Gap（最大间距）
+
+--- 🍼 宝宝题「从这块跳到那块」  （写进 JSON 的 baby）
+题目：两块石头上各写着几个数：`left` 是前一块，`right` 是后一块，后一块上的数都比前一块的大。从前一块上最大的数跳到后一块上最小的数，差多少？交出这个差。
+例子 1：jump([1, 3], [8, 7])  →  4
+例子 2：jump([8, 7], [10])  →  2
+参考答案代码（只给你核对答案用）：
+def jump(left: list[int], right: list[int]) -> int:
+    return min(right) - max(left)
+
+--- 🧩 热身小题「跨桶的最大差」  （写进 JSON 的 mini）
+题目：数已经按大小分进了桶：`buckets[i]` 是第 `i` 号桶里的数（没排好，也可能是空的），左边桶的数都比右边桶的小。每个有数的桶，用它最小的数减前一个有数的桶里最大的数。交出最大的差，不到两个有数的桶就交 0。
+例子 1：cross_gap([[1, 3], [], [8, 7], [10]])  →  4
+例子 2：cross_gap([[5], [9, 6]])  →  1
+参考答案代码（只给你核对答案用）：
+def cross_gap(buckets: list[list[int]]) -> int:
+    best = 0
+    previous_max = None
+    for bucket in buckets:
+        if not bucket:
+            continue
+        if previous_max is not None:
+            best = max(best, min(bucket) - previous_max)
+        previous_max = max(bucket)
+    return best
+
+--- 🔀 变形题 1「圆形跑道最大空当」  （写进 JSON 的 vary[0]）
+原题是：数排在一条直线上，只看排好以后相邻两个数的差 ；这道改成：数站在一圈长 `m` 的圆形跑道上，最大的和最小的也算相邻（绕过去的那一段）
+题目：一条圆形跑道一圈长 `m`，位置是 0 到 `m` 减 1。`nums` 是每个人站的位置（可能有人站在一起）。顺着跑道走，相邻两个人之间空出来的路最长有多长？位置最大的人往前走、绕过 0 点回到位置最小的人，这一段也算。大家都站在同一个位置时交出 `m`。
+例子 1：maximumCircleGap(nums=[1, 4, 6], m=10)  →  5
+例子 2：maximumCircleGap(nums=[3, 6, 9, 1], m=10)  →  3
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def maximumCircleGap(self, nums: List[int], m: int) -> int:
+        low = min(nums)
+        high = max(nums)
+        if low == high:
+            return m
+        width = max(1, (high - low) // (len(nums) - 1))
+        bucket_count = (high - low) // width + 1
+        bucket_min = [float("inf")] * bucket_count
+        bucket_max = [float("-inf")] * bucket_count
+        for number in nums:
+            index = (number - low) // width
+            bucket_min[index] = min(bucket_min[index], number)
+            bucket_max[index] = max(bucket_max[index], number)
+        best_gap = low + m - high
+        previous_max = low
+        for index in range(bucket_count):
+            if bucket_min[index] == float("inf"):
+                continue
+            best_gap = max(best_gap, bucket_min[index] - previous_max)
+            previous_max = bucket_max[index]
+        return best_gap
+
+--- 🔀 变形题 2「最大间距是哪两个数」  （写进 JSON 的 vary[1]）
+原题是：交出排好后相邻两个数的最大差是多少 ；这道改成：交出差最大的那两个相邻的数 [小的, 大的]；好几对一样大时，交出最小的那一对
+题目：给你一串乱序的整数 `nums`。把它们从小到大排好后，相邻两个数差最大的是哪一对？交出 [小的那个, 大的那个]。有好几对差一样大时，交出最小的那一对；不到两个不同的数就交出 []。
+例子 1：maximumGapPair(nums=[3, 6, 9, 1])  →  [3, 6]
+例子 2：maximumGapPair(nums=[10])  →  []
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def maximumGapPair(self, nums: List[int]) -> List[int]:
+        low = min(nums)
+        high = max(nums)
+        if low == high:
+            return []
+        width = max(1, (high - low) // (len(nums) - 1))
+        bucket_count = (high - low) // width + 1
+        bucket_min = [float("inf")] * bucket_count
+        bucket_max = [float("-inf")] * bucket_count
+        for number in nums:
+            index = (number - low) // width
+            bucket_min[index] = min(bucket_min[index], number)
+            bucket_max[index] = max(bucket_max[index], number)
+        best_gap = 0
+        best_pair = []
+        previous_max = low
+        for index in range(bucket_count):
+            if bucket_min[index] == float("inf"):
+                continue
+            if bucket_min[index] - previous_max > best_gap:
+                best_gap = bucket_min[index] - previous_max
+                best_pair = [previous_max, bucket_min[index]]
+            previous_max = bucket_max[index]
+        return best_pair
+
+--- 🏢 大厂面试追问「带小数的最大间距」  （写进 JSON 的 vary[2]）
+面试官追问：如果数里有小数（比如 2.5），这个分桶的办法还能用吗？要怎么改？
+原题是：`nums` 里都是整数，桶宽用整除算出来，最少是 1 ；这道改成：`nums` 里的数可以带小数点（比如 2.5），也可能是负数，桶宽也就不一定是整数了
+题目：`nums` 是一串乱序的数，可以带小数点（比如 2.5），也可能是负数。把它们从小到大排好后，相邻两个数最多差多少？交出这个差；不到 2 个数，或者数全都一样，就交出 0。还是要用分桶的办法做，不用排序。
+例子 1：maximumGap(nums=[1.5, 4.25, 3, 9.5])  →  5.25
+例子 2：maximumGap(nums=[-2.5, 0.5, -1])  →  1.5
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def maximumGap(self, nums: List[float]) -> float:
+        low = min(nums)
+        high = max(nums)
+        if low == high:
+            return 0
+        width = (high - low) / (len(nums) - 1)
+        bucket_count = len(nums)
+        bucket_min = [float("inf")] * bucket_count
+        bucket_max = [float("-inf")] * bucket_count
+        for number in nums:
+            index = int((number - low) / width)
+            bucket_min[index] = min(bucket_min[index], number)
+            bucket_max[index] = max(bucket_max[index], number)
+        best_gap = 0
+        previous_max = low
+        for index in range(bucket_count):
+            if bucket_min[index] == float("inf"):
+                continue
+            best_gap = max(best_gap, bucket_min[index] - previous_max)
+            previous_max = bucket_max[index]
+        return best_gap
+
+=== ID: zt-check-if-the-sentence-is-pangram
+原题：大厂真题 · Check if the Sentence Is Pangram（判断句子是否为全字母句）
+
+--- 🍼 宝宝题「一共几个字母」  （写进 JSON 的 baby）
+题目：给你一串小写字母 `s`，数一数里面一共有几个字母（一样的字母也每个都算），交出这个数。
+例子 1：count_letters("hello")  →  5
+例子 2：count_letters("aaa")  →  3
+参考答案代码（只给你核对答案用）：
+def count_letters(s: str) -> int:
+    return len(s)
+
+--- 🧩 热身小题「数一数有几种字母」  （写进 JSON 的 mini）
+题目：给你一串小写字母 `s`，数一数里面有几种不同的字母（一样的字母只算一种）。试试把字母倒进集合（set：不装重复东西的袋子），再数袋子里有几个。
+例子 1：kinds("hello")  →  4
+例子 2：kinds("aaa")  →  1
+参考答案代码（只给你核对答案用）：
+def kinds(s: str) -> int:
+    letters = set(s)
+    return len(letters)
+
+--- 🔀 变形题 1「真句子也全字母」  （写进 JSON 的 vary[0]）
+原题是：`sentence` 里只有小写字母 ；这道改成：`sentence` 是一句真的英文句子：有大写字母，单词之间还有空格
+题目：`sentence` 是一句英文，里面有大写字母、小写字母和空格（没有别的符号）。大写和小写算同一个字母，比如 T 和 t 都算 t。26 个英文字母是不是每一个都至少出现了一次？是就交出 True，不是就交出 False。
+例子 1：checkIfPangram(sentence="The quick brown fox jumps over the lazy dog")  →  True
+例子 2：checkIfPangram(sentence="Hello World")  →  False
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def checkIfPangram(self, sentence: str) -> bool:
+        letters = set(sentence.lower())
+        letters.discard(" ")
+        return len(letters) == 26
+
+--- 🔀 变形题 2「每个字母出现 k 次」  （写进 JSON 的 vary[1]）
+原题是：26 个字母每一个至少出现 1 次就行 ；这道改成：26 个字母每一个都要至少出现 `k` 次
+题目：`sentence` 是一句只有小写字母的话，`k` 是一个至少为 1 的整数。26 个英文字母是不是每一个都在句子里出现了至少 `k` 次？是就交出 True，有一个不够就交出 False。
+例子 1：checkIfPangram(sentence="thequickbrownfoxjumpsoverthelazydog", k=2)  →  False
+例子 2：checkIfPangram(sentence="abcdefghijklmnopqrstuvwxyzzyxwvutsrqponmlkjihgfedcba", k=2)  →  True
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def checkIfPangram(self, sentence: str, k: int) -> bool:
+        letters = set(sentence)
+        enough = 0
+        for c in letters:
+            if sentence.count(c) >= k:
+                enough += 1
+        return enough == 26
+
+--- 🏢 大厂面试追问「缺了哪几个字母」  （写进 JSON 的 vary[2]）
+面试官追问：如果不是全字母句，还要说出缺了哪几个字母，怎么改？
+原题是：只问 26 个字母是不是都有，交出 True 或 False ；这道改成：要说出缺了哪几个字母：按 a 到 z 的顺序拼成一串交出，一个不缺就交出空串
+题目：`sentence` 是一句只有小写字母的话。26 个英文字母里，有哪些一次都没出现？按 a 到 z 的顺序把它们拼成一串交出；26 个字母都有，就交出空串 ""。
+例子 1：missingLetters(sentence="thequickbrownfoxjumpsoverthelazycat")  →  "dg"
+例子 2：missingLetters(sentence="thequickbrownfoxjumpsoverthelazydog")  →  ""
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def missingLetters(self, sentence: str) -> str:
+        letters = set(sentence)
+        missing = ""
+        for ch in "abcdefghijklmnopqrstuvwxyz":
+            if ch not in letters:
+                missing += ch
+        return missing
+
+=== ID: zt-check-if-strings-can-be-made-equal-with-operations-ii
+原题：大厂真题 · Check if Strings Can be Made Equal With Operations II（判断通过操作能否让字符串相等 II）
+
+--- 🍼 宝宝题「隔一个拿一个」  （写进 JSON 的 baby）
+题目：一串字母 `s` 排成一排，位置从 0 开始数。从位置 `start`（0 或 1）开始，隔一个拿一个字母，按顺序拼成一串交出。`start` 是 0 就拿 0、2、4……号，是 1 就拿 1、3、5……号。
+例子 1：every_other("abcdef", 0)  →  "ace"
+例子 2：every_other("abcdef", 1)  →  "bdf"
+参考答案代码（只给你核对答案用）：
+def every_other(s: str, start: int) -> str:
+    return s[start::2]
+
+--- 🧩 热身小题「同一组的字母比一比」  （写进 JSON 的 mini）
+题目：两个一样长的字符串 `s1`、`s2`，和开头 `start`（0 或 1）。两边都从 `start` 开始隔一个拿一个字母（`start` 是 0 就拿 0、2、4……号）。拿出的字母，两边每种是不是一样多？是交出 True，不是交出 False。
+例子 1：same_group("abcd", "cbad", 0)  →  True
+例子 2：same_group("abcd", "cbad", 1)  →  True
+参考答案代码（只给你核对答案用）：
+from collections import Counter
+def same_group(s1: str, s2: str, start: int) -> bool:
+    group1 = s1[start::2]
+    group2 = s2[start::2]
+    return Counter(group1) == Counter(group2)
+
+--- 🔀 变形题 1「隔两个换一换」  （写进 JSON 的 vary[0]）
+原题是：能对调的两个字母，位置要相差偶数（2 的倍数） ；这道改成：能对调的两个字母，位置要相差 3 的倍数（相差 3、6、9……）
+题目：两个一样长的小写字母串 `s1` 和 `s2`。每次可以在同一串里选两个位置，位置号相差 3 的倍数（比如 0 和 3、1 和 7），把这两个字母对调，想换几次都行。问能不能让 `s1` 和 `s2` 变得一模一样？能就交出 True，不能就交出 False。
+例子 1：checkStrings(s1="abcdef", s2="dbcaef")  →  True
+例子 2：checkStrings(s1="abcabc", s2="abcacb")  →  False
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def checkStrings(self, s1: str, s2: str) -> bool:
+        group0_same = Counter(s1[0::3]) == Counter(s2[0::3])
+        group1_same = Counter(s1[1::3]) == Counter(s2[1::3])
+        group2_same = Counter(s1[2::3]) == Counter(s2[2::3])
+        return group0_same and group1_same and group2_same
+
+--- 🔀 变形题 2「开头变成另一串」  （写进 JSON 的 vary[1]）
+原题是：`s1` 和 `s2` 一样长，要整串变得一模一样 ；这道改成：`s2` 可以比 `s1` 短：只在 `s1` 里换，让 `s1` 开头的一段正好变成 `s2`
+题目：`s1` 和 `s2` 是小写字母串，`s2` 不比 `s1` 长。只能在 `s1` 里对调字母：每次选两个位置号相差偶数的字母对调，想换几次都行。能不能让 `s1` 开头的那一段（和 `s2` 一样长）正好变成 `s2`？能就交出 True，不能就交出 False。
+例子 1：checkStrings(s1="abcab", s2="ba")  →  True
+例子 2：checkStrings(s1="abcd", s2="bb")  →  False
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def checkStrings(self, s1: str, s2: str) -> bool:
+        even_ok = Counter(s2[0::2]) <= Counter(s1[0::2])
+        odd_ok = Counter(s2[1::2]) <= Counter(s1[1::2])
+        return even_ok and odd_ok
+
+--- 🏢 大厂面试追问「围成一圈再对调」  （写进 JSON 的 vary[2]）
+面试官追问：如果字符串首尾连成一个圈，往两个方向数都可以，答案会变吗？
+原题是：字母排成一条直线，位置相差偶数的两个字母才能对调 ；这道改成：字母围成一个圈（最后一个接着第一个）：两个位置往前数或往后数，只要有一边相差偶数步就能对调
+题目：`s1`、`s2` 是一样长的小写字母串。把 `s1` 的字母围成一个圈，最后一个后面接着第一个。圈上的两个位置，顺着数或倒着数，只要有一个方向相差偶数步，就能把这两个字母对调，次数不限。能把 `s1` 变成 `s2` 就交出 True，不能就交出 False。
+例子 1：checkRingStrings(s1="abc", s2="bac")  →  True
+例子 2：checkRingStrings(s1="abcd", s2="badc")  →  False
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def checkRingStrings(self, s1: str, s2: str) -> bool:
+        if len(s1) % 2 == 1:
+            return Counter(s1) == Counter(s2)
+        even_same = Counter(s1[0::2]) == Counter(s2[0::2])
+        odd_same = Counter(s1[1::2]) == Counter(s2[1::2])
+        return even_same and odd_same
+
+=== ID: zt-pairs-of-songs-with-total-durations-divisible-by-60
+原题：大厂真题 · Pairs of Songs With Total Durations Divisible by 60（总持续时间可被 60 整除的歌曲）
+
+--- 🍼 宝宝题「还差几秒到整分钟」  （写进 JSON 的 baby）
+题目：一首歌长 `seconds` 秒。再加上几秒，加起来就正好是整分钟（60 的倍数）？交出要加的秒数（0 到 59）；本来就是整分钟，就交出 0。
+例子 1：partner_of(40)  →  20
+例子 2：partner_of(80)  →  40
+参考答案代码（只给你核对答案用）：
+def partner_of(seconds: int) -> int:
+    partner = (60 - seconds % 60) % 60
+    return partner
+
+--- 🧩 热身小题「前面有几首能配对」  （写进 JSON 的 mini）
+题目：`before` 是前面几首歌的秒数，又来了一首 `seconds` 秒的歌。两首加起来能被 60 整除，就能配成一对。前面有几首能和它配对？只看除以 60 的余数：余 20 配余 40，余 0 配余 0。
+例子 1：partners_before([20, 80, 30], 40)  →  2
+例子 2：partners_before([60, 120, 45], 180)  →  2
+参考答案代码（只给你核对答案用）：
+def partners_before(before: list[int], seconds: int) -> int:
+    partner = (60 - seconds % 60) % 60
+    count = 0
+    for b in before:
+        if b % 60 == partner:
+            count += 1
+    return count
+
+--- 🔀 变形题 1「相差整分钟的歌」  （写进 JSON 的 vary[0]）
+原题是：两首歌加起来的秒数能被 60 整除，才算一对 ；这道改成：改成两首歌相差的秒数（长的减短的）能被 60 整除，才算一对
+题目：给你一串歌的时长 `time`（每首歌几秒）。挑两首不同的歌，长的减短的，差能被 60 整除就算一对（一样长时差是 0，0 也能被 60 整除，也算）。数一数一共有几对。
+例子 1：numPairsDiffDivisibleBy60(time=[20, 80, 30, 140])  →  3
+例子 2：numPairsDiffDivisibleBy60(time=[60, 60, 60])  →  3
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def numPairsDiffDivisibleBy60(self, time: List[int]) -> int:
+        remainder_count = [0] * 60
+        pairs = 0
+        for seconds in time:
+            remainder = seconds % 60
+            partner = remainder
+            pairs += remainder_count[partner]
+            remainder_count[remainder] += 1
+        return pairs
+
+--- 🔀 变形题 2「不挨着的歌配对」  （写进 JSON 的 vary[1]）
+原题是：只要加起来能被 60 整除，哪两首歌都能配成一对，挨着的也行 ；这道改成：在列表里紧挨着的两首歌不能配对，中间至少要隔着一首
+题目：给你一串歌的时长 `time`（每首歌几秒）。挑两首歌，加起来的秒数能被 60 整除就是一对；但是在列表里紧挨着的两首不算，中间至少要隔着一首歌。数一数一共有几对。
+例子 1：numPairsNotAdjacent(time=[20, 40, 100])  →  1
+例子 2：numPairsNotAdjacent(time=[30, 30, 30])  →  1
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def numPairsNotAdjacent(self, time: List[int]) -> int:
+        remainder_count = [0] * 60
+        pairs = 0
+        for i, seconds in enumerate(time):
+            remainder = seconds % 60
+            partner = (60 - remainder) % 60
+            pairs += remainder_count[partner]
+            if i >= 1:
+                remainder_count[time[i - 1] % 60] += 1
+        return pairs
+
+--- 🏢 大厂面试追问「三首歌凑整分钟」  （写进 JSON 的 vary[2]）
+面试官追问：如果不是挑两首，而是挑三首歌，三首加起来的秒数是 60 的倍数，一共有几组呢？
+原题是：每次挑两首歌，两首加起来的秒数能被 60 整除就算一对 ；这道改成：每次挑三首不同的歌，三首加起来的秒数能被 60 整除才算一组
+题目：给你一串歌的时长 `time`（每首歌几秒）。从里面挑三首不同的歌（时长可以一样，但不能是同一首；不管顺序，同样的三首只算一组），三首加起来的秒数能被 60 整除就算一组。数一数一共有几组。
+例子 1：numTriplesDivisibleBy60(time=[10, 20, 30, 40, 50])  →  2
+例子 2：numTriplesDivisibleBy60(time=[60, 60, 60, 60])  →  4
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def numTriplesDivisibleBy60(self, time: List[int]) -> int:
+        remainder_count = [0] * 60
+        pair_count = [0] * 60
+        triples = 0
+        for seconds in time:
+            remainder = seconds % 60
+            partner = (60 - remainder) % 60
+            triples += pair_count[partner]
+            for other in range(60):
+                pair_count[(other + remainder) % 60] += remainder_count[other]
+            remainder_count[remainder] += 1
+        return triples
+
+=== ID: zt-relative-ranks
+原题：大厂真题 · Relative Ranks（相对名次）
+
+--- 🍼 宝宝题「边数边记名次」  （写进 JSON 的 baby）
+题目：小朋友已经按分数从高到低排好队，名字依次写在 `names` 里。站第一个的是第 1 名，第二个是第 2 名……做一本记事本（字典）：名字 → 名次，交出这本记事本。
+例子 1：place_book(["amy", "bob", "cat"])  →  {"amy": 1, "bob": 2, "cat": 3}
+例子 2：place_book(["zoe"])  →  {"zoe": 1}
+参考答案代码（只给你核对答案用）：
+def place_book(names: list[str]) -> dict[str, int]:
+    place_of = {}
+    for place, name in enumerate(names):
+        place_of[name] = place + 1
+    return place_of
+
+--- 🧩 热身小题「每人排第几名」  （写进 JSON 的 mini）
+题目：`score` 是每个人的分数（没有一样的），分数越高越靠前，最高的是第 1 名。按原来的顺序，交出每个人是第几名。试试先从高到低排好，再用字典记下「分数 → 名次」。
+例子 1：places([10, 3, 8, 9, 4])  →  [1, 5, 3, 2, 4]
+例子 2：places([5, 4, 3, 2, 1])  →  [1, 2, 3, 4, 5]
+参考答案代码（只给你核对答案用）：
+def places(score: list[int]) -> list[int]:
+    ranked = sorted(score, reverse=True)
+    place_of = {}
+    for place, points in enumerate(ranked):
+        place_of[points] = place + 1
+    answer = []
+    for points in score:
+        answer.append(place_of[points])
+    return answer
+
+--- 🔀 变形题 1「高尔夫球的名次」  （写进 JSON 的 vary[0]）
+原题是：分数越高名次越好：分数最高的拿金牌 ；这道改成：分数越低名次越好（像高尔夫球，杆数越少越厉害）：杆数最少的拿金牌
+题目：高尔夫球比赛里，杆数越少越厉害。给你每位选手打了几杆 `score`（每个人都不一样）。杆数最少的拿 "Gold Medal"，第二少的拿 "Silver Medal"，第三少的拿 "Bronze Medal"，其余的人写名次数字（比如 "4"）。按原来的顺序交出每个人得到的东西。
+例子 1：findGolfRanks(score=[5, 4, 3, 2, 1])  →  ["5", "4", "Bronze Medal", "Silver Medal", "Gold Medal"]
+例子 2：findGolfRanks(score=[72, 68, 75, 70])  →  ["Bronze Medal", "Gold Medal", "4", "Silver Medal"]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def findGolfRanks(self, score: List[int]) -> List[str]:
+        medals = ["Gold Medal", "Silver Medal", "Bronze Medal"]
+        ranked = sorted(score)
+        place_of = {}
+        for place, points in enumerate(ranked):
+            place_of[points] = place
+        answer = []
+        for points in score:
+            place = place_of[points]
+            if place < 3:
+                answer.append(medals[place])
+            else:
+                answer.append(str(place + 1))
+        return answer
+
+--- 🔀 变形题 2「可以并列的名次」  （写进 JSON 的 vary[1]）
+原题是：每个人的分数都不一样，名次不会并列 ；这道改成：分数可能一样：一样的分数名次也一样（并列），名次等于比他分数高的人数加 1
+题目：给你每位运动员的分数 `score`，分数可能一样。一个人的名次 = 比他分数高的人数 + 1，所以分数一样的人名次也一样。第 1 名拿 "Gold Medal"，第 2 名拿 "Silver Medal"，第 3 名拿 "Bronze Medal"，第 4 名以后写名次数字（比如 "4"）。按原来的顺序交出每个人得到的东西。
+例子 1：findRanksWithTies(score=[5, 5, 4])  →  ["Gold Medal", "Gold Medal", "Bronze Medal"]
+例子 2：findRanksWithTies(score=[10, 3, 10, 8])  →  ["Gold Medal", "4", "Gold Medal", "Bronze Medal"]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def findRanksWithTies(self, score: List[int]) -> List[str]:
+        medals = ["Gold Medal", "Silver Medal", "Bronze Medal"]
+        ranked = sorted(score, reverse=True)
+        place_of = {}
+        for place, points in enumerate(ranked):
+            if points not in place_of:
+                place_of[points] = place
+        answer = []
+        for points in score:
+            place = place_of[points]
+            if place < 3:
+                answer.append(medals[place])
+            else:
+                answer.append(str(place + 1))
+        return answer
+
+--- 🏢 大厂面试追问「边比边发奖」  （写进 JSON 的 vary[2]）
+面试官追问：如果运动员是一个一个比完的，每个人一比完就要马上公布他当时的名次，怎么改？
+原题是：等所有人都比完，再按全部分数排名次 ；这道改成：每个人一比完，就按他在已经比完的人里排第几马上发奖（后来的人不改前面的奖）
+题目：运动员一个接一个比完，`score` 按比完的先后给出每人的分数（分数都不一样）。每个人一比完，就看他在已经比完的人（包括他自己）里排第几：第 1 名发 "Gold Medal"，第 2 名 "Silver Medal"，第 3 名 "Bronze Medal"，第 4 名以后写名次数字（比如 "4"）。按先后顺序交出每个人当时拿到的东西。
+例子 1：findLiveRanks(score=[5, 9, 7, 3, 8])  →  ["Gold Medal", "Gold Medal", "Silver Medal", "4", "Silver Medal"]
+例子 2：findLiveRanks(score=[1, 2, 3, 4])  →  ["Gold Medal", "Gold Medal", "Gold Medal", "Gold Medal"]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def findLiveRanks(self, score: List[int]) -> List[str]:
+        medals = ["Gold Medal", "Silver Medal", "Bronze Medal"]
+        ranked = []
+        answer = []
+        for points in score:
+            place = 0
+            while place < len(ranked) and ranked[place] > points:
+                place += 1
+            ranked.insert(place, points)
+            if place < 3:
+                answer.append(medals[place])
+            else:
+                answer.append(str(place + 1))
+        return answer
+
+=== ID: zt-walking-robot-simulation
+原题：大厂真题 · Walking Robot Simulation（模拟行走机器人）
+
+--- 🍼 宝宝题「下一格有没有障碍」  （写进 JSON 的 baby）
+题目：机器人站在 `pos`，也就是 [x, y]；`move` 是 [dx, dy]：走一步，x 加上 dx，y 加上 dy。障碍物的位置都写在 `obstacles` 里。下一步要踩的格子是障碍物，就交出 True，不是就交出 False。
+例子 1：bump([0, 2], [0, 1], [[0, 3]])  →  True
+例子 2：bump([0, 0], [1, 0], [[0, 3]])  →  False
+参考答案代码（只给你核对答案用）：
+def bump(pos: list[int], move: list[int], obstacles: list[list[int]]) -> bool:
+    x, y = pos
+    dx, dy = move
+    return [x + dx, y + dy] in obstacles
+
+--- 🧩 热身小题「一步一步往前走」  （写进 JSON 的 mini）
+题目：机器人站在 `pos = [x, y]`，`move = [dx, dy]`：每走一步，`x` 加上 `dx`、`y` 加上 `dy`。它要走 `k` 步，但下一格有障碍物（在 `obstacles` 里）就停下，剩下的步不走了。交出它最后站在哪。试试把障碍物放进集合，一查就知道。
+例子 1：walk([0, 0], [0, 1], 4, [[0, 3]])  →  [0, 2]
+例子 2：walk([1, 1], [1, 0], 3, [])  →  [4, 1]
+参考答案代码（只给你核对答案用）：
+def walk(pos: list[int], move: list[int], k: int, obstacles: list[list[int]]) -> list[int]:
+    blocked = {(ox, oy) for ox, oy in obstacles}
+    x, y = pos
+    dx, dy = move
+    for _ in range(k):
+        if (x + dx, y + dy) in blocked:
+            break
+        x += dx
+        y += dy
+    return [x, y]
+
+--- 🔀 变形题 1「机器人最后停在哪」  （写进 JSON 的 vary[0]）
+原题是：交出机器人离原点最远时距离的平方 ；这道改成：交出机器人做完所有命令以后停在哪一格 [x, y]
+题目：机器人从 (0, 0) 面朝北出发，照着 `commands` 做：-2 是左转 90 度，-1 是右转 90 度，1 到 9 是往前走几步。`obstacles` 是障碍物的坐标，前面一格有障碍物就停在它跟前，接着做下一条命令。交出做完所有命令以后机器人所在的位置 [x, y]。
+例子 1：robotFinalPosition(commands=[4, -1, 3], obstacles=[])  →  [3, 4]
+例子 2：robotFinalPosition(commands=[4, -1, 4, -2, 4], obstacles=[[2, 4]])  →  [1, 8]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def robotFinalPosition(self, commands: list[int], obstacles: list[list[int]]) -> list[int]:
+        blocked = {(ox, oy) for ox, oy in obstacles}
+        moves = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+        facing = 0
+        x = 0
+        y = 0
+        for command in commands:
+            if command == -1:
+                facing = (facing + 1) % 4
+            elif command == -2:
+                facing = (facing + 3) % 4
+            else:
+                dx, dy = moves[facing]
+                for _ in range(command):
+                    if (x + dx, y + dy) in blocked:
+                        break
+                    x += dx
+                    y += dy
+        return [x, y]
+
+--- 🔀 变形题 2「八个方向的机器人」  （写进 JSON 的 vary[1]）
+原题是：每次转弯转 90 度，只有北、东、南、西 4 个方向 ；这道改成：每次转弯只转 45 度，多了东北、东南、西南、西北，一共 8 个方向
+题目：机器人从 (0, 0) 面朝北出发，照着 `commands` 做：-2 是左转 45 度，-1 是右转 45 度，1 到 9 是往前走几步。斜着走一步时 x 和 y 各变 1，比如朝东北走一步，x 加 1、y 也加 1。`obstacles` 是障碍物的坐标，要走到的那一格有障碍物就停下，接着做下一条命令。交出离原点最远时距离的平方。
+例子 1：robotSim(commands=[-1, 2], obstacles=[])  →  8
+例子 2：robotSim(commands=[-1, 3], obstacles=[[2, 2]])  →  2
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def robotSim(self, commands: list[int], obstacles: list[list[int]]) -> int:
+        blocked = {(ox, oy) for ox, oy in obstacles}
+        moves = [(0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0), (-1, 1)]
+        facing = 0
+        x = 0
+        y = 0
+        farthest = 0
+        for command in commands:
+            if command == -1:
+                facing = (facing + 1) % 8
+            elif command == -2:
+                facing = (facing + 7) % 8
+            else:
+                dx, dy = moves[facing]
+                for _ in range(command):
+                    if (x + dx, y + dy) in blocked:
+                        break
+                    x += dx
+                    y += dy
+                    farthest = max(farthest, x * x + y * y)
+        return farthest
+
+--- 🏢 大厂面试追问「扫过几个格子」  （写进 JSON 的 vary[2]）
+面试官追问：如果这是一台扫地机器人，要问它一共扫过几个不同的格子，代码怎么改？
+原题是：交出机器人离原点最远时距离的平方 ；这道改成：交出机器人一共走过几个不同的格子（起点也算，走过好几次的格子只算一次）
+题目：扫地机器人从 (0, 0) 面朝北出发，照着 `commands` 做：-2 是左转 90 度，-1 是右转 90 度，1 到 9 是往前走几步。`obstacles` 是障碍物的坐标（起点上没有障碍物），前面一格有障碍物就停在它跟前，接着做下一条命令。交出它一共扫过几个不同的格子：起点也算，同一格扫过好几次只算一次。
+例子 1：countVisitedCells(commands=[4, -1, 3], obstacles=[])  →  8
+例子 2：countVisitedCells(commands=[2, -1, -1, 2], obstacles=[])  →  3
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countVisitedCells(self, commands: list[int], obstacles: list[list[int]]) -> int:
+        blocked = {(ox, oy) for ox, oy in obstacles}
+        moves = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+        facing = 0
+        x = 0
+        y = 0
+        visited = {(0, 0)}
+        for command in commands:
+            if command == -1:
+                facing = (facing + 1) % 4
+            elif command == -2:
+                facing = (facing + 3) % 4
+            else:
+                dx, dy = moves[facing]
+                for _ in range(command):
+                    if (x + dx, y + dy) in blocked:
+                        break
+                    x += dx
+                    y += dy
+                    visited.add((x, y))
+        return len(visited)
+
+=== ID: zt-shuffle-the-array
+原题：大厂真题 · Shuffle the Array（重新排列数组）
+
+--- 🍼 宝宝题「后一半的第 i 个」  （写进 JSON 的 baby）
+题目：一排数 `nums` 有 2n 个，前一半是 x 队，后一半是 y 队。给你 `nums`、`n` 和 `i`（从 0 数），交出后一半（y 队）里的第 i 个数。
+例子 1：back_at([2, 5, 1, 3, 4, 7], 3, 1)  →  4
+例子 2：back_at([2, 5, 1, 3, 4, 7], 3, 0)  →  3
+参考答案代码（只给你核对答案用）：
+def back_at(nums: list[int], n: int, i: int) -> int:
+    return nums[n + i]
+
+--- 🧩 热身小题「找第 i 对搭档」  （写进 JSON 的 mini）
+题目：`nums` 里有 2n 个数：前一半是 x 那一组，后一半是 y 那一组。给你 `nums`、`n` 和位置 `i`（从 0 数，比 `n` 小），交出前一半的第 i 个数和后一半的第 i 个数这一对：[x, y]。
+例子 1：pair_at([2, 5, 1, 3, 4, 7], 3, 0)  →  [2, 3]
+例子 2：pair_at([2, 5, 1, 3, 4, 7], 3, 2)  →  [1, 7]
+参考答案代码（只给你核对答案用）：
+def pair_at(nums: list[int], n: int, i: int) -> list[int]:
+    return [nums[i], nums[n + i]]
+
+--- 🔀 变形题 1「三队轮流站」  （写进 JSON 的 vary[0]）
+原题是：一排 2n 个数分成前后两半，两半一个隔一个交替站好 ；这道改成：一排 3n 个数分成三队，三队轮流一个一个站好
+题目：给你一排 3n 个数 `nums` 和 `n`：前 n 个是第一队 x1…xn，中间 n 个是第二队 y1…yn，最后 n 个是第三队 z1…zn。让三队轮流站好：x1,y1,z1,x2,y2,z2,…，交出新的一排。
+例子 1：shuffleThree(nums=[1, 2, 3, 4, 5, 6], n=2)  →  [1, 3, 5, 2, 4, 6]
+例子 2：shuffleThree(nums=[7, 8, 9], n=1)  →  [7, 8, 9]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def shuffleThree(self, nums: List[int], n: int) -> List[int]:
+        result = []
+        for i in range(n):
+            result.append(nums[i])
+            result.append(nums[n + i])
+            result.append(nums[2 * n + i])
+        return result
+
+--- 🔀 变形题 2「后一半倒着插」  （写进 JSON 的 vary[1]）
+原题是：后一半也从前往后拿：x1,y1,x2,y2,… ；这道改成：后一半改成从最后一个往前拿：x1,yn,x2,y(n-1),…
+题目：给你一排 2n 个数 `nums` 和 `n`：前一半是 x1…xn，后一半是 y1…yn。前一半照顺序拿，后一半从最后一个往前拿，一个隔一个排好：x1,yn,x2,y(n-1),…,xn,y1，交出新的一排。
+例子 1：shuffleBackHalf(nums=[2, 5, 1, 3, 4, 7], n=3)  →  [2, 7, 5, 4, 1, 3]
+例子 2：shuffleBackHalf(nums=[1, 2], n=1)  →  [1, 2]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def shuffleBackHalf(self, nums: List[int], n: int) -> List[int]:
+        result = []
+        for i in range(n):
+            result.append(nums[i])
+            result.append(nums[2 * n - 1 - i])
+        return result
+
+--- 🏢 大厂面试追问「两半不一样长」  （写进 JSON 的 vary[2]）
+面试官追问：如果前一半和后一半不一样长，多出来的数接在最后，你的代码要怎么改？
+原题是：一共 2n 个数，前一半和后一半都正好 n 个，一样长 ；这道改成：前 `n` 个数是前一半，剩下的是后一半，两半可能不一样长；多出来的按顺序接在最后
+题目：给你一排数 `nums` 和一个数 `n`（0 ≤ n ≤ 数的个数）。前 `n` 个数是前一半，剩下的是后一半，两半可能不一样长。让两半一个隔一个交替站好：先前一半的第 1 个，再后一半的第 1 个……哪一半先用完，另一半剩下的数就按顺序接在最后。交出新的一排。
+例子 1：shuffle(nums=[1, 2, 3, 4, 5], n=2)  →  [1, 3, 2, 4, 5]
+例子 2：shuffle(nums=[1, 2, 3, 4, 5], n=3)  →  [1, 4, 2, 5, 3]
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def shuffle(self, nums: List[int], n: int) -> List[int]:
+        result = []
+        for i in range(max(n, len(nums) - n)):
+            if i < n:
+                result.append(nums[i])
+            if n + i < len(nums):
+                result.append(nums[n + i])
+        return result
+
+=== ID: zt-trionic-array-i
+原题：大厂真题 · Trionic Array I（三段式数组 I）
+
+--- 🍼 宝宝题「能往上走一步吗」  （写进 JSON 的 baby）
+题目：小人站在 `nums` 的第 `i` 个数上（从 0 数）。后面还有数，而且下一个数比脚下的大，他就能往右上坡走一步，交出 True；不然交出 False。
+例子 1：can_step([1, 3, 5, 4], 1)  →  True
+例子 2：can_step([1, 3, 5, 4], 2)  →  False
+参考答案代码（只给你核对答案用）：
+def can_step(nums: list[int], i: int) -> bool:
+    return i + 1 < len(nums) and nums[i] < nums[i + 1]
+
+--- 🧩 热身小题「上坡走到哪」  （写进 JSON 的 mini）
+题目：小人站在 `nums` 的第 `i` 个数上（从 0 数）。只要后面还有数，而且下一个数比脚下的大，他就往右走一步；一样大或更小就停下。交出他最后停在第几个。试试用 `while` 一直走。
+例子 1：climb([1, 3, 5, 4, 2, 6], 0)  →  2
+例子 2：climb([1, 3, 5, 4, 2, 6], 4)  →  5
+参考答案代码（只给你核对答案用）：
+def climb(nums: list[int], i: int) -> int:
+    while i + 1 < len(nums) and nums[i] < nums[i + 1]:
+        i += 1
+    return i
+
+--- 🔀 变形题 1「下上下三段」  （写进 JSON 的 vary[0]）
+原题是：三段是「上坡、下坡、上坡」：先变大，再变小，再变大 ；这道改成：三段改成「下坡、上坡、下坡」：先变小，再变大，再变小
+题目：给你一排数 `nums`。能不能把它分成连着的三段：第一段一个比一个小，第二段一个比一个大，第三段又一个比一个小？每段至少两个数，相邻两段共用中间那个数。能就交出 True，不能就交出 False。
+例子 1：isDownUpDown(nums=[5, 3, 4, 6, 2])  →  True
+例子 2：isDownUpDown(nums=[1, 2, 1])  →  False
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def isDownUpDown(self, nums: List[int]) -> bool:
+        n = len(nums)
+        i = 0
+        while i + 1 < n and nums[i] > nums[i + 1]:
+            i += 1
+        if i == 0:
+            return False
+        peak = i
+        while i + 1 < n and nums[i] < nums[i + 1]:
+            i += 1
+        if i == peak or i == n - 1:
+            return False
+        while i + 1 < n and nums[i] > nums[i + 1]:
+            i += 1
+        return i == n - 1
+
+--- 🔀 变形题 2「四段山路」  （写进 JSON 的 vary[1]）
+原题是：分成三段：上坡、下坡、上坡 ；这道改成：分成四段：上坡、下坡、上坡、再下坡
+题目：给你一排数 `nums`。能不能把它分成连着的四段：上坡（一个比一个大）、下坡（一个比一个小）、上坡、再下坡？每段至少两个数，相邻两段共用中间那个数。能就交出 True，不能就交出 False。
+例子 1：isFourPart(nums=[1, 3, 2, 4, 1])  →  True
+例子 2：isFourPart(nums=[1, 3, 2, 4])  →  False
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def isFourPart(self, nums: List[int]) -> bool:
+        n = len(nums)
+        i = 0
+        while i + 1 < n and nums[i] < nums[i + 1]:
+            i += 1
+        if i == 0:
+            return False
+        peak = i
+        while i + 1 < n and nums[i] > nums[i + 1]:
+            i += 1
+        if i == peak or i == n - 1:
+            return False
+        valley = i
+        while i + 1 < n and nums[i] < nums[i + 1]:
+            i += 1
+        if i == valley or i == n - 1:
+            return False
+        while i + 1 < n and nums[i] > nums[i + 1]:
+            i += 1
+        return i == n - 1
+
+--- 🏢 大厂面试追问「交出两个转折点」  （写进 JSON 的 vary[2]）
+面试官追问：如果能分成三段，还要你交出两个转折点（山顶和山谷）的位置呢？
+原题是：只问能不能分成三段，交出 True 或 `False` ；这道改成：能分成三段就交出两个转折点的位置 [山顶, 山谷]，分不成就交出空列表 []
+题目：给你一排数 `nums`。如果它能分成「一个比一个大、一个比一个小、又一个比一个大」三段（每段至少往前走一步），就交出两个转折点的位置 [山顶的位置, 山谷的位置]，位置从 0 开始数；分不成三段就交出 []。
+例子 1：trionicTurns(nums=[1, 3, 5, 4, 2, 6])  →  [2, 4]
+例子 2：trionicTurns(nums=[2, 1, 3])  →  []
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def trionicTurns(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+        i = 0
+        while i + 1 < n and nums[i] < nums[i + 1]:
+            i += 1
+        if i == 0:
+            return []
+        peak = i
+        while i + 1 < n and nums[i] > nums[i + 1]:
+            i += 1
+        if i == peak or i == n - 1:
+            return []
+        valley = i
+        while i + 1 < n and nums[i] < nums[i + 1]:
+            i += 1
+        if i == n - 1:
+            return [peak, valley]
+        return []
+
+=== ID: zt-count-subarrays-with-median-k
+原题：大厂真题 · Count Subarrays With Median K（统计中位数为 K 的子数组）
+
+--- 🍼 宝宝题「计数本查个数」  （写进 JSON 的 baby）
+题目：一排数 `left`，再给你一个数 `x`。先用计数本把每个数有几个都数清，再交出 `x` 在 `left` 里有几个。一个都没有就交出 0。
+例子 1：how_many([0, 1, 0, -1], 0)  →  2
+例子 2：how_many([0, 1, 0, -1], 1)  →  1
+参考答案代码（只给你核对答案用）：
+from collections import Counter
+
+def how_many(left: list[int], x: int) -> int:
+    count = Counter(left)
+    return count[x]
+
+--- 🧩 热身小题「两边配对凑 0 或 1」  （写进 JSON 的 mini）
+题目：两排整数 `left` 和 `right`。从 `left` 挑一个 a、从 `right` 挑一个 b，a + b 是 0 或 1 就算一对。一共能配几对？试试先用 `Counter(left)` 数清每个数有几个，再对每个 b 查一查。
+例子 1：count_pairs([0, 1, -1], [0, 1])  →  4
+例子 2：count_pairs([0, -1, -2, -3], [0, 1])  →  3
+参考答案代码（只给你核对答案用）：
+from collections import Counter
+
+def count_pairs(left: list[int], right: list[int]) -> int:
+    count = Counter(left)
+    total = 0
+    for b in right:
+        total += count[-b] + count[1 - b]
+    return total
+
+--- 🔀 变形题 1「单数长度的段」  （写进 JSON 的 vary[0]）
+原题是：段长是双数时中位数取中间两个里小的那个，单数、双数长度的段都要数 ；这道改成：只数长度是单数（奇数）的段：比 `k` 大的和比 `k` 小的要一样多
+题目：给你一串各不相同的数 `nums`，里面一定有 `k`。只看长度是单数（1、3、5……）的子数组（连在一起的一段）：从小到大排好后正中间那个数正好是 `k` 的，有几段？交出段数。
+例子 1：countOddSubarrays(nums=[3, 2, 1, 4, 5], k=4)  →  2
+例子 2：countOddSubarrays(nums=[2, 3, 1], k=3)  →  1
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countOddSubarrays(self, nums: List[int], k: int) -> int:
+        center = nums.index(k)
+        left_count = Counter()
+        left_count[0] = 1
+        balance = 0
+        for i in range(center - 1, -1, -1):
+            if nums[i] > k:
+                balance += 1
+            else:
+                balance -= 1
+            left_count[balance] += 1
+        answer = left_count[0]
+        balance = 0
+        for j in range(center + 1, len(nums)):
+            if nums[j] > k:
+                balance += 1
+            else:
+                balance -= 1
+            answer += left_count[-balance]
+        return answer
+
+--- 🔀 变形题 2「取靠右的中位数」  （写进 JSON 的 vary[1]）
+原题是：段长是双数时，中位数取正中间两个数里小的那个 ；这道改成：段长是双数时，中位数改成取正中间两个数里大的那个
+题目：给你一串各不相同的数 `nums`，里面一定有 `k`。一个子数组（连在一起的一段）从小到大排好后，单数个时取正中间那个，双数个时取正中间两个里大的那个，叫中位数。中位数正好是 `k` 的段有几个？交出个数。
+例子 1：countSubarraysUpperMedian(nums=[3, 2, 1, 4, 5], k=4)  →  4
+例子 2：countSubarraysUpperMedian(nums=[2, 3, 1], k=3)  →  3
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def countSubarraysUpperMedian(self, nums: List[int], k: int) -> int:
+        center = nums.index(k)
+        left_count = Counter()
+        left_count[0] = 1
+        balance = 0
+        for i in range(center - 1, -1, -1):
+            if nums[i] > k:
+                balance += 1
+            else:
+                balance -= 1
+            left_count[balance] += 1
+        answer = left_count[0] + left_count[-1]
+        balance = 0
+        for j in range(center + 1, len(nums)):
+            if nums[j] > k:
+                balance += 1
+            else:
+                balance -= 1
+            answer += left_count[-balance] + left_count[-1 - balance]
+        return answer
+
+--- 🏢 大厂面试追问「中位数是 k 的最长段」  （写进 JSON 的 vary[2]）
+面试官追问：如果不数有几段，而是问中位数是 k 的段里最长的那一段有多长呢？
+原题是：数一数中位数正好是 `k` 的段一共有几个 ；这道改成：只要中位数正好是 `k` 的段里最长的那一段，交出它的长度
+题目：给你一串数 `nums`，里面是 1 到 n 每个数各一个（顺序打乱），还有一个数 `k`（一定在 `nums` 里）。从 `nums` 里取连在一起的一段，从小到大排好后正中间的数叫中位数（长度是双数时取中间两个里小的那个）。找出中位数正好是 `k` 的最长的一段，交出它的长度。
+例子 1：longestMedianK(nums=[2, 3, 1, 4, 5, 6], k=4)  →  5
+例子 2：longestMedianK(nums=[3, 2, 1, 4, 5], k=4)  →  3
+参考答案代码（只给你核对答案用）：
+class Solution:
+    def longestMedianK(self, nums: List[int], k: int) -> int:
+        center = nums.index(k)
+        left_far = {}
+        left_far[0] = 0
+        balance = 0
+        for i in range(center - 1, -1, -1):
+            if nums[i] > k:
+                balance += 1
+            else:
+                balance -= 1
+            left_far[balance] = center - i
+        answer = max(left_far[0], left_far.get(1, 0)) + 1
+        balance = 0
+        for j in range(center + 1, len(nums)):
+            if nums[j] > k:
+                balance += 1
+            else:
+                balance -= 1
+            for need in (-balance, 1 - balance):
+                if need in left_far:
+                    answer = max(answer, left_far[need] + (j - center) + 1)
+        return answer

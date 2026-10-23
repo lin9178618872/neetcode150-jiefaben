@@ -1,0 +1,98 @@
+{
+ "id": "zt-invalid-transactions",
+ "var": {
+  "q": "如果交易是一笔一笔实时传进来的，每来一笔就要马上说它可不可疑，你会怎么改？",
+  "was": "交易都给齐了，每一笔和同一个人的所有交易比（也包括后来的）",
+  "now": "交易一笔一笔传进来，每来一笔只能和已经来过的交易比，当场判断可不可疑",
+  "title": "来一笔查一笔",
+  "ask": "交易按时间先后一笔一笔传进来，`transactions` 就是传进来的顺序（时间不会倒着走）。每来一笔，只能和已经来过的交易比：金额超过 1000，或者同一个人已经有一笔在别的城市、时间相差不超过 60 分钟，这一笔就当场算可疑。按传进来的顺序交出所有当场算可疑的交易。",
+  "fn": "invalidOnArrival",
+  "tests": [
+   {
+    "in": {
+     "transactions": [
+      "alice,20,800,mtv",
+      "alice,50,100,beijing"
+     ]
+    },
+    "out": [
+     "alice,50,100,beijing"
+    ]
+   },
+   {
+    "in": {
+     "transactions": [
+      "alice,20,800,mtv",
+      "alice,50,1200,mtv"
+     ]
+    },
+    "out": [
+     "alice,50,1200,mtv"
+    ]
+   },
+   {
+    "in": {
+     "transactions": [
+      "bob,10,50,ny",
+      "alice,20,30,mtv",
+      "bob,60,20,sf",
+      "bob,200,10,ny",
+      "alice,90,40,mtv"
+     ]
+    },
+    "out": [
+     "bob,60,20,sf"
+    ]
+   },
+   {
+    "in": {
+     "transactions": [
+      "amy,10,2000,sf",
+      "amy,30,10,ny",
+      "amy,100,10,ny"
+     ]
+    },
+    "out": [
+     "amy,10,2000,sf",
+     "amy,30,10,ny"
+    ]
+   },
+   {
+    "in": {
+     "transactions": [
+      "cat,0,1,ny",
+      "cat,60,1,sf",
+      "cat,120,1,ny"
+     ]
+    },
+    "out": [
+     "cat,60,1,sf",
+     "cat,120,1,ny"
+    ]
+   }
+  ],
+  "hint": "把「先全部记好、再从头检查」的两遍合成一遍：每来一笔，先记进 `by_name`，再和这个人本子上已有的交易比；后来的交易还没进本子，自然比不到。",
+  "code": "class Solution:\n    def invalidOnArrival(self, transactions: List[str]) -> List[str]:\n        by_name = defaultdict(list)\n        invalid = []\n        for text in transactions:\n            name, time, amount, city = text.split(',')\n            by_name[name].append((int(time), city))\n            time = int(time)\n            if int(amount) > 1000:\n                invalid.append(text)\n                continue\n            for other_time, other_city in by_name[name]:\n                if other_city != city and abs(other_time - time) <= 60:\n                    invalid.append(text)\n                    break\n        return invalid",
+  "bridge": "原题先用一整遍把交易都记进 `by_name`，再从头检查；现在去掉第二个 `for text in transactions:` 和它下面重新切开的那句，把 `by_name[name].append((int(time), city))` 放进唯一的这一遍里，记下就马上检查，`invalid = []` 也挪到前面。查金额、比城市和时间的几句都没变。",
+  "idea": "还是原题按名字分组的本子 `by_name`。不同的是不能等交易都来齐：每来一笔，先记进本子，再和这个人本子上已有的交易比，后来的交易还没来，就比不到。例子里 mtv 那笔先来，那时 alice 还没有别的交易，不可疑；beijing 那笔来时，和 mtv 只差 30 分钟，可疑，所以交出 [\"alice,50,100,beijing\"]。",
+  "talk": "可以这样说：还是按名字分组的哈希表，只是改成一边来一边记、一边和这个人以前的交易比，后来的交易影响不到前面的判断。最坏要和同一个人的每笔都比，时间 O(n×n)，空间 O(n)。再追问内存，就只留每个人最近 60 分钟的交易，太旧的从队列前面扔掉。",
+  "ex": [
+   "和原题一样：`Solution` 是装解法的盒子，照着写就行。",
+   "改了：方法改名叫 `invalidOnArrival`（一来就查），`transactions` 现在是交易传进来的先后顺序。",
+   "和原题一样：`defaultdict(list)` 是按名字分组的本子，没记过的名字会自动给一个空列表。",
+   "新加的：答案列表 `invalid` 挪到最前面准备好：现在只走一遍，一边来一边放答案。",
+   "和原题一样：一笔一笔看交易，`text` 是刚传进来的这一笔。现在只有这一遍。",
+   "和原题一样：`split(',')` 按逗号切成名字、时间、金额、城市。例子第一笔切出 alice、20、800、mtv。",
+   "和原题一样：把时间和城市记到这个人名下。不同的是现在来一笔记一笔，后来的交易这时还没进本子。和自己比也不要紧，城市一样不算可疑。",
+   "和原题一样：把时间变成数，等会儿要算相差几分钟。",
+   "和原题一样：如果金额超过 1000……",
+   "和原题一样：……这一笔当场算可疑，放进答案。",
+   "和原题一样：`continue` 直接等下一笔，不用再比城市。它已经记进本子，后来的交易还能和它比。",
+   "和原题一样：把这个人本子上的交易一笔笔拿出来比。本子上只有先来的（和它自己），后来的还没到。",
+   "和原题一样：城市不一样、时间相差不超过 60……例子第二笔 beijing 和本子上的 mtv 只差 30 分钟。",
+   "和原题一样：……这一笔可疑，放进答案。例子放进 \"alice,50,100,beijing\"。",
+   "和原题一样：`break` 跳出小循环：已经知道可疑了，不用再比。",
+   "和原题一样：交出所有当场算可疑的交易，顺序就是传进来的顺序。例子交出 [\"alice,50,100,beijing\"]。"
+  ]
+ }
+}

@@ -1,0 +1,513 @@
+=== ID: ext-lfu-cache
+LeetCode #460 · LFU Cache（LFU 缓存）· Hard · 分类：链表
+题意：设计一个最多放 capacity 样东西的缓存（储物柜）：能按编号取、存；满了就赶走用得最少的，一样少就赶走最久没用的。
+整体思路：像一个只有 `capacity` 个格子的储物柜。每件东西都记着被用过几次；用过次数一样的放在同一组，组里按最近一次使用的先后排队。东西每被用一次，就从「c 次组」搬到「c+1 次组」的队尾。柜子满了还要放新东西时，就去次数最少的那组，赶走排在最前面、最久没用的那个。`min_count` 随时记着最少的次数是几，所以每一步都很快。
+代码：
+  1| from collections import defaultdict, OrderedDict
+  2| 
+  3| class LFUCache:
+  4| 
+  5|     def __init__(self, capacity: int):
+  6|         self.capacity = capacity
+  7|         self.values = {}
+  8|         self.counts = {}
+  9|         self.groups = defaultdict(OrderedDict)
+ 10|         self.min_count = 0
+ 11| 
+ 12|     def add_use(self, key):
+ 13|         # 这个编号又被用了一次：从「用了 c 次」组搬到「用了 c+1 次」组
+ 14|         count = self.counts[key]
+ 15|         del self.groups[count][key]
+ 16|         if count == self.min_count and len(self.groups[count]) == 0:
+ 17|             self.min_count = count + 1
+ 18|         self.counts[key] = count + 1
+ 19|         self.groups[count + 1][key] = True
+ 20| 
+ 21|     def get(self, key: int) -> int:
+ 22|         if key not in self.values:
+ 23|             return -1
+ 24|         self.add_use(key)
+ 25|         return self.values[key]
+ 26| 
+ 27|     def put(self, key: int, value: int) -> None:
+ 28|         if key in self.values:
+ 29|             self.values[key] = value
+ 30|             self.add_use(key)
+ 31|             return
+ 32|         if len(self.values) == self.capacity:
+ 33|             # 满了：在用得最少的那组里，赶走最早排进去的那个
+ 34|             old_key, _ = self.groups[self.min_count].popitem(last=False)
+ 35|             del self.values[old_key]
+ 36|             del self.counts[old_key]
+ 37|         self.values[key] = value
+ 38|         self.counts[key] = 1
+ 39|         self.groups[1][key] = True
+ 40|         self.min_count = 1
+
+=== ID: ext-longest-common-subpath
+LeetCode #1923 · Longest Common Subpath（最长公共子路径）· Hard · 分类：图（进阶）
+题意：有好几个朋友各走了一条城市路线。找一段连续的城市顺序，每个人的路线里都出现过，这段最长能有多长？
+整体思路：用两招。第一招「猜数字」（二分查找）：如果长度 L 的片段大家都有，那更短的也一定有，所以每次猜中间的长度，行就往长了猜，不行就往短了猜。第二招「指纹号码」：把连续 L 个城市的编号当成一个很大的进位数，算出一个号码；一样的片段号码一定一样，不一样的片段几乎不可能撞号。框往右挪一格时，减掉最左边城市的份量、再接上新城市，不用从头算。最后看有没有号码在每条路线里都出现。
+代码：
+  1| class Solution:
+  2|     def longestCommonSubpath(self, n: int, paths: List[List[int]]) -> int:
+  3|         shortest = len(paths[0])
+  4|         for path in paths:
+  5|             shortest = min(shortest, len(path))
+  6|         low = 0
+  7|         high = shortest
+  8|         while low < high:
+  9|             mid = (low + high + 1) // 2
+ 10|             if self.everyone_shares(paths, mid):
+ 11|                 low = mid
+ 12|             else:
+ 13|                 high = mid - 1
+ 14|         return low
+ 15| 
+ 16|     def everyone_shares(self, paths, length):
+ 17|         base = 100003
+ 18|         mod = 2 ** 61 - 1
+ 19|         # power = base multiplied by itself (length - 1) times, then take the remainder
+ 20|         power = pow(base, length - 1, mod)
+ 21|         common = None
+ 22|         for path in paths:
+ 23|             found = set()
+ 24|             code = 0
+ 25|             for i in range(len(path)):
+ 26|                 if i >= length:
+ 27|                     code = (code - path[i - length] * power) % mod
+ 28|                 code = (code * base + path[i]) % mod
+ 29|                 if i >= length - 1:
+ 30|                     if common is None or code in common:
+ 31|                         found.add(code)
+ 32|             if len(found) == 0:
+ 33|                 return False
+ 34|             common = found
+ 35|         return True
+
+=== ID: ext-valid-arrangement-of-pairs
+LeetCode #2097 · Valid Arrangement of Pairs（合法重新排列数对）· Hard · 分类：图（进阶）
+题意：给你一堆数对 [起点, 终点]，把它们重新排队，让每一对的终点正好是下一对的起点。
+整体思路：把每个数对 [a, b] 想成一条从城市 a 开往城市 b 的单行道（地图上的城市和路）。把所有路排成首尾相接的一条路线，就是玩「一笔画」：每条路正好走一次。起点选「出去的路比进来的路多一条」的城市，没有就随便选。然后一直沿着没走过的路往前走；走到没路可走，就把这个城市记进路线本，退回上一个城市接着找路。最后把路线本倒过来，相邻两个城市就是一个数对。
+代码：
+  1| from collections import defaultdict
+  2| 
+  3| class Solution:
+  4|     def validArrangement(self, pairs: List[List[int]]) -> List[List[int]]:
+  5|         roads = defaultdict(list)
+  6|         out_count = defaultdict(int)
+  7|         in_count = defaultdict(int)
+  8|         for start, end in pairs:
+  9|             roads[start].append(end)
+ 10|             out_count[start] += 1
+ 11|             in_count[end] += 1
+ 12|         # pick the city to begin from
+ 13|         begin = pairs[0][0]
+ 14|         for city in out_count:
+ 15|             if out_count[city] - in_count[city] == 1:
+ 16|                 begin = city
+ 17|                 break
+ 18|         # one-stroke walk: go until stuck, then step back
+ 19|         stack = [begin]
+ 20|         route = []
+ 21|         while stack:
+ 22|             city = stack[-1]
+ 23|             if roads[city]:
+ 24|                 next_city = roads[city].pop()
+ 25|                 stack.append(next_city)
+ 26|             else:
+ 27|                 route.append(stack.pop())
+ 28|         route.reverse()
+ 29|         answer = []
+ 30|         for i in range(len(route) - 1):
+ 31|             answer.append([route[i], route[i + 1]])
+ 32|         return answer
+
+=== ID: ext-check-if-a-parentheses-string-can-be-valid
+LeetCode #2116 · Check if a Parentheses String Can Be Valid（判断一个括号字符串是否有效）· Medium · 分类：栈
+题意：一串括号，有些位置锁住不能改，没锁的可以改成「(」或「)」：能不能把它改成全部配好对的括号？
+整体思路：括号要两两配对，总数必须是双数。再从两头各检查一遍：从左往右走，把没锁的全当成「(」，这是「(」最多的情况；要是某一刻锁住的「)」比前面能用的「(」还多，就一定配不上。同样从右往左走，把没锁的全当成「)」，看锁住的「(」会不会太多。两遍都没出问题，就一定能改好。
+代码：
+  1| class Solution:
+  2|     def canBeValid(self, s: str, locked: str) -> bool:
+  3|         n = len(s)
+  4|         # an odd number of brackets can never all be paired up
+  5|         if n % 2 == 1:
+  6|             return False
+  7|         # left to right: pretend every free spot is '('
+  8|         opens = 0
+  9|         for i in range(n):
+ 10|             if locked[i] == '0' or s[i] == '(':
+ 11|                 opens += 1
+ 12|             else:
+ 13|                 opens -= 1
+ 14|             # too many locked ')' so far: no '(' left to match one of them
+ 15|             if opens < 0:
+ 16|                 return False
+ 17|         # right to left: pretend every free spot is ')'
+ 18|         closes = 0
+ 19|         for i in range(n - 1, -1, -1):
+ 20|             if locked[i] == '0' or s[i] == ')':
+ 21|                 closes += 1
+ 22|             else:
+ 23|                 closes -= 1
+ 24|             # too many locked '(' at the back: no ')' left to match one of them
+ 25|             if closes < 0:
+ 26|                 return False
+ 27|         return True
+
+=== ID: ext-maximum-tastiness-of-candy-basket
+LeetCode #2517 · Maximum Tastiness of Candy Basket（礼盒的最大甜蜜度）· Medium · 分类：双指针
+题意：从一堆糖的价格里挑 k 种放进礼盒，甜蜜度是盒里任意两种糖价格差的最小值；甜蜜度最大能是多少？
+整体思路：直接找最好的礼盒很难，反过来问「甜蜜度至少是 d，做得到吗？」就简单了：价格从小到大排好，从最便宜的开始挑，下一颗至少比上一颗贵 d 才挑（能早挑就早挑，给后面留更多空间），看能不能挑够 k 种。d 越大越难做到，所以可以玩猜数字游戏：每次猜范围的正中间，做得到就往大猜，做不到就往小猜，最后记下的最大的 d 就是答案。
+代码：
+  1| class Solution:
+  2|     def maximumTastiness(self, price: list[int], k: int) -> int:
+  3|         price.sort()
+  4|         low = 0
+  5|         high = price[-1] - price[0]
+  6|         best = 0
+  7|         # guess the answer like a number-guessing game
+  8|         while low <= high:
+  9|             mid = (low + high) // 2
+ 10|             if self.can_pick(price, k, mid):
+ 11|                 best = mid
+ 12|                 low = mid + 1
+ 13|             else:
+ 14|                 high = mid - 1
+ 15|         return best
+ 16| 
+ 17|     def can_pick(self, price, k, gap):
+ 18|         # take the cheapest first, then a candy only if it costs at least gap more than the last one
+ 19|         count = 1
+ 20|         last = price[0]
+ 21|         for i in range(1, len(price)):
+ 22|             if price[i] - last >= gap:
+ 23|                 count += 1
+ 24|                 last = price[i]
+ 25|         return count >= k
+
+=== ID: ext-path-sum-iii
+LeetCode #437 · Path Sum III（路径总和 III）· Medium · 分类：二叉树
+题意：一棵二叉树，数一数有几条只能从上往下走的路（从哪开始、到哪结束都行），路上的数加起来正好等于 targetSum。
+整体思路：把树想成家谱，从树根往下走，边走边记「从树根一路加到这里是多少」（叫它总数）。比如现在总数是 18、目标是 8，只要这条路前面某处的总数是 10，那从那之后到这里的一段加起来正好是 8。所以用记事本记下这条路上每个总数出现过几次，每到一个人就查「总数 − 目标」出现过几次。走完他下面的人要退回去时，把他记的那一笔从记事本上擦掉。
+代码：
+  1| # Definition for a binary tree node.
+  2| # class TreeNode:
+  3| #     def __init__(self, val=0, left=None, right=None):
+  4| #         self.val = val
+  5| #         self.left = left
+  6| #         self.right = right
+  7| class Solution:
+  8|     def pathSum(self, root: Optional[TreeNode], targetSum: int) -> int:
+  9|         # count[x] = how many spots on the way down from the root have running sum x
+ 10|         count = defaultdict(int)
+ 11|         count[0] = 1
+ 12| 
+ 13|         def dfs(node, running_sum):
+ 14|             if node is None:
+ 15|                 return 0
+ 16|             running_sum += node.val
+ 17|             found = count[running_sum - targetSum]
+ 18|             count[running_sum] += 1
+ 19|             found += dfs(node.left, running_sum)
+ 20|             found += dfs(node.right, running_sum)
+ 21|             count[running_sum] -= 1
+ 22|             return found
+ 23| 
+ 24|         return dfs(root, 0)
+
+=== ID: ext-minimize-the-difference-between-target-and-chosen-elements
+LeetCode #1981 · Minimize the Difference Between Target and Chosen Elements（最小化目标值与所选元素的差）· Medium · 分类：动态规划
+题意：一张数字表，每一行都必须挑一个数，把挑出来的数加起来：这个和与 target 最少能差多少？
+整体思路：一行一行往下挑，像滚雪球：用一个袋子装「到现在能凑出哪些和」。每来一行，就把袋子里的每个和都加上这一行的每个数，装进新袋子。为了不让袋子太大：不超过 `target` 的和全留着；超过 `target` 的和以后只会越加越大，只留其中最小的那一个就够了。所有行都挑完，看袋子里哪个和离 `target` 最近。
+代码：
+  1| class Solution:
+  2|     def minimizeTheDifference(self, mat: list[list[int]], target: int) -> int:
+  3|         possible = {0}
+  4|         for row in mat:
+  5|             numbers = set(row)
+  6|             new_possible = set()
+  7|             # among the sums bigger than target, only the smallest one is worth keeping
+  8|             smallest_big = float('inf')
+  9|             for total in possible:
+ 10|                 for num in numbers:
+ 11|                     new_total = total + num
+ 12|                     if new_total <= target:
+ 13|                         new_possible.add(new_total)
+ 14|                     elif new_total < smallest_big:
+ 15|                         smallest_big = new_total
+ 16|             if smallest_big != float('inf'):
+ 17|                 new_possible.add(smallest_big)
+ 18|             possible = new_possible
+ 19|         best = float('inf')
+ 20|         for total in possible:
+ 21|             best = min(best, abs(total - target))
+ 22|         return best
+
+=== ID: ext-find-the-maximum-length-of-a-good-subsequence-i
+LeetCode #3176 · Find the Maximum Length of a Good Subsequence I（求出最长好子序列 I）· Medium · 分类：动态规划
+题意：从一串数里按原来的先后顺序挑出一些数，要求挨着的两个数不一样的地方最多只有 k 处：最多能挑几个数？
+整体思路：从左往右排一支队伍，决定每个数怎么排进来。相邻两个数不一样叫一次「变化」，最多变 k 次。把小问题的答案记在表格里：`ending[j][x]` 是最多变 j 次、最后一个是 x 的队伍最长多长；`longest[j]` 是最多变 j 次的队伍最长多长。新来一个 x 有两种排法：接在一个以 x 结尾的队伍后面，不多用变化；或者接在任何队伍后面，多用一次变化。取长的那种。
+代码：
+  1| class Solution:
+  2|     def maximumLength(self, nums: List[int], k: int) -> int:
+  3|         # ending[j][x]: longest good subsequence that ends with x and changes at most j times
+  4|         ending = []
+  5|         for j in range(k + 1):
+  6|             ending.append({})
+  7|         # longest[j]: longest good subsequence that changes at most j times
+  8|         longest = [0] * (k + 1)
+  9|         for x in nums:
+ 10|             # go from big j to small j, so longest[j - 1] is still the old answer
+ 11|             for j in range(k, -1, -1):
+ 12|                 # choice 1: put x right after an x, no new change
+ 13|                 keep = ending[j].get(x, 0) + 1
+ 14|                 # choice 2: put x after any subsequence, using up one change
+ 15|                 if j > 0:
+ 16|                     switch = longest[j - 1] + 1
+ 17|                 else:
+ 18|                     switch = 1
+ 19|                 ending[j][x] = max(keep, switch)
+ 20|                 longest[j] = max(longest[j], ending[j][x])
+ 21|         return longest[k]
+
+=== ID: ext-count-complete-subarrays-in-an-array
+LeetCode #2799 · Count Complete Subarrays in an Array（统计完全子数组的数目）· Medium · 分类：滑动窗口
+题意：一排数字里，有多少段连续的数字，把整排里出现过的每一种数字都包含了？
+整体思路：用一个能伸缩的框（滑动窗口）。框的右边一格一格往右扩。每扩一格，只要框里已经有了全部种类，就把左边的数一个一个扔出去，直到缺了一种为止。这时 `left` 正好等于能用的开头个数：从 0 到 left-1 任何一个位置开头、到 `right` 结尾的一段，都包含全部种类。所以每次把 `left` 加进答案。
+代码：
+  1| class Solution:
+  2|     def countCompleteSubarrays(self, nums: List[int]) -> int:
+  3|         need = len(set(nums))
+  4|         count = {}
+  5|         left = 0
+  6|         answer = 0
+  7|         for right in range(len(nums)):
+  8|             number = nums[right]
+  9|             count[number] = count.get(number, 0) + 1
+ 10|             # while the window has every kind, drop numbers from the left
+ 11|             while len(count) == need:
+ 12|                 out = nums[left]
+ 13|                 count[out] -= 1
+ 14|                 if count[out] == 0:
+ 15|                     del count[out]
+ 16|                 left += 1
+ 17|             # starting at 0, 1, ..., left - 1 all work
+ 18|             answer += left
+ 19|         return answer
+
+=== ID: ext-minimum-operations-to-reduce-x-to-zero
+LeetCode #1658 · Minimum Operations to Reduce X to Zero（将 x 减到 0 的最小操作数）· Medium · 分类：数组与哈希
+题意：每次从数组最左边或最右边拿走一个数并从 x 里减掉，要让 x 恰好变成 0，最少拿几次（做不到返回 -1）？
+整体思路：换个角度想：从两头拿走的数加起来等于 x，那么中间留下的一段连续的数，加起来就等于「总和 − x」。要拿得最少，就要让留下的这段最长。因为每个数都是正的，可以用一个能伸缩的框：右边一格一格往右扩，框里的和太大就从左边缩。每当框里的和正好等于「总和 − x」，就记下框的长度。答案 = 数组长度 − 最长的框；一次都没对上就返回 -1。
+代码：
+  1| class Solution:
+  2|     def minOperations(self, nums: list[int], x: int) -> int:
+  3|         target = sum(nums) - x
+  4|         if target < 0:
+  5|             return -1
+  6|         longest = -1
+  7|         window_sum = 0
+  8|         left = 0
+  9|         for right in range(len(nums)):
+ 10|             window_sum += nums[right]
+ 11|             while window_sum > target:
+ 12|                 window_sum -= nums[left]
+ 13|                 left += 1
+ 14|             if window_sum == target:
+ 15|                 longest = max(longest, right - left + 1)
+ 16|         if longest == -1:
+ 17|             return -1
+ 18|         return len(nums) - longest
+
+=== ID: ext-jump-game-vii
+LeetCode #1871 · Jump Game VII（跳跃游戏 VII）· Medium · 分类：贪心
+题意：从位置 0 出发，每次往右跳 minJump 到 maxJump 格，而且只能落在「0」上：能不能跳到最后一格？
+整体思路：从左往右，一格一格判断「能不能跳到这里」。要跳到位置 i，必须从 i−maxJump 到 i−minJump 之间某个能到达的位置起跳，而且 i 上是「0」。这个起跳范围像一个框，每往右看一格，框也往右挪一格：进来一个位置，出去一个位置（滑动窗口）。我们只要一直记着框里有几个能到达的位置，大于 0 就能跳过来，不用每次从头数。
+代码：
+  1| class Solution:
+  2|     def canReach(self, s: str, minJump: int, maxJump: int) -> bool:
+  3|         n = len(s)
+  4|         # reach[i]：能不能跳到位置 i
+  5|         reach = [False] * n
+  6|         reach[0] = True
+  7|         # count：能跳到 i 的起跳范围 [i-maxJump, i-minJump] 里，有几个能到达的位置
+  8|         count = 0
+  9|         for i in range(1, n):
+ 10|             # 位置 i-minJump 刚刚进入范围
+ 11|             if i - minJump >= 0 and reach[i - minJump]:
+ 12|                 count += 1
+ 13|             # 位置 i-maxJump-1 刚刚离开范围
+ 14|             if i - maxJump - 1 >= 0 and reach[i - maxJump - 1]:
+ 15|                 count -= 1
+ 16|             if s[i] == '0' and count > 0:
+ 17|                 reach[i] = True
+ 18|         return reach[n - 1]
+
+=== ID: ext-number-of-ways-to-earn-points
+LeetCode #2585 · Number of Ways to Earn Points（获得分数的方法数）· Hard · 分类：动态规划（二维）
+题意：考试有几种题，每种有几道、每道几分：想正好考到 target 分，一共有几种不同的做题方法？
+整体思路：像一格一格填表格（把小问题的答案记在表格里）：`ways` 记着「凑出每个分数有几种做法」。一开始只有 0 分有 1 种做法：什么都不做。然后一种一种地加入题型：从每个已有的分数出发，这种题再做 0 道、1 道、2 道……把做法数加到新的分数上。同类题分不出谁是谁，所以只看做了几道。所有题型都加完，看 `target` 那一格。
+代码：
+  1| class Solution:
+  2|     def waysToReachTarget(self, target: int, types: List[List[int]]) -> int:
+  3|         MOD = 10**9 + 7
+  4|         # ways[s]: how many ways to get exactly s points so far
+  5|         ways = [0] * (target + 1)
+  6|         ways[0] = 1
+  7|         for count, marks in types:
+  8|             new_ways = [0] * (target + 1)
+  9|             for score in range(target + 1):
+ 10|                 # from this score, also solve k questions of this type
+ 11|                 for k in range(count + 1):
+ 12|                     new_score = score + k * marks
+ 13|                     if new_score > target:
+ 14|                         break
+ 15|                     new_ways[new_score] = (new_ways[new_score] + ways[score]) % MOD
+ 16|             ways = new_ways
+ 17|         return ways[target]
+
+=== ID: ext-minimum-operations-to-reduce-an-integer-to-0
+LeetCode #2571 · Minimum Operations to Reduce an Integer to 0（将整数减少到零需要的最少操作数）· Medium · 分类：数学与几何
+题意：每次可以给 n 加上或减去一个 2 的幂（1、2、4、8、16……）。最少几次能把 n 变成 0？
+整体思路：把 n 写成二进制（只用 0 和 1，从右往左每一位代表 1、2、4、8……）。加减一个 2 的幂，就是在某一位上加 1 或减 1。从最右边一位一位看：是 0 就跳过；是一个单独的 1（末尾是 01），就减掉它，用 1 步；是一串连着的 1（末尾是 11），就加 1，让这串 1 进位变成更高位上的一个 1，也只用 1 步。比如 39=100111：加 1 变成 101000，再减两次，共 3 步。
+代码：
+  1| class Solution:
+  2|     def minOperations(self, n: int) -> int:
+  3|         operations = 0
+  4|         while n > 0:
+  5|             if n % 2 == 0:
+  6|                 # last binary digit is 0: nothing to do, look at the next digit
+  7|                 n = n // 2
+  8|             elif n % 4 == 3:
+  9|                 # last two binary digits are 11: add 1 so the run of 1s becomes a single 1
+ 10|                 n = n + 1
+ 11|                 operations += 1
+ 12|             else:
+ 13|                 # last two binary digits are 01: just take this 1 away
+ 14|                 n = n - 1
+ 15|                 operations += 1
+ 16|         return operations
+
+=== ID: ext-find-if-array-can-be-sorted
+LeetCode #3011 · Find if Array Can Be Sorted（判断一个数组是否可以变为有序）· Medium · 分类：位运算
+题意：一排正整数，只有二进制里「1」的个数一样的相邻两个数才能交换。随便换多少次，能不能把它排成从小到大？
+整体思路：像按身高从矮到高排队，但有个规定：只有二进制（只用 0 和 1 写数）里「1」一样多的两个邻居才能换位置。那就照规定玩「冒泡」：从左往右看每一对邻居，左边比右边大、而且两个数的 1 一样多，就交换。这样从左到右看 n 轮，能换的都换到位了。最后从头检查一遍：处处都是左小右大，就能排好；还有一处反着，说明被 1 的个数不同的数挡住了，怎么换都不行。
+代码：
+  1| class Solution:
+  2|     def canSortArray(self, nums: List[int]) -> bool:
+  3|         n = len(nums)
+  4|         # bubble sort, but only swap neighbors that have the same number of 1s in binary
+  5|         for _ in range(n):
+  6|             for i in range(n - 1):
+  7|                 left_ones = bin(nums[i]).count("1")
+  8|                 right_ones = bin(nums[i + 1]).count("1")
+  9|                 if nums[i] > nums[i + 1] and left_ones == right_ones:
+ 10|                     nums[i], nums[i + 1] = nums[i + 1], nums[i]
+ 11|         # after that, check if the numbers go from small to big
+ 12|         for i in range(n - 1):
+ 13|             if nums[i] > nums[i + 1]:
+ 14|                 return False
+ 15|         return True
+
+=== ID: ext-maximize-number-of-nice-divisors
+LeetCode #1808 · Maximize Number of Nice Divisors（好因子的最大数目）· Hard · 分类：动态规划
+题意：最多用 primeFactors 个质数（可以重复）乘出一个数 n。能被 n 的每种质数整除的因子叫「好因子」，好因子最多能有几个？
+整体思路：先想明白好因子有几个：比如 200 = 2×2×2×5×5，2 用了 3 次、5 用了 2 次。好因子里每种质数至少要带 1 个：2 可以带 1~3 个（3 种），5 可以带 1~2 个（2 种），一共 3×2=6 个。所以题目变成：把 `primeFactors` 拆成几份，让各份大小相乘最大。和「整数拆分」一样，尽量拆成 3：剩 1 就把一个 3 和这个 1 换成 2 和 2，剩 2 就再乘 2。
+代码：
+  1| class Solution:
+  2|     def maxNiceDivisors(self, primeFactors: int) -> int:
+  3|         MOD = 10 ** 9 + 7
+  4|         # split primeFactors into parts; the answer is the product of the parts
+  5|         if primeFactors <= 3:
+  6|             return primeFactors
+  7|         threes = primeFactors // 3
+  8|         left = primeFactors % 3
+  9|         if left == 0:
+ 10|             return pow(3, threes, MOD)
+ 11|         if left == 1:
+ 12|             # 3 + 1 is worse than 2 + 2: use one 3 less and multiply by 4
+ 13|             return pow(3, threes - 1, MOD) * 4 % MOD
+ 14|         return pow(3, threes, MOD) * 2 % MOD
+
+=== ID: ext-maximum-consecutive-floors-without-special-floors
+LeetCode #2274 · Maximum Consecutive Floors Without Special Floors（不含特殊楼层的最大连续楼层数）· Medium · 分类：数组与哈希
+题意：大楼从 bottom 层到 top 层，其中一些是特殊楼层。一层一层连着、中间没有特殊楼层的一段，最多能有几层？
+整体思路：特殊楼层像楼里的路障，把大楼切成一段一段。先把特殊楼层从低到高排好，只要看三种空隙：最低的特殊楼层下面、每两个相邻特殊楼层中间、最高的特殊楼层上面。每段有几层算一算，取最大的。楼最高有十亿层，不能一层一层数，所以只看特殊楼层之间的空隙。
+代码：
+  1| class Solution:
+  2|     def maxConsecutive(self, bottom: int, top: int, special: List[int]) -> int:
+  3|         floors = sorted(special)
+  4|         # floors below the lowest special floor
+  5|         best = floors[0] - bottom
+  6|         for i in range(1, len(floors)):
+  7|             # floors between two neighbouring special floors
+  8|             gap = floors[i] - floors[i - 1] - 1
+  9|             best = max(best, gap)
+ 10|         # floors above the highest special floor
+ 11|         best = max(best, top - floors[-1])
+ 12|         return best
+
+=== ID: ext-find-the-middle-index-in-array
+LeetCode #1991 · Find the Middle Index in Array（找到数组的中间位置）· Easy · 分类：数组与哈希
+题意：在一排整数里找一个位置：它左边所有数的和等于右边所有数的和（没有数就算 0）。有好几个就交出最左边的，没有就交出 -1。
+整体思路：像找跷跷板的支点：站在某个位置上，左边所有数的和要等于右边所有数的和。先把全部数字加起来得到 `total`。然后从左往右一个一个试，一边走一边把走过的数加进左边的和 `left_sum`；右边的和不用重新加，就是 `total` 减去左边的和、再减去脚下这个数。第一个两边相等的位置就是最左边的答案；全部试完都不相等，就交出 -1。
+代码：
+  1| class Solution:
+  2|     def findMiddleIndex(self, nums: list[int]) -> int:
+  3|         total = sum(nums)
+  4|         left_sum = 0
+  5|         for i in range(len(nums)):
+  6|             # everything except the left part and nums[i] itself
+  7|             right_sum = total - left_sum - nums[i]
+  8|             if left_sum == right_sum:
+  9|                 return i
+ 10|             left_sum += nums[i]
+ 11|         return -1
+
+=== ID: ext-count-the-number-of-houses-at-a-certain-distance-i
+LeetCode #3015 · Count the Number of Houses at a Certain Distance I（按距离统计房屋对数目 I）· Medium · 分类：图
+题意：一排 n 座房子，相邻的有路相连，x 和 y 之间还多一条近路：对每个 k，有多少对房子最少要走 k 条路？
+整体思路：房子最多 100 座，可以把每一对房子都算一遍。从一座房子走到另一座，只有三种走法值得考虑：① 顺着街一直走；② 先走到 x，走近路到 y，再走到目的地；③ 先走到 y，走近路到 x，再走到目的地。三种里取最短的。每一对要算两次（A 到 B、B 到 A），所以在对应的格子里加 2。
+代码：
+  1| class Solution:
+  2|     def countOfPairs(self, n: int, x: int, y: int) -> List[int]:
+  3|         result = [0] * n
+  4|         for house1 in range(1, n + 1):
+  5|             for house2 in range(house1 + 1, n + 1):
+  6|                 straight = house2 - house1
+  7|                 via_x_first = abs(house1 - x) + 1 + abs(y - house2)
+  8|                 via_y_first = abs(house1 - y) + 1 + abs(x - house2)
+  9|                 shortest = min(straight, via_x_first, via_y_first)
+ 10|                 result[shortest - 1] += 2
+ 11|         return result
+
+=== ID: ext-find-subarrays-with-equal-sum
+LeetCode #2395 · Find Subarrays With Equal Sum（和相等的子数组）· Easy · 分类：动态规划
+题意：一排数字里能不能找到两对「挨在一起的两个数」，它们的和一样？两对的开头位置不同就行，可以有重叠。
+整体思路：题目说的「长度为 2 的子数组」，就是挨在一起的两个数。从左往右，把每一对相邻数的和算出来，放进一个不装重复东西的袋子 `seen`。放之前先看看：袋子里已经有这个和了吗？有，就说明找到两对和一样的，交出 True；全部看完都没有，交出 False。
+代码：
+  1| class Solution:
+  2|     def findSubarrays(self, nums: List[int]) -> bool:
+  3|         seen = set()
+  4|         for i in range(len(nums) - 1):
+  5|             pair_sum = nums[i] + nums[i + 1]
+  6|             if pair_sum in seen:
+  7|                 return True
+  8|             seen.add(pair_sum)
+  9|         return False
+
+=== ID: ext-sum-of-values-at-indices-with-k-set-bits
+LeetCode #2859 · Sum of Values at Indices With K Set Bits（计算 K 置位下标对应元素的和）· Easy · 分类：位运算
+题意：把每个位置编号写成二进制（只用 0 和 1 写数），里面正好有 k 个 1 的那些位置，把它们上面的数加起来。
+整体思路：二进制就是只用 0 和 1 来写数，比如 5 写成 101，里面有 2 个 1。我们把每个位置编号 i（从 0 开始）写成二进制，数一数里面有几个 1；正好是 k 个，就把这个位置上的数加进总和。
+代码：
+  1| class Solution:
+  2|     def sumIndicesWithKSetBits(self, nums: List[int], k: int) -> int:
+  3|         total = 0
+  4|         for i in range(len(nums)):
+  5|             ones = bin(i).count('1')
+  6|             if ones == k:
+  7|                 total += nums[i]
+  8|         return total

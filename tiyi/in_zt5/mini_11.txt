@@ -1,0 +1,375 @@
+=== ID: zt-minimum-array-sum
+大厂真题 · Minimum Array Sum（最小数组和）
+题意：一串数可以做两种变小的操作：除以 2 向上取整、减去 k，次数有限，让总和最小。
+解题总结：表 `best` 第 a 行第 b 列记「最多 a 次除、b 次减」的最小和；每个数试不动、只除、只减、又除又减四种，挑最小的。
+步骤：做 `op1 + 1` 行、`op2 + 1` 列的表 `best`，全是 0 / 每个 `number` 先算好 `halved`（除 2 向上取整）、`minus`（够大才减 `k`） / 又除又减的 `both`：除完还够大就先除后减，不然原数够大就先减后除 / `a`、`b` 都从大往小走，先算不动的 `best[a][b] + number` / 能用除法、减法或两个都用时，各试一下取最小，写回 `best[a][b]` / 最后交出 `best[op1][op2]`
+技巧：动态规划（像背包）：两种次数当两维，一个数一个数往里放 / 倒着更新：次数从大往小改，同一个数不会被操作两次 / 先除后减更省：先除再减比先减再除剩得更少
+关键行：第 13 行 能先除再减就这样做，比先减再除更省；第 16 行 次数倒着循环，用的是上一个数的结果，每个数每种操作只用一次；第 24 行 又除又减的选法，和不动、只除、只减比一比，挑最小的
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minArraySum(self, nums: List[int], k: int, op1: int, op2: int) -> int:
+  3 |         best = []
+  4 |         for a in range(op1 + 1):
+  5 |             best.append([0] * (op2 + 1))
+  6 |         for number in nums:
+  7 |             halved = (number + 1) // 2
+  8 |             minus = number
+  9 |             if number >= k:
+ 10 |                 minus = number - k
+ 11 |             both = halved
+ 12 |             if halved >= k:
+ 13 |                 both = halved - k
+ 14 |             elif number >= k:
+ 15 |                 both = (number - k + 1) // 2
+ 16 |             for a in range(op1, -1, -1):
+ 17 |                 for b in range(op2, -1, -1):
+ 18 |                     smallest = best[a][b] + number
+ 19 |                     if a > 0:
+ 20 |                         smallest = min(smallest, best[a - 1][b] + halved)
+ 21 |                     if b > 0:
+ 22 |                         smallest = min(smallest, best[a][b - 1] + minus)
+ 23 |                     if a > 0 and b > 0:
+ 24 |                         smallest = min(smallest, best[a - 1][b - 1] + both)
+ 25 |                     best[a][b] = smallest
+ 26 |         return best[op1][op2]
+
+=== ID: zt-maximum-number-of-events-that-can-be-attended-ii
+大厂真题 · Maximum Number of Events That Can Be Attended II（最多可以参加的会议数目 II）
+题意：一堆会议各有开始日、结束日和价值，时间不能重叠，最多参加 k 个，最多拿多少价值？
+解题总结：会议按结束日排好，`best[i][j]` 记前 i 个会议最多去 j 个的最大价值；不去照抄上面，去就用二分找出它开始前结束的会议数 `before`。
+步骤：把 `events` 按结束日排好，结束日单独放进 `end_days` / 做 `count + 1` 行、`k + 1` 列的表 `best`，全是 0 / 看第 `i` 个会议，拿出 `start`、`end`、`value` / 用 `bisect_left` 在 `end_days` 里找出结束日比 `start` 早的会议有 `before` 个 / 不去 `skip = best[i - 1][j]`，去 `take = best[before][j - 1] + value`，取大的 / 交出 `best[count][k]`
+技巧：动态规划：选或不选，两种情况取大的 / 二分查找（每次砍一半来找）：在排好的结束日里快速数出能接上的会议 / 按结束日排序：能接上的会议正好都排在前面
+关键行：第 5 行 按结束日排序，能接在前面的会议都排在最前；第 15 行 二分查找数出在它开始前就结束的会议有几个；第 19 行 不去和去两种选择里挑价值大的
+主解法代码（Python）：
+  1 | import bisect
+  3 | class Solution:
+  4 |     def maxValue(self, events: List[List[int]], k: int) -> int:
+  5 |         events.sort(key=lambda event: event[1])
+  6 |         end_days = []
+  7 |         for event in events:
+  8 |             end_days.append(event[1])
+  9 |         count = len(events)
+ 10 |         best = []
+ 11 |         for _ in range(count + 1):
+ 12 |             best.append([0] * (k + 1))
+ 13 |         for i in range(1, count + 1):
+ 14 |             start, end, value = events[i - 1]
+ 15 |             before = bisect.bisect_left(end_days, start)
+ 16 |             for j in range(1, k + 1):
+ 17 |                 skip = best[i - 1][j]
+ 18 |                 take = best[before][j - 1] + value
+ 19 |                 best[i][j] = max(skip, take)
+ 20 |         return best[count][k]
+
+=== ID: zt-minimum-insertion-steps-to-make-a-string-palindrome
+大厂真题 · Minimum Insertion Steps to Make a String Palindrome（让字符串成为回文串的最少插入次数）
+题意：给一个字符串，每次能在任意位置插入一个字符，最少插几次能变成回文串（正着读倒着读都一样）？
+解题总结：表 `dp` 记每一段 `left` 到 `right` 最少插几个：两头一样只管中间，不一样就补一头取小的再加 1，从短段算到整段。
+步骤：`n` 是长度，`dp` 是 n 行 n 列全 0 的表 / `left` 从右往左走，`right` 从 `left + 1` 往右走，保证短段先算好 / 两头一样 `s[left] == s[right]`，答案就是中间那段 `dp[left + 1][right - 1]` / 不一样，就取 `dp[left + 1][right]` 和 `dp[left][right - 1]` 里小的，再加 1 / 交出整段的 `dp[0][n - 1]`
+技巧：区间动态规划（按一段一段来算）：大段的答案从小段拼出来 / 两头配对：一样就去掉两头，不一样就补一个
+关键行：第 5 行 左端倒着走，保证算长段时短段已经算好；第 8 行 两头字母一样已经配好对，只要管中间那段；第 10 行 两头不一样，补左边或补右边，选更省的再加 1
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minInsertions(self, s: str) -> int:
+  3 |         n = len(s)
+  4 |         dp = [[0] * n for _ in range(n)]
+  5 |         for left in range(n - 1, -1, -1):
+  6 |             for right in range(left + 1, n):
+  7 |                 if s[left] == s[right]:
+  8 |                     dp[left][right] = dp[left + 1][right - 1]
+  9 |                 else:
+ 10 |                     dp[left][right] = min(dp[left + 1][right], dp[left][right - 1]) + 1
+ 11 |         return dp[0][n - 1]
+
+=== ID: zt-minimum-falling-path-sum-ii
+大厂真题 · Minimum Falling Path Sum II（下降路径最小和  II）
+题意：正方形表格每行挑一个数，相邻两行挑的数不能在同一列，求挑出来的数加起来最小是多少。
+解题总结：一行行往下走，只记上一行的最小和 `best`、第二小 `second` 和最小在哪列 `best_col`：不同列接最小，同列只能接第二小。
+步骤：`best`、`second` 一开始都是 0，`best_col` 是 -1 / 每一行先把 `new_best`、`new_second` 设成无穷大 / 每个 `col`：不是 `best_col` 就接 `best`，是就接 `second`，得到 `total` / `total` 比 `new_best` 小，旧的最小降成第二小，记下新的最小和它的列 / 否则比 `new_second` 小，就更新第二小 / 这一行看完换成新的三样，最后交出 `best`
+技巧：动态规划：只记最小和第二小，不用存整行 / 最小加第二小：同一列不能接时，第二小就是最好的替补
+关键行：第 13 行 不在同一列，可以直接接上一行最小的和；第 15 行 正好同一列不能接，只能接上一行第二小的和；第 17 行 新的更小，原来的最小退成第二小
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minFallingPathSum(self, grid: list[list[int]]) -> int:
+  3 |         n = len(grid)
+  4 |         best = 0
+  5 |         second = 0
+  6 |         best_col = -1
+  7 |         for row in grid:
+  8 |             new_best = float("inf")
+  9 |             new_second = float("inf")
+ 10 |             new_best_col = -1
+ 11 |             for col in range(n):
+ 12 |                 if col != best_col:
+ 13 |                     total = row[col] + best
+ 14 |                 else:
+ 15 |                     total = row[col] + second
+ 16 |                 if total < new_best:
+ 17 |                     new_second = new_best
+ 18 |                     new_best = total
+ 19 |                     new_best_col = col
+ 20 |                 elif total < new_second:
+ 21 |                     new_second = total
+ 22 |             best = new_best
+ 23 |             second = new_second
+ 24 |             best_col = new_best_col
+ 25 |         return best
+
+=== ID: zt-minimum-total-distance-traveled
+大厂真题 · Minimum Total Distance Traveled（最小移动总距离）
+题意：数轴上有机器人和工厂，每个工厂修理数量有上限，让所有机器人去修，总共最少走多远？
+解题总结：机器人和工厂都排好，每个工厂修连着的一段机器人；`best` 第 i 格记修好最左 i 个的最少路程，每加一个工厂就试它修最后 1 到 `limit` 个。
+步骤：把 `robot` 和 `factory` 都从左到右排好 / `best` 全是无穷大，`best[0]` 是 0（没机器人不用走） / 每个工厂 `position`、`limit`：先抄一份 `new_best`，不用这个工厂也行 / 对每个 `fixed`，让这个工厂修最后 `take` 个，一个个把路程加进 `walk` / `best[fixed - take] + walk` 更小就写进 `new_best[fixed]` / 工厂都加完，交出 `best[robot_count]`
+技巧：排序 + 贪心：左边的机器人去左边的工厂，每个工厂修连着的一段 / 动态规划（像背包）：一个工厂一个工厂加进来更新表
+关键行：第 3 行 排好序后，左边的机器人去左边的工厂最省路；第 16 行 这个工厂多接一个机器人，把它走的路加上；第 18 行 前面的机器人已经修好的最少路程，加这段路，更少就写回表里
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minimumTotalDistance(self, robot: List[int], factory: List[List[int]]) -> int:
+  3 |         robot.sort()
+  4 |         factory.sort()
+  5 |         robot_count = len(robot)
+  6 |         infinity = float("inf")
+  7 |         best = [infinity] * (robot_count + 1)
+  8 |         best[0] = 0
+  9 |         for position, limit in factory:
+ 10 |             new_best = best[:]
+ 11 |             for fixed in range(1, robot_count + 1):
+ 12 |                 walk = 0
+ 13 |                 for take in range(1, limit + 1):
+ 14 |                     if take > fixed:
+ 15 |                         break
+ 16 |                     walk += abs(robot[fixed - take] - position)
+ 17 |                     if best[fixed - take] + walk < new_best[fixed]:
+ 18 |                         new_best[fixed] = best[fixed - take] + walk
+ 19 |             best = new_best
+ 20 |         return best[robot_count]
+
+=== ID: zt-k-inverse-pairs-array
+大厂真题 · K Inverse Pairs Array（K 个逆序对数组）
+题意：把 1 到 n 排成一排，「前面的数比后面的大」叫一个逆序对，正好有 k 个的排法有几种？
+解题总结：一个一个放最大的数 `size`：放的位置让逆序对多 0 到 size-1 个，所以新表每格是旧表连着一段的和，用滑动的 `window` 一边加一边减。
+步骤：`ways` 记「目前这些数、正好几对」的排法，一开始只有 0 对是 1 种 / `size` 从 2 到 `n`，每次做新表 `new_ways`，`window` 从 0 开始 / 每个 `pairs`：先把 `ways[pairs]` 加进窗口 / `pairs >= size` 时，把掉出窗口的 `ways[pairs - size]` 减掉 / 取余后写进 `new_ways[pairs]`，算完换成新表 / 最后交出 `ways[k]`
+技巧：动态规划：一个数一个数放进去，记每种对数的排法 / 滑动窗口和：要的是连着一段的和，挪一格只加一个减一个
+关键行：第 10 行 窗口右边加进新的一格；第 12 行 窗口超过 size 格，最左边那格掉出去，减掉；第 14 行 窗口里的和就是正好这么多对的排法数
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def kInversePairs(self, n: int, k: int) -> int:
+  3 |         MOD = 10**9 + 7
+  4 |         ways = [0] * (k + 1)
+  5 |         ways[0] = 1
+  6 |         for size in range(2, n + 1):
+  7 |             new_ways = [0] * (k + 1)
+  8 |             window = 0
+  9 |             for pairs in range(k + 1):
+ 10 |                 window += ways[pairs]
+ 11 |                 if pairs >= size:
+ 12 |                     window -= ways[pairs - size]
+ 13 |                 window %= MOD
+ 14 |                 new_ways[pairs] = window
+ 15 |             ways = new_ways
+ 16 |         return ways[k]
+
+=== ID: zt-max-chunks-to-make-sorted
+大厂真题 · Max Chunks To Make Sorted（最多能完成排序的块）
+题意：把 0 到 n-1 打乱的数组切成几块，每块各自排好再拼起来要等于排好的数组，最多切几块？
+解题总结：从左往右记见过的最大数 `biggest_so_far`，它正好等于位置 `i` 时，前面装的就是 0 到 i，可以切一刀，数一共几刀。
+步骤：`chunks` 和 `biggest_so_far` 一开始都是 0 / 一个个看 `i` 和 `value`，更大就更新 `biggest_so_far` / `biggest_so_far == i`，说明前面正好是 0 到 i，`chunks` 加 1 / 最后交出 `chunks`
+技巧：前缀最大值：一路记住见过的最大数，就知道前面装的是不是正好那些数
+关键行：第 7 行 记住目前见过的最大的数；第 8 行 最大数等于 i，说明前面正好装着 0 到 i，可以切一刀
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxChunksToSorted(self, arr: list[int]) -> int:
+  3 |         chunks = 0
+  4 |         biggest_so_far = 0
+  5 |         for i, value in enumerate(arr):
+  6 |             if value > biggest_so_far:
+  7 |                 biggest_so_far = value
+  8 |             if biggest_so_far == i:
+  9 |                 chunks += 1
+ 10 |         return chunks
+
+=== ID: zt-minimum-operations-to-make-binary-array-elements-equal-to-one-i
+大厂真题 · Minimum Operations to Make Binary Array Elements Equal to One I（使二进制数组全部等于 1 的最少操作次数 I）
+题意：一串 0 和 1，每次把连着的 3 个数一起翻面，最少几次能全变成 1？做不到答 -1。
+解题总结：从左往右看，碰到 0 就把它和后面两个一起翻，`operations` 加 1；最后两个里还有 0 就做不到。
+步骤：`operations` 从 0 开始 / `i` 从左走到倒数第三个：`nums[i]` 是 0 就必须翻 / 翻的时候把它变 1，后面两个用 `1 - nums` 翻面，次数加 1 / 走完后看最后两个：`nums[-1]` 或 `nums[-2]` 还是 0 就交 -1 / 否则交出 `operations`
+技巧：贪心：最左边的 0 只有一种办法能救，所以必须翻 / 原地修改：直接在 `nums` 上翻，不用新表
+关键行：第 5 行 最左边的 0 只有从它开始翻这一种办法救；第 7 行 后面两个也一起翻面；第 10 行 最后两个没法再从它们开始翻，还有 0 就做不到
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minOperations(self, nums: List[int]) -> int:
+  3 |         operations = 0
+  4 |         for i in range(len(nums) - 2):
+  5 |             if nums[i] == 0:
+  6 |                 nums[i] = 1
+  7 |                 nums[i + 1] = 1 - nums[i + 1]
+  8 |                 nums[i + 2] = 1 - nums[i + 2]
+  9 |                 operations += 1
+ 10 |         if nums[-1] == 0 or nums[-2] == 0:
+ 11 |             return -1
+ 12 |         return operations
+
+=== ID: zt-rabbits-in-forest
+大厂真题 · Rabbits in Forest（森林中的兔子）
+题意：被问到的兔子说出「还有几只和我同色」，根据这些回答，森林里最少有几只兔子？
+解题总结：回答 `answer` 的兔子那色共有 answer+1 只；先数每种回答有几只 `counts`，再算要几组 `groups`，每组 `group_size` 只加起来。
+步骤：用字典 `counts` 数出每种回答有几只兔子 / 每种回答：一组最多 `group_size = answer + 1` 只 / 要的组数 `groups` 是只数除以 `group_size` 向上取整 / `total` 加上 `groups * group_size`，最后交出
+技巧：向上取整：只数加上 `group_size - 1` 再整除，算出要几组才装得下 / 分组：回答一样的尽量装进同一种颜色
+关键行：第 5 行 数一数每种回答有几只兔子；第 9 行 每组装 x+1 只，向上取整算要几组；第 10 行 每组都按满员 x+1 只算
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def numRabbits(self, answers: list[int]) -> int:
+  3 |         counts = {}
+  4 |         for answer in answers:
+  5 |             counts[answer] = counts.get(answer, 0) + 1
+  6 |         total = 0
+  7 |         for answer in counts:
+  8 |             group_size = answer + 1
+  9 |             groups = (counts[answer] + group_size - 1) // group_size
+ 10 |             total += groups * group_size
+ 11 |         return total
+
+=== ID: zt-maximum-unique-subarray-sum-after-deletion
+大厂真题 · Maximum Unique Subarray Sum After Deletion（删除后的最大子数组元素和）
+题意：可以随便删掉一些数（不能删光），再挑一段数字都不同的连续部分，和最大是多少？
+解题总结：想留谁就留谁：把不一样的正数各留一个加起来；如果最大的 `biggest` 都不是正数，就只留它。
+步骤：先找出最大的数 `biggest` / `biggest <= 0`，一个正数都没有，交出 `biggest` / 否则用 `set(nums)` 去掉重复 / 把里面大于 0 的 `number` 都加进 `total`，交出
+技巧：集合（set）：一下子去掉重复的数 / 贪心：正数留着只会变大，负数和 0 都删掉
+关键行：第 4 行 一个正数都没有，只能留一个，留最大的；第 7 行 变成集合，每个不同的数只算一次；第 9 行 只加正数，负数和 0 都删掉
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxSum(self, nums: List[int]) -> int:
+  3 |         biggest = max(nums)
+  4 |         if biggest <= 0:
+  5 |             return biggest
+  6 |         total = 0
+  7 |         for number in set(nums):
+  8 |             if number > 0:
+  9 |                 total += number
+ 10 |         return total
+
+=== ID: zt-maximum-69-number
+大厂真题 · Maximum 69 Number（6 和 9 组成的最大数字）
+题意：一个只由 6 和 9 组成的数，最多改一位（6 变 9 或 9 变 6），能得到的最大数是多少？
+解题总结：把数拆成一个个字 `digits`，从左往右找第一个 6 改成 9 就停，再拼回数字。
+步骤：把 `num` 变成字符列表 `digits` / 从左往右看每一位，碰到第一个 "6" 就改成 "9" / 改完马上 `break`，只改一次 / 把 `digits` 拼起来再变回数字交出
+技巧：贪心：越靠左的位越值钱，改最左边的 6 最划算 / 数字变字符串：拆成一位一位好改
+关键行：第 5 行 从左往右找，越靠左的位越值钱；第 6 行 把第一个 6 变成 9，数变大最多；第 7 行 只能改一位，改完马上停下
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maximum69Number (self, num: int) -> int:
+  3 |         digits = list(str(num))
+  4 |         for i in range(len(digits)):
+  5 |             if digits[i] == "6":
+  6 |                 digits[i] = "9"
+  7 |                 break
+  8 |         return int("".join(digits))
+
+=== ID: zt-minimum-number-of-swaps-to-make-the-string-balanced
+大厂真题 · Minimum Number of Swaps to Make the String Balanced（使字符串平衡的最小交换次数）
+题意：一串数量一样多的 [ 和 ]，每次可以交换任意两个括号，最少换几次能让括号都配好对？
+解题总结：从左往右把能配的括号配掉，`unmatched` 记还没配上的左括号；剩下的 m 对，一次交换解决两对，要换 `(unmatched + 1) // 2` 次。
+步骤：`unmatched` 从 0 开始 / 看到 "[" 就加 1，等着配对 / 看到右括号而且有等着的，就配掉一个，`unmatched` 减 1 / 走完后剩下的左括号数就是 m，交出 `(unmatched + 1) // 2`
+技巧：计数代替栈：只记等着配对的左括号有几个 / 一换两对：一次交换能让两对括号都配好
+关键行：第 6 行 看到左括号，记一个等着配对的；第 8 行 右括号遇上等着的左括号，配掉一个；第 9 行 一次交换能解决两对，所以剩下的除以 2 向上取整
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minSwaps(self, s: str) -> int:
+  3 |         unmatched = 0
+  4 |         for char in s:
+  5 |             if char == "[":
+  6 |                 unmatched += 1
+  7 |             elif unmatched > 0:
+  8 |                 unmatched -= 1
+  9 |         return (unmatched + 1) // 2
+
+=== ID: zt-remove-digit-from-number-to-maximize-result
+大厂真题 · Remove Digit From Number to Maximize Result（移除指定数字得到的最大结果）
+题意：一串数字里正好删掉一个等于 digit 的字符，让剩下的数最大，交出剩下的字符串。
+解题总结：从左往右找要删的 `digit`，后面紧跟更大的数字就马上删它；一个都找不到就删最后一个 `last_index`。
+步骤：`last_index` 记最后一个等于 `digit` 的位置，先是 -1 / 从左往右看，等于 `digit` 就更新 `last_index` / 它后面还有数字，而且 `number[i + 1] > number[i]`，删掉它马上交出 / 走完都没找到，就删掉 `last_index` 那一个交出
+技巧：贪心：删掉后面跟着更大数的那个，大数挪到前面，越靠前越赚 / 字符串切片：用 `number[:i] + number[i + 1:]` 拼出删掉一个的结果
+关键行：第 6 行 记住最后一个目标数字的位置，留着兜底；第 7 行 后面紧跟一个更大的数字，删掉它能让数变大；第 9 行 一个都找不到，就删最后那个，损失最少
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def removeDigit(self, number: str, digit: str) -> str:
+  3 |         last_index = -1
+  4 |         for i in range(len(number)):
+  5 |             if number[i] == digit:
+  6 |                 last_index = i
+  7 |                 if i + 1 < len(number) and number[i + 1] > number[i]:
+  8 |                     return number[:i] + number[i + 1:]
+  9 |         return number[:last_index] + number[last_index + 1:]
+
+=== ID: zt-longest-palindrome-by-concatenating-two-letter-words
+大厂真题 · Longest Palindrome by Concatenating Two Letter Words（连接两字母单词得到的最长回文串）
+题意：一堆两个字母的小词，挑一些按任意顺序拼起来，能拼出的最长回文串（正着读倒着读都一样）有多长？
+解题总结：先数每个词 `count`，词和它的倒影 `mirror` 配成一对加 4；自己对称的词两两配，剩一个可以放中间，最后加 2。
+步骤：用 `Counter` 数出每个词有几个 / 每个 `word` 算倒影 `mirror` / 自己对称：两个两个配，`length` 加 `pairs * 4`，剩单个就记 `has_middle` / 不对称：只在 `word < mirror` 时配一次，配对数是两者个数取小的 / 有能放中间的就加 2，交出 `length`
+技巧：哈希计数：先数好每个词有几个，再配对 / 回文对称：左边放一个词，右边就放它的倒影
+关键行：第 7 行 把词倒过来，回文串的另一边要放的就是它；第 12 行 像 gg 这种剩下单个的，可以放到正中间；第 14 行 词和倒影各有几个，取少的那个就是能配几对
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def longestPalindrome(self, words: List[str]) -> int:
+  3 |         count = Counter(words)
+  4 |         length = 0
+  5 |         has_middle = False
+  6 |         for word in count:
+  7 |             mirror = word[1] + word[0]
+  8 |             if word == mirror:
+  9 |                 pairs = count[word] // 2
+ 10 |                 length += pairs * 4
+ 11 |                 if count[word] % 2 == 1:
+ 12 |                     has_middle = True
+ 13 |             elif word < mirror and mirror in count:
+ 14 |                 pairs = min(count[word], count[mirror])
+ 15 |                 length += pairs * 4
+ 16 |         if has_middle:
+ 17 |             length += 2
+ 18 |         return length
+
+=== ID: zt-strong-password-checker
+大厂真题 · Strong Password Checker（强密码检验器）
+题意：把一个密码改成强密码，每步能插入、删除或替换一个字符，最少要几步？
+解题总结：先数缺几种字 `missing`、各串要换几次 `replace`；太短补字、刚好换字、太长先删，删在串里能少换几次。
+步骤：用 `kinds` 看有没有小写、大写、数字，算出 `missing` / 太短 `length < 6`：交出 `missing` 和差几个字里大的 / 数每一串一样的字 `run`，要换 `run // 3` 次；记下余 0 的 `mod0` 和余 1 的 `mod1` / 长度不超过 20：交出 `missing` 和 `replace` 里大的 / 太长：要删 `delete` 个，先删余 0 的串（删 1 少换 1），再删余 1 的（删 2 少换 1），剩下每删 3 少换 1 / 交出 `delete + max(missing, replace)`
+技巧：分情况讨论：太短、刚好、太长三种各算各的 / 贪心删字：先删最省的地方，删得少换得也少
+关键行：第 14 行 太短时加字能同时补种类和拆串，取两者里大的；第 25 行 一串长 run 的字每第 3 个换掉就能拆开，要换 run // 3 次；第 34 行 长度是 3 的倍数的串删 1 个就能少换 1 次，最划算先删
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def strongPasswordChecker(self, password: str) -> int:
+  3 |         length = len(password)
+  4 |         kinds = set()
+  5 |         for ch in password:
+  6 |             if ch.islower():
+  7 |                 kinds.add("lower")
+  8 |             elif ch.isupper():
+  9 |                 kinds.add("upper")
+ 10 |             elif ch.isdigit():
+ 11 |                 kinds.add("digit")
+ 12 |         missing = 3 - len(kinds)
+ 13 |         if length < 6:
+ 14 |             return max(missing, 6 - length)
+ 15 |         replace = 0
+ 16 |         mod0 = 0
+ 17 |         mod1 = 0
+ 18 |         i = 0
+ 19 |         while i < length:
+ 20 |             j = i
+ 21 |             while j < length and password[j] == password[i]:
+ 22 |                 j += 1
+ 23 |             run = j - i
+ 24 |             if run >= 3:
+ 25 |                 replace += run // 3
+ 26 |                 if run % 3 == 0:
+ 27 |                     mod0 += 1
+ 28 |                 elif run % 3 == 1:
+ 29 |                     mod1 += 1
+ 30 |             i = j
+ 31 |         if length <= 20:
+ 32 |             return max(missing, replace)
+ 33 |         delete = length - 20
+ 34 |         replace -= min(delete, mod0)
+ 35 |         replace -= min(max(delete - mod0, 0), mod1 * 2) // 2
+ 36 |         replace -= max(delete - mod0 - mod1 * 2, 0) // 3
+ 37 |         return delete + max(missing, replace)

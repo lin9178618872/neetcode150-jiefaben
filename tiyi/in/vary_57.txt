@@ -1,0 +1,480 @@
+=== ID: ext-count-integers-in-intervals
+原题：接着刷 · Count Integers in Intervals（统计区间中的整数数目）
+原题题意：不断加入一段段整数范围，随时回答：至少被一段盖住的整数一共有几个？
+原题例子：设计题，一串操作：CountIntervals(), add(2, 3), add(7, 10), count(), add(5, 8), count() → 各个操作交出 [None, None, 6, None, 8]
+解题总结：胶带整理成不重叠的段，存在 `starts`、`ends`：新胶带把碰到的段都撕下来合成一段贴回去，`covered` 先减旧的再加新的，问时直接报 `covered`。
+技巧：二分查找（每次猜正中间）：在排好的终点里很快找到第一段可能碰到的 / 区间合并：碰到的段和新胶带合成一大段，段和段永远不重叠 / 边加边记：`covered` 随时改对，问的时候不用重新数
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「胶带盖住几个数」；🧩 热身小题「撕旧胶带贴新的」
+原题的解法（变式的 code 就在它上面改；27 行，其中 22 行不是空行）：
+  1 | import bisect
+  2 | 
+  3 | 
+  4 | class CountIntervals:
+  5 | 
+  6 |     def __init__(self):
+  7 |         self.starts = []
+  8 |         self.ends = []
+  9 |         self.covered = 0
+ 10 | 
+ 11 |     def add(self, left: int, right: int) -> None:
+ 12 |         # the first saved piece that ends at or after `left`
+ 13 |         i = bisect.bisect_left(self.ends, left)
+ 14 |         j = i
+ 15 |         while j < len(self.starts) and self.starts[j] <= right:
+ 16 |             left = min(left, self.starts[j])
+ 17 |             right = max(right, self.ends[j])
+ 18 |             self.covered -= self.ends[j] - self.starts[j] + 1
+ 19 |             j += 1
+ 20 |         del self.starts[i:j]
+ 21 |         del self.ends[i:j]
+ 22 |         self.starts.insert(i, left)
+ 23 |         self.ends.insert(i, right)
+ 24 |         self.covered += right - left + 1
+ 25 | 
+ 26 |     def count(self) -> int:
+ 27 |         return self.covered
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | 拿出工具 `bisect`：在排好序的一排数里，用「猜数字，每次猜正中间」的办法快速找位置。
+  4 | `CountIntervals` 是 LeetCode 规定的盒子名字，这道题要我们自己设计这个盒子，照着写就行。
+  6 | `__init__` 是盒子刚造好时自动做的准备工作。`self` 就是这个盒子自己。
+  7 | `starts` 是一排格子（列表），按从小到大记每一段的起点。一开始是空的 `[]`。
+  8 | `ends` 和它一一对应，记每一段的终点：同一段的起点和终点放在同一个位置上。
+  9 | `covered` 记一共盖住了几个整数，一开始是 0。
+ 11 | 加一个新区间：从 `left` 到 `right`（两头都算）。`-> None` 表示不用交答案。
+ 12 | 这是写给人看的说明：先找到第一段「终点不在 `left` 左边」的线段。
+ 13 | `bisect_left` 用猜中间的办法，在 `ends` 里找到第一个大于或等于 `left` 的位置 `i`。它前面的段都在新区间左边，碰不到。
+ 14 | `j` 像一根手指，从 `i` 开始往右数，看有几段和新区间碰到了。
+ 15 | `while` 是「只要…就一直做」，`and` 是「而且」，`len()` 是数一数有几段：只要后面还有段，而且这段的起点没超过 `right`（碰到了）……
+ 16 | ……`min()` 挑小的：合并后的起点，取两者中更靠左的那个。
+ 17 | ……`max()` 挑大的：合并后的终点，取两者中更靠右的那个。
+ 18 | ……这段要撕下来，先把它盖住的个数减掉（`-=` 是在原来的基础上减）。从 a 到 b 一共有 b-a+1 个整数。
+ 19 | ……手指往右挪一段。`+=` 是在原来的基础上加。
+ 20 | `del` 是删掉：`starts[i:j]` 是第 i 到第 j-1 个，把碰到的段的起点一口气删掉。
+ 21 | 它们的终点也一起删掉。
+ 22 | `insert(i, …)` 是插到第 i 个位置：把合并好的新段的起点放回去，顺序还是从小到大。
+ 23 | 新段的终点也放在同一个位置。
+ 24 | 新段盖住 `right - left + 1` 个整数，加进 `covered`。比如加 [5,8] 时和 [7,10] 合成 [5,10]：先减 4 再加 6。
+ 26 | 问一共盖住了几个整数。
+ 27 | `return` 是交出答案、函数马上结束：直接交出记好的 `covered`。比如最后是 8。
+
+=== ID: ext-teemo-attacking
+原题：接着刷 · Teemo Attacking（提莫攻击）
+原题题意：提莫每次攻击让艾希中毒 duration 秒，毒没结束又被打就重新计时，算艾希一共中毒几秒。
+原题例子：findPoisonedDuration(timeSeries=[1, 4], duration=2) → 4 
+解题总结：每次攻击算到下一次攻击的间隔 `gap` 和中毒时间 `duration` 里小的那个，最后一次攻击没人打断，算满 `duration`，全部加进 `total`。
+技巧：相邻比较：只看这次和下一次攻击隔多久 / 取小的：间隔短只算间隔，间隔长就算满中毒时间
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「薄荷糖凉几秒」；🧩 热身小题「间隔太长就截短」
+原题的解法（变式的 code 就在它上面改；8 行，其中 8 行不是空行）：
+  1 | class Solution:
+  2 |     def findPoisonedDuration(self, timeSeries: list[int], duration: int) -> int:
+  3 |         total = 0
+  4 |         for i in range(len(timeSeries) - 1):
+  5 |             gap = timeSeries[i + 1] - timeSeries[i]
+  6 |             total += min(gap, duration)
+  7 |         total += duration   # the last attack always lasts the full time
+  8 |         return total
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `findPoisonedDuration`：`timeSeries` 是每次攻击的时刻，`duration` 是每次中毒几秒。`self` 是盒子自己，类型标注只是说明书。
+  3 | `total` 记一共中毒几秒，先是 0。
+  4 | `for … in` 是一个一个拿出来：`i` 从 0 走到倒数第二次攻击（`len()` 是数一数有几个），每次都和下一次攻击比一比。
+  5 | `gap` 是这次攻击和下一次攻击隔了几秒。例子 [1,2] 是 2 − 1 = 1。
+  6 | 这次中毒能算几秒：`min` 从间隔和中毒时间里挑小的。例子 min(1, 2) = 1，因为第 2 秒又被打，重新计时了。
+  7 | 最后一次攻击后面没人打断，算满 `duration` 秒（`#` 后面是写给人看的说明）。例子再加 2。
+  8 | `return` 交出一共中毒的秒数，函数马上结束。例子 1 + 2 = 3。
+
+=== ID: ext-interval-list-intersections
+原题：接着刷 · Interval List Intersections（区间列表的交集）
+原题题意：两份清单里各有一些排好序、互不重叠的区间（两头都算），找出两份之间所有重叠的部分。
+原题例子：intervalIntersection(firstList=[[0, 2], [5, 10], [13, 23], [24, 25]], secondList=[[1, 5], [8, 12], [15, 24], [25, 26]]) → [[1, 2], [5, 5], [8, 10], [15, 23], [24, 24], [25, 25]] 
+解题总结：两根手指 `i`、`j` 各指一份清单：重叠部分是大开头到小结尾，开头不超过结尾就记下；谁的区间先结束，谁的手指往后挪。
+技巧：双指针（两根手指一起往后走）：两份清单各一根，一对一对地比 / 重叠公式：开头取大的、结尾取小的
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「约好几点开玩」；🧩 热身小题「两段的重叠部分」
+原题的解法（变式的 code 就在它上面改；15 行，其中 15 行不是空行）：
+  1 | class Solution:
+  2 |     def intervalIntersection(self, firstList: List[List[int]], secondList: List[List[int]]) -> List[List[int]]:
+  3 |         result = []
+  4 |         i = 0
+  5 |         j = 0
+  6 |         while i < len(firstList) and j < len(secondList):
+  7 |             start = max(firstList[i][0], secondList[j][0])
+  8 |             end = min(firstList[i][1], secondList[j][1])
+  9 |             if start <= end:
+ 10 |                 result.append([start, end])
+ 11 |             if firstList[i][1] < secondList[j][1]:
+ 12 |                 i += 1
+ 13 |             else:
+ 14 |                 j += 1
+ 15 |         return result
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | Solution 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法：`firstList` 和 `secondList` 是两份区间清单，每个区间是 [开头, 结尾]。`List[List[int]]` 只是说明书。
+  3 | `result` 是空列表 `[]`，用来装找到的重叠部分。
+  4 | `i` 像一根手指，指着第一份清单的第几个区间，从 0 开始。
+  5 | `j` 是另一根手指，指着第二份清单的第几个区间。
+  6 | `while` 是「只要…就一直做」，`and` 是「而且」：两份清单都还没看完，就继续。`len()` 是数一数有几个。
+  7 | 重叠部分的开头：两个开头中大的那个，`max()` 是挑最大的。比如 [0,2] 和 [1,5]，开头是 1。
+  8 | 重叠部分的结尾：两个结尾中小的那个，`min()` 是挑最小的。比如结尾是 2。
+  9 | `if` 是「如果」：如果开头不超过结尾，说明真的重叠了……
+ 10 | ……把 [开头, 结尾] 放进 `result`，`append` 是放到列表最后面。比如 [1,2]。
+ 11 | 看谁的区间先结束：如果第一份的先结束……
+ 12 | ……它不可能再和第二份后面的区间重叠，手指 `i` 往后挪一个（`+=` 是在原来的基础上加）。
+ 13 | `else` 是「否则」：第二份的先结束（或者一起结束）……
+ 14 | ……手指 `j` 往后挪一个。
+ 15 | `return` 是交出答案、函数马上结束：交出所有重叠的部分。
+
+=== ID: ext-determine-if-two-events-have-conflict
+原题：接着刷 · Determine if Two Events Have Conflict（判断两个事件是否存在冲突）
+原题题意：同一天的两件事各有开始和结束时间（两头都算），判断它们的时间有没有重叠。
+原题例子：haveConflict(event1=["01:15", "02:00"], event2=["02:00", "03:00"]) → True 
+解题总结：拿出两件事的开始和结束时间，`start1 <= end2` 而且 `start2 <= end1` 就有重叠；时间写成「两位:两位」，直接比文字就能比出早晚。
+技巧：区间重叠：两件事都在对方结束前（或同时）开始，就一定碰上 / 文字比大小：一个字一个字比，格式一样时就等于比时间早晚
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「谁先到公园」；🧩 热身小题「这个时刻碰上没」
+原题的解法（变式的 code 就在它上面改；10 行，其中 10 行不是空行）：
+  1 | class Solution:
+  2 |     def haveConflict(self, event1: List[str], event2: List[str]) -> bool:
+  3 |         start1 = event1[0]
+  4 |         end1 = event1[1]
+  5 |         start2 = event2[0]
+  6 |         end2 = event2[1]
+  7 |         # times look like 01:15, so comparing them as text is the same as comparing the clock
+  8 |         if start1 <= end2 and start2 <= end1:
+  9 |             return True
+ 10 |         return False
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `haveConflict`：`event1`、`event2` 各有开始和结束时间，写成 01:15 这样。`self` 是这个盒子自己；类型说明只是说明书。
+  3 | `event1[0]` 是第 0 个（从 0 开始数），也就是第一件事的开始时间。
+  4 | `event1[1]` 是第一件事的结束时间。
+  5 | 第二件事的开始时间。
+  6 | 第二件事的结束时间。
+  7 | 这是写给人看的说明：时间都写成「两位:两位」，像查字典一样一个字一个字比，就等于比钟表上谁早谁晚。
+  8 | `if` 是「如果」：第一件开始时第二件还没结束，并且（`and`）第二件开始时第一件还没结束。`<=` 是小于或等于，正好碰上也算。
+  9 | 有重叠，`return` 交出 `True`（是）。例子 1 两件事在 02:00 碰上了。
+ 10 | 否则交出 `False`（没有冲突）。例子 3 第一件 11:00 就结束了，第二件 14:00 才开始。
+
+=== ID: ext-meeting-rooms-iii
+原题：接着刷 · Meeting Rooms III（会议室 III）
+原题题意：n 间会议室按规则安排会议，没空房就往后推，最后哪间房开的会最多？一样多交出编号小的。
+原题例子：mostBooked(n=2, meetings=[[0, 10], [1, 5], [2, 7], [3, 4]]) → 0 
+解题总结：会议按开始时间排好，用两个堆（自动把最小的放最上面）：先把到点的房间还回空房堆；有空房用编号最小的，没有就等最早空出的那间、会议往后推。
+技巧：堆（自动把最小的放最上面的盒子）：空房堆顶是最小编号，忙房堆顶是最早空出的 / 模拟：照着规则一场一场排，推迟的会议时长不变
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「前台拿最小号」；🧩 热身小题「空房先给小号」
+原题的解法（变式的 code 就在它上面改；23 行，其中 23 行不是空行）：
+  1 | class Solution:
+  2 |     def mostBooked(self, n: int, meetings: List[List[int]]) -> int:
+  3 |         meetings.sort()
+  4 |         free_rooms = list(range(n))   # free room numbers, the smallest on top
+  5 |         busy_rooms = []               # (time the room becomes free, room number)
+  6 |         count = [0] * n
+  7 |         for start, end in meetings:
+  8 |             while busy_rooms and busy_rooms[0][0] <= start:
+  9 |                 free_time, room = heapq.heappop(busy_rooms)
+ 10 |                 heapq.heappush(free_rooms, room)
+ 11 |             if free_rooms:
+ 12 |                 room = heapq.heappop(free_rooms)
+ 13 |                 heapq.heappush(busy_rooms, (end, room))
+ 14 |             else:
+ 15 |                 free_time, room = heapq.heappop(busy_rooms)
+ 16 |                 new_end = free_time + (end - start)
+ 17 |                 heapq.heappush(busy_rooms, (new_end, room))
+ 18 |             count[room] += 1
+ 19 |         best_room = 0
+ 20 |         for room in range(n):
+ 21 |             if count[room] > count[best_room]:
+ 22 |                 best_room = room
+ 23 |         return best_room
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `mostBooked`：`n` 是会议室数量，`meetings` 是每场会议的 [开始, 结束]。`self` 是盒子自己，类型标注只是说明书。
+  3 | `sort()` 把会议按开始时间从早到晚排好，先开始的先安排。
+  4 | `list(range(n))` 是一排 0,1,…,n-1。`free_rooms` 是空房间堆（会自动把最小的放最上面的盒子）；排好序的一排本来就合堆的规矩。`#` 后面是说明。
+  5 | `busy_rooms` 是忙房间堆，放（空出来的时间, 房间号）。先比时间，一样再比房间号，所以最上面是最早空、编号最小的。
+  6 | `count` 是一排 n 个格子，记每间房开过几场会，先都是 0。
+  7 | `for … in` 是一个一个拿出来：每场会议拆成开始时间 `start` 和结束时间 `end`。
+  8 | `while` 是「只要……就一直做」：只要有忙房间，而且（`and`）堆顶那间（`[0][0]` 是它的空出时间）在会议开始时已经空了……
+  9 | ……用 `heappop` 把它从忙房间堆拿出来（拿走最上面的），拆成时间和房间号……
+ 10 | ……用 `heappush` 放回空房间堆（放进堆里，堆会自己排好）。
+ 11 | `if` 是「如果」：如果有空房间（空的列表算「没有」）……
+ 12 | ……拿出编号最小的空房间。例子第 1 场会议 [0,10] 拿到房间 0。
+ 13 | 这间房变忙了：到 `end` 才会空出来，放进忙房间堆。
+ 14 | `else` 是「否则」：一间空房也没有，只能等。
+ 15 | 拿出最早空出来的那间房。例子第 3 场会议 [2,7] 等到时间 5，拿到房间 1。
+ 16 | 会议推迟到 `free_time` 才开，时长 `end - start` 不变，所以新的结束时间是 `free_time` 加时长。例子 5 + 5 = 10。
+ 17 | 这间房到新的结束时间才空，放回忙房间堆。
+ 18 | 这间房又开了一场会，记一笔。`+= 1` 就是在原来的数上加 1。
+ 19 | `best_room` 记下目前开会最多的房间，先当是 0 号。
+ 20 | 把每个房间号一个一个看一遍。
+ 21 | 如果这间房开的会比 `best_room` 还多（一样多不换，所以编号小的优先）……
+ 22 | ……就换成这间房。
+ 23 | `return` 交出开会最多的房间号，函数马上结束。例子两间都开了 2 场，交出 0。
+
+=== ID: ext-points-that-intersect-with-cars
+原题：接着刷 · Points That Intersect With Cars（与车相交的点）
+原题题意：数轴上停着几辆车，每辆盖住从起点到终点的一段，数一数被车盖住的整数点一共有几个。
+原题例子：numberOfPoints(nums=[[3, 6], [1, 5], [4, 7]]) → 7 
+解题总结：准备一个不装重复东西的袋子 `covered`，把每辆车从起点到终点盖住的每个整数点都丢进去，最后数一数袋子里有几个点。
+技巧：集合（set）：不装重复东西的袋子，同一个点丢几次也只算一个 / 直接数点：坐标最多 100，一个一个丢进去也很快
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「贴纸有几种」；🧩 热身小题「不重复数一数」
+原题的解法（变式的 code 就在它上面改；9 行，其中 9 行不是空行）：
+  1 | class Solution:
+  2 |     def numberOfPoints(self, nums: List[List[int]]) -> int:
+  3 |         covered = set()
+  4 |         for car in nums:
+  5 |             start = car[0]
+  6 |             end = car[1]
+  7 |             for point in range(start, end + 1):
+  8 |                 covered.add(point)
+  9 |         return len(covered)
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `numberOfPoints`：`nums` 里每一项是一辆车的 [起点, 终点]。`List[List[int]]` 只是说明书，不影响运行。
+  3 | `covered` 是一个不装重复东西的袋子（`set()`），放被盖住的点。
+  4 | `for … in` 是一个一个拿出来：把车一辆一辆拿出来。
+  5 | `car[0]` 是这辆车的起点（从 0 开始数，第 0 个）。
+  6 | `car[1]` 是这辆车的终点。
+  7 | `range(start, end + 1)` 是从起点数到终点（要包括终点，所以加 1）。比如 [3,6] 就是 3,4,5,6。
+  8 | `add` 把这个点放进袋子；袋子里已经有了，就不会再多放一个。
+  9 | `len()` 数一数袋子里有几个点，`return` 交出答案。例 1 交出 7。
+
+=== ID: ext-car-pooling
+原题：接着刷 · Car Pooling（拼车）
+原题题意：一辆车只往东开，按行程接人放人，任何时候车上人数都不能超过座位数，能把所有人都接送完吗？
+原题例子：carPooling(trips=[[2, 1, 5], [3, 3, 7]], capacity=4) → False 
+解题总结：在每个地点立牌子 `change`：起点加上车人数，终点减下车人数；再从地点 0 开到 1000，把变化加进 `in_car`，一超过 `capacity` 就交出 `False`。
+技巧：差分数组（只记变化的牌子）：上车点加、下车点减，不用每一站都加一遍 / 前缀和（把前面的数累加起来）：一路把变化加起来，就是车上现在的人数
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「公交车上几人」；🧩 热身小题「每站车上几人」
+原题的解法（变式的 code 就在它上面改；12 行，其中 12 行不是空行）：
+  1 | class Solution:
+  2 |     def carPooling(self, trips: list[list[int]], capacity: int) -> bool:
+  3 |         change = [0] * 1001   # change[x] = people getting on (+) or off (-) at spot x
+  4 |         for people, start, end in trips:
+  5 |             change[start] += people
+  6 |             change[end] -= people
+  7 |         in_car = 0
+  8 |         for spot in range(1001):
+  9 |             in_car += change[spot]
+ 10 |             if in_car > capacity:
+ 11 |                 return False
+ 12 |         return True
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `carPooling`：`trips` 是每趟行程的 [人数, 上车地点, 下车地点]，`capacity` 是座位数。`self` 是盒子自己，类型标注只是说明书。
+  3 | `change` 是一排 1001 块牌子（地点 0 到 1000），先都写 0。`#` 后面的说明：`change[x]` 记在地点 x 上车（+）或下车（−）几人。
+  4 | `for … in` 是一个一个拿出来：每趟行程拆成人数 `people`、起点 `start`、终点 `end`。
+  5 | 起点那块牌子加上这些人：他们在这里上车。例子 [2,1,5] 在地点 1 写 +2。
+  6 | 终点那块牌子减去这些人：他们在这里下车。例子在地点 5 写 -2。
+  7 | `in_car` 是车上现在的人数，出发时是 0。
+  8 | 开车从地点 0 走到 1000：`range(1001)` 是 0,1,…,1000。
+  9 | 看这块牌子，更新车上的人数。同一个地点先下后上，合在一起算正好。例子到地点 3 时是 2 + 3 = 5 人。
+ 10 | `if` 是「如果」：如果车上的人比座位还多……例子 5 > 4，坐不下。
+ 11 | ……接送不了，交出 `False`。`return` 是交出答案，函数马上结束。
+ 12 | 一路都没超，交出 `True`：能把所有人接送完。
+
+=== ID: ext-number-of-flowers-in-full-bloom
+原题：接着刷 · Number of Flowers in Full Bloom（花期内花的数目）
+原题题意：每朵花有自己的花期，每个人在某一天来看花，算出每个人来的时候有几朵花正开着。
+原题例子：fullBloomFlowers(flowers=[[1, 6], [3, 7], [9, 12], [4, 13]], people=[2, 3, 7, 11]) → [1, 2, 2, 2] 
+解题总结：开花日排好放进 `starts`，最后一天排好放进 `ends`；每个人来的日子 `t`，用 `bisect`（猜中间）数出开过的 `opened` 和谢了的 `finished`，相减就是正开着的。
+技巧：二分查找（每次猜正中间）：在排好的日子里很快数出有几个比 t 小 / 换个数法：正开着的 = 已经开过的 - 已经谢了的
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「开过几朵花」；🧩 热身小题「这天开着几朵」
+原题的解法（变式的 code 就在它上面改；19 行，其中 17 行不是空行）：
+  1 | import bisect
+  2 | 
+  3 | 
+  4 | class Solution:
+  5 |     def fullBloomFlowers(self, flowers: List[List[int]], people: List[int]) -> List[int]:
+  6 |         starts = []
+  7 |         ends = []
+  8 |         for flower in flowers:
+  9 |             starts.append(flower[0])
+ 10 |             ends.append(flower[1])
+ 11 |         starts.sort()
+ 12 |         ends.sort()
+ 13 |         answer = []
+ 14 |         for t in people:
+ 15 |             # flowers opened by day t, minus flowers already gone before day t
+ 16 |             opened = bisect.bisect_right(starts, t)
+ 17 |             finished = bisect.bisect_left(ends, t)
+ 18 |             answer.append(opened - finished)
+ 19 |         return answer
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | 借来工具箱 `bisect`：在排好队的列表里，用猜数字的办法（每次猜正中间）很快数出有几个数比某个数小。
+  4 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  5 | 定义方法 `fullBloomFlowers`：`self` 是这个盒子自己；`flowers` 是每朵花的开花日和最后一天，`people` 是每个人来的日子。类型说明只是说明书。
+  6 | `starts` 是一个空列表，用来装所有花的开花日。
+  7 | `ends` 用来装所有花的最后一天（过了这天就谢了）。
+  8 | `for … in` 是一个一个拿出来：把每朵花拿出来看。
+  9 | `flower[0]` 是开花日（从 0 开始数的第 0 个），`append` 把它放到 `starts` 的最后面。
+ 10 | `flower[1]` 是最后一天，放进 `ends`。
+ 11 | `sort()` 把开花日从小到大排好。例子里 `starts` 是 [1,3,4,9]。
+ 12 | 最后一天也排好。例子里 `ends` 是 [6,7,12,13]。
+ 13 | `answer` 用来装每个人看到的花数。
+ 14 | 把每个人来的日子 `t` 一个一个拿出来。
+ 15 | 这是写给人看的说明：到第 t 天已经开过的花，减去第 t 天之前就谢了的花。
+ 16 | `bisect_right(starts, t)` 数出开花日 ≤ t 的花有几朵。比如 t=7：1、3、4 都 ≤ 7，是 3 朵。
+ 17 | `bisect_left(ends, t)` 数出最后一天 < t 的花有几朵，它们已经谢了。t=7 时只有 6，是 1 朵。
+ 18 | 谢了的花一定开过，所以相减就是正开着的花。t=7 时 3 - 1 = 2，放进 `answer`。
+ 19 | `return` 交出答案，函数马上结束。例子是 [1,2,2,2]。
+
+=== ID: ext-total-cost-to-hire-k-workers
+原题：接着刷 · Total Cost to Hire K Workers（雇佣 K 位工人的总代价）
+原题题意：一排工人各有工钱，按规则雇 k 轮、每轮雇一个人，算出一共要花多少钱。
+原题例子：totalCost(costs=[17, 12, 10, 2, 7, 2, 11, 20, 8], k=3, candidates=4) → 11 
+解题总结：前后两头各一个堆（自动把最便宜的放最上面）`front`、`back`，手指 `left`、`right` 记中间还剩谁；每轮雇两个堆顶里更便宜的，一样就选前面，再从中间补一个。
+技巧：堆（自动把最小的放最上面的盒子）：每组最便宜的人一下就能拿到 / 双指针（两根手指从两头往中间走）：`left`、`right` 记中间还没分组的人
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「队伍两头挑一个」；🧩 热身小题「两头挑便宜的」
+原题的解法（变式的 code 就在它上面改；30 行，其中 28 行不是空行）：
+  1 | import heapq
+  2 | 
+  3 | 
+  4 | class Solution:
+  5 |     def totalCost(self, costs: List[int], k: int, candidates: int) -> int:
+  6 |         front = []
+  7 |         back = []
+  8 |         left = 0
+  9 |         right = len(costs) - 1
+ 10 |         # fill the front group and the back group; nobody may be in both
+ 11 |         while len(front) < candidates and left <= right:
+ 12 |             heapq.heappush(front, costs[left])
+ 13 |             left += 1
+ 14 |         while len(back) < candidates and left <= right:
+ 15 |             heapq.heappush(back, costs[right])
+ 16 |             right -= 1
+ 17 |         total = 0
+ 18 |         for _ in range(k):
+ 19 |             # on a tie the front group wins, because its workers stand further forward
+ 20 |             if len(front) > 0 and (len(back) == 0 or front[0] <= back[0]):
+ 21 |                 total += heapq.heappop(front)
+ 22 |                 if left <= right:
+ 23 |                     heapq.heappush(front, costs[left])
+ 24 |                     left += 1
+ 25 |             else:
+ 26 |                 total += heapq.heappop(back)
+ 27 |                 if left <= right:
+ 28 |                     heapq.heappush(back, costs[right])
+ 29 |                     right -= 1
+ 30 |         return total
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | 借来工具箱 `heapq`：堆是一个会自动把最小的放最上面的盒子，拿最小的特别快。
+  4 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  5 | 定义方法 `totalCost`：`self` 是这个盒子自己；`costs` 是每位工人的价钱，要雇 `k` 人，每轮只从两头各 `candidates` 人里挑。类型说明只是说明书。
+  6 | `front` 是前面那组候选人的堆，里面只放价钱。
+  7 | `back` 是后面那组候选人的堆。
+  8 | 手指 `left` 指着前面下一个还没分组的工人（从 0 开始数）。
+  9 | 手指 `right` 指着后面下一个还没分组的工人，最后一个的格子号是长度减 1（`len()` 数一数有几个）。
+ 10 | 这是写给人看的说明：先把两组填满，同一个人不能两组都进。
+ 11 | `while` 是「只要…就一直做」：前面组不满，并且还有人没分组（`left <= right`，两根手指没交叉）……
+ 12 | ……`heappush` 把 `left` 指着的工人价钱放进前面组。
+ 13 | ……`left` 往右挪一格（`+= 1` 是加 1）。
+ 14 | 后面组也一样：不满，并且还有人没分组……
+ 15 | ……把 `right` 指着的工人放进后面组。
+ 16 | ……`right` 往左挪一格（`-= 1` 是减 1）。
+ 17 | `total` 是总价钱，先设成 0。
+ 18 | `for _ in range(k)`：重复 k 轮，每轮雇一个人。`_` 表示这个数用不上，只是数次数。
+ 19 | 这是写给人看的说明：两组最便宜的一样贵时选前面组，因为前面组的人站得更靠前。
+ 20 | `if` 是「如果」：前面组有人，并且（后面组没人了，或者前面组最便宜的 `front[0]` 不比后面组的 `back[0]` 贵）……
+ 21 | ……`heappop` 雇走前面组最便宜的人，价钱加进 `total`。
+ 22 | 如果还有没分组的人……
+ 23 | ……把 `left` 指着的人补进前面组……
+ 24 | ……`left` 往右挪一格。
+ 25 | `else` 是「否则」：雇后面组的人。
+ 26 | 雇走后面组最便宜的人，价钱加进 `total`。
+ 27 | 如果还有没分组的人……
+ 28 | ……把 `right` 指着的人补进后面组……
+ 29 | ……`right` 往左挪一格。
+ 30 | `return` 交出答案，函数马上结束。例子 1 是 2 + 2 + 7 = 11。
+
+=== ID: ext-determine-whether-matrix-can-be-obtained-by-rotation
+原题：接着刷 · Determine Whether Matrix Can Be Obtained By Rotation（判断矩阵经轮转后是否一致）
+原题题意：把方格表 mat 每次顺时针转 90 度，转几次都行，能不能变得和 target 一模一样？
+原题例子：findRotation(mat=[[0, 1], [1, 0]], target=[[1, 0], [0, 1]]) → True 
+解题总结：方格表转 4 次就回到原样，最多只有 4 种样子：每轮先比 `mat == target`，一样就交出 `True`；不一样就顺时针转 90 度换掉 `mat`，4 轮都不行交出 `False`。
+技巧：转 4 次回原样：转 4 个 90 度正好一整圈，所以最多只要试 4 种样子 / 顺时针转 90 度：新的第 r 行，就是旧的第 r 列从下往上读
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「一列从下往上读」；🧩 热身小题「顺时针转一下」
+原题的解法（变式的 code 就在它上面改；15 行，其中 15 行不是空行）：
+  1 | class Solution:
+  2 |     def findRotation(self, mat: List[List[int]], target: List[List[int]]) -> bool:
+  3 |         n = len(mat)
+  4 |         for times in range(4):
+  5 |             if mat == target:
+  6 |                 return True
+  7 |             # turn mat 90 degrees clockwise
+  8 |             turned = []
+  9 |             for r in range(n):
+ 10 |                 new_row = []
+ 11 |                 for c in range(n):
+ 12 |                     new_row.append(mat[n - 1 - c][r])
+ 13 |                 turned.append(new_row)
+ 14 |             mat = turned
+ 15 |         return False
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法，`self` 是这个盒子自己，`mat` 和 `target` 是两个方阵。`List[List[int]]` 只是说明书，`-> bool` 表示交出 `True` 或 `False`。
+  3 | `len()` 数一数有几个：`n` 是方阵有几行（也是几列）。
+  4 | `for … in` 是一个一个拿出来，`range(4)` 是 0,1,2,3：最多试 4 次，`times` 只是用来数次数。
+  5 | `if` 是「如果」：`==` 比一比两个方阵是不是每个位置都一样……
+  6 | ……一样就 `return` 交出 `True`（能转成），函数马上结束。
+  7 | 这是写给人看的说明：把 `mat` 顺时针转 90 度。
+  8 | `turned` 用来装转好的新方阵，先是空的（`[]` 是空列表）。
+  9 | 一行一行地做新方阵，`r` 是新方阵的第几行（从 0 开始数）。
+ 10 | `new_row` 是新的一行，先是空的。
+ 11 | `c` 是这一行里的第几个位置。
+ 12 | 新方阵第 r 行第 c 个，来自旧方阵第 r 列、从下往上数第 c 个，也就是第 n-1-c 行。例子 1 新的第 0 行是 [1,0]。
+ 13 | 这一行做好了，放进 `turned`（`append` 是放到最后）。
+ 14 | 用转好的新方阵换掉 `mat`，下一轮再拿来比。
+ 15 | 4 种样子都试过了，都不一样，交出 `False`。
+
+=== ID: ext-spiral-matrix-iii
+原题：接着刷 · Spiral Matrix III（螺旋矩阵 III）
+原题题意：从网格里的一格出发，面朝东顺时针一圈圈往外绕着走，按走到的先后交出网格每一格的坐标。
+原题例子：spiralMatrixIII(rows=1, cols=4, rStart=0, cStart=0) → [[0, 0], [0, 1], [0, 2], [0, 3]] 
+解题总结：像点蚊香一样从起点往外绕：方向按东、南、西、北轮流换，步数按 1、1、2、2、3、3 变长；走到方格里的格子就记进 `answer`，记满 `rows * cols` 个就停。
+技巧：步数规律：1、1、2、2、3、3……每个长度走两次再加 1，圈就越绕越大 / 方向表：`directions` 存四个方向，`% 4`（除以 4 的余数）让北后面又回到东
+已经有的小题（变式不要和它们一样）：🍼 宝宝题「机器人走一步」；🧩 热身小题「点蚊香往外绕」
+原题的解法（变式的 code 就在它上面改；22 行，其中 22 行不是空行）：
+  1 | class Solution:
+  2 |     def spiralMatrixIII(self, rows: int, cols: int, rStart: int, cStart: int) -> list[list[int]]:
+  3 |         # east, south, west, north
+  4 |         directions = [[0, 1], [1, 0], [0, -1], [-1, 0]]
+  5 |         answer = [[rStart, cStart]]
+  6 |         row = rStart
+  7 |         col = cStart
+  8 |         steps = 1
+  9 |         facing = 0
+ 10 |         while len(answer) < rows * cols:
+ 11 |             # every length is walked twice, then it grows by 1
+ 12 |             for _ in range(2):
+ 13 |                 row_step = directions[facing][0]
+ 14 |                 col_step = directions[facing][1]
+ 15 |                 for _ in range(steps):
+ 16 |                     row += row_step
+ 17 |                     col += col_step
+ 18 |                     if 0 <= row < rows and 0 <= col < cols:
+ 19 |                         answer.append([row, col])
+ 20 |                 facing = (facing + 1) % 4
+ 21 |             steps += 1
+ 22 |         return answer
+原题每一行的解析（写变式的 ex 可以照着改；例子的数要换成变式自己的例子）：
+  1 | `Solution` 是一个装解法的盒子，LeetCode 规定答案写在这里面，照着写就行。
+  2 | 定义方法 `spiralMatrixIII`：方格有 `rows` 行、`cols` 列，从第 `rStart` 行、第 `cStart` 列出发。`int` 这些只是说明书，不影响运行。
+  3 | 这是写给人看的说明：下面四个方向依次是东、南、西、北。
+  4 | 每个方向走一步时，行号和列号各要加几：东是 [0, 1]（列号加 1），南是 [1, 0]（行号加 1），西和北是减 1。
+  5 | `answer` 记下走过的、在方格里的格子，起点先放进去。
+  6 | `row` 是现在所在的行，从起点开始。
+  7 | `col` 是现在所在的列。
+  8 | `steps` 是这一段要走几步，从 1 开始。
+  9 | `facing` 是面朝哪个方向（`directions` 里的第几个，从 0 开始数），0 就是东。
+ 10 | `while` 是「只要…就一直做」：只要还有格子没记下（还不到 rows×cols 个），就继续绕圈。
+ 11 | 这是写给人看的说明：每个长度走两次，然后长度加 1。
+ 12 | `for _ in range(2)` 是做两遍，`_` 表示不关心是第几遍。
+ 13 | 这个方向每走一步，行号要加几。
+ 14 | 这个方向每走一步，列号要加几。
+ 15 | 往这个方向走 `steps` 步。
+ 16 | 走一步：行号变一下……
+ 17 | ……列号也变一下。
+ 18 | 如果新位置在方格里面：`0 <= row < rows` 是说 row 在 0 到 rows-1 之间，列也一样……
+ 19 | ……就把这个坐标记进答案。走到方格外面的就不记，但照样继续走。
+ 20 | 这一段走完，向右转，换下一个方向。`%` 是余数：北（3）后面又回到东（0）。
+ 21 | 两段都走完了，下一段要多走 1 步。
+ 22 | `return` 交出按顺序记下的所有坐标。例 1 是 [[0,0],[0,1],[0,2],[0,3]]。

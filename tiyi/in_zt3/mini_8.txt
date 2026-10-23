@@ -1,0 +1,390 @@
+=== ID: zt-design-task-manager
+大厂真题 · Design Task Manager（设计任务管理器）
+题意：做一个任务管理器：能加任务、改优先级、删任务，还能执行优先级最高的任务，说出它属于哪个用户。
+解题总结：两本字典 `self.owner`、`self.level` 记主人和现在的优先级，堆（会自己排队的盒子）`self.heap` 放负数纸条；改优先级就再放一张，执行时扔掉对不上的旧纸条。
+步骤：`__init__` 准备两本字典和空堆 `self.heap`，开头的任务都用 `add` 加进来 / `add`：两本字典记下主人和优先级，再把纸条 `(-priority, -taskId)` 放进堆 / `edit`：只改 `self.level`，再放一张新纸条，旧纸条留在堆里不管 / `rmv`：用 `del` 把任务从两本字典里划掉，堆里的纸条也不管 / `execTop`：一直 `heappop`，纸条的优先级和 `self.level.get(task_id)` 对得上才有效 / 有效就查出主人、`rmv` 掉任务、交出 `user_id`；堆空了交出 -1
+技巧：堆（最小的永远在最上面）：存成负数，优先级最高的就跑到最上面 / 懒删除（先不删，拿到时再检查）：旧纸条留在堆里，对不上字典就扔掉 / 两个数一起比：优先级一样再比任务号，负号让任务号大的排前面
+关键行：第 15 行 加上负号放进堆，堆顶就是优先级最高、一样高时任务号最大的那张纸条；第 19 行 改优先级不去堆里找旧纸条，直接放一张新的；旧纸条以后对不上字典会被扔掉；第 29 行 纸条上的优先级和字典里现在的一样才有效；对不上（改过或删了）就是过期纸条，扔掉
+主解法代码（Python）：
+  1 | import heapq
+  3 | class TaskManager:
+  5 |     def __init__(self, tasks: List[List[int]]):
+  6 |         self.owner = {}
+  7 |         self.level = {}
+  8 |         self.heap = []
+  9 |         for user_id, task_id, priority in tasks:
+ 10 |             self.add(user_id, task_id, priority)
+ 12 |     def add(self, userId: int, taskId: int, priority: int) -> None:
+ 13 |         self.owner[taskId] = userId
+ 14 |         self.level[taskId] = priority
+ 15 |         heapq.heappush(self.heap, (-priority, -taskId))
+ 17 |     def edit(self, taskId: int, newPriority: int) -> None:
+ 18 |         self.level[taskId] = newPriority
+ 19 |         heapq.heappush(self.heap, (-newPriority, -taskId))
+ 21 |     def rmv(self, taskId: int) -> None:
+ 22 |         del self.owner[taskId]
+ 23 |         del self.level[taskId]
+ 25 |     def execTop(self) -> int:
+ 26 |         while self.heap:
+ 27 |             neg_priority, neg_task = heapq.heappop(self.heap)
+ 28 |             task_id = -neg_task
+ 29 |             if self.level.get(task_id) == -neg_priority:
+ 30 |                 user_id = self.owner[task_id]
+ 31 |                 self.rmv(task_id)
+ 32 |                 return user_id
+ 33 |         return -1
+
+=== ID: zt-the-skyline-problem
+大厂真题 · The Skyline Problem（天际线问题）
+题意：一排长方形的楼，从远处看连成一条外轮廓。从左到右交出轮廓高度发生变化的那些点。
+解题总结：楼的左右边收进 `edges` 排好，竖线 `x` 从左往右扫：开始的楼放进堆（会自己排队的盒子）`tallest`，扔掉堆顶已结束的楼，屋顶 `roof` 变了才记进 `skyline`。
+步骤：把每栋楼的 `left`、`right` 收进集合 `edges`，轮廓只会在这些位置变 / `x` 走过 `sorted(edges)`；左边到了 `x` 的楼，把 `(-height, right)` 放进 `tallest` / 堆顶那栋的右边 `<= x`，已经结束，就 `heappop` 扔掉，直到堆顶还没结束 / `roof` 是堆顶那栋的高度，堆空了就是地面 0 / `skyline` 还空着，或最后一个拐点的高度不等于 `roof`，就记下 `[x, roof]` / 扫完交出 `skyline`
+技巧：扫描线（一根竖线从左往右扫）：只在楼的左右边停下来看 / 堆（最小的永远在最上面）：高度存成负数，最高的楼就在最上面 / 懒删除（等到最上面才扔）：结束的楼不急着找出来，到了堆顶再扔
+关键行：第 15 行 高度存成负数，堆最上面就是最高的楼；一起存右边，好知道它什么时候结束；第 17 行 最高那栋已经在 x 或之前结束就扔掉；下面的旧楼先不管，等它们到最上面再扔；第 20 行 这里的屋顶和上一个拐点不一样高，轮廓才真的变了，才记下 [位置, 高度]
+主解法代码（Python）：
+  1 | import heapq
+  3 | class Solution:
+  4 |     def getSkyline(self, buildings: List[List[int]]) -> List[List[int]]:
+  5 |         edges = set()
+  6 |         for left, right, _ in buildings:
+  7 |             edges.add(left)
+  8 |             edges.add(right)
+  9 |         tallest = []
+ 10 |         skyline = []
+ 11 |         next_building = 0
+ 12 |         for x in sorted(edges):
+ 13 |             while next_building < len(buildings) and buildings[next_building][0] <= x:
+ 14 |                 left, right, height = buildings[next_building]
+ 15 |                 heapq.heappush(tallest, (-height, right))
+ 16 |                 next_building += 1
+ 17 |             while tallest and tallest[0][1] <= x:
+ 18 |                 heapq.heappop(tallest)
+ 19 |             roof = -tallest[0][0] if tallest else 0
+ 20 |             if not skyline or skyline[-1][1] != roof:
+ 21 |                 skyline.append([x, roof])
+ 22 |         return skyline
+
+=== ID: zt-remove-stones-to-minimize-the-total
+大厂真题 · Remove Stones to Minimize the Total（移除石子使总数最小）
+题意：有几堆石子，每次挑一堆拿走它的一半（往下取整），正好做 k 次，最后最少还剩几颗？
+解题总结：石子数变成负数放进堆（会自己排队的盒子）`heap`，最大的那堆就在最前面；做 `k` 次：拿出最大的 `biggest`，拿走一半再放回，最后把剩下的加起来。
+步骤：每堆变成负数放进 `heap`，用 `heapify` 整理成堆 / 做 `k` 次：`heappop` 拿出最前面的数，加负号变回正数 `biggest` / `biggest -= biggest // 2`：拿走一半（向下取整），留下剩的 / 把剩下的变回负数，`heappush` 放回堆里，以后还可能再被挑中 / 做完交出 `-sum(heap)`，就是剩下的石子总数
+技巧：贪心（每一步都挑眼前最划算的）：每次都挑最大的那堆拿走一半 / 堆（最小的永远在最前面）：存成负数，就能很快拿到最大的那堆
+关键行：第 6 行 Python 的堆总把最小的放最前，存成负数后，最大的那堆就跑到最前面；第 9 行 拿出现在最大的一堆（负号变回正数）：堆越大，拿走的一半就越多；第 10 行 拿走一半向下取整，剩下的要用减法算：5 拿走 2 还剩 3，不是 5 // 2
+主解法代码（Python）：
+  1 | import heapq
+  4 | class Solution:
+  5 |     def minStoneSum(self, piles: list[int], k: int) -> int:
+  6 |         heap = [-pile for pile in piles]
+  7 |         heapq.heapify(heap)
+  8 |         for _ in range(k):
+  9 |             biggest = -heapq.heappop(heap)
+ 10 |             biggest -= biggest // 2
+ 11 |             heapq.heappush(heap, -biggest)
+ 12 |         return -sum(heap)
+
+=== ID: zt-furthest-building-you-can-reach
+大厂真题 · Furthest Building You Can Reach（可以到达的最远建筑）
+题意：一排楼，从第 0 栋一栋栋往后走，往上爬要用砖块或梯子，最远能走到第几栋？
+解题总结：每个要爬的坡先假装用梯子，把高度放进堆（会自己排队的盒子）`ladder_climbs`；梯子不够就拿出最矮的坡改用砖块，`bricks` 变负数就交出 `i`。
+步骤：`ladder_climbs` 是个空堆，`i` 从第 0 栋走到倒数第二栋 / `climb` 是到下一栋要爬多高，不用爬（`climb <= 0`）就直接走过去 / 要爬就先假装用梯子：`heappush` 把 `climb` 放进 `ladder_climbs` / 用梯子的坡比 `ladders` 多了，就 `heappop` 拿出最矮的 `smallest`，改用砖块 / `bricks` 减掉 `smallest`，变成负数就到不了下一栋，交出 `i` / 一路都走过去了，交出最后一栋 `len(heights) - 1`
+技巧：贪心（每一步都挑眼前最划算的）：梯子留给最高的坡，矮坡用砖块 / 反悔（先做决定，不够了再改）：先都用梯子，梯子不够把最矮的换成砖 / 堆（最小的永远在最前面）：一下就能拿出最矮的坡
+关键行：第 11 行 碰到要往上爬的坡，先假装用梯子，把坡的高度放进堆里；第 13 行 梯子不够了，从用梯子的坡里拿出最矮的一个改用砖块，这样花的砖最少；第 15 行 砖块变成负数，说明爬不上下一栋，现在站的第 i 栋就是最远的
+主解法代码（Python）：
+  1 | import heapq
+  4 | class Solution:
+  5 |     def furthestBuilding(self, heights: list[int], bricks: int, ladders: int) -> int:
+  6 |         ladder_climbs = []
+  7 |         for i in range(len(heights) - 1):
+  8 |             climb = heights[i + 1] - heights[i]
+  9 |             if climb <= 0:
+ 10 |                 continue
+ 11 |             heapq.heappush(ladder_climbs, climb)
+ 12 |             if len(ladder_climbs) > ladders:
+ 13 |                 smallest = heapq.heappop(ladder_climbs)
+ 14 |                 bricks -= smallest
+ 15 |                 if bricks < 0:
+ 16 |                     return i
+ 17 |         return len(heights) - 1
+
+=== ID: zt-single-threaded-cpu
+大厂真题 · Single-Threaded CPU（单线程 CPU）
+题意：一台一次只能做一个任务的 CPU，照规则挑任务来做，交出它做任务的先后顺序。
+解题总结：先把任务编号按来的时间排进 `order`，再用堆（总能先拿出最小的袋子）`waiting` 装已经来了的任务；每次拿出最短的做完，`now` 往后走，没人等就直接跳到下一个任务来的时刻。
+步骤：把任务编号按来的时间排进 `order`，`next_up` 指着下一个还没来的任务 / 堆 `waiting` 空着、下一个任务又还没来，就把 `now` 直接跳到它来的时刻 / 来的时间不晚于 `now` 的任务，都按（要做多久, 编号）放进堆 / 从堆里拿出最短的（一样短拿编号小的），`now` 加上它的 `length` / 把编号 `index` 记进 `done`；全部做完，交出 `done`
+技巧：堆：放进去会自己排好，最短的任务总在最上面，一下就能拿出来 / 排好队挨个放：任务按来的时间排好，`next_up` 一路往后，来了就放进堆 / 时间跳跃：CPU 闲着没人等，就直接跳到下一个任务来的时刻
+关键行：第 12 行 没有任务在等、下一个还没来，时间直接跳到它来的那一刻，不用一分钟一分钟等；第 15 行 已经来了的任务放进堆，按（要做多久, 编号）排，最短的在堆顶，一样短编号小的在前；第 17 行 从堆里拿出最短（一样短就编号小）的任务来做
+主解法代码（Python）：
+  1 | import heapq
+  3 | class Solution:
+  4 |     def getOrder(self, tasks: List[List[int]]) -> List[int]:
+  5 |         order = sorted(range(len(tasks)), key=lambda i: tasks[i][0])
+  6 |         waiting = []
+  7 |         done = []
+  8 |         now = 0
+  9 |         next_up = 0
+ 10 |         while len(done) < len(tasks):
+ 11 |             if not waiting and now < tasks[order[next_up]][0]:
+ 12 |                 now = tasks[order[next_up]][0]
+ 13 |             while next_up < len(tasks) and tasks[order[next_up]][0] <= now:
+ 14 |                 index = order[next_up]
+ 15 |                 heapq.heappush(waiting, (tasks[index][1], index))
+ 16 |                 next_up += 1
+ 17 |             length, index = heapq.heappop(waiting)
+ 18 |             now += length
+ 19 |             done.append(index)
+ 20 |         return done
+
+=== ID: zt-minimum-number-of-seconds-to-make-mountain-height-zero
+大厂真题 · Minimum Number of Seconds to Make Mountain Height Zero（移山所需的最少秒数）
+题意：几个工人同时挖一座山，每人挖得越多越慢，最少几秒能把山的高度挖到 0？
+解题总结：山一米一米分：每个工人在堆（总能先拿出最小的袋子）`offers` 里报「再挖一米第几秒挖完」，每次把这一米交给报得最早的人，他再报下一米；最后一米的 `finish` 就是答案。
+步骤：每个工人先报第 1 米：第 `worker_time` 秒挖完，放进 `offers`，用 `heapify` 整理成堆 / 山有几米就分几次，每次用 `heappop` 拿出报的秒数最小的工人 / 这一米交给他，第 `finish` 秒挖完，记进 `answer` / 他接着挖第 `next_unit` 米，再多花 `worker_time * next_unit` 秒，重新报数放回堆里 / 米都分完了，交出 `answer`：最后一米挖完的时刻
+技巧：贪心（每次挑眼前最好的）：每一米都交给最早能挖完的工人 / 堆里放三样：（挖完的秒数, 工人的时间, 第几米），按第一样来排 / 越分越晚：分出去的秒数只会变大，最后一米的秒数就是答案
+关键行：第 10 行 从堆里拿出报的秒数最小的工人，这一米交给他；第 11 行 分出去的秒数只会越来越大，所以最后一米的秒数就是答案；第 13 行 他再报下一米：第 x 米要多花 x × t 秒，放回堆里
+主解法代码（Python）：
+  1 | import heapq
+  4 | class Solution:
+  5 |     def minNumberOfSeconds(self, mountainHeight: int, workerTimes: List[int]) -> int:
+  6 |         offers = [(worker_time, worker_time, 1) for worker_time in workerTimes]
+  7 |         heapq.heapify(offers)
+  8 |         answer = 0
+  9 |         for _ in range(mountainHeight):
+ 10 |             finish, worker_time, unit = heapq.heappop(offers)
+ 11 |             answer = finish
+ 12 |             next_unit = unit + 1
+ 13 |             heapq.heappush(offers, (finish + worker_time * next_unit, worker_time, next_unit))
+ 14 |         return answer
+
+=== ID: zt-pyramid-transition-matrix
+大厂真题 · Pyramid Transition Matrix（金字塔转换矩阵）
+题意：用字母积木从给定的底排往上搭金字塔，每个三块的小三角都得是允许的样子，能不能搭到塔尖？
+解题总结：先用 `tops` 记好每两块上面能放哪些字母；`can_top` 从一排往上搭，`fill` 一块块试着放新的一排，放满就当底接着搭，只剩 1 块就成功，同一排用 `cache` 记住答案。
+步骤：把每个 `pattern` 拆开：前两个字母上面能放第三个，记进 `tops` / `can_top(row)`：这一排只剩 1 块就是塔尖，交出 `True`；不然交给 `fill` 从空的开始搭 / `fill` 先看新的一排放满没有（比 `row` 少 1 块），满了就拿 `above` 去问 `can_top` / 没满：下一块在 `spot`，压在 `pair` 这两块上，把 `tops[pair]` 里的字母一个个试 / 放上 `top` 一路搭成就交出 `True`；都不行交出 `False`，让前一块换字母
+技巧：回溯（走不通就退回去换一条）：一块块试字母，不行就换下一个 / 记忆化（记住做过的题）：`@cache` 让同样的一排只算一次 / 两个帮手互相叫：`can_top` 管一排排往上，`fill` 管一块块往右
+关键行：第 22 行 放上这个字母接着往右放，有一种放法成功就是能；不成就退回来换下一个；第 18 行 新的一排放满了，就把它当成底，接着往上搭下一排；第 10 行 记住每一排能不能搭到塔尖，同样的一排再碰到就直接用答案，不用重搭
+主解法代码（Python）：
+  1 | from functools import cache
+  4 | class Solution:
+  5 |     def pyramidTransition(self, bottom: str, allowed: list[str]) -> bool:
+  6 |         tops = defaultdict(list)
+  7 |         for pattern in allowed:
+  8 |             tops[pattern[:2]].append(pattern[2])
+ 10 |         @cache
+ 11 |         def can_top(row):
+ 12 |             if len(row) == 1:
+ 13 |                 return True
+ 14 |             return fill(row, "")
+ 16 |         def fill(row, above):
+ 17 |             if len(above) == len(row) - 1:
+ 18 |                 return can_top(above)
+ 19 |             spot = len(above)
+ 20 |             pair = row[spot:spot + 2]
+ 21 |             for top in tops[pair]:
+ 22 |                 if fill(row, above + top):
+ 23 |                     return True
+ 24 |             return False
+ 26 |         return can_top(bottom)
+
+=== ID: zt-24-game
+大厂真题 · 24 Game（24 点游戏）
+题意：4 张写着 1 到 9 的数字牌，用加减乘除和括号把它们算在一起，能不能正好得 24？
+解题总结：小帮手 `can_make` 每次从手上挑两个数（分先后），加减乘除算成一个 `value` 放回去，4 个变 3 个、2 个、1 个；最后剩的数和 24 差得极小就算能，不行就换着试。
+步骤：手上只剩 1 个数：它和 24 差得小于 `1e-6`，就算等于 24 / 用 `i`、`j` 挑两个不同位置的数 `first`、`second`，两种先后都试 / 没被挑中的数收进 `rest` / 加、减、乘的结果放进 `choices`；`second` 不是 0 才把除法也放进去 / 每个 `value` 放回手上，问 `can_make(rest + [value])`，能就一路交出 `True` / 全试完还不行，交出 `False`，让上一层换着试
+技巧：回溯（不行就退回去换一种）：两个数合成一个，一层层往下试 / 小数误差：除法会差一点点，和 24 差不到 `1e-6` 就算相等 / 分先后挑：`i`、`j` 两种顺序都试，减法、除法两个方向都不漏
+关键行：第 17 行 两个数换成算出的新数，手上少一个数接着试；只要有一种能成，就一路交出「能」；第 5 行 只剩一个数时看它是不是 24；除法会有一点点小数误差，差得极小就算相等；第 13 行 两个数能加、减、乘，下面再看能不能除；i、j 分先后，减和除两个方向都会试到
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def judgePoint24(self, cards: list[int]) -> bool:
+  3 |         def can_make(numbers):
+  4 |             if len(numbers) == 1:
+  5 |                 return abs(numbers[0] - 24) < 1e-6
+  6 |             for i in range(len(numbers)):
+  7 |                 for j in range(len(numbers)):
+  8 |                     if i == j:
+  9 |                         continue
+ 10 |                     first = numbers[i]
+ 11 |                     second = numbers[j]
+ 12 |                     rest = [numbers[k] for k in range(len(numbers)) if k != i and k != j]
+ 13 |                     choices = [first + second, first - second, first * second]
+ 14 |                     if second != 0:
+ 15 |                         choices.append(first / second)
+ 16 |                     for value in choices:
+ 17 |                         if can_make(rest + [value]):
+ 18 |                             return True
+ 19 |             return False
+ 21 |         return can_make(cards)
+
+=== ID: zt-shortest-path-in-a-grid-with-obstacles-elimination
+大厂真题 · Shortest Path in a Grid with Obstacles Elimination（网格中的最短路径）
+题意：格子地图里 0 是空地、1 是墙，最多能拆掉 k 堵墙，从左上角走到右下角最少几步？
+解题总结：从左上角一圈圈往外走，每人带着还能拆几堵墙 `breaks`；`best_breaks` 记每格到过时最多还剩几次，剩得更多才再走，第一次到右下角时的 `steps` 就是最少步数。
+步骤：`k` 不少于 `rows + cols - 2`，路上的墙全拆也够，直接交出这个步数 / `best_breaks` 全写 -1，起点写 `k`，把 (0, 0, k) 排进 `queue` / 每轮只处理队伍里现有的人，拿出 `r`、`c`、`breaks`，到右下角就交出 `steps` / 看上下左右没出界的邻居，走进去剩 `next_breaks`：是墙就少 1 次 / `next_breaks` 比表上记的多，才记下、排进队伍；一轮完 `steps` 加 1 / 队伍空了还没到右下角，交出 -1
+技巧：广度优先搜索（像水波一圈圈往外扩）：一圈多一步，第一次到终点步数最少 / 带着机会走：每人带着还能拆几堵墙，用完了就进不了墙 / 只留更好的：同一格剩的机会更多才再走，不然只是白绕路
+关键行：第 19 行 只有剩的拆墙机会比以前来过这格的人多，才值得再走，不然只是白绕路；第 18 行 墙是 1、空地是 0，走进墙就用掉 1 次机会；没机会还撞墙会变成 -1，过不了下一行；第 14 行 一圈一圈往外走，第一次碰到右下角时，走的步数一定最少
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def shortestPath(self, grid: list[list[int]], k: int) -> int:
+  3 |         rows = len(grid)
+  4 |         cols = len(grid[0])
+  5 |         if k >= rows + cols - 2:
+  6 |             return rows + cols - 2
+  7 |         best_breaks = [[-1] * cols for _ in range(rows)]
+  8 |         best_breaks[0][0] = k
+  9 |         queue = deque([(0, 0, k)])
+ 10 |         steps = 0
+ 11 |         while queue:
+ 12 |             for _ in range(len(queue)):
+ 13 |                 r, c, breaks = queue.popleft()
+ 14 |                 if r == rows - 1 and c == cols - 1:
+ 15 |                     return steps
+ 16 |                 for nr, nc in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
+ 17 |                     if 0 <= nr < rows and 0 <= nc < cols:
+ 18 |                         next_breaks = breaks - grid[nr][nc]
+ 19 |                         if next_breaks > best_breaks[nr][nc]:
+ 20 |                             best_breaks[nr][nc] = next_breaks
+ 21 |                             queue.append((nr, nc, next_breaks))
+ 22 |             steps += 1
+ 23 |         return -1
+
+=== ID: zt-collect-coins-in-a-tree
+大厂真题 · Collect Coins in a Tree（收集树中金币）
+题意：一棵树上有些点放着金币，站在一个点能收走 2 步以内的金币。收完全部再回起点，最少走几条边？
+解题总结：先一直剪掉没金币的叶子（只连一条路的点），再把剩下的叶子整层剪两次（站 2 步内就能收），每剪一片 `edges_left` 减 1，最后交出 `edges_left * 2`。
+步骤：用集合（不装重复的袋子）`neighbors` 记每个点连着谁，`edges_left` 先是 n - 1 条路 / 挑出只连 1 条路、又没金币的叶子，放进 `empty_leaves` / 一片片剪：`leaf` 和 `parent` 互相从袋子里拿掉，`edges_left` 减 1 / `parent` 剪完也成了没金币的叶子，就放进 `empty_leaves` 接着剪 / 再做 2 次：先找全这一层叶子 `leaves`，再一片片剪掉 / 交出 `edges_left * 2`：剩下的每条路走过去再走回来
+技巧：剪叶子（从最外面一层层往里剥）：剪完一片，可能又冒出新叶子 / 邻居放进集合：`remove` 拿掉一个邻居特别快 / 反着数：不算要走哪些路，只把不用走的路一条条减掉
+关键行：第 17 行 剪掉叶子后，爸爸可能也只剩一条路、又没金币，变成新的空叶子，接着剪；第 19 行 这时叶子都有金币，站在 2 步以内就能收走，所以所有叶子再剪两层；第 27 行 剩下的每条路都要走过去再走回来，所以路数乘 2
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def collectTheCoins(self, coins: List[int], edges: List[List[int]]) -> int:
+  3 |         n = len(coins)
+  4 |         neighbors = [set() for _ in range(n)]
+  5 |         for a, b in edges:
+  6 |             neighbors[a].add(b)
+  7 |             neighbors[b].add(a)
+  8 |         edges_left = n - 1
+  9 |         empty_leaves = [node for node in range(n) if len(neighbors[node]) == 1 and coins[node] == 0]
+ 10 |         while empty_leaves:
+ 11 |             leaf = empty_leaves.pop()
+ 12 |             if not neighbors[leaf]:
+ 13 |                 continue
+ 14 |             parent = neighbors[leaf].pop()
+ 15 |             neighbors[parent].remove(leaf)
+ 16 |             edges_left -= 1
+ 17 |             if len(neighbors[parent]) == 1 and coins[parent] == 0:
+ 18 |                 empty_leaves.append(parent)
+ 19 |         for _ in range(2):
+ 20 |             leaves = [node for node in range(n) if len(neighbors[node]) == 1]
+ 21 |             for leaf in leaves:
+ 22 |                 if not neighbors[leaf]:
+ 23 |                     continue
+ 24 |                 parent = neighbors[leaf].pop()
+ 25 |                 neighbors[parent].remove(leaf)
+ 26 |                 edges_left -= 1
+ 27 |         return edges_left * 2
+
+=== ID: zt-minimize-malware-spread
+大厂真题 · Minimize Malware Spread（尽量减少恶意软件的传播）
+题意：电脑连成网，病毒会顺着连线传开。从一开始中毒的名单里划掉一台，让最后中毒的电脑最少。
+解题总结：先用栈（一摞盘子）把能互相连到的电脑分成小组，记下 `group_of` 和 `group_size`；再数每组几台中毒，只有一台中毒的组划掉它才得救，挑救下最多的，一样多选编号小的。
+步骤：一台台看，还没分组（-1）的 `start` 开一个新小组，编号 `group_id` / 从栈 `stack` 拿出 `node`，连着它又没分组的 `neighbor` 写上组号、放上栈 / `size` 数这组有几台，栈空了就把它记进 `group_size` / 用 `infected_in_group` 数每组一开始有几台中毒 / `best_node` 先选 `min(initial)`，再按编号从小到大看中毒的 `node` / 这组只有它一台中毒、台数又比 `best_saved` 多，就换成它
+技巧：连通块（能互相走到的算一伙）：用栈一个带一个，把一伙找全 / `Counter`（会自动数数的记事本）：数出每组有几台中毒 / 从小到大看、更多才换：一样多时自然留下编号小的
+关键行：第 18 行 连着线、还没分组的邻居，和我分进同一组，以后不再重复分；第 21 行 数一数每个小组一开始有几台中毒；第 26 行 这组只有它一台中毒，划掉它整组得救；救得更多才换，一样多就留编号小的
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minMalwareSpread(self, graph: list[list[int]], initial: list[int]) -> int:
+  3 |         n = len(graph)
+  4 |         group_of = [-1] * n
+  5 |         group_size = []
+  6 |         for start in range(n):
+  7 |             if group_of[start] != -1:
+  8 |                 continue
+  9 |             group_id = len(group_size)
+ 10 |             group_of[start] = group_id
+ 11 |             stack = [start]
+ 12 |             size = 0
+ 13 |             while stack:
+ 14 |                 node = stack.pop()
+ 15 |                 size += 1
+ 16 |                 for neighbor in range(n):
+ 17 |                     if graph[node][neighbor] == 1 and group_of[neighbor] == -1:
+ 18 |                         group_of[neighbor] = group_id
+ 19 |                         stack.append(neighbor)
+ 20 |             group_size.append(size)
+ 21 |         infected_in_group = Counter(group_of[node] for node in initial)
+ 22 |         best_node = min(initial)
+ 23 |         best_saved = 0
+ 24 |         for node in sorted(initial):
+ 25 |             group = group_of[node]
+ 26 |             if infected_in_group[group] == 1 and group_size[group] > best_saved:
+ 27 |                 best_saved = group_size[group]
+ 28 |                 best_node = node
+ 29 |         return best_node
+
+=== ID: zt-shortest-path-to-get-all-keys
+大厂真题 · Shortest Path to Get All Keys（获取所有钥匙的最短路径）
+题意：格子地图里有墙、钥匙和锁，从 @ 出发每步走一格，最少几步能拿到全部钥匙？拿不全交 -1。
+解题总结：先找起点 `start`、算出钥匙全齐的样子 `all_keys`；再从起点一圈圈往外走，每个样子是位置加手里的钥匙 `keys`，没钥匙过不了锁，第一次集齐时交出 `steps`。
+步骤：扫一遍地图：起点记成 `start`，每把钥匙在 `all_keys` 里打开它的小开关 / `start` 排进 `queue`、记进 `seen`，每一轮只处理队伍里现有的人 / 拿出 `r`、`c`、`keys`，钥匙和 `all_keys` 一样就交出 `steps` / 邻居出界或是墙就跳过；是锁、`keys` 里又没那把钥匙，也跳过 / 是钥匙就在 `next_keys` 里打开开关；新样子 `state` 没来过才排队 / 一轮完 `steps` 加 1；队伍空了还没集齐，交出 -1
+技巧：广度优先搜索（像水波一圈圈往外扩）：第一次集齐钥匙时步数最少 / 状态压缩（一个数的每一位记一把钥匙）：`|=` 打开开关，`&` 查开关 / 位置加钥匙才是一个样子：拿到新钥匙后，走过的格子还能再走
+关键行：第 30 行 位置加上手里的钥匙才是一个样子：拿到新钥匙后，走过的格子可以再走一遍去开锁；第 25 行 碰到锁就看对应的小开关开没开（有没有这把钥匙），没有就过不去；第 19 行 一圈圈往外走，第一次手里钥匙全齐时走的步数一定最少
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def shortestPathAllKeys(self, grid: list[str]) -> int:
+  3 |         rows = len(grid)
+  4 |         cols = len(grid[0])
+  5 |         all_keys = 0
+  6 |         for r in range(rows):
+  7 |             for c in range(cols):
+  8 |                 cell = grid[r][c]
+  9 |                 if cell == '@':
+ 10 |                     start = (r, c, 0)
+ 11 |                 elif cell.islower():
+ 12 |                     all_keys |= 1 << (ord(cell) - ord('a'))
+ 13 |         queue = deque([start])
+ 14 |         seen = {start}
+ 15 |         steps = 0
+ 16 |         while queue:
+ 17 |             for _ in range(len(queue)):
+ 18 |                 r, c, keys = queue.popleft()
+ 19 |                 if keys == all_keys:
+ 20 |                     return steps
+ 21 |                 for nr, nc in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
+ 22 |                     if not (0 <= nr < rows and 0 <= nc < cols) or grid[nr][nc] == '#':
+ 23 |                         continue
+ 24 |                     cell = grid[nr][nc]
+ 25 |                     if cell.isupper() and keys & (1 << (ord(cell) - ord('A'))) == 0:
+ 26 |                         continue
+ 27 |                     next_keys = keys
+ 28 |                     if cell.islower():
+ 29 |                         next_keys |= 1 << (ord(cell) - ord('a'))
+ 30 |                     state = (nr, nc, next_keys)
+ 31 |                     if state not in seen:
+ 32 |                         seen.add(state)
+ 33 |                         queue.append(state)
+ 34 |             steps += 1
+ 35 |         return -1
+
+=== ID: zt-most-stones-removed-with-same-row-or-column
+大厂真题 · Most Stones Removed with Same Row or Column（移除最多的同行或同列石头）
+题意：平面上有一些石头，一块石头的同一行或同一列还有别的石头时就能拿走它，最多能拿走几块？
+解题总结：用并查集（认老大）把每块石头的行 `row` 和列 `col_key` 并成一伙；数出有几伙 `groups`，每伙最后剩 1 块拿不走，交出石头数减伙数。
+步骤：小帮手 `find`：顺着 `boss` 往上找总老大，顺手让它直接认爷爷 / 每块石头：列号加 10001 变成 `col_key`，和行号错开 / 行和列第一次出现，用 `setdefault` 让它自己当老大 / 让行的总老大认列的总老大当老大，两伙并成一伙 / 每个行、列的总老大放进集合（一样的只留一个）`groups`，交出 `len(stones) - len(groups)`
+技巧：并查集：同一伙最后都认同一个总老大，查是不是一伙很快 / 路径压缩（认爷爷）：找老大时顺手跳过一层，下次路更短 / 行列当成点：石头是连着行和列的线，连在一起的算一伙
+关键行：第 12 行 列号加上 10001，和行号错开，第 3 行和第 3 列就不会被当成同一个小组；第 15 行 一块石头把它的行和列并成一伙：行的总老大去认列的总老大当老大；第 17 行 每伙最后剩 1 块拿不走，所以能拿走的 = 石头总数 − 伙数
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def removeStones(self, stones: List[List[int]]) -> int:
+  3 |         boss = {}
+  5 |         def find(key):
+  6 |             while boss[key] != key:
+  7 |                 boss[key] = boss[boss[key]]
+  8 |                 key = boss[key]
+  9 |             return key
+ 11 |         for row, col in stones:
+ 12 |             col_key = col + 10001
+ 13 |             boss.setdefault(row, row)
+ 14 |             boss.setdefault(col_key, col_key)
+ 15 |             boss[find(row)] = find(col_key)
+ 16 |         groups = {find(key) for key in boss}
+ 17 |         return len(stones) - len(groups)

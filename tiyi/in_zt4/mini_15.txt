@@ -1,0 +1,484 @@
+=== ID: zt-find-minimum-time-to-finish-all-jobs
+大厂真题 · Find Minimum Time to Finish All Jobs（完成所有工作的最短时间）
+题意：把所有工作分给 k 个工人，想办法让干得最久的那个人用的时间尽量少，交出这个时间。
+解题总结：工作从大到小一份份分给 `k` 个工人，各种分法都试；不比 `best` 少的、手上时间一样的工人都跳过，记最小的最累时间。
+步骤：工作从大到小排成 `order`，`loads` 全是 0，`best` 先当全给一人做的 `sum(order)` / 小帮手 `place(i)`：工作分完了，`best = max(loads)` / 第 `i` 份工作挨个试给每个 `worker`，算出 `new_load` / 手上时间在 `tried` 里试过，或 `new_load >= best`，就跳过 / 交给他、去分下一份，回来再减掉（回溯）
+技巧：回溯（走不通就退回来换条路）：分给一个人试，试完收回来 / 剪枝（提前砍掉没用的试法）：已经不比最好答案少就不分 / 去重：手上时间一样的工人给谁都一样，只试一个
+关键行：第 14 行 已经不比最好答案少，或这种手上时间试过了，就跳过；第 17 行 把这份工作交给这个工人；第 19 行 试完拿回来，换下一个工人试
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minimumTimeRequired(self, jobs: List[int], k: int) -> int:
+  3 |         order = sorted(jobs, reverse=True)
+  4 |         loads = [0] * k
+  5 |         best = sum(order)
+  6 |         def place(i):
+  7 |             nonlocal best
+  8 |             if i == len(order):
+  9 |                 best = max(loads)
+ 10 |                 return
+ 11 |             tried = set()
+ 12 |             for worker in range(k):
+ 13 |                 new_load = loads[worker] + order[i]
+ 14 |                 if loads[worker] in tried or new_load >= best:
+ 15 |                     continue
+ 16 |                 tried.add(loads[worker])
+ 17 |                 loads[worker] = new_load
+ 18 |                 place(i + 1)
+ 19 |                 loads[worker] -= order[i]
+ 20 |         place(0)
+ 21 |         return best
+
+=== ID: zt-next-special-palindrome-number
+大厂真题 · Next Special Palindrome Number（下一个特殊回文数）
+题意：找出比 n 大的最小「特殊数」：它是回文数，并且每个数字 k 正好出现 k 次。
+解题总结：用 `mask` 试每种数字组合，挑出能对称的，只摆左半边的所有排法再照镜子，造出所有特殊数，挑比 `n` 大的最小那个。
+步骤：`mask` 从 1 试到 511，开着的位就是要用的数字 `digits` / 总长超过 16，或奇数次的数字多于一个，就跳过 / 奇数次的数字放中间 `middle`，每个数字一半份数放进 `half_counts` / `build` 回溯摆左半边：每位试一个还有剩的数字，用掉再还回去 / 摆满后拼成 `half + middle + half[::-1]` 放进 `specials`，最后挑比 `n` 大的最小值
+技巧：位掩码（用二进制的每一位当开关）：一个数就代表选了哪些数字 / 回文只造一半：左半边摆好，右半边照镜子倒过来 / 回溯（试完退回原样）：用掉一个数字，回来再放回去
+关键行：第 7 行 总长超过 16 或者奇数次的数字多于一个，就不用试；第 16 行 左半边摆好了，加上中间和镜子里的右半边，得到一个特殊数；第 20 行 用掉一个这个数字放到左半边，回来后再还回去
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def specialPalindrome(self, n: int) -> int:
+  3 |         specials = []
+  4 |         for mask in range(1, 512):
+  5 |             digits = [d for d in range(1, 10) if mask >> (d - 1) & 1]
+  6 |             odd_digits = [d for d in digits if d % 2 == 1]
+  7 |             if sum(digits) > 16 or len(odd_digits) > 1:
+  8 |                 continue
+  9 |             middle = str(odd_digits[0]) if odd_digits else ""
+ 10 |             half_counts = {d: d // 2 for d in digits}
+ 11 |             self.build(half_counts, sum(digits) // 2, "", middle, specials)
+ 12 |         return min(x for x in specials if x > n)
+ 14 |     def build(self, counts, remaining, half, middle, specials):
+ 15 |         if remaining == 0:
+ 16 |             specials.append(int(half + middle + half[::-1]))
+ 17 |             return
+ 18 |         for digit in counts:
+ 19 |             if counts[digit] > 0:
+ 20 |                 counts[digit] -= 1
+ 21 |                 self.build(counts, remaining - 1, half + str(digit), middle, specials)
+ 22 |                 counts[digit] += 1
+
+=== ID: zt-sliding-puzzle
+大厂真题 · Sliding Puzzle（滑动谜题）
+题意：2 行 3 列的拼图板，空格每次和上下左右的一块对调，最少几步能摆成目标样子？
+解题总结：把板子连成字符串当成一种摆法，从开始的摆法一圈一圈往外找（广度优先），第一次碰到 `goal` 时的圈数就是最少步数。
+步骤：给 6 个格子编号，`neighbors` 记每格挨着谁；把板子连成字符串 `start` / `seen` 和 `queue` 先放进 `start`，`moves` 从 0 开始 / 每圈处理 `len(queue)` 个摆法：等于 `goal` 就交出 `moves` / 找到空格 `zero`，和每个挨着的 `spot` 对调，得到 `next_state` / 没见过就记进 `seen`、排进队伍；一圈完 `moves += 1`，队伍空了交 -1
+技巧：广度优先搜索（像水波一圈一圈往外找）：第一次找到就是最少步数 / 状态变字符串：整块板子写成一串字，方便记和比较
+关键行：第 14 行 按圈找，第一次碰到目标摆法时的圈数就是最少次数；第 19 行 把空格和旁边的砖对调，得到下一种摆法；第 21 行 没见过的摆法才排队，见过的不再走第二遍
+主解法代码（Python）：
+  1 | from collections import deque
+  3 | class Solution:
+  4 |     def slidingPuzzle(self, board: list[list[int]]) -> int:
+  5 |         neighbors = [[1, 3], [0, 2, 4], [1, 5], [0, 4], [1, 3, 5], [2, 4]]
+  6 |         start = "".join(str(number) for number in board[0] + board[1])
+  7 |         goal = "123450"
+  8 |         seen = {start}
+  9 |         queue = deque([start])
+ 10 |         moves = 0
+ 11 |         while queue:
+ 12 |             for _ in range(len(queue)):
+ 13 |                 state = queue.popleft()
+ 14 |                 if state == goal:
+ 15 |                     return moves
+ 16 |                 zero = state.index("0")
+ 17 |                 for spot in neighbors[zero]:
+ 18 |                     cells = list(state)
+ 19 |                     cells[zero], cells[spot] = cells[spot], cells[zero]
+ 20 |                     next_state = "".join(cells)
+ 21 |                     if next_state not in seen:
+ 22 |                         seen.add(next_state)
+ 23 |                         queue.append(next_state)
+ 24 |             moves += 1
+ 25 |         return -1
+
+=== ID: zt-maximum-candies-you-can-get-from-boxes
+大厂真题 · Maximum Candies You Can Get from Boxes（你能从盒子里获得的最大糖果数）
+题意：一堆盒子里有糖果、钥匙和别的盒子，从手里的盒子开始，最多能拿到多少颗糖？
+解题总结：三本记事本记盒子在不在手里、能不能开、开过没；盒子在手里又能开才开，开了拿糖、拿钥匙、拿盒子，排队一个个拆。
+步骤：`unlocked` 复印 `status`，`have_box`、`opened` 全是 `False` / 小帮手 `try_open`：在手里、能打开、没开过，才标记开过并排进 `queue` / 一开始手里的盒子都记到手里，叫 `try_open` 试一试 / 从队伍拿出盒子：糖果加进 `total` / 钥匙让对应盒子变能开，里面的盒子记到手里，都叫 `try_open` 再试
+技巧：广度优先搜索（排队一个个处理）：开了的盒子排队等着拆 / 多条件开关：三个记录同时满足才动手
+关键行：第 9 行 在手里、能打开、还没开过，三样都满足才能开；第 20 行 拿到钥匙，对应的盒子就变成能打开了；第 24 行 拿到新盒子就试着开一开，能开就排进队伍
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def maxCandies(self, status: list[int], candies: list[int], keys: list[list[int]], containedBoxes: list[list[int]], initialBoxes: list[int]) -> int:
+  3 |         n = len(status)
+  4 |         unlocked = status[:]
+  5 |         have_box = [False] * n
+  6 |         opened = [False] * n
+  7 |         queue = deque()
+  8 |         def try_open(box):
+  9 |             if have_box[box] and unlocked[box] and not opened[box]:
+ 10 |                 opened[box] = True
+ 11 |                 queue.append(box)
+ 12 |         for box in initialBoxes:
+ 13 |             have_box[box] = True
+ 14 |             try_open(box)
+ 15 |         total = 0
+ 16 |         while queue:
+ 17 |             box = queue.popleft()
+ 18 |             total += candies[box]
+ 19 |             for key in keys[box]:
+ 20 |                 unlocked[key] = 1
+ 21 |                 try_open(key)
+ 22 |             for inner in containedBoxes[box]:
+ 23 |                 have_box[inner] = True
+ 24 |                 try_open(inner)
+ 25 |         return total
+
+=== ID: zt-minimum-number-of-operations-to-make-x-and-y-equal
+大厂真题 · Minimum Number of Operations to Make X and Y Equal（使 X 和 Y 相等的最少操作次数）
+题意：数 x 每次可以加 1、减 1，或在能整除时除以 11、除以 5，最少几次变成 y？
+解题总结：`x` 不比 `y` 大就只能加 1；否则从 `x` 出发一圈一圈往外找（广度优先），第一次碰到 `y` 时的步数就是最少的。
+步骤：`x <= y` 时除法没用，直接交出 `y - x` / 定好上界 `limit`，`steps` 记 `x` 是 0 步，排进 `queue` / 从队伍前面拿出 `number`：它就是 `y`，交出它的步数 / 能变成的数：减 1、加 1，能整除时再加上除以 11、除以 5 / 在 1 到 `limit` 之间又没走过的，步数加 1 记下并排进队伍
+技巧：广度优先搜索（像水波一圈一圈往外找）：先排进来的步数少，第一次碰到就是最少 / 字典记步数：走过的数记下来，不会再走第二遍
+关键行：第 4 行 x 不比 y 大，除法没用，只能一步步加 1；第 11 行 第一次碰到 y，这时用的步数就是最少的；第 19 行 新数字的步数等于当前步数加 1，记下来就不会再走
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minimumOperationsToMakeEqual(self, x: int, y: int) -> int:
+  3 |         if x <= y:
+  4 |             return y - x
+  5 |         limit = x + 11
+  6 |         steps = {x: 0}
+  7 |         queue = deque([x])
+  8 |         while queue:
+  9 |             number = queue.popleft()
+ 10 |             if number == y:
+ 11 |                 return steps[number]
+ 12 |             choices = [number - 1, number + 1]
+ 13 |             if number % 11 == 0:
+ 14 |                 choices.append(number // 11)
+ 15 |             if number % 5 == 0:
+ 16 |                 choices.append(number // 5)
+ 17 |             for nxt in choices:
+ 18 |                 if 0 < nxt <= limit and nxt not in steps:
+ 19 |                     steps[nxt] = steps[number] + 1
+ 20 |                     queue.append(nxt)
+ 21 |         return -1
+
+=== ID: zt-sum-of-distances-in-tree
+大厂真题 · Sum of Distances in Tree（树中距离之和）
+题意：一棵有 n 个点的树，对每个点算出它到其他所有点的距离之和，交出这 n 个数。
+解题总结：先把 0 号点当根，一层层走记下 `parent`、`depth`，算出 0 号点答案和每枝点数，再从爸爸挪到孩子一步算出孩子答案。
+步骤：用 `neighbors` 记每个点连着谁，连线两头都要记 / 从 0 号点按 `order` 一层层走，记下每个孩子的 `parent` 和 `depth` / 倒着看 `order`，把每个点的 `subtree_size` 加给爸爸 / `answer[0]` 就是所有深度加起来 / 按 `order` 从上往下：孩子答案 = 爸爸答案 + `n` − 2 × 那一枝点数
+技巧：换根（把树根从爸爸挪到孩子）：孩子那枝近 1 步，其余远 1 步 / 按层顺序走树：排好的队伍倒着看就是从下往上
+关键行：第 18 行 从下往上把孩子那一枝的点数加给爸爸；第 20 行 所有点的深度加起来，就是 0 号点到大家的距离和；第 22 行 换根：那一枝的点近 1 步、其余远 1 步，一步算出孩子的答案
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def sumOfDistancesInTree(self, n: int, edges: list[list[int]]) -> list[int]:
+  3 |         neighbors = [[] for _ in range(n)]
+  4 |         for a, b in edges:
+  5 |             neighbors[a].append(b)
+  6 |             neighbors[b].append(a)
+  7 |         parent = [-1] * n
+  8 |         depth = [0] * n
+  9 |         order = [0]
+ 10 |         for node in order:
+ 11 |             for child in neighbors[node]:
+ 12 |                 if child != parent[node]:
+ 13 |                     parent[child] = node
+ 14 |                     depth[child] = depth[node] + 1
+ 15 |                     order.append(child)
+ 16 |         subtree_size = [1] * n
+ 17 |         for node in reversed(order[1:]):
+ 18 |             subtree_size[parent[node]] += subtree_size[node]
+ 19 |         answer = [0] * n
+ 20 |         answer[0] = sum(depth)
+ 21 |         for node in order[1:]:
+ 22 |             answer[node] = answer[parent[node]] + n - 2 * subtree_size[node]
+ 23 |         return answer
+
+=== ID: zt-minimum-score-of-a-path-between-two-cities
+大厂真题 · Minimum Score of a Path Between Two Cities（两个城市间路径的最小分数）
+题意：城市间有双向道路，一条路线的分数是它经过的最短那段路；求城市 1 到城市 n 的最小分数。
+解题总结：路能来回走，所以从城市 1 出发排队走遍连在一起的那一片（广度优先），看到的每条路都比一比，最短的就是答案。
+步骤：用 `neighbors` 给每个城市记下能去哪、路多长，两头都记 / `seen[1]` 标记好，城市 1 排进 `queue`，`smallest` 先是无穷大 / 从队伍叫出 `city`，看它的每条路，用 `min` 留下最短的 / 那头的 `next_city` 没排过队，就标记并排进队伍 / 这一片走完，交出 `smallest`
+技巧：广度优先搜索（排队一个个往外走）：走遍和城市 1 连着的所有城市 / 转个弯想：路能重复走，所以答案就是这片里最短的那条路
+关键行：第 14 行 走到的每条路都比一比，留下最短的那条；第 16 行 没去过的城市标上记号，免得反复去；第 17 行 把新城市排到队尾，等会儿再从它出发
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def minScore(self, n: int, roads: List[List[int]]) -> int:
+  3 |         neighbors = [[] for _ in range(n + 1)]
+  4 |         for a, b, distance in roads:
+  5 |             neighbors[a].append((b, distance))
+  6 |             neighbors[b].append((a, distance))
+  7 |         seen = [False] * (n + 1)
+  8 |         seen[1] = True
+  9 |         queue = deque([1])
+ 10 |         smallest = float("inf")
+ 11 |         while queue:
+ 12 |             city = queue.popleft()
+ 13 |             for next_city, distance in neighbors[city]:
+ 14 |                 smallest = min(smallest, distance)
+ 15 |                 if not seen[next_city]:
+ 16 |                     seen[next_city] = True
+ 17 |                     queue.append(next_city)
+ 18 |         return smallest
+
+=== ID: zt-minimum-number-of-flips-to-convert-binary-matrix-to-zero-matrix
+大厂真题 · Minimum Number of Flips to Convert Binary Matrix to Zero Matrix（转化为全零矩阵的最少反转次数）
+题意：在最多 3×3 的 0/1 格子板上，点一格会让它和上下左右一起翻面，最少点几下全变 0？
+解题总结：把整块板子变成一个数字 `start`，给每个格子做一张翻面卡片，从 `start` 一圈一圈往外试（广度优先），第一次到 0 就是答案。
+步骤：每个是 1 的格子点亮 `start` 里对应的一位 / 给每个格子做卡片 `mask`：自己和上下左右在板子里的都点亮，放进 `flip_masks` / `steps` 记 `start` 是 0 步，排进 `queue` / 拿出 `state`：是 0 就交出步数；否则每张卡片 `state ^ mask` 得到新样子 / 没见过的新样子步数加 1、排进队伍；都试完交 -1
+技巧：位掩码（把格子当二进制的一位）：整块板子就是一个数 / 异或 `^`：卡片亮着的位翻面，正好就是点一下 / 广度优先搜索（一圈一圈往外找）：第一次碰到就是最少
+关键行：第 12 行 把每个是 1 的格子变成一个二进制位，整块板子就成了一个数字；第 28 行 第一次走到全 0 的样子，走过的圈数就是最少点几下；第 30 行 异或上一个格子的翻面模板，就是点这个格子后板子的新样子
+主解法代码（Python）：
+  1 | from collections import deque
+  4 | class Solution:
+  5 |     def minFlips(self, mat: list[list[int]]) -> int:
+  6 |         rows = len(mat)
+  7 |         cols = len(mat[0])
+  8 |         start = 0
+  9 |         for r in range(rows):
+ 10 |             for c in range(cols):
+ 11 |                 if mat[r][c] == 1:
+ 12 |                     start |= 1 << (r * cols + c)
+ 13 |         flip_masks = []
+ 14 |         for r in range(rows):
+ 15 |             for c in range(cols):
+ 16 |                 mask = 0
+ 17 |                 for dr, dc in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+ 18 |                     nr = r + dr
+ 19 |                     nc = c + dc
+ 20 |                     if 0 <= nr < rows and 0 <= nc < cols:
+ 21 |                         mask |= 1 << (nr * cols + nc)
+ 22 |                 flip_masks.append(mask)
+ 23 |         steps = {start: 0}
+ 24 |         queue = deque([start])
+ 25 |         while queue:
+ 26 |             state = queue.popleft()
+ 27 |             if state == 0:
+ 28 |                 return steps[state]
+ 29 |             for mask in flip_masks:
+ 30 |                 next_state = state ^ mask
+ 31 |                 if next_state not in steps:
+ 32 |                     steps[next_state] = steps[state] + 1
+ 33 |                     queue.append(next_state)
+ 34 |         return -1
+
+=== ID: zt-minesweeper
+大厂真题 · Minesweeper（扫雷游戏）
+题意：玩扫雷：给你一个盘面和一次点击的位置，按扫雷规则交出点完之后的盘面。
+解题总结：点到雷就改 `'X'`；点到空地就用一摞 `stack` 翻格子：数周围雷数，有雷写数字，没雷写 `'B'` 并把周围都放进来接着翻。
+步骤：点到的是 `'M'`，改成 `'X'` 直接交出盘面 / 把点到的格子放进 `stack`，只要还有就拿一个出来 / 不是 `'E'` 的格子跳过，翻过的不再翻 / 看周围 8 格：在盘面里的记进 `neighbors`，是雷就 `mines += 1` / 有雷写数字；没雷写 `'B'`，再把 `neighbors` 全放进 `stack`
+技巧：深度优先搜索（用一摞东西一个个往下翻）：没雷的地方一片片翻开 / 两层循环看周围：`dr`、`dc` 各取 -1、0、1，正好一圈 3×3
+关键行：第 7 行 点到雷，游戏结束，把它改成 X；第 12 行 只翻还没翻过的 E 格子，翻过的就跳过；第 28 行 周围一颗雷都没有，就把周围 8 格都放进待翻的一摞
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def updateBoard(self, board: List[List[str]], click: List[int]) -> List[List[str]]:
+  3 |         rows = len(board)
+  4 |         cols = len(board[0])
+  5 |         start_r, start_c = click
+  6 |         if board[start_r][start_c] == 'M':
+  7 |             board[start_r][start_c] = 'X'
+  8 |             return board
+  9 |         stack = [(start_r, start_c)]
+ 10 |         while stack:
+ 11 |             r, c = stack.pop()
+ 12 |             if board[r][c] != 'E':
+ 13 |                 continue
+ 14 |             neighbors = []
+ 15 |             mines = 0
+ 16 |             for dr in (-1, 0, 1):
+ 17 |                 for dc in (-1, 0, 1):
+ 18 |                     nr = r + dr
+ 19 |                     nc = c + dc
+ 20 |                     if (dr != 0 or dc != 0) and 0 <= nr < rows and 0 <= nc < cols:
+ 21 |                         neighbors.append((nr, nc))
+ 22 |                         if board[nr][nc] == 'M':
+ 23 |                             mines += 1
+ 24 |             if mines > 0:
+ 25 |                 board[r][c] = str(mines)
+ 26 |             else:
+ 27 |                 board[r][c] = 'B'
+ 28 |                 stack.extend(neighbors)
+ 29 |         return board
+
+=== ID: zt-circular-array-loop
+大厂真题 · Circular Array Loop（环形数组是否存在循环）
+题意：首尾相连的一圈格子，每格数字说往前或往后跳几步，问有没有方向一致、至少两格的跳跃圈。
+解题总结：从每个没走过的格子出发往下跳，路上写下出发编号 `start`；方向变了或原地跳就停，跳回这次写过的格子就是圈。
+步骤：`visited_by` 全是 -1，表示没人走过 / 从每个 `start` 出发，走过的就跳过；记下方向 `forward` / 只要 `current` 没人走过，就写上 `start`，算出 `next_index` / 下一格方向不一样或原地跳回自己，就 `break` 换下一个出发点 / 下一格写的是这次的 `start`，交出 `True`；都试完交 `False`
+技巧：染色标记：每次出发用自己的编号做记号，分清是这次还是以前走过的 / 取余绕圈：`%` 让跳出头的位置绕回数组里
+关键行：第 11 行 在路过的格子上写下这次出发的编号；第 13 行 方向变了或者原地跳回自己，这条路不算圈，停下；第 15 行 又跳到这次自己写过编号的格子，说明绕成了一个圈
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def circularArrayLoop(self, nums: List[int]) -> bool:
+  3 |         n = len(nums)
+  4 |         visited_by = [-1] * n
+  5 |         for start in range(n):
+  6 |             if visited_by[start] != -1:
+  7 |                 continue
+  8 |             forward = nums[start] > 0
+  9 |             current = start
+ 10 |             while visited_by[current] == -1:
+ 11 |                 visited_by[current] = start
+ 12 |                 next_index = (current + nums[current]) % n
+ 13 |                 if (nums[next_index] > 0) != forward or next_index == current:
+ 14 |                     break
+ 15 |                 if visited_by[next_index] == start:
+ 16 |                     return True
+ 17 |                 current = next_index
+ 18 |         return False
+
+=== ID: zt-number-of-ways-to-assign-edge-weights-i
+大厂真题 · Number of Ways to Assign Edge Weights I（给边赋权值的方案数 I）
+题意：一棵以节点 1 为根的树，每条边填 1 或 2，让根到最深点的路线总和是奇数，有几种填法？
+解题总结：从节点 1 一层一层往外走，算出每个点的 `depth`，找到最深的 `deepest`；前面的边随便填，最后一条只有一种能凑成奇数，答案是 2 的 `deepest - 1` 次方。
+步骤：节点数 `n` 是边数加 1，用 `neighbors` 给每个点记下邻居（两头都记） / `depth` 全写 -1 表示没去过，根节点 1 的深度是 0，放进队伍 `queue` / 队伍里拿出 `node`，没去过的邻居深度就是 `depth[node] + 1`，再排到队尾 / 用 `max(depth)` 找到最深有几条边 `deepest` / 用 `pow(2, deepest - 1, 10**9 + 7)` 边算边取余数，交出答案
+技巧：广度优先搜索（BFS）：排队一层一层往外走，先近后远 / 只看一条路：前 D-1 条边随便填，最后一条帮你凑成奇数
+关键行：第 18 行 邻居第一次被走到，它离根就比我多一条边；第 21 行 前 D-1 条边各有 2 种，最后一条只有一种能凑成奇数
+主解法代码（Python）：
+  1 | from collections import deque
+  4 | class Solution:
+  5 |     def assignEdgeWeights(self, edges: List[List[int]]) -> int:
+  6 |         n = len(edges) + 1
+  7 |         neighbors = [[] for _ in range(n + 1)]
+  8 |         for u, v in edges:
+  9 |             neighbors[u].append(v)
+ 10 |             neighbors[v].append(u)
+ 11 |         depth = [-1] * (n + 1)
+ 12 |         depth[1] = 0
+ 13 |         queue = deque([1])
+ 14 |         while queue:
+ 15 |             node = queue.popleft()
+ 16 |             for neighbor in neighbors[node]:
+ 17 |                 if depth[neighbor] == -1:
+ 18 |                     depth[neighbor] = depth[node] + 1
+ 19 |                     queue.append(neighbor)
+ 20 |         deepest = max(depth)
+ 21 |         return pow(2, deepest - 1, 10**9 + 7)
+
+=== ID: zt-all-ancestors-of-a-node-in-a-directed-acyclic-graph
+大厂真题 · All Ancestors of a Node in a Directed Acyclic Graph（有向无环图中一个节点的所有祖先）
+题意：一张单向、没有圈的图，对每个点找出所有能顺着箭头走到它的点，排好序交出。
+解题总结：每个点 `source` 轮流当出发点，顺着箭头往下走，走到的点都把 `source` 记进自己的 `ancestors` 名单，出发点从小到大所以名单自动排好序。
+步骤：用 `children` 记下每个点一步能走到哪些点 / 给每个点准备一张空的祖先名单 `ancestors` / 让 `source` 按 0、1、2……轮流出发，每次重新准备 `seen` 和一叠 `stack` / 拿出 `node` 看每个 `child`：没到过就标记，把 `source` 记进它的名单，再放进 `stack` / 全部出发完，交出 `ancestors`
+技巧：反过来想：不找祖先，而是从每个点往下走，给走到的点“签名” / 深度优先搜索（DFS）：用一叠 `stack` 一直往深处走，走不动再回来
+关键行：第 7 行 出发点按 0、1、2 的顺序来，名单自然就从小到大排好了；第 13 行 这次出发已经到过的点就不再走，免得重复记；第 15 行 能走到这个点，出发点就是它的祖先，记进名单
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def getAncestors(self, n: int, edges: list[list[int]]) -> list[list[int]]:
+  3 |         children = [[] for _ in range(n)]
+  4 |         for start, end in edges:
+  5 |             children[start].append(end)
+  6 |         ancestors = [[] for _ in range(n)]
+  7 |         for source in range(n):
+  8 |             seen = [False] * n
+  9 |             stack = [source]
+ 10 |             while stack:
+ 11 |                 node = stack.pop()
+ 12 |                 for child in children[node]:
+ 13 |                     if not seen[child]:
+ 14 |                         seen[child] = True
+ 15 |                         ancestors[child].append(source)
+ 16 |                         stack.append(child)
+ 17 |         return ancestors
+
+=== ID: zt-most-profitable-path-in-a-tree
+大厂真题 · Most Profitable Path in a Tree（树上最大得分和路径）
+题意：树上 Alice 从 0 号点走向某个叶子，Bob 走向 0 号点，沿路开门得分，求 Alice 最多能得几分。
+解题总结：先从 0 号点排队走遍树，记下 `parent` 和 `depth`；再让 Bob 往上走记 `bob_time`；最后按顺序给 Alice 累计 `score`，叶子里挑最大的 `best`。
+步骤：用 `neighbors` 记下每个点的邻居 / 用名单 `order` 从 0 号点一层层往下走，记下每个孩子的 `parent` 和 `depth` / `bob_time` 先都写 `n`，Bob 从 `bob` 出发每秒往爸爸走一步，记下第几秒到 / 按 `order` 看每个点：Alice 先到得全部 `amount`，同时到得一半，晚到得 0 / 不是 0 号点就加上爸爸的 `score`；只有一个邻居的是叶子，用它更新 `best`
+技巧：广度优先搜索（BFS）：一层一层往下走，顺便记爸爸和深度 / 前缀累加：孩子的总分 = 爸爸的总分 + 自己这扇门的分
+关键行：第 20 行 Bob 顺着爸爸往上走，记下他第几秒到这个点；第 25 行 Alice 比 Bob 早到，这扇门的分全归她；第 30 行 从上往下把爸爸的总分加过来，到叶子就是整条路的分
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def mostProfitablePath(self, edges: List[List[int]], bob: int, amount: List[int]) -> int:
+  3 |         n = len(amount)
+  4 |         neighbors = [[] for _ in range(n)]
+  5 |         for a, b in edges:
+  6 |             neighbors[a].append(b)
+  7 |             neighbors[b].append(a)
+  8 |         parent = [-1] * n
+  9 |         depth = [0] * n
+ 10 |         order = [0]
+ 11 |         for node in order:
+ 12 |             for child in neighbors[node]:
+ 13 |                 if child != parent[node]:
+ 14 |                     parent[child] = node
+ 15 |                     depth[child] = depth[node] + 1
+ 16 |                     order.append(child)
+ 17 |         bob_time = [n] * n
+ 18 |         node = bob
+ 19 |         for second in range(depth[bob] + 1):
+ 20 |             bob_time[node] = second
+ 21 |             node = parent[node]
+ 22 |         score = [0] * n
+ 23 |         best = float("-inf")
+ 24 |         for node in order:
+ 25 |             if depth[node] < bob_time[node]:
+ 26 |                 score[node] = amount[node]
+ 27 |             elif depth[node] == bob_time[node]:
+ 28 |                 score[node] = amount[node] // 2
+ 29 |             if node != 0:
+ 30 |                 score[node] += score[parent[node]]
+ 31 |                 if len(neighbors[node]) == 1:
+ 32 |                     best = max(best, score[node])
+ 33 |         return best
+
+=== ID: zt-find-closest-node-to-given-two-nodes
+大厂真题 · Find Closest Node to Given Two Nodes（找到离给定两个节点最近的节点）
+题意：每个点最多指向一个点，找一个两个起点都能走到、且两人中走得远的那个走得最少的点。
+解题总结：用 `distances_from` 让两个起点各顺着唯一的路走一遍，得到两张步数表 `first`、`second`，再挑两人都能到、较大步数 `farther` 最小的点。
+步骤：`distances_from` 里 `distance` 全是 -1，从 `start` 一步步顺着 `edges` 走 / 每到一个点记下 `steps`，没路（-1）或回到来过的点（转圈）就停 / 分别从 `node1`、`node2` 出发，得到 `first` 和 `second` / 从编号 0 往大看每个点，两人都到得了就算 `farther` / `farther` 比 `best_distance` 小才更新 `best_node`，最后交出它
+技巧：顺藤摸瓜：每个点只有一条出路，直接一路走下去就行 / 取较大再取最小：看走得远的那个人，再挑最省的点
+关键行：第 7 行 没路或者走回走过的点（转圈）就停；第 19 行 两人都能到时，看走得远的那个人要几步；第 20 行 只在更小时才换，从小编号往大看，一样时自动留编号小的
+主解法代码（Python）：
+  1 | class Solution:
+  2 |     def closestMeetingNode(self, edges: List[int], node1: int, node2: int) -> int:
+  3 |         def distances_from(start):
+  4 |             distance = [-1] * len(edges)
+  5 |             steps = 0
+  6 |             node = start
+  7 |             while node != -1 and distance[node] == -1:
+  8 |                 distance[node] = steps
+  9 |                 steps += 1
+ 10 |                 node = edges[node]
+ 11 |             return distance
+ 13 |         first = distances_from(node1)
+ 14 |         second = distances_from(node2)
+ 15 |         best_node = -1
+ 16 |         best_distance = float('inf')
+ 17 |         for node in range(len(edges)):
+ 18 |             if first[node] != -1 and second[node] != -1:
+ 19 |                 farther = max(first[node], second[node])
+ 20 |                 if farther < best_distance:
+ 21 |                     best_distance = farther
+ 22 |                     best_node = node
+ 23 |         return best_node
+
+=== ID: zt-snakes-and-ladders
+大厂真题 · Snakes and Ladders（蛇梯棋）
+题意：玩蛇梯棋：从 1 号格出发，每次掷骰子走 1 到 6 格，最少掷几次到最后一格？
+解题总结：把每格当地点，用队伍 `queue` 一圈圈找：掷 1 到 6 走到 `target`，有蛇梯就换终点，没到过就记 `moves` 加 1，第一次到 `goal` 就交出次数。
+步骤：`goal` 是最后一格，`moves` 记格子 1 用了 0 次，队伍 `queue` 先放 1 / 从队头拿出 `square`，是 `goal` 就交出 `moves[square]` / 试 `roll` 从 1 到 6，算出 `target`，超过 `goal` 就 `break` / 用 `divmod` 把编号换成 `row`、`col`，单数行要从右往左数 / 格子不是 -1 就被送到 `board[row][col]`；没到过就记次数加 1 并进队
+技巧：广度优先搜索（BFS）：一圈一圈往外找，最先找到的就是最少次数 / 坐标换算：编号减 1 后除以 n，商是行、余数是列，蛇形行要反过来
+关键行：第 11 行 一圈一圈往外找，第一次走到最后一格时用的次数就是最少的；第 17 行 把格子编号换成从下往上数第几行、行里第几个；第 25 行 这个格子以前没到过，记下次数加 1，放进队伍后面等着展开
+主解法代码（Python）：
+  1 | from collections import deque
+  3 | class Solution:
+  4 |     def snakesAndLadders(self, board: list[list[int]]) -> int:
+  5 |         n = len(board)
+  6 |         goal = n * n
+  7 |         moves = {1: 0}
+  8 |         queue = deque([1])
+  9 |         while queue:
+ 10 |             square = queue.popleft()
+ 11 |             if square == goal:
+ 12 |                 return moves[square]
+ 13 |             for roll in range(1, 7):
+ 14 |                 target = square + roll
+ 15 |                 if target > goal:
+ 16 |                     break
+ 17 |                 row_from_bottom, offset = divmod(target - 1, n)
+ 18 |                 row = n - 1 - row_from_bottom
+ 19 |                 if row_from_bottom % 2 == 0:
+ 20 |                     col = offset
+ 21 |                 else:
+ 22 |                     col = n - 1 - offset
+ 23 |                 if board[row][col] != -1:
+ 24 |                     target = board[row][col]
+ 25 |                 if target not in moves:
+ 26 |                     moves[target] = moves[square] + 1
+ 27 |                     queue.append(target)
+ 28 |         return -1

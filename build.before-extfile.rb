@@ -1,0 +1,590 @@
+# Builds neetcode150.html from template.html + data_sorted.json + explain/*.json
+# usage: ruby -Eutf-8 -rjson build.rb
+data = JSON.parse(File.read("data_sorted.json", encoding: "utf-8"))
+# 纯 Python (the user asked for a Python-only site): a problem solved only in Java gets a Python reference solution
+# (py_ref/<id>.py, written by Claude the same way as the Java one, marked "ref"), added at the end of its list so the
+# per-index explanation files below still find their own solutions; the Java ones are left out at the very end
+data.each do |p|
+  f = "py_ref/#{p['id']}.py"
+  next unless File.exist?(f) && p["sols"].none? { |s| s["l"] == "py" }
+  p["sols"] << {"c" => File.read(f, encoding: "utf-8").sub(/\n+\z/, ""), "l" => "py", "ref" => true}
+end
+added = 0
+data.each do |p|
+  p["sols"].each_with_index do |s, i|
+    f = "explain/#{p["id"]}__#{i}.json"
+    next unless s["l"] == "py" && File.exist?(f)
+    j = JSON.parse(File.read(f, encoding: "utf-8"))
+    lines = j["lines"] || {}
+    s["ex"] = s["c"].split("\n", -1).each_index.map { |k| (lines[(k + 1).to_s] || "").strip }
+    s["idea"] = j["idea"].to_s.strip
+    s["cx"] = j["cx"].to_s.strip
+    added += 1
+  end
+end
+# attach LeetCode number + similar problems
+exts = File.exist?("ext.json") ? JSON.parse(File.read("ext.json", encoding: "utf-8")) : {}
+withext = 0
+data.each do |p|
+  e = exts[p["id"]]
+  next unless e
+  p["n"] = e["n"]
+  p["ext"] = e["sims"]
+  withext += 1 unless (e["sims"] || []).empty?
+end
+
+# attach each problem's recorded run (NeetCode Example 1, newest Python solution)
+traces = File.exist?("traces.json") ? JSON.parse(File.read("traces.json", encoding: "utf-8")) : {}
+traced = 0
+data.each do |p|
+  tr = traces[p["id"]]
+  next unless tr && tr["steps"]
+  pys = p["sols"].select { |s| s["l"] == "py" }
+  next if pys.empty?
+  pys.max_by { |s| [s["d2"], s["d"]] }["tr"] = tr
+  traced += 1
+end
+
+# the 代码随想录 problems you haven't done (my own solutions, clearly labelled in the page)
+data.each { |p| p["src"] ||= "nc" }
+extra = File.exist?("newprobs.json") ? JSON.parse(File.read("newprobs.json", encoding: "utf-8")) : []
+data.concat(extra)
+# the third list, 「接着刷」: unsolved 「做完这题，接着刷」 problems with reference solutions (make_ext_set.py)
+ext_set = File.exist?("ext3/newset.json") ? JSON.parse(File.read("ext3/newset.json", encoding: "utf-8")) : []
+ext_tr = File.exist?("ext3/traces.json") ? JSON.parse(File.read("ext3/traces.json", encoding: "utf-8")) : {}
+ext_set.each { |p| t = ext_tr[p["id"]]; p["sols"][0]["tr"] = t if t }
+puts "接着刷 animations: #{ext_set.count { |p| p["sols"][0]["tr"] }}"
+data.concat(ext_set)
+puts "接着刷 problems: #{ext_set.size}"
+# the fourth list, 🏢 大厂真题: the big companies' problems the site did not have (zt/make_set.py, zt/trace.py); they go into
+# their own data files at the end (the page alone would pass 16 MB)
+zt_set = File.exist?("zt/newset.json") ? JSON.parse(File.read("zt/newset.json", encoding: "utf-8")) : []
+zt_tr = File.exist?("zt/traces.json") ? JSON.parse(File.read("zt/traces.json", encoding: "utf-8")) : {}
+zt_set.each { |p| t = zt_tr[p["id"]]; p["sols"][0]["tr"] = t if t }
+data.concat(zt_set)
+puts "大厂真题 problems: #{zt_set.size} (animations: #{zt_set.count { |p| p["sols"][0]["tr"] }})"
+# every 「做完这题，接着刷」 item: done in your 150 / has a page in one of the lists / needs LeetCode Premium
+slug_of = ->(p) { p["lc"].to_s[%r{problems/([^/]+)}, 1] }
+nc_by_slug, page_by_slug = {}, {}
+data.each do |p|
+  s = slug_of.(p) or next
+  if p["src"] == "nc" then nc_by_slug[s] = p["id"] else page_by_slug[s] = p["id"] end
+end
+paid = {}
+if File.exist?("ext3/lc_all.json")
+  JSON.parse(File.read("ext3/lc_all.json", encoding: "utf-8"))["stat_status_pairs"].each { |x| paid[x["stat"]["question__title_slug"]] = true if x["paid_only"] }
+end
+data.each do |p|
+  (p["ext"] || []).each do |x|
+    x["done"] = nc_by_slug[x["s"]] if nc_by_slug[x["s"]]
+    x["go"] = page_by_slug[x["s"]] if page_by_slug[x["s"]] && !x["done"]
+    x["paid"] = true if paid[x["s"]]
+  end
+end
+
+# the 小学生版 line explanations (explain_kid/<id>.json) replace the old ones on each problem's main solution;
+# the old ones stay in explain/ and newprobs.json
+kid_n = 0
+data.each do |p|
+  f = "explain_kid/#{p['id']}.json"
+  next unless File.exist?(f)
+  pys = p["sols"].select { |s| s["l"] == "py" }
+  pys = p["sols"] if pys.empty?          # a problem solved only in Java (merge-k-sorted-linked-lists): its newest Java one
+  target = p["src"] == "carl" ? pys.first : pys.max_by { |s| [s["d2"].to_s, s["d"].to_s] }
+  j = JSON.parse(File.read(f, encoding: "utf-8"))
+  lines = j["lines"] || {}
+  target["ex"] = target["c"].split("\n", -1).each_index.map { |k| (lines[(k + 1).to_s] || "").strip }
+  target["idea"] = j["idea"].to_s.strip unless j["idea"].to_s.strip.empty?
+  kid_n += 1
+end
+puts "kid explanations: #{kid_n}"
+# the older Python versions of each NeetCode problem (tabs 第 2 版…): explain_kid/<id>__<solution index>.json
+kid_old = 0
+data.each do |p|
+  next unless p["src"] == "nc"
+  p["sols"].each_with_index do |s, i|
+    f = "explain_kid/#{p['id']}__#{i}.json"
+    next unless s["l"] == "py" && File.exist?(f)
+    j = JSON.parse(File.read(f, encoding: "utf-8"))
+    lines = j["lines"] || {}
+    s["ex"] = s["c"].split("\n", -1).each_index.map { |k| (lines[(k + 1).to_s] || "").strip }
+    s["idea"] = j["idea"].to_s.strip unless j["idea"].to_s.strip.empty?
+    kid_old += 1
+  end
+end
+puts "kid explanations (older versions): #{kid_old}"
+
+# the 入门基础 modules, in learning order
+BASICS_ORDER = %w[py-basics py-collections complexity arrays-strings two-pointers-window binary-search
+                  hash-stack-queue linked-list tree-recursion backtracking dp graph-greedy-heap
+                  how-to-practice roadmap]
+basics = BASICS_ORDER.map do |id|
+  f = "basics/#{id}.json"
+  File.exist?(f) ? JSON.parse(File.read(f, encoding: "utf-8")) : nil
+end.compact
+# each teaching point carries the exact problems that use it
+mapped = 0
+basics.each do |m|
+  f = "secmap/#{m['id']}.json"
+  next unless File.exist?(f)
+  (JSON.parse(File.read(f, encoding: "utf-8"))["sections"] || {}).each do |idx, items|
+    sec = (m["sections"] || [])[idx.to_i]
+    next unless sec
+    sec["probs"] = items
+    mapped += 1
+  end
+end
+
+basics_json = JSON.generate(basics).gsub("</", "<\\/")
+btraces = File.exist?("basics_traces.json") ? JSON.parse(File.read("basics_traces.json", encoding: "utf-8")) : {}
+btraces_json = JSON.generate(btraces).gsub("</", "<\\/")
+
+# attach the memorisation skeletons (derived from each solution own syntax tree)
+skels = File.exist?("skeletons.json") ? JSON.parse(File.read("skeletons.json", encoding: "utf-8")) : {}
+skel_n = 0
+data.each do |p|
+  sk = skels[p["id"]]
+  next unless sk
+  pys = p["sols"].select { |s| s["l"] == "py" }
+  next if pys.empty?
+  target = p["src"] == "carl" ? pys.first : pys.max_by { |s| [s["d2"].to_s, s["d"].to_s] }
+  target["sk"] = sk
+  skel_n += 1
+end
+
+# attach the key lines (the 1-3 lines that carry the idea) to the same solution as the skeleton
+# which shared trick each key line uses (keypat/assign.json: "<id>#<line>" => trick id)
+pat_of = File.exist?("keypat/assign.json") ? JSON.parse(File.read("keypat/assign.json", encoding: "utf-8")) : {}
+pats_json = (File.exist?("keypat/patterns.json") ? File.read("keypat/patterns.json", encoding: "utf-8") : "{}").then { |s| JSON.generate(JSON.parse(s)).gsub("</", "<\\/") }
+kl_code = File.exist?("keyline_all.json") ? JSON.parse(File.read("keyline_all.json", encoding: "utf-8")).to_h { |r| [r["id"], r["code"]] } : {}
+data.each { |p| kl_code[p["id"]] = p["sols"][0]["c"] if p["src"] == "ext" || p["src"] == "zt" }
+pat_ids = JSON.parse(pats_json.gsub("<\\/", "</")).keys
+keyed = 0
+key_skipped = []
+data.each do |p|
+  f = "keylines/#{p['id']}.json"
+  next unless File.exist?(f)
+  pys = p["sols"].select { |s| s["l"] == "py" }
+  next if pys.empty?
+  target = p["src"] == "carl" ? pys.first : pys.max_by { |s| [s["d2"].to_s, s["d"].to_s] }
+  if kl_code[p["id"]] != target["c"]
+    key_skipped << p["id"]
+    next
+  end
+  lines = target["c"].split("\n", -1)
+  kj = JSON.parse(File.read(f, encoding: "utf-8"))
+  keys = (kj["key"] || []).select { |k| k["l"].is_a?(Integer) && k["l"].between?(1, lines.size) && !lines[k["l"] - 1].strip.empty? }
+  next if keys.empty?
+  target["key"] = keys.map { |k| h = {"l" => k["l"], "why" => k["why"].to_s.strip}; pt = (pat_ids.include?(k["p"]) ? k["p"] : nil) || pat_of["#{p["id"]}#" + k["l"].to_s]; h["p"] = pt if pt; h }
+  target["keysum"] = kj["summary"].to_s.strip.sub(/\A关键(?:就一句|就是|是|在于)?[：:，,]?\s*/, "")  # the card label already says 这题的关键
+  keyed += 1
+end
+puts "key lines: #{keyed}" + (key_skipped.empty? ? "" : "; skipped (code changed): #{key_skipped.join(', ')}")
+
+# the 小学生版 「题目在说什么」 card of every problem (tiyi/out/<id>.json, written from the leetcode.cn / NeetCode statement)
+ti_n = 0
+data.each do |p|
+  f = "tiyi/out/#{p['id']}.json"
+  next unless File.exist?(f)
+  p["ti"] = JSON.parse(File.read(f, encoding: "utf-8")).reject { |k, _| k == "id" }
+  p["ti"]["story"] = p["ti"]["story"].to_s.sub(/\A(?:打个比方|打比方|比方说)[：:，,]\s*/, "")   # the row label already says 打个比方
+  af = "#{ENV['TY_ANIM_DIR'] || 'tiyi/anim'}/#{p['id']}.json"   # 🎬 题意动画: the card's example acted out step by step
+  p["ti"]["anim"] = JSON.parse(File.read(af, encoding: "utf-8"))["steps"] if File.exist?(af)
+  ti_n += 1
+end
+# the NeetCode problems' Chinese titles (leetcode.cn), so they show and can be searched like the other two lists
+cn_n = 0
+data.each do |p|
+  next if p["cn"] && !p["cn"].empty?
+  slug = p["lc"].to_s[%r{problems/([^/]+)}, 1]
+  f = "tiyi/q/#{slug}.json"
+  next unless slug && File.exist?(f)
+  cn = JSON.parse(File.read(f, encoding: "utf-8"))["cn"].to_s.strip
+  next if cn.empty?
+  p["cn"] = cn
+  cn_n += 1
+end
+puts "Chinese titles added: #{cn_n}"
+puts "题意 cards: #{ti_n}; with animation: #{data.count { |p| p["ti"] && p["ti"]["anim"] }}"
+# 🏷️ the memory sticker of every problem (tiyi/sticker/<id>.json): a stand-in object, a little motion, a slogan
+data.each do |p|
+  f = "tiyi/sticker/#{p['id']}.json"
+  p["stk"] = JSON.parse(File.read(f, encoding: "utf-8")).reject { |k, _| k == "id" } if File.exist?(f)
+end
+puts "memory stickers: #{data.count { |p| p["stk"] }}"
+# 📝 the solution summary of every problem (tiyi/summary/<id>.json), shown under the code
+data.each do |p|
+  f = "tiyi/summary/#{p['id']}.json"
+  p["sum"] = JSON.parse(File.read(f, encoding: "utf-8")).reject { |k, _| k == "id" } if File.exist?(f)
+end
+puts "solution summaries: #{data.count { |p| p["sum"] }}"
+# 🧩 the warm-up mini problem of every problem (tiyi/mini/<id>.json; each reference answer was run on its tests)
+data.each do |p|
+  f = "tiyi/mini/#{p['id']}.json"
+  p["mini"] = JSON.parse(File.read(f, encoding: "utf-8")).reject { |k, _| k == "id" } if File.exist?(f)
+  # 🎬 how its reference answer runs on one test, step by step (tiyi/trace_mini.py)
+  t = "tiyi/mini_tr/#{p['id']}.json"
+  p["mini"]["tr"] = JSON.parse(File.read(t, encoding: "utf-8")) if p["mini"] && File.exist?(t)
+  # 📖 the answer's idea and one explanation per code line (tiyi/mini_ex, checked by tiyi/verify_miniex.py)
+  x = "tiyi/mini_ex/#{p['id']}.json"
+  if p["mini"] && File.exist?(x)
+    j = JSON.parse(File.read(x, encoding: "utf-8"))
+    p["mini"]["idea"] = j["idea"]
+    p["mini"]["ex"] = j["ex"]
+  end
+  # 🪜 how the warm-up answer grows into the original solution (tiyi/evo, checked by tiyi/verify_evo.py). Its line numbers are
+  # lines of the solution the warm-up was made from — the one with a recording, else the first Python one: marked "m"
+  e = "tiyi/evo/#{p['id']}.json"
+  if p["mini"] && File.exist?(e)
+    main = p["sols"].find { |s| s["tr"] } || p["sols"].find { |s| s["l"] == "py" } || p["sols"][0]
+    j = JSON.parse(File.read(e, encoding: "utf-8"))
+    n = main["c"].split("\n", -1).length
+    past = ([j["base"]] + j["steps"].map { |s| s["lines"] }).flatten.select { |x| x > n }
+    if past.empty?
+      main["m"] = 1
+      p["mini"]["evo"] = j.reject { |k, _| k == "id" }
+    else
+      warn "evo #{p['id']}: lines past the end of the solution #{past.take(5)} — left out"
+    end
+  end
+  # 🔍 the 热身小题 answer and that same solution side by side, row by row, with a note for every change (tiyi/m2s, checked by
+  # tiyi/verify_m2s.py; its s lines are lines of the solution marked "m")
+  d = "tiyi/m2s/#{p['id']}.json"
+  if p["mini"] && File.exist?(d) && !ENV["NO_M2S"]       # NO_M2S=1 ./build.sh: leave the 热身小题 → 原题 tables out
+    main = p["sols"].find { |s| s["tr"] } || p["sols"].find { |s| s["l"] == "py" } || p["sols"][0]
+    j = JSON.parse(File.read(d, encoding: "utf-8"))
+    n = main["c"].split("\n", -1).length
+    if j["rows"].all? { |r| r["s"].all? { |x| x <= n } }
+      main["m"] = 1
+      p["mini"]["m2s"] = j.reject { |k, _| k == "id" }
+    else
+      warn "m2s #{p['id']}: lines past the end of the solution — left out"
+    end
+  end
+end
+# 🍼 the baby question above the warm-up (tiyi/baby/<id>.json, run and checked by tiyi/verify_baby.py; with its idea and line
+# explanations) and how its answer runs on one test (tiyi/trace_mini.py baby → tiyi/baby_tr)
+data.each do |p|
+  f = "tiyi/baby/#{p['id']}.json"
+  next unless p["mini"] && File.exist?(f)
+  p["baby"] = JSON.parse(File.read(f, encoding: "utf-8")).reject { |k, _| k == "id" }
+  t = "tiyi/baby_tr/#{p['id']}.json"
+  p["baby"]["tr"] = JSON.parse(File.read(t, encoding: "utf-8")) if File.exist?(t)
+  # 🔍 the 宝宝题 answer and the 热身小题 answer side by side, row by row, with a note for every change (tiyi/b2m, checked by tiyi/verify_b2m.py)
+  d = "tiyi/b2m/#{p['id']}.json"
+  p["mini"]["b2m"] = JSON.parse(File.read(d, encoding: "utf-8")).reject { |k, _| k == "id" } if File.exist?(d)
+end
+puts "baby questions: #{data.count { |p| p["baby"] }} (with an answer animation: #{data.count { |p| p["baby"] && p["baby"]["tr"] }}; compared with the warm-up: #{data.count { |p| p["mini"] && p["mini"]["b2m"] }}; warm-ups compared with the solution: #{data.count { |p| p["mini"] && p["mini"]["m2s"] }})"
+# 🔀 一题多变: two variants of every problem, each its own solution with a few lines changed (tiyi/vary, run and checked by
+# tiyi/verify_vary.py), with how each runs on one test and which lines changed (tiyi/trace_vary.py → tiyi/vary_tr)
+data.each do |p|
+  f = "tiyi/vary/#{p['id']}.json"
+  next unless File.exist?(f)
+  vs = JSON.parse(File.read(f, encoding: "utf-8"))["vars"]
+  t = "tiyi/vary_tr/#{p['id']}.json"
+  trs = File.exist?(t) ? JSON.parse(File.read(t, encoding: "utf-8")) : []
+  vs.each_with_index do |v, k|
+    x = trs[k] || {}
+    v["tr"] = x["tr"] if x["tr"]
+    v["marks"] = x["marks"] if x["marks"] && !x["marks"].empty?
+    v["gone"] = x["gone"] if x["gone"] && !x["gone"].empty?
+  end
+  # 🏢 the interviewer's follow-up (tiyi/vary3, checked by tiyi/verify_vary3.py; recorded by tiyi/trace_vary.py vary3): the third
+  f3 = "tiyi/vary3/#{p['id']}.json"
+  if File.exist?(f3)
+    v = JSON.parse(File.read(f3, encoding: "utf-8"))["var"]
+    t3 = "tiyi/vary3_tr/#{p['id']}.json"
+    x = File.exist?(t3) ? JSON.parse(File.read(t3, encoding: "utf-8")) : {}
+    v["tr"] = x["tr"] if x["tr"]
+    v["marks"] = x["marks"] if x["marks"] && !x["marks"].empty?
+    v["gone"] = x["gone"] if x["gone"] && !x["gone"].empty?
+    vs << v
+  end
+  p["vary"] = vs
+end
+puts "variants (一题多变): #{data.count { |p| p["vary"] }} problems, #{data.sum { |p| (p["vary"] || []).size }} variants (with an answer animation: #{data.sum { |p| (p["vary"] || []).count { |v| v["tr"] } }}; interview follow-ups: #{data.count { |p| (p["vary"] || []).size > 2 }})"
+# 🌐 the created problems in English, at a button on each card (tiyi/en, checked by tiyi/verify_en.py)
+data.each do |p|
+  f = "tiyi/en/#{p['id']}.json"
+  next unless File.exist?(f)
+  j = JSON.parse(File.read(f, encoding: "utf-8"))
+  p["baby"]["en"] = j["baby"] if p["baby"]
+  p["mini"]["en"] = j["mini"] if p["mini"]
+  (p["vary"] || []).each_with_index { |v, k| v["en"] = j["vary"][k] if j["vary"][k] }
+end
+puts "created problems in English: #{data.sum { |p| [p["baby"], p["mini"], *(p["vary"] || [])].count { |c| c && c["en"] } }} cards"
+# 🤔 例子讲解: one kid-level explanation per example of every card, why it gives its answer (tiyi/exwhy, checked by
+# tiyi/verify_exwhy.py); the page shows it at the card's 🤔 为什么？ button (no Claude needed)
+data.each do |p|
+  f = "tiyi/exwhy/#{p['id']}.json"
+  next unless File.exist?(f)
+  j = JSON.parse(File.read(f, encoding: "utf-8"))
+  p["baby"]["why"] = j["baby"] if p["baby"] && j["baby"]
+  p["mini"]["why"] = j["mini"] if p["mini"] && j["mini"]
+  (p["vary"] || []).each_with_index { |v, k| v["why"] = j["vary"][k] if j["vary"] && j["vary"][k] }
+end
+puts "example explanations (例子讲解): #{data.sum { |p| [p["baby"], p["mini"], *(p["vary"] || [])].sum { |c| c && c["why"] ? c["why"].size : 0 } }}"
+# 📝 总结: how the 🍼 card becomes the 🧩 one (baby.s2) and how 「我的解法」 becomes each 🔀/🏢 card (vary[k].s2) — tiyi/sum2/<id>.json,
+# written by agents (tiyi/README_sum2.md, checked by tiyi/verify_sum2.py)
+data.each do |p|
+  f = "tiyi/sum2/#{p['id']}.json"
+  next unless File.exist?(f)
+  j = JSON.parse(File.read(f, encoding: "utf-8"))
+  p["baby"]["s2"] = j["b2m"] if p["baby"] && j["b2m"]
+  (p["vary"] || []).each_with_index { |v, k| v["s2"] = j["vary"][k] if j["vary"] && j["vary"][k] }
+end
+puts "how-it-changed summaries (总结): #{data.sum { |p| [p["baby"], *(p["vary"] || [])].count { |c| c && c["s2"] } }}"
+# 🔗 v109: the ★ lines that had no 招式 get the one from keypat/assign2.json (keypat/merge2.py), so every ★ line can list the
+# other problems using the same move
+pat_of2 = File.exist?("keypat/assign2.json") ? JSON.parse(File.read("keypat/assign2.json", encoding: "utf-8")) : {}
+data.each do |p|
+  s = (p["sols"] || []).find { |x| x["key"].is_a?(Array) && !x["key"].empty? }
+  next unless s
+  s["key"].each { |k| pt = pat_of2["#{p['id']}##{k['l']}"]; k["p"] = pt if !k["p"] && pt && pat_ids.include?(pt) }
+end
+puts "★ lines with a 招式 (同一招): #{data.sum { |p| s = (p["sols"] || []).find { |x| x["key"].is_a?(Array) && !x["key"].empty? }; s ? s["key"].count { |k| k["p"] } : 0 }} of #{data.sum { |p| s = (p["sols"] || []).find { |x| x["key"].is_a?(Array) && !x["key"].empty? }; s ? s["key"].size : 0 }}"
+# ⭐ 关键行的用法: 平时怎么用 (how) and 什么情况用 (when) for every ★ line of the key solution — tiyi/kuse/<id>.json (agents,
+# tiyi/README_kuse.md, checked by tiyi/verify_kuse.py); `use` follows the order of s["key"]
+data.each do |p|
+  f = "tiyi/kuse/#{p['id']}.json"
+  s = (p["sols"] || []).find { |x| x["key"].is_a?(Array) && !x["key"].empty? }
+  next unless s && File.exist?(f)
+  use = JSON.parse(File.read(f, encoding: "utf-8"))["use"] || []
+  next unless use.size == s["key"].size
+  # kept beside the key (s["kx"][i] for s["key"][i]) and packed with the solution's other details (HEAVY_S), read only when opened;
+  # the examples of each (v106: hx = a small Python example, ho = what it prints, wx = a small problem) from tiyi/kuse2/<id>.json
+  f2 = "tiyi/kuse2/#{p['id']}.json"
+  ex = File.exist?(f2) ? (JSON.parse(File.read(f2, encoding: "utf-8"))["ex"] || []) : []
+  ex = [] unless ex.size == s["key"].size
+  s["kx"] = use.each_with_index.map { |u, i| {"how" => u["how"], "when" => u["when"]}.merge(ex[i] ? ex[i].slice("hx", "ho", "wx") : {}) }
+  # v107 👣 一步一步: the code example recorded line by line (tiyi/kuse_steps.py → tiyi/kuse_tr/<id>.json: {steps, cut}) and the
+  # problem example worked through by hand (agents → tiyi/kuse3/<id>.json: ws = [steps…] per key line)
+  f3 = "tiyi/kuse_tr/#{p['id']}.json"
+  trs = File.exist?(f3) ? (JSON.parse(File.read(f3, encoding: "utf-8"))["tr"] || []) : []
+  f4 = "tiyi/kuse3/#{p['id']}.json"
+  wss = File.exist?(f4) ? (JSON.parse(File.read(f4, encoding: "utf-8"))["ws"] || []) : []
+  s["kx"].each_with_index do |x, i|
+    x["st"] = trs[i] if x["hx"] && trs.size == s["key"].size && trs[i] && !trs[i]["mismatch"]
+    x["ws"] = wss[i] if wss.size == s["key"].size && wss[i].is_a?(Array)
+  end
+end
+puts "key-line usage (用法): #{data.sum { |p| (p["sols"] || []).sum { |s| (s["kx"] || []).size } }} (with examples: #{data.sum { |p| (p["sols"] || []).sum { |s| (s["kx"] || []).count { |x| x["hx"] } } }}, recorded step by step: #{data.sum { |p| (p["sols"] || []).sum { |s| (s["kx"] || []).count { |x| x["st"] } } }}, worked through: #{data.sum { |p| (p["sols"] || []).sum { |s| (s["kx"] || []).count { |x| x["ws"] } } }})"
+# 📚 原题的例子: every official example of the statement with its kid-level explanation (tiyi/exo_build.py → tiyi/exo.json)
+exo = File.exist?("tiyi/exo.json") ? JSON.parse(File.read("tiyi/exo.json", encoding: "utf-8")) : {}
+data.each { |p| p["exo"] = exo[p["id"]] if exo[p["id"]] }
+puts "original examples (原题的例子): #{data.sum { |p| (p["exo"] || []).size }}, explained #{data.sum { |p| (p["exo"] || []).count { |x| x[3] } }}"
+# 🆕 the knowledge points each card is the first in its 题单 to use, and those it uses again (tiyi/kp_build.py → tiyi/kp_out)
+data.each do |p|
+  f = "tiyi/kp_out/#{p['id']}.json"
+  p["kp"] = JSON.parse(File.read(f, encoding: "utf-8")) if File.exist?(f)
+end
+kp_json = (File.exist?("tiyi/kp_dict.json") ? File.read("tiyi/kp_dict.json", encoding: "utf-8") : "{}").then { |s| JSON.generate(JSON.parse(s)).gsub("</", "<\\/") }
+puts "knowledge points: #{JSON.parse(kp_json.gsub("<\\/", "</"))["pts"]&.size || 0} (on #{data.count { |p| p["kp"] }} problems)"
+# 🏢 大厂考频: how often the big overseas companies ask each problem (freq/build_freq.py → freq/freq.json, LeetCode's company tags)
+fq = File.exist?("freq/freq.json") ? JSON.parse(File.read("freq/freq.json", encoding: "utf-8"))["p"] : {}
+data.each { |p| p["fq"] = fq[p["id"]] if fq[p["id"]] }
+puts "company frequency: #{data.count { |p| p["fq"] }} problems (高频 or more: #{data.count { |p| p["fq"] && p["fq"]["lv"] >= 4 }}, no record: #{data.count { |p| !p["fq"] || p["fq"]["lv"] == 0 }})"
+puts "mini problems: #{data.count { |p| p["mini"] }} (with an answer animation: #{data.count { |p| p["mini"] && p["mini"]["tr"] }}, with explanations: #{data.count { |p| p["mini"] && p["mini"]["ex"] }}, with the way to the original: #{data.count { |p| p["mini"] && p["mini"]["evo"] }})"
+# 纯 Python: the Java versions are left out of the page — last, because the explanations of the older versions are found by
+# each solution's place in the full list (explain/ and explain_kid/<id>__<index>.json)
+java_n = 0
+data.each { |p| n = p["sols"].size; p["sols"].select! { |s| s["l"] == "py" }; java_n += n - p["sols"].size }
+puts "Java solutions left out: #{java_n}; Python reference solutions for Java-only problems: #{data.count { |p| p["sols"].any? { |s| s["ref"] } }}; problems without a solution: #{data.count { |p| p["sols"].empty? }}"
+# 🧹 the user asked (2026-10-12) for the comments they wrote in their own code to go: a comment line becomes an empty line
+# (so every line keeps its number — the explanations, key lines and animations are found by line number) and a comment
+# after code is cut off; a # inside a string stays
+def strip_py_comment(ln)
+  q = nil; i = 0
+  while i < ln.size
+    ch = ln[i]
+    if q then (i += 1) if ch == "\\"; q = nil if ch == q
+    elsif ch == "'" || ch == '"' then q = ch
+    elsif ch == "#" then return ln[0...i].rstrip
+    end
+    i += 1
+  end
+  ln
+end
+cm_n = 0
+# a card's line that was only a comment: no explanation, no "changed" mark; a "原来是" note loses its comment too
+def vary_nocm(v, nocm)
+  return unless v["code"]
+  old = v["code"].split("\n", -1)
+  v["code"] = nocm.(v["code"])
+  v["code"].split("\n", -1).each_with_index do |ln, i|
+    next unless ln.strip.empty? && !old[i].to_s.strip.empty?
+    v["ex"][i] = "" if v["ex"].is_a?(Array) && i < v["ex"].size
+    v["marks"].delete((i + 1).to_s) if v["marks"]
+  end
+  (v["marks"] || {}).each do |k, mk|
+    next unless mk["was"]
+    w = strip_py_comment(mk["was"])
+    now = v["code"].split("\n", -1)[k.to_i - 1].to_s
+    if w.strip.empty? then mk.delete("was"); mk["t"] = "new"
+    elsif w.strip == now.strip then mk["drop"] = true
+    else mk["was"] = w.strip
+    end
+  end
+  v["marks"]&.reject! { |_, mk| mk["drop"] }
+  v["gone"] = v["gone"].map { |g| strip_py_comment(g) }.reject { |g| g.strip.empty? } if v["gone"]
+  v.delete("gone") if v["gone"] && v["gone"].empty?
+end
+nocm = ->(c) { c.split("\n", -1).map { |ln| x = strip_py_comment(ln); cm_n += 1 if x != ln; x }.join("\n") }
+# also the 🏢 follow-up and the two 🔀 variants, whose code started as a copy of the user's
+data.each { |p| p["sols"].each { |s| s["c"] = nocm.(s["c"]) }; (p["vary"] || []).each { |v| vary_nocm(v, nocm) } }
+puts "comments taken out of the solutions: #{cm_n} lines"
+# 🧒 v118 动画小学生版: every card's variable nicknames (tiyi/vnick/<id>.json, written by agents) ride on the card itself:
+# the solution with the recording (s["nick"]), baby / mini / vary[i] (["nick"]), and each ⭐ code example (s["kx"][j]["nick"])
+vn_cards = 0
+data.each do |p|
+  f = "tiyi/vnick/#{p['id']}.json"
+  next unless File.exist?(f)
+  vn = JSON.parse(File.read(f, encoding: "utf-8"))
+  s = p["sols"].find { |x| x["tr"] }
+  (s["nick"] = vn["sol"]; vn_cards += 1) if s && vn["sol"].is_a?(Hash)
+  %w[baby mini].each { |k| (p[k]["nick"] = vn[k]; vn_cards += 1) if p[k].is_a?(Hash) && vn[k].is_a?(Hash) }
+  (p["vary"] || []).each_with_index { |v, i| (v["nick"] = vn["v#{i}"]; vn_cards += 1) if vn["v#{i}"].is_a?(Hash) }
+  ks = p["sols"].find { |x| x["kx"] }
+  (ks["kx"] || []).each_with_index { |x, j| (x["nick"] = vn["k#{j + 1}"]; vn_cards += 1) if vn["k#{j + 1}"].is_a?(Hash) } if ks
+end
+puts "animation nicknames (小名): #{vn_cards} cards"
+# 🪜 v120 NeetCode 150 台阶修改 (tiyi/ladderfix/<id>.json, agents, checked by tiyi/verify_ladderfix.py): new 宝宝题 / 热身小题
+# cards and a new ③ 🧗 进阶小题 (p["mid"]) merged onto the cards as they are — last, so no older file writes over them; their
+# recordings from tiyi/trace_ladderfix.py (tiyi/ladderfix_tr/<id>.json = {baby, mini, mid}). With a 进阶小题 the 热身小题's 🪜
+# steps lead to it (mini.evo, lines of the mid code) and its 🔍 和原题比 (mini.m2s) is gone: the 进阶小题 has that now.
+lf_n = 0
+data.each do |p|
+  f = "tiyi/ladderfix/#{p['id']}.json"
+  next unless File.exist?(f)
+  fx = JSON.parse(File.read(f, encoding: "utf-8"))
+  trf = "tiyi/ladderfix_tr/#{p['id']}.json"
+  ltr = File.exist?(trf) ? JSON.parse(File.read(trf, encoding: "utf-8")) : {}
+  %w[baby mini].each do |k|
+    next unless fx[k].is_a?(Hash) && p[k].is_a?(Hash)
+    p[k].merge!(fx[k])
+    p[k]["tr"] = ltr[k] if fx[k]["code"] && ltr[k]
+  end
+  if fx["mid"].is_a?(Hash)
+    p["mid"] = fx["mid"].dup
+    p["mid"]["tr"] = ltr["mid"] if ltr["mid"]
+    p["mini"].delete("m2s")
+  end
+  lf_n += 1
+end
+puts "ladder fixes (台阶修改): #{lf_n} problems, #{data.count { |p| p['mid'] }} with a 进阶小题 (nicknames: same)"
+# 🏢🔀 v122 更多大厂变形题 (tiyi/vary4/<id>.json, agents, checked by tiyi/verify_vary4.py): two more cards per NeetCode 150 problem,
+# p["vary"][3] = 🏢 大厂面试追问 2 and p["vary"][4] = 🔀 变式 3, each with its recording, changed lines and taken-out lines
+# (tiyi/trace_vary4.py → tiyi/vary4_tr) and its own why / s2 / en / nick
+v4_n = 0
+data.each do |p|
+  f = "tiyi/vary4/#{p['id']}.json"
+  next unless File.exist?(f) && p["vary"].is_a?(Array) && p["vary"].size >= 3
+  vs = JSON.parse(File.read(f, encoding: "utf-8"))["vars"]
+  trf = "tiyi/vary4_tr/#{p['id']}.json"
+  trs = File.exist?(trf) ? JSON.parse(File.read(trf, encoding: "utf-8")) : []
+  vs.each_with_index do |v, k|
+    x = trs[k] || {}
+    v["tr"] = x["tr"] if x["tr"]
+    v["marks"] = x["marks"] if x["marks"] && !x["marks"].empty?
+    v["gone"] = x["gone"] if x["gone"] && !x["gone"].empty?
+    p["vary"][3 + k] = v
+  end
+  v4_n += 1
+end
+puts "more variants (更多变形题): #{v4_n} problems"
+# 🏢 大厂真题 problems go into their own files, zt/zt-<batch>.js — each one gzip + base64 string pushed onto window.NC_PARTS;
+# the page loads them with <script src> before its own script and puts them into DATA in this order (`zo`)
+# 📦 patch_lazy.py: each problem's details are packed on their own (raw DEFLATE with the shared dictionary zdict.bin, made once
+# by make_zdict.py), so the page unpacks only the problem being opened; the small rest is the JSON the page reads at once.
+# z = [where in the packed bytes, packed length, unpacked length]; zk = which details the problem / solution has
+LAZY = File.read("template.html", encoding: "utf-8").include?("__HEAVY__")
+HEAVY_P = %w[vary mini ti baby sum exo mid]
+HEAVY_S = %w[ex tr sk idea kx nick]
+ZDICT = LAZY ? File.binread("zdict.bin") : nil
+def pack_details(ps)
+  bin = "".b
+  light = ps.map do |p|
+    h = {}
+    HEAVY_P.each { |k| h[k] = p[k] if p.key?(k) }
+    h["s"] = p["sols"].map { |s| s.select { |k, _| HEAVY_S.include?(k) } }
+    raw = JSON.generate(h)
+    z = Zlib::Deflate.new(9, -15, 9, Zlib::DEFAULT_STRATEGY)
+    z.set_dictionary(ZDICT)
+    c = z.deflate(raw, Zlib::FINISH)
+    z.close
+    l = p.reject { |k, _| HEAVY_P.include?(k) }
+    l["sols"] = p["sols"].map { |s| s.reject { |k, _| HEAVY_S.include?(k) }.merge("zk" => HEAVY_S.select { |k| s.key?(k) }) }
+    l["zk"] = HEAVY_P.select { |k| p.key?(k) }
+    l["z"] = [bin.bytesize, c.bytesize, raw.bytesize]
+    bin << c
+    l
+  end
+  [light, bin]
+end
+zt_batch = File.exist?("zt/picked.json") ? JSON.parse(File.read("zt/picked.json", encoding: "utf-8")).to_h { |x| [x["slug"], x["batch"]] } : {}
+zt_all = data.select { |p| p["src"] == "zt" }
+zt_all.each_with_index { |p, i| p["zo"] = i }
+data.reject! { |p| p["src"] == "zt" }
+require "zlib"
+# RELEASE=<folder>: also write the page to publish there, with only the 🏢 大厂真题 batches zt/release.json lists (the
+# finished ones; batches still being made stay out of it, and freq/build_zhenti.py counts only those as on the site)
+RELEASE = ENV["RELEASE"]
+rel_batches = File.exist?("zt/release.json") ? JSON.parse(File.read("zt/release.json", encoding: "utf-8"))["batches"] : nil
+def zt_write(dir, groups, lazy)
+  require "fileutils"
+  FileUtils.mkdir_p("#{dir}/zt")
+  Dir.glob("#{dir}/zt/zt-*.js").each { |f| File.delete(f) }
+  groups.map do |b, ps|
+    f = "#{dir}/zt/zt-#{b}.js"
+    if lazy
+      light, bin = pack_details(ps)
+      File.write(f + ".tmp", "(window.NC_PARTS = window.NC_PARTS || []).push({l: \"" + [Zlib.gzip(JSON.generate(light), level: 9)].pack("m0") +
+                             "\", h: \"" + [bin].pack("m0") + "\"});\n")
+    else
+      File.write(f + ".tmp", "(window.NC_PARTS = window.NC_PARTS || []).push(\"" + [Zlib.gzip(JSON.generate(ps), level: 9)].pack("m0") + "\");\n")
+    end
+    File.rename(f + ".tmp", f)
+    puts "大厂真题 data file #{f}: #{ps.size} problems, #{(File.size(f) / 1e6).round(2)} MB"
+    "<script src=\"zt/zt-#{b}.js\"></script>"
+  end
+end
+zt_groups = zt_all.group_by { |p| zt_batch[p["slug"]] || 9 }.sort
+zt_tags = zt_write(".", zt_groups, LAZY)
+zt_tags_rel = RELEASE ? zt_write(RELEASE, zt_groups.select { |b, _| rel_batches && rel_batches.include?(b) }, LAZY) : nil
+json = JSON.generate(data).gsub("</", "<\\/")
+# patch_zip.py: the page keeps the problems gzip-compressed in base64 and unpacks them itself
+if File.read("template.html", encoding: "utf-8").include?('id="nc-data" data-z="gzip"')
+  require "zlib"
+  full = JSON.generate(data).bytesize
+  heavy_b64 = ""
+  if LAZY
+    light, bin = pack_details(data)
+    data_lazy = light
+    heavy_b64 = [bin].pack("m0")
+  end
+  plain = JSON.generate(LAZY ? data_lazy : data)
+  json = [Zlib.gzip(plain, level: 9)].pack("m0")
+  puts "problems data: #{(full / 1e6).round(2)} MB, compressed into the page: #{(json.bytesize / 1e6).round(2)} MB" +
+       (LAZY ? " read at once (#{(plain.bytesize / 1e6).round(2)} MB unpacked) + #{(heavy_b64.bytesize / 1e6).round(2)} MB of details packed one problem at a time" : "")
+end
+# video links beside problems and 入门基础 chapters (videos/build_videos.py)
+videos_json = (File.exist?("videos/videos.json") ? File.read("videos/videos.json", encoding: "utf-8") : "{}").then { |s| JSON.generate(JSON.parse(s)).gsub("</", "<\\/") }
+puts "video links: #{JSON.parse(videos_json.gsub("<\\/", "</"))["v"]&.size || 0}"
+# 🏢 大厂真题: the 15 big companies' problems by time window (freq/build_zhenti.py), gzip + base64 like the problems
+zt_json = if File.exist?("freq/zhenti.json")
+  require "zlib"
+  [Zlib.gzip(File.read("freq/zhenti.json", encoding: "utf-8"), level: 9)].pack("m0")
+else "" end
+puts "company problems (大厂真题): #{(zt_json.bytesize / 1e3).round} kB compressed"
+page_with = lambda { |tags| File.read("template.html", encoding: "utf-8").sub("__DATA__") { json }.sub("__BASICS__") { basics_json }.sub("__BTRACES__") { btraces_json }.sub("__PATS__") { pats_json }.sub("__VIDEOS__") { videos_json }.sub("__KP__") { kp_json }.sub("__ZT__") { zt_json }.sub("__ZTPARTS__") { tags.join("\n") }.sub("__HEAVY__") { heavy_b64 || "" }.sub("__ZDICT__") { LAZY ? [ZDICT].pack("m0") : "" } }
+html = page_with.call(zt_tags)
+if RELEASE
+  File.write("#{RELEASE}/neetcode150.html", page_with.call(zt_tags_rel))
+  puts "release page #{RELEASE}/neetcode150.html with 大厂真题 batches #{rel_batches.inspect}"
+end
+File.write("neetcode150.html.tmp", html)
+File.rename("neetcode150.html.tmp", "neetcode150.html")   # in one step: scripts reading the page never see half of it
+puts "skeletons: #{skel_n}"
+puts "basics modules: #{basics.size}"
+puts "extra problems: #{extra.size}"
+puts "explained solutions: #{added}; traces attached: #{traced}; extensions: #{withext}; page bytes: #{html.bytesize}"

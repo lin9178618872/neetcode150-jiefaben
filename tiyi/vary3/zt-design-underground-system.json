@@ -1,0 +1,210 @@
+{
+ "id": "zt-design-underground-system",
+ "var": {
+  "q": "如果路线很热门、趟数特别多，只想看最近 k 趟的平均时间呢？",
+  "was": "平均时间算的是这条路线所有趟数的平均",
+  "now": "只算这条路线最近出站的 `k` 趟的平均，更早的趟数不算了",
+  "title": "最近 k 趟的平均",
+  "ask": "设计地铁系统 `Underground`，造它时给一个数 `k`。`checkIn` 记谁几点从哪站进，`checkOut` 记谁几点从哪站出，`getAverageTime` 交出从 `startStation` 到 `endStation`这条路线最近出站的 `k` 趟（不满 `k` 趟就算全部）的平均时间。保证查的路线至少有人走过，时刻一直变大。",
+  "fn": "Underground",
+  "tests": [
+   {
+    "ops": [
+     "Underground",
+     "checkIn",
+     "checkOut",
+     "checkIn",
+     "checkOut",
+     "getAverageTime"
+    ],
+    "args": [
+     [
+      1
+     ],
+     [
+      1,
+      "A",
+      1
+     ],
+     [
+      1,
+      "B",
+      7
+     ],
+     [
+      2,
+      "A",
+      7
+     ],
+     [
+      2,
+      "B",
+      9
+     ],
+     [
+      "A",
+      "B"
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     2.0
+    ]
+   },
+   {
+    "ops": [
+     "Underground",
+     "checkIn",
+     "checkOut",
+     "checkIn",
+     "checkOut",
+     "getAverageTime",
+     "checkIn",
+     "checkOut",
+     "getAverageTime"
+    ],
+    "args": [
+     [
+      2
+     ],
+     [
+      1,
+      "A",
+      0
+     ],
+     [
+      1,
+      "B",
+      6
+     ],
+     [
+      2,
+      "A",
+      7
+     ],
+     [
+      2,
+      "B",
+      9
+     ],
+     [
+      "A",
+      "B"
+     ],
+     [
+      3,
+      "A",
+      10
+     ],
+     [
+      3,
+      "B",
+      20
+     ],
+     [
+      "A",
+      "B"
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     4.0,
+     null,
+     null,
+     6.0
+    ]
+   },
+   {
+    "ops": [
+     "Underground",
+     "checkIn",
+     "checkIn",
+     "checkOut",
+     "checkOut",
+     "getAverageTime",
+     "getAverageTime"
+    ],
+    "args": [
+     [
+      3
+     ],
+     [
+      5,
+      "X",
+      2
+     ],
+     [
+      6,
+      "X",
+      3
+     ],
+     [
+      5,
+      "Y",
+      7
+     ],
+     [
+      6,
+      "Z",
+      13
+     ],
+     [
+      "X",
+      "Y"
+     ],
+     [
+      "X",
+      "Z"
+     ]
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     5.0,
+     10.0
+    ]
+   }
+  ],
+  "hint": "路线账本里不再只存趟数，而是用一条队伍 `deque` 排好每一趟的时间；超过 `k` 趟就把最早的那趟从总时间里减掉、请出队伍。",
+  "code": "class Underground:\n\n    def __init__(self, k: int):\n        self.check_ins = {}\n        self.route_totals = {}\n        self.k = k\n\n    def checkIn(self, id: int, stationName: str, t: int) -> None:\n        self.check_ins[id] = (stationName, t)\n\n    def checkOut(self, id: int, stationName: str, t: int) -> None:\n        start_station, start_time = self.check_ins.pop(id)\n        route = (start_station, stationName)\n        total_time, trips = self.route_totals.get(route, (0, deque()))\n        trips.append(t - start_time)\n        total_time += t - start_time\n        if len(trips) > self.k:\n            total_time -= trips.popleft()\n        self.route_totals[route] = (total_time, trips)\n\n    def getAverageTime(self, startStation: str, endStation: str) -> float:\n        total_time, trips = self.route_totals[(startStation, endStation)]\n        return total_time / len(trips)",
+  "bridge": "原题账本存（总时间，趟数）；这题把趟数换成一条队伍 `deque()`，`trips.append(t - start_time)` 记下这一趟，`if len(trips) > self.k:` 就 `total_time -= trips.popleft()` 扔掉最早的一趟。平均改成 `total_time / len(trips)`。进站、出站拿记录、拼路线都没变。",
+  "idea": "还是原题的「两本字典，只存总时间」。不同的是只要最近 `k` 趟：每条路线用一条队伍 `trips` 按先后排好每一趟的时间，新的一趟排到队尾、加进总时间；队伍长过 `k` 就把队头最早的那趟请走、从总时间里减掉。例子里 `k` 是 1，A 到 B 有 6 和 2 两趟，只算最近的 2，所以交出 [None, None, None, None, None, 2.0]。",
+  "talk": "可以这样说：这是滑动窗口（只看最近几个的框）。每条路线存一个最多 k 个的队列和窗口里的总和，新的一趟入队、超了就出队并从总和里减掉，平均就是总和除以队列长度。每个操作 O(1)，空间 O(P + R×k)（P 是还在车上的人数，R 是路线数）。",
+  "ex": [
+   "改了：`class` 是一张设计图，这次改名叫 `Underground`（只看最近几趟的地铁系统）。",
+   "",
+   "改了：造系统时多交给它一个 `k`：平均时间只算最近几趟。",
+   "和原题一样：`self.check_ins` 记还没出站的人：卡号 → (进站的站, 时刻)。",
+   "和原题一样：`self.route_totals` 是路线账本，只是现在记的是（最近几趟的总时间，这几趟排成的队伍）。",
+   "新加的：把 `k` 记在系统身上，叫 `self.k`，出站时要用。例子里 `k` 是 1。",
+   "",
+   "和原题一样：`checkIn`：卡号 `id` 的乘客在时刻 `t` 从 `stationName` 进站。",
+   "和原题一样：把站名和时刻装成一对记下来。例子：1 号在时刻 1 从 A 站进站。",
+   "",
+   "和原题一样：`checkOut`：乘客在时刻 `t` 从 `stationName` 出站。",
+   "和原题一样：`pop` 拿出并删掉他的进站记录。",
+   "和原题一样：这一趟的路线是（进站的站，出站的站）。",
+   "改了：查这条路线的总时间和队伍；还没记录就是 0 和一条空队伍 `deque()`（两头都能进出的队伍）。原来只存趟数，现在要记住每一趟的时间。",
+   "新加的：这一趟的时间排到队尾。例子：1 号花了 7 - 1 = 6，队伍变成 [6]。",
+   "新加的：总时间加上这一趟。例子：先是 6，2 号出站后 6 + 2 = 8。",
+   "新加的：队伍里超过 `k` 趟了……例子 `k` 是 1，2 号出站后队伍是 [6, 2]，超了。",
+   "新加的：……`popleft` 把队头最早的那趟请出队伍，再从总时间里减掉。例子：8 - 6 = 2，队伍剩 [2]。",
+   "改了：把总时间和队伍记回账本，不再单独记趟数，趟数就是队伍的长度。",
+   "",
+   "和原题一样：`getAverageTime`：交出这条路线的平均时间。",
+   "和原题一样：查出这条路线的总时间和队伍 `trips`。题目保证有人走过。",
+   "改了：总时间除以队伍里有几趟（`len` 数个数），就是最近几趟的平均。例子：2 ÷ 1 = 2.0。"
+  ]
+ }
+}

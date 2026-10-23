@@ -1,0 +1,253 @@
+{
+ "id": "ext-finding-mk-average",
+ "var": {
+  "was": "数只会一个一个加进来，窗口里最老的数走了就不会再回来",
+  "now": "多一个 `removeLast` 操作：撤销最近加进来的那个数，窗口要变回没加它时的样子，被它挤走的老数也要回来",
+  "title": "可以撤销的 MK 平均值",
+  "ask": "做一个 `MKAverage`，造的时候给两个数 `m` 和 `k`。`addElement` 加一个数（1 到 100000）；`calculateMKAverage` 看最近 m 个数，去掉最小的 k 个和最大的 k 个，剩下的平均值向下取整，数不到 m 个就交出 -1。新增 `removeLast`：撤销最近一次还没撤销的 `addElement`，就像那个数从没来过（保证至少有一个数可撤销）。",
+  "fn": "MKAverage",
+  "tests": [
+   {
+    "ops": [
+     "MKAverage",
+     "addElement",
+     "addElement",
+     "addElement",
+     "addElement",
+     "removeLast",
+     "calculateMKAverage"
+    ],
+    "args": [
+     [
+      3,
+      1
+     ],
+     [
+      3
+     ],
+     [
+      1
+     ],
+     [
+      10
+     ],
+     [
+      5
+     ],
+     [],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     3
+    ]
+   },
+   {
+    "ops": [
+     "MKAverage",
+     "addElement",
+     "addElement",
+     "addElement",
+     "calculateMKAverage",
+     "addElement",
+     "calculateMKAverage",
+     "removeLast",
+     "removeLast",
+     "calculateMKAverage",
+     "addElement",
+     "calculateMKAverage"
+    ],
+    "args": [
+     [
+      3,
+      1
+     ],
+     [
+      7
+     ],
+     [
+      2
+     ],
+     [
+      9
+     ],
+     [],
+     [
+      4
+     ],
+     [],
+     [],
+     [],
+     [],
+     [
+      8
+     ],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     null,
+     7,
+     null,
+     4,
+     null,
+     null,
+     -1,
+     null,
+     7
+    ]
+   },
+   {
+    "ops": [
+     "MKAverage",
+     "addElement",
+     "addElement",
+     "calculateMKAverage",
+     "addElement",
+     "removeLast",
+     "calculateMKAverage"
+    ],
+    "args": [
+     [
+      3,
+      1
+     ],
+     [
+      6
+     ],
+     [
+      2
+     ],
+     [],
+     [
+      4
+     ],
+     [],
+     []
+    ],
+    "out": [
+     null,
+     null,
+     null,
+     -1,
+     null,
+     null,
+     -1
+    ]
+   }
+  ],
+  "hint": "把只留 m 个数的队伍改成留下全部数的 `history`：加数时看倒数第 m+1 个，撤销时把倒数第 m 个请回来。",
+  "code": "class MKAverage:\n\n    def __init__(self, m: int, k: int):\n        self.m = m\n        self.k = k\n        self.history = []\n        self.top = 100000\n\n        self.count = [0] * (4 * self.top)\n        self.total = [0] * (4 * self.top)\n\n    def change(self, num, amount):\n        box = 1\n        lo = 1\n        hi = self.top\n        while True:\n            self.count[box] += amount\n            self.total[box] += amount * num\n            if lo == hi:\n                break\n            mid = (lo + hi) // 2\n            if num <= mid:\n                box = box * 2\n                hi = mid\n            else:\n                box = box * 2 + 1\n                lo = mid + 1\n\n    def smallest_sum(self, need):\n\n        box = 1\n        lo = 1\n        hi = self.top\n        result = 0\n        while lo < hi:\n            mid = (lo + hi) // 2\n            left_box = box * 2\n            if self.count[left_box] >= need:\n                box = left_box\n                hi = mid\n            else:\n                result += self.total[left_box]\n                need -= self.count[left_box]\n                box = left_box + 1\n                lo = mid + 1\n        result += need * lo\n        return result\n\n    def addElement(self, num: int) -> None:\n        self.history.append(num)\n        self.change(num, 1)\n        if len(self.history) > self.m:\n            oldest = self.history[-self.m - 1]\n            self.change(oldest, -1)\n\n    def removeLast(self) -> None:\n        last = self.history.pop()\n        self.change(last, -1)\n        if len(self.history) >= self.m:\n            back = self.history[-self.m]\n            self.change(back, 1)\n\n    def calculateMKAverage(self) -> int:\n        if len(self.history) < self.m:\n            return -1\n        middle = self.smallest_sum(self.m - self.k) - self.smallest_sum(self.k)\n        return middle // (self.m - 2 * self.k)",
+  "bridge": "箱子树的 `change`、`smallest_sum` 和平均值的算法全是原题的。变的是：`window` 队伍换成留下全部数的 `history`，用倒数第几个来找「被挤走的数」；新加的 `removeLast` 先 `pop` 出最后一个并去掉，再把倒数第 m 个请回箱子树。",
+  "idea": "原题的箱子树只关心窗口里的数，窗口滑动就是一进一出。撤销就是反着来：最后一个数出去，被它挤走的老数回来。老数不能丢，所以改成把所有数都留在 `history` 里，倒数第 m 个就是要回来的。例子里放 3、1、10、5，撤销 5 后 3 回来，窗口是 [3, 1, 10]，去掉 1 和 10 剩 3，结果是 [None, None, None, None, None, None, 3]。",
+  "ex": [
+   "和原题一样：`MKAverage` 是题目规定名字的盒子，要自己设计。",
+   "",
+   "和原题一样：盒子造好时自动做的准备工作，`m`、`k` 是题目给的两个数。",
+   "和原题一样：把 `m` 记在盒子里：只看最近的 m 个数。",
+   "和原题一样：把 `k` 记在盒子里：两头各去掉 k 个。",
+   "改了：原来的 window 是只留最近 m 个的队伍，最老的走了就回不来了；现在 `history` 是一个空列表（一排格子），把加进来的每个数都留着，这样撤销时才能把走掉的数请回来。",
+   "和原题一样：每个数都在 1 到 100000 之间，`top` 记住最大的可能值。",
+   "",
+   "和原题一样：count 里第 b 格是 b 号箱子管的数值在窗口里一共有几个，准备 40 万个格子、都写 0。",
+   "和原题一样：total 里第 b 格是 b 号箱子里那些数加起来是多少，一开始全是 0。",
+   "",
+   "和原题一样：小帮手 `change`：数 `num` 进窗口（`amount`=1）或离开窗口（`amount`=-1）时，更新一路经过的箱子。",
+   "和原题一样：从 1 号箱子出发，它管 1 到 100000 全部数值。",
+   "和原题一样：`lo` 是当前箱子管的最小数值……",
+   "和原题一样：……`hi` 是当前箱子管的最大数值。",
+   "和原题一样：`while True` 一直往下走，直到里面喊停（`break`）。",
+   "和原题一样：这个箱子里数的个数加 1（或减 1）。",
+   "和原题一样：箱子里的总和加上 `num`（或减去 `num`）。",
+   "和原题一样：如果这个箱子只管一个数值，走到最底下了……",
+   "和原题一样：……`break` 跳出循环，改完了。",
+   "和原题一样：`mid` 是中间值，左小箱子管 `lo` 到 `mid`，右小箱子管 `mid + 1` 到 `hi`。",
+   "和原题一样：如果 `num` 在小的那一半……",
+   "和原题一样：……走进左小箱子（b 号的左小箱子是 2b 号）。",
+   "和原题一样：左小箱子管的最大数值变成 `mid`。",
+   "和原题一样：否则 `num` 在大的那一半……",
+   "和原题一样：……走进右小箱子（2b+1 号）。",
+   "和原题一样：右小箱子管的最小数值变成 `mid + 1`。",
+   "",
+   "和原题一样：小帮手 `smallest_sum`：算出窗口里最小的 `need` 个数加起来是多少。",
+   "",
+   "和原题一样：还是从 1 号大箱子出发。",
+   "和原题一样：它管的最小数值是 1……",
+   "和原题一样：……最大数值是 100000。",
+   "和原题一样：`result` 累加拿到的数，一开始是 0。",
+   "和原题一样：只要当前箱子还管着不止一个数值，就继续往下走。",
+   "和原题一样：找到中间值，分出左右两个小箱子。",
+   "和原题一样：左小箱子的编号，它里面装的是比较小的数。",
+   "和原题一样：如果左小箱子里的数已经够 `need` 个……",
+   "和原题一样：……最小的那几个全在左边，走进左小箱子。",
+   "和原题一样：范围缩小成 `lo` 到 `mid`。",
+   "和原题一样：否则左边的数不够……",
+   "和原题一样：……左小箱子里的数全都要，总和整个加进来。",
+   "和原题一样：还差的个数减去刚拿走的那么多。",
+   "和原题一样：剩下的去右小箱子里找。",
+   "和原题一样：范围缩小成 `mid + 1` 到 `hi`。",
+   "和原题一样：走到只剩一个数值 `lo`，还差的 `need` 个数都等于 `lo`，加上 `need * lo`。",
+   "和原题一样：交出最小 `need` 个数的和。",
+   "",
+   "和原题一样：往数据流里加一个新数 `num`。",
+   "改了：新数放到 `history` 最后面（`append`）。例子里先后放进 3、1、10、5。",
+   "和原题一样：在箱子树里登记：多了一个 `num`。",
+   "改了：`len(self.history)` 数一数，如果 `history` 里超过了 m 个数，窗口就满了，要请走一个。",
+   "改了：原来 popleft 把最老的数从队伍里拿走；现在不拿走，只是看一眼：`-self.m - 1` 是倒数第 m+1 个，正好是刚被挤出窗口的数。例子里放 5 时是 3。",
+   "和原题一样：在箱子树里把它去掉，箱子树里只剩最近的 m 个。例子里去掉 3。",
+   "",
+   "新加的：新操作 `removeLast`：撤销最近加进来的那个数，不用交出东西（`-> None`）。",
+   "新加的：`pop` 把 `history` 最后一个数拿出来，叫 `last`。例子里是 5。",
+   "新加的：它在窗口里，所以箱子树里把它去掉。窗口少了 5。",
+   "新加的：拿走以后如果 `history` 里还有至少 m 个数，说明窗口空出一个位置，上一个被挤走的数要回来了……",
+   "新加的：……`-self.m` 是倒数第 m 个，正是之前被挤出去的数。例子里剩 [3, 1, 10]，倒数第 3 个是 3。",
+   "新加的：把它请回箱子树。窗口又变成 [3, 1, 10]。",
+   "",
+   "和原题一样：算 MK 平均值，交出一个整数。",
+   "改了：队伍换成了 `history`，数还不到 m 个的话……",
+   "和原题一样：……按题目规定交出 -1。",
+   "和原题一样：最小的 m-k 个数之和减去最小的 k 个数之和，就是去掉两头后中间的和。例子里 [3, 1, 10]：4 减 1 等于 3。",
+   "和原题一样：中间有 m-2k 个数，用 `//` 向下取整求平均。例子里 3 // 1 = 3。"
+  ],
+  "q": "如果还要支持撤销最近加进来的一个数，窗口里被挤走的老数也得回来，原来的队伍还够用吗？",
+  "talk": "原来的队伍把挤走的老数直接丢了，撤销时找不回来。关键一招：把所有数都留在列表 history 里，窗口永远是它最后 m 个。加数时倒数第 m+1 个出窗口，撤销时倒数第 m 个回窗口，都只改箱子树一次。箱子树按数值范围 V 建，每次改动 O(log V)，所以加数、撤销、查询都是 O(log V)，空间 O(V + 数的个数)。",
+  "why": [
+   "m=3，k=1。依次加 3、1、10、5，再撤销一次，再查平均值。\n1. 加 3、1、10：窗口是 [3, 1, 10]。\n2. 加 5：`history` 变成 [3, 1, 10, 5]，超过 3 个，倒数第 4 个是 3，被挤出窗口，窗口是 [1, 10, 5]。\n3. 撤销：拿走最后的 5，窗口少了 5；这时 `history` 是 [3, 1, 10]，还有 3 个，倒数第 3 个是 3，请回窗口，窗口是 [3, 1, 10]。\n4. 查询：去掉最小的 1 和最大的 10，剩下 3，平均 3。\n所以答案是 [None, None, None, None, None, None, 3]。",
+   "m=3，k=1。加 7、2、9，查询；加 4，查询；撤销两次，查询；加 8，查询。\n1. 加 7、2、9 后窗口是 [7, 2, 9]，排好是 2、7、9，去掉 2 和 9，剩 7。\n2. 加 4：7 被挤走，窗口是 [2, 9, 4]，排好是 2、4、9，去掉 2 和 9，剩 4。\n3. 撤销 4：7 回来，窗口是 [7, 2, 9]。再撤销 9：`history` 只剩 [7, 2]，不到 3 个。\n4. 查询：数不到 3 个，交出 -1。\n5. 加 8：窗口是 [7, 2, 8]，排好是 2、7、8，去掉 2 和 8，剩 7。\n所以答案是 [None, None, None, None, 7, None, 4, None, None, -1, None, 7]。"
+  ],
+  "s2": "原题用队伍 `window` 只留最近 m 个数，最老的走了就丢了。现在要能撤销，所以改成用 `history` 留下全部的数，窗口永远是它最后 m 个。加数时倒数第 m+1 个出窗口；新加的 `removeLast` 把最后一个数拿走，再把倒数第 m 个请回窗口。箱子树和算平均值的写法完全没变。",
+  "en": {
+   "title": "MK Average With Undo",
+   "ask": "Build `MKAverage(m, k)`: `addElement(num)` adds a number (1 to 100000); `calculateMKAverage()` looks at the last m numbers, removes the k smallest and k largest, and returns the average of the rest rounded down, or -1 if there are fewer than m numbers. Add `removeLast()`: undo the most recent `addElement` that has not been undone yet, as if that number never came (there is always one to undo).",
+   "hint": "Replace the queue that keeps only m numbers with a full `history`: when adding, look at the (m+1)-th from the end; when undoing, bring back the m-th from the end.",
+   "was": "Numbers are only added one by one, and an old number that leaves the window never comes back",
+   "now": "Add a `removeLast` operation that undoes the most recently added number; the window must go back to how it was, including the old number it pushed out",
+   "q": "If you must also undo the most recently added number, and the old number it pushed out must return, is the old queue still enough?",
+   "talk": "The old queue throws away the pushed-out number, so undo cannot bring it back. The key idea is to keep every number in a list history, so the window is always its last m items. Adding pushes out the (m+1)-th from the end; undoing brings back the m-th from the end. Each only updates the tree once, and with value range V every operation is O(log V). Space is O(V + number of items)."
+  },
+  "nick": {
+   "m": "窗口大小",
+   "k": "两头去几个",
+   "num": "这个数",
+   "amount": "进或出",
+   "box": "箱子",
+   "lo": "箱子下限",
+   "hi": "箱子上限",
+   "mid": "中间值",
+   "need": "需要几个",
+   "result": "累加和",
+   "left_box": "左小箱子",
+   "oldest": "被挤走的数",
+   "last": "最后一个数",
+   "back": "请回的数",
+   "middle": "中间和"
+  }
+ }
+}
