@@ -1,0 +1,80 @@
+{
+ "id": "ext-teemo-attacking",
+ "cards": {
+  "v3": {
+   "name": "排序后相邻相减",
+   "one": "先把攻击时刻从早到晚排好，每次的中毒秒数取「到下次攻击的间隔」和 duration 里小的",
+   "idea": "像算一盏灯一共亮了多久：每次按开关，灯亮 duration 秒，但下次按得早，上一次的亮灯就被打断、重新计时。顺序乱的话，先把时刻从早到晚排好。排好后，每次攻击真正管用的秒数，是「到下一次攻击的间隔」和 duration 里小的那个；最后一次攻击没有下一次，管用 duration 秒。例子 [4,1,2]、duration = 3：排好是 [1,2,4]，间隔 1、2，加上最后一次的 3，一共 6。",
+   "same": true,
+   "why_best": "乱序时必须先排序，排序是 O(n log n)，后面扫一遍是 O(n)，整体 O(n log n)，原地排序不另开空间。这是这题乱序版的标准做法，这张卡现在的答案已经是它，这里只是把循环写得更短。",
+   "steps": [
+    "先把 `timeSeries` 从早到晚排好序",
+    "`total` 先记上最后一次攻击的 `duration` 秒，它后面没有下一次攻击",
+    "从第二次攻击起，算出它和前一次攻击相隔几秒",
+    "前一次的毒最多管 `duration` 秒，间隔更短就被打断，所以取两者里小的",
+    "把每次取到的秒数加进 `total`，最后交出 `total`"
+   ],
+   "code": "class Solution:\n    def findPoisonedDuration(self, timeSeries: List[int], duration: int) -> int:\n        timeSeries.sort()\n        total = duration\n        for i in range(1, len(timeSeries)):\n            gap = timeSeries[i] - timeSeries[i - 1]\n            total += min(gap, duration)\n        return total",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：timeSeries 是攻击的时刻（顺序是乱的），duration 是每次中毒的秒数",
+    "3": "sort() 原地把时刻从小到大排好；同一秒被打多次，排好后它们挨在一起，间隔是 0",
+    "4": "total 记中毒的总秒数；先加上最后一次攻击的 duration，因为它后面没有人打断",
+    "5": "range(1, ...) 让 i 从第二次攻击走到最后一次",
+    "6": "gap 是这次攻击和前一次攻击相隔几秒",
+    "7": "前一次的毒最多管 duration 秒，间隔不够就被打断，取 gap 和 duration 里小的加进 total",
+    "8": "交出艾希一共中毒的秒数"
+   },
+   "t": "O(n log n)",
+   "s": "O(1)",
+   "def": "n 是 timeSeries 的长度",
+   "why": "排序是 O(n log n)，后面扫一遍是 O(n)；排序是原地的，只多用 total、gap 几个变量",
+   "traps": [
+    "最后一次攻击不能漏，它没有下一次，毒要算满 duration 秒",
+    "乱序一定要先排序，不排序直接相减会出现负数的间隔",
+    "sort() 会直接改动传进来的 timeSeries；不想改就要用 sorted 另存一份，但会多用 O(n) 空间"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    times = [rng.randint(0, 20) for _ in range(n)]\n    return {'timeSeries': times, 'duration': rng.randint(1, 6)}"
+  },
+  "v5": {
+   "name": "边走边数中毒秒数",
+   "one": "从早到晚扫，累计已中毒的秒数，哪次攻击让累计达到 hp，就直接算出死在第几秒",
+   "idea": "不用一秒一秒模拟：每次攻击真正管用的秒数，是「到下次攻击的间隔」和 duration 里小的（最后一次就是 duration）。把这些秒数一段一段累加成 total。哪一段加完后第一次达到 hp，艾希就死在这一段里：这段从攻击时刻 start 开始，还差 hp - total 秒，所以死在第 start + (hp - total) - 1 秒。例子 [1,4]、duration = 2、hp = 3：第一段管 2 秒，total = 2，不够；第二段从 4 开始，还差 1 秒，死在第 4 秒。",
+   "same": true,
+   "why_best": "每次攻击只算一次「这段有几秒」就能判断死没死，整份时刻只扫一遍，是 O(n)，也没法更快，因为最坏要看完所有攻击才知道死不死。比一秒一秒模拟快得多。这张卡现在的答案已经是这个做法。",
+   "steps": [
+    "`total` 记已经中毒的秒数，从 0 开始，从早到晚一次一次看攻击",
+    "这次攻击管用的秒数 `length`：不是最后一次，就取到下次攻击的间隔和 `duration` 里小的；最后一次就是 `duration`",
+    "如果 `total + length` 不小于 `hp`，艾希死在这一段，直接算出第几秒交出",
+    "否则把 `length` 加进 `total`，接着看下一次攻击",
+    "全部看完还没死，交出 -1"
+   ],
+   "code": "class Solution:\n    def poisonedSecond(self, timeSeries: List[int], duration: int, hp: int) -> int:\n        total = 0\n        for i, start in enumerate(timeSeries):\n            if i + 1 < len(timeSeries):\n                length = min(timeSeries[i + 1] - start, duration)\n            else:\n                length = duration\n            if total + length >= hp:\n                return start + (hp - total) - 1\n            total += length\n        return -1",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：timeSeries 已排好序，duration 是每次中毒秒数，hp 是血量，交出死在第几秒",
+    "3": "total 记已经中毒了几秒，也就是已经掉了几点血",
+    "4": "enumerate 同时给出位置 i 和这次攻击的时刻 start，从早到晚看",
+    "5": "后面还有下一次攻击",
+    "6": "这次攻击管用的秒数：到下次攻击的间隔和 duration 里小的，间隔短就被打断",
+    "7": "这是最后一次攻击",
+    "8": "后面没人打断，毒管满 duration 秒",
+    "9": "加上这一段，血就掉到 0 或更少了，说明艾希死在这一段里",
+    "10": "这段从 start 秒开始，还差 hp - total 秒，所以死在 start + (hp - total) - 1 秒",
+    "11": "这一段不够死，把它的秒数加进 total，接着看下一次攻击",
+    "12": "全部看完血还没掉光，艾希死不了，交出 -1"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 timeSeries 的长度",
+   "why": "只从头到尾扫一遍，每次攻击算一下就好；只多用 total、length 几个变量",
+   "traps": [
+    "死的那一秒是 start + (hp - total) - 1，不是 start + hp；还差几秒要用 hp 减去已经累加的 total",
+    "判断要用 total + length >= hp（大于等于），刚好在这一段最后一秒掉到 0 也算死",
+    "最后一次攻击没有下一次，它管用 duration 秒，别用越界的下标 timeSeries[i + 1]",
+    "全部走完还没死要交出 -1，别漏了最后一行"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    times = sorted(rng.randint(0, 20) for _ in range(n))\n    duration = rng.randint(1, 6)\n    return {'timeSeries': times, 'duration': duration, 'hp': rng.randint(1, n * duration + 3)}"
+  }
+ }
+}

@@ -1,0 +1,85 @@
+{
+ "id": "ext-dungeon-game",
+ "cards": {
+  "v2": {
+   "name": "倒推最少血量",
+   "one": "从公主房间倒着算每格至少要几点血，超过 cap 的格子标成走不通，只留一行",
+   "idea": "像倒着问路：公主在终点，走出终点时血至少要 1。往回推：走进一个房间之前至少要几点血，等于「下一步要的血 减去 这个房间的加减」，而且至少是 1；下一步有右边和下边两条路，挑要的少的。这次血有上限：算出来某个房间要的血比 cap 还大，进去前根本凑不够，这格就标成 inf（无穷大，走不通）。例子 dungeon = [[5,-9]]、cap = 10：最后一格 -9 要 1 + 9 = 10，没超过 cap；第一格 +5 要 10 - 5 = 5，答案 5。",
+   "same": false,
+   "why_best": "暴力做法试每条路线，路线是指数级。倒着填表每格 O(1)，是 O(m * n)，不可能更快。这张卡现在的答案存了 m * n 的整张表，空间 O(m * n)；每格只用到下面和右边的格子，滚动成一行后空间降到 O(n)，时间不变。",
+   "steps": [
+    "need[j] 记走进当前行第 j 列这个房间之前至少要几点血，一开始全是 inf（走不通），多留一格当右边的墙",
+    "把 need[cols - 1] 设成 1：走出最后一个房间时血至少是 1",
+    "从最后一行往上，每行从最后一列往左，一个房间一个房间算",
+    "每个房间看下面和右边两个 need 里小的，need[j] = max(1, 小的那个 - dungeon[i][j])",
+    "算出来的 need[j] 比 cap 大：进去前凑不出这么多血，改成 inf",
+    "need[0] 是 inf 就交出 -1，否则交出 need[0]"
+   ],
+   "code": "class Solution:\n    def calculateMinimumHPWithCap(self, dungeon: list[list[int]], cap: int) -> int:\n        rows = len(dungeon)\n        cols = len(dungeon[0])\n        need = [float('inf')] * (cols + 1)\n        need[cols - 1] = 1\n        for i in range(rows - 1, -1, -1):\n            for j in range(cols - 1, -1, -1):\n                need[j] = max(1, min(need[j], need[j + 1]) - dungeon[i][j])\n                if need[j] > cap:\n                    need[j] = float('inf')\n        if need[0] == float('inf'):\n            return -1\n        return need[0]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 calculateMinimumHPWithCap：dungeon 是房间表，cap 是血量上限，交出起点最少要几点血或 -1",
+    "3": "rows 是行数",
+    "4": "cols 是列数",
+    "5": "need：一行数；float('inf') 是无穷大，表示走不通；多留一格当右边的墙",
+    "6": "最后一行的「下面」就是出口，走出最后一个房间时血至少是 1",
+    "7": "i 从最后一行往上走",
+    "8": "j 从最后一列往左走",
+    "9": "下面 need[j]、右边 need[j + 1] 取小的，减去这房间的加减血，但不能少于 1",
+    "10": "要的血比上限还多，进去前凑不出来",
+    "11": "标成 inf：这个房间走不通",
+    "12": "起点也走不通，怎么都救不出公主",
+    "13": "交出 -1",
+    "14": "否则交出起点最少要的血"
+   },
+   "t": "O(m * n)",
+   "s": "O(n)",
+   "def": "m 是 dungeon 的行数，n 是 dungeon 的列数",
+   "why": "每个房间算一次，共 m * n 个；need 只有 n + 1 个数，一行一行覆盖着用",
+   "traps": [
+    "要从右下角往左上角倒着算，从起点往后贪心不知道后面要多少血",
+    "比 cap 大的要改成 inf，不能保留原数，不然后面的房间会拿错数",
+    "max(1, ...) 不能少：加血很多的房间也不能让要的血变成 0 或负数"
+   ],
+   "gen": "def gen(rng):\n    rows = rng.randint(1, 4)\n    cols = rng.randint(1, 4)\n    dungeon = [[rng.randint(-10, 10) for _ in range(cols)] for _ in range(rows)]\n    return {'dungeon': dungeon, 'cap': rng.randint(1, 25)}"
+  },
+  "v3": {
+   "name": "倒推一行动态规划",
+   "one": "从公主房间倒着算每个房间至少要几点血，只留一行数组往上覆盖",
+   "idea": "像倒着问路：公主在终点，走出终点时血至少要 1。往回推：走进一个房间之前至少要几点血，等于「下一步要的血 减去 这个房间的加减」，但不能少于 1；下一步有右边和下边两条路，挑要的少的。每行只用到下一行，所以一行数组 need 就够，从下往上、从右往左一格一格覆盖。例子 dungeon = [[-5]]：只有一个房间，走出去要 1，所以进去前要 1 - (-5) = 6 点。",
+   "same": true,
+   "why_best": "暴力做法试每条路线，路线是指数级。倒着算每格 O(1)，共 O(m * n)；每个房间都要看一眼，不可能更快。只存一行，空间 O(n)。这张卡现在的答案已经是这个思路，这里只是多留一格 inf 当墙，省掉边界判断，代码更短。",
+   "steps": [
+    "need 是一行数组，装「走进这一列的房间之前至少要几点血」，多留一格 inf 当右边的墙",
+    "把 need[cols - 1] 设成 1：走出最后一个房间时血至少是 1",
+    "从最后一行往上，每行从最后一列往左，一个房间一个房间算",
+    "每个房间看下面（还没改的 need[j]）和右边（need[j + 1]）里小的",
+    "need[j] = max(1, 小的那个 - dungeon[i][j])，血不能少于 1",
+    "全算完，need[0] 就是左上角起点至少要的血"
+   ],
+   "code": "class Solution:\n    def calculateMinimumHP(self, dungeon: list[list[int]]) -> int:\n        rows = len(dungeon)\n        cols = len(dungeon[0])\n        need = [float('inf')] * (cols + 1)\n        need[cols - 1] = 1\n        for i in range(rows - 1, -1, -1):\n            for j in range(cols - 1, -1, -1):\n                need[j] = max(1, min(need[j], need[j + 1]) - dungeon[i][j])\n        return need[0]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 calculateMinimumHP：dungeon 是房间表，交出起点至少要几点血",
+    "3": "rows 是行数",
+    "4": "cols 是列数",
+    "5": "need：一行数；float('inf') 是无穷大，表示这边走不通；多留一格当右边的墙",
+    "6": "最后一行的「下面」就是出口，走出最后一个房间时血至少是 1",
+    "7": "i 从最后一行往上走",
+    "8": "j 从最后一列往左走",
+    "9": "下面 need[j]、右边 need[j + 1] 取小的，减去这房间的加减血，但不能少于 1",
+    "10": "左上角起点至少要的血"
+   },
+   "t": "O(m * n)",
+   "s": "O(n)",
+   "def": "m 是 dungeon 的行数，n 是 dungeon 的列数",
+   "why": "每个房间算一次，共 m * n 个；need 只有 n + 1 个数，一行一行覆盖着用",
+   "traps": [
+    "要从右下角往左上角倒着算，从起点往前算不知道后面要多少血",
+    "max(1, ...) 不能少：加血很多的房间也不能让要的血变成 0 或负数",
+    "同一行里要从右往左算，这样 need[j + 1] 才是这一行刚算好的右边那格"
+   ],
+   "gen": "def gen(rng):\n    rows = rng.randint(1, 5)\n    cols = rng.randint(1, 5)\n    return {'dungeon': [[rng.randint(-10, 10) for _ in range(cols)] for _ in range(rows)]}"
+  }
+ }
+}

@@ -50,6 +50,96 @@
     "队尾比较时用 <= 和 >=，相同的数也要扔掉，队才是单调的"
    ],
    "gen": "def gen(rng):\n    n = rng.randint(2, 9)\n    return {'nums': [rng.randint(-4, 9) for _ in range(n)], 'indexDiff': rng.randint(1, n - 1), 'valueDiff': rng.randint(0, 8)}"
+  },
+  "v3": {
+   "name": "分桶不用删",
+   "one": "按 valueDiff + 1 的宽度分桶，同桶或相邻桶里有够近的数就交出 True",
+   "idea": "桶的宽度取 valueDiff + 1：落在同一个桶里的两个数，差最多是 valueDiff，一定够近。所以一个桶里只会放一个数，第二个进来就直接交出 True。再看左右相邻的桶，里面的数和自己差不超过 valueDiff 也算。因为不管位置，老数不用请出桶。例子 nums = [8,1,5,9]、valueDiff = 1：宽度 2，桶号 = 数 // 2，8 在桶 4，1 在桶 0，5 在桶 2，9 也在桶 4，同桶，交出 True。",
+   "same": true,
+   "why_best": "暴力做法把每两个数都比一次，是 O(n²)。排序后只比相邻的数也行，是 O(n log n)。这里分桶，每个数放桶、查左右桶都是一下就好，是 O(n)；每个数至少要看一眼，没法更快。这张卡现在的答案已经是最优。",
+   "steps": [
+    "桶的宽度 width 取 valueDiff + 1，桶号 = 数 // width",
+    "buckets 字典记「桶号 → 桶里的数」，每个桶只留一个数",
+    "从左往右看每个数，算出它的桶号 box",
+    "box 桶里已经有数，两个数差不超过 valueDiff，交出 True",
+    "再看左边桶和右边桶，里面的数和它差不超过 valueDiff 也交出 True",
+    "都没有，就把它放进自己的桶；全看完交出 False"
+   ],
+   "code": "class Solution:\n    def containsAlmostDuplicate(self, nums: List[int], valueDiff: int) -> bool:\n        width = valueDiff + 1\n        buckets = {}\n        for num in nums:\n            box = num // width\n            if box in buckets:\n                return True\n            if box - 1 in buckets and num - buckets[box - 1] <= valueDiff:\n                return True\n            if box + 1 in buckets and buckets[box + 1] - num <= valueDiff:\n                return True\n            buckets[box] = num\n        return False",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一排数，valueDiff 是允许的最大差，交出有没有够近的两个数",
+    "3": "每个桶的宽度：同一个桶里任意两个数的差最多是 valueDiff",
+    "4": "空字典 buckets：键是桶号，值是桶里放的那个数",
+    "5": "从左往右一个一个看数",
+    "6": "// 是整除（去掉小数部分往小取整），算出这个数该进几号桶",
+    "7": "这个桶里已经有数了，两个数的差一定不超过 valueDiff",
+    "8": "找到够近的两个数，直接交出 True",
+    "9": "左边相邻的桶有数，并且和它的差不超过 valueDiff",
+    "10": "也算找到了，交出 True",
+    "11": "右边相邻的桶有数，并且和它的差不超过 valueDiff",
+    "12": "也算找到了，交出 True",
+    "13": "都没有，就把自己放进自己的桶，留给后面的数比",
+    "14": "全看完也没有够近的两个数，交出 False"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "每个数算桶号、查三个桶、放一个桶，都是一下就好；字典最多装 n 个桶",
+   "traps": [
+    "桶宽是 valueDiff + 1，不是 valueDiff，valueDiff 是 0 时宽度不能是 0",
+    "负数也能用 //，Python 往小的方向取整，桶号照样对",
+    "相邻桶里的数不一定够近，要再算差是不是不超过 valueDiff",
+    "同一个桶放第二个数时就已经交出 True 了，所以一个桶只会有一个数"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    return {'nums': [rng.randint(-20, 20) for _ in range(n)], 'valueDiff': rng.randint(0, 5)}"
+  },
+  "v7": {
+   "name": "两个单调队列",
+   "one": "窗口往右滑，用两个单调队列随时拿到窗口里的最大数和最小数",
+   "idea": "窗口是连续 indexDiff + 1 个数。要随时知道窗口里的最大数和最小数：用两个队列（两头都能进出），一个从头到尾一直变小，队头就是最大数；一个一直变大，队头就是最小数。新数来了，先把队尾没用的数扔掉再放进去；队头滑出窗口了就请走。例子 nums = [8,2,9,4,5,3]、indexDiff = 2、valueDiff = 2：窗口 [9,4,5] 差 5，窗口 [4,5,3] 最大 5 最小 3，差 2，交出 True。",
+   "same": true,
+   "why_best": "暴力做法每个窗口都重新找最大最小，是 O(n * indexDiff)；用堆也要 O(n log n)。这里每个数最多进队、出队各一次，是 O(n)，每个数至少要看一眼，没法更快。这张卡现在的答案已经是最优。",
+   "steps": [
+    "准备两个队列 biggest 和 smallest，里面存位置，不存数",
+    "新数来了，把 biggest 队尾不比它大的位置扔掉，再放进 i",
+    "smallest 也一样，把队尾不比它小的位置扔掉，再放进 i",
+    "队头位置小于 i - indexDiff，说明滑出窗口了，从队头请走",
+    "窗口装满了（i 不小于 indexDiff），用两个队头算最大减最小",
+    "差不超过 valueDiff 就交出 True，全走完交出 False"
+   ],
+   "code": "class Solution:\n    def hasCalmWindow(self, nums: List[int], indexDiff: int, valueDiff: int) -> bool:\n        biggest = deque()\n        smallest = deque()\n        for i, num in enumerate(nums):\n            while biggest and nums[biggest[-1]] <= num:\n                biggest.pop()\n            biggest.append(i)\n            while smallest and nums[smallest[-1]] >= num:\n                smallest.pop()\n            smallest.append(i)\n            if biggest[0] < i - indexDiff:\n                biggest.popleft()\n            if smallest[0] < i - indexDiff:\n                smallest.popleft()\n            if i >= indexDiff and nums[biggest[0]] - nums[smallest[0]] <= valueDiff:\n                return True\n        return False",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：有没有一段 indexDiff + 1 个数，最大减最小不超过 valueDiff",
+    "3": "deque 是两头都能快速进出的队列；这个装可能当最大数的位置，从头到尾数越来越小",
+    "4": "这个装可能当最小数的位置，从头到尾数越来越大",
+    "5": "enumerate 同时给出位置 i 和这个数 num，窗口的右端走到 i",
+    "6": "队尾的数不比新数大，它在窗口里永远当不上最大数了",
+    "7": "把它从队尾扔掉",
+    "8": "新数的位置放到队尾，这样队里的数从头到尾一直变小",
+    "9": "队尾的数不比新数小，它永远当不上最小数了",
+    "10": "把它从队尾扔掉",
+    "11": "新数的位置放到队尾，这样队里的数从头到尾一直变大",
+    "12": "最大数队伍的队头位置已经滑出窗口（窗口是 i - indexDiff 到 i）",
+    "13": "popleft 从队头把它请出去",
+    "14": "最小数队伍的队头也一样，滑出窗口了吗",
+    "15": "从队头把它请出去",
+    "16": "窗口装满了（i 不小于 indexDiff），两个队头就是最大数和最小数，差够小就合格",
+    "17": "找到一段平静的窗口，直接交出 True",
+    "18": "每一段都看过了也没有，交出 False"
+   },
+   "t": "O(n)",
+   "s": "O(min(n, indexDiff))",
+   "def": "n 是 nums 的长度，indexDiff 是 indexDiff 的值",
+   "why": "每个数进两个队列、出两个队列各最多一次；队列里最多装一个窗口（indexDiff + 1 个）的位置，也不超过 n",
+   "traps": [
+    "一段是 indexDiff + 1 个数，不是 indexDiff 个",
+    "要等 i 不小于 indexDiff，窗口装满了才能比较最大和最小",
+    "队里存位置不存数，才能判断队头滑出窗口了没有",
+    "队尾比较要用 <= 和 >=，相同的数也要扔掉"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    return {'nums': [rng.randint(-5, 9) for _ in range(n)], 'indexDiff': rng.randint(0, n + 1), 'valueDiff': rng.randint(0, 8)}"
   }
  }
 }

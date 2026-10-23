@@ -1,0 +1,183 @@
+{
+ "id": "ext-smallest-subarrays-with-maximum-bitwise-or",
+ "cards": {
+  "v4": {
+   "name": "倒序扫描 + 取模绕圈",
+   "one": "把圈走两遍，从右往左记下每个二进制位最近的下标，其中最远的那个就是右端",
+   "idea": "按位或（|，某一位上只要有一个 1，结果这一位就是 1）只会越或越大，所以绕满一圈把所有数或起来就是最大值。要得到它，圈上出现过的每个二进制位，都要从 i 往右至少包进一次。所以对每个二进制位，记下从 i 往右第一次出现 1 的下标，这些下标里最远的就是这一段的右端。圈用「下标 % n」模拟：下标从 2n-1 走到 0，第二圈先把表填好。例子 [3,0,0]，i=1：第 0、1 位最近都在下标 3（就是 nums[0]），长度 3。",
+   "same": false,
+   "why_best": "暴力做法对每个起点绕圈一个个或，是 O(n²)。这里每个起点只看 30 个二进制位，是 O(n * 30)。卡上的解法时间一样，但先把 nums 复制成两倍长，还开了 2n 的 answer 再切片，额外空间是 O(n)；这里用 i % n 绕圈，只多一张 30 格的表，额外空间 O(1)。",
+   "steps": [
+    "nearest 有 30 格，记每个二进制位最近一次出现 1 的下标，开始都是 -1",
+    "i 从 2n-1 倒着走到 0，把圈走两遍，数用 nums[i % n] 取",
+    "当前数哪一位是 1，就把 nearest 里这一位改成 i",
+    "在所有位的最近下标里取最大的，记作 farthest，起点是 i 自己",
+    "只有 i 小于 n 时，才把 farthest - i + 1 存进 answer[i]"
+   ],
+   "code": "class Solution:\n    def smallestCircular(self, nums: list[int]) -> list[int]:\n        n = len(nums)\n        nearest = [-1] * 30\n        answer = [0] * n\n        for i in range(2 * n - 1, -1, -1):\n            num = nums[i % n]\n            farthest = i\n            for bit in range(30):\n                if (num >> bit) & 1:\n                    nearest[bit] = i\n                if nearest[bit] > farthest:\n                    farthest = nearest[bit]\n            if i < n:\n                answer[i] = farthest - i + 1\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 围成一个圈，交出每个起点的最短段长度",
+    "3": "n 是数的个数",
+    "4": "nearest[bit]：第 bit 位最近一次出现 1 的下标，-1 表示还没出现过",
+    "5": "answer 先放 n 个 0，后面一格一格填",
+    "6": "range(2 * n - 1, -1, -1) 从 2n-1 倒着走到 0，把圈走两遍",
+    "7": "i % n 是 i 除以 n 的余数，走过头就绕回开头，圈就是这样模拟的",
+    "8": "farthest 是右端至少要到的下标，至少是 i 自己",
+    "9": "依次看第 0 到 29 位（数小于 2^30）",
+    "10": ">> bit 把数右移，& 1 取最低位，合起来就是看第 bit 位是不是 1",
+    "11": "是 1，这一位最近出现的下标就是当前的 i",
+    "12": "这一位最近的下标比 farthest 更靠右",
+    "13": "就把 farthest 更新成它",
+    "14": "只有真正的起点（下标小于 n）才要存答案，第二圈只是用来填 nearest",
+    "15": "右端减起点再加 1，就是这一段的长度",
+    "16": "交出所有起点的答案"
+   },
+   "t": "O(n * m)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度，m 是要检查的二进制位数（这里固定是 30）",
+   "why": "圈走两遍，每个下标检查 m = 30 位，一共 n * 30 步；nearest 固定 30 格，answer 是要交出的答案不算额外空间",
+   "traps": [
+    "圈要走两遍：只走一遍的话，靠近末尾的起点看不到绕回开头的数",
+    "第二圈（下标 n 到 2n-1）只用来填 nearest，不存答案；答案只存 i 小于 n 的",
+    "取数要用 nums[i % n]，直接用 nums[i] 在 i 大于 n-1 时会越界",
+    "farthest 要从 i 开始，当前数是 0 时长度也是 1 而不是 0"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    top = rng.choice([1, 3, 8, 40, 1000, 10**9])\n    return {'nums': [rng.randint(0, top) for _ in range(n)]}"
+  },
+  "v6": {
+   "name": "双指针滑动窗口",
+   "one": "起点往右挪，终点只往右走：不够就把终点往右推，够了记下长度，再丢掉起点的数",
+   "idea": "像量一根香肠：左手按在起点，右手往右摸，摸到的重量加起来够 target 了，这一段就是这个起点的最短段（再短就不够了）。然后左手往右挪一格，丢掉这一格的重量；因为数都是正的，丢掉一个数只会让总和变小，所以右手不用退回去，接着往右摸就行，两只手都只往右走。例子 nums = [2,3,1,2,4,3]，target = 7：起点 0 摸到 2+3+1+2=8，长度 4；丢掉 2 剩 6 不够，再摸 4 得 10，起点 1 的长度也是 4。",
+   "same": true,
+   "why_best": "暴力做法对每个起点往右一个个加，是 O(n²)。数都是正的，起点往右挪时最短段的右端不会往左退，所以两个指针都只往前走，一共 O(n)，额外只用几个变量，是 O(1)。每个数至少要看一眼，没法更快。卡上的解法是从右往左的同样做法，已经最优。",
+   "steps": [
+    "answer 先放 n 个 0；end 是窗口右边的下一格，total 是窗口的和，都从 0 开始",
+    "start 从左往右走：窗口的和不够 target 并且右边还有数，就把 nums[end] 加进来，end 前进",
+    "和够 target 了，就记下 answer[start] = end - start；一直不够就保持 0",
+    "start 往右挪之前，先把 nums[start] 从 total 里扣掉",
+    "所有起点都走完，交出 answer"
+   ],
+   "code": "class Solution:\n    def smallestSubarrays(self, nums: list[int], target: int) -> list[int]:\n        n = len(nums)\n        answer = [0] * n\n        end = 0\n        total = 0\n        for start in range(n):\n            while end < n and total < target:\n                total += nums[end]\n                end += 1\n            if total >= target:\n                answer[start] = end - start\n            total -= nums[start]\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是正整数，target 是要凑够的和，交出每个起点的最短长度",
+    "3": "n 是数的个数",
+    "4": "answer 先放 n 个 0，凑不够的起点就保持 0",
+    "5": "end 是窗口右边的下一格：窗口是 start 到 end - 1",
+    "6": "total 是窗口里所有数的和",
+    "7": "start 从左往右，一个一个当起点",
+    "8": "右边还有数，并且窗口的和还不够",
+    "9": "把右边下一个数加进窗口",
+    "10": "窗口右边界往右挪一格",
+    "11": "窗口的和够了",
+    "12": "窗口里有 end - start 个数，这就是这个起点的最短长度",
+    "13": "起点要往右挪了，把 start 这个数从窗口里扣掉",
+    "14": "交出所有起点的答案"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "start 和 end 都只往右走，各最多走 n 步，加起来是 n；只多用 end、total 几个变量，answer 是要交出的答案不算额外空间",
+   "traps": [
+    "end 不要退回去：数都是正数，起点右移后最短段的右端不会更靠左",
+    "先判断够不够（total >= target）再记长度；一直凑不够的起点答案要留 0",
+    "起点右移前别忘了 total -= nums[start]，不然和会越算越大",
+    "while 里要同时判断 end < n，否则凑不够时 nums[end] 会越界"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    return {'nums': [rng.randint(1, 9) for _ in range(n)], 'target': rng.randint(1, 25)}"
+  },
+  "u0": {
+   "name": "倒序扫描 + 取模绕圈",
+   "one": "和不限长的圈一样，只是只认离起点不到 limit 格以内的二进制位最近下标",
+   "idea": "按位或只会越或越大，所以在最多取 limit 个数的限制里，最大值就是把 i 到 i+limit-1 这 limit 个数全或起来。要得到它，这 limit 个数里出现过的每个二进制位都要包进去。所以还是记下每个二进制位从 i 往右第一次出现 1 的下标，但只看下标小于 i+limit 的（更远的不在限制里），取其中最远的当右端。圈用「下标 % n」模拟，走两遍。例子 [1,2,4]，limit=2，i=0：位 0 在下标 0，位 1 在下标 1，位 2 在下标 2 超出范围，长度 2。",
+   "same": false,
+   "why_best": "暴力做法对每个起点把 limit 个数一个个或，是 O(n * limit)。这里每个起点只看 30 个二进制位，是 O(n * 30)。卡上的解法时间一样，但把 nums 复制成两倍长，还开了 2n 的 answer 再切片，额外空间是 O(n)；这里用 i % n 绕圈，只多一张 30 格的表，额外空间 O(1)。",
+   "steps": [
+    "nearest 有 30 格，记每个二进制位最近一次出现 1 的下标，开始都是 -1",
+    "i 从 2n-1 倒着走到 0，把圈走两遍，数用 nums[i % n] 取",
+    "当前数哪一位是 1，就把 nearest 里这一位改成 i",
+    "只看 nearest[bit] 小于 i + limit 的位，取其中最大的当 farthest，起点是 i",
+    "只有 i 小于 n 时，才把 farthest - i + 1 存进 answer[i]"
+   ],
+   "code": "class Solution:\n    def smallestCircularLimit(self, nums: list[int], limit: int) -> list[int]:\n        n = len(nums)\n        nearest = [-1] * 30\n        answer = [0] * n\n        for i in range(2 * n - 1, -1, -1):\n            num = nums[i % n]\n            farthest = i\n            for bit in range(30):\n                if (num >> bit) & 1:\n                    nearest[bit] = i\n                if farthest < nearest[bit] < i + limit:\n                    farthest = nearest[bit]\n            if i < n:\n                answer[i] = farthest - i + 1\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 围成圈，每段最多取 limit 个，交出每个起点的最短长度",
+    "3": "n 是数的个数",
+    "4": "nearest[bit]：第 bit 位最近一次出现 1 的下标，-1 表示还没出现过",
+    "5": "answer 先放 n 个 0，后面一格一格填",
+    "6": "range(2 * n - 1, -1, -1) 从 2n-1 倒着走到 0，把圈走两遍",
+    "7": "i % n 是 i 除以 n 的余数，走过头就绕回开头，圈就是这样模拟的",
+    "8": "farthest 是右端至少要到的下标，至少是 i 自己",
+    "9": "依次看第 0 到 29 位（数小于 2^30）",
+    "10": ">> bit 把数右移，& 1 取最低位，合起来就是看第 bit 位是不是 1",
+    "11": "是 1，这一位最近出现的下标就是当前的 i",
+    "12": "链式比较：这一位的最近下标比 farthest 更靠右，并且还在 limit 个数以内",
+    "13": "就把 farthest 更新成它；超出 limit 的位这一段拿不到，不能算",
+    "14": "只有真正的起点（下标小于 n）才要存答案，第二圈只是用来填 nearest",
+    "15": "右端减起点再加 1，就是这一段的长度",
+    "16": "交出所有起点的答案"
+   },
+   "t": "O(n * m)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度，m 是要检查的二进制位数（这里固定是 30）",
+   "why": "圈走两遍，每个下标检查 m = 30 位，一共 n * 30 步；nearest 固定 30 格，answer 是要交出的答案不算额外空间",
+   "traps": [
+    "limit 个数就是下标 i 到 i + limit - 1，所以条件是 nearest[bit] < i + limit，别写成 <=",
+    "超出 limit 的位这一段拿不到，farthest 不能被它拉远，否则长度会超过 limit",
+    "第二圈只用来填 nearest，不存答案；取数要用 nums[i % n]",
+    "farthest 要从 i 开始，没有任何位可用时长度也是 1"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    top = rng.choice([1, 3, 8, 40, 1000, 10**9])\n    return {'nums': [rng.randint(0, top) for _ in range(n)], 'limit': rng.randint(1, n)}"
+  },
+  "u1": {
+   "name": "前缀和 + 单调栈 + 二分",
+   "one": "倒着走，栈里只留「越远前缀和越大」的右端，再二分找最近的够用的那个",
+   "idea": "有负数时，和不再一直变大，两根手指不管用了。先算前缀和 prefix（prefix[j] 是前 j 个数的和），从 i 到 e 的和是 prefix[e+1] - prefix[i]，要找最近的 e，让 prefix[e+1] 不小于 prefix[i] + target。从右往左走，用栈存候选右端：新来的 i 更近，栈顶前缀和又不比它大，栈顶就永远不会更好，弹掉。栈里从近到远前缀和越来越大，二分一下就找到。例子 [2,-1,2,3]，target=3，i=2：要前缀和不小于 4，右端 3 够用，长度 2。",
+   "same": true,
+   "why_best": "暴力做法对每个起点往右一个个加，是 O(n²)。有负数时，和不再一直变大，两个指针不管用了。这里每个下标只进出栈一次，加起来 O(n)，每个起点再二分一次 O(log n)，一共 O(n log n)。这是面试里公认的做法，卡上的解法已经是这样，已经最优。",
+   "steps": [
+    "先算前缀和 prefix，prefix[j] 是前 j 个数的和，prefix[0] 是 0",
+    "i 从右往左走；stack_ends 存候选右端，stack_negs 存它们前缀和的相反数",
+    "栈顶右端的前缀和不比 prefix[i + 1] 大，就弹掉，因为它又远又不比 i 好",
+    "把 i 压进栈，再二分找栈里最近的、前缀和不小于 prefix[i] + target 的右端",
+    "找到了，答案是右端 - i + 1；找不到就保持 0"
+   ],
+   "code": "import bisect\n\nclass Solution:\n    def smallestSubarrays(self, nums: list[int], target: int) -> list[int]:\n        n = len(nums)\n        prefix = [0] * (n + 1)\n        for i in range(n):\n            prefix[i + 1] = prefix[i] + nums[i]\n        answer = [0] * n\n        stack_ends = []\n        stack_negs = []\n        for i in range(n - 1, -1, -1):\n            while stack_ends and prefix[stack_ends[-1] + 1] <= prefix[i + 1]:\n                stack_ends.pop()\n                stack_negs.pop()\n            stack_ends.append(i)\n            stack_negs.append(-prefix[i + 1])\n            k = bisect.bisect_right(stack_negs, -(prefix[i] + target)) - 1\n            if k >= 0:\n                answer[i] = stack_ends[k] - i + 1\n        return answer",
+   "lines": {
+    "1": "引入 bisect 模块，后面用它在有序列表里二分查找",
+    "3": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "4": "定义方法：nums 可以有负数和 0，交出每个起点的最短长度",
+    "5": "n 是数的个数",
+    "6": "prefix[j]：前 j 个数的和（前缀和），prefix[0] 是 0",
+    "7": "从左往右把前缀和算出来",
+    "8": "前 i + 1 个数的和 = 前 i 个数的和 + 第 i 个数",
+    "9": "answer 先放 n 个 0，凑不够的起点就保持 0",
+    "10": "栈：存候选的右端下标，栈顶最近，栈底最远",
+    "11": "和栈对应：存候选右端的前缀和的相反数，这样它从底到顶是从小到大，bisect 才能用",
+    "12": "起点 i 从右往左走",
+    "13": "栈顶右端的前缀和不比 i 的大",
+    "14": "栈顶又远又不比 i 好，永远用不上了，弹掉",
+    "15": "对应的相反数也弹掉，两个栈要一起进出",
+    "16": "把 i 自己压进栈，它是新的最近右端",
+    "17": "同时压进它的前缀和的相反数",
+    "18": "二分找栈里最靠近栈顶、前缀和不小于 prefix[i] + target 的位置；bisect_right 给出的位置减 1",
+    "19": "k 不是 -1，说明栈里有够用的右端",
+    "20": "右端减起点再加 1，就是最短长度",
+    "21": "交出所有起点的答案"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "前缀和、两个栈最多各存 n 项；每个下标最多进出栈一次，加起来 O(n)，每个起点二分一次 O(log n)，所以是 n log n",
+   "traps": [
+    "栈里存的是右端 e，它对应的前缀和是 prefix[e + 1]，别和 prefix[e] 搞混",
+    "栈里前缀和从底到顶变小，bisect 要从小到大的列表，所以存相反数，查的时候也要取反",
+    "弹栈的条件是 <=（不比新的大就弹），相等的也要弹，因为 i 更近",
+    "bisect_right 的结果要减 1 才是最后一个够用的位置；结果是 -1 说明没有，答案留 0"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    return {'nums': [rng.randint(-6, 8) for _ in range(n)], 'target': rng.randint(1, 10)}"
+  }
+ }
+}

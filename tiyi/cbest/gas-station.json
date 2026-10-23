@@ -1,0 +1,145 @@
+{
+ "id": "gas-station",
+ "cards": {
+  "v2": {
+   "name": "累计油量取最低点",
+   "one": "假设空箱出发，累加每站的净油量，最低点是负几就要先带几升",
+   "idea": "像记账：假设出发时油箱是空的，每站加 gas[i] 升再开走用掉 cost[i] 升，把净变化一站一站累加起来，看账上最低掉到多少。要是最低点是 -2，就说明出发前必须先放 2 升，才能一路都不为负。例子 gas = [1,2,3,4]、cost = [2,2,4,1]：净变化 -1、0、-1、3，累计 -1、-1、-2、1，最低 -2，答案 2。",
+   "same": true,
+   "why_best": "暴力从 0 升开始一升一升地试，每次模拟一整圈，是 O(n × 答案)。这里走一圈、记下最低点，是 O(n)，每站至少要看一眼，没法更快；空间 O(1)。这张卡现在的答案也是这个思路，量级一样，已经是最优。",
+   "steps": [
+    "假设油箱是空的，从第 0 站出发，fuel 记现在油箱里的油",
+    "每站把 fuel 加上 gas[i] 再减去 cost[i]",
+    "每站都看一下 fuel 是不是比以前的最低点更低，是就记下来",
+    "最低点从 0 开始，一路都不负，就不用先带油",
+    "交出最低点的相反数，就是出发前最少要带的油"
+   ],
+   "code": "class Solution:\n    def minStartFuel(self, gas: List[int], cost: List[int]) -> int:\n        fuel = 0\n        lowest = 0\n        for i in range(len(gas)):\n            fuel += gas[i] - cost[i]\n            lowest = min(lowest, fuel)\n        return -lowest",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minStartFuel：gas 是每站能加的油，cost 是到下一站要用的油，交出出发前最少带几升",
+    "3": "fuel 是「假设出发时油箱是空的」，开到现在油箱里的油，可能变成负数",
+    "4": "lowest 记 fuel 一路上最低到多少，起点 0（出发那一刻）",
+    "5": "按顺序一站一站开，i 是站号",
+    "6": "这一站加 gas[i] 升，再开到下一站用掉 cost[i] 升，净变化是两个数的差",
+    "7": "到下一站时油箱最低到多少，留小的",
+    "8": "最低点是负的几，出发前就要先带几升；一路都不负就是 0（-0 就是 0）"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是站的个数",
+   "why": "只开一圈，每站算一次；只用了 fuel 和 lowest 两个变量",
+   "traps": [
+    "要找的是一路上的最低点，不是最后的总和：中间掉得更低也要补",
+    "最低点要从 0 起步，一路都不负时答案是 0，不是负数",
+    "交出的是最低点的相反数，别忘了前面的负号",
+    "每一站要先加 gas 再减 cost 再比较，到下一站时油不能是负的"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 6)\n    return {'gas': [rng.randint(0, 5) for _ in range(n)], 'cost': [rng.randint(0, 5) for _ in range(n)]}"
+  },
+  "v7": {
+   "name": "单调栈加贪心买油",
+   "one": "每站只买刚好够开到下一个更便宜的站的油，装不下就装满",
+   "idea": "出门旅行，哪里油便宜就在哪里多买。到每个站，先看后面第一个比它更便宜的站在哪：如果这一段路需要的油油箱装得下，就只买刚好够开到那里的；装不下，就把油箱装满。用单调栈（栈里的油价从底到顶不变小）一趟找出每站「下一个更便宜的站」，用前缀和（把每段路的油累加起来）算出要的油。例子 price = [3,1,2]、cost = [2,2,2]、cap = 3：站 0 买 2 升花 6，站 1 买 3 升花 3，站 2 买 1 升花 2，共 11。",
+   "same": false,
+   "why_best": "这张卡现在的答案每个站都要往后一站一站数到更便宜的站，价钱一路涨时是 O(n²)。这里用单调栈一趟找出每站的下一个更便宜的站，再用前缀和 O(1) 算出要的油，总共 O(n)，每站至少要看一眼，没法更快。",
+   "steps": [
+    "有一段路要的油比 cap 还多，直接交出 -1",
+    "用前缀和 prefix 记每段路要的油，随时能算出一段路总共要多少",
+    "用单调栈找出每站后面第一个油价严格更低的站 cheaper[i]",
+    "每站算出到 cheaper[i] 要的油 need，买到 min(cap, need) 升为止",
+    "已有的油不用再买，买的升数乘单价加进总花费",
+    "油箱加上买的、减去这段路用的，开完一圈交出总花费"
+   ],
+   "code": "class Solution:\n    def minTripCost(self, price: List[int], cost: List[int], cap: int) -> int:\n        if max(cost) > cap:\n            return -1\n        n = len(cost)\n        prefix = [0] * (n + 1)\n        for i in range(n):\n            prefix[i + 1] = prefix[i] + cost[i]\n        cheaper = [n] * n\n        stack = []\n        for i in range(n):\n            while stack and price[i] < price[stack[-1]]:\n                cheaper[stack.pop()] = i\n            stack.append(i)\n        tank = 0\n        total_cost = 0\n        for i in range(n):\n            need = prefix[cheaper[i]] - prefix[i]\n            buy = max(0, min(cap, need) - tank)\n            total_cost += buy * price[i]\n            tank += buy - cost[i]\n        return total_cost",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minTripCost：price 是每站油价，cost 是每段路的油，cap 是油箱上限，交出最少花多少钱",
+    "3": "有一段路要的油比油箱装得下的还多",
+    "4": "怎么都开不完，交出 -1",
+    "5": "n 是站的个数，也是路段的个数",
+    "6": "prefix[i] 是前 i 段路一共要用的油，多留一格放 0",
+    "7": "把每段路要用的油从左往右累加",
+    "8": "前 i + 1 段 = 前 i 段 + 第 i 段",
+    "9": "cheaper[i] 是第 i 站后面第一个油价严格更低的站；找不到就是 n（路的终点）",
+    "10": "栈里放「还没找到更便宜的站」的站号，栈里的油价从底到顶不会变小（单调栈）",
+    "11": "从左往右看每个站",
+    "12": "栈顶的站比现在这站贵，说明它后面第一个更便宜的站就是 i",
+    "13": "pop() 取出栈顶站号，记下它的更便宜的站是 i",
+    "14": "i 自己还没找到更便宜的站，放进栈里等后面的站",
+    "15": "tank 是现在油箱里的油，一开始是空的",
+    "16": "total_cost 是到现在花的钱",
+    "17": "按顺序一站一站开",
+    "18": "从这站开到下一个更便宜的站（或终点）一共要的油：两个 prefix 相减",
+    "19": "在这站买到 min(cap, need) 升为止（装不下就装满），已有的不用买，也不会是负数",
+    "20": "买的升数乘这站的单价，加进总花费",
+    "21": "油箱加上买的，再减去开到下一站用掉的",
+    "22": "开完一圈，交出总花费"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是站的个数",
+   "why": "单调栈里每个站进出一次，主循环每站算一次；prefix、cheaper 和栈都最多装 n 个数",
+   "traps": [
+    "同价的站不算更便宜，要严格更便宜才停（用 <），同价的路段就一起在这站买",
+    "买的升数要先和 cap 取小，再减去油箱里已有的，并且不能是负的（外面套 max(0, ...)）",
+    "找不到更便宜的站时，要的油一直算到终点，所以 cheaper 的默认值是 n",
+    "有一段路要的油比 cap 大，开头就要交出 -1，不然买的油装不下"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 6)\n    return {'price': [rng.randint(1, 5) for _ in range(n)], 'cost': [rng.randint(1, 4) for _ in range(n)], 'cap': rng.randint(1, 9)}"
+  },
+  "u0": {
+   "name": "单调栈加贪心买油",
+   "one": "和上一题一样买油，只是出发有 init 升，到终点前要多备 init 升还车",
+   "idea": "做法和「油价不同的一圈」一样：每站只买刚好够开到下一个更便宜的站的油，装不下就装满。区别有两处：出发时油箱里已经有 init 升；回来要剩 init 升，相当于最后一段路要多备 init 升。所以算「要的油」时，如果后面没有更便宜的站（一直到终点），就多加 init。例子 price = [3,1,2]、cost = [1,2,1]、cap = 4、init = 1：站 0 够用不买，站 1 要 3+1=4 升，买 4 升花 4，站 2 够用，共 4。",
+   "same": false,
+   "why_best": "这张卡现在的答案每个站都要往后一站一站数到更便宜的站，价钱一路涨时是 O(n²)。这里用单调栈一趟找出每站的下一个更便宜的站，再用前缀和 O(1) 算出要的油，总共 O(n)，每站至少要看一眼，没法更快。",
+   "steps": [
+    "有一段路比 cap 长，或最后一段加 init 装不下，交出 -1",
+    "用前缀和 prefix 记每段路要的油，用单调栈找出每站的下一个更便宜的站",
+    "油箱一开始就有 init 升，不是空的",
+    "算 need：到下一个更便宜的站要的油；一直到终点的话再加 init",
+    "买到 min(cap, need) 升为止，已有的不用买，买的升数乘单价",
+    "油箱加上买的、减去这段路用的，开完一圈交出总花费"
+   ],
+   "code": "class Solution:\n    def minTripCost(self, price: List[int], cost: List[int], cap: int, init: int) -> int:\n        n = len(cost)\n        if max(cost) > cap or cost[-1] + init > cap:\n            return -1\n        prefix = [0] * (n + 1)\n        for i in range(n):\n            prefix[i + 1] = prefix[i] + cost[i]\n        cheaper = [n] * n\n        stack = []\n        for i in range(n):\n            while stack and price[i] < price[stack[-1]]:\n                cheaper[stack.pop()] = i\n            stack.append(i)\n        tank = init\n        total_cost = 0\n        for i in range(n):\n            need = prefix[cheaper[i]] - prefix[i]\n            if cheaper[i] == n:\n                need += init\n            buy = max(0, min(cap, need) - tank)\n            total_cost += buy * price[i]\n            tank += buy - cost[i]\n        return total_cost",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minTripCost：多了 init，出发时油箱里有 init 升，回来也要至少剩 init 升",
+    "3": "n 是站的个数，也是路段的个数",
+    "4": "有一段路的油比 cap 多；或者最后一段路加上要还的 init 升，油箱也装不下",
+    "5": "怎么都做不到，交出 -1",
+    "6": "prefix[i] 是前 i 段路一共要用的油，多留一格放 0",
+    "7": "把每段路要用的油从左往右累加",
+    "8": "前 i + 1 段 = 前 i 段 + 第 i 段",
+    "9": "cheaper[i] 是第 i 站后面第一个油价严格更低的站；找不到就是 n（路的终点）",
+    "10": "栈里放「还没找到更便宜的站」的站号，栈里的油价从底到顶不会变小（单调栈）",
+    "11": "从左往右看每个站",
+    "12": "栈顶的站比现在这站贵，说明它后面第一个更便宜的站就是 i",
+    "13": "pop() 取出栈顶站号，记下它的更便宜的站是 i",
+    "14": "i 自己还没找到更便宜的站，放进栈里等后面的站",
+    "15": "tank 是现在油箱里的油，出发时就有 init 升",
+    "16": "total_cost 是到现在花的钱",
+    "17": "按顺序一站一站开",
+    "18": "从这站开到下一个更便宜的站（或终点）一共要的油：两个 prefix 相减",
+    "19": "后面没有更便宜的站，这一段一直到终点",
+    "20": "到终点时还要剩 init 升还车，所以要的油再多算 init 升",
+    "21": "在这站买到 min(cap, need) 升为止（装不下就装满），已有的不用买，也不会是负数",
+    "22": "买的升数乘这站的单价，加进总花费",
+    "23": "油箱加上买的，再减去开到下一站用掉的",
+    "24": "开完一圈，交出总花费"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是站的个数",
+   "why": "单调栈里每个站进出一次，主循环每站算一次；prefix、cheaper 和栈都最多装 n 个数",
+   "traps": [
+    "还车要剩 init 升，只在「一直算到终点」的那些站的 need 里加 init，别每站都加",
+    "油箱一开始有 init 升，tank 要从 init 起步，不是 0",
+    "最后一段路加上 init 也不能超过 cap，不然怎么买都不够，要交出 -1",
+    "同价的站不算更便宜，要严格更便宜才停（用 <）"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 6)\n    cap = rng.randint(1, 9)\n    return {'price': [rng.randint(1, 5) for _ in range(n)], 'cost': [rng.randint(1, 4) for _ in range(n)], 'cap': cap, 'init': rng.randint(0, cap)}"
+  }
+ }
+}

@@ -1,0 +1,138 @@
+{
+ "id": "ext-maximum-number-of-weeks-for-which-you-can-work",
+ "cards": {
+  "v2": {
+   "name": "只看最大项目和其余",
+   "one": "比一比最大的项目和其余项目的任务总数，决定要不要休息、一共几周",
+   "idea": "像排班：每周最多做一个任务，可以休息，但连着两周不能做同一个项目。任务最多的项目有 biggest 个，其余项目的任务加起来是 rest，它们像隔板。biggest 不超过 rest + 1，隔板够用，一周都不休息，用 total 周。超过了，最大项目的任务之间要隔一周（做别的或休息），共 biggest * 2 - 1 周。例子 [5,2,1]：total = 8，biggest = 5，rest = 3；5 > 4，答案 5 * 2 - 1 = 9。",
+   "same": true,
+   "why_best": "暴力一周一周模拟，任务数可以很大，根本跑不完。这里只算 sum 和 max，是 O(n) 时间、O(1) 空间，每个数至少要看一眼，没法更快。这张卡现在的答案也是这个思路，已经是最优。",
+   "steps": [
+    "用 sum 算出所有任务的总数 total，用 max 找出最大项目的任务数 biggest",
+    "算出其他项目的任务总数 rest = total - biggest",
+    "biggest 不超过 rest + 1，隔板够用，一周都不用休息，交出 total",
+    "否则最大项目的任务之间要隔 biggest - 1 周，交出 biggest * 2 - 1"
+   ],
+   "code": "class Solution:\n    def minWeeksToFinish(self, milestones: list[int]) -> int:\n        total = sum(milestones)\n        biggest = max(milestones)\n        rest = total - biggest\n        if biggest <= rest + 1:\n            return total\n        return biggest * 2 - 1",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：milestones 是每个项目的任务数，交出做完所有任务最少要几周",
+    "3": "total 是所有任务的总数；sum 把列表里的数加起来",
+    "4": "biggest 是任务最多的那个项目的任务数；max 取列表里最大的数",
+    "5": "rest 是其他项目的任务总数，它们像「隔板」，把最大项目的任务隔开",
+    "6": "最大的项目最多需要 rest + 1 个位置（两头各一个），不超过就不用休息",
+    "7": "每周都能做一个任务，做完正好 total 周",
+    "8": "否则最大项目的 biggest 个任务之间要隔 biggest - 1 周（做别的或休息），共 biggest * 2 - 1 周"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 milestones 的长度",
+   "why": "sum 和 max 各扫一遍；只存了 total、biggest、rest 三个数",
+   "traps": [
+    "能休息时最大项目放不下，答案是 biggest * 2 - 1，不是不能休息时的 rest * 2 + 1",
+    "判断用 biggest <= rest + 1，等于 rest + 1 时刚好不用休息",
+    "rest 是除了最大项目以外所有任务的总数，要用 total 减 biggest"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 5)\n    return {'milestones': [rng.randint(1, 9) for _ in range(n)]}"
+  },
+  "v7": {
+   "name": "最多优先加冷却队列",
+   "one": "每周做剩得最多的可做项目，做完放进冷却队列，隔 gap 周后才能回来",
+   "idea": "原来的公式只管「不连着」，gap 变大就不灵了，只能一周一周模拟。想多做几周，每周应该做剩得最多的项目，不然最大的项目最后会剩下做不完。用大根堆（每次弹出最大的）装现在能做的项目；做了一个任务后，项目还有剩，就放进冷却队列，到第 week + gap + 1 周才能回来。哪一周堆是空的就停下。例子 [5,2,1]、gap = 2：第 0、1、2 周做 5、2、1 三个项目，第 3 周 5 回来，第 4 周 2 回来，第 5 周没有可做的，答案 5。",
+   "same": true,
+   "why_best": "暴力试所有做法是指数级。每周贪心做剩得最多的，堆每次进出 O(log n)，最多 total 周，是 O(n + total log n)。还有「二分周数 + 公式」的做法，时间和 total 无关，但公式很绕，面试一般不要求。这张卡现在的答案也是这个思路（只多存了项目编号），已经是标准写法。",
+   "steps": [
+    "把每个项目的任务数取负数放进堆 available，再整理成堆",
+    "准备冷却队列 cooling，放「哪一周回来，还剩几个」",
+    "一周一周往后走：先把冷却结束的项目放回堆里",
+    "堆是空的，这周没活可做，交出现在的周数",
+    "否则弹出剩得最多的项目做一个任务，还有剩就放进冷却队列，第 week + gap + 1 周回来",
+    "所有任务都做完，交出 total"
+   ],
+   "code": "import heapq\nfrom collections import deque\n\n\nclass Solution:\n    def numberOfWeeks(self, milestones: list[int], gap: int) -> int:\n        total = sum(milestones)\n        available = []\n        for count in milestones:\n            available.append(-count)\n        heapq.heapify(available)\n        cooling = deque()\n        for week in range(total):\n            while cooling and cooling[0][0] <= week:\n                heapq.heappush(available, cooling.popleft()[1])\n            if not available:\n                return week\n            remaining = -heapq.heappop(available)\n            remaining -= 1\n            if remaining > 0:\n                cooling.append((week + gap + 1, -remaining))\n        return total",
+   "lines": {
+    "1": "引入 heapq（堆工具），用它每次取出剩得最多的项目",
+    "2": "引入 deque（双端队列），从队头取、往队尾放都很快",
+    "5": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "6": "定义方法：milestones 是每个项目的任务数，gap 是做过后要隔的周数，交出最多能工作几周",
+    "7": "total 是所有任务的总数，最多工作 total 周",
+    "8": "available 是现在能做的项目；用堆装，每次取剩得最多的",
+    "9": "一个一个看每个项目的任务数",
+    "10": "堆每次弹出最小的数，所以放负数，这样剩得最多的先弹出",
+    "11": "heapify 一次把列表整理成堆，比一个一个放进去快",
+    "12": "cooling 是冷却队列：放（哪一周才能回来，负的剩余数）",
+    "13": "一周一周往后走，week 从 0 开始数；最多走 total 周",
+    "14": "队头的项目冷却结束了（回来的周数不晚于现在）",
+    "15": "取出队头，把它的负剩余数放回堆里；popleft()[1] 取的是元组里的第二项",
+    "16": "堆是空的，这周没有项目可做",
+    "17": "停下，已经工作了 week 周（周数从 0 开始，所以正好是个数）",
+    "18": "弹出剩得最多的项目，加负号变回正数",
+    "19": "这周做掉它的一个任务",
+    "20": "这个项目还有任务没做完",
+    "21": "放进冷却队列，第 week + gap + 1 周才能回来；剩余数再变成负数",
+    "22": "所有任务都做完了，一共工作 total 周"
+   },
+   "t": "O(n + total * log n)",
+   "s": "O(n)",
+   "def": "n 是 milestones 的长度，total 是 milestones 里所有数的和",
+   "why": "最多走 total 周，每周堆进出各一次，每次 O(log n)；开头建堆 O(n)；堆和冷却队列一共最多装 n 个项目",
+   "traps": [
+    "回来的周数是 week + gap + 1：gap 是 1 时，下一周还不能做它",
+    "要先把冷却结束的放回堆，再判断堆是不是空，顺序反了会提早停下",
+    "做完的项目（剩 0 个）不用再放进冷却队列",
+    "堆里放的是负数，弹出后要记得变回正数再减 1"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 4)\n    return {'milestones': [rng.randint(1, 7) for _ in range(n)], 'gap': rng.randint(1, 3)}"
+  },
+  "u0": {
+   "name": "最多优先取 w 个",
+   "one": "每周从能做的项目里取剩得最多的 w 个各做一个，做完放进冷却队列",
+   "idea": "和每周只做 1 个时一样，用大根堆（每次弹出最大的）加冷却队列。区别是每周要做 w 个不同的项目：先看现在能做的项目够不够 w 个，不够就停下；够了就连着弹出剩得最多的 w 个，各做一个任务。弹出的项目互不相同，同一周就不会做同一个项目两次。还有剩的放进冷却队列，第 week + gap + 1 周回来。例子 [5,5,1,1]、gap = 1、w = 2：第 0 周做两个 5，第 1 周做两个 1，第 2 周两个 5 回来再做，第 3 周堆空，答案 3。",
+   "same": true,
+   "why_best": "暴力试所有搭配是指数级。每周贪心取剩得最多的 w 个，堆进出的总次数不超过任务总数 total，每次 O(log m)，是 O(m + total log m)。这张卡现在的答案也是这个思路，已经是这类「冷却」题的标准写法。",
+   "steps": [
+    "把每个项目的任务数取负数放进堆 available，再整理成堆",
+    "准备冷却队列 cooling，放「哪一周回来，还剩几个」",
+    "一周一周往后走：先把冷却结束的项目放回堆里",
+    "堆里的项目不够 w 个，凑不齐这周的任务，交出现在的周数",
+    "否则连着弹出剩得最多的 w 个项目各做一个，还有剩的放进冷却队列",
+    "所有任务都做完，交出 total"
+   ],
+   "code": "import heapq\nfrom collections import deque\n\n\nclass Solution:\n    def numberOfWeeks(self, milestones: list[int], gap: int, w: int) -> int:\n        total = sum(milestones)\n        available = []\n        for count in milestones:\n            available.append(-count)\n        heapq.heapify(available)\n        cooling = deque()\n        for week in range(total):\n            while cooling and cooling[0][0] <= week:\n                heapq.heappush(available, cooling.popleft()[1])\n            if len(available) < w:\n                return week\n            for _ in range(w):\n                remaining = -heapq.heappop(available)\n                remaining -= 1\n                if remaining > 0:\n                    cooling.append((week + gap + 1, -remaining))\n        return total",
+   "lines": {
+    "1": "引入 heapq（堆工具），用它每次取出剩得最多的项目",
+    "2": "引入 deque（双端队列），从队头取、往队尾放都很快",
+    "5": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "6": "定义方法：w 是每周要同时做几个任务，其他参数和原来一样",
+    "7": "total 是所有任务的总数，每周至少做 1 个，最多工作 total 周",
+    "8": "available 是现在能做的项目；用堆装，每次取剩得最多的",
+    "9": "一个一个看每个项目的任务数",
+    "10": "堆每次弹出最小的数，所以放负数，这样剩得最多的先弹出",
+    "11": "heapify 一次把列表整理成堆，比一个一个放进去快",
+    "12": "cooling 是冷却队列：放（哪一周才能回来，负的剩余数）",
+    "13": "一周一周往后走，week 从 0 开始数",
+    "14": "队头的项目冷却结束了（回来的周数不晚于现在）",
+    "15": "取出队头，把它的负剩余数放回堆里；popleft()[1] 取的是元组里的第二项",
+    "16": "能做的项目不够 w 个，凑不齐这周的任务",
+    "17": "停下，已经工作了 week 周",
+    "18": "这周要连着取 w 个不同的项目；_ 表示只要重复次数",
+    "19": "弹出剩得最多的项目，加负号变回正数；取走就不在堆里，同一周不会再取到它",
+    "20": "这周做掉它的一个任务",
+    "21": "这个项目还有任务没做完",
+    "22": "放进冷却队列，第 week + gap + 1 周才能回来；剩余数再变成负数",
+    "23": "所有任务都做完了，一共工作 total 周"
+   },
+   "t": "O(m + total * log m)",
+   "s": "O(m)",
+   "def": "m 是 milestones 的长度，total 是 milestones 里所有数的和",
+   "why": "每做一个任务堆进出各一次，总共不超过 total 次，每次 O(log m)；开头建堆 O(m)；堆和冷却队列一共最多装 m 个项目",
+   "traps": [
+    "做完任务的项目不能马上放回堆，要放进冷却队列，不然同一周会再取到它",
+    "先把冷却结束的放回堆，再判断够不够 w 个，顺序反了会提早停下",
+    "回来的周数是 week + gap + 1，同一周取的 w 个项目都要一起冷却",
+    "堆里放的是负数，弹出后要记得变回正数再减 1"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 5)\n    return {'milestones': [rng.randint(1, 6) for _ in range(n)], 'gap': rng.randint(1, 3), 'w': rng.randint(1, 3)}"
+  }
+ }
+}

@@ -1,0 +1,105 @@
+{
+ "id": "ext-minimum-cost-to-split-an-array",
+ "cards": {
+  "v2": {
+   "name": "按段数分层的 DP",
+   "one": "一层一层算「最多切成 g 段」的最少花费，每层只留上一层",
+   "idea": "像一层一层往上搭：每一轮的表 best[end] 记「前 end 个数最多切成这么多段」的最少花费。最后一段是第 start 到 end - 1 个数，花费是上一轮 best[start] 加 k 再加这一段的代价 trimmed（去掉只出现一次的数后剩几个）。start 从右往左走，代价能一路更新。做 p 轮就是最多 p 段。例子 nums = [0,0,1,1]、k = 1：p = 2 时切 [0] 和 [0,1,1]，花 1 + 3 = 4；p = 3 时切 [0]、[0,1]、[1]，花 3。",
+   "same": false,
+   "why_best": "暴力做法试遍所有切法，是指数级的。这里每轮、每个 end、每个 start 各算一次（代价一路更新，O(1)），是 O(p * n²)。网站上的答案时间一样，但把每一轮都留着，空间 O(p * n)；每轮只用上一轮，只留两张表，空间降到 O(n)。",
+   "steps": [
+    "best[i] 记前 i 个数最多切成当前这么多段的最少花费，best[0] = 0",
+    "每一轮多允许切一段，建一张新表 new_best",
+    "对每个 end，让 start 从 end - 1 往左走，用 count 一路更新这一段的代价 trimmed",
+    "new_best[end] 取 best[start] + k + trimmed 里最小的",
+    "做 p 轮，交出 best[n]"
+   ],
+   "code": "class Solution:\n    def minCost(self, nums: List[int], k: int, p: int) -> int:\n        n = len(nums)\n        best = [0] + [float(\"inf\")] * n\n        for _ in range(p):\n            new_best = [0] + [float(\"inf\")] * n\n            for end in range(1, n + 1):\n                count = [0] * n\n                trimmed = 0\n                for start in range(end - 1, -1, -1):\n                    x = nums[start]\n                    count[x] += 1\n                    if count[x] == 2:\n                        trimmed += 2\n                    elif count[x] > 2:\n                        trimmed += 1\n                    new_best[end] = min(new_best[end], best[start] + k + trimmed)\n            best = new_best\n        return best[n]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一排数，k 是每段的固定花费，p 是最多切成几段，交出最少总花费",
+    "3": "n 是数的个数",
+    "4": "best[i] 记：前 i 个数切成「现在这么多段」的最少花费；best[0] = 0（还没有数，不用花钱），其他先设无穷大",
+    "5": "做 p 轮，每一轮比上一轮多允许切一段",
+    "6": "new_best 是新一轮的表，开头还是 0：前面一个数都没切时，可以少用一段",
+    "7": "end 是这一段的右端（不含），从 1 走到 n",
+    "8": "count 记这一段里每个数出现了几次（题目保证数都比 n 小，所以开 n 格就够）",
+    "9": "trimmed 是这一段去掉只出现一次的数后，还剩几个数",
+    "10": "start 从 end - 1 往左走，一次多放进这一段一个数，这一段是第 start 到 end - 1 个",
+    "11": "x 是刚放进这一段的数",
+    "12": "x 出现的次数加 1",
+    "13": "x 刚好出现第 2 次：它和前面那个都不再是「只出现一次」，一下多留下 2 个",
+    "14": "trimmed 加 2",
+    "15": "x 出现第 3 次或更多次：只多留下 1 个",
+    "16": "trimmed 加 1",
+    "17": "这一段是最后一段：花费 = 前 start 个数的最少花费 + k + trimmed，和已有的比，取小的",
+    "18": "这一轮算完，换成新的一轮，旧表可以扔掉",
+    "19": "p 轮之后，best[n] 就是最多切成 p 段的最少总花费"
+   },
+   "t": "O(p * n^2)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度，p 是最多切成的段数",
+   "why": "一共 p 轮，每轮 end 和 start 两层循环共 n² 步，每步 O(1) 更新代价；只留两张长 n + 1 的表和一张 count 表",
+   "traps": [
+    "代价怎么算：某个数出现第 2 次时一下加 2，第 3 次起每次加 1",
+    "新一轮的第 0 格要是 0，表示前面一个数都没切，可以少用一段",
+    "每轮都要新建 new_best，旧表还要读，不能边读边改",
+    "count 表要对每个 end 重新建，开 n 格，因为数字都比 n 小"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    return {'nums': [rng.randint(0, min(n - 1, rng.choice([1, 2, 3, 8]))) for _ in range(n)], 'k': rng.randint(1, 5), 'p': rng.randint(1, min(n + 1, 5))}"
+  },
+  "v3": {
+   "name": "动态规划加记切点",
+   "one": "best 记最少花费，cut 记最后一段的起点，最后沿着 cut 倒推每段的长度",
+   "idea": "还是「最后一段从哪里切」：best[end] 记前 end 个数的最少花费，cut[end] 记它取最少时最后一段从哪里开始。算完以后从 end = n 开始，沿着 cut 一步步往回跳，每跳一步就得到一段的长度，最后反过来就是从左到右。start 从大往小试，花费要严格更小才更新，平局时先试到的（最后一段更短的）留下。例子 nums = [0,0,1,1]、k = 1：最少花 3，切成 [0]、[0,1]、[1]，交出 [1,2,1]。",
+   "same": true,
+   "why_best": "暴力做法试遍所有切法，是指数级的。这里每个 end 往左扫一遍 start，代价一路更新，是 O(n²)；记下切点再倒推，只多 O(n)。网站上这张卡的答案也是这个思路，已经是最优。",
+   "steps": [
+    "best[end] 记前 end 个数的最少花费，cut[end] 记最优时最后一段的起点",
+    "每个 end，让 start 从 end - 1 往左走，一路更新这一段的代价 trimmed",
+    "花费 best[start] + k + trimmed 严格更小时，才更新 best 和 cut",
+    "从 end = n 开始，沿着 cut 往回跳，每跳一步记下这一段的长度",
+    "记下的长度是从右往左的，反过来再交出"
+   ],
+   "code": "class Solution:\n    def bestSplit(self, nums: List[int], k: int) -> List[int]:\n        n = len(nums)\n        best = [0] + [float(\"inf\")] * n\n        cut = [0] * (n + 1)\n        for end in range(1, n + 1):\n            count = [0] * n\n            trimmed = 0\n            for start in range(end - 1, -1, -1):\n                x = nums[start]\n                count[x] += 1\n                if count[x] == 2:\n                    trimmed += 2\n                elif count[x] > 2:\n                    trimmed += 1\n                cost = best[start] + k + trimmed\n                if cost < best[end]:\n                    best[end] = cost\n                    cut[end] = start\n        sizes = []\n        end = n\n        while end > 0:\n            sizes.append(end - cut[end])\n            end = cut[end]\n        return sizes[::-1]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一排数，k 是每段的固定花费，交出每一段有几个数",
+    "3": "n 是数的个数",
+    "4": "best[i] 记：前 i 个数的最少花费；best[0] = 0，其他先设无穷大",
+    "5": "cut[i] 记：前 i 个数取最少花费时，最后一段从第几个数开始",
+    "6": "end 是这一段的右端（不含），从 1 走到 n",
+    "7": "count 记这一段里每个数出现了几次（题目保证数都比 n 小，所以开 n 格就够）",
+    "8": "trimmed 是这一段去掉只出现一次的数后，还剩几个数",
+    "9": "start 从 end - 1 往左走，一次多放进这一段一个数；先试的是最短的最后一段",
+    "10": "x 是刚放进这一段的数",
+    "11": "x 出现的次数加 1",
+    "12": "x 刚好出现第 2 次：它和前面那个都不再是「只出现一次」，一下多留下 2 个",
+    "13": "trimmed 加 2",
+    "14": "x 出现第 3 次或更多次：只多留下 1 个",
+    "15": "trimmed 加 1",
+    "16": "最后一段是第 start 到 end - 1 个：花费 = 前 start 个数的最少花费 + k + trimmed",
+    "17": "必须严格更小才更新：平局时先试到的（最后一段更短的）不会被换掉",
+    "18": "记下新的最少花费",
+    "19": "记下这时最后一段从 start 开始",
+    "20": "sizes 装每一段的长度，倒着装",
+    "21": "从最右边 end = n 开始倒推",
+    "22": "还没退到最左边，就继续",
+    "23": "最后一段的长度 = end - cut[end]",
+    "24": "跳到最后一段的前面，看前一段",
+    "25": "倒着装的，用 [::-1]（切片：倒过来）翻成从左到右再交出"
+   },
+   "t": "O(n^2)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "end 和 start 两层循环共 n² 步，每步 O(1) 更新代价；best、cut、count 的长度都是 n；倒推最多 n 步",
+   "traps": [
+    "必须用 <，不能用 <=：start 从大到小，先试到的段更短，平局不能被换掉",
+    "答案要 [::-1] 反过来，倒推得到的是从右到左的顺序",
+    "cut[end] 是最后一段的起点，段长是 end - cut[end]",
+    "代价：第 2 次出现加 2，第 3 次起每次加 1"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    return {'nums': [rng.randint(0, min(n - 1, rng.choice([1, 2, 3, 9]))) for _ in range(n)], 'k': rng.randint(1, 5)}"
+  }
+ }
+}

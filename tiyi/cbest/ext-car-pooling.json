@@ -1,0 +1,104 @@
+{
+ "id": "ext-car-pooling",
+ "cards": {
+  "v2": {
+   "name": "差分字典 + 排序",
+   "one": "只记有上下车的地点的人数变化，排好序一路加起来看有没有超载",
+   "idea": "原来地点少，可以开一排牌子；现在地点到 10 亿，但真正有人上下车的地点最多 2n 个。用字典 change 只记这些地点：上车的地方加人数，下车的地方减人数。再把有记录的地点从小到大排好，一路累加，车上人数超过 capacity 就不行。例子 trips = [[2,1,5],[3,5,1000000000]]、capacity = 3：地点 1 加 2，地点 5 先减 2 再加 3（净加 1），地点 10 亿减 3；累加是 2、3、0，都不超过 3，交出 True。",
+   "same": true,
+   "why_best": "暴力做法把 10 亿个位置都扫一遍，又慢又占内存。这里字典只存有变化的地点，最多 2n 个，排序 O(n log n)，空间 O(n)，和地点编号多大没关系。这张卡现在的答案已经是这个做法，已经是最优思路。",
+   "steps": [
+    "用字典 change 记每个地点的人数变化，没出现过的地点默认是 0",
+    "每趟行程：上车地点加 people，下车地点减 people",
+    "in_car 记车上现在有几个人，一开始是 0",
+    "把有变化的地点用 sorted 从小到大排好，一个个看",
+    "in_car 加上这个地点的变化；超过 capacity 就交出 False",
+    "都没超，交出 True"
+   ],
+   "code": "from collections import defaultdict\n\n\nclass Solution:\n    def carPooling(self, trips: list[list[int]], capacity: int) -> bool:\n        change = defaultdict(int)\n        for people, start, end in trips:\n            change[start] += people\n            change[end] -= people\n        in_car = 0\n        for spot in sorted(change):\n            in_car += change[spot]\n            if in_car > capacity:\n                return False\n        return True",
+   "lines": {
+    "1": "引入 defaultdict：字典里没有的键，会自动先当成默认值（这里是 0）",
+    "4": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "5": "定义方法 carPooling：trips 每趟是 [人数, 上车, 下车]，capacity 是座位数，交出能不能接送完",
+    "6": "change：地点 → 这个地点车上人数的变化；int 让没出现过的地点自动是 0",
+    "7": "一趟趟行程看：一次拿出人数、上车地点、下车地点",
+    "8": "上车地点：车上多了 people 个人",
+    "9": "下车地点：车上少了 people 个人",
+    "10": "in_car：车上现在的人数",
+    "11": "sorted(change) 把有变化的地点从小到大排好，车从西往东开就是这个顺序",
+    "12": "到了这个地点，同一地点先下后上，一起算净变化",
+    "13": "车上人数超过座位数",
+    "14": "装不下，交出 False",
+    "15": "一路都没超载，交出 True"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 trips 的长度",
+   "why": "字典最多记 2n 个地点，排序它们 O(n log n)，再扫一遍 O(n)；字典最多装 2n 项",
+   "traps": [
+    "不能开长度 10 亿的列表，要用字典，只存有变化的地点",
+    "同一个地点的下车和上车加在同一个数里，排好后再检查，才是先下后上",
+    "sorted(change) 排的是键（地点），变化量要用 change[spot] 取",
+    "下车的地点是减 people，不是加，别写反"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 6)\n    scale = rng.choice([1, 1, 10 ** 8])\n    trips = []\n    for _ in range(n):\n        start = rng.randint(0, 12)\n        end = start + rng.randint(1, 8)\n        trips.append([rng.randint(1, 5), start * scale, end * scale])\n    return {'trips': trips, 'capacity': rng.randint(2, 12)}"
+  },
+  "v5": {
+   "name": "扫描地点 + 堆",
+   "one": "从左往右扫地点，超载就把下车最远的乘客踢下去，座位让给更近的人",
+   "idea": "把每个乘客看成一段路。从左往右扫每个地点，车上超员了怎么办？踢掉「要坐得最远」的人：他占座位最久，踢他对后面的人影响最小。堆（能立刻拿出最大的那一个的容器）按「下车地点越远越靠前」放着上车的人，超员就拿出堆顶，踢掉够用的人数。被踢的人不会再下车，要把他们原来的下车记录抵消。例子 capacity = 4、[[2,1,5],[3,3,7]]：地点 3 车上 5 人，超 1 人，踢走去 7 的 1 人，最后接送 2 + 2 = 4 人。",
+   "same": true,
+   "why_best": "暴力做法试每个人接不接，是指数级。这里用贪心：超载时踢走下车最远的人，每一组人最多进出堆几次，是 O((L + n) log n)，L 是地点范围 1001。这张卡现在的答案已经是这个标准贪心，已经是最优思路。",
+   "steps": [
+    "change[地点] 记人数变化，boarding[地点] 记在这里上车的（-下车地点, 人数）",
+    "total 记全部乘客数；从地点 0 扫到 1000，in_car 加上这个地点的变化",
+    "把这个地点上车的人放进堆 carried，存 -下车地点，堆顶就是下车最远的",
+    "in_car 超过 capacity，就取出堆顶那组，踢走 cut = min(人数, 超出的数) 个人",
+    "踢走的人少坐了这一程：dropped 加 cut，在他们的下车地点把 change 加回 cut",
+    "这组还有人剩下，就把剩下的放回堆里；还超员就继续踢",
+    "全部扫完，交出 total - dropped"
+   ],
+   "code": "import heapq\n\n\nclass Solution:\n    def maxPassengers(self, trips: list[list[int]], capacity: int) -> int:\n        change = [0] * 1001\n        boarding = [[] for _ in range(1001)]\n        total = 0\n        for people, start, end in trips:\n            change[start] += people\n            change[end] -= people\n            boarding[start].append((-end, people))\n            total += people\n        in_car = 0\n        carried = []\n        dropped = 0\n        for spot in range(1001):\n            in_car += change[spot]\n            for group in boarding[spot]:\n                heapq.heappush(carried, group)\n            while in_car > capacity:\n                neg_end, people = heapq.heappop(carried)\n                cut = min(people, in_car - capacity)\n                in_car -= cut\n                dropped += cut\n                change[-neg_end] += cut\n                if people > cut:\n                    heapq.heappush(carried, (neg_end, people - cut))\n        return total - dropped",
+   "lines": {
+    "1": "引入 heapq（堆工具）：heappush 往堆里放一个数，heappop 取出最小的那个",
+    "4": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "5": "定义方法 maxPassengers：trips 每趟是 [人数, 上车, 下车]，交出最多能接送的乘客数",
+    "6": "change[地点]：这个地点车上人数的变化，地点是 0 到 1000",
+    "7": "boarding[地点]：在这个地点上车的人（各用一个空列表，不能写成 [[]] * 1001）",
+    "8": "total：所有乘客一共多少人",
+    "9": "一趟趟行程看：一次拿出人数、上车地点、下车地点",
+    "10": "上车地点：车上多了 people 个人",
+    "11": "下车地点：车上少了 people 个人",
+    "12": "记下这组人在 start 上车；存 -end，之后堆顶就是下车最远的",
+    "13": "先把所有人都算进总数，后面再减去被踢的",
+    "14": "in_car：车上现在的人数",
+    "15": "carried：车上这些人的堆，heapq 是小顶堆，存了 -end 所以最远的在堆顶",
+    "16": "dropped：一共踢走了多少人",
+    "17": "从西往东，一个地点一个地点扫",
+    "18": "到了这个地点，先下后上，一起算净变化",
+    "19": "看在这个地点上车的每一组人",
+    "20": "把这组（-下车地点, 人数）放进堆",
+    "21": "车上人太多，就要踢人，直到不超员",
+    "22": "取出堆顶：下车最远的那一组",
+    "23": "要踢的人数：超出的人数，但不能比这组的人还多",
+    "24": "这些人不上车，车上人数减少",
+    "25": "记下又踢走了 cut 个人",
+    "26": "这些人不会在下车地点下车，把那里的人数变化加回去",
+    "27": "这一组还有人没被踢",
+    "28": "把剩下的人放回堆里，后面超员时还可能再踢",
+    "29": "总人数减去被踢的，就是最多能接送的人数"
+   },
+   "t": "O((L + n) * log n)",
+   "s": "O(L + n)",
+   "def": "L 是地点的个数（0 到 1000，共 1001 个），n 是 trips 的长度",
+   "why": "要扫 L 个地点；每一组人最多进出堆几次，每次 log n。数组最多 L 项，堆里最多 n 组",
+   "traps": [
+    "要踢的是下车最远的人，不是人数最多的，也不是最后上车的",
+    "堆里存 -end：heapq 只有小顶堆，取负数才能让最远的排在堆顶",
+    "被踢的人不会再下车，要把下车地点的 change 加回 cut，否则会多减一次人",
+    "同一个地点的下车和上车一起算进 change，所以是先下后上"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 6)\n    trips = []\n    for _ in range(n):\n        start = rng.randint(0, 12)\n        trips.append([rng.randint(1, 4), start, start + rng.randint(1, 8)])\n    return {'trips': trips, 'capacity': rng.randint(1, 6)}"
+  }
+ }
+}

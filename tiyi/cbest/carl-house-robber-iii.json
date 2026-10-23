@@ -1,0 +1,183 @@
+{
+ "id": "carl-house-robber-iii",
+ "cards": {
+  "v0": {
+   "name": "树形动态规划",
+   "one": "每家向爸爸报两个数：我不偷时最多赚多少、我偷时最多赚多少",
+   "idea": "像从树叶往树根一层层汇报：每家都向爸爸报两个数，「我不偷，我这棵小树最多净赚多少」和「我偷，我这棵小树最多净赚多少」。爸爸偷的话，每个孩子可以选不偷，或者也偷但扣 fine；爸爸不偷的话，孩子随便选更大的。例子 root = [3,4,5]、fine = 1：两个孩子是叶子；树根偷是 3 + (4 - 1) + (5 - 1) = 10，不偷是 4 + 5 = 9，交出 10。",
+   "same": true,
+   "why_best": "暴力做法把每家偷或不偷的组合全试一遍，是 O(2^n)。这里每家只算一次、只和两个孩子打交道，是 O(n)；每家至少要看一眼，没法更快。这张卡现在的答案就是这个做法，已经是最优，这里只是把变量名写得更清楚。",
+   "steps": [
+    "遇到空位，两种情况的钱都是 0，直接报 (0, 0)",
+    "先算左孩子和右孩子，各拿到它们「不偷、偷」两个数",
+    "这家不偷：左右孩子各取两个数里更大的，再加起来",
+    "这家偷：加上自己的钱，每个孩子在「不偷」和「偷了扣 fine」里取更大的",
+    "把「不偷、偷」一起交给爸爸，树根的两个数里取更大的就是答案"
+   ],
+   "code": "class Solution:\n    def rob(self, root: Optional[TreeNode], fine: int) -> int:\n        def dfs(node):\n            if node is None:\n                return 0, 0\n            left_skip, left_steal = dfs(node.left)\n            right_skip, right_steal = dfs(node.right)\n            skip = max(left_skip, left_steal) + max(right_skip, right_steal)\n            steal = node.val + max(left_skip, left_steal - fine) + max(right_skip, right_steal - fine)\n            return skip, steal\n\n        return max(dfs(root))",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 rob：root 是树根，fine 是相连两家都偷的罚款，交出最多净赚多少",
+    "3": "帮手函数 dfs：处理 node 这棵小树，交出一对数（这家不偷的最大收入，这家偷的最大收入）",
+    "4": "走到空位了吗？",
+    "5": "空位没有房子，两种情况都是 0；return 0, 0 一次交出两个数",
+    "6": "先算左孩子那棵小树，一次接住它的两个数",
+    "7": "再算右孩子那棵小树，同样接住两个数",
+    "8": "这家不偷：左右孩子自由选，各取偷或不偷里更大的，再加起来",
+    "9": "这家偷：加上自己的钱；孩子要么不偷，要么也偷但扣 fine，取更大的",
+    "10": "把这家的两种结果一起交给爸爸",
+    "12": "树根的两个数里取更大的，就是最多净赚；max 可以直接比较一对数"
+   },
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的节点数，h 是树的高度",
+   "why": "每个节点只算一次；递归一路往下走到最深一层，栈最多叠 h 层",
+   "traps": [
+    "爸爸偷、孩子也偷才扣 fine；爸爸不偷时，孩子偷不用扣",
+    "爸爸偷时，孩子要在「不偷」和「偷了再扣 fine」里取大，不能直接加孩子偷的数",
+    "最后要在树根的两个数里取更大的，不能只交出偷树根那一个"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef gen(rng):\n    n = rng.randint(1, 12)\n    pool = [rng.randint(0, 9) for _ in range(n)]\n    tree = rand_tree(rng, n, pool)\n    return {'root': to_level(tree), 'fine': rng.randint(0, 8)}"
+  },
+  "v6": {
+   "name": "拆成两条直线",
+   "one": "环拆成两条直线：不偷第一家、不偷最后一家，各算一次取大的",
+   "idea": "房子围成圈，第一家和最后一家挨着，不能同时偷。那就分两种情况：第一家不偷，只在后面的房子里偷；最后一家不偷，只在前面的房子里偷。每种情况都是一条直线，用两个数边走边记：「这家不偷」和「这家偷」时最多赚多少。偷一家实际赚 nums[i] - cost，可能是负数，所以也可以不偷。例子 nums = [4,1,3,5]、cost = 1：不偷最后一家，偷 4 和 3，赚 3 + 2 = 5；不偷第一家最多赚 4。取大的，交出 5。",
+   "same": false,
+   "why_best": "暴力做法把每家偷或不偷全试一遍，是 O(2^n)。这张卡现在的答案时间也是 O(n)，但用递归，还要复制两份切片，额外空间是 O(n)，房子多了递归还会太深。这里用循环加两个变量滚动，额外空间降到 O(1)。",
+   "steps": [
+    "写小函数 rob_line(start, end)，只看 nums 里从 start 到 end - 1 这一条直线",
+    "用 skip 记「这家不偷」、steal 记「这家偷」时最多赚多少，开头都是 0",
+    "每到一家：新的 steal 是上一家的 skip 加 nums[i] - cost",
+    "新的 skip 是上一家 skip 和 steal 里更大的；走完交出两个数里更大的",
+    "第一次不看第一家，第二次不看最后一家，两次结果取更大的"
+   ],
+   "code": "class Solution:\n    def rob(self, nums: List[int], cost: int) -> int:\n        def rob_line(start, end):\n            skip = 0\n            steal = 0\n            for i in range(start, end):\n                skip, steal = max(skip, steal), skip + nums[i] - cost\n            return max(skip, steal)\n\n        return max(rob_line(1, len(nums)), rob_line(0, len(nums) - 1))",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 rob：nums 是每家的钱，cost 是偷一家要花的成本，交出最多赚多少",
+    "3": "帮手函数：只看 nums[start] 到 nums[end - 1] 这一条直线上的房子",
+    "4": "skip：上一家不偷时，最多赚多少；开头什么都没偷，是 0",
+    "5": "steal：上一家偷了时，最多赚多少；开头也记 0，表示还没有偷",
+    "6": "从左往右一家一家看，i 是这家在 nums 里的位置",
+    "7": "同时更新：这家不偷取旧两个数里大的；这家偷要接在上一家不偷后面，赚 nums[i] - cost",
+    "8": "走完，最后一家偷或不偷，取更大的交出去",
+    "10": "一次不看第一家，一次不看最后一家，两个结果取更大的"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "两条直线各走一遍，一共约 2n 步；只用 skip、steal 两个变量",
+   "traps": [
+    "环形不能只算一次：第一家和最后一家会同时被偷，要拆成两条直线",
+    "偷一家赚 nums[i] - cost 可能是负数，所以要留「不偷」这个选择，答案最小是 0",
+    "skip 和 steal 要在同一行一起更新，分开写第二个会用到刚改过的新值"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(2, 9)\n    return {'nums': [rng.randint(0, 9) for _ in range(n)], 'cost': rng.randint(0, 8)}"
+  },
+  "u0": {
+   "name": "树形背包",
+   "one": "每家记下「小树里偷 c 家」最多赚多少，表只开小树那么大",
+   "idea": "每棵小树向爸爸交一张表：恰好偷 c 家时最多净赚多少（c 从 0 往上）。爸爸把左右两个孩子的表合起来：左边偷 x 家、右边偷 y 家，x + y 不超过 k，钱相加取最大，这叫树形背包。省时间的关键：小树只有 s 个节点，最多偷 s 家，所以表只开 min(s, k) + 1 格。例子 root = [3,2,3,null,3,null,1]、fine = 2、k = 2：偷 2 下面的 3 和树根右边的 3，它们不相连，赚 6；偷树根和右边的 3 要扣 2，只剩 4。交出 6。",
+   "same": false,
+   "why_best": "暴力做法把每家偷或不偷全试一遍，是 O(2^n)。这张卡现在的答案每次合并都把两张 k + 1 格的表两两配对，是 O(n * k^2)。这里表的长度跟着小树的大小走，所有合并加起来只有 O(n * k)。",
+   "steps": [
+    "空位交出两张只有一格的表：不偷是 [0]，偷是 [IMPOSSIBLE]（空位偷不了）",
+    "先算左右孩子的表，再用 child_best 按爸爸的选择挑出每个孩子的最佳表",
+    "merge 合并两张表：左边 i 家、右边 j 家，i + j 不超过 k，钱相加取最大",
+    "爸爸不偷：孩子表不扣钱再合并；爸爸偷：孩子表扣 fine 再合并，加上 node.val",
+    "给 skip 补齐到和 steal 一样长；树根两张表里所有格子取最大，就是答案"
+   ],
+   "code": "class Solution:\n    def rob(self, root: Optional[TreeNode], fine: int, k: int) -> int:\n        IMPOSSIBLE = float('-inf')\n\n        def merge(first, second):\n            merged = [IMPOSSIBLE] * min(len(first) + len(second) - 1, k + 1)\n            for i, a in enumerate(first):\n                for j, b in enumerate(second):\n                    if i + j > k:\n                        break\n                    merged[i + j] = max(merged[i + j], a + b)\n            return merged\n\n        def child_best(skip, steal, penalty):\n            return [max(a, b - penalty) for a, b in zip(skip, steal)]\n\n        def dfs(node):\n            if node is None:\n                return [0], [IMPOSSIBLE]\n            left_skip, left_steal = dfs(node.left)\n            right_skip, right_steal = dfs(node.right)\n            skip = merge(child_best(left_skip, left_steal, 0), child_best(right_skip, right_steal, 0))\n            both = merge(child_best(left_skip, left_steal, fine), child_best(right_skip, right_steal, fine))\n            steal = [IMPOSSIBLE] + [node.val + gain for gain in both[:k]]\n            skip += [IMPOSSIBLE] * (len(steal) - len(skip))\n            return skip, steal\n\n        skip, steal = dfs(root)\n        return max(max(skip), max(steal))",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 rob：root 是树根，fine 是相连两家都偷的罚款，k 是最多能偷的家数",
+    "3": "负无穷：表示这种偷法做不到；它加任何数还是负无穷，永远不会被选中",
+    "5": "帮手函数 merge：把左右两张表合成一张，下标是偷的家数",
+    "6": "合成表最长到两张表的家数相加，但不超过 k + 1 格",
+    "7": "enumerate 一次给出下标 i（左边偷几家）和这一格的钱 a",
+    "8": "再枚举右边偷 j 家，这一格的钱是 b",
+    "9": "两边加起来超过 k 家了吗？",
+    "10": "超过了，j 再大也只会更多，直接结束这一轮",
+    "11": "偷 i + j 家的钱，取已有的和 a + b 里更大的",
+    "12": "交出合成的表",
+    "14": "帮手函数：孩子的两张表，在爸爸的选择下，每个家数挑最好的；penalty 是爸爸偷时孩子偷要扣的钱",
+    "15": "zip 把两张表同一格配成一对；孩子不偷是 a，孩子偷是 b 扣 penalty，取大的",
+    "17": "帮手函数 dfs：交出 node 这棵小树的两张表（这家不偷、这家偷）",
+    "18": "走到空位了吗？",
+    "19": "空位：什么都不偷赚 0，偷不了；return 一次交出两张表",
+    "20": "先算左孩子的两张表",
+    "21": "再算右孩子的两张表",
+    "22": "这家不偷：孩子自由选，偷了也不扣钱，所以 penalty 是 0",
+    "23": "这家偷：孩子要么不偷，要么偷了扣 fine；先合并出孩子们一共偷几家的钱",
+    "24": "加上自己：偷自己至少 1 家，所以第 0 格做不到；both[:k] 是切片，只取前 k 格",
+    "25": "把 skip 补到和 steal 一样长，方便爸爸用 zip 配对；* 是把一格重复几遍",
+    "26": "把两张表一起交给爸爸",
+    "28": "算整棵树，拿到树根的两张表",
+    "29": "两张表里所有格子取最大，就是最多偷 k 家时的最大净赚"
+   },
+   "t": "O(n * k)",
+   "s": "O(h * k)",
+   "def": "n 是树的节点数，h 是树的高度，k 是最多能偷的家数",
+   "why": "表的长度不超过小树大小和 k + 1，全部合并加起来是 n * k；递归每层最多拿着几张长 k + 1 的表，叠 h 层",
+   "traps": [
+    "表要按小树大小开；每次都开 k + 1 格再两两配对，会退回 O(n * k^2)",
+    "偷自己至少算 1 家，steal 的第 0 格要填「做不到」，不能填 0",
+    "两边偷的家数相加超过 k 就不能要，所以 merge 里要判断 i + j",
+    "爸爸偷、孩子也偷才扣 fine；爸爸不偷时 penalty 传 0"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef gen(rng):\n    n = rng.randint(1, 10)\n    pool = [rng.randint(0, 9) for _ in range(n)]\n    tree = rand_tree(rng, n, pool)\n    return {'root': to_level(tree), 'fine': rng.randint(0, 6), 'k': rng.randint(1, 5)}"
+  },
+  "u1": {
+   "name": "倒着填表再顺着挑",
+   "one": "先倒着算「从这家起最多赚多少」，再顺着挑，能达到最大就偷",
+   "idea": "环形街拆成两条直线：不看第一家、不看最后一家。每条直线先从后往前填表：best_from[i] 是只看第 i 家以后最多赚多少。再从前往后挑：这家偷了还能达到最大值，就偷，因为早偷的下标列表更小；最大值已经是 0 就停，空列表最小。例子 nums = [3,1,3,1,3]、cost = 1：每家净赚 2、0、2、0、2。不看第一家和不看最后一家都最多赚 4，偷 [2,4] 和 [0,2] 比，[0,2] 更小，交出 [0,2]。",
+   "same": true,
+   "why_best": "暴力做法试遍所有不挨着的偷法，是 O(2^n)。这里倒着填表 O(n)，再顺着挑 O(n)，每家至少要看一眼，没法更快。这张卡现在的答案就是这个做法，已经是最优；这里把递归和切片换成了循环，量级一样。",
+   "steps": [
+    "写小函数 best_line(start, end)，处理一条直线，先从后往前填 best_from 表",
+    "best_from[i] 取「第 i 家不偷」和「偷第 i 家加上隔一家的 best_from」里更大的",
+    "再从前往后挑：best_from[i] 已经是 0 就停，空列表最小",
+    "偷第 i 家刚好能达到 best_from[i]，就把下标记下，跳到 i + 2；否则跳到 i + 1",
+    "两条直线赚得多的赢；赚得一样多，选下标列表更小的"
+   ],
+   "code": "class Solution:\n    def robWhich(self, nums: List[int], cost: int) -> List[int]:\n        def best_line(start, end):\n            count = end - start\n            best_from = [0] * (count + 2)\n            for i in range(count - 1, -1, -1):\n                best_from[i] = max(best_from[i + 1], nums[start + i] - cost + best_from[i + 2])\n            picked = []\n            i = 0\n            while i < count and best_from[i] > 0:\n                if nums[start + i] - cost + best_from[i + 2] == best_from[i]:\n                    picked.append(start + i)\n                    i += 2\n                else:\n                    i += 1\n            return best_from[0], picked\n\n        without_head_money, without_head_picked = best_line(1, len(nums))\n        without_tail_money, without_tail_picked = best_line(0, len(nums) - 1)\n        if without_head_money > without_tail_money:\n            return without_head_picked\n        if without_head_money < without_tail_money:\n            return without_tail_picked\n        return min(without_head_picked, without_tail_picked)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 robWhich：交出偷了哪几家的下标，从小到大",
+    "3": "帮手函数：处理 nums[start] 到 nums[end - 1] 这一条直线，交出（最多赚多少，偷的下标）",
+    "4": "这条直线上有几家",
+    "5": "best_from[i]：只看第 i 家以后最多赚多少；多留两格 0，方便后面查 i + 1、i + 2",
+    "6": "从最后一家倒着往前填表；range 的 -1 是每次减 1",
+    "7": "不偷这家，就看后面的；偷这家，赚 nums - cost，下一家要隔开，接 i + 2",
+    "8": "准备记下偷了哪几家的下标",
+    "9": "从这条直线的第一家开始挑",
+    "10": "还有家没看，而且后面还能赚到钱，就继续挑；赚不到了就不偷，空最小",
+    "11": "偷这家，能不能刚好达到最大值？",
+    "12": "能：就偷，记下它在 nums 里的下标，早偷让列表更小",
+    "13": "偷了这家，下一家不能偷，跳到隔一家",
+    "14": "偷这家达不到最大值",
+    "15": "就不偷，看下一家",
+    "16": "交出这条直线最多赚多少，和偷的下标",
+    "18": "情况一：不看第一家",
+    "19": "情况二：不看最后一家",
+    "20": "情况一赚得更多吗？",
+    "21": "是，交出情况一偷的下标",
+    "22": "情况二赚得更多吗？",
+    "23": "是，交出情况二偷的下标",
+    "24": "赚得一样多：min 比较两个列表，从第一个数开始比，小的就是字典序最小"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "填表走一遍，挑路线再走一遍，都是 n 步；best_from 表有 n + 2 格",
+   "traps": [
+    "钱一样多时比下标列表：[0, 2] 比 [2, 4] 小，要交出更小的那个",
+    "偷这家要刚好能达到 best_from[i] 才偷，不然就跳过",
+    "best_from[i] 已经是 0 就停，什么都不偷（空列表）最小",
+    "第二条直线的下标要加上 start，交出的是 nums 里原来的下标"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(2, 9)\n    return {'nums': [rng.randint(0, 6) for _ in range(n)], 'cost': rng.randint(0, 5)}"
+  }
+ }
+}

@@ -1,0 +1,131 @@
+{
+ "id": "ext-determine-if-two-events-have-conflict",
+ "cards": {
+  "v3": {
+   "name": "最晚开始对最早结束",
+   "one": "三件事有共同时刻，当且仅当三个开始时间里最晚的不晚于三个结束时间里最早的",
+   "idea": "三件事同时进行的那一刻，每件事都已经开始、也都还没结束。最晚开始的那件事开始之后，另外两件一定已经开始；最早结束的那件事结束之前，另外两件一定还没结束。所以只要「最晚的开始时间」不晚于「最早的结束时间」，这两个时间中间的每一刻三件事都在进行。HH:MM 两位写法固定，直接当字符串比大小就和比时间一样。例子：11:30 最晚开始，12:00 最早结束，11:30 <= 12:00，有。",
+   "same": true,
+   "why_best": "只要取 3 个开始时间的最大值、3 个结束时间的最小值，再比一次，是 O(1)，空间也是 O(1)，没法更快。这张卡现在的答案已经是这个做法，这里只是把它写得更短。",
+   "steps": [
+    "取三件事的开始时间里最晚的一个，记作 `latest_start`",
+    "取三件事的结束时间里最早的一个，记作 `earliest_end`",
+    "`latest_start` 不晚于 `earliest_end`，说明有一刻三件事都在进行，交出 True",
+    "否则没有，交出 False（直接交出比较的结果就行）"
+   ],
+   "code": "class Solution:\n    def haveCommon(self, event1: List[str], event2: List[str], event3: List[str]) -> bool:\n        latest_start = max(event1[0], event2[0], event3[0])\n        earliest_end = min(event1[1], event2[1], event3[1])\n        return latest_start <= earliest_end",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：三件事，每件是 [开始时间, 结束时间]，问有没有三件事都在进行的一刻",
+    "3": "三个开始时间里最晚的；max 对 HH:MM 字符串直接按大小比",
+    "4": "三个结束时间里最早的",
+    "5": "最晚开始不晚于最早结束：比较结果就是 True 或 False，直接交出；两头都算所以用 <="
+   },
+   "t": "O(1)",
+   "s": "O(1)",
+   "def": "没有要说明的字母",
+   "why": "只做固定几次取大、取小和一次比较，没有循环；只多用两个变量",
+   "traps": [
+    "两两重叠还不够：[01:00,03:00]、[02:00,05:00]、[04:00,06:00] 两两有重叠，但没有三件同时的一刻",
+    "两头都算，所以用 <=：一件事 10:00 结束、另一件 10:00 开始，10:00 那一刻都在进行",
+    "时间是两位数的 HH:MM 字符串，直接比较大小就对，不要把它们当数字去减"
+   ],
+   "gen": "def gen(rng):\n    def fmt(minute):\n        return '%02d:%02d' % (minute // 60, minute % 60)\n    common = rng.randint(2, 18) * 30 if rng.random() < 0.5 else None\n    events = []\n    for _ in range(3):\n        start = rng.randint(0, 20) * 30\n        end = min(1439, start + rng.randint(0, 8) * 30)\n        if common is not None:\n            start = min(start, common)\n            end = max(end, common)\n        events.append([fmt(start), fmt(end)])\n    return {'event1': events[0], 'event2': events[1], 'event3': events[2]}"
+  },
+  "v7": {
+   "name": "分钟格子差分累加",
+   "one": "一天只有 1440 分钟：开始那格加一、结束后一格减一，累加出每分钟的件数，取最大",
+   "idea": "一天只有 1440 分钟，所以每一分钟当一个格子。每件事 [开始, 结束]：在开始那一分钟的格子里加 1（从这里起多了一件），在结束后一分钟的格子里减 1（从这里起少了一件）。然后从 0 点走到 23:59，边走边累加（把前面的数一路加起来），累加出的数就是这一分钟有几件事在进行。记下最大值和第一次到最大值的那一分钟。例子：[09:00,10:00]、[10:00,11:00]，10:00 那一分钟累加是 2，最大，第一次到是 10:00。",
+   "same": false,
+   "why_best": "网站上的答案把所有开始、结束时刻放进列表排序再扫，是 O(n log n)，还要 O(n) 的列表。时间只有 HH:MM，一天最多 1440 分钟，用固定大小的格子代替排序，时间 O(n)，空间 O(1)。时间范围很大时才需要排序扫描。",
+   "steps": [
+    "准备 1441 个格子 `diff`，每格对应一天里的一分钟，多一格给「结束后一分钟」用",
+    "把每件事的开始、结束换成「一天中的第几分钟」，比如 10:30 是 630",
+    "开始那一分钟的格子加 1，结束后一分钟的格子减 1",
+    "从 0 分钟走到 1439 分钟，边走边把格子里的数累加到 `now`，`now` 就是这一分钟在进行的件数",
+    "`now` 比 `best` 大时才更新，所以记下的是第一次到最大值的那一分钟",
+    "把那一分钟写回 HH:MM，和 `best` 一起交出"
+   ],
+   "code": "class Solution:\n    def maxConflict(self, events: List[List[str]]) -> list:\n        diff = [0] * 1441\n        for start, end in events:\n            diff[self.toMinute(start)] += 1\n            diff[self.toMinute(end) + 1] -= 1\n        now = 0\n        best = 0\n        best_minute = 0\n        for minute in range(1440):\n            now += diff[minute]\n            if now > best:\n                best = now\n                best_minute = minute\n        return [best, '%02d:%02d' % (best_minute // 60, best_minute % 60)]\n\n    def toMinute(self, clock: str) -> int:\n        return int(clock[:2]) * 60 + int(clock[3:])",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：events 里每件事是 [开始, 结束]，交出 [最多几件, 第一次到最多的时刻]",
+    "3": "[0] * 1441 造出 1441 个 0，每格对应一分钟；多出的一格给「结束后一分钟」用",
+    "4": "一件一件看，start、end 是这件事的开始和结束时间",
+    "5": "从开始这一分钟起，多了一件在进行的事",
+    "6": "结束那一分钟还在进行（两头都算），所以从下一分钟起少一件",
+    "7": "now 是当前这一分钟正在进行的件数",
+    "8": "best 是目前见到的最多件数",
+    "9": "best_minute 是第一次到 best 的那一分钟",
+    "10": "从 0 点到 23:59，一分钟一分钟地走",
+    "11": "加上这一分钟的变化，累加出这一分钟的件数",
+    "12": "比之前最多的还多，才更新（相等不更新，所以记的是第一次）",
+    "13": "记下新的最多件数",
+    "14": "记下这一分钟",
+    "15": "// 整除得到小时，% 取余数得到分钟；%02d 把数写成两位，不够补 0",
+    "17": "帮手方法：把 HH:MM 换成一天中的第几分钟",
+    "18": "clock[:2] 切出小时，clock[3:] 切出分钟（跳过中间的冒号），int 转成整数，小时乘 60 再加分钟"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 events 里事情的件数",
+   "why": "每件事只往格子里记两笔，再扫固定的 1440 个格子；格子数组大小固定，不随 n 变",
+   "traps": [
+    "结束要减在 end + 1 那一格，因为结束那一分钟事情还在进行（两头都算）",
+    "更新用 now > best（严格大于），这样记下的才是第一次到最大值的时刻",
+    "格子要开 1441 个：结束在 23:59 时 end + 1 是 1440，开少了会越界",
+    "写回时间要补零，用 %02d，不然 09:05 会写成 9:5"
+   ],
+   "gen": "def gen(rng):\n    def fmt(minute):\n        return '%02d:%02d' % (minute // 60, minute % 60)\n    events = []\n    for _ in range(rng.randint(1, 8)):\n        start = rng.randint(0, 24) * 15\n        end = min(1439, start + rng.randint(0, 8) * 15)\n        if rng.random() < 0.08:\n            end = 1439\n        events.append([fmt(start), fmt(end)])\n    return {'events': events}"
+  },
+  "u0": {
+   "name": "差分数组找超载",
+   "one": "一天只有 1440 分钟：按分钟累加正在进行的件数，件数超过 limit 的连续分钟合成一段",
+   "idea": "一天只有 1440 分钟，每一分钟当一个格子。每件事在开始那一分钟的格子加 1，在结束后一分钟的格子减 1，从 0 点往后走累加，累加出的数就是这一分钟在进行的件数。走的时候：件数刚超过 limit 且还没开段，就记下这一段的开头；件数回到 limit 以内且正在开段，就收尾，结尾是前一分钟。连着的分钟自然在同一段里。例子：[09:00,10:00]、[09:30,10:30]、[10:00,11:00]，limit = 1：9:30 起变成 2 件，10:31 起降回 1 件，所以超载 [09:30, 10:30]。",
+   "same": false,
+   "why_best": "网站上的答案把所有开始、结束时刻放进列表排序再扫，是 O(n log n)，还要 O(n) 的列表。时间只有 HH:MM，一天最多 1440 分钟，用固定大小的格子代替排序，累加一遍就够，时间 O(n)，额外空间 O(1)。",
+   "steps": [
+    "准备 1441 个格子 `diff`，每格对应一天里的一分钟",
+    "每件事开始那一分钟的格子加 1，结束后一分钟的格子减 1",
+    "从 0 分钟走到 1440 分钟，边走边累加到 `now`，`now` 是这一分钟在进行的件数",
+    "`now` 刚超过 `limit` 且还没开段，就用 `begin` 记下这一段的开头",
+    "`now` 回到 `limit` 以内且正在开段，就把 [begin, 这一分钟的前一分钟] 写回 HH:MM 放进 `answer`"
+   ],
+   "code": "class Solution:\n    def overloadedTimes(self, events: List[List[str]], limit: int) -> List[List[str]]:\n        diff = [0] * 1441\n        for start, end in events:\n            diff[self.toMinute(start)] += 1\n            diff[self.toMinute(end) + 1] -= 1\n        answer = []\n        now = 0\n        begin = -1\n        for minute in range(1441):\n            now += diff[minute]\n            if now > limit and begin < 0:\n                begin = minute\n            elif now <= limit and begin >= 0:\n                answer.append([self.toClock(begin), self.toClock(minute - 1)])\n                begin = -1\n        return answer\n\n    def toMinute(self, clock: str) -> int:\n        return int(clock[:2]) * 60 + int(clock[3:])\n\n    def toClock(self, minute: int) -> str:\n        return f'{minute // 60:02d}:{minute % 60:02d}'",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：events 是很多件事，limit 是最多允许同时进行几件，交出所有超载的时段",
+    "3": "[0] * 1441 造出 1441 个 0，每格对应一分钟；多出的一格给「结束后一分钟」用",
+    "4": "一件一件看，start、end 是这件事的开始和结束时间",
+    "5": "从开始这一分钟起，多了一件在进行的事",
+    "6": "结束那一分钟还在进行（两头都算），所以从下一分钟起少一件",
+    "7": "空列表 answer，装超载的时段",
+    "8": "now 是当前这一分钟正在进行的件数",
+    "9": "begin 是正在开的这一段的开头分钟，-1 表示现在没有在开段",
+    "10": "从 0 点一直走到 1440（多走一分钟，保证 23:59 还在超载时能收尾）",
+    "11": "加上这一分钟的变化，累加出这一分钟的件数",
+    "12": "件数超过 limit，并且之前没有在开段：这是超载的第一分钟",
+    "13": "记下这一段的开头",
+    "14": "件数回到 limit 以内，并且正在开段：这一段在前一分钟结束了",
+    "15": "把开头和前一分钟写回 HH:MM，放进 answer",
+    "16": "收尾，现在又没有在开段了",
+    "17": "交出所有超载的时段",
+    "19": "帮手方法：把 HH:MM 换成一天中的第几分钟",
+    "20": "clock[:2] 切出小时，clock[3:] 切出分钟（跳过中间的冒号），int 转成整数，小时乘 60 再加分钟",
+    "22": "帮手方法：把一天中的第几分钟写回 HH:MM",
+    "23": "f 字符串里 {} 放算式；// 整除得小时，% 取余得分钟；:02d 把数写成两位，不够补 0"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 events 里事情的件数",
+   "why": "每件事只往格子里记两笔，再扫固定的 1441 个格子；格子数组大小固定，不随 n 变（交出的答案不算）",
+   "traps": [
+    "段的结尾是「降回 limit 以内」那一分钟的前一分钟，写成 minute - 1，不是 minute",
+    "要走到 1440（多开一格）：23:59 结束的事 end + 1 是 1440，这样最后一段才会收尾",
+    "连着的分钟要写成一段，只在刚超过和刚降回的那一刻开段、收段，不要每分钟放一段",
+    "写回时间要补零，用 :02d，不然 09:05 会写成 9:5"
+   ],
+   "gen": "def gen(rng):\n    def fmt(minute):\n        return '%02d:%02d' % (minute // 60, minute % 60)\n    events = []\n    for _ in range(rng.randint(1, 8)):\n        start = rng.randint(0, 24) * 15\n        end = min(1439, start + rng.randint(0, 8) * 15)\n        if rng.random() < 0.08:\n            end = 1439\n        events.append([fmt(start), fmt(end)])\n    return {'events': events, 'limit': rng.randint(0, 3)}"
+  }
+ }
+}

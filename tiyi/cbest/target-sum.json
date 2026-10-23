@@ -1,0 +1,134 @@
+{
+ "id": "target-sum",
+ "cards": {
+  "v5": {
+   "name": "分成两半再对接",
+   "one": "把数分成前后两半，各自算出所有可能的和，再把两半对接起来",
+   "idea": "40 个数，每个数前面放加号或减号，一共 2^40 种放法，太多了。办法是从中间切成两半：每半 20 个数，只有 2^20 种放法。用字典（哈希表：一查就知道有没有）记「和 → 有几种放法」，相同的和合并计数。前一半有一个和 total，后一半就必须凑出 target - total，去后一半的字典里查就知道有几种，两个数相乘。例子 nums = [2,2]、target = 4：两半各是 {2:1, -2:1}；前一半和 2，后一半要 2，有 1 种，答案 1。",
+   "same": true,
+   "why_best": "暴力试每一种放法是 O(2^n)，n 是 40 时跑不完。按「和」做大表也不行，数字很大时表会爆。折半后每半只有 2^(n/2) 级，对接时每个和只查一次，总共 O(2^(n/2))。这张卡现在的答案就是这个面试里常用的折半法，已经最优。",
+   "steps": [
+    "把 nums 从中间切成前后两半",
+    "写一个小函数 count_sums：字典 sums 记「和 → 放法数」，开头只有和 0 一种",
+    "半边里的数一个一个来：每个已有的和，各加上这个数、减去这个数，放进新字典",
+    "前一半得到字典 left，后一半得到字典 right",
+    "对 left 里每个和 total，去 right 里查 target - total 有几种",
+    "两边的放法数相乘，再全部加起来，就是答案"
+   ],
+   "code": "class Solution:\n    def findTargetSumWays(self, nums: List[int], target: int) -> int:\n        def count_sums(part):\n            sums = {0: 1}\n            for num in part:\n                next_sums = defaultdict(int)\n                for total, ways in sums.items():\n                    next_sums[total + num] += ways\n                    next_sums[total - num] += ways\n                sums = next_sums\n            return sums\n\n        half = len(nums) // 2\n        left = count_sums(nums[:half])\n        right = count_sums(nums[half:])\n\n        answer = 0\n        for total, ways in left.items():\n            answer += ways * right.get(target - total, 0)\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 findTargetSumWays：nums 是一串数，target 是目标，交出有几种放法",
+    "3": "小函数：算出 part 这一半里「每个和有几种放法」",
+    "4": "字典 sums：键是和，值是放法数；一个数都没放时，和是 0，有 1 种",
+    "5": "这一半里的数一个一个放",
+    "6": "defaultdict(int) 是查不到就当 0 的字典，可以直接往上加",
+    "7": "items() 同时给出每个和 total 和它的放法数 ways",
+    "8": "这个数前面放加号：和变成 total + num，放法数累加",
+    "9": "放减号：和变成 total - num，放法数累加",
+    "10": "这个数放完了，换成新字典再放下一个",
+    "11": "交出这一半的「和 → 放法数」",
+    "13": "// 是除完取整数，half 是切分的位置",
+    "14": "nums[:half] 是前一半（切片：取前 half 个），算出它的字典",
+    "15": "nums[half:] 是后一半，算出它的字典",
+    "17": "answer：累加总共的放法数",
+    "18": "前一半的每个和 total，有 ways 种放法",
+    "19": "后一半要凑出 target - total；get 查不到就当 0；两边放法数相乘再累加",
+    "20": "交出总共有几种放法"
+   },
+   "t": "O(2^(n/2))",
+   "s": "O(2^(n/2))",
+   "def": "n 是 nums 的长度",
+   "why": "每一半最多 n/2 个数，不同的和最多 2^(n/2) 个，建字典和对接都是这个量级；两个字典也是这么大",
+   "traps": [
+    "数很大时不能开一个长度等于总和的数组，只能用字典记出现过的和",
+    "加号和减号两种都要累加；数是 0 时两个和相同，要各加一次",
+    "查另一半用 get，查不到当 0；用方括号可能报错或偷偷塞进新项",
+    "切分点用 // 取整；只有 1 个数时前一半是空的，和 0 有 1 种"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    nums = [rng.choice([rng.randint(1, 6), rng.randint(0, 10 ** 8)]) for _ in range(n)]\n    if rng.random() < 0.7:\n        target = sum(x * rng.choice([1, -1]) for x in nums)\n    else:\n        target = rng.randint(-20, 20)\n    return {'nums': nums, 'target': target}"
+  },
+  "v6": {
+   "name": "集合记所有能到的和",
+   "one": "从 0 出发，每个数把已有的和各加一次、各减一次，最后看目标在不在里面",
+   "idea": "像走台阶：开始只站在 0。每来一个数 num，站在每个位置的人都分身成两个，一个往右走 num 步（放加号），一个往左走 num 步（放减号）。用集合（set：不重复地装东西，一查就知道在不在）记下所有能站的位置，相同位置只记一次。走完所有数，看 target 在不在集合里。例子 nums = [1,2,3]、target = 0：先站 {0}；加 1 后 {1,-1}；加 2 后 {3,-1,1,-3}；加 3 后 {-6,-4,-2,0,2,4,6}，里面有 0，交出 True。",
+   "same": true,
+   "why_best": "暴力试每一种加减放法是 O(2^n)。集合会把相同的和合并，位置最多 2S + 1 个（S 是所有数的和），所以每个数只花 O(S)，总共 O(n * S)。这张卡现在的答案也是这样，已经是面试里常用的做法，这里改成集合更短更好懂。",
+   "steps": [
+    "用集合 reachable 记所有能走到的和，开头只有 0",
+    "一个一个看 nums 里的数 num",
+    "准备空的新集合；每个旧的和，加上 num 和减去 num 都放进去",
+    "换成新集合，接着看下一个数",
+    "全部看完，判断 target 在不在集合里，交出 True 或 False"
+   ],
+   "code": "class Solution:\n    def canMakeTarget(self, nums: List[int], target: int) -> bool:\n        reachable = {0}\n        for num in nums:\n            next_reachable = set()\n            for total in reachable:\n                next_reachable.add(total + num)\n                next_reachable.add(total - num)\n            reachable = next_reachable\n        return target in reachable",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 canMakeTarget：nums 是一串数，target 是目标，交出能不能凑出",
+    "3": "reachable：集合，装所有能走到的和；{0} 是只装着一个 0 的集合",
+    "4": "一个一个数往下放",
+    "5": "新集合，装放完这个数之后能走到的和；空集合要写 set()，{} 是空字典",
+    "6": "旧集合里每个能走到的和",
+    "7": "前面放加号：和变成 total + num，add 把它放进集合（重复的自动只留一个）",
+    "8": "前面放减号：和变成 total - num",
+    "9": "换成新集合，再放下一个数",
+    "10": "集合一查就知道：target 在里面就是 True，不在就是 False"
+   },
+   "t": "O(n * S)",
+   "s": "O(S)",
+   "def": "n 是 nums 的长度，S 是 nums 里所有数的和",
+   "why": "每个数把集合过一遍，集合里最多 2S + 1 个不同的和；集合本身也就这么大",
+   "traps": [
+    "空集合要写 set()，{} 是空字典；{0} 才是装着一个 0 的集合",
+    "不能一边遍历一个集合一边往它里面放，要建新集合 next_reachable",
+    "加号和减号两种都要放；只放一种会少一半的和",
+    "target 可以是负数，不用取绝对值，减号本来就能走到负数"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    nums = [rng.randint(0, 9) for _ in range(n)]\n    if rng.random() < 0.6:\n        target = sum(x * rng.choice([1, -1]) for x in nums)\n    else:\n        target = rng.randint(-30, 30)\n    return {'nums': nums, 'target': target}"
+  },
+  "u0": {
+   "name": "字典记最少减号数",
+   "one": "字典记「走到这个和最少用了几个减号」，放加号不变，放减号加一",
+   "idea": "和上一张卡一样走台阶，只是每个位置多记一个数：走到这里最少用了几个减号。用字典（哈希表：一查就知道有没有）记「和 → 最少减号数」。每来一个数 num，每个位置分身：往右走（放加号）减号数不变，往左走（放减号）减号数加 1。两条路走到同一个位置，只留减号少的。例子 nums = [1,2,3]、target = 0：+1+2-3 走到 0 只用 1 个减号，-1-2+3 也走到 0 却用了 2 个，留下 1。",
+   "same": true,
+   "why_best": "暴力试每一种放法是 O(2^n)。字典按「和」合并路线，不同的和最多 2S + 1 个，每个数处理一遍，总共 O(n * S)。这张卡现在的答案也是这样，已经是常用的最优写法；另有「选出减号的数凑成 (总和 - target) / 2」的背包写法，同样是 O(n * S)，但要多一步推导。",
+   "steps": [
+    "字典 fewest：键是走到的和，值是走到这里最少用的减号数，开头是 {0: 0}",
+    "一个一个看 nums 里的数 num，准备空的新字典 next_fewest",
+    "对每个已有的和：放加号走到 total + num，减号数不变",
+    "放减号走到 total - num，减号数加 1",
+    "新字典里同一个和只留较小的减号数，然后换成新字典",
+    "看完所有数，字典里有 target 就交出它的值，没有就交出 -1"
+   ],
+   "code": "class Solution:\n    def minMinusSigns(self, nums: List[int], target: int) -> int:\n        fewest = {0: 0}\n        for num in nums:\n            next_fewest = {}\n            for total, minus_count in fewest.items():\n                plus_total = total + num\n                minus_total = total - num\n                more_minus = minus_count + 1\n                if plus_total not in next_fewest or minus_count < next_fewest[plus_total]:\n                    next_fewest[plus_total] = minus_count\n                if minus_total not in next_fewest or more_minus < next_fewest[minus_total]:\n                    next_fewest[minus_total] = more_minus\n            fewest = next_fewest\n        return fewest.get(target, -1)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 minMinusSigns：nums 是一串数，target 是目标，交出最少用几个减号",
+    "3": "字典 fewest：键是走到的和，值是最少减号数；还没放数时，和 0 用了 0 个减号",
+    "4": "一个一个数往下放",
+    "5": "新字典，装放完这个数之后的结果；{} 是空字典",
+    "6": "items() 同时给出每个和 total 和走到它最少用的减号数 minus_count",
+    "7": "放加号走到的和",
+    "8": "放减号走到的和",
+    "9": "放减号要多用一个减号",
+    "10": "新字典里还没有这个和，或者这条路的减号更少",
+    "11": "记下（或换成）更少的减号数",
+    "12": "放减号走到的和，也是同样的比较",
+    "13": "记下（或换成）更少的减号数",
+    "14": "换成新字典，再放下一个数",
+    "15": "get 查不到时交出 -1，正好是题目要的「一种放法也没有」"
+   },
+   "t": "O(n * S)",
+   "s": "O(S)",
+   "def": "n 是 nums 的长度，S 是 nums 里所有数的和",
+   "why": "每个数把字典过一遍，字典里最多 2S + 1 个不同的和；每个和只存一个减号数",
+   "traps": [
+    "走到同一个和要留减号少的，不能让后来的直接覆盖前面的",
+    "只有放减号才加 1，放加号不加",
+    "一种放法也没有时交出 -1：用 get(target, -1)，直接写 fewest[target] 会报错",
+    "要建新字典 next_fewest，不能一边遍历 fewest 一边往里改"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    nums = [rng.randint(0, 8) for _ in range(n)]\n    if rng.random() < 0.65:\n        target = sum(x * rng.choice([1, -1]) for x in nums)\n    else:\n        target = rng.randint(-25, 25)\n    return {'nums': nums, 'target': target}"
+  }
+ }
+}

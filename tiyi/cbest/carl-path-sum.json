@@ -1,0 +1,125 @@
+{
+ "id": "carl-path-sum",
+ "cards": {
+  "v5": {
+   "name": "前缀和加哈希表",
+   "one": "边走边累加，查记账本里有没有「现在的和减 targetSum」这个前缀和",
+   "idea": "把从树根走到当前家人的数一路加起来，叫前缀和（到这里为止一共多少）。如果某个祖先位置的前缀和，刚好等于「现在的前缀和减 targetSum」，那从那个祖先往下走到现在这一段，加起来就是 targetSum。所以用记账本（字典）记下这条路上每个前缀和出现过几次：走到一个家人先查本子，再记自己，走完孩子再擦掉。例子 root = [3,4,-5,2]、targetSum = 6：走到 2 时前缀和是 9，9 - 6 = 3，本子里有 3（走到树根时记的），说明路线 4→2 加起来是 6，交出 True。",
+   "same": true,
+   "why_best": "暴力做法从每个家人出发往下试，是 O(n * h)，最坏 O(n^2)。这里每个家人只访问一次，查字典、改字典都是一下，是 O(n)；每个家人至少要看一眼，没法更快。这张卡现在的答案思路相同，已经是最优。",
+   "steps": [
+    "seen 记「前缀和 → 在当前路线上出现的次数」，开始时前缀和 0 出现 1 次",
+    "走到一个家人：prefix 加上他的数",
+    "如果 seen 里有 prefix - targetSum，说明有一段凑成 targetSum，交出 True",
+    "没有，就把 prefix 记进 seen，再去找左孩子和右孩子",
+    "孩子都找完，把 prefix 的次数减 1（退回去），交出有没有找到"
+   ],
+   "code": "class Solution:\n    def hasDownPathSum(self, root: Optional[TreeNode], targetSum: int) -> bool:\n        seen = Counter({0: 1})\n\n        def dfs(node, prefix):\n            if node is None:\n                return False\n            prefix += node.val\n            if seen[prefix - targetSum] > 0:\n                return True\n            seen[prefix] += 1\n            found = dfs(node.left, prefix) or dfs(node.right, prefix)\n            seen[prefix] -= 1\n            return found\n\n        return dfs(root, 0)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 hasDownPathSum：交出有没有一段往下走的路线，数加起来正好是 targetSum",
+    "3": "seen 是 Counter（数数的字典，查不到的键当 0）：键是前缀和，值是当前路线上出现的次数；起点前缀和 0 先记 1 次",
+    "5": "帮手函数 dfs：node 是现在走到的家人，prefix 是到他爸爸为止的前缀和",
+    "6": "这个位置是空的吗？",
+    "7": "空位没有路线，交出 False",
+    "8": "把他的数加进前缀和；+= 是加上再存回去",
+    "9": "路线上有祖先的前缀和等于 prefix - targetSum 吗？有，就说明从那里往下到现在正好是 targetSum",
+    "10": "找到了，一路交出 True",
+    "11": "没找到，把现在的前缀和记进本子，给下面的家人用",
+    "12": "左边找到就不用看右边了（or 的意思），左右都没有才是 False",
+    "13": "下面都找完了，把自己擦掉，因为别的分支的路线不经过他",
+    "14": "把有没有找到报告给爸爸",
+    "16": "从树根出发，起点的前缀和是 0"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是树的节点数",
+   "why": "每个家人只访问一次，查改本子都是一下；本子最多记 n 个不同的前缀和，递归栈不超过 n",
+   "traps": [
+    "先查再记：先记再查，targetSum 是 0 时会把自己和自己配成一段",
+    "起点要先记 seen[0] = 1，这样从树根出发的路线才能找到",
+    "走完孩子一定要把次数减 1，不然别的分支会用到不在这条路上的前缀和",
+    "树上有负数和 0，不能靠「和超过 targetSum 就停」来提前结束"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef down_sums(node):\n    if node is None:\n        return []\n    sums = [node[0]]\n    for child in (node[1], node[2]):\n        sums += [node[0] + s for s in down_sums(child)]\n    return sums\n\ndef all_sums(node):\n    if node is None:\n        return []\n    return down_sums(node) + all_sums(node[1]) + all_sums(node[2])\n\ndef gen(rng):\n    n = rng.randint(0, 12)\n    pool = [rng.randint(-5, 8) for _ in range(n)]\n    tree = rand_tree(rng, n, pool)\n    sums = all_sums(tree)\n    if sums and rng.random() < 0.5:\n        target = rng.choice(sums)\n        if rng.random() < 0.3:\n            target += rng.choice([-1, 1])\n    else:\n        target = rng.randint(-10, 15)\n    return {'root': to_level(tree), 'targetSum': target}"
+  },
+  "v4": {
+   "name": "递归减去路费",
+   "one": "每走过一个家人就从手里的钱里减去他的路费，到叶子看钱够不够",
+   "idea": "像带着钱包赶路：每经过一个家人就付他的路费，手里的钱变少。走到叶子（没有孩子的家人）时，如果付完他的路费后钱还没变成负数，这条路就走得通。有两条路可选，只要有一条走得通就行。例子 root = [4,2,3]、targetSum = 6：到树根付 4 元剩 2；去 2 付 2 元剩 0，不是负数，够了，交出 True。如果只有 5 元：付 4 剩 1，再付 2 剩 -1，付 3 也剩 -2，都不够，交出 False。",
+   "same": true,
+   "why_best": "暴力做法把每条路线的路费都单独加一遍，是 O(n * h)。这里每个家人只付一次钱，是 O(n)；没有便宜路线时每个家人都要看一眼，没法更快。空间只有递归的深度 O(h)。这张卡现在的答案思路相同，已经是最优。",
+   "steps": [
+    "空树没有路线，交出 False",
+    "付掉当前家人的路费：rest = targetSum - root.val，是手里剩下的钱",
+    "没有孩子（是叶子）：路线走完了，rest 不小于 0 就够",
+    "还有孩子：左边或右边只要有一条走得通就行，把 rest 带过去"
+   ],
+   "code": "class Solution:\n    def hasCheapPath(self, root: Optional[TreeNode], targetSum: int) -> bool:\n        if root is None:\n            return False\n        rest = targetSum - root.val\n        if root.left is None and root.right is None:\n            return rest >= 0\n        return self.hasCheapPath(root.left, rest) or self.hasCheapPath(root.right, rest)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 hasCheapPath：targetSum 是手里的钱，交出有没有一条付得起的路线",
+    "3": "这个位置是空的吗？",
+    "4": "空树没有路线，交出 False；走到空位也代表这边没有路",
+    "5": "付掉当前家人的路费，rest 是手里剩下的钱",
+    "6": "没有孩子，说明到了叶子，路线走完了",
+    "7": "剩下的钱不小于 0，说明路费没超过手里的钱，交出 True，否则 False",
+    "8": "把剩下的钱带去左边和右边，只要有一边走得通就行（or）"
+   },
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的节点数，h 是树的高度",
+   "why": "每个家人最多被访问一次，只做一次减法；递归栈最深是树的高度",
+   "traps": [
+    "只有走到叶子才能判断，中间的家人不是终点，不能在那里就交出 True",
+    "只有一个孩子时，空的那边会交出 False，不会被误判成走得通",
+    "不超过就算够，要写 rest >= 0，不是 rest == 0",
+    "左右用 or 连接，一边 True 就够了，不要用 and"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef gen(rng):\n    n = rng.randint(0, 12)\n    pool = [rng.randint(1, 9) for _ in range(n)]\n    root = to_level(rand_tree(rng, n, pool))\n    target = rng.randint(1, 25)\n    return {'root': root, 'targetSum': target}"
+  },
+  "u0": {
+   "name": "按券数的最低路费表",
+   "one": "每个家人交回一张表：最多用 j 张券时，走到叶子最少付多少",
+   "idea": "每个家人向爸爸交回一张表 best：第 j 格表示从自己走到叶子、最多用 j 张券时最少付多少。叶子最简单：不用券付自己的路费，有券就免费。普通家人：先拿孩子们的表，每一格取较小的；自己这一站有两种选择——付钱（自己路费 + 孩子用 j 张券的最少），或用一张券免掉（孩子用 j-1 张券的最少），选小的。最后看树根的表第 k 格是否不超过 targetSum。例子 root = [10,5,7]、k = 1：叶子表 [5,0] 和 [7,0]，取小得 [5,0]；树根第 1 格 min(10+0, 5) = 5，5 不超过 5，交出 True。",
+   "same": false,
+   "why_best": "这张卡现在的答案用字典记下每个（家人，剩几张券）的结果，最多 n * k 项，空间 O(n * k)。这里每个家人把整张表交给爸爸后，表就可以扔掉，同一时间只有树根到当前家人这条路上的表，空间 O(h * k)；时间都是每个家人 k 次比较，O(n * k)。另有「免掉路上最贵的 k 个家人」的想法，要边走边维护最大的 k 个，面试一般不要求。",
+   "steps": [
+    "空树交出 False",
+    "写 cheapest(node)：交回长度 k+1 的表，第 j 格是最多用 j 张券的最低路费",
+    "叶子：第 0 格是自己的路费，其余格都是 0（有券就免费）",
+    "普通家人：先拿到孩子们的表，每一格取较小的，记作 best",
+    "第 j 格 = min(自己路费 + best[j]，best[j-1])：付钱，或用一张券免掉",
+    "最后看树根的表的第 k 格，是否不超过 targetSum"
+   ],
+   "code": "class Solution:\n    def hasCheapPathWithCoupons(self, root: Optional[TreeNode], targetSum: int, k: int) -> bool:\n        if root is None:\n            return False\n\n        def cheapest(node):\n            if node.left is None and node.right is None:\n                return [node.val] + [0] * k\n            tables = [cheapest(child) for child in (node.left, node.right) if child]\n            best = [min(column) for column in zip(*tables)]\n            result = [node.val + best[0]]\n            for used in range(1, k + 1):\n                result.append(min(node.val + best[used], best[used - 1]))\n            return result\n\n        return cheapest(root)[k] <= targetSum",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 hasCheapPathWithCoupons：targetSum 是手里的钱，k 是免费券张数，交出付不付得起",
+    "3": "树是空的吗？",
+    "4": "空树没有路线，交出 False",
+    "6": "帮手函数 cheapest：交回一张表，表的第 j 格是从 node 走到叶子、最多用 j 张券的最低路费",
+    "7": "没有孩子，说明 node 是叶子",
+    "8": "叶子：不用券要付自己的路费（第 0 格），用一张以上的券就免费（后面 k 格都是 0）；[0] * k 是 k 个 0 的列表",
+    "9": "问存在的每个孩子要他们的表，只放真正存在的孩子；方括号里的 for 是列表推导式",
+    "10": "zip(*tables) 把几张表按格子对齐，每一格取各表里最小的；只有一个孩子时就是他那张表",
+    "11": "第 0 格：不能用券，只能付自己的路费，再加上孩子那边不用券的最低路费",
+    "12": "依次算用 1 张到 k 张券的情况，used 是最多用的券数",
+    "13": "两种选择取小：付自己的路费（孩子最多用 used 张券），或用一张券免掉他（孩子最多用 used-1 张）",
+    "14": "把这张表交给爸爸，孩子们的表之后就可以扔掉了",
+    "16": "取树根表里最多用 k 张券的那一格，不超过手里的钱就付得起"
+   },
+   "t": "O(n * k)",
+   "s": "O(h * k)",
+   "def": "n 是树的节点数，k 是免费券的张数，h 是树的高度",
+   "why": "每个家人做一张 k+1 格的表，各格只比较两次；同一时间只留着树根到当前这条路上的表",
+   "traps": [
+    "用券免掉这个家人要看孩子的 best[used - 1]（孩子少用一张券），别写成 best[used]",
+    "叶子只有第 0 格要付钱，其余格都是 0：有券就免掉叶子的路费",
+    "只有一个孩子时，不能把缺的那边当成 0 元路线，表里只放真正存在的孩子",
+    "表的长度是 k+1（0 到 k 张），下标 k 才是最多用 k 张券"
+   ],
+   "gen": "def rand_tree(rng, n, pool):\n    if n == 0:\n        return None\n    r = rng.random()\n    if r < 0.4:\n        left = (n - 1) // 2 + rng.choice([0, 0, 1, -1])\n    elif r < 0.75:\n        left = rng.randint(0, n - 1)\n    else:\n        left = rng.choice([0, n - 1])\n    left = max(0, min(n - 1, left))\n    value = pool.pop()\n    return [value, rand_tree(rng, left, pool), rand_tree(rng, n - 1 - left, pool)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\n\ndef gen(rng):\n    n = rng.randint(0, 12)\n    pool = [rng.randint(1, 9) for _ in range(n)]\n    root = to_level(rand_tree(rng, n, pool))\n    target = rng.randint(0, 16)\n    k = rng.randint(0, 3)\n    return {'root': root, 'targetSum': target, 'k': k}"
+  }
+ }
+}

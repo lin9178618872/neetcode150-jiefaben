@@ -1,0 +1,89 @@
+{
+ "id": "ext-minimum-days-to-score-exactly-n-points",
+ "cards": {
+  "v3": {
+   "name": "动态规划记最少天数",
+   "one": "`days[points]` 记凑够 points 分最少几天，从小到大用每种连胜试一遍",
+   "idea": "像找零钱：连着拿分 `streak` 天，一共得 1 + 2 + … + `streak` 分，花 `streak` 天，就像一枚面值是这些分、价格是 `streak` 的「硬币」。要用最便宜的价格凑够 n 分。这是动态规划（把小问题的答案记下来，大问题直接拿来用）：`days[points]` 记凑够 points 分最少要几天，每次试各种连胜，取最小。例子 n = 6：一次连胜 3 天正好得 6 分，只要 3 天；分成两次各 3 分，要 2 + 2 = 4 天，更贵。",
+   "same": true,
+   "why_best": "暴力做法把每种分法都试一遍，是指数级。这里每个分数只算一次，每次试 sqrt(n) 种连胜，一共 O(n * sqrt(n))。网站上的解法是带剪枝的递归，量级一样；这里改成从小到大填表，不用递归，更好懂。每个分数都要算，所以这就是标准做法。",
+   "steps": [
+    "准备 `days`，`days[points]` 记凑够 `points` 分最少几天，先放 `points`（每天拿 1 分）",
+    "`points` 从 1 到 n，一个一个填表",
+    "对每个 `points`，连胜天数 `streak` 从 1 开始试，直到连胜的分超过 `points`",
+    "连胜得 `gained` 分，花 `streak` 天，再加上 `days[points - gained]`",
+    "所有试法里取最小的，放进 `days[points]`",
+    "全填完，交出 `days[n]`"
+   ],
+   "code": "class Solution:\n    def minScoreDays(self, n: int) -> int:\n        days = list(range(n + 1))\n        for points in range(1, n + 1):\n            streak = 1\n            while streak * (streak + 1) // 2 <= points:\n                gained = streak * (streak + 1) // 2\n                days[points] = min(days[points], days[points - gained] + streak)\n                streak += 1\n        return days[n]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：n 是要正好拿到的分数，交出最少要拿几天分（休息的日子不算）",
+    "3": "days[p]：凑够 p 分最少几天。先放 p 本身，因为每天拿 1 分一定能凑够",
+    "4": "分数 points 从 1 到 n，从小到大填表，大的要用到小的答案",
+    "5": "streak：连着拿分的天数，从 1 天开始试",
+    "6": "连拿 streak 天一共得 streak * (streak + 1) // 2 分（// 是整除），不超过 points 才能用",
+    "7": "这次连胜得到的分数 gained，1 + 2 + … + streak",
+    "8": "用这次连胜，剩下 points - gained 分查表，加上 streak 天；和已有的取小的",
+    "9": "试下一种更长的连胜",
+    "10": "表里 days[n] 就是凑够 n 分最少的天数"
+   },
+   "t": "O(n * sqrt(n))",
+   "s": "O(n)",
+   "def": "n 是目标分数",
+   "why": "n 个分数各算一次，每个分数最多试 sqrt(2n) 种连胜（1 + 2 + … + streak 不超过分数）；`days` 有 n + 1 格",
+   "traps": [
+    "连胜 `streak` 天得的分是 1 加到 `streak`，等于 `streak * (streak + 1) // 2`，不是 `streak`",
+    "只数拿分的天数，休息的日子不用加",
+    "`while` 条件要写 `<= points`，刚好用完分数的那种连胜也要试",
+    "要从小分数到大分数填表，查 `days[points - gained]` 时它已经算好了"
+   ],
+   "gen": "def gen(rng):\n    return {'n': rng.randint(1, 60)}"
+  },
+  "v5": {
+   "name": "分层动态规划",
+   "one": "按用了几段连胜一层层填表，每层只留上一层的数组",
+   "idea": "每段连胜后面都要休息 1 天（最后一段不用），休息最多 `rests` 次，所以最多 `rests + 1` 段。像盖楼：每一层表示「正好用了 segments 段」，`current[points]` 记凑够 points 分最少要几天（每段算 `streak` 天加 1 天休息）。每层只看上一层，所以只留两个数组。例子 n = 5、rests = 2：5 = 3 + 1 + 1，三段分别是 2、1、1 天，加休息共 3 + 2 + 2 = 7 天，最后一天不用休息，减 1 得 6。",
+   "same": false,
+   "why_best": "暴力做法试每种分段，是指数级。网站上的解法按「分数 × 还剩几段」记表，要 O(n * (rests + 1)) 的空间。这里每层只依赖上一层，只留两个长度 n + 1 的数组，空间降到 O(n)；时间 O(n * sqrt(n) * (rests + 1))，和它一样。",
+   "steps": [
+    "`previous` 是上一层：0 段时只有 0 分花 0 天，其他分数用 `inf` 表示做不到",
+    "段数一层一层算，最多 `rests + 1` 层（再多每段就不到 1 分了，最多 n 层）",
+    "每层新建 `current`，对每个 `points`，试每种连胜 `streak`",
+    "连胜得 `gained` 分，花 `streak + 1` 天（含休息），加 `previous[points - gained]`，取最小",
+    "每层算完，用 `current[n]` 更新 `best`，再让 `previous` 指向 `current`",
+    "`best` 还是 `inf` 就交出 -1，否则交出 `best - 1`（最后一天不用休息）"
+   ],
+   "code": "class Solution:\n    def minDays(self, n: int, rests: int) -> int:\n        inf = float('inf')\n        previous = [0] + [inf] * n\n        best = inf\n        for segments in range(1, min(rests + 1, n) + 1):\n            current = [inf] * (n + 1)\n            for points in range(1, n + 1):\n                streak = 1\n                while streak * (streak + 1) // 2 <= points:\n                    gained = streak * (streak + 1) // 2\n                    current[points] = min(current[points], previous[points - gained] + streak + 1)\n                    streak += 1\n            best = min(best, current[n])\n            previous = current\n        return best - 1 if best < inf else -1",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：n 是要正好拿到的分数，rests 是最多休息几次，交出最少几天，不行交出 -1",
+    "3": "inf 是无穷大，表示「做不到」，和任何数加起来还是无穷大",
+    "4": "上一层（0 段）：只有 0 分能做到，花 0 天，其他分数做不到",
+    "5": "best：各层里凑够 n 分最少的天数（含每段后面的休息），一开始是做不到",
+    "6": "一层一层算：第 segments 层是正好 segments 段，最多 rests + 1 段，也不会超过 n 段",
+    "7": "这一层的表，先都放做不到",
+    "8": "分数 points 从 1 到 n 一个一个填",
+    "9": "streak：最后一段连拿几天，从 1 天开始试",
+    "10": "这段得 streak * (streak + 1) // 2 分（// 是整除），不超过 points 才能用",
+    "11": "这一段连胜得到的分数 gained",
+    "12": "前面 segments - 1 段凑 points - gained 分，加这一段的 streak 天和 1 天休息",
+    "13": "试下一种更长的连胜",
+    "14": "这一层凑够 n 分的天数，和以前各层比，取小的",
+    "15": "下一层只需要这一层，让 previous 指向它，旧的丢掉",
+    "16": "每段后面都算了休息，最后一天不用休息所以减 1；一直做不到就交出 -1"
+   },
+   "t": "O(n * sqrt(n) * (rests + 1))",
+   "s": "O(n)",
+   "def": "n 是目标分数，rests 是最多休息的次数",
+   "why": "最多 rests + 1 层，每层 n 个分数，每个分数试 sqrt(2n) 种连胜；每层只留 previous 和 current 两个长度 n + 1 的数组",
+   "traps": [
+    "每段连胜后面都带 1 天休息，最后一段后面不用休息，最后别忘了减 1",
+    "最多休息 `rests` 次就是最多 `rests + 1` 段，层数别少算一层",
+    "0 段时只有 0 分做得到，其他分数要放 `inf`，不能放 0",
+    "每层要新建 `current`，不能在 `previous` 上直接改，否则一段会被重复用好几次"
+   ],
+   "gen": "def gen(rng):\n    return {'n': rng.randint(1, 40), 'rests': rng.randint(0, 5)}"
+  }
+ }
+}

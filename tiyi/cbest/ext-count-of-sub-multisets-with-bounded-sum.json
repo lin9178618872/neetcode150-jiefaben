@@ -1,0 +1,190 @@
+{
+ "id": "ext-count-of-sub-multisets-with-bounded-sum",
+ "cards": {
+  "v0": {
+   "name": "01 背包计数",
+   "one": "每种不同的数当一道菜，挑或不挑，用表记「和为 s」有几种挑法",
+   "idea": "像点菜凑预算：每种数是一道菜，点或不点，两个 2 只算一道。表 ways[s] 记「挑出的数加起来是 s」有几种挑法，一开始 ways[0] = 1。每来一道菜 value，就把 ways[s] 加上 ways[s - value]，s 从大到小更新，每道菜只点一次。最后把 l 到 r 的格子加起来；0 点不点都不改变和，有 0 就乘 2。例子 nums = [1,2,2,3]、l = 3、r = 5：数有 {1,2,3}，和在 3 到 5 的有 {3}、{1,2}、{1,3}、{2,3}，共 4 种。",
+   "same": true,
+   "why_best": "暴力做法枚举每种数挑不挑，是 O(2^d)。这里每种数把表扫一遍，是 O(d * r)，再加上 O(n) 去重。网站上这张卡的答案思路相同，只是多带了处理「同一种数挑几个」的写法，这里每种数只挑 1 个用不上；实际量级一样，已经是最优。",
+   "steps": [
+    "ways[s] 记挑出的数加起来是 s 的挑法数，ways[0] = 1（什么都不挑）",
+    "把 nums 变成集合 values，同一种数只算一个",
+    "对每个正数 value，s 从 r 往下走到 value：ways[s] 加上 ways[s - value]",
+    "把 l 到 r 的 ways 加起来",
+    "nums 里有 0，0 挑不挑都不改变和，答案乘 2"
+   ],
+   "code": "class Solution:\n    def countSubsets(self, nums: List[int], l: int, r: int) -> int:\n        MOD = 10**9 + 7\n        values = set(nums)\n        ways = [0] * (r + 1)\n        ways[0] = 1\n        for value in values:\n            if value == 0:\n                continue\n            for s in range(r, value - 1, -1):\n                ways[s] = (ways[s] + ways[s - value]) % MOD\n        total = sum(ways[l:r + 1])\n        if 0 in values:\n            total *= 2\n        return total % MOD",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一串数，l 和 r 是和的范围，交出挑法的个数",
+    "3": "答案要除以 10 的 9 次方加 7 取余数，MOD 就是这个除数",
+    "4": "set(nums) 是集合：重复的数只留一个，每种数最多挑 1 个，只需要看有哪几种",
+    "5": "ways[s] 记：挑出的数加起来正好是 s，有几种挑法；只需要记到 r",
+    "6": "什么都不挑，和是 0，这是 1 种挑法",
+    "7": "一种数一种数地看，每种数就是一个「要么挑要么不挑」的物品",
+    "8": "0 挑不挑都不改变和，先不放进表里",
+    "9": "跳过 0，不放进表里",
+    "10": "s 从大往小走：这样 ways[s - value] 还是没算这种数时的旧值，同一种数不会被挑两次",
+    "11": "加上这种数后，和是 s 的挑法 = 原来的挑法 + 「和是 s - value 再挑上 value」的挑法",
+    "12": "把 l 到 r 这一段的挑法数加起来（切片 ways[l:r + 1] 取出 l 到 r 的格子）",
+    "13": "有 0 的话，每种挑法都可以再选择挑不挑 0，挑法数翻倍",
+    "14": "把总数乘 2",
+    "15": "交出总数，再取一次余数"
+   },
+   "t": "O(n + d * r)",
+   "s": "O(d + r)",
+   "def": "n 是 nums 的长度，d 是 nums 里不同数的个数，r 是 r 的值",
+   "why": "变成集合要看 n 个数；每种数把 ways 扫一遍，共 d * r 步；集合有 d 个数，ways 有 r + 1 格",
+   "traps": [
+    "s 要从大到小：从小到大，同一种数就会被挑好多次",
+    "0 不能放进背包循环，要单独用乘 2 处理",
+    "同一种数只算一个，所以要用 set(nums)，不能直接循环 nums",
+    "每一步和最后都要 % MOD，乘 2 之后也要取余数"
+   ],
+   "gen": "def gen(rng):\n    nums = [rng.randint(0, rng.choice([3, 6, 9])) for _ in range(rng.randint(1, 9))]\n    r = rng.randint(0, 20)\n    return {'nums': nums, 'l': rng.randint(0, r), 'r': r}"
+  },
+  "v6": {
+   "name": "多重背包可达表",
+   "one": "每种数当一堆硬币，用「能不能」表加「已用个数」表，一遍扫完这一堆",
+   "idea": "像用有限的硬币凑钱：每种数是一种硬币，有 times 枚。表 can[s] 记「能不能凑出 s」，只有 can[0] 是 True。对每种硬币从小到大扫 s：s 凑不出，但 s - value 凑得出，且凑出 s - value 时这种硬币用的枚数 used[s - value] 没到 times，那 s 也能凑出，used[s] = used[s - value] + 1。例子 nums = [2,2,5]、r = 6：两个 2 能凑 2、4，5 能凑 5、7，凑不出 6，交出 False。",
+   "same": true,
+   "why_best": "一个数一个数地做 01 背包，是 O(n * r)。这里同一种数合在一起，每种只扫一遍，是 O(n + d * r)，重复很多时快得多。网站上这张卡的答案也是这个思路，已经是最优。还有用大整数当位表的写法，面试一般不要求。",
+   "steps": [
+    "can[s] 记能不能凑出和 s，只有 can[0] 是 True",
+    "用 Counter 数出每种数有几个，一种一种处理（跳过 0）",
+    "每种数新建 used 表，used[s] 记凑出 s 用了几个这种数",
+    "s 从小到大：s 凑不出、s - value 凑得出、这种数没用完，就标成能凑出",
+    "全部处理完，交出 can[r]"
+   ],
+   "code": "class Solution:\n    def canMake(self, nums: List[int], r: int) -> bool:\n        can = [False] * (r + 1)\n        can[0] = True\n        for value, times in Counter(nums).items():\n            if value == 0:\n                continue\n            used = [0] * (r + 1)\n            for s in range(value, r + 1):\n                if not can[s] and can[s - value] and used[s - value] < times:\n                    can[s] = True\n                    used[s] = used[s - value] + 1\n        return can[r]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一串非负整数，r 是目标，交出能不能凑出，True 或 False",
+    "3": "can[s] 记：能不能凑出和 s；不用数有几种方法，所以存 True / False 就够",
+    "4": "什么都不挑，和是 0，所以和 0 是能凑出的",
+    "5": "Counter 数每个数出现几次；.items() 一次给出（数, 出现次数）：这种数有 times 个，每个最多挑一次",
+    "6": "0 挑不挑都不改变和，跳过",
+    "7": "跳过 0，不放进表里",
+    "8": "used[s] 记：为了凑出 s，这种数用了几个；每种数新建一张，从 0 开始",
+    "9": "s 从小往大走（和 01 背包相反），因为要靠 s - value 的结果，同一种数可以连着用好几个",
+    "10": "s 原来凑不出，但 s - value 凑得出，并且凑出 s - value 时这种数还没用完",
+    "11": "那 s 就能凑出了",
+    "12": "凑 s 比凑 s - value 多用一个这种数",
+    "13": "交出和 r 能不能凑出"
+   },
+   "t": "O(n + d * r)",
+   "s": "O(d + r)",
+   "def": "n 是 nums 的长度，d 是 nums 里不同数的个数，r 是 r 的值",
+   "why": "Counter 看 n 个数；每种数扫一遍 s，共 d * r 步；Counter 有 d 项，can 和 used 各 r + 1 格",
+   "traps": [
+    "s 要从小到大扫，用 used[s - value] 才能知道这一种数已经用了几个",
+    "can[s] 本来就是 True 时不要改 used[s]，它不用这种数也能凑出，used 要保持 0",
+    "值为 0 的数不影响和，要跳过",
+    "每种数都要新建一张 used 表，不然上一种数的用量会带过来"
+   ],
+   "gen": "def gen(rng):\n    nums = [rng.randint(0, rng.choice([3, 6, 9])) for _ in range(rng.randint(1, 9))]\n    return {'nums': nums, 'r': rng.randint(0, 22)}"
+  },
+  "u0": {
+   "name": "背包加数与拿数",
+   "one": "数加进来就更新一次背包表，拿走时把更新倒回去，不用每次重算",
+   "idea": "像一份「点菜方案数」账本：ways[s] 记「挑出的数加起来是 s」有几种。来了一种新的数，就「加进菜单」：s 从大到小，ways[s] += ways[s - value]。拿走最后一个同样的数，就「划掉」：s 从小到大，ways[s] -= ways[s - value]。同种数还有剩，菜单没变，不用动。每次操作后把 l 到 r 的格子加起来，有 0 就乘 2。例子 l = 3、r = 4：依次加 1、加 3，数是 {1,3}，和有 0、1、3、4，在 3 到 4 的有 2 种；再加 3，菜单不变，还是 2。",
+   "same": true,
+   "why_best": "每次操作后都从头做一遍背包，一次是 O(n * r)，总共 O(q * n * r)。这里加数、拿数都只是 O(r) 地改一下 ways，加上求和每次操作 O(r)，q 次是 O(q * r)。网站上这张卡的答案也是这个思路，已经是最优。",
+   "steps": [
+    "ways 记和是 s 的挑法数，count 记每种数现在有几个",
+    "加一个数：这种数是新来的，才用 01 背包把它加进表",
+    "拿走一个数：这种数没有了，才把它倒着减出表",
+    "同种数还有剩，「有哪几种数」没变，表不动",
+    "每次操作后，把 l 到 r 的格子加起来，有 0 的话乘 2"
+   ],
+   "code": "class Solution:\n    def countAfterEach(self, ops: List[List], l: int, r: int) -> List[int]:\n        MOD = 10**9 + 7\n        count = Counter()\n        ways = [0] * (r + 1)\n        ways[0] = 1\n        answers = []\n        for kind, value in ops:\n            if kind == \"add\":\n                count[value] += 1\n                changed = count[value] == 1\n            else:\n                count[value] -= 1\n                changed = count[value] == 0\n            if changed and value > 0:\n                if kind == \"add\":\n                    for s in range(r, value - 1, -1):\n                        ways[s] = (ways[s] + ways[s - value]) % MOD\n                else:\n                    for s in range(value, r + 1):\n                        ways[s] = (ways[s] - ways[s - value]) % MOD\n            total = sum(ways[l:r + 1])\n            if count[0] > 0:\n                total *= 2\n            answers.append(total % MOD)\n        return answers",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：ops 是一串操作，l 和 r 是和的范围，交出每次操作后的挑法数",
+    "3": "答案要除以 10 的 9 次方加 7 取余数，MOD 就是这个除数",
+    "4": "count 记每种数现在有几个（Counter：没出现过的数默认是 0）",
+    "5": "ways[s] 记：挑出的数加起来正好是 s，有几种挑法（每种数最多挑 1 个）",
+    "6": "现在一个数都没有，什么都不挑，和是 0，这是 1 种",
+    "7": "answers 装每次操作之后的答案",
+    "8": "每次拿出一个操作：kind 是 add 或 del，value 是那个数",
+    "9": "如果是加一个数",
+    "10": "这种数多了一个",
+    "11": "如果现在刚好是 1 个，说明这种数是新来的，「有哪几种数」变了",
+    "12": "如果是拿走一个数",
+    "13": "这种数少了一个",
+    "14": "如果现在刚好是 0 个，说明这种数没有了，「有哪几种数」变了",
+    "15": "只有「有哪几种数」变了才要改表；0 不改变和，不用改",
+    "16": "新来的一种数：像 01 背包那样加进去",
+    "17": "s 从大到小，ways[s] 加上 ways[s - value]，读的是还没更新的旧值",
+    "18": "ways[s] 加上「和是 s - value 再挑上 value」的挑法数，并取余数",
+    "19": "最后一个同样的数被拿走：把刚才加进去的操作倒回去",
+    "20": "s 从小到大，减去 ways[s - value]（它已经是倒回去之后的新值）",
+    "21": "ways[s] 减掉「挑上 value」的挑法数；% MOD 会把负数变回非负数",
+    "22": "把 l 到 r 的挑法数加起来（切片 ways[l:r + 1] 取出 l 到 r 的格子）",
+    "23": "还有 0 的话，每种挑法都可以再选择挑不挑 0，翻倍",
+    "24": "把总数乘 2",
+    "25": "把这次操作后的答案记下来",
+    "26": "交出每次操作后的答案"
+   },
+   "t": "O(q * r)",
+   "s": "O(q + r)",
+   "def": "q 是 ops 的个数，r 是 r 的值",
+   "why": "每次操作最多把 ways 扫一遍（r 步），再把 l 到 r 加一遍（最多 r 步）；count 最多 q 项，ways 有 r + 1 格",
+   "traps": [
+    "加数要 s 从大到小，拿数要 s 从小到大，方向反了就会算错",
+    "只有这种数从无到有、从有到无才改表，同种数还有剩时不要动",
+    "0 不放进表里，用「有没有 0 就乘 2」来处理",
+    "减法得到负数没关系，% MOD 会变回非负数；每步都要取余数"
+   ],
+   "gen": "def gen(rng):\n    r = rng.randint(0, 14)\n    have = []\n    ops = []\n    for _ in range(rng.randint(1, 10)):\n        if have and rng.random() < 0.4:\n            value = rng.choice(have)\n            have.remove(value)\n            ops.append(['del', value])\n        else:\n            value = rng.randint(0, rng.choice([3, 6, 9]))\n            have.append(value)\n            ops.append(['add', value])\n    return {'ops': ops, 'l': rng.randint(0, r), 'r': r}"
+  },
+  "u1": {
+   "name": "二进制拆分背包",
+   "one": "一种数的个数拆成 1、2、4…几包，每包当一个物品做 01 背包",
+   "idea": "还是凑钱：每种数 value 有 times 枚。一枚一枚试太慢，就把 times 拆成 1、2、4、8……再加一个零头，这几包的组合能凑出 0 到 times 之间的任何个数。每一包当成「只能选一次」的物品（重量是 take 个 value，算 take 个数），套用 01 背包（s 从大到小）。表 fewest[s] 记凑出和 s 最少挑几个。例子 nums = [2,2,2,3,5]、r = 7：2 有 3 个，拆成 1 包和 2 包；2 + 5 = 7，最少 2 个。",
+   "same": true,
+   "why_best": "一个一个试，要把同一种数做 times 次 01 背包，是 O(n * r)，几万个重复就太慢。拆成 1、2、4…只有 log times 包，每种数是 O(r * log times)，快得多。还有单调队列优化能去掉 log，面试一般不要求。网站上这张卡的答案也是这个思路。",
+   "steps": [
+    "fewest[s] 记凑出和 s 最少挑几个，fewest[0] = 0，其他是无穷大",
+    "用 Counter 数出每种数有几个，一种一种处理（跳过 0）",
+    "把 times 拆成 1、2、4…几包，最后一包是零头",
+    "每一包当成只能选一次的物品，s 从大到小做 01 背包",
+    "fewest[r] 还是无穷大就交出 -1，否则交出它"
+   ],
+   "code": "class Solution:\n    def fewestPicks(self, nums: List[int], r: int) -> int:\n        fewest = [float(\"inf\")] * (r + 1)\n        fewest[0] = 0\n        for value, times in Counter(nums).items():\n            if value == 0:\n                continue\n            times = min(times, r // value)\n            chunk = 1\n            while times > 0:\n                take = min(chunk, times)\n                weight = take * value\n                for s in range(r, weight - 1, -1):\n                    fewest[s] = min(fewest[s], fewest[s - weight] + take)\n                times -= take\n                chunk *= 2\n        if fewest[r] == float(\"inf\"):\n            return -1\n        return fewest[r]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一串非负整数，r 是目标，交出凑出和 r 最少要挑几个数，凑不出交出 -1",
+    "3": "fewest[s] 记：凑出和 s 最少要挑几个数；先都设成无穷大（float(\"inf\")，表示凑不出）",
+    "4": "什么都不挑，和是 0，要 0 个",
+    "5": "Counter 数每个数出现几次；.items() 一次给出（数, 出现次数）：这种数有 times 个，每个最多挑一次",
+    "6": "0 挑了只会多一个，不会让最少个数变少，跳过",
+    "7": "跳过 0，不放进表里",
+    "8": "这种数最多用 r // value 个（用多了就超过 r 了），多出来的用不上",
+    "9": "chunk 是这一包的大小，先从 1 个开始",
+    "10": "还没拆完，就继续拆下一包",
+    "11": "这一包拿 chunk 个，但不超过还剩的个数（最后一包是零头）",
+    "12": "这一包总共的和：take 个 value",
+    "13": "把这一包当成「只能选一次」的物品，s 从大往小走（01 背包）",
+    "14": "选这一包：用「凑出 s - weight」的最少个数，加上这一包的 take 个，和原来的比，取小的",
+    "15": "这一包处理完，还剩的个数减掉 take",
+    "16": "下一包的大小翻倍：1、2、4、8……这样几包的组合能凑出 0 到 times 之间的任何个数",
+    "17": "和 r 还是无穷大，说明凑不出来",
+    "18": "凑不出来，交出 -1",
+    "19": "交出凑出和 r 最少要挑的个数"
+   },
+   "t": "O(n + d * r * (1 + log m))",
+   "s": "O(d + r)",
+   "def": "n 是 nums 的长度，d 是不同数的个数，r 是 r 的值，m 是同一种数出现的最多次数",
+   "why": "Counter 看 n 个数；每种数拆成约 1 + log m 包，每包把表扫一遍 r 步；Counter 有 d 项，表有 r + 1 格",
+   "traps": [
+    "最后一包是零头 min(chunk, times)，不能直接用 chunk，不然会多挑",
+    "每一包是 01 背包，s 要从大到小，从小到大一包就会被用好几次",
+    "一包的个数是 take，凑出的个数要加 take，不是加 1",
+    "凑不出时 fewest[r] 还是无穷大，要交出 -1"
+   ],
+   "gen": "def gen(rng):\n    nums = [rng.randint(0, rng.choice([3, 6, 9])) for _ in range(rng.randint(1, rng.choice([8, 20, 40])))]\n    return {'nums': nums, 'r': rng.randint(0, 40)}"
+  }
+ }
+}

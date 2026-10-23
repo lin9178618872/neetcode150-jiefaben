@@ -1,0 +1,85 @@
+{
+ "id": "ext-apply-discount-to-prices",
+ "cards": {
+  "v5": {
+   "name": "堆挑最贵 k 个",
+   "one": "价格记成（负价格，位置），用 nsmallest 挑出最贵的 k 个再降价",
+   "idea": "要把券用在最贵的 k 个价格上，就是从价格里挑最大的 k 个。先把句子切成词，每个价格词记成（负的价格，位置）：价格取负号，「最小」就是「最贵」，一样贵时位置小的排前面。再用 heapq.nsmallest(k, prices) 挑出最小的 k 个（里面用大小为 k 的堆，不用全部排序）。挑中的词降价：价格乘 (100 - discount) 得到「分」，再写成两位小数。例子 \"buy $20 and $40 and $10\"、折扣 50、k = 2：挑中 $40 和 $20，变成 $20.00 和 $10.00。",
+   "same": false,
+   "why_best": "暴力每次找当前最贵的，找 k 次，是 O(k * m)。这张卡现在的答案把 m 个价格全部排序，是 O(m log m)；用 nsmallest 只维护 k 个，是 O(m log k)，k 小时更快。钱用整数的「分」来算，没有小数误差。还有快速选择（平均 O(m)），面试一般不要求。",
+   "steps": [
+    "用 split(' ') 把句子切成词 words，词的位置就是它在 words 里的下标",
+    "找出所有价格词（$ 加纯数字），记成 (-价格, 位置) 放进 prices",
+    "用 heapq.nsmallest(k, prices) 挑出最贵的 k 个，一样贵时位置靠前的先挑",
+    "对挑中的每个词，价格乘 (100 - discount) 得到分 cents",
+    "把 cents 拆成元和分，写成 $元.分（分补满两位），放回 words 对应位置",
+    "最后用 ' '.join 把词拼回句子交出"
+   ],
+   "t": "O(n + m log k)",
+   "s": "O(n)",
+   "def": "n 是 sentence 的长度，m 是价格词的个数，k 是券的张数",
+   "why": "切词、找价格、拼句子都是 O(n)；nsmallest 用大小为 k 的堆，每个价格最多 log k；words 和 prices 共 O(n)",
+   "traps": [
+    "价格要取负号放进元组：nsmallest 挑的是最小的，负的才对应最贵；位置放第二个，一样贵时位置小的先被挑",
+    "价格词是 $ 后面至少一位且全是数字：只有 $ 或 $x9 都不是价格",
+    "用整数的分来算，再用 // 和 % 拆成元和分，不要用小数除以 100"
+   ],
+   "gen": "def gen(rng):\n    pool = ['$' + str(rng.choice([1, 5, 5, 10, 20, 40, 100, rng.randint(0, 999)])) for _ in range(6)]\n    pool += ['tea', 'milk', '$', '$x9', 'a$3', '$12a', '$007']\n    words = [rng.choice(pool) for _ in range(rng.randint(1, 12))]\n    return {'sentence': ' '.join(words), 'discount': rng.randint(0, 100), 'k': rng.randint(0, 8)}",
+   "code": "import heapq\n\n\nclass Solution:\n    def discountPrices(self, sentence: str, discount: int, k: int) -> str:\n        words = sentence.split(' ')\n        prices = []\n        for i, word in enumerate(words):\n            if len(word) >= 2 and word[0] == '$' and word[1:].isdigit():\n                prices.append((-int(word[1:]), i))\n        for neg_price, i in heapq.nsmallest(k, prices):\n            cents = -neg_price * (100 - discount)\n            words[i] = f'${cents // 100}.{cents % 100:02d}'\n        return ' '.join(words)",
+   "lines": {
+    "1": "从 heapq 模块（堆工具箱）拿来用：堆能很快取出最小的几个",
+    "4": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "5": "定义方法 discountPrices：sentence 是句子，discount 是折扣百分数，k 是券的张数",
+    "6": "按空格切成词的列表，保留空格之间的每个词",
+    "7": "prices 装所有价格词的（负价格，位置）",
+    "8": "enumerate 同时给出位置 i 和这个词 word，从左往右看",
+    "9": "词至少 2 个字符、以 $ 开头、$ 后面全是数字（isdigit），才是价格词",
+    "10": "价格取负号再放进去：-int(...) 是负价格，i 是位置，排序时先比价格再比位置",
+    "11": "nsmallest(k, prices) 交出最小的 k 个，也就是最贵的 k 个；k 是 0 就是空",
+    "12": "价格乘 (100 - discount)，正好是降价后的「分」；负价格前面再加负号变回正的",
+    "13": "// 取元、% 取分；:02d 把分补成两位，比如 5 写成 05；放回这个词原来的位置",
+    "14": "用空格把所有词拼回一个句子交出"
+   }
+  },
+  "v6": {
+   "name": "正则加整数算钱",
+   "one": "用正则认出价格，全部换成整数的「分」来算，四舍五入也在整数上做",
+   "idea": "价格的写法很固定，用正则表达式（一种描述「词长什么样」的小语言）一次判断整个词：$ 开头，整数部分是纯数字或每三位一个逗号，后面可以带小数点和 1 到 2 位小数。认出价格后，去掉逗号，把整数和小数分开，全部换成整数的「分」来算：乘 (100 - discount)，加 50 再整除 100 就是四舍五入（一半进位）。例子 \"$12.5\"、折扣 10：1250 分，乘 90 加 50 得 112550，整除 100 得 1125，写成 $11.25。",
+   "same": true,
+   "why_best": "用小数（float）算钱会有误差，恰好一半时四舍五入可能不对。这里全用整数的「分」，不会错，而且每个词只处理一遍，是 O(n)；每个词至少要看一眼，不会更快。这张卡现在的答案已经是这个写法，已经最优。",
+   "steps": [
+    "用 split(' ') 把句子切成词 words",
+    "用 re.fullmatch 判断一个词是不是价格，不是就原样留着",
+    "是价格：去掉 $ 和逗号，用 partition('.') 拆成整数部分和小数部分",
+    "算出分：cents = 整数部分 * 100 + 小数部分（补满两位）",
+    "打折并四舍五入：new_cents = (cents * (100 - discount) + 50) // 100",
+    "把 new_cents 拆成元和分，写成 $元.分（分补满两位），放回 words，最后拼回句子"
+   ],
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 sentence 的长度",
+   "why": "切词、正则判断、拼句子每个字符只处理常数次；words 列表装下所有词，一共 O(n)",
+   "traps": [
+    "判断价格要用 fullmatch（整个词都符合）；用 search 会把 abc$3 也当成价格",
+    "新价格不带逗号：1,299 打九折写成 1169.10，不是 1,169.10",
+    "四舍五入要在整数上做：加 50 再 // 100；Python 的 round 对恰好一半不一定进位",
+    "小数只有一位时要补成两位：$12.5 是 12 元 50 分，不是 12 元 5 分"
+   ],
+   "gen": "def gen(rng):\n    def token():\n        kind = rng.randint(0, 7)\n        whole = rng.choice([str(rng.randint(0, 3000)), format(rng.randint(1000, 5000000), ',')])\n        if kind <= 2:\n            return '$' + whole\n        if kind <= 4:\n            return '$' + whole + '.' + rng.choice(['5', '50', '05', '25', '99', '0', '00', '10'])\n        if kind == 5:\n            return rng.choice(['$1,29', '$5.', '$.5', '$12.345', 'abc$3', '$', '$1,0000', '$1,2345', '$,5', '$1.2.3', '$12,34,567', '$-5'])\n        return rng.choice(['tea', 'milk', 'a1', 'x'])\n    words = [token() for _ in range(rng.randint(1, 8))]\n    return {'sentence': ' '.join(words), 'discount': rng.choice([0, 10, 25, 33, 50, 75, 99, 100, rng.randint(0, 100)])}",
+   "code": "import re\n\n\nclass Solution:\n    def discountPrices(self, sentence: str, discount: int) -> str:\n        words = sentence.split(' ')\n        for i, word in enumerate(words):\n            if re.fullmatch(r'\\$(\\d+|\\d{1,3}(,\\d{3})+)(\\.\\d{1,2})?', word):\n                whole, _, fraction = word[1:].replace(',', '').partition('.')\n                cents = int(whole) * 100 + int(fraction.ljust(2, '0'))\n                new_cents = (cents * (100 - discount) + 50) // 100\n                words[i] = f'${new_cents // 100}.{new_cents % 100:02d}'\n        return ' '.join(words)",
+   "lines": {
+    "1": "从 re 模块拿来用：re 是正则表达式（描述词长什么样的小语言）工具箱",
+    "4": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "5": "定义方法 discountPrices：sentence 是句子，discount 是折扣百分数，交出新句子",
+    "6": "按空格切成词的列表（词与词之间正好一个空格）",
+    "7": "enumerate 同时给出位置 i 和这个词 word，从左往右看",
+    "8": "fullmatch 要求整个词都符合：$ 开头，纯数字或每三位一逗号的数字，再接可选的 . 加 1 到 2 位小数",
+    "9": "word[1:] 去掉 $，replace 去掉逗号；partition('.') 按小数点拆成 整数部分、点、小数部分",
+    "10": "换成分：整数部分乘 100；小数部分用 ljust(2, '0') 在右边补 0 到两位（5 变 50），再加上",
+    "11": "打折：乘 (100 - discount)；加 50 再整除 100（//）就是四舍五入，正好一半时进位",
+    "12": "拆成元和分写回去：// 取元、% 取分；:02d 把分补成两位；价格不带逗号",
+    "13": "用空格把所有词拼回一个句子交出"
+   }
+  }
+ }
+}

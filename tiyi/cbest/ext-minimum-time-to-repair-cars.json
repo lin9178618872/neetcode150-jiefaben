@@ -1,0 +1,135 @@
+{
+ "id": "ext-minimum-time-to-repair-cars",
+ "cards": {
+  "v3": {
+   "name": "二分时间加开方",
+   "one": "猜总共用 middle 分钟，算每位师傅开工后能修几辆，加起来够就往小猜",
+   "idea": "像排班：不知道最少要多少分钟，就先猜一个时间 middle，问「middle 分钟内修得完吗」。第 k 位师傅要等 wait 分钟才到，所以只剩 middle - wait 分钟能修。能力值 r 的师傅修 x 辆要 r×x×x 分钟，所以 x 就是（剩下的分钟 ÷ r）的整数平方根（isqrt，向下取整）。所有师傅能修的辆数加起来不少于 cars，就能再小；否则要大，每次砍掉一半（二分）。例子 ranks = [4,2]、cars = 4、late = [0,6]：猜 16，师傅一修 2 辆，师傅二剩 10 分钟修 2 辆，共 4 辆，够；猜 15 只有 3 辆。所以交出 16。",
+   "same": true,
+   "why_best": "暴力从 1 分钟一直试，每个时间都算一遍，太慢。「时间越长，修的车越多」是单调的，用二分每次砍掉一半，只猜 log T 次，每次扫一遍所有师傅，是 O(n log T)，空间 O(1)。这张卡现在的答案也是这样，已经是最优。",
+   "steps": [
+    "时间最小是 1，最大是「最晚开工的师傅等完，最快的师傅一个人修完所有车」的时间",
+    "猜 middle 分钟：第 k 位师傅开工后剩 middle - 迟到 分钟，不够就按 0 算",
+    "这位师傅能修的辆数 = 剩下的分钟除以 r，再开整数平方根",
+    "所有师傅能修的辆数加起来，不少于 cars 就往小猜，否则往大猜",
+    "二分结束，low 就是最少的分钟数，交出它"
+   ],
+   "code": "from math import isqrt\n\nclass Solution:\n    def repairCars(self, ranks: List[int], cars: int, late: List[int]) -> int:\n        low = 1\n        high = max(late) + min(ranks) * cars * cars\n        while low < high:\n            middle = (low + high) // 2\n            fixed = 0\n            for rank, wait in zip(ranks, late):\n                fixed += isqrt(max(0, middle - wait) // rank)\n            if fixed >= cars:\n                high = middle\n            else:\n                low = middle + 1\n        return low",
+   "lines": {
+    "1": "从标准库 math 里拿来 isqrt：整数开平方，结果向下取整",
+    "3": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "4": "定义方法 repairCars：ranks 是各师傅的能力值，late 是各师傅的迟到分钟，交出最少几分钟修完",
+    "5": "low 是最小猜测：至少要 1 分钟",
+    "6": "high 是最大猜测：等最晚的师傅到了，最快的师傅一个人也修得完，一定可行",
+    "7": "范围里还有不止一个数，就继续缩小",
+    "8": "猜中间的数 middle：middle 分钟内修得完吗",
+    "9": "fixed 数一数这段时间里一共能修几辆",
+    "10": "zip 把每位师傅的能力值和迟到分钟配成一对，一位一位看",
+    "11": "开工后剩 middle - wait 分钟（不够就按 0）；除以 rank 再开平方，就是他能修的辆数",
+    "12": "能修的辆数够了，说明 middle 可行",
+    "13": "middle 可行，答案在 middle 或更小，把上端缩到 middle",
+    "14": "否则时间不够",
+    "15": "middle 太小，答案一定更大，下端移到 middle 后面",
+    "16": "范围缩成一个数，就是最少的分钟数"
+   },
+   "t": "O(n * log T)",
+   "s": "O(1)",
+   "def": "n 是 ranks 的长度，T 是二分的上界 max(late) + min(ranks) * cars * cars",
+   "why": "二分猜 log T 次，每次把 n 位师傅扫一遍；只用了几个变量",
+   "traps": [
+    "middle - wait 可能是负数，要和 0 取大，不然 isqrt 会报错",
+    "修 x 辆要 r×x×x 分钟，所以 x 是（时间 ÷ r）的平方根，不是时间 ÷ r",
+    "每位师傅的迟到分钟要和他的能力值一一对应，所以用 zip 配对",
+    "可行时 high = middle（不是 middle - 1），middle 自己可能就是答案"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 5)\n    return {'ranks': [rng.randint(1, 6) for _ in range(n)], 'cars': rng.randint(1, 12), 'late': [rng.randint(0, 12) for _ in range(n)]}"
+  },
+  "v6": {
+   "name": "排序后从快到慢雇",
+   "one": "把师傅按能力值从小到大排好，从最快的开始一位一位雇，修够了就停",
+   "idea": "像组队：时间给定了，每位师傅在这段时间里最多能修几辆是固定的（能力值 r 的师傅最多修 isqrt(minutes ÷ r) 辆）。要人数最少，就先请能修得最多的，也就是能力值最小（最快）的师傅，一位一位请，直到修的辆数够 cars；全请了还不够就交出 -1。例子 ranks = [4,2,3,1]、cars = 7、minutes = 16：排好是 [1,2,3,4]，各能修 4、2、2、2 辆；请 1 号共 4 辆，加 2 号共 6 辆，加 3 号共 8 辆，够了，请了 3 位。",
+   "same": true,
+   "why_best": "暴力要试遍所有人选组合。贪心：先请能修得最多的最划算，排序后一位一位请，是 O(n log n)，空间 O(n)（sorted 会复制一份）。这张卡现在的答案也是排序后贪心，量级一样；这里直接排 ranks，不用再存能修辆数的列表。还有更快的计数做法，面试一般不要求。",
+   "steps": [
+    "把 ranks 从小到大排好：能力值越小越快，能修得越多",
+    "从最快的师傅开始，一位一位请，hired 加 1",
+    "能力值 rank 的师傅最多修 isqrt(minutes // rank) 辆，加进 fixed",
+    "fixed 不小于 cars，就交出 hired",
+    "所有人都请了还不够，交出 -1"
+   ],
+   "code": "from math import isqrt\n\nclass Solution:\n    def fewestMasters(self, ranks: List[int], cars: int, minutes: int) -> int:\n        fixed = 0\n        hired = 0\n        for rank in sorted(ranks):\n            fixed += isqrt(minutes // rank)\n            hired += 1\n            if fixed >= cars:\n                return hired\n        return -1",
+   "lines": {
+    "1": "从标准库 math 里拿来 isqrt：整数开平方，结果向下取整",
+    "3": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "4": "定义方法 fewestMasters：交出至少要请几位师傅才能在 minutes 分钟里修完 cars 辆",
+    "5": "fixed 记请到的师傅一共能修几辆",
+    "6": "hired 记请了几位师傅",
+    "7": "sorted 把能力值从小到大排好（得到新列表，不改 ranks）；先看最快的",
+    "8": "这位师傅在 minutes 分钟里最多修 isqrt(minutes // rank) 辆，加进 fixed",
+    "9": "又请了一位",
+    "10": "修的辆数够了",
+    "11": "交出请了几位",
+    "12": "所有师傅都请了还是不够，交出 -1"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 ranks 的长度",
+   "why": "排序是 O(n log n)，之后最多扫一遍 n 位师傅；sorted 会复制出新列表，额外空间是 O(n)",
+   "traps": [
+    "要先请能力值小的（修得多），反过来请会多请人",
+    "一位师傅修的辆数是 isqrt(minutes // rank)，不是 minutes // rank",
+    "fixed 和 hired 要在判断之前一起加好，不然会少数一位师傅",
+    "全请了还不够要交出 -1，别漏掉最后的 return"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 6)\n    return {'ranks': [rng.randint(1, 8) for _ in range(n)], 'cars': rng.randint(1, 14), 'minutes': rng.randint(1, 40)}"
+  },
+  "u0": {
+   "name": "二分时间加背包",
+   "one": "猜修完要 middle 分钟，用背包算雇到修够 cars 辆的最少雇佣费，不超预算就往小猜",
+   "idea": "分两层。外层猜一个时间 middle，问「预算内能在 middle 分钟里修完吗」：时间越长越容易，所以二分（每次砍掉一半）。里层用背包回答：每位师傅在 middle 分钟里能修 isqrt(middle ÷ r) 辆，雇他要花 pay 元；cheapest[j] 是「至少修 j 辆」最少花的钱，一位一位师傅看雇不雇。最后看 cheapest[cars] 超不超预算。例子 ranks = [5,1,8]、pay = [1,6,2]、cars = 6、budget = 3：只雇得起 5 和 8 两位；猜 72 分钟各修 3 辆共 6 辆，行；猜 71 只有 5 辆。交出 72。",
+   "same": true,
+   "why_best": "这是「雇谁、花多少钱、修多少车」的 0/1 背包问题，没有更快的通用做法。「时间越长，花同样的钱修得越多」是单调的，对时间二分，每次猜用背包 O(n × cars) 检查，总共 O(n × cars × log T)，空间 O(cars)。这张卡现在的答案已经是这样，已经是最优。",
+   "steps": [
+    "最便宜的师傅都雇不起，直接交出 -1",
+    "二分时间：最小 1，最大是能力值最大的师傅一个人修完所有车的时间",
+    "猜 middle：每位师傅能修 fixed = isqrt(middle // rank) 辆",
+    "背包：cheapest[j] 是至少修 j 辆的最少花费，每位师傅雇或不雇，j 从大到小更新",
+    "cheapest[cars] 不超过 budget，就往小猜，否则往大猜；最后交出 low"
+   ],
+   "code": "from math import inf, isqrt\n\nclass Solution:\n    def fastestRepair(self, ranks: List[int], pay: List[int], cars: int, budget: int) -> int:\n        if min(pay) > budget:\n            return -1\n        low = 1\n        high = max(ranks) * cars * cars\n        while low < high:\n            middle = (low + high) // 2\n            cheapest = [inf] * (cars + 1)\n            cheapest[0] = 0\n            for rank, price in zip(ranks, pay):\n                fixed = isqrt(middle // rank)\n                for j in range(cars, 0, -1):\n                    cheapest[j] = min(cheapest[j], cheapest[max(0, j - fixed)] + price)\n            if cheapest[cars] <= budget:\n                high = middle\n            else:\n                low = middle + 1\n        return low",
+   "lines": {
+    "1": "从标准库 math 里拿来 inf（无穷大）和 isqrt（整数开平方，向下取整）",
+    "3": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "4": "定义方法 fastestRepair：能力值、雇佣费、车数、预算，交出最少几分钟修完",
+    "5": "最便宜的师傅都雇不起",
+    "6": "一位师傅也雇不了，交出 -1",
+    "7": "low 是最小猜测：至少要 1 分钟",
+    "8": "high 是最大猜测：任何一位雇得起的师傅一个人也修得完，一定可行",
+    "9": "范围里还有不止一个数，就继续缩小",
+    "10": "猜中间的数 middle：middle 分钟内、预算内修得完吗",
+    "11": "cheapest[j] 是至少修 j 辆最少花多少钱，先都放无穷大（做不到）",
+    "12": "修 0 辆不用花钱",
+    "13": "zip 把能力值和雇佣费配成一对，一位师傅一位师傅看",
+    "14": "这位师傅在 middle 分钟里最多修 fixed 辆",
+    "15": "j 从 cars 倒着数到 1；倒着更新，这位师傅才不会被雇好几次",
+    "16": "雇他：他修 fixed 辆，剩下 j - fixed 辆的最少花费加上雇佣费；和不雇比，留小的；小于 0 按 0 算",
+    "17": "修够 cars 辆的最少花费不超预算，说明 middle 可行",
+    "18": "middle 可行，答案在 middle 或更小，把上端缩到 middle",
+    "19": "否则预算内修不完",
+    "20": "middle 太小，答案一定更大，下端移到 middle 后面",
+    "21": "范围缩成一个数，就是最少的分钟数"
+   },
+   "t": "O(n * cars * log T)",
+   "s": "O(cars)",
+   "def": "n 是 ranks 的长度，cars 是 cars 的值，T 是二分上界 max(ranks) * cars * cars",
+   "why": "二分猜 log T 次；每次背包要 n 位师傅 × cars 个格子；cheapest 数组有 cars + 1 个格子",
+   "traps": [
+    "背包里 j 要从大到小循环，不然一位师傅会被雇好几次",
+    "cheapest[max(0, j - fixed)]：他修的辆数超过 j 也算够，下标要和 0 取大",
+    "没人雇得起要先交出 -1，不然二分会错交出最大的上界",
+    "cheapest 要放无穷大，只有 cheapest[0] 是 0，不然会把「做不到」当成 0 元"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 5)\n    return {'ranks': [rng.randint(1, 6) for _ in range(n)], 'pay': [rng.randint(1, 8) for _ in range(n)], 'cars': rng.randint(1, 10), 'budget': rng.randint(1, 16)}"
+  }
+ }
+}

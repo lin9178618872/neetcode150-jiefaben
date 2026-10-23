@@ -1,0 +1,144 @@
+{
+ "id": "ext-most-frequent-subtree-sum",
+ "cards": {
+  "v3": {
+   "name": "后序遍历直接计数",
+   "one": "后序遍历算出每个点的子树和，等于 target 就让计数加 1",
+   "idea": "像各家各户汇报家产：每个点先向下问「你们两家加起来有多少」，自己的数再加上左右两边的和，就是以自己为头的这一家的总数。算出来立刻和 target 比，一样就在记数本上加 1，不用把每个和都存起来。空孩子算 0。例子 root = [5,2,-5]、target = 2：2 号是叶子，和 2，等于 target，计 1；-5 号和 -5，不是；5 号的总和 5 + 2 - 5 = 2，计 2，交出 2。",
+   "same": false,
+   "why_best": "暴力做法对每个点重新求一遍和，最坏 O(n²)。后序遍历每个点只算一次，是 O(n)。这张卡现在的答案把每个和出现几次都存进字典，要多占 O(n) 空间；其实只关心等于 target 的，边算边数就行，额外空间只剩递归栈 O(h)。",
+   "steps": [
+    "准备计数 count，从 0 开始",
+    "写递归函数 subtree_sum(node)：空树的和是 0",
+    "先算左边、右边的和，再加上 node.val，就是这一家的和 total",
+    "total 等于 target，就让 count 加 1",
+    "把 total 交给上一层用，主函数最后交出 count"
+   ],
+   "code": "class Solution:\n    def countSubtreesWithSum(self, root: TreeNode | None, target: int) -> int:\n        count = 0\n\n        def subtree_sum(node):\n            nonlocal count\n            if node is None:\n                return 0\n            total = node.val + subtree_sum(node.left) + subtree_sum(node.right)\n            if total == target:\n                count += 1\n            return total\n\n        subtree_sum(root)\n        return count",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countSubtreesWithSum：root 是树根，交出子树和等于 target 的点数",
+    "3": "count 记有几棵子树的和等于 target",
+    "5": "内部函数：交出以 node 为头的整棵子树的和",
+    "6": "nonlocal 表示用外面那个 count，不写的话下面的 count += 1 会报错",
+    "7": "到了空位置吗？",
+    "8": "空树的和是 0，也不算一棵子树",
+    "9": "自己的数，加上左边的和，再加上右边的和",
+    "10": "这一家的和正好是 target 吗？",
+    "11": "是，计数加 1",
+    "12": "把和交给爸爸用",
+    "14": "从树根开始走一遍，每个点都算过了",
+    "15": "交出子树和等于 target 的个数"
+   },
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的点数，h 是树的高度",
+   "why": "每个点只算一次和；除了递归栈（最深 h 层）没有别的容器",
+   "traps": [
+    "要用 nonlocal count，不写的话里面的 count += 1 会被当成新变量而报错",
+    "要先递归算完左右再比较，这是后序遍历，比的是整棵子树的和",
+    "子树的和要包含 node 自己的值，别漏了 node.val",
+    "数可以是负数或 0，所以不能提前停下，每个点都要算"
+   ],
+   "gen": "def build(rng, n, lo, hi, p):\n    if n == 0:\n        return None\n    if n >= 3 and rng.random() < p:\n        left = (n - 1) // 2\n    else:\n        left = rng.randint(0, n - 1)\n    return [rng.randint(lo, hi), build(rng, left, lo, hi, p), build(rng, n - 1 - left, lo, hi, p)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\ndef sums(node, out):\n    if node is None:\n        return 0\n    total = node[0] + sums(node[1], out) + sums(node[2], out)\n    out.append(total)\n    return total\n\ndef leaf_sums(node, run, out):\n    if node is None:\n        return\n    run = run + [node[0]]\n    if node[1] is None and node[2] is None:\n        for i in range(len(run)):\n            out.append(sum(run[i:]))\n    leaf_sums(node[1], run, out)\n    leaf_sums(node[2], run, out)\n\ndef gen(rng):\n    n = rng.randint(1, 15)\n    tree = build(rng, n, -4, 4, 0.5)\n    found = []\n    sums(tree, found)\n    target = rng.choice(found) if rng.random() < 0.8 else rng.randint(-6, 6)\n    return {'root': to_level(tree), 'target': target}\n"
+  },
+  "v6": {
+   "name": "前缀和哈希表加 DFS",
+   "one": "从根往下走，字典记路上每个前缀和出现几次；到叶子时查「总和 - target」",
+   "idea": "路径是从某个点往下走到叶子，所以固定叶子，看它的祖先里有几个能当起点。从根一路往下走，记下「到当前点为止路上的数之和」（前缀和），用字典记路上每个前缀和出现几次。走到叶子时总和是 total，路径和要是 target，起点前面的前缀和就得是 total - target，字典里有几个，就有几条路径。走回头时要把这个点的记录擦掉。例子 root = [7]、target = 7：字典一开始是 {0: 1}，走到叶子 total = 7，查 7 - 7 = 0，有 1 个，交出 1。",
+   "same": false,
+   "why_best": "暴力做法对每个点都往下走一遍，最坏 O(n²)。前缀和字典让每个点只走一次，时间 O(n)。这张卡现在的答案思路一样，但走回头时只把次数减 1、不删次数为 0 的项，字典会攒到 O(n)；这里减到 0 就删掉，额外空间只剩路上的 O(h)。",
+   "steps": [
+    "字典 prefix_count 记「路上前缀和 → 出现次数」，一开始是 {0: 1}",
+    "递归 walk(node, total)：total 加上 node.val，是走到这个点的和",
+    "走到叶子：交出 prefix_count 里 total - target 的次数",
+    "不是叶子：把 total 的次数加 1，分别走左边和右边，结果相加",
+    "走回头时把 total 的次数减 1，减到 0 就删掉，字典不会变大",
+    "主函数从 root 出发，起始的 total 是 0"
+   ],
+   "code": "class Solution:\n    def pathsToLeaf(self, root: TreeNode | None, target: int) -> int:\n        prefix_count = {0: 1}\n\n        def walk(node, total):\n            if node is None:\n                return 0\n            total += node.val\n            if node.left is None and node.right is None:\n                return prefix_count.get(total - target, 0)\n            prefix_count[total] = prefix_count.get(total, 0) + 1\n            found = walk(node.left, total) + walk(node.right, total)\n            prefix_count[total] -= 1\n            if prefix_count[total] == 0:\n                del prefix_count[total]\n            return found\n\n        return walk(root, 0)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 pathsToLeaf：root 是树根，交出和等于 target 的向下到叶子的路径条数",
+    "3": "字典：路上前缀和 → 出现次数；还没走时和是 0，算 1 次（从根开始的路径要用）",
+    "5": "内部函数：total 是走到 node 的爸爸为止路上的和，交出从这里往下的路径条数",
+    "6": "到了空位置吗？",
+    "7": "空位置没有路径",
+    "8": "把 node 自己的数加进来，现在 total 是走到 node 为止的和",
+    "9": "node 是叶子吗（左右都没有孩子）？",
+    "10": "路径以这个叶子结尾，起点前的和得是 total - target，查字典有几个（没有就是 0）",
+    "11": "不是叶子：把现在的和记进字典，次数加 1，给下面的叶子用",
+    "12": "分别走左边和右边，把两边的条数加起来",
+    "13": "走回头了，把现在的和擦掉一次，不影响别的分支",
+    "14": "次数减到 0 了吗？",
+    "15": "del 把这一项删掉，字典里只留路上的和",
+    "16": "交出这个点下面的路径条数",
+    "18": "从树根出发，开始的和是 0"
+   },
+   "t": "O(n)",
+   "s": "O(h)",
+   "def": "n 是树的点数，h 是树的高度",
+   "why": "每个点只走一次，查字典、改字典一下就好；字典里只留路上的和，最多 h 项，加递归栈 h 层",
+   "traps": [
+    "只有叶子才结算：路径要走到没有孩子的点，中间的点只负责把前缀和记进字典",
+    "叶子自己的和不放进字典，路径起点前的和只能来自它的祖先",
+    "走回头要还原字典（次数减 1，减到 0 就删），不然别的分支会看到不在路上的和",
+    "数可以是负数，所以不能因为和超过 target 就停下"
+   ],
+   "gen": "def build(rng, n, lo, hi, p):\n    if n == 0:\n        return None\n    if n >= 3 and rng.random() < p:\n        left = (n - 1) // 2\n    else:\n        left = rng.randint(0, n - 1)\n    return [rng.randint(lo, hi), build(rng, left, lo, hi, p), build(rng, n - 1 - left, lo, hi, p)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\ndef sums(node, out):\n    if node is None:\n        return 0\n    total = node[0] + sums(node[1], out) + sums(node[2], out)\n    out.append(total)\n    return total\n\ndef leaf_sums(node, run, out):\n    if node is None:\n        return\n    run = run + [node[0]]\n    if node[1] is None and node[2] is None:\n        for i in range(len(run)):\n            out.append(sum(run[i:]))\n    leaf_sums(node[1], run, out)\n    leaf_sums(node[2], run, out)\n\ndef gen(rng):\n    n = rng.randint(1, 15)\n    tree = build(rng, n, -3, 3, 0.5)\n    found = []\n    leaf_sums(tree, [], found)\n    target = rng.choice(found) if rng.random() < 0.8 else rng.randint(-5, 5)\n    return {'root': to_level(tree), 'target': target}\n"
+  },
+  "u0": {
+   "name": "前缀和位置加 DFS",
+   "one": "走到叶子时，用前缀和字典直接找出所有起点，切出路径，最后排序",
+   "idea": "和数条数用同一招，只是现在要交出路径本身。从根往下走，用 path 记路上的数，字典记「前缀和 → 它是在路上第几个位置记下的」。走到叶子时，total - target 在字典里出现过几次，就有几个起点，每个起点从那个位置到叶子切出一条路径放进答案。走回头时要把记录擦掉。最后按字典序（像查字典，一位一位比）排好。例子 root = [2,1,1]、target = 3：到左边叶子 total = 3，起点是根，路径 [2,1]；右边也一样，交出 [[2,1],[2,1]]。",
+   "same": false,
+   "why_best": "这张卡现在的答案思路是对的，但走回头时只把次数减 1、不删 0 次的项，字典会攒到 O(n)；到叶子还要把整条路径扫一遍找起点。这里字典直接存起点的位置，到叶子不用扫，空项随手删掉，额外空间只剩 O(h)。切路径和排序要花的时间，是交出答案本身躲不掉的。",
+   "steps": [
+    "path 记路上的数，字典 starts 记「前缀和 → 在路上的位置列表」，一开始是 {0: [0]}",
+    "递归 walk(node, total)：把 node.val 放进 path，total 加上它",
+    "走到叶子：starts 里 total - target 对应的每个位置，都切出一条 path[位置:] 放进 answer",
+    "不是叶子：把 total 和现在的位置 len(path) 记进 starts，再走左边和右边",
+    "走回头时把记录擦掉：starts 弹出一个位置，空了就删，path 弹出最后一个数",
+    "全部走完，把 answer 排序后交出"
+   ],
+   "code": "class Solution:\n    def pathsToLeaf(self, root: TreeNode | None, target: int) -> list[list[int]]:\n        answer = []\n        path = []\n        starts = {0: [0]}\n\n        def walk(node, total):\n            if node is None:\n                return\n            path.append(node.val)\n            total += node.val\n            if node.left is None and node.right is None:\n                for begin in starts.get(total - target, []):\n                    answer.append(path[begin:])\n            else:\n                starts.setdefault(total, []).append(len(path))\n                walk(node.left, total)\n                walk(node.right, total)\n                starts[total].pop()\n                if not starts[total]:\n                    del starts[total]\n            path.pop()\n\n        walk(root, 0)\n        answer.sort()\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 pathsToLeaf：交出和等于 target 的向下到叶子的所有路径，每条是一串数",
+    "3": "answer 装找到的路径，每条路径是一个列表",
+    "4": "path 装从根走到当前点路上的数",
+    "5": "字典：前缀和 → 这个和是在 path 的第几个位置之前记下的；还没走时和是 0，位置 0",
+    "7": "内部函数：total 是走到 node 的爸爸为止路上的和",
+    "8": "到了空位置吗？",
+    "9": "空位置没有路径，回去",
+    "10": "把 node 的数放进 path",
+    "11": "现在 total 是走到 node 为止的和",
+    "12": "node 是叶子吗（左右都没有孩子）？",
+    "13": "起点前的和得是 total - target，取出所有这样的位置 begin（没有就是空）",
+    "14": "path[begin:] 切出从起点到叶子的这一段，放进答案",
+    "15": "node 不是叶子，还要往下走",
+    "16": "setdefault 没有就先建空列表；记下这个和在 len(path) 位置，给下面的叶子用",
+    "17": "递归走左边的孩子",
+    "18": "递归走右边的孩子",
+    "19": "走回头了，把刚才记的位置擦掉",
+    "20": "这个和的位置列表空了吗？",
+    "21": "空了就删掉这一项，字典里只留路上的和",
+    "22": "走回头，把 node 的数从 path 拿掉",
+    "24": "从树根出发，开始的和是 0",
+    "25": "把所有路径按字典序从小到大排好（列表可以直接比大小）",
+    "26": "交出所有路径"
+   },
+   "t": "O(n + k * h * log k)",
+   "s": "O(h)",
+   "def": "n 是树的点数，h 是树的高度，k 是交出的路径条数",
+   "why": "走一遍树是 O(n)；每条答案路径切片 O(h)，排序要 k log k 次比较、每次最多比 h 个数；path、starts 和递归栈最多 h",
+   "traps": [
+    "starts 记的是位置 len(path)，切路径要用 path[begin:]",
+    "叶子自己的和不放进 starts，不然路径可能一个点也没有",
+    "走回头要还原：starts[total].pop()、path.pop()，空了就 del",
+    "一模一样的路径出现几次就要交几次，所以不能用集合去重"
+   ],
+   "gen": "def build(rng, n, lo, hi, p):\n    if n == 0:\n        return None\n    if n >= 3 and rng.random() < p:\n        left = (n - 1) // 2\n    else:\n        left = rng.randint(0, n - 1)\n    return [rng.randint(lo, hi), build(rng, left, lo, hi, p), build(rng, n - 1 - left, lo, hi, p)]\n\ndef to_level(node):\n    out, queue, i = [], [node], 0\n    while i < len(queue):\n        cur = queue[i]\n        i += 1\n        if cur is None:\n            out.append(None)\n        else:\n            out.append(cur[0])\n            queue.append(cur[1])\n            queue.append(cur[2])\n    while out and out[-1] is None:\n        out.pop()\n    return out\ndef sums(node, out):\n    if node is None:\n        return 0\n    total = node[0] + sums(node[1], out) + sums(node[2], out)\n    out.append(total)\n    return total\n\ndef leaf_sums(node, run, out):\n    if node is None:\n        return\n    run = run + [node[0]]\n    if node[1] is None and node[2] is None:\n        for i in range(len(run)):\n            out.append(sum(run[i:]))\n    leaf_sums(node[1], run, out)\n    leaf_sums(node[2], run, out)\n\ndef gen(rng):\n    n = rng.randint(1, 15)\n    tree = build(rng, n, -3, 3, 0.5)\n    found = []\n    leaf_sums(tree, [], found)\n    target = rng.choice(found) if rng.random() < 0.85 else rng.randint(-5, 5)\n    return {'root': to_level(tree), 'target': target}\n"
+  }
+ }
+}

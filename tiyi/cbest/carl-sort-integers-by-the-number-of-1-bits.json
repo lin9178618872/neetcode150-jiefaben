@@ -1,0 +1,107 @@
+{
+ "id": "carl-sort-integers-by-the-number-of-1-bits",
+ "cards": {
+  "v5": {
+   "name": "有序列表二分插入",
+   "one": "用一个按（1 的个数，数）一直排好的列表，加数时二分找位置插入，问第 k 个直接按下标取",
+   "idea": "像一支永远排好序的队伍：每个人手里有一对牌（二进制里 1 的个数，数本身），谁的牌小谁在前。新来一个人 x，用 bisect.insort（先二分找到该站的位置，再插进去）站进队伍；有人问第 k 个，队伍一直是排好的，直接数到第 k 个就行，不用重新排。队伍不够 k 个就交出 -1。例子：加进 7（三个 1）、4（一个 1）、6（两个 1），队伍是 4、6、7，问第 1 个是 4，问第 3 个是 7。",
+   "same": true,
+   "why_best": "每次问都把所有数重新排一遍是 O(n log n)。这里队伍一直是排好的，问第 k 个只要 O(1)；加数时二分找位置很快，但插入要挪后面的元素，是 O(n)，Python 里是整块搬运，很快。这张卡现在的答案按 1 的个数分了 32 组，add 也是 O(n)、kth 是 O(1)，量级一样，已经是最优；add 想要 O(log n) 要用平衡树，面试一般不要求。",
+   "steps": [
+    "在 __init__ 里准备一个空列表 queue，里面一直保持排好序",
+    "加数 x：数出 x 的二进制里有几个 1，得到对子 (个数, x)",
+    "用 bisect.insort 把对子插进 queue，插完仍然是排好的",
+    "问第 k 个：如果 k 比 queue 的长度大，交出 -1",
+    "否则取 queue[k - 1]（k 从 1 数起），交出对子里的数 x"
+   ],
+   "code": "class BitSorter:\n    def __init__(self):\n        self.queue = []\n\n    def add(self, x: int) -> None:\n        bisect.insort(self.queue, (bin(x).count(\"1\"), x))\n\n    def kth(self, k: int) -> int:\n        if k > len(self.queue):\n            return -1\n        return self.queue[k - 1][1]",
+   "lines": {
+    "1": "排队器 BitSorter：自己带一个一直排好序的列表",
+    "2": "创建排队器时先执行这里，self 指排队器自己",
+    "3": "queue 放对子 (1 的个数, 数)，比较对子时先比个数，个数一样再比数",
+    "5": "加进来一个不是负数的整数 x，不用交出东西",
+    "6": "bin(x) 是二进制字符串，数里面有几个 \"1\"；insort 把对子插到刚好的位置，列表保持排好",
+    "8": "问排好队的第 k 个是几，k 从 1 数起",
+    "9": "队伍里不够 k 个",
+    "10": "交出 -1",
+    "11": "第 k 个的下标是 k - 1；[1] 取对子里的数 x，不要个数"
+   },
+   "t": "add O(n)，kth O(1)",
+   "s": "O(n)",
+   "def": "n 是已经加进来的数的个数",
+   "why": "add 二分找位置很快，但插入要挪后面的元素，最坏挪 n 个；kth 直接按下标取；列表装 n 个对子",
+   "traps": [
+    "k 从 1 数起，下标是 k - 1，别写成 queue[k]",
+    "对子要写 (个数, x)：个数一样时才按 x 比较，数小的才在前",
+    "kth 里不要用 sort，每次问都重新排会变成 O(n log n)",
+    "重复的数照样插入多次，不能去重"
+   ],
+   "gen": "def gen(rng):\n    ops = ['BitSorter']\n    args = [[]]\n    for _ in range(rng.randint(2, 16)):\n        if rng.random() < 0.55:\n            ops.append('add')\n            args.append([rng.choice([0, 1, 2, 3, 5, 6, 7, 8, rng.randint(0, 40), rng.randint(0, 2 ** 31 - 1)])])\n        else:\n            ops.append('kth')\n            args.append([rng.randint(1, 8)])\n    return {'ops': ops, 'args': args}"
+  },
+  "v4": {
+   "name": "按连续1长度排序",
+   "one": "sorted 的钥匙写成（最长连续 1 的长度，数本身），长度用按 0 切开二进制字符串算出",
+   "idea": "像按成绩排名次：每个数先打一个分，分就是它的二进制里最长一段连续 1 有多长，分一样的数小的在前。所以排序的钥匙是一对 (分, 数)，交给 sorted 去排。打分的办法：把数写成二进制字符串，按 0 切开，切出来的每一块都是连续的 1，最长一块的长度就是分。例子 13 写成 1101，按 0 切开是 11 和 1，分是 2；0 写成 0，切开是两个空块，分是 0。[5,6,7,8,3] 的分是 1,2,3,1,2，排好是 [5,8,3,6,7]。",
+   "same": true,
+   "why_best": "sorted 的 key 让每个数只算一次分，排序本身是 O(n log n)，算分要扫这个数的每一位，每个数 O(B)，总共 O(n log n + n * B)；每个数的每一位至少要看一眼，没法更快。这张卡现在的答案也是这个做法，已经是最优，这里用字符串切开一行算出最长一段，比逐位数更短。",
+   "steps": [
+    "写一个小函数 longest_run(x)，算 x 的二进制里最长一段连续 1 的长度",
+    "把 x 写成二进制字符串，去掉开头的 0b，再按 0 切开",
+    "切出来的每一块都是连续的 1，取最长一块的长度",
+    "用 sorted 排队，钥匙是 (longest_run(x), x)，先比长度，长度一样比数",
+    "sorted 交出排好的新列表"
+   ],
+   "code": "class Solution:\n    def sortByBits(self, arr: List[int]) -> List[int]:\n        def longest_run(x: int) -> int:\n            return max(len(run) for run in bin(x)[2:].split(\"0\"))\n        return sorted(arr, key=lambda x: (longest_run(x), x))",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 sortByBits：arr 是一排不是负数的整数，交出按规则排好的新列表",
+    "3": "小函数：交出 x 的二进制里最长一段连续 1 的长度",
+    "4": "bin(x)[2:] 去掉开头的 0b；split(\"0\") 按 0 切开；对每一块 run 取长度，再取最大的",
+    "5": "sorted 按钥匙排：钥匙是 (长度, 数)，先比长度，一样再比数；lambda 是一句话的小函数"
+   },
+   "t": "O(n log n + n * B)",
+   "s": "O(n + B)",
+   "def": "n 是 arr 的长度，B 是最大的数写成二进制的位数",
+   "why": "sorted 排序是 n log n；每个数算一次分要扫它的 B 位；钥匙列表装 n 个，临时字符串最长 B 个字符",
+   "traps": [
+    "bin(x) 开头带 0b，要用 [2:] 去掉，不然字母 b 会混进去",
+    "x 是 0 时按 0 切开得到空块，长度算出来是 0，不会出错",
+    "钥匙里要带上数本身，长度一样时才会数小的排前面"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 10)\n    return {'arr': [rng.randint(0, 70) for _ in range(n)]}"
+  },
+  "u0": {
+   "name": "首尾拼两遍再数",
+   "one": "圈上的连续 1：把 w 位二进制字符串写两遍接起来，按 0 切开取最长，最多不超过 w",
+   "idea": "像把一条项链剪开拉直：圈上最长的一段连续 1 可能跨过首尾，拉直后会被断成两截。办法是把补够 w 位的二进制字符串写两遍接在一起，跨过首尾的那段就连起来了，再按 0 切开取最长的一块。如果全是 1，两遍接起来有 2w 个 1，但圈上最长只有 w，所以要取小。例子 w=4 时 9 写成 1001，写两遍是 10011001，按 0 切开，最长的是中间的 11，分是 2。再用 (分, 数) 当钥匙交给 sorted 排。",
+   "same": true,
+   "why_best": "sorted 的 key 让每个数只算一次分，排序是 O(n log n)；算分要处理 2w 个字符，每个数 O(w)，总共 O(n * w + n log n)。每个数的每一位至少要看一眼，没法更快。这张卡现在的答案也是这个做法，已经是最优，这里改成字符串切开，写法更短。",
+   "steps": [
+    "写一个小函数 circle_run(x)，算 x 在 w 位的圈上最长一段连续 1",
+    "把 x 写成二进制字符串，前面补 0 补够 w 位，叫 bits",
+    "把 bits 写两遍接起来，跨过首尾的 1 就连上了",
+    "按 0 切开，取最长一块的长度，最多算 w",
+    "用 sorted 排队，钥匙是 (circle_run(x), x)"
+   ],
+   "code": "class Solution:\n    def sortByBits(self, arr: List[int], w: int) -> List[int]:\n        def circle_run(x: int) -> int:\n            bits = bin(x)[2:].zfill(w)\n            return min(w, max(len(run) for run in (bits + bits).split(\"0\")))\n        return sorted(arr, key=lambda x: (circle_run(x), x))",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 sortByBits：arr 是一排整数，w 是二进制的位数，交出排好的新列表",
+    "3": "小函数：交出 x 在 w 位的圈上最长一段连续 1 的长度",
+    "4": "bin(x)[2:] 去掉开头的 0b；zfill(w) 在前面补 0 补够 w 位",
+    "5": "字符串相加是接起来；按 0 切开，取最长一块；全是 1 时会多出来，所以最多取 w",
+    "6": "sorted 按钥匙 (长度, 数) 排，先比长度，一样再比数；lambda 是一句话的小函数"
+   },
+   "t": "O(n * w + n log n)",
+   "s": "O(n + w)",
+   "def": "n 是 arr 的长度，w 是二进制的位数 w",
+   "why": "每个数处理 2w 个字符，共 n * w；再排序 n log n；钥匙列表装 n 个，临时字符串最长 2w",
+   "traps": [
+    "前面一定要补 0 补够 w 位，不然最高位的 0 丢了，首尾就接错了",
+    "全是 1 时两遍接起来是 2w 个 1，要用 min(w, …) 压回 w",
+    "只写一遍的话，跨过首尾的连续 1 会被断成两截，算小了"
+   ],
+   "gen": "def gen(rng):\n    w = rng.randint(1, 6)\n    n = rng.randint(1, 10)\n    return {'arr': [rng.randint(0, 2 ** w - 1) for _ in range(n)], 'w': w}"
+  }
+ }
+}

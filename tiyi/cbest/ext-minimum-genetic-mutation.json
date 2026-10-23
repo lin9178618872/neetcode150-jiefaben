@@ -1,0 +1,136 @@
+{
+ "id": "ext-minimum-genetic-mutation",
+ "cards": {
+  "v3": {
+   "name": "广搜记步数取最大",
+   "one": "从起点一圈圈广搜，每圈改的次数加一，记下见过的最大次数",
+   "idea": "像往水里扔石头，水波一圈圈往外扩：第 1 圈是改 1 次能到的基因，第 2 圈是改 2 次能到的……最后一圈的圈数就是最远的基因。做法是广搜（一层层往外找）：队伍里放（基因，改了几次），拿出队头，把每个位置换成 A、C、G、T，变出的基因在库里又没来过，就排到队尾，次数加 1。过程中记下最大的次数。例子起点 AACC：AACG、ATCC 是 1 次，AAGG 是 2 次，答案 2。",
+   "same": true,
+   "why_best": "一个基因最少要改几次，正好是广搜里它被找到的那一圈，所以一遍广搜就把所有基因的次数都算出来，每个基因进队一次，是 O(n * L^2)。如果对每个基因都单独找最短路，要重复很多遍。每个基因至少要看一眼，这张卡现在的答案已经是最优。",
+   "steps": [
+    "把 bank 放进集合 allowed；seen 记来过的基因，先放起点",
+    "队伍里放（基因, 改了几次），起点是（startGene, 0）",
+    "每次拿出队头的基因，用它的次数更新最大值 farthest",
+    "把基因的每个位置换成 A、C、G、T，在库里又没来过的，记进 seen 排到队尾，次数加 1",
+    "队伍空了，交出 farthest；一个基因也变不出来就是 0"
+   ],
+   "code": "from collections import deque\n\nclass Solution:\n    def farthestGene(self, startGene: str, bank: List[str]) -> int:\n        allowed = set(bank)\n        seen = {startGene}\n        queue = deque([(startGene, 0)])\n        farthest = 0\n        while queue:\n            gene, steps = queue.popleft()\n            farthest = max(farthest, steps)\n            for i in range(len(gene)):\n                for letter in 'ACGT':\n                    changed = gene[:i] + letter + gene[i + 1:]\n                    if changed in allowed and changed not in seen:\n                        seen.add(changed)\n                        queue.append((changed, steps + 1))\n        return farthest",
+   "lines": {
+    "1": "从 collections 里拿 deque（双端队列），从队头取东西很快，广搜要用",
+    "3": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "4": "定义方法 farthestGene：交出能变出的基因里，最少改的次数最大的那个数",
+    "5": "把基因库变成集合 allowed，查一个基因在不在库里一下就好",
+    "6": "seen 装已经来过的基因，起点先放进去",
+    "7": "队伍里放（基因, 改了几次）一对一对的，起点是 0 次",
+    "8": "farthest 记目前见过的最大次数，先是 0",
+    "9": "队伍里还有基因，就继续",
+    "10": "popleft 从队头拿出一对；广搜是一圈一圈往外扩，先拿出来的次数小",
+    "11": "把这个次数和 farthest 比，取大的",
+    "12": "挑一个要改的位置 i",
+    "13": "把位置 i 依次换成 A、C、G、T",
+    "14": "切片拼出改完的基因：gene[:i] 是 i 前面的部分，gene[i + 1:] 是 i 后面的部分",
+    "15": "改完的基因在库里，而且以前没来过",
+    "16": "进队前就记进 seen，免得同一个基因排进去好几次",
+    "17": "排到队尾，次数加 1",
+    "18": "队伍空了，所有能变出的基因都看过了，交出最大的次数"
+   },
+   "t": "O(n * L^2)",
+   "s": "O(n * L)",
+   "def": "n 是 bank 的长度，L 是基因的长度",
+   "why": "每个基因最多进队一次，每个试 4 * L 种改法、每种拼字符串 O(L)；seen 和队伍最多装 n 个基因，每个长 L",
+   "traps": [
+    "进队列时就要记进 seen，不然同一个基因会排进去好几次",
+    "改完的基因一定要在基因库里，不在库里的不能走",
+    "起点自己是 0 次，farthest 从 0 开始，这样一个基因也变不出来就交出 0"
+   ],
+   "gen": "def gen(rng):\n    length = rng.randint(2, 4)\n    start = ''.join(rng.choice('ACGT') for _ in range(length))\n    bank = []\n    pool = [start]\n    for _ in range(rng.randint(1, 10)):\n        base = rng.choice(pool)\n        if rng.random() < 0.85:\n            i = rng.randrange(length)\n            gene = base[:i] + rng.choice('ACGT') + base[i + 1:]\n        else:\n            gene = ''.join(rng.choice('ACGT') for _ in range(length))\n        if gene not in bank:\n            bank.append(gene)\n            pool.append(gene)\n    return {'startGene': start, 'bank': bank}"
+  },
+  "v1": {
+   "name": "限制层数的广搜",
+   "one": "广搜时记下改了几次，改到 k 次就不再往外变，最后数来过的基因",
+   "idea": "还是水波一圈圈往外扩，只是扩到第 k 圈就停。队伍里放（基因，改了几次），拿出一个基因，如果已经改了 k 次，就不再往外变；否则把每个位置换成 A、C、G、T，变出的基因在库里又没来过，就记下来排到队尾。最后 seen 里装着起点和所有能变出的基因，个数减 1（起点不算）就是答案。例子起点 AACCGGTT、k = 2：1 次到 AACCGGTA，2 次到 AACCGCTA 和 AAACGGTA，共 3 种。",
+   "same": true,
+   "why_best": "每个基因最多进队一次，每个要试 4 * L 种改法、每种拼字符串 O(L)，所以是 O(n * L^2)；每个基因至少要看一眼，没法更快。如果对每个基因单独找最短路，要重复很多遍。这张卡现在的答案思路一样，已经是最优。",
+   "steps": [
+    "把 bank 放进集合 allowed；seen 记来过的基因，先放起点",
+    "队伍里放（基因, 改了几次），起点是（startGene, 0）",
+    "拿出队头；如果已经改了 k 次，就不能再改，换下一个",
+    "没到 k 次，就把每个位置换成 A、C、G、T，在库里又没来过的，记下来排到队尾，次数加 1",
+    "队伍空了，seen 的个数减 1（起点不算）就是答案"
+   ],
+   "code": "from collections import deque\n\nclass Solution:\n    def countWithin(self, startGene: str, k: int, bank: List[str]) -> int:\n        allowed = set(bank)\n        seen = {startGene}\n        queue = deque([(startGene, 0)])\n        while queue:\n            gene, steps = queue.popleft()\n            if steps == k:\n                continue\n            for i in range(len(gene)):\n                for letter in 'ACGT':\n                    changed = gene[:i] + letter + gene[i + 1:]\n                    if changed in allowed and changed not in seen:\n                        seen.add(changed)\n                        queue.append((changed, steps + 1))\n        return len(seen) - 1",
+   "lines": {
+    "1": "从 collections 里拿 deque（双端队列），从队头取东西很快，广搜要用",
+    "3": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "4": "定义方法 countWithin：最多改 k 次，交出能变出的不同基因有多少种",
+    "5": "把基因库变成集合 allowed，查一个基因在不在库里一下就好",
+    "6": "seen 装已经来过的基因，起点先放进去",
+    "7": "队伍里放（基因, 改了几次）一对一对的，起点是 0 次",
+    "8": "队伍里还有基因，就继续",
+    "9": "popleft 从队头拿出一对，先来的先处理",
+    "10": "已经改了 k 次，不能再改了",
+    "11": "continue 跳过后面的，直接换下一个",
+    "12": "挑一个要改的位置 i",
+    "13": "把位置 i 依次换成 A、C、G、T",
+    "14": "切片拼出改完的基因：gene[:i] 是 i 前面的部分，gene[i + 1:] 是 i 后面的部分",
+    "15": "改完的基因在库里，而且以前没来过",
+    "16": "进队前就记进 seen，免得同一个基因排进去好几次",
+    "17": "排到队尾，次数加 1",
+    "18": "seen 里有起点和所有能变出的基因，起点不算，所以减 1"
+   },
+   "t": "O(n * L^2)",
+   "s": "O(n * L)",
+   "def": "n 是 bank 的长度，L 是基因的长度",
+   "why": "每个基因最多进队一次，每个试 4 * L 种改法、每种拼字符串 O(L)；seen 和队伍最多装 n 个基因，每个长 L",
+   "traps": [
+    "起点也在 seen 里，但它不算「变出来的」，最后要减 1",
+    "改到 k 次的基因要进 seen（它算一种），但不能再往外变",
+    "进队列时就要记进 seen，不然同一个基因会重复数",
+    "k 是 0 时队伍里只有起点，一步都不能改，答案是 0"
+   ],
+   "gen": "def gen(rng):\n    length = rng.randint(2, 4)\n    start = ''.join(rng.choice('ACGT') for _ in range(length))\n    bank = []\n    pool = [start]\n    for _ in range(rng.randint(1, 10)):\n        base = rng.choice(pool)\n        if rng.random() < 0.85:\n            i = rng.randrange(length)\n            gene = base[:i] + rng.choice('ACGT') + base[i + 1:]\n        else:\n            gene = ''.join(rng.choice('ACGT') for _ in range(length))\n        if gene not in bank:\n            bank.append(gene)\n            pool.append(gene)\n    return {'startGene': start, 'bank': bank, 'k': rng.randint(0, 4)}"
+  },
+  "u0": {
+   "name": "一轮一轮往外走",
+   "one": "每一轮把「现在能站的基因」都改一次，换成新的一批，走 k 轮后数种数",
+   "idea": "既然可以走回头路，就不用记哪些基因来过。拿一个集合 current 装「现在可能站在哪些基因上」，一开始只有起点。每一轮，对 current 里每个基因，把每个位置换成别的字母，改完在库里的，都放进下一轮的集合。走了 k 轮以后，current 里的基因种数就是答案。例子起点 AACC、k = 2、库 [AACG, AAGG, AACT]：第 1 轮到 AACG、AACT；第 2 轮 AACG 能到 AAGG 和 AACT，AACT 能回到 AACG，停在 3 种基因上。",
+   "same": false,
+   "why_best": "思路一样，都是一轮一轮往外走。现在的答案把（基因，步数）都记进 seen，一共 k * B 个，空间要 O(k * B * L)；这里每轮只留当前这一批基因，用完就换，空间只要 O(B * L)，时间同样是 O(k * B * L^2)。k 特别大时还有利用奇偶的更快做法，面试一般不要求。",
+   "steps": [
+    "把 bank 放进集合 allowed；current 装现在能站的基因，一开始只有 startGene",
+    "重复 k 轮，每轮准备一个空集合 next_genes，装下一轮能站的基因",
+    "对 current 里每个基因，把每个位置换成 A、C、G、T",
+    "换完和原来不一样，而且在库里，就放进 next_genes",
+    "一轮结束，current 换成 next_genes",
+    "k 轮之后，current 里的基因个数就是答案"
+   ],
+   "code": "class Solution:\n    def countExactly(self, startGene: str, k: int, bank: List[str]) -> int:\n        allowed = set(bank)\n        current = {startGene}\n        for _ in range(k):\n            next_genes = set()\n            for gene in current:\n                for i in range(len(gene)):\n                    for letter in 'ACGT':\n                        changed = gene[:i] + letter + gene[i + 1:]\n                        if changed != gene and changed in allowed:\n                            next_genes.add(changed)\n            current = next_genes\n        return len(current)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countExactly：必须刚好改 k 次，交出最后能停在几种不同的基因上",
+    "3": "把基因库变成集合 allowed，查一个基因在不在库里一下就好",
+    "4": "current 装「现在可能站在哪些基因上」，一开始只有起点",
+    "5": "重复 k 轮，每轮改一次；_ 表示用不上的名字",
+    "6": "next_genes 装「再改一次以后可能站在哪些基因上」",
+    "7": "把现在可能站的每个基因都拿出来",
+    "8": "挑一个要改的位置 i",
+    "9": "把位置 i 依次换成 A、C、G、T",
+    "10": "切片拼出改完的基因：gene[:i] 是 i 前面的部分，gene[i + 1:] 是 i 后面的部分",
+    "11": "必须真的改了一个字母（和原来不一样），而且改完在库里",
+    "12": "放进下一轮的集合；集合会自动去掉重复的基因",
+    "13": "这一轮结束，下一轮的集合变成现在的集合；回头路也没关系，所以不用记来过的基因",
+    "14": "走完 k 轮，集合里有几种基因，就是能停在几种基因上"
+   },
+   "t": "O(k * B * L^2)",
+   "s": "O(B * L)",
+   "def": "k 是 k 的值，B 是 bank 的长度，L 是基因的长度",
+   "why": "一共 k 轮，每轮集合里最多 B 个基因，每个试 4 * L 种改法、每种拼字符串 O(L)；空间只装两个集合，各最多 B 个基因",
+   "traps": [
+    "改完必须和原来不一样（changed != gene），不然「原地不动」也被算成改了一次",
+    "回头路可以走，所以别用「来过的」集合去挡，每一轮都要用新的集合",
+    "起点不在库里也没关系，它只是出发点；k 是 0 时一步不走，答案是 1"
+   ],
+   "gen": "def gen(rng):\n    length = rng.randint(2, 4)\n    start = ''.join(rng.choice('ACGT') for _ in range(length))\n    bank = []\n    pool = [start]\n    for _ in range(rng.randint(1, 10)):\n        base = rng.choice(pool)\n        if rng.random() < 0.85:\n            i = rng.randrange(length)\n            gene = base[:i] + rng.choice('ACGT') + base[i + 1:]\n        else:\n            gene = ''.join(rng.choice('ACGT') for _ in range(length))\n        if gene not in bank:\n            bank.append(gene)\n            pool.append(gene)\n    return {'startGene': start, 'bank': bank, 'k': rng.randint(0, 5)}"
+  }
+ }
+}

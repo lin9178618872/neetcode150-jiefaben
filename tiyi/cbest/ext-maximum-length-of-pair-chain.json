@@ -1,0 +1,174 @@
+{
+ "id": "ext-maximum-length-of-pair-chain",
+ "cards": {
+  "v4": {
+   "name": "按右数排序加二分",
+   "one": "按右数从小到大放，每一对接在「能接上且链尾最大」的那条链后面",
+   "idea": "像 k 条跑道排航班：每条跑道记最后一架飞机的结束时间（链尾）。航班按结束时间从早到晚来，每个航班挑「结束时间比它出发时间早、而且最晚」的那条跑道，最贴合，别的跑道留给更早出发的航班。链尾排成有序的一排，用二分（每次砍掉一半）找这条跑道。例子 pairs = [[1,2],[2,3],[3,4]]、k = 2：[1,2] 用一条空跑道，链尾变 2；[2,3] 用另一条空跑道；[3,4] 接在链尾 2 后面，共 3 对。",
+   "same": false,
+   "why_best": "现在的答案每一对都把 k 条链扫一遍，是 O(n * k)。链再多也用不满 n 条，先把 k 压到不超过 n，再用二分找链尾，时间 O(n log n + n * min(n, k))，空间从 O(n + k) 降到 O(n)。",
+   "steps": [
+    "把数对按右数从小到大排（右数一样，左数小的先）",
+    "chain_ends 是有序的链尾列表，条数不超过 k 也不超过 n，开头都是负无穷（空链）",
+    "对每个数对，用二分找链尾比 left 小的最后一条链，位置记为 spot",
+    "spot 不小于 0：删掉这个链尾，把 right 放到最后，count 加 1",
+    "spot 是 -1：没有链能接，这一对扔掉",
+    "全部处理完，交出 count"
+   ],
+   "code": "import bisect\n\n\nclass Solution:\n    def findLongestChainK(self, pairs: List[List[int]], k: int) -> int:\n        ordered = sorted(pairs, key=lambda pair: (pair[1], pair[0]))\n        chain_ends = [float('-inf')] * min(k, len(pairs))\n        count = 0\n        for left, right in ordered:\n            spot = bisect.bisect_left(chain_ends, left) - 1\n            if spot >= 0:\n                chain_ends.pop(spot)\n                chain_ends.append(right)\n                count += 1\n        return count",
+   "lines": {
+    "1": "引入 bisect（二分查找工具），用它在有序列表里快速找位置",
+    "4": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "5": "定义方法：pairs 是数对，k 是链的条数，交出一共最多能接几对",
+    "6": "按右数从小到大排，右数一样左数小的先；lambda 是一句话的小函数，算出每个数对的排序依据",
+    "7": "每条链的链尾，从小到大排；链再多也用不满 n 条，所以最多留 n 条；负无穷表示空链，谁都能接",
+    "8": "count 记已经接进链里的数对个数",
+    "9": "一个一个看数对，拆成左数和右数",
+    "10": "二分找第一个不小于 left 的位置，减 1 就是最后一个比 left 小的链尾；是 -1 说明没有",
+    "11": "有一条链能接上，spot 就是链尾最大的那条",
+    "12": "把这条链原来的链尾拿掉（pop(位置) 删掉并取出那个位置的数）",
+    "13": "新链尾是 right；按右数从小到大处理，它不比已有的小，放最后列表仍然有序",
+    "14": "又接上了一对",
+    "15": "交出一共接上的对数"
+   },
+   "t": "O(n log n + n * min(n, k))",
+   "s": "O(n)",
+   "def": "n 是 pairs 的个数，k 是链的条数",
+   "why": "排序 O(n log n)；每对二分 O(log n)，删除和接到最后要搬动最多 min(n, k) 个数；列表最多装 n 个链尾",
+   "traps": [
+    "要挑能接上的链里链尾最大的，不是最小的：小链尾留给左数更小的数对",
+    "bisect_left 的结果要减 1 才是最后一个比 left 小的位置，减完是 -1 就是没有",
+    "接链要求链尾严格小于 left，相等不行，所以用 bisect_left，不是 bisect_right",
+    "新链尾直接放最后，前提是数对已经按右数排好；没排序列表就乱了"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    pairs = []\n    for _ in range(n):\n        left = rng.randint(1, 9)\n        right = rng.randint(left + 1, left + 5)\n        pairs.append([left, right])\n    return {'pairs': pairs, 'k': rng.randint(1, 10)}"
+  },
+  "v7": {
+   "name": "按左数排序加小顶堆",
+   "one": "按左数排序，用小顶堆记每条链的链尾，能接就接最早结束的那条",
+   "idea": "像安排会议室：每条链是一间会议室，链尾是这间室最后一场会的结束时间。数对按开始时间从早到晚来，先看最早结束的那间：如果它的结束时间加上 gap 还是小于这场的开始时间，就接在它后面；不行就新开一间。「最早结束」用小顶堆（堆顶永远是最小的数）一下就能拿到。例子 pairs = [[1,2],[4,5],[2,6]]、gap = 1：[1,2] 开第一间；[2,6]：2 + 1 = 3 不小于 2，新开一间；[4,5]：最早结束是 2，3 < 4，接上，一共 2 条链。",
+   "same": true,
+   "why_best": "暴力是每一对都去所有链里找能接的，是 O(n^2)。这里堆顶就是最早结束的链，它都接不上，别的链更接不上，所以每对只看堆顶，O(log n)，总共 O(n log n)。这张卡现在的答案已经是这样。",
+   "steps": [
+    "把数对按左数从小到大排",
+    "ends 是小顶堆，装每条链现在的链尾（最后一对的右数）",
+    "ends 不空，而且 left 大于堆顶加 gap：堆顶那条链能接，把堆顶换成 right",
+    "否则没有链能接：把 right 放进堆，等于新开一条链",
+    "全部处理完，堆里有几个数就是几条链，交出 len(ends)"
+   ],
+   "code": "import heapq\n\n\nclass Solution:\n    def minChains(self, pairs: List[List[int]], gap: int) -> int:\n        ordered = sorted(pairs)\n        ends = []\n        for left, right in ordered:\n            if ends and left > ends[0] + gap:\n                heapq.heapreplace(ends, right)\n            else:\n                heapq.heappush(ends, right)\n        return len(ends)",
+   "lines": {
+    "1": "引入 heapq（堆工具），普通列表配上它就能当小顶堆用",
+    "4": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "5": "定义方法：pairs 是数对，gap 是要隔开的距离，交出最少的链数",
+    "6": "按左数从小到大排（左数一样再按右数）",
+    "7": "小顶堆：装每条链现在的链尾，堆顶 ends[0] 永远是最小的",
+    "8": "一个一个看数对，拆成左数和右数",
+    "9": "堆不空，而且最早结束的链隔开 gap 后还在 left 左边，可以接",
+    "10": "拿掉堆顶，换成这对的右数，等于这条链接长了",
+    "11": "没有链能接",
+    "12": "新开一条链，把它的链尾放进堆",
+    "13": "堆里有几个链尾就有几条链"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 pairs 的个数",
+   "why": "排序 O(n log n)，每个数对做一次堆操作 O(log n)；堆最多装 n 个链尾",
+   "traps": [
+    "隔开的条件是 left 大于 ends[0] + gap，是严格大于，等于不行",
+    "只看堆顶就够了：最早结束的链都接不上，别的链更接不上",
+    "接上要用 heapreplace（拿掉堆顶再放新的），用 heappush 会把链数多算",
+    "要按左数排序；按右数排的话，堆顶的判断就不对了"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    pairs = []\n    for _ in range(n):\n        left = rng.randint(1, 9)\n        right = rng.randint(left + 1, left + 5)\n        pairs.append([left, right])\n    return {'pairs': pairs, 'gap': rng.randint(0, 3)}"
+  },
+  "u0": {
+   "name": "二分找链尾加间隔",
+   "one": "按右数排序，链尾放有序列表里，二分找「链尾加 gap 小于 left」的最大链尾",
+   "idea": "还是 k 条跑道排航班，只是前后两架之间要隔开 gap。每条跑道记最后一架的结束时间（链尾），链尾排成有序的一排。航班按结束时间从早到晚来，要找「链尾加 gap 小于出发时间」里最大的链尾，用二分直接定位，不用把 k 条跑道挨个扫。k 能到 10 万时，先把 k 压到不超过 n 条。例子 pairs = [[1,2],[4,5],[7,8],[2,6]]、k = 1、gap = 1：[1,2] 接上；[4,5]：2 + 1 < 4 接上；[2,6] 接不上扔掉；[7,8]：5 + 1 < 7 接上，共 3 对。",
+   "same": false,
+   "why_best": "现在的答案已经用二分找链尾，但列表里存了 k 个链尾（k 能到 10 万），每对删一个、放一个都在搬这么长的列表，是 O(n * k)。链再多也用不满 n 条，把 k 压到 n，时间 O(n log n + n * min(n, k))，空间 O(n)。",
+   "steps": [
+    "把数对按右数从小到大排（右数一样，左数小的先）",
+    "chain_ends 是有序的链尾列表，条数不超过 k 也不超过 n，开头都是负无穷（空链）",
+    "链尾加 gap 小于 left 就是链尾小于 left - gap，用二分找最后一个这样的链尾",
+    "找到了（spot 不小于 0）：删掉它，把 right 放到最后，count 加 1",
+    "没找到：这一对扔掉",
+    "全部处理完，交出 count"
+   ],
+   "code": "import bisect\n\n\nclass Solution:\n    def findLongestChainK(self, pairs: List[List[int]], k: int, gap: int) -> int:\n        ordered = sorted(pairs, key=lambda pair: (pair[1], pair[0]))\n        chain_ends = [float('-inf')] * min(k, len(pairs))\n        count = 0\n        for left, right in ordered:\n            spot = bisect.bisect_left(chain_ends, left - gap) - 1\n            if spot >= 0:\n                chain_ends.pop(spot)\n                chain_ends.append(right)\n                count += 1\n        return count",
+   "lines": {
+    "1": "引入 bisect（二分查找工具），用它在有序列表里快速找位置",
+    "4": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "5": "定义方法：pairs 是数对，k 是链的条数，gap 是要隔开的距离，交出最多接几对",
+    "6": "按右数从小到大排，右数一样左数小的先；lambda 是一句话的小函数，算出排序依据",
+    "7": "每条链的链尾，从小到大排；最多 n 条链有用，所以 k 太大就压成 n；负无穷表示空链",
+    "8": "count 记已经接进链里的数对个数",
+    "9": "一个一个看数对，拆成左数和右数",
+    "10": "链尾 + gap < left 就是链尾 < left - gap；二分找最后一个这样的链尾，-1 表示没有",
+    "11": "有链能接，spot 是能接的链里链尾最大的",
+    "12": "把这条链原来的链尾拿掉（pop(位置) 删掉那个位置的数）",
+    "13": "新链尾是 right；它不比已有的小，放最后列表仍然有序",
+    "14": "又接上了一对",
+    "15": "交出一共接上的对数"
+   },
+   "t": "O(n log n + n * min(n, k))",
+   "s": "O(n)",
+   "def": "n 是 pairs 的个数，k 是链的条数",
+   "why": "排序 O(n log n)；每对二分 O(log n)，删除和接到最后要搬动最多 min(n, k) 个数；列表最多装 n 个链尾",
+   "traps": [
+    "间隔的条件是链尾 + gap < left，移项后要拿 left - gap 去二分，别把 gap 加错边",
+    "bisect_left 的结果要减 1 才是最后一个满足条件的位置，减完是 -1 就是没有",
+    "链尾要严格小于 left - gap，相等不行，所以用 bisect_left，不是 bisect_right",
+    "新链尾直接放最后，前提是数对已经按右数排好"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    pairs = []\n    for _ in range(n):\n        left = rng.randint(1, 9)\n        right = rng.randint(left + 1, left + 5)\n        pairs.append([left, right])\n    return {'pairs': pairs, 'k': rng.randint(1, 10), 'gap': rng.randint(0, 3)}"
+  },
+  "u1": {
+   "name": "按右数排序逐条扫链",
+   "one": "按右数排序，每一对放进「能接上且链尾最大」的链，没有就新开一条",
+   "idea": "像把货物放进一排货架：每条链是一个架子，链尾是最后一件的右数。数对按右数从小到大来，一个一个看已有的架子，挑「链尾加 gap 小于这一对的左数」的，里面链尾最大的放；链尾一样大放编号小的；一个都不行就新开一个架子。例子 pairs = [[1,2],[3,4],[2,5],[6,7]]、gap = 0：[1,2] 新开链 0；[3,4] 接在链 0 后面；[2,5] 接不上，新开链 1；[6,7] 两条都能接，链 1 的链尾 5 更大，放链 1。",
+   "same": true,
+   "why_best": "每一对都要看一遍已有的链，才知道「能接上且链尾最大」是哪条，最多 n 条链，所以是 O(n^2)。用二分加有序列表最坏也是 O(n * 链数)，量级一样但写起来绕，所以保留直接扫。这张卡现在的答案已经是这样。",
+   "steps": [
+    "把数对按右数从小到大排（右数一样，左数小的先）",
+    "chains 装所有的链，每条链是一个数对列表，一开始是空的",
+    "对每个数对，扫一遍所有链：链尾加 gap 小于 left 的才能接",
+    "能接的里面挑链尾最大的，链尾一样大就挑编号小的（先扫到的）",
+    "挑到了就接在那条链后面，一条都没挑到就新开一条链",
+    "全部处理完，交出 chains"
+   ],
+   "code": "class Solution:\n    def splitIntoChains(self, pairs: List[List[int]], gap: int) -> List[List[List[int]]]:\n        ordered = sorted(pairs, key=lambda pair: (pair[1], pair[0]))\n        chains = []\n        for left, right in ordered:\n            pick = -1\n            pick_tail = float('-inf')\n            for index in range(len(chains)):\n                tail = chains[index][-1][1]\n                if tail + gap < left and tail > pick_tail:\n                    pick = index\n                    pick_tail = tail\n            if pick == -1:\n                chains.append([[left, right]])\n            else:\n                chains[pick].append([left, right])\n        return chains",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：pairs 是数对，gap 是要隔开的距离，交出所有的链",
+    "3": "按右数从小到大排，右数一样左数小的先；lambda 是一句话的小函数，算出排序依据",
+    "4": "chains 装所有的链，每条链是一个数对列表，编号就是开链的先后",
+    "5": "一个一个看数对，拆成左数和右数",
+    "6": "pick 记挑中的链的编号，-1 表示还没挑到",
+    "7": "pick_tail 记挑中那条链的链尾，先设成负无穷",
+    "8": "把每条链都看一遍，index 是链的编号",
+    "9": "chains[index][-1] 是这条链最后一对，再取 [1] 就是它的右数，也就是链尾",
+    "10": "能接上，而且链尾比现在挑中的更大（一样大不换，所以编号小的留下）",
+    "11": "记下这条链的编号",
+    "12": "记下它的链尾",
+    "13": "一条链都接不上",
+    "14": "新开一条链，里面先放这一对",
+    "15": "挑到了链",
+    "16": "把这一对接在那条链的最后",
+    "17": "交出所有的链"
+   },
+   "t": "O(n^2)",
+   "s": "O(n)",
+   "def": "n 是 pairs 的个数",
+   "why": "每个数对最多把已有的 n 条链扫一遍，每条链看一下就好；排好序的副本装 n 个数对",
+   "traps": [
+    "要挑链尾最大的，链尾一样大才看编号，所以比较用 >，写成 >= 会挑到编号大的",
+    "接上的条件是链尾 + gap < left，是严格小于，等于不行",
+    "数对要先按右数排序（右数一样左数小的先），顺序一变，每条链里的内容也会变",
+    "没有能接的才新开链，新链放在 chains 最后，所以编号就是开链的先后"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    pairs = []\n    for _ in range(n):\n        left = rng.randint(1, 9)\n        right = rng.randint(left + 1, left + 5)\n        pairs.append([left, right])\n    return {'pairs': pairs, 'gap': rng.randint(0, 3)}"
+  }
+ }
+}

@@ -1,0 +1,139 @@
+{
+ "id": "ext-maximum-product-of-three-numbers",
+ "cards": {
+  "v5": {
+   "name": "有序列表加二分",
+   "one": "用 bisect 让列表一直有序，最大乘积只看两头的几个数",
+   "idea": "像一排按高矮站好的队：新来的人用二分（每次砍掉一半）找到自己该站的位置插进去，要走的人也用二分找到位置拿走，队伍永远从小到大。三个数乘积最大，只可能是最大的三个相乘，或者最小的两个（可能是很负的数，相乘变正）乘最大的一个，所以只看两头。例子加入 -5、-4、1、2：队伍 [-5,-4,1,2]，(-5)×(-4)×2 = 40 最大；拿走 -5 后队伍 [-4,1,2]，只剩 -8。",
+   "same": true,
+   "why_best": "每次询问都重新排序是 O(n log n)。这里让列表一直有序，询问只看两头，是 O(1)；加入和拿走先二分 O(log n) 找位置，再挪动后面的数 O(n)，挪动是内存直接搬，很快。还有两个堆加延迟删除能做到每次 O(log n)，但代码复杂得多，面试一般不要求。网站上的解法就是这个做法。",
+   "steps": [
+    "用 `self.nums` 装袋子里的数，一直保持从小到大",
+    "`add`：用 `bisect.insort` 二分找到位置，把 `x` 插进去",
+    "`remove`：用 `bisect.bisect_left` 二分找到 `x` 的位置，`pop` 拿走",
+    "`maximumProduct`：最大的三个数相乘，得到 `three_big`",
+    "再算最小的两个数乘最大的一个，得到 `two_small_one_big`",
+    "交出两个里更大的那个"
+   ],
+   "code": "class ProductTracker:\n\n    def __init__(self):\n        self.nums = []\n\n    def add(self, x: int) -> None:\n        bisect.insort(self.nums, x)\n\n    def remove(self, x: int) -> None:\n        self.nums.pop(bisect.bisect_left(self.nums, x))\n\n    def maximumProduct(self) -> int:\n        nums = self.nums\n        three_big = nums[-1] * nums[-2] * nums[-3]\n        two_small_one_big = nums[0] * nums[1] * nums[-1]\n        return max(three_big, two_small_one_big)",
+   "lines": {
+    "1": "设计题：做一个类，装着袋子里的数，类名要和题目一样",
+    "3": "创建袋子时自动运行的方法（构造方法）",
+    "4": "nums：袋子里所有的数，一直从小到大排好；self 是这个袋子自己",
+    "6": "放进一个整数 x，不用交出东西",
+    "7": "insort 用二分找到 x 该站的位置并插进去，列表还是有序的",
+    "9": "拿走一个 x，有重复的数只拿一个",
+    "10": "bisect_left 二分找到 x 第一次出现的位置，pop(位置) 把它拿走",
+    "12": "交出袋子里挑三个数能得到的最大乘积",
+    "13": "起个短名字，后面写起来方便",
+    "14": "最大的三个数相乘；nums[-1] 是最后一个，也就是最大的",
+    "15": "最小的两个数（可能是负数，相乘变正）乘最大的一个",
+    "16": "两种可能里取大的"
+   },
+   "t": "add O(n)，remove O(n)，maximumProduct O(1)",
+   "s": "O(n)",
+   "def": "n 是袋子里现在数的个数",
+   "why": "二分找位置是 O(log n)，但在列表中间插入或删除要把后面的数挪一格，最坏挪 n 个；询问只读两头；列表装 n 个数",
+   "traps": [
+    "最大乘积不一定是最大的三个数：两个很负的数相乘变正，要和最大的数也试一次",
+    "加数要用 `insort`，不能用 `append`，不然列表就不再有序了",
+    "`remove` 有重复的数时只拿一个，`bisect_left` 找到的位置 `pop` 一次就对"
+   ],
+   "gen": "def gen(rng):\n    ops = ['ProductTracker']\n    args = [[]]\n    bag = []\n    for _ in range(rng.randint(5, 30)):\n        choices = ['add', 'add']\n        if bag:\n            choices.append('remove')\n        if len(bag) >= 3:\n            choices += ['maximumProduct', 'maximumProduct']\n        op = rng.choice(choices)\n        if op == 'add':\n            x = rng.randint(-6, 6)\n            bag.append(x)\n            ops.append('add')\n            args.append([x])\n        elif op == 'remove':\n            x = rng.choice(bag)\n            bag.remove(x)\n            ops.append('remove')\n            args.append([x])\n        else:\n            ops.append('maximumProduct')\n            args.append([])\n    if len(bag) >= 3:\n        ops.append('maximumProduct')\n        args.append([])\n    return {'ops': ops, 'args': args}"
+  },
+  "v6": {
+   "name": "同时记最大和最小",
+   "one": "边走边记以当前数结尾的最大积和最小积，遇到负数两者会互换",
+   "idea": "像打擂台：走到每个数时，记两个擂主，「以前一个数结尾的段里积最大的」`high` 和「积最小（最负）的」`low`。新来的数 `x` 乘上它们，就得到以 `x` 结尾、至少两个数的段的积；`x` 是负数时，最小的乘它会变成最大的，所以两个都要记。例子 nums = [-2,3,-4]：`high = low = -2`；看 3，乘得 -6，`high` 变 3、`low` 变 -6；看 -4，乘 `low` 得 24，交出 24。",
+   "same": false,
+   "why_best": "暴力做法把每个起点到每个终点都乘一遍，是 O(n²) 甚至 O(n³)。这里每个数只处理一次，是 O(n)。网站上的解法每次用 `nums[1:]` 把列表复制了一份，空间是 O(n)；这里直接用下标走，只用几个变量，空间 O(1)。",
+   "steps": [
+    "`high`、`low` 记以前一个数结尾的一段积最大、最小，一开始都是 `nums[0]`",
+    "`best` 记至少两个数的段里最大的积，一开始放负无穷",
+    "从下标 1 往后看每个数 `x`，算出 `x * high` 和 `x * low`",
+    "这两个积就是以 `x` 结尾、至少两个数的段，用它们更新 `best`",
+    "再用 `x` 和这两个积更新 `high`（取最大）和 `low`（取最小）",
+    "走完交出 `best`"
+   ],
+   "code": "class Solution:\n    def maximumProduct(self, nums: List[int]) -> int:\n        high = low = nums[0]\n        best = float('-inf')\n        for i in range(1, len(nums)):\n            x = nums[i]\n            with_high = x * high\n            with_low = x * low\n            best = max(best, with_high, with_low)\n            high = max(x, with_high, with_low)\n            low = min(x, with_high, with_low)\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一排整数（至少两个），交出连续一段（至少两个数）的最大乘积",
+    "3": "high、low：以当前位置结尾的段里，积最大和积最小的，先都放第一个数",
+    "4": "best：到现在为止至少两个数的段的最大积，先放负无穷（比谁都小）",
+    "5": "从第二个数开始看，下标 i 从 1 走到最后",
+    "6": "x 是现在看的这个数",
+    "7": "x 接在「积最大的段」后面得到的积，这段至少有两个数",
+    "8": "x 接在「积最小的段」后面的积；x 是负数时这个会是最大的",
+    "9": "这两个积都是合格的段（至少两个数），更新最大积",
+    "10": "新的最大积：x 自己单独开一段，或者接在后面，取最大",
+    "11": "新的最小积：同样三种可能里取最小",
+    "12": "走完交出最大的积"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "每个数只处理一次，每次几次乘法和比较；只用 `high`、`low`、`best` 几个变量",
+   "traps": [
+    "`best` 只能用「乘上一个数」得到的积更新，不能直接用 `x`，因为段里至少要两个数",
+    "最小积也要记：碰到负数，最小积乘它会变成最大积",
+    "`high` 和 `low` 要用同一轮算好的 `with_high`、`with_low` 来更新，别先改一个再拿它算另一个",
+    "`best` 开始别放 0，数全是负数时答案可能小于 0"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(2, 8)\n    return {'nums': [rng.randint(-4, 4) for _ in range(n)]}"
+  },
+  "u0": {
+   "name": "不绕圈和绕圈分开算",
+   "one": "不绕圈的段用最大最小积求，绕圈的段是「结尾一截 × 开头一截」",
+   "idea": "像环形跑道：圈上的一段要么不越过结尾（就是普通的连续段），要么越过结尾，由「结尾那一截 + 开头那一截」拼成。不绕的用上一张卡的做法。绕的：对每个结尾那一截的起点 `i`，积是 `suffix[i]`，再在开头那一截（最多到 `i - 2`）里找积最大和最小的，因为 `suffix[i]` 可能是负数，两个都要乘一下。例子 nums = [2,3,-5,4]：结尾 4 乘开头 2×3 = 6，得 24。",
+   "same": true,
+   "why_best": "暴力做法把每个起点、每种长度都乘一遍，是 O(n²)。这里分成不绕和绕两种情况，各走一遍，总共 O(n)；绕圈的积用「结尾积 × 开头积」拼出，开头积的最大最小边走边记。每个数至少要看一眼，没法更快。网站上的解法已经是这个做法。",
+   "steps": [
+    "先和上一张卡一样，用 `high`、`low` 一遍走完，得到不绕圈的最大积 `best`",
+    "从后往前算 `suffix[i]`：下标 i 到最后所有数的积",
+    "从前往后，`prefix` 是开头那一截的积，记下它出现过的最大 `prefix_high` 和最小 `prefix_low`",
+    "对每个起点 `i`，开头那一截最多到 `i - 2`，两截不会碰在一起",
+    "用 `suffix[i]` 分别乘 `prefix_high` 和 `prefix_low`，更新 `best`",
+    "走完交出 `best`"
+   ],
+   "code": "class Solution:\n    def maximumProduct(self, nums: List[int]) -> int:\n        n = len(nums)\n        best = float('-inf')\n        high = low = nums[0]\n        for i in range(1, n):\n            x = nums[i]\n            with_high = x * high\n            with_low = x * low\n            best = max(best, with_high, with_low)\n            high = max(x, with_high, with_low)\n            low = min(x, with_high, with_low)\n        suffix = [1] * (n + 1)\n        for i in range(n - 1, -1, -1):\n            suffix[i] = suffix[i + 1] * nums[i]\n        prefix = 1\n        prefix_high = float('-inf')\n        prefix_low = float('inf')\n        for i in range(2, n):\n            prefix *= nums[i - 2]\n            prefix_high = max(prefix_high, prefix)\n            prefix_low = min(prefix_low, prefix)\n            best = max(best, suffix[i] * prefix_high, suffix[i] * prefix_low)\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 看成首尾相连的圈，交出圈里一段（至少两个数）的最大乘积",
+    "3": "n 是数的个数",
+    "4": "best：目前最大的积，先放负无穷（比谁都小）",
+    "5": "不绕圈的情况：以当前位置结尾的段里，积最大和最小的，先放第一个数",
+    "6": "从第二个数开始看",
+    "7": "x 是现在看的这个数",
+    "8": "x 接在「积最大的段」后面的积（段至少两个数）",
+    "9": "x 接在「积最小的段」后面的积，x 是负数时它可能最大",
+    "10": "这两个积都是合格的段，更新最大积",
+    "11": "新的最大积：x 单独开一段，或者接在后面，取最大",
+    "12": "新的最小积：三种可能里取最小",
+    "13": "suffix[i]：下标 i 到最后所有数的积，最后一格放 1（什么都不乘）",
+    "14": "从最后一个数往前走（range 的第三个数 -1 是倒着走）",
+    "15": "从 i 到最后的积 = 从 i + 1 到最后的积 × nums[i]",
+    "16": "prefix：开头那一截的积，一开始什么都没乘，是 1",
+    "17": "开头那一截积的最大值，先放负无穷",
+    "18": "开头那一截积的最小值，先放正无穷",
+    "19": "绕圈时结尾那一截从 i 开始，开头那一截最多到 i - 2，所以 i 从 2 开始",
+    "20": "开头那一截多放进下标 i - 2 这个数",
+    "21": "更新开头那一截积的最大值",
+    "22": "更新开头那一截积的最小值",
+    "23": "结尾积可能是负数，所以乘最大和最小各试一次，更新最大积",
+    "24": "走完交出最大的积"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "三个循环各走一遍，每个数只处理常数次；`suffix` 列表装 n + 1 个数",
+   "traps": [
+    "开头那一截只到 `i - 2`：到 `i - 1` 就成了整个数组，不绕圈那一遍已经算过了",
+    "`suffix[i]` 可能是负数，要同时试开头积的最大值和最小值",
+    "绕圈的段结尾和开头各至少一个数，所以 `i` 从 2 开始",
+    "`best` 开始别放 0，数全是负数时答案可能小于 0"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(2, 8)\n    return {'nums': [rng.randint(-4, 4) for _ in range(n)]}"
+  }
+ }
+}

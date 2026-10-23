@@ -1,0 +1,131 @@
+{
+ "id": "ext-split-array-into-consecutive-subsequences",
+ "cards": {
+  "v5": {
+   "name": "队列按次数接龙",
+   "one": "看每个值比前后多出几次，决定几条链开头、几条结尾，最早开头的先结尾",
+   "idea": "把每个值想成一个站：值 v 出现 c 次，就有 c 条链（一组连续的数）经过这里。比前一个值多出来的，是新链在 v 开头；比后一个值多出来的，是有链在 v 结尾。结尾时让最早开头的链先走，最短的链才会尽量长；每条结尾的链记下长度，最后取最小。例子 [1,2,3,3,4,5]：3 开了一条新链，到 3 结尾的是 1 开头的链，长 3；5 结尾的是 3 开头的链，也是 3，答案 3。",
+   "same": false,
+   "why_best": "网站上的答案对「最短长度」二分，每猜一次就贪心试分一遍，是 O(n log n)。这里不用猜：谁开头、谁结尾，由出现次数的变化直接决定，结尾的永远是最早开头的那一批，只扫一遍，是 O(n)；每个数至少要看一眼，不可能更快。",
+   "steps": [
+    "用 Counter 数出每个值出现几次（nums 已排好序，所以值是从小到大的）",
+    "准备队列 chains，装（开头的值，有几条这样的链），最早开头的在最左边",
+    "值 value 比 value - 1 多出几次，就有几条新链在 value 开头，放到队列最右边",
+    "value 比 value + 1 多出几次，就有几条链在 value 结尾，从队列最左边取",
+    "每取出一批，链长是 value - start + 1，用它更新 shortest",
+    "这一批没取完，就把剩下的放回最左边；全部看完交出 shortest"
+   ],
+   "code": "class Solution:\n    def maxShortest(self, nums: List[int]) -> int:\n        counts = Counter(nums)\n        chains = deque()\n        shortest = len(nums)\n        for value, count in counts.items():\n            new_chains = count - counts.get(value - 1, 0)\n            if new_chains > 0:\n                chains.append((value, new_chains))\n            ending = count - counts.get(value + 1, 0)\n            while ending > 0:\n                start, amount = chains.popleft()\n                shortest = min(shortest, value - start + 1)\n                if amount > ending:\n                    chains.appendleft((start, amount - ending))\n                ending -= amount\n        return shortest",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 maxShortest：nums 是排好序的数，交出分好以后最短那一组最长能有几个数",
+    "3": "Counter 数每个值出现几次；nums 是排好序的，所以键从小到大排着",
+    "4": "deque 是两头都能快速取放的队列；里面放（开头的值，这样的链有几条）",
+    "5": "shortest 记目前见到的最短链长；一条链最长也就 len(nums)，先放这个大数",
+    "6": "从小到大一个值一个值看，count 是它出现的次数，也就是经过它的链有几条",
+    "7": "比前一个值多出几次，就是新开几条链；get(value - 1, 0) 在前一个值不存在时给 0",
+    "8": "有新链才需要放进队列",
+    "9": "append 放到队列最右边：记下这些链从 value 开头",
+    "10": "比后一个值多出几次，就有几条链要在 value 结尾；后一个值不存在时按 0 算",
+    "11": "还有链没结尾，就继续从队列最左边取",
+    "12": "popleft 取出最左边一批，是最早开头的：start 是开头的值，amount 是这批有几条",
+    "13": "这批链从 start 走到 value，长度是 value - start + 1；和 shortest 比，留小的",
+    "14": "这批链比需要结尾的还多，只能结尾一部分",
+    "15": "剩下没结尾的放回最左边，appendleft 是放到队列最左端",
+    "16": "扣掉这批的条数；用完后变成 0 或负数，循环就停了",
+    "17": "所有链都结尾了，最短的那条的长度就是答案"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "数数是 O(n)；每个不同的值只处理一次，队列里每一批最多进出各一次；字典和队列最多装 n 项",
+   "traps": [
+    "前一个值不存在要按 0 算新链数，所以用 get(value - 1, 0)，不要直接用下标",
+    "结尾要取队列最左边（最早开头）的链；取右边会让某条链越来越短",
+    "一批只结尾了一部分时，剩下的要放回最左边，不然会丢掉链",
+    "这里要求 nums 已经排好序，Counter 里的值才会从小到大走"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 14)\n    return {'nums': sorted(rng.randint(1, 9) for _ in range(n))}"
+  },
+  "v6": {
+   "name": "哈希表找链头",
+   "one": "先数每个值出现几次，只从没有前一个值的「链头」开始往后数",
+   "idea": "像一排人手拉手：先用字典（哈希表：一查就知道有没有）记下每个值出现几次。连在一起的一段，有一个「头」，就是前一个值不在字典里的那个。只从头开始往后走：下一个值在字典里，就把它的次数加进总数，继续走。这样每一段只走一遍。例子 [4,1,1,2,9,3,3]：1 是头，走 1、2、3、4，次数 2+1+2+1 = 6；9 自己一段，只有 1 个；最大的是 6。",
+   "same": true,
+   "why_best": "暴力做法对每个数都往两边一个个找，重复走很多遍，最坏 O(n²)。这里每一段只从头走一遍，所有值加起来最多走 n 步，是 O(n)，每个数至少要看一眼，不可能更快。网站上的答案走过的值就清零，也是 O(n)，已经是最优；这里只从头开始，不用清零，更简单。",
+   "steps": [
+    "用 Counter 数出每个值出现的次数",
+    "准备 best = 0，记目前最大的一段有几个数",
+    "看每个不同的值 number；number - 1 在字典里，它就不是头，跳过",
+    "是头就往后走：当前值在字典里，就把它的次数加进 total，再看下一个值",
+    "走完这一段，用 total 更新 best；全部看完交出 best"
+   ],
+   "code": "class Solution:\n    def longestRun(self, nums: List[int]) -> int:\n        counts = Counter(nums)\n        best = 0\n        for number in counts:\n            if number - 1 in counts:\n                continue\n            total = 0\n            current = number\n            while current in counts:\n                total += counts[current]\n                current += 1\n            best = max(best, total)\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 longestRun：nums 是乱序的数，交出连成一段、数最多的那段有几个数",
+    "3": "Counter 是数数的字典：键是数，值是它出现几次；用来一查就知道某个值有没有",
+    "4": "best 记目前最大的一段有几个数",
+    "5": "一个一个看不同的值；重复的数在字典里只算一个键",
+    "6": "前一个值也在，说明 number 在一段的中间，不是头",
+    "7": "不是头就跳过，让头去数这一整段，避免重复走",
+    "8": "total 记这一段一共有几个数（重复的也算）",
+    "9": "从头 number 开始往后走",
+    "10": "当前值还在字典里，这一段就还没结束",
+    "11": "把当前值出现的次数加进 total，重复的每个都算",
+    "12": "看下一个值",
+    "13": "这一段走完了，和 best 比，留大的",
+    "14": "交出最大的一段的个数；nums 为空时 best 还是 0"
+   },
+   "t": "O(n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "每一段只从头走一遍，所有段加起来最多走 n 步；字典最多装 n 个不同的值",
+   "traps": [
+    "一定要先判断 number - 1 in counts 再跳过，不然每个值都往后走，变成 O(n²)",
+    "重复的数每个都要算，所以加 counts[current]（次数），不是加 1",
+    "判断有没有要用字典，别用列表，列表每次要从头翻一遍"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 14)\n    return {'nums': [rng.randint(-5, 10) for _ in range(n)]}"
+  },
+  "u0": {
+   "name": "排序后合并区间",
+   "one": "把不同的值从小到大排好，离上一大段够近就并进去，不然另开一段",
+   "idea": "像整理门牌号：先数每个值出现几次，把不同的值从小到大排好，一个一个看。这个值和当前大段的最大值之间，空着的值不超过 gap 个，就并进这一大段，最大值改成它，个数加上它的次数；否则另开一大段。紧挨着的值之间空 0 个，自然就连在一起。例子 [10,3,11,4,4,8]、gap = 1：3、4 连成一段；8 前面空了 5、6、7 三个，另开；10 前面只空 9，并进；11 并进，得 [3,4,3]、[8,11,3]。",
+   "same": true,
+   "why_best": "按大小合并，先排序再扫一遍是标准做法：数数 O(n)，给 u 个不同的值排序 O(u log u)，合并扫一遍。网站上的答案先用哈希找小段、再给小段排序，量级同样是 O(n log n)、O(n)，已经是最优；这里直接排序合并，代码更短更好懂。",
+   "steps": [
+    "用 Counter 数出每个值出现几次",
+    "把不同的值从小到大排好，一个一个看",
+    "已经有大段，而且这个值和最后一大段的最大值之间空着的值不超过 gap 个，就并进去",
+    "并进去：最大值改成这个值，个数加上这个值出现的次数",
+    "否则另开一大段 [值, 值, 次数]；全部看完交出所有大段"
+   ],
+   "code": "class Solution:\n    def mergedRuns(self, nums: List[int], gap: int) -> List[List[int]]:\n        counts = Counter(nums)\n        result = []\n        for value in sorted(counts):\n            if result and value - result[-1][1] - 1 <= gap:\n                result[-1][1] = value\n                result[-1][2] += counts[value]\n            else:\n                result.append([value, value, counts[value]])\n        return result",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 mergedRuns：nums 是乱序的数，gap 是最多能空几个值，交出所有大段",
+    "3": "Counter 数每个值出现几次：键是值，值是次数",
+    "4": "result 装大段，每一段是 [最小值, 最大值, 个数]",
+    "5": "sorted(counts) 把字典里不同的值从小到大排好，一个一个看",
+    "6": "result[-1] 是最后一大段，[1] 是它的最大值；两者之间空着 value - 最大值 - 1 个值，不超过 gap 就并",
+    "7": "并进去后，这一大段的最大值变成 value",
+    "8": "个数加上 value 出现的次数，重复的每个都算",
+    "9": "离得太远，或者还没有大段",
+    "10": "另开一大段：最小值、最大值都是 value，个数是它的次数",
+    "11": "值是从小到大看的，大段已经按最小值排好，直接交出"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 nums 的长度",
+   "why": "数数 O(n)，给不同的值排序最多 O(n log n)，合并只扫一遍；字典和 result 最多装 n 项",
+   "traps": [
+    "空着的值有 value - 最大值 - 1 个，别忘了减 1，不然 gap = 0 时连着的值也并不进去",
+    "result[-1] 里第 0 位是最小值、第 1 位是最大值、第 2 位是个数，别记混",
+    "要先 sorted 再看，字典里的值不一定是从小到大的",
+    "重复的数每个都算，个数要加 counts[value]，不是加 1"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    return {'nums': [rng.randint(-6, 14) for _ in range(n)], 'gap': rng.randint(0, 3)}"
+  }
+ }
+}

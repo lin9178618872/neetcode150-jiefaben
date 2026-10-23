@@ -1,0 +1,104 @@
+{
+ "id": "palindrome-partitioning",
+ "cards": {
+  "v3": {
+   "name": "回溯切分加回文判断",
+   "one": "从左往右一段一段切，这一段是回文（不分大小写）才接着切后面",
+   "idea": "像切蛋糕：从左边开始每次切下一块，这块必须是回文（正着读反着读一样，这里 A 和 a 算一样）才算数，然后在剩下的部分接着切；切到头就得到一种切法，再退回去换一块更长的。先把 s 整个变成小写 lowered，判断回文时比 lowered，交出的段还是从原来的 s 里切，大小写不变。例子 s = \"Aa\"：切下 \"A\" 是回文，剩下 \"a\" 也是，得到 [\"A\",\"a\"]；切下 \"Aa\"，小写后是 \"aa\"，是回文，得到 [\"Aa\"]。",
+   "same": true,
+   "why_best": "每一种切法都要交出来，切法最多 2^(n-1) 种，每种长度 n，光是写出答案就要 O(n * 2^n)，不可能更快。卡里的答案也是这个做法，这里只是先把 s 转成小写一次，不用每次比较都转。还有先算好回文表的写法，时间量级不变，还要多用 O(n²) 空间，面试里没必要。",
+   "steps": [
+    "先把 s 变成小写 lowered，判断回文时用它；交出的段仍从 s 里切",
+    "is_palindrome(left, right)：两个指针从两头往中间走，有一对不一样就不是回文",
+    "backtrack(start) 表示从 start 开始切；start 走到末尾，就把 path 抄一份存起来",
+    "end 从 start 往右一个个试，s[start..end] 是回文，就切下来放进 path",
+    "接着切后面的部分，调用 backtrack(end + 1)，回来再把这一段拿掉"
+   ],
+   "code": "class Solution:\n    def partitionIgnoreCase(self, s: str) -> List[List[str]]:\n        lowered = s.lower()\n        result = []\n        path = []\n\n        def is_palindrome(left, right):\n            while left < right:\n                if lowered[left] != lowered[right]:\n                    return False\n                left += 1\n                right -= 1\n            return True\n\n        def backtrack(start):\n            if start == len(s):\n                result.append(path.copy())\n                return\n\n            for end in range(start, len(s)):\n                if is_palindrome(start, end):\n                    path.append(s[start:end + 1])\n                    backtrack(end + 1)\n                    path.pop()\n\n        backtrack(0)\n        return result",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "s 是字符串，交出所有切法，每种切法是一排段",
+    "3": "lower() 把字母都变成小写，A 和 a 就一样了；只在判断回文时用",
+    "4": "用来存所有切法的列表",
+    "5": "现在切出来的段",
+    "7": "判断 lowered[left..right] 是不是回文",
+    "8": "两个指针没碰头，就继续比",
+    "9": "两头的字母不一样",
+    "10": "有一对不一样，不是回文",
+    "11": "左指针往右走一步",
+    "12": "右指针往左走一步",
+    "13": "全都一样，是回文",
+    "15": "回溯函数：从下标 start 开始往后切",
+    "16": "已经切到了字符串末尾，得到一种完整切法",
+    "17": "path.copy() 抄一份再存，因为 path 之后还会被改",
+    "18": "这一条路走完，退回上一步",
+    "20": "这一段的结尾 end 从 start 往右一个个试",
+    "21": "这一段（不分大小写）是回文，才能切",
+    "22": "切片 s[start:end + 1] 取出原来大小写的这一段",
+    "23": "接着切后面的部分",
+    "24": "退回来：把这一段拿掉，换更长的一段",
+    "26": "从下标 0 开始切",
+    "27": "交出所有切法"
+   },
+   "t": "O(n * 2^n)",
+   "s": "O(n)",
+   "def": "n 是 s 的长度",
+   "why": "最多 2^(n-1) 种切法，每种抄一份要 O(n)；lowered、path 和递归栈都不超过 n，所以空间 O(n)",
+   "traps": [
+    "result.append(path.copy()) 要抄一份，直接存 path 的话它之后变了，答案也跟着变",
+    "判断回文用小写的 lowered，但切出来的段要从原来的 s 里取，才能保持大小写",
+    "path.pop() 要和 path.append 成对，不然后面的切法会带着上一次的段",
+    "end 要从 start 开始，只有一个字母的段本身就是回文"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    return {'s': ''.join(rng.choice('aAbBc') for _ in range(n))}"
+  },
+  "v5": {
+   "name": "动态规划加回文表",
+   "one": "先用表记下哪些段是回文、每个位置到末尾最少几段，再从头挑最短的第一段",
+   "idea": "像过河踩石头：先算出从每个位置 start 到结尾最少要切几段（fewest[start]）。从结尾往回填：对每个从 start 开始的回文段，段数就是 1 加上后面剩下部分的最少段数，取最小的。哪段是回文也记在表 is_palindrome 里（两头字母一样，并且中间也是回文）。表填完，从头开始：挑最短的、并且后面还能保持最少段数的回文段切下来。例子 s = \"aab\"：先试 \"a\"，后面 \"ab\" 要 2 段，共 3 段，不行；再试 \"aa\"，后面 \"b\" 要 1 段，共 2 段，行，第一段就是 \"aa\"。",
+   "same": false,
+   "why_best": "卡里的答案每次问“这段是不是回文”都要从头比到尾，外面两层循环，一共 O(n³)。这里把“是不是回文”填进表，一次 O(1) 就能查，总共 O(n²)，用 O(n²) 空间换时间，是这类“最少切几刀”题面试里最常见的写法。只数段数的话还有更省空间的中心扩展写法，但这里要交出具体切法，表格写法更直观。",
+   "steps": [
+    "建回文表 is_palindrome，再建 fewest：fewest[start] 是从 start 到结尾最少切几段",
+    "start 从后往前，end 从 start 往后；两头字母一样且中间也是回文，就是回文",
+    "是回文就更新 fewest[start]：取它和 fewest[end + 1] + 1 里小的",
+    "表填完，从头还原：end 从小到大试，挑第一个是回文且切下后段数仍最少的",
+    "把这段放进 path，position 跳到 end + 1，直到切完"
+   ],
+   "code": "class Solution:\n    def minPartition(self, s: str) -> List[str]:\n        size = len(s)\n        is_palindrome = [[False] * size for _ in range(size)]\n        fewest = [0] * (size + 1)\n\n        for start in range(size - 1, -1, -1):\n            fewest[start] = size\n            for end in range(start, size):\n                if s[start] == s[end] and (end - start < 2 or is_palindrome[start + 1][end - 1]):\n                    is_palindrome[start][end] = True\n                    fewest[start] = min(fewest[start], fewest[end + 1] + 1)\n\n        path = []\n        position = 0\n        while position < size:\n            for end in range(position, size):\n                if is_palindrome[position][end] and fewest[end + 1] + 1 == fewest[position]:\n                    path.append(s[position:end + 1])\n                    position = end + 1\n                    break\n        return path",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类里",
+    "2": "s 是字符串，交出段数最少（并且靠前的段尽量短）的一种切法",
+    "3": "字符串的长度，后面常用",
+    "4": "表：is_palindrome[start][end] 表示 s[start..end] 是不是回文，先全设 False",
+    "5": "fewest[start] 是 s[start:] 最少切几段；最后一格 fewest[size] 是 0（空串不用切）",
+    "7": "start 从最后一个下标倒着数到 0，后面的先算好",
+    "8": "先设成最坏情况：每个字母各切一段",
+    "9": "end 从 start 往右试每一个结尾",
+    "10": "两头字母一样，并且中间没有字母（段只有 1、2 个字母）或中间也是回文",
+    "11": "记进表：这一段是回文",
+    "12": "切下这一段，加上后面剩下的最少段数，和已有的取小",
+    "14": "还原出来的切法",
+    "15": "现在切到哪里了",
+    "16": "还没切完，就继续切下一段",
+    "17": "end 从小到大试，保证第一段尽量短",
+    "18": "这一段是回文，并且切下它后整体段数还是最少",
+    "19": "切片取出这一段，放进切法",
+    "20": "从这一段后面继续",
+    "21": "这一段定下来了，不再往后试",
+    "22": "交出这种切法"
+   },
+   "t": "O(n^2)",
+   "s": "O(n^2)",
+   "def": "n 是 s 的长度",
+   "why": "两层循环最多 n * n 格，每格 O(1)；还原时 end 一共只往前试 n 次；回文表有 n * n 格，所以空间 O(n^2)",
+   "traps": [
+    "start 必须从后往前填，因为 fewest[start] 要用到后面的 fewest[end + 1]",
+    "判断中间是不是回文，用 is_palindrome[start + 1][end - 1]，这一格上一轮已经填好",
+    "段只有 1 个或 2 个字母时（end - start < 2）不用看中间，否则下标会错位",
+    "还原时 end 要从小往大试，这样才保证第一段最短"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    alphabet = 'abc'[:rng.randint(1, 3)]\n    return {'s': ''.join(rng.choice(alphabet) for _ in range(n))}"
+  }
+ }
+}

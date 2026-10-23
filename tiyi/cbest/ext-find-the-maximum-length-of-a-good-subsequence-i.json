@@ -1,0 +1,191 @@
+{
+ "id": "ext-find-the-maximum-length-of-a-good-subsequence-i",
+ "cards": {
+  "v4": {
+   "id": "ext-find-the-maximum-length-of-a-good-subsequence-i",
+   "name": "二维动态规划",
+   "one": "dp[i][j] 记以第 i 个数结尾、最多变大 j 次的最长长度，逐个看前面的数接上去",
+   "idea": "像排队接龙：dp[i][j] 记「以第 i 个数结尾、最多变大 j 次」的最长队伍。看前面的每个数 before：一样大，接在它后面不用变大；比它小，接在它后面要用掉一次变大；比它大，接不了。取最长的再加一。例子 nums = [3,1,2,2,3]、k = 2：1 到 2 变大一次，2 到 2 不变，2 到 3 再变大一次，一共 2 次，长度 4。",
+   "same": true,
+   "why_best": "暴力做法枚举所有挑法，是 O(2^n)。这里每个数把前面的每个数看一遍，每次更新 k + 1 格，是 O(n² * k)，和这张卡现在的答案一个量级，数据不大时就是面试里常写的版本。数据很大时可以用树状数组把「找比 num 小的里最长的」压成 O(log n)，但更难写，面试一般不要求。",
+   "steps": [
+    "dp 有 n 行 k + 1 列，每个数自己一个人就是长度 1，所以先全部填 1",
+    "对每个位置 i，逐个看它前面的位置 before",
+    "nums[before] 比 nums[i] 大就跳过；一样大花 0 次变大，比它小花 1 次",
+    "changes 从花费走到 k：dp[i][changes] 和 dp[before][changes - 花费] + 1 取大",
+    "最后在所有位置里，取 dp[i][k] 最大的交出"
+   ],
+   "code": "class Solution:\n    def maximumLengthUp(self, nums: List[int], k: int) -> int:\n        size = len(nums)\n        dp = [[1] * (k + 1) for _ in range(size)]\n        for i in range(size):\n            for before in range(i):\n                if nums[before] > nums[i]:\n                    continue\n                cost = 1 if nums[before] < nums[i] else 0\n                for changes in range(cost, k + 1):\n                    dp[i][changes] = max(dp[i][changes], dp[before][changes - cost] + 1)\n        return max(row[k] for row in dp)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一串数，k 是最多变大几次，交出最长队伍的长度",
+    "3": "数的个数",
+    "4": "dp[i][changes]：以第 i 个数结尾、最多变大 changes 次的最长长度；自己一个人就是 1",
+    "5": "逐个看每个数当队伍的结尾",
+    "6": "看它前面的每个数 before，试着接在 before 后面",
+    "7": "前面的数更大，接上去就是往小了变，不允许",
+    "8": "continue 跳过这个 before，直接看下一个",
+    "9": "比它小：这一步是变大，花 1 次；一样大：不花。这是「条件 ? 值 : 值」的写法",
+    "10": "变大次数不够花 cost 次就接不了，所以从 cost 开始走到 k",
+    "11": "接在 before 后面，长度加一，和已有的取大",
+    "12": "每一行的 row[k] 是以那个数结尾的最长长度，取最大的交出"
+   },
+   "t": "O(n^2 * k)",
+   "s": "O(n * k)",
+   "def": "n 是 nums 的长度，k 是 k 的值",
+   "why": "每个数看前面最多 n 个数，每次更新最多 k + 1 格；dp 有 n 行、每行 k + 1 格",
+   "traps": [
+    "比它小才花一次变大，一样大不花；比它大的 before 要直接跳过",
+    "changes 要从 cost 开始，不然 changes - cost 会变成负数，读到列表最后一格",
+    "答案是各行 dp[i][k] 的最大值，不是最后一行：队伍可以在任何位置结尾",
+    "每个数自己就是长度 1，dp 开头要全填 1，不是 0"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 14)\n    top = rng.choice([3, 4, 6])\n    return {'nums': [rng.randint(1, top) for _ in range(n)], 'k': rng.randint(0, 4)}"
+  },
+  "v7": {
+   "id": "ext-find-the-maximum-length-of-a-good-subsequence-i",
+   "name": "滑动窗口",
+   "one": "窗口里「挨着不相等」的地方超过 k 处，就把左边往右缩",
+   "idea": "像一根伸缩的尺子量一段连续的数：右边往右走，遇到「和前一个数不相等」的地方，就记一次变化；变化超过 k 次，就把左边往右缩，直到变化不超过 k 次，再记下窗口的长度。例子 nums = [1,2,2,3,3,3]、k = 1：走到 3 时窗口 [1,2,2,3] 有两处变化，左边缩过 1，窗口变成 [2,2,3]，再往右走到 [2,2,3,3,3]，长度 5，就是答案。",
+   "same": false,
+   "why_best": "这张卡现在的答案对每个数还要走 k + 1 层表，是 O(n * k) 时间、O(k) 空间。滑动窗口里左右两个指针都只往右走，每个数最多进窗口一次、出窗口一次，是 O(n)，空间 O(1)；每个数至少要看一眼，不会更快。",
+   "steps": [
+    "准备 left = 0（窗口左边）、changes = 0（窗口里挨着不相等的次数）、longest = 0",
+    "right 从左往右走；它和前一个数不相等，changes 加一",
+    "changes 大于 k 时，把 left 往右挪，挪出去那一对不相等，changes 减一",
+    "窗口合格后，用 right - left + 1 更新 longest",
+    "走完后交出 longest"
+   ],
+   "code": "class Solution:\n    def maximumLengthRun(self, nums: List[int], k: int) -> int:\n        left = 0\n        changes = 0\n        longest = 0\n        for right in range(len(nums)):\n            if right > 0 and nums[right] != nums[right - 1]:\n                changes += 1\n            while changes > k:\n                if nums[left] != nums[left + 1]:\n                    changes -= 1\n                left += 1\n            longest = max(longest, right - left + 1)\n        return longest",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一串数，k 是最多几处不相等，交出最长一段的长度",
+    "3": "窗口的左边，窗口是 nums[left] 到 nums[right]",
+    "4": "窗口里「挨着不相等」的地方有几处",
+    "5": "目前见过最长的合格窗口",
+    "6": "right 是窗口的右边，一格一格往右走",
+    "7": "第一个数前面没有数；其余的数和前一个不相等，就多了一处",
+    "8": "不相等的地方加一处",
+    "9": "超过 k 处了，窗口不合格，就把左边往右缩",
+    "10": "挪走 nums[left] 时，它和后一个的这一对也出了窗口",
+    "11": "这一对本来是不相等的，所以少了一处",
+    "12": "左边往右挪一格",
+    "13": "窗口合格了，窗口长度是 right - left + 1，和 longest 取大",
+    "14": "交出最长的长度"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "left 和 right 都只往右走，每个数最多进窗口一次、出窗口一次；只用几个变量",
+   "traps": [
+    "判断「不相等」比的是 nums[right] 和 nums[right - 1]，right = 0 时前面没有数，要先排除",
+    "缩窗口时看 nums[left] 和 nums[left + 1] 这一对，不相等才让 changes 减一",
+    "要用 while 不用 if：左边要挪到真的少一处不相等才停，可能要挪好几格",
+    "这里要的是连续的一段，所以窗口是 nums 里挨着的，不能跳着挑"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 16)\n    top = rng.choice([2, 3, 4])\n    return {'nums': [rng.randint(1, top) for _ in range(n)], 'k': rng.randint(0, 4)}"
+  },
+  "u0": {
+   "id": "ext-find-the-maximum-length-of-a-good-subsequence-i",
+   "name": "动态规划加树状数组",
+   "one": "数值先换成名次，再用树状数组快速查比 num 小的里最长的",
+   "idea": "数值大到 10 的 9 次方，不能直接当下标，所以先去重排序，把每个数值换成名次（1、2、3……）。再把「最多变大 j 次」分成 j 张表，每张表记「以每个数值结尾的最长队伍」。新数 num 可以接在同值后面（不用变大），也可以接在比 num 小的结尾后面（变大一次）。后一种要查「名次比它小的最大值」，用树状数组（专门求前面一段最大值的小表，查一次、改一次都只要 log 步）。例子 nums = [5,1,3,3,4]、k = 1：3,3,4 只变大一次，长度 3。",
+   "same": true,
+   "why_best": "逐个翻前面的数是 O(n² * k)，几千个数会很慢。数值换成名次后，树状数组把「找比 num 小的里最长的」压成 O(log n)，总共 O(n * k * log n)。这张卡现在的答案也是这样，已经是最优。",
+   "steps": [
+    "把数值去重排序，给每个数值一个名次 place（从 1 开始），树状数组按名次排",
+    "准备 k + 1 张树状数组 tree[j]：存前缀最大值，记最多变大 j 次的最长队伍",
+    "再准备 ending[j][place]：以这个名次的值结尾、最多变大 j 次的最长长度",
+    "对每个数 num，j 从 0 到 k：先算接在同值后面，ending 加一",
+    "j 大于 0 时，再查 tree[j - 1] 里名次比它小的最大值，加一后和前面的取大",
+    "写回 ending 并更新 tree[j]；最后交出 tree[k] 里整体最大的值"
+   ],
+   "code": "class Solution:\n    def maximumLengthUp(self, nums: List[int], k: int) -> int:\n        rank = {value: place for place, value in enumerate(sorted(set(nums)), 1)}\n        size = len(rank)\n        tree = [[0] * (size + 1) for _ in range(k + 1)]\n        ending = [[0] * (size + 1) for _ in range(k + 1)]\n        for num in nums:\n            place = rank[num]\n            for changes in range(k + 1):\n                length = ending[changes][place] + 1\n                if changes > 0:\n                    length = max(length, self.query(tree[changes - 1], place - 1) + 1)\n                ending[changes][place] = length\n                self.update(tree[changes], place, length)\n        return self.query(tree[k], size)\n\n    def update(self, tree: List[int], place: int, value: int) -> None:\n        while place < len(tree):\n            tree[place] = max(tree[place], value)\n            place += place & -place\n\n    def query(self, tree: List[int], place: int) -> int:\n        best = 0\n        while place > 0:\n            best = max(best, tree[place])\n            place -= place & -place\n        return best",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一串数，k 是最多变大几次，交出最长队伍的长度",
+    "3": "set 去重，sorted 排序，enumerate 从 1 开始编号；rank 记「数值 → 名次」",
+    "4": "一共有几种不同的数值",
+    "5": "k + 1 张树状数组，下标 1 到 size 有用；tree[j] 管「最多变大 j 次」",
+    "6": "ending[j][place]：以这个名次的值结尾、最多变大 j 次的最长长度",
+    "7": "从左往右一个一个看数",
+    "8": "这个数值的名次",
+    "9": "changes 从 0 到 k，每张表都要更新",
+    "10": "先算接在同值后面：不用变大，长度加一；一个同值都没有时就是 1",
+    "11": "还能变大的话，可以接在比 num 小的结尾后面",
+    "12": "查上一张表里名次比它小的最大长度，加一后和前面的取大",
+    "13": "记下以 num 结尾的新长度",
+    "14": "告诉树状数组，后面的数查前缀最大值时就能看到它",
+    "15": "最多变大 k 次、所有名次里最长的，就是答案",
+    "17": "树状数组的修改：把名次 place 的值抬高到 value",
+    "18": "一路往上更新，直到超出表的范围",
+    "19": "管着 place 的格子都和 value 比大小，留下大的",
+    "20": "place & -place 取出二进制里最右边的 1；加上它就走到下一个管着自己的格子",
+    "22": "树状数组的查询：名次 1 到 place 里的最大值",
+    "23": "一个数都没有时就是 0",
+    "24": "一路往左查，直到查完",
+    "25": "这个格子管着一小段，把它的最大值拿来比一比",
+    "26": "去掉最右边的 1，走到下一段",
+    "27": "交出前缀里的最大值"
+   },
+   "t": "O(n * k * log n)",
+   "s": "O(n * k)",
+   "def": "n 是 nums 的长度，k 是 k 的值",
+   "why": "每个数对 k + 1 张表各查一次、改一次，一次是 log n 步；表有 k + 1 行、每行最多 n 个格子",
+   "traps": [
+    "数值大到 10 的 9 次方，不能直接当下标，一定要先换成名次",
+    "查比 num 小的要查到 place - 1，不能包含自己；同值的接法由 ending 负责",
+    "接在同值后面不花变大次数；只有接在更小的数后面才用 tree[changes - 1]",
+    "树状数组的下标从 1 开始，下标 0 不能用，所以名次从 1 编起"
+   ],
+   "gen": "def gen(rng):\n    pool = [rng.randint(1, 10 ** 9) for _ in range(rng.randint(2, 8))]\n    n = rng.randint(1, 20)\n    return {'nums': [rng.choice(pool) for _ in range(n)], 'k': rng.randint(0, 4)}"
+  },
+  "u1": {
+   "id": "ext-find-the-maximum-length-of-a-good-subsequence-i",
+   "name": "滑动窗口做差",
+   "one": "「正好 k 处」的段数 = 「最多 k 处」的段数 - 「最多 k - 1 处」的段数",
+   "idea": "「正好 k 处」不好直接数，但「最多 limit 处」好数：右端 right 往右走，左端 left 只往右缩，以 right 结尾的合格段，左端可以是窗口里的任何一格，一共 right - left + 1 段。「最多 k 处」减去「最多 k - 1 处」，剩下的就是正好 k 处。例子 nums = [1,1,2,2,3]、k = 1：最多 1 处的有 13 段，最多 0 处（全一样）的有 7 段，13 - 7 = 6。",
+   "same": false,
+   "why_best": "这张卡现在的答案对每个数要走 k + 1 层表，是 O(n * k) 时间、O(k) 空间。滑动窗口做两遍，每遍左右指针都只往右走，是 O(n)，空间 O(1)；每个数至少要看一眼，不会更快。",
+   "steps": [
+    "写 countAtMost(nums, limit)：数「挨着不相等最多 limit 处」的连续段有几段",
+    "right 往右走，和前一个数不相等就让 changes 加一",
+    "changes 超过 limit，就把 left 往右缩，直到不超过",
+    "此时以 right 结尾的合格段有 right - left + 1 段，全部加进 total",
+    "答案 = countAtMost(k) - countAtMost(k - 1)；limit 小于 0 时直接交出 0"
+   ],
+   "code": "class Solution:\n    def countExactly(self, nums: List[int], k: int) -> int:\n        return self.countAtMost(nums, k) - self.countAtMost(nums, k - 1)\n\n    def countAtMost(self, nums: List[int], limit: int) -> int:\n        if limit < 0:\n            return 0\n        left = 0\n        changes = 0\n        total = 0\n        for right in range(len(nums)):\n            if right > 0 and nums[right] != nums[right - 1]:\n                changes += 1\n            while changes > limit:\n                if nums[left] != nums[left + 1]:\n                    changes -= 1\n                left += 1\n            total += right - left + 1\n        return total",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：nums 是一串数，k 是要正好几处不相等，交出一共有几段",
+    "3": "「最多 k 处」的段数，减去「最多 k - 1 处」的段数，就是正好 k 处",
+    "5": "辅助方法：数「挨着不相等的地方最多 limit 处」的连续段有几段",
+    "6": "limit 小于 0，连一处都不许有还要「少于 0 处」，不可能有这样的段",
+    "7": "直接交出 0，不用再算",
+    "8": "窗口的左边，窗口是 nums[left] 到 nums[right]",
+    "9": "窗口里「挨着不相等」的地方有几处",
+    "10": "合格的段一共有几段",
+    "11": "right 是窗口的右边，一格一格往右走",
+    "12": "第一个数前面没有数；其余的数和前一个不相等，就多了一处",
+    "13": "不相等的地方加一处",
+    "14": "超过 limit 处了，就把左边往右缩",
+    "15": "挪走 nums[left] 时，它和后一个的这一对也出了窗口",
+    "16": "这一对本来是不相等的，所以少了一处",
+    "17": "左边往右挪一格",
+    "18": "以 right 结尾的合格段，左端可以是窗口里的任意一格，共 right - left + 1 段",
+    "19": "交出合格的段数"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 nums 的长度",
+   "why": "做两遍滑动窗口，每遍左右指针都只往右走；只用几个变量",
+   "traps": [
+    "k 等于 0 时 k - 1 是 -1，要先判断 limit < 0 就交出 0，不然 while 会一直缩出界",
+    "一个数的段有 0 处不相等，它也要被算进「最多 limit 处」",
+    "每个 right 加的是 right - left + 1，不是 1",
+    "缩窗口时看 nums[left] 和 nums[left + 1] 这一对，不相等才让 changes 减一"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 14)\n    top = rng.choice([2, 3, 4])\n    return {'nums': [rng.randint(1, top) for _ in range(n)], 'k': rng.randint(0, 4)}"
+  }
+ }
+}

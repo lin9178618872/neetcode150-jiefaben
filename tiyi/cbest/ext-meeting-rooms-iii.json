@@ -1,0 +1,104 @@
+{
+ "id": "ext-meeting-rooms-iii",
+ "cards": {
+  "v3": {
+   "name": "双堆模拟 + 累计时间",
+   "one": "用两个堆管空房和忙房，每开一场会就把时长记到这间房上",
+   "idea": "像前台分配会议室：一个本子记「空着的房间号」（总是取最小号），一个本子记「正在开会的房间什么时候结束」（总是看最早结束的）。会议按开始时间一场场来：先把已经结束的房间放回空房本子；有空房就用最小号；没空房就等最早结束的那间，会议往后推但时长不变。每场会都把时长加到这间房的总时间上。例子 n = 2、[[0,10],[1,2],[3,4],[5,6]]：房 0 的总时间是 10，房 1 是 1 + 1 + 1 = 3，交出 0。",
+   "same": true,
+   "why_best": "暴力做法每场会都把所有房间扫一遍，是 O(m * n)。用两个堆，找空房和等最早空出的房间每次只要 O(log n)，总共 O(m log m + m log n + n)（会议要先排序）。这张卡现在的答案已经是这个做法，也是面试里的标准解法，已经是最优思路。",
+   "steps": [
+    "meetings 按开始时间排序；free_rooms 放空房间号，busy_rooms 放（结束时间，房间号）",
+    "一场场看会议：busy_rooms 里结束时间不晚于 start 的房间，都放回 free_rooms",
+    "有空房：取编号最小的，把（end, room）放进 busy_rooms",
+    "没空房：取最早结束的那间，会议推到它空出来的时刻开，时长不变",
+    "不管哪种，都把这场会的时长 end - start 加到 count[room] 上",
+    "全部安排完，交出 count 里最大的数第一次出现的位置"
+   ],
+   "code": "import heapq\n\n\nclass Solution:\n    def mostBookedTime(self, n: int, meetings: List[List[int]]) -> int:\n        meetings.sort()\n        free_rooms = list(range(n))\n        busy_rooms = []\n        count = [0] * n\n        for start, end in meetings:\n            while busy_rooms and busy_rooms[0][0] <= start:\n                free_time, room = heapq.heappop(busy_rooms)\n                heapq.heappush(free_rooms, room)\n            if free_rooms:\n                room = heapq.heappop(free_rooms)\n                heapq.heappush(busy_rooms, (end, room))\n            else:\n                free_time, room = heapq.heappop(busy_rooms)\n                heapq.heappush(busy_rooms, (free_time + end - start, room))\n            count[room] += end - start\n        return count.index(max(count))",
+   "lines": {
+    "1": "引入 heapq（堆工具）：heappush 往堆里放一个数，heappop 取出最小的那个",
+    "4": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "5": "定义方法 mostBookedTime：n 间房，meetings 是每场会的 [开始, 结束]，交出总时间最长的房号",
+    "6": "按开始时间从早到晚排序（列表比较先比第一项），会议就照这个顺序来",
+    "7": "free_rooms：空房间号的堆；0 到 n-1 本来就是从小到大，已经是合格的小顶堆",
+    "8": "busy_rooms：忙房间的堆，放（结束时间，房间号），最早结束的在堆顶",
+    "9": "count[room]：这间房开会的总时间，一开始都是 0",
+    "10": "一场场会议来：一次拿出它的开始和结束时间",
+    "11": "堆顶那间房结束时间不晚于 start，就已经空了（结束那一刻就算空）",
+    "12": "把它从忙堆里取出来，room 是房间号",
+    "13": "放进空房堆，这样下面总能先拿到编号最小的空房",
+    "14": "还有空房间的话",
+    "15": "取出编号最小的空房",
+    "16": "这场会按时开，到 end 结束，房间进入忙堆",
+    "17": "没有空房，会议只好等",
+    "18": "取出最早空出来的房间（时刻一样时房号小的先出），free_time 是它空出来的时刻",
+    "19": "会议推到 free_time 才开，时长 end - start 不变，所以新的结束时间是 free_time + end - start",
+    "20": "不管有没有推迟，这间房都多开了 end - start 这么长的会",
+    "21": "max(count) 是最长的总时间，count.index 找它第一次出现的位置，一样长时自然是房号小的"
+   },
+   "t": "O(m log m + m log n + n)",
+   "s": "O(n)",
+   "def": "m 是 meetings 的长度，n 是会议室的个数",
+   "why": "先排序 m log m；每场会最多几次堆操作，每次 log n；建房间列表要 n。两个堆一共最多装 n 间房",
+   "traps": [
+    "结束时间等于 start 的房间那一刻就空了，所以判断用 <= 而不是 <",
+    "没空房时新的结束时间是「空出时刻 + 时长」，不是 end，时长不能变",
+    "忙房间要存（结束时间，房间号），同一时刻空出几间房时才会先拿到房号小的",
+    "总时间加的是原来的时长 end - start，不是推迟后的结束时间"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 4)\n    m = rng.randint(1, 10)\n    starts = rng.sample(range(0, 40), m)\n    meetings = [[s, s + rng.randint(1, 10)] for s in starts]\n    return {'n': n, 'meetings': meetings}"
+  },
+  "v5": {
+   "name": "二分答案 + 堆模拟",
+   "one": "房间越多等得越短，所以二分猜房间数，每次用堆模拟看最长等待",
+   "idea": "房间越多，每场会等得越少，所以「够不够用」是单调的：不够的数在左边，够用的数在右边，可以二分（每次砍掉一半）。猜一个房间数 rooms 就模拟一遍：用小顶堆（总能立刻拿到最小的）记每间房什么时候空出来，会议来了拿最早空出来的房间，把等多久记下来，看最长等待是不是不超过 maxDelay。例子 maxDelay = 2、[[0,10],[1,5],[2,7],[3,4]]：3 间房最长等 2，够用；2 间房最长要等 7，不够，所以答案是 3。",
+   "same": true,
+   "why_best": "一间一间试房间数，每次模拟 O(M log M)，一共 O(M² log M)。房间越多等得越短，可以二分，只要试 log M 次，总共 O(M log² M)。这张卡现在的答案也是二分加模拟，已经是最优思路。",
+   "steps": [
+    "meetings 按开始时间排序；房间数最少 1 间，最多 len(meetings) 间（每场一间，不用等）",
+    "二分：mid = (low + high) // 2，用 worstDelay 算 mid 间房时的最长等待",
+    "最长等待不超过 maxDelay：mid 够用，high = mid；否则 low = mid + 1",
+    "worstDelay 里用小顶堆 free_at 记每间房空出来的时刻，一开始都是空的",
+    "每场会取最早空出的房间：开始时刻是 max(start, 空出时刻)，等待 = 开始时刻 - start",
+    "把这间房的新空出时刻（开始时刻 + 时长）放回堆，记下最长的等待"
+   ],
+   "code": "import heapq\n\n\nclass Solution:\n    def minRooms(self, meetings: List[List[int]], maxDelay: int) -> int:\n        meetings.sort()\n        low = 1\n        high = len(meetings)\n        while low < high:\n            mid = (low + high) // 2\n            if self.worstDelay(mid, meetings) <= maxDelay:\n                high = mid\n            else:\n                low = mid + 1\n        return low\n\n    def worstDelay(self, rooms: int, meetings: List[List[int]]) -> int:\n        free_at = [meetings[0][0]] * rooms\n        worst = 0\n        for start, end in meetings:\n            earliest = heapq.heappop(free_at)\n            begin = max(start, earliest)\n            worst = max(worst, begin - start)\n            heapq.heappush(free_at, begin + end - start)\n        return worst",
+   "lines": {
+    "1": "引入 heapq（堆工具）：heappush 往堆里放一个数，heappop 取出最小的那个",
+    "4": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "5": "定义方法 minRooms：meetings 是每场会的 [开始, 结束]，maxDelay 是最多能推迟多久，交出最少房间数",
+    "6": "按开始时间从早到晚排序，会议就照这个顺序安排",
+    "7": "low：房间数的下界，至少要 1 间",
+    "8": "high：房间数的上界，每场会一间房，谁也不用等，一定够用",
+    "9": "答案在 low 到 high 之间，两头没碰到就继续砍",
+    "10": "// 是整数除法（向下取整），mid 是中间的房间数",
+    "11": "mid 间房时最长的等待不超过 maxDelay，说明 mid 间够用",
+    "12": "够用：答案可能就是 mid，也可能更小，把右边界缩到 mid",
+    "13": "mid 间房不够用",
+    "14": "不够用：答案一定比 mid 大，把左边界移到 mid + 1",
+    "15": "low 和 high 碰到一起，就是最少的房间数",
+    "17": "辅助方法：用 rooms 间房开完所有会，交出最长的那次等待时间",
+    "18": "free_at 是小顶堆，记每间房空出来的时刻，一开始都是第一场会的开始时刻（早就空着）；[x] * rooms 造出 rooms 个一样的数",
+    "19": "worst：目前见到的最长等待，一开始是 0",
+    "20": "一场场会议按开始时间来",
+    "21": "取出最早空出来的那间房的时刻",
+    "22": "会议真正开始的时刻：房间还没空就等到 earliest，已经空了就按时开",
+    "23": "等待时间 = 真正开始 - 原定开始，更新最长等待",
+    "24": "这间房开完会要到 begin + 时长，把新的空出时刻放回堆里",
+    "25": "交出最长的等待时间"
+   },
+   "t": "O(M log^2 M)",
+   "s": "O(M)",
+   "def": "M 是 meetings 的长度",
+   "why": "排序 M log M；二分要试 log M 次，每次模拟 M 场会、每场堆操作 log M。堆里最多装 M 个房间",
+   "traps": [
+    "判断是 worstDelay <= maxDelay：等待刚好等于 maxDelay 也算够用",
+    "二分的上界是 len(meetings)，每场会一间房，一定不用等",
+    "新的空出时刻是「开始时刻 + 时长」，会议被推迟后结束也跟着推迟",
+    "开始时刻要和 start 取 max，房间早就空着时会议不能提前开"
+   ],
+   "gen": "def gen(rng):\n    m = rng.randint(1, 10)\n    starts = rng.sample(range(0, 30), m)\n    meetings = [[s, s + rng.randint(1, 10)] for s in starts]\n    return {'meetings': meetings, 'maxDelay': rng.randint(0, 8)}"
+  }
+ }
+}

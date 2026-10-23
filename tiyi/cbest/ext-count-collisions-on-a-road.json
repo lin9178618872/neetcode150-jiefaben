@@ -1,0 +1,89 @@
+{
+ "id": "ext-count-collisions-on-a-road",
+ "cards": {
+  "v2": {
+   "name": "一遍扫描计数",
+   "one": "从左往右看一遍：右开的车排队等着，遇到停着或左开的车就一起算撞车",
+   "idea": "像排队等车祸。最左边那些向左开的车直接冲出去，不会撞。从第一辆不是向左的车开始，向右开的车 R 先排队等着（waiting 加 1）；遇到 S 或 L，排队的 R 都会撞上它，一辆记 1 次；如果是 L，它自己也撞上了，再加 1（迎面撞共 2 次）。例子 RRSLR：两个 R 排队；S 来了记 2 次；L 来了记 1 次（没人排队）；最后的 R 没东西可撞。共 3 次。",
+   "same": true,
+   "why_best": "暴力可以真的模拟，每次找到一对会撞的车让它们停下，反复做，最坏 O(n²)。这里只扫一遍，用三个变量，是 O(n) 时间、O(1) 空间；每辆车至少要看一眼，没法更快。这张卡现在的答案已经是这个做法，这里把「跳过开头的 L」并进同一个循环，更像边报边算。",
+   "steps": [
+    "count 记撞车次数，waiting 记排队等着的 R 有几辆，started 记是否已经遇到过非 L 的车",
+    "从左往右一辆一辆看；还没 started 又是 L，直接跳过，它会冲出去",
+    "遇到第一辆不是 L 的车，把 started 设成 True",
+    "是 R：waiting 加 1，先排队",
+    "是 S 或 L：排队的 R 都撞上它，count 加 waiting，waiting 清零",
+    "如果是 L，它自己也撞了，count 再加 1；最后交出 count"
+   ],
+   "code": "class Solution:\n    def countCollisions(self, directions: str) -> int:\n        count = 0\n        waiting = 0\n        started = False\n        for direction in directions:\n            if direction == 'L' and not started:\n                continue\n            started = True\n            if direction == 'R':\n                waiting += 1\n            else:\n                count += waiting\n                waiting = 0\n                if direction == 'L':\n                    count += 1\n        return count",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 countCollisions：directions 是一排车的方向，交出一共记几次碰撞",
+    "3": "count：已经记下的碰撞次数",
+    "4": "waiting：现在排队等着、还没撞上东西的 R 有几辆",
+    "5": "started：是否已经遇到过不是 L 的车（开头的 L 都会冲出去）",
+    "6": "从左往右一辆一辆看，只看一遍",
+    "7": "最左边的 L：左边什么都没有，会直接冲出去",
+    "8": "continue 跳过这一辆，直接看下一辆",
+    "9": "从这一辆起，后面的 L 左边一定有东西挡着",
+    "10": "向右开的车",
+    "11": "先排队等着，等到撞上东西再算",
+    "12": "是 S（停着）或 L（向左），前面排队的 R 都会撞上它",
+    "13": "每辆排队的 R 撞一次",
+    "14": "它们撞完都停下了，队伍清空",
+    "15": "如果是向左开的车",
+    "16": "它自己也撞上了东西，再记 1 次（迎面撞一共 2 次）",
+    "17": "交出一共记几次碰撞"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 directions 的长度",
+   "why": "每辆车只看一次，做几次加法；只用了 count、waiting、started 三个变量，和 n 无关",
+   "traps": [
+    "开头的 L 不会撞，要先跳过；但开头之后的 L 一定会撞",
+    "S 来了，排队的 R 都撞它，但 S 自己不记次数",
+    "L 来了先算排队的 R，再给它自己加 1，别漏掉",
+    "末尾还在排队的 R 没有东西可撞，不用再加"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    weights = rng.choice(['LRS', 'LLRRS', 'LRRRS', 'LLLRS', 'RLSS'])\n    return {'directions': ''.join(rng.choice(weights) for _ in range(n))}"
+  },
+  "v3": {
+   "name": "去掉两头再收集",
+   "one": "先去掉最左边的一串 L 和最右边的一串 R，中间不是 S 的车编号都收起来",
+   "idea": "最左边那一串向左开的 L 直接冲出去，最右边那一串向右开的 R 也冲出去，它们都不会撞。中间这一段，每辆不是 S 的车迟早会撞（R 往右会撞上东西，L 往左会撞上东西），S 自己没动不算。所以先找到左边第一个不是 L 的位置 left，右边第一个不是 R 的位置 right，再把 left 到 right 之间不是 S 的编号收起来。例子 RLRSLL：left 是 0，right 是 5，去掉 S 的 3，得到 [0, 1, 2, 4, 5]。",
+   "same": true,
+   "why_best": "暴力可以真的模拟：反复找会撞的车并让它们停下，最坏 O(n²)。这里从两头各走一次、中间收集一次，是 O(n) 时间、O(1) 额外空间；每辆车至少要看一眼，没法更快。这张卡现在的答案已经是这个做法，这里只是把收集写成一行列表推导式。",
+   "steps": [
+    "left 从最左边出发，只要这辆车是 L 就往右走一步",
+    "right 从最右边出发，只要这辆车是 R 就往左走一步",
+    "剩下的 left 到 right 之间，每辆车迟早都会撞上东西",
+    "但原来就停着的 S 自己不算，要去掉",
+    "把 left 到 right 之间不是 S 的车编号，从小到大交出"
+   ],
+   "code": "class Solution:\n    def crashedCars(self, directions: str) -> List[int]:\n        n = len(directions)\n        left = 0\n        while left < n and directions[left] == 'L':\n            left += 1\n        right = n - 1\n        while right >= 0 and directions[right] == 'R':\n            right -= 1\n        return [i for i in range(left, right + 1) if directions[i] != 'S']",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 crashedCars：directions 是一排车的方向，交出所有会撞上东西的车的编号",
+    "3": "n：一共有几辆车",
+    "4": "left：从最左边开始找第一辆不是 L 的车",
+    "5": "没走出头，并且这辆车是向左开的 L（会冲出去）",
+    "6": "往右看下一辆",
+    "7": "right：从最右边开始找第一辆不是 R 的车",
+    "8": "没走出头，并且这辆车是向右开的 R（会冲出去）",
+    "9": "往左看前一辆",
+    "10": "列表推导式：把 left 到 right 里不是 S 的编号 i 依次装进列表，已经是从小到大"
+   },
+   "t": "O(n)",
+   "s": "O(1)",
+   "def": "n 是 directions 的长度",
+   "why": "两头的指针加起来最多走 n 步，中间收集一遍也是 n 步；除了交出去的答案，只用了 n、left、right 几个变量",
+   "traps": [
+    "range 的右端点不包含，要写 right + 1 才能包含 right 这辆车",
+    "全是 L 或全是 R 时，left 和 right 会交错，range 是空的，交出 [] 就对",
+    "停着的 S 自己不算撞车，别把它的编号收进去",
+    "最左边的 L、最右边的 R 不要收进去，它们会冲出去"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 12)\n    weights = rng.choice(['LRS', 'LLRRS', 'LRRRS', 'LLLRS', 'RLSS'])\n    return {'directions': ''.join(rng.choice(weights) for _ in range(n))}"
+  }
+ }
+}

@@ -1,0 +1,147 @@
+{
+ "id": "ext-find-all-possible-recipes-from-given-supplies",
+ "cards": {
+  "v2": {
+   "name": "拓扑排序逐样推进",
+   "one": "先数每道菜还缺几样，每送来一样就沿着「谁用它」往下推，缺到 0 就做成",
+   "idea": "像厨房记账：每道菜先记「还缺几样原料」，再记每样原料被哪些菜用到。送来一样原料，就把用它的菜的「还缺」减 1；减到 0，这道菜做成了，它又能当原料，继续通知用它的菜。每一轮都把新做成的菜排好序交出。例子：bun 要 flour，hotdog 要 bun 和 meat。先送 meat，hotdog 还缺 bun，交出 []；再送 flour，bun 做成，接着 hotdog 也做成，交出 [bun, hotdog]。",
+   "same": false,
+   "why_best": "卡上的答案和这里是同一个思路：每条「用到」关系只处理一次，每道菜最多做成一次，再加上每轮排序，时间都是 O(n log n + m + p)，比每来一样就全部重查的暴力快。不同的是卡上的答案用 used_by[item] 去读，没有菜用到的原料也会被 defaultdict 新建一个空列表，多占 O(p) 空间；这里改用 .get 读，空间降到 O(n + m)。",
+   "steps": [
+    "用字典 missing 记每道菜还缺几样原料，开始等于它原料的个数",
+    "用字典 used_by 记每样原料被哪些菜用到",
+    "原料一样一样送来，每送来一样 supply，先放进队伍",
+    "从队伍拿出一样 item，给用到它的每道菜的 missing 减 1",
+    "某道菜的 missing 变成 0，就记进这一轮的 made，并放进队伍当新原料",
+    "队伍空了，把这一轮的 made 排好序放进 answer，再等下一样"
+   ],
+   "code": "class Solution:\n    def recipesAfterEach(self, recipes: List[str], ingredients: List[List[str]], supplies: List[str]) -> List[List[str]]:\n        missing = {}\n        used_by = defaultdict(list)\n        for dish, needs in zip(recipes, ingredients):\n            missing[dish] = len(needs)\n            for item in needs:\n                used_by[item].append(dish)\n        answer = []\n        for supply in supplies:\n            queue = deque([supply])\n            made = []\n            while queue:\n                item = queue.popleft()\n                for dish in used_by.get(item, []):\n                    missing[dish] -= 1\n                    if missing[dish] == 0:\n                        made.append(dish)\n                        queue.append(dish)\n            answer.append(sorted(made))\n        return answer",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：recipes 是菜名，ingredients 是每道菜要的原料，supplies 是原料送来的顺序，交出每一轮新做成的菜",
+    "3": "字典 missing：键是菜名，值是这道菜还缺几样原料",
+    "4": "字典 used_by：键是原料，值是用到它的菜名列表；defaultdict(list) 在没有这个键时自动给一个空列表",
+    "5": "zip 把菜名和它的原料列表一对一配起来，每次同时拿出 dish 和 needs",
+    "6": "刚开始每样原料都缺，缺的个数就是原料的个数",
+    "7": "看这道菜要的每一样原料",
+    "8": "记下「这样原料被这道菜用到」，原料一到就能通知它",
+    "9": "answer 装每一轮的结果，第 i 项对应送来的第 i 样原料",
+    "10": "原料一样一样送来，按顺序处理",
+    "11": "队伍 queue（先进先出）里先放这次送来的原料，等着往下通知",
+    "12": "made 记下这一轮新做成的菜",
+    "13": "队伍里还有东西，就继续往下通知",
+    "14": "popleft 从队伍最前面拿出一样原料（或者刚做成的菜）",
+    "15": "找用到它的每道菜；get 在没人用时给空列表，也不会往字典里加新键",
+    "16": "这道菜少缺一样，缺的个数减 1",
+    "17": "缺的个数变成 0，原料凑齐了，这道菜做成",
+    "18": "记进这一轮新做成的菜",
+    "19": "做好的菜也能当原料，放进队伍去通知用它的菜",
+    "20": "这一轮结束，把新做成的菜按字母排好放进 answer；没有新菜就是空列表",
+    "21": "交出每一轮的结果"
+   },
+   "t": "O(n log n + m + p)",
+   "s": "O(n + m)",
+   "def": "n 是 recipes 的长度，m 是所有菜的原料总个数，p 是 supplies 的长度",
+   "why": "建表和往下推时，每条「用到」关系只处理一次，supplies 各看一次；每轮 made 要排序，加起来最多给 n 道菜排序；两个字典共装 n + m 项",
+   "traps": [
+    "queue 和 made 要每送来一样就重新建，不然会把上一轮交过的菜又交一遍",
+    "missing 和 used_by 要跨轮保留，不能每送一样就重建，不然之前凑到的原料就丢了",
+    "新做成的菜也要放进队伍，不然要用它的菜（比如 hotdog 要 bun）永远凑不齐",
+    "made 是按做成的先后排的，交出前要 sorted 成字母顺序"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 7)\n    recipes = ['r%d' % i for i in range(n)]\n    base = ['i%d' % i for i in range(rng.randint(3, 6))]\n    pool = base + recipes\n    ingredients = [rng.sample(pool, rng.choice([1, 1, 2, 2, 3])) for _ in recipes]\n    supplies = rng.sample(base, rng.randint(len(base) // 2 + 1, len(base)))\n    return {'recipes': recipes, 'ingredients': ingredients, 'supplies': supplies}"
+  },
+  "v0": {
+   "name": "广度优先搜索",
+   "one": "手上的原料先进队伍，谁用到它，这道菜就能做；做好的菜再进队伍往下传",
+   "idea": "像传话：手上的每样原料都是一个起点，它去告诉所有用到它的菜「可以开做了」。这一张卡只要有一样原料就够，所以被通知到的菜马上做成，做成后它又去通知用到它的菜，一层一层传下去。每道菜只做一次。例子：bread 要 yeast 和 flour，sandwich 要 bread 和 meat，手上只有 yeast：yeast 通知 bread，bread 做成；bread 再通知 sandwich，sandwich 也做成，交出 [bread, sandwich]。",
+   "same": true,
+   "why_best": "暴力做法每一轮把所有菜检查一遍，直到没有新菜为止，最坏是 O(n × (n + m))。这里每样原料、每道菜只进出队伍一次，每条「用到」关系只看一次，是 O(n + m + p)。每个输入至少要读一遍，没法更快。卡上的答案也是这个做法，已经是最优。",
+   "steps": [
+    "用字典 used_by 记每样原料被哪些菜用到",
+    "把手上所有原料 supplies 放进队伍",
+    "从队伍拿出一样 item，看用到它的每道菜",
+    "这道菜还没做成，就马上做成：记进 made，也放进队伍当新原料",
+    "队伍空了，made 里就是所有能做出来的菜，交出"
+   ],
+   "code": "class Solution:\n    def findAllRecipes(self, recipes: List[str], ingredients: List[List[str]], supplies: List[str]) -> List[str]:\n        used_by = defaultdict(list)\n        for dish, needs in zip(recipes, ingredients):\n            for item in needs:\n                used_by[item].append(dish)\n        queue = deque(supplies)\n        cooked = set()\n        made = []\n        while queue:\n            item = queue.popleft()\n            for dish in used_by.get(item, []):\n                if dish not in cooked:\n                    cooked.add(dish)\n                    made.append(dish)\n                    queue.append(dish)\n        return made",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：recipes 是菜名，ingredients 是每道菜的原料，supplies 是手上的原料，交出所有能做出来的菜",
+    "3": "字典 used_by：键是原料，值是用到它的菜名列表；defaultdict(list) 在没有这个键时自动给一个空列表",
+    "4": "zip 把菜名和它的原料列表一对一配起来，每次同时拿出 dish 和 needs",
+    "5": "看这道菜的每一样原料",
+    "6": "记下「这样原料被这道菜用到」",
+    "7": "队伍 queue（先进先出）一开始放手上所有的原料",
+    "8": "集合 cooked 记已经做成的菜，一查就知道有没有，防止重复做",
+    "9": "made 记所有做成的菜，最后交出",
+    "10": "队伍里还有东西，就继续往下通知",
+    "11": "popleft 从队伍最前面拿出一样原料（或者刚做成的菜）",
+    "12": "找用到它的每道菜；get 在没人用时给空列表",
+    "13": "这道菜还没做成：只要有它的一样原料就够，马上做",
+    "14": "记下这道菜已经做成",
+    "15": "记进要交出的列表",
+    "16": "做好的菜也能当原料，放进队伍去通知用它的菜",
+    "17": "交出所有做成的菜"
+   },
+   "t": "O(n + m + p)",
+   "s": "O(n + m + p)",
+   "def": "n 是 recipes 的长度，m 是所有菜的原料总个数，p 是 supplies 的长度",
+   "why": "每样原料、每道菜最多进出队伍一次，每条「用到」关系只处理一次；队伍一开始装 p 样，之后最多再加 n 道菜，字典和集合共装 n + m 项",
+   "traps": [
+    "只要有一样原料就能做，所以第一次被通知就做成，不用再数还缺几样",
+    "同一道菜可能被它的好几样原料通知到，要用 cooked 挡住，不然会重复交出",
+    "做好的菜要放进队伍，别的菜可能把它当原料"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 7)\n    recipes = ['r%d' % i for i in range(n)]\n    base = ['i%d' % i for i in range(rng.randint(3, 6))]\n    pool = base + recipes\n    ingredients = [rng.sample(pool, rng.choice([1, 1, 2, 2, 3])) for _ in recipes]\n    supplies = rng.sample(base, rng.randint(len(base) // 2 + 1, len(base)))\n    return {'recipes': recipes, 'ingredients': ingredients, 'supplies': supplies}"
+  },
+  "u0": {
+   "name": "按做法计数的拓扑排序",
+   "one": "每种做法各自数还缺几样，凑齐就做成这道菜（只记一次），再当原料往下推",
+   "idea": "像记菜谱：同一道菜可能有好几张菜谱，每张菜谱各自记「还缺几样」。原料一到，就给用到它的每张菜谱减 1；某张菜谱减到 0，这道菜就做成了（只算第一次），然后把菜放进队伍当新原料。例子：bun 有两张菜谱 [egg, jam] 和 [nut]，pie 的菜谱是 [bun, jam]，手上有 nut 和 jam：nut 让第二张 bun 菜谱凑齐，bun 做成；bun 又让 pie 的菜谱少缺一样，加上 jam，pie 也做成。",
+   "same": true,
+   "why_best": "暴力做法每一轮把所有做法重新检查一遍，直到没有新菜，最坏是 O(n × (n + m))。这里每种做法单独数缺几样，每样原料、每道菜只进出队伍一次，是 O(n + m + p)。每个输入至少要读一遍，没法更快。卡上的答案也是这个做法，已经是最优。",
+   "steps": [
+    "按做法的编号 way，记每种做法还缺几样原料，开始等于它原料的个数",
+    "用字典 used_by 记每样原料被哪几种做法用到",
+    "把手上所有原料放进队伍，一样样拿出来往下通知",
+    "给用到它的每种做法的缺口减 1",
+    "某种做法缺口变成 0，而且这道菜还没做成，就记下这道菜并放进队伍",
+    "队伍空了，made 里就是所有能做出来的菜，交出"
+   ],
+   "code": "class Solution:\n    def findAllRecipes(self, recipes: List[str], ingredients: List[List[str]], supplies: List[str]) -> List[str]:\n        missing = [len(needs) for needs in ingredients]\n        used_by = defaultdict(list)\n        for way, needs in enumerate(ingredients):\n            for item in needs:\n                used_by[item].append(way)\n        queue = deque(supplies)\n        made = []\n        cooked = set()\n        while queue:\n            item = queue.popleft()\n            for way in used_by.get(item, []):\n                missing[way] -= 1\n                dish = recipes[way]\n                if missing[way] == 0 and dish not in cooked:\n                    cooked.add(dish)\n                    made.append(dish)\n                    queue.append(dish)\n        return made",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：recipes[i] 是菜名，ingredients[i] 是这一种做法的原料，交出所有能做出来的菜",
+    "3": "列表 missing：第 way 种做法还缺几样，开始等于它原料的个数；方括号里的 for 一行造出整张列表",
+    "4": "字典 used_by：键是原料，值是用到它的做法编号列表；defaultdict(list) 在没有这个键时自动给一个空列表",
+    "5": "enumerate 同时给出做法的编号 way 和它的原料列表 needs",
+    "6": "看这种做法的每一样原料",
+    "7": "记下「这样原料被第 way 种做法用到」",
+    "8": "队伍 queue（先进先出）一开始放手上所有的原料",
+    "9": "made 记所有做成的菜，最后交出",
+    "10": "集合 cooked 记已经做成的菜，一道菜只记一次",
+    "11": "队伍里还有东西，就继续往下通知",
+    "12": "popleft 从队伍最前面拿出一样原料（或者刚做成的菜）",
+    "13": "找用到它的每种做法；get 在没人用时给空列表",
+    "14": "这种做法少缺一样，缺口减 1",
+    "15": "取出这种做法做的是哪道菜",
+    "16": "缺口变成 0，这种做法凑齐了，而且这道菜还没被别的做法做成",
+    "17": "记下这道菜已经做成",
+    "18": "记进要交出的列表",
+    "19": "做好的菜也能当原料，放进队伍去通知用它的做法",
+    "20": "交出所有做成的菜"
+   },
+   "t": "O(n + m + p)",
+   "s": "O(n + m + p)",
+   "def": "n 是 recipes 的长度（做法的个数），m 是所有做法的原料总个数，p 是 supplies 的长度",
+   "why": "每种做法、每条「用到」关系只处理一次，每样原料最多进出队伍一次；missing 有 n 项，used_by 共 m 项，队伍最多装 p + n 项",
+   "traps": [
+    "缺口要按做法编号记，不能按菜名记，不然同一道菜不同做法的原料会混在一起数",
+    "一道菜可能被好几种做法做成，要用 cooked 挡住，不然会重复交出、重复进队伍",
+    "做成的菜一定要放进队伍，别的做法可能把它当原料"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 8)\n    names = ['d%d' % i for i in range(rng.randint(1, 4))]\n    recipes = [rng.choice(names) for _ in range(n)]\n    base = ['i%d' % i for i in range(rng.randint(3, 6))]\n    pool = base + names\n    ingredients = [rng.sample(pool, rng.choice([1, 1, 2, 2, 3])) for _ in recipes]\n    supplies = rng.sample(base, rng.randint(len(base) // 2 + 1, len(base)))\n    return {'recipes': recipes, 'ingredients': ingredients, 'supplies': supplies}"
+  }
+ }
+}

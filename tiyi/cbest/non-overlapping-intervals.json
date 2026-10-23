@@ -1,0 +1,142 @@
+{
+ "id": "non-overlapping-intervals",
+ "cards": {
+  "v2": {
+   "name": "贪心：k 间教室",
+   "one": "按开头排序，用 ends 记 k 间教室的结束时间，教室全满就删结束最晚的活动",
+   "idea": "像排教室：有 k 间教室，活动按开始时间从早到晚排好。ends 记着每间教室占用到几点，一直从小到大排，最早空出来的在最前面。来一个活动：最早空出来的教室已经空了（结束时间不晚于活动开始），就把活动放进去，换成活动的结束时间。否则 k 间教室都占着，必须删一个活动，删结束最晚的，给后面留的空档最大：新活动结束得更早，就删旧的留新的。例子 [[1,4],[2,5],[3,6]]、k=2：前两个各占一间，[3,6] 来时都占着，删一个，答案 1。",
+   "same": false,
+   "why_best": "这张卡现在的答案每个活动都要把 ends 重新排序，每次 O(k log k)，一共 O(n log n + n × k log k)。这里 ends 一直是排好的，用 bisect.insort 把新结束时间插到该在的位置，每次 O(k)，一共 O(n log n + n × k)。用有序集合还能更快，Python 没自带，面试一般不要求。",
+   "steps": [
+    "把活动按开始时间排好；ends 记 k 间教室的结束时间，一开始都是负无穷（都空着），保持从小到大",
+    "从左往右看每个活动 [start, end]",
+    "最早空出来的教室（ends[0]）结束时间不晚于 start，就放进去：去掉 ends[0]，把 end 插到该在的位置",
+    "否则 k 间教室都占着，必须删一个活动，erased 加 1",
+    "删结束最晚的：如果 end 比 ends[-1] 小，就换掉 ends[-1]，相当于删掉原来那个，新活动留下",
+    "全部看完，交出 erased"
+   ],
+   "code": "class Solution:\n    def eraseOverlapK(self, intervals: List[List[int]], k: int) -> int:\n        intervals.sort()\n        ends = [float(\"-inf\")] * k\n        erased = 0\n        for start, end in intervals:\n            if start >= ends[0]:\n                ends.pop(0)\n                bisect.insort(ends, end)\n            else:\n                erased += 1\n                if end < ends[-1]:\n                    ends.pop()\n                    bisect.insort(ends, end)\n        return erased",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：intervals 是活动 [开始, 结束]，k 是教室数，交出最少要删几个活动",
+    "3": "活动按开始时间从早到晚排",
+    "4": "ends 记 k 间教室的结束时间，一开始都空着用负无穷；[x] * k 是把 x 复制 k 份",
+    "5": "erased 数已经删了几个活动",
+    "6": "按顺序一个一个看活动",
+    "7": "最早空出来的教室已经空了（正好接上也算）",
+    "8": "把这间教室原来的结束时间拿掉；pop(0) 是去掉第一个",
+    "9": "bisect 是自带的二分模块（LeetCode 已导入），insort 把数插到已排好的列表该在的位置",
+    "10": "k 间教室都占着",
+    "11": "必须删掉一个活动",
+    "12": "新活动比结束最晚的教室里的活动结束得更早，应该留新的、删旧的",
+    "13": "去掉结束最晚的那个；pop() 是去掉最后一个",
+    "14": "换成新活动的结束时间，插到该在的位置",
+    "15": "交出最少要删的活动数"
+   },
+   "t": "O(n log n + n * k)",
+   "s": "O(n + k)",
+   "def": "n 是 intervals 的长度，k 是教室数",
+   "why": "排序是 n log n；每个活动在长度为 k 的 ends 里删一个插一个，各挪动最多 k 次；ends 装 k 个，排序借用约 n 个位置",
+   "traps": [
+    "教室一开始都是空的，ends 要放 k 个负无穷，不是空列表",
+    "判断放得进去用 start >= ends[0]：正好接上不算重叠，所以要 >=",
+    "ends 要一直保持从小到大，所以用 bisect.insort 插入，不能直接 append",
+    "教室全满时删的是结束最晚的那个，不一定是新来的活动"
+   ],
+   "gen": "def gen(rng):\n    intervals = []\n    for _ in range(rng.randint(1, 8)):\n        start = rng.randint(0, 10)\n        intervals.append([start, start + rng.randint(1, 6)])\n    return {'intervals': intervals, 'k': rng.randint(1, 3)}"
+  },
+  "v7": {
+   "name": "贪心：每步选最远",
+   "one": "排好序后，每一步在接得上的区间里选结尾最远的，选了几个就是几个",
+   "idea": "像跳台阶：想用最少的区间盖住同样的范围，每一步都在「接得上」的区间里选结尾最远的，这样一步走得最远。先把区间按开头排好，reach 记现在已经盖到哪，接得上就是开头不超过 reach（碰到一个点也算）。把接得上的区间看一遍，记下最远的结尾 farthest；比 reach 大，就选一个，reach 跳到 farthest；没有更远的，说明断开了，reach 跳到下一个区间的开头。例子 [[1,3],[3,5],[5,7]]：先选 [1,3]，再选 [3,5]，再选 [5,7]，共 3 个。",
+   "same": true,
+   "why_best": "暴力做法试每一种选法，是 O(2^n)。这里排序 O(n log n)，之后每个区间只看一次 O(n)，一共 O(n log n)。这张卡现在的答案也是这个贪心，已经是最优。",
+   "steps": [
+    "把区间按开头从小到大排好，reach 记现在已经盖到哪，一开始是第一个区间的开头",
+    "把开头不超过 reach 的区间（接得上，碰到一个点也算）都看一遍，记下最远的结尾 farthest",
+    "farthest 比 reach 大，就选一个区间：count 加 1，reach 跳到 farthest",
+    "farthest 没比 reach 大，说明断开了，reach 直接跳到下一个区间的开头",
+    "回到第 2 步，直到所有区间都看完，交出 count"
+   ],
+   "code": "class Solution:\n    def minIntervals(self, intervals: List[List[int]]) -> int:\n        intervals.sort()\n        count = 0\n        reach = intervals[0][0]\n        i = 0\n        while i < len(intervals):\n            farthest = reach\n            while i < len(intervals) and intervals[i][0] <= reach:\n                farthest = max(farthest, intervals[i][1])\n                i += 1\n            if farthest > reach:\n                count += 1\n                reach = farthest\n            elif i < len(intervals):\n                reach = intervals[i][0]\n        return count",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：intervals 是一些 [开始, 结束]，交出最少要选几个区间才能盖住同样的地方",
+    "3": "按开始从小到大排，开始一样就按结束排；列表的 sort() 直接改原列表",
+    "4": "count 数已经选了几个区间",
+    "5": "reach 是现在盖到哪，一开始在第一个区间的开头",
+    "6": "i 指下一个还没看的区间",
+    "7": "还有区间没看，就继续",
+    "8": "farthest 是这一轮能走到的最远位置，先设成 reach",
+    "9": "把接得上的区间都看一遍：开头不超过 reach（碰到一个点也算）",
+    "10": "记下最远的结尾",
+    "11": "这个区间看完了，看下一个",
+    "12": "有区间能走得更远",
+    "13": "选中结尾最远的那个，个数加 1",
+    "14": "现在盖到 farthest 了",
+    "15": "没有更远的，而且后面还有区间：说明断开了",
+    "16": "直接跳到下一个区间的开头，这一步不选区间",
+    "17": "交出最少要选的个数"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 intervals 的长度",
+   "why": "排序是 n log n，之后每个区间只看一次；Python 的排序内部最多借用约 n 个位置，其他只有几个变量",
+   "traps": [
+    "接得上要用 <=：开头正好等于 reach（只碰到一个点）也算接得上",
+    "farthest 比 reach 大才选；一样大说明这一轮选不出，要跳到下一个区间的开头",
+    "每一轮开头都要把 farthest 重新设成 reach，别拿上一轮的接着比",
+    "断开的时候 count 不加，只跳 reach，不选区间"
+   ],
+   "gen": "def gen(rng):\n    intervals = []\n    for _ in range(rng.randint(1, 8)):\n        start = rng.randint(0, 12)\n        intervals.append([start, start + rng.randint(1, 6)])\n    return {'intervals': intervals}"
+  },
+  "u0": {
+   "name": "贪心：选最远并记下",
+   "one": "排好序后，每一步在接得上的区间里选结尾最远的，把选中的区间记下来",
+   "idea": "像跳台阶，只是要把踩过的台阶记下来：先把区间按开头排好，reach 记现在已经盖到哪。接得上就是开头不超过 reach（碰到一个点也算）。把接得上的区间看一遍，只有结尾比现在最远的还要大才换，记下这个区间 best；一样远时不换，留着先看到的，它开头更早。看完 best 有值就放进 plan，reach 跳到它的结尾；没有就是断开了，reach 跳到下一个区间的开头。例子 [[1,3],[2,6],[8,10],[1,2],[6,9]]：选 [1,3]、[2,6]、[6,9]、[8,10]。",
+   "same": true,
+   "why_best": "暴力做法试每一种选法，是 O(2^n)。这里排序 O(n log n)，之后每个区间只看一次 O(n)，一共 O(n log n)。这张卡现在的答案也是这个贪心，已经是最优。一样远挑开头更早的，靠排序后先看到的开头更小，加上只在更远时才换来做到。",
+   "steps": [
+    "把区间按开头从小到大排好，plan 放选中的区间，reach 记现在已经盖到哪",
+    "把开头不超过 reach 的区间都看一遍，只有结尾比 farthest 更远才换，记下它为 best",
+    "best 有值，就把它放进 plan，reach 跳到 farthest",
+    "best 没有值，说明断开了，reach 跳到下一个区间的开头，不选区间",
+    "回到第 2 步，直到所有区间都看完，交出 plan"
+   ],
+   "code": "class Solution:\n    def coverPlan(self, intervals: List[List[int]]) -> List[List[int]]:\n        intervals.sort()\n        plan = []\n        reach = intervals[0][0]\n        i = 0\n        while i < len(intervals):\n            farthest = reach\n            best = None\n            while i < len(intervals) and intervals[i][0] <= reach:\n                if intervals[i][1] > farthest:\n                    farthest = intervals[i][1]\n                    best = intervals[i]\n                i += 1\n            if best is not None:\n                plan.append(best)\n                reach = farthest\n            elif i < len(intervals):\n                reach = intervals[i][0]\n        return plan",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：intervals 是一些 [开始, 结束]，交出选中的区间，按选的先后排成一串",
+    "3": "按开始从小到大排，开始一样就按结束从小到大排；列表的 sort() 直接改原列表",
+    "4": "plan 装选中的区间，也是要交出的答案",
+    "5": "reach 是现在盖到哪，一开始在第一个区间的开头",
+    "6": "i 指下一个还没看的区间",
+    "7": "还有区间没看，就继续",
+    "8": "farthest 是这一轮能走到的最远位置，先设成 reach",
+    "9": "best 是这一轮选中的区间，None 表示还没选到",
+    "10": "把接得上的区间都看一遍：开头不超过 reach（碰到一个点也算）",
+    "11": "结尾比现在最远的还远才换；一样远不换，留着先看到的，开头更早",
+    "12": "更新最远的结尾",
+    "13": "记下这个区间",
+    "14": "这个区间看完了，看下一个",
+    "15": "这一轮选到了区间",
+    "16": "把选中的区间放进 plan",
+    "17": "现在盖到 farthest 了",
+    "18": "没选到，而且后面还有区间：说明断开了",
+    "19": "直接跳到下一个区间的开头，这一步不选区间",
+    "20": "交出选中的区间"
+   },
+   "t": "O(n log n)",
+   "s": "O(n)",
+   "def": "n 是 intervals 的长度",
+   "why": "排序是 n log n，之后每个区间只看一次；Python 的排序内部最多借用约 n 个位置，plan 是要交出去的答案，不算",
+   "traps": [
+    "挑最远要用 >，不要用 >=：这样一样远时才会留着先看到的、开头更早的那个",
+    "best 要记整个区间，不能只记结尾，因为要交出的是区间",
+    "断开时这一轮没选到，不放进 plan，只把 reach 跳到下一个区间的开头",
+    "要先排序；sort 默认先比开头再比结尾，这正是挑开头更早的前提"
+   ],
+   "gen": "def gen(rng):\n    intervals = []\n    for _ in range(rng.randint(1, 8)):\n        start = rng.randint(0, 12)\n        intervals.append([start, start + rng.randint(1, 6)])\n    return {'intervals': intervals}"
+  }
+ }
+}

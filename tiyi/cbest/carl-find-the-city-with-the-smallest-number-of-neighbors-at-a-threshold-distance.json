@@ -1,0 +1,142 @@
+{
+ "id": "carl-find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance",
+ "cards": {
+  "v3": {
+   "name": "Floyd 三重循环",
+   "one": "用 Floyd 三重循环算出所有城市两两的最短路程，再从走得到的里面挑最大的",
+   "idea": "像查地铁换乘：一开始只知道直达的路程，其余都写「无穷远」。然后一个一个试「经过 mid 号城市中转」：如果 i 先到 mid 再到 j，比 i 直接到 j 更近，就更新表。把每个城市都试过一遍中转，表里就是任意两个城市的最短路程。最后从表里挑最大的有限数，无穷远表示走不到，要跳过。例子 n=4、edges=[[0,1,3],[1,2,1],[1,3,4]]：0 到 3 要经过 1，3+4=7，是最远的一对。",
+   "same": true,
+   "why_best": "只求一个出发点用 Dijkstra 就够，这里要所有城市两两的最短路程。Floyd 三重循环是 O(n³)，代码最短最好写对。每个点各跑一次 Dijkstra 是 O(n * E * log n)，稀疏图上更快，但要用堆，面试一般写 Floyd。这张卡现在的答案已经是 Floyd，已经是最优。",
+   "steps": [
+    "建 n × n 的表 dist，自己到自己是 0，其余先写无穷远 INF",
+    "把每条路的长度填进表里，两个方向都要填",
+    "最外层循环选中转城市 mid，里面两层选出发城市 i 和到达城市 j",
+    "经过 mid 比直接走更近，就更新 dist[i][j]",
+    "从表里挑出所有不是 INF 的数，交出最大的"
+   ],
+   "code": "class Solution:\n    def findFarthest(self, n: int, edges: List[List[int]]) -> int:\n        INF = float('inf')\n        dist = [[INF] * n for _ in range(n)]\n        for i in range(n):\n            dist[i][i] = 0\n        for u, v, w in edges:\n            dist[u][v] = min(dist[u][v], w)\n            dist[v][u] = min(dist[v][u], w)\n        for mid in range(n):\n            for i in range(n):\n                for j in range(n):\n                    if dist[i][mid] + dist[mid][j] < dist[i][j]:\n                        dist[i][j] = dist[i][mid] + dist[mid][j]\n        return max(d for row in dist for d in row if d != INF)",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 findFarthest：n 个城市，edges 是一条条双向的路，交出最远一对的最短路程",
+    "3": "INF 是无穷大，表示走不到；它加任何数还是无穷大",
+    "4": "n × n 的表：dist[i][j] 是现在知道的 i 到 j 的最短路程，先全写 INF",
+    "5": "每个城市都看一遍",
+    "6": "自己到自己不用走，是 0",
+    "7": "每条路有两头 u、v 和长度 w，直接拆成三个变量",
+    "8": "路是双向的，先填 u 到 v；用 min 是为了两个城市间有好几条路时留最短的",
+    "9": "再填 v 到 u",
+    "10": "最外层：依次让每个城市 mid 当中转站，这一层必须在最外面",
+    "11": "出发城市 i",
+    "12": "到达城市 j",
+    "13": "i 先到 mid 再到 j，比现在知道的 i 直接到 j 更近吗",
+    "14": "更近，就改成经过 mid 的路程",
+    "15": "把表里每个格子 d 拿出来，跳过 INF，交出最大的；对角线的 0 保证至少有一个数"
+   },
+   "t": "O(n^3)",
+   "s": "O(n^2)",
+   "def": "n 是城市的个数",
+   "why": "三重循环各走 n 次，是 n 的三次方；表有 n * n 格",
+   "traps": [
+    "中转城市 mid 必须在最外层循环，放到里面会漏掉一些最短路",
+    "路是双向的，dist[u][v] 和 dist[v][u] 都要填",
+    "INF 表示走不到，找最大值时要跳过，不然答案就是无穷大",
+    "没有一对走得到的城市时，表里只有对角线的 0，所以交出 0"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 7)\n    edges = []\n    for i in range(n):\n        for j in range(i + 1, n):\n            if rng.random() < 0.4:\n                edges.append([i, j, rng.randint(1, 9)] if rng.random() < 0.5 else [j, i, rng.randint(1, 9)])\n    return {'n': n, 'edges': edges}"
+  },
+  "v7": {
+   "name": "贝尔曼福特走 k 轮",
+   "one": "用一排 cost 记最多走若干条路的最少路程，每一轮把所有路都试着延长一条",
+   "idea": "像一轮一轮向外扩散：cost[j] 记「走到城市 j 现在最少要走多远」，一开始只有出发城市 src 是 0，其余无穷远。每一轮把每条路都试一遍：从路的一头已经走到的地方，再走这条路到另一头，如果更近就更新。每一轮最多多走一条路，所以做 k 轮，就是「最多走 k 条路」。每一轮要读旧的 cost、改新的副本 nxt，不然一轮里会连着走好几条路。例子 edges=[[0,1,3],[1,2,1],[2,3,4],[0,3,10]]、src=0、k=2：第 1 轮 1 号是 3、3 号是 10；第 2 轮 2 号是 4；得 [0,3,4,10]。",
+   "same": false,
+   "why_best": "这张卡现在的答案把一步路程摆成 n × n 的表，每轮扫整张表，是 O(k * n²)，还要 O(n²) 的空间。这里只在真有的路上扫，每轮 O(E)，共 O(k * E)，只存一排 cost，空间是 O(n)。这是「最多走 k 条路」最短路的标准做法。",
+   "steps": [
+    "cost 记走到每个城市最少要走多远，src 是 0，其余是无穷远 INF",
+    "做 k 轮，每轮先复制一份 cost，叫 nxt",
+    "对每条路 u、v、w，两个方向都试：从 cost 出发走这条路，更近就改 nxt",
+    "一轮结束，用 nxt 换掉 cost",
+    "k 轮后，把 INF 换成 -1，交出 cost"
+   ],
+   "code": "class Solution:\n    def cheapestWithin(self, n: int, edges: List[List[int]], src: int, k: int) -> List[int]:\n        INF = float('inf')\n        cost = [INF] * n\n        cost[src] = 0\n        for _ in range(k):\n            nxt = cost[:]\n            for u, v, w in edges:\n                if cost[u] + w < nxt[v]:\n                    nxt[v] = cost[u] + w\n                if cost[v] + w < nxt[u]:\n                    nxt[u] = cost[v] + w\n            cost = nxt\n        return [-1 if c == INF else c for c in cost]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 cheapestWithin：从 src 出发最多走 k 条路，交出到每个城市的最少路程",
+    "3": "INF 是无穷大，表示还走不到",
+    "4": "cost[j] 是走到城市 j 现在知道的最少路程，先全是 INF",
+    "5": "出发城市不用走，是 0",
+    "6": "做 k 轮，每轮多允许走一条路；_ 表示这个变量用不到",
+    "7": "cost[:] 复制一份：这一轮只读旧的 cost，把新结果写进 nxt",
+    "8": "每条路有两头 u、v 和长度 w，直接拆成三个变量",
+    "9": "从 u 走这条路到 v，比 nxt 里 v 现在的路程更近吗",
+    "10": "更近，就更新 v",
+    "11": "路是双向的，再试从 v 走到 u",
+    "12": "更近，就更新 u",
+    "13": "这一轮做完，新结果变成下一轮的旧结果",
+    "14": "走不到（INF）的换成 -1，其余照抄，按城市号交出"
+   },
+   "t": "O(k * E)",
+   "s": "O(n)",
+   "def": "k 是最多走的条数，E 是 edges 的条数，n 是城市的个数",
+   "why": "做 k 轮，每轮把 E 条路各试两个方向；cost 和 nxt 各 n 格",
+   "traps": [
+    "每轮必须读旧的 cost、写新的 nxt，直接改 cost 会在一轮里连着走好几条路",
+    "路是双向的，每条路两个方向都要试",
+    "src 自己是 0，不走也算「最多 k 条」，所以 src 的答案是 0",
+    "走不到的是 INF，最后要换成 -1 再交出"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 7)\n    edges = []\n    for i in range(n):\n        for j in range(i + 1, n):\n            if rng.random() < 0.4:\n                edges.append([i, j, rng.randint(1, 9)] if rng.random() < 0.5 else [j, i, rng.randint(1, 9)])\n    return {'n': n, 'edges': edges, 'src': rng.randrange(n), 'k': rng.randint(1, 5)}"
+  },
+  "u0": {
+   "name": "最短路快速幂",
+   "one": "把「走若干步」的最短路表自己和自己合并，像快速幂一样一半一半地翻倍",
+   "idea": "走十亿步不能一步一步走。想一想：走 a 步的表和走 b 步的表合起来（中间挑一个城市 mid 中转，取最小的 a 表加 b 表）就是走 a + b 步的表。所以像快速幂：road 先是「走 1 步」的表，每轮和自己合并，变成走 2 步、4 步、8 步的表。steps 的二进制哪一位是 1，就把当前这档合并进答案。答案只关心从 src 出发，所以只带一行，合并起来更快。例子 n=2、edges=[[0,1,3]]、steps=1000000001：只要 30 轮就算完，交出 [-1, 3000000003]。",
+   "same": true,
+   "why_best": "一步一步走是 O(steps * E)，steps 到十亿就超时。倍增每轮把步数翻倍，只要 log steps 轮，每轮合并两张 n × n 的表是 O(n³)，总共 O(n³ * log steps)。这张卡现在的答案也是倍增，已经是最优思路；这里答案只带 src 那一行，合并从 O(n³) 降到 O(n²)，量级不变。",
+   "steps": [
+    "road 先填「走 1 步」的表：有路的格子填长度，其余 INF",
+    "answer 只有一行，表示走 0 步：src 是 0，其余是 INF",
+    "看 steps 的最低位，是 1 就把 road 合并进 answer",
+    "road 自己和自己合并，变成步数翻倍的表",
+    "steps 右移一位，重复到 steps 变成 0",
+    "把 answer 这一行里的 INF 换成 -1 交出"
+   ],
+   "code": "class Solution:\n    def cheapestExactly(self, n: int, edges: List[List[int]], src: int, steps: int) -> List[int]:\n        INF = float('inf')\n        road = [[INF] * n for _ in range(n)]\n        for u, v, w in edges:\n            road[u][v] = w\n            road[v][u] = w\n        def combine(left, right):\n            result = [[INF] * n for _ in range(len(left))]\n            for i in range(len(left)):\n                for mid in range(n):\n                    for j in range(n):\n                        if left[i][mid] + right[mid][j] < result[i][j]:\n                            result[i][j] = left[i][mid] + right[mid][j]\n            return result\n        answer = [[INF] * n]\n        answer[0][src] = 0\n        while steps:\n            if steps & 1:\n                answer = combine(answer, road)\n            road = combine(road, road)\n            steps >>= 1\n        return [-1 if c == INF else c for c in answer[0]]",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法 cheapestExactly：从 src 出发恰好走 steps 条路，交出到每个城市的最少路程",
+    "3": "INF 是无穷大，表示走不到",
+    "4": "road[i][j] 是恰好走 1 步从 i 到 j 的最少路程，先全是 INF",
+    "5": "每条路有两头 u、v 和长度 w",
+    "6": "路是双向的，先填 u 到 v",
+    "7": "再填 v 到 u",
+    "8": "合并两张表：先按 left 走一段，再按 right 走一段，交出走完两段的表",
+    "9": "结果表和 left 一样多行，先全是 INF；left 可以只有一行",
+    "10": "left 的每一行 i",
+    "11": "两段中间停在哪个城市 mid",
+    "12": "最后到哪个城市 j",
+    "13": "经过 mid 的总路程，比结果表里现有的更小吗",
+    "14": "更小，就记下",
+    "15": "交出合并后的表",
+    "16": "answer 只有一行：从 src 出发走了若干步后到每个城市的最少路程",
+    "17": "走 0 步时，只有 src 自己是 0",
+    "18": "steps 还没变成 0，就继续看它的下一位二进制",
+    "19": "steps & 1 取最低位，是 1 说明答案里要加上当前这档步数",
+    "20": "答案再多走 road 这么多步",
+    "21": "road 和自己合并，步数翻倍",
+    "22": "右移一位（相当于除以 2 去掉小数），看下一位",
+    "23": "走不到（INF）的换成 -1，按城市号交出"
+   },
+   "t": "O(n^3 * log steps)",
+   "s": "O(n^2)",
+   "def": "n 是城市的个数，steps 是 steps 的值",
+   "why": "steps 的二进制有 log steps 位，每位把 n × n 的表合并一次，一次是三重循环 n³；表占 n * n 格",
+   "traps": [
+    "answer 的起点是走 0 步（只有 src 是 0），不是 road 的第一行",
+    "恰好走 steps 步，可以走回头路，不能用「最多」的做法",
+    "steps 很大，一步一步走会超时，一定要倍增",
+    "INF 加上别的数还是 INF，别把它换成 -1 以后再去算"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 6)\n    edges = []\n    for i in range(n):\n        for j in range(i + 1, n):\n            if rng.random() < 0.4:\n                edges.append([i, j, rng.randint(1, 9)] if rng.random() < 0.5 else [j, i, rng.randint(1, 9)])\n    steps = rng.choice([rng.randint(1, 8), rng.randint(1, 40), 10 ** 9 + rng.randint(0, 5)])\n    return {'n': n, 'edges': edges, 'src': rng.randrange(n), 'steps': steps}"
+  }
+ }
+}

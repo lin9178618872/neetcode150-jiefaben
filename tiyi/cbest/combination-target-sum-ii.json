@@ -1,0 +1,100 @@
+{
+ "id": "combination-target-sum-ii",
+ "cards": {
+  "v2": {
+   "name": "排序回溯不提前停",
+   "one": "排序后回溯，一样的数同一层只挑一次，和凑够了也不停，一直试到底",
+   "idea": "像从一堆卡片里挑几张凑出目标数，每张只能用一次，有负数和 0 时就不能再「超了就退」：后面还可能遇到负数把和拉回来。所以每个位置都要试到底，和等于 `target` 就记下一份，但记完不返回，因为后面再加 0 或者正负抵消，和还可能是 `target`。先排序，让一样的数挨着，同一层遇到和前一个一样的数就跳过，防止重复。例子 [-2,-1,1]、target = -2：[-2] 记一份，再接 -1、1 又回到 -2，记 [-2,-1,1]。",
+   "same": true,
+   "why_best": "有负数和 0 时，没有「超了就停」这种剪枝，最坏每张卡选或不选，共 2^n 种，复制答案还要 n，所以是 O(n·2^n)，列出全部答案的通用做法没法更快。卡上的解法已经去掉了错误的剪枝，也用排序跳过重复，已经是最优。还有折半枚举能更快，但要处理去重，面试一般不要求。",
+   "steps": [
+    "先把 `candidates` 排好序，让一样的数挨在一起",
+    "`backtrack(start, total)`：`total` 是现在的和，`start` 是能挑的最左位置",
+    "`total` 等于 `target`，就把 `path` 复制一份记下来，但不要返回，后面还能接 0 或抵消的数",
+    "从 `start` 往后逐个位置挑；和前一个数一样（同一层）就跳过，防重复",
+    "挑了就放进 `path`，从下一个位置继续，回来后 `pop` 拿走"
+   ],
+   "code": "class Solution:\n    def combinationSumNeg(self, candidates: List[int], target: int) -> List[List[int]]:\n        candidates.sort()\n        result = []\n        path = []\n\n        def backtrack(start, total):\n            if total == target:\n                result.append(path.copy())\n            for i in range(start, len(candidates)):\n                if i > start and candidates[i] == candidates[i - 1]:\n                    continue\n                path.append(candidates[i])\n                backtrack(i + 1, total + candidates[i])\n                path.pop()\n\n        backtrack(0, 0)\n        return result",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：candidates 是卡片，target 是要凑的和",
+    "3": "先从小到大排好，一样的数就挨在一起；sort 直接改动原列表",
+    "4": "装所有不同的挑法",
+    "5": "当前挑着的卡片",
+    "7": "内部函数：从位置 start 往后挑，total 是 path 里的数现在的和",
+    "8": "现在的和正好是目标",
+    "9": "复制一份记下来，不复制的话 path 一改答案也跟着变；这里不 return，后面接 0 或负数还可能再等于目标",
+    "10": "逐个位置 i 试着挑，range(start, len(candidates)) 是从 start 数到最后",
+    "11": "同一层里，这个数和前一个一样",
+    "12": "跳过，不然会挑出一模一样的组合",
+    "13": "挑这张卡，放到 path 最后",
+    "14": "每张卡只能用一次，所以下一层从 i + 1 开始，和也加上它",
+    "15": "退一步：把刚挑的卡拿走，换下一个位置",
+    "17": "从位置 0、和为 0 开始",
+    "18": "交出所有不同的挑法"
+   },
+   "t": "O(n * 2^n)",
+   "s": "O(n)",
+   "def": "n 是 candidates 的长度",
+   "why": "每张卡选或不选，最多 2^n 种，记答案时复制最多 n 个数；递归最深 n 层，path 最长也是 n",
+   "traps": [
+    "有负数和 0 时不能写「和超过 `target` 就返回」，后面的负数还能把和拉回来",
+    "和等于 `target` 记下答案后不能 `return`，后面接 0 或正负抵消，可能还有答案",
+    "去重要用 `i > start`，不是 `i > 0`，不然第一层以外的重复挑法会被误删"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    candidates = [rng.randint(-4, 4) for _ in range(n)]\n    target = rng.choice([x for x in range(-6, 7) if x != 0])\n    return {'candidates': candidates, 'target': target}"
+  },
+  "v5": {
+   "name": "动态规划加贪心还原",
+   "one": "先算出用后面的卡凑出每个和最少要几张，再从小到大挑卡还原",
+   "idea": "像背包凑数：先排好序，再从最右边的卡往左算 `fewest[i][total]`：只用第 i 张起往后的卡，凑出和 `total` 最少要几张（动态规划：把小问题的答案记下来）。每张卡有两种：不用它，或者用它再加上凑 `total - 卡` 的最少张数。算完再从小到大走一遍：如果用这张卡刚好还能保持最少张数，就用它——小的数先用，字典序自然最小。例子 [10,1,2,7,6,1,5]、target = 8：最少 2 张；最小的 1 之后接 7 刚好，答案 [1, 7]。",
+   "same": false,
+   "why_best": "卡上的回溯加「张数不能比已有答案多」剪枝，最坏还是 O(n·2^n)，卡片一多就慢。动态规划每个（位置，和）只算一次，是 O(n·T)，再扫一遍还原，贪心保证字典序最小。target 特别大（上亿）时表会太大，不过题目里 target 一般很小。",
+   "steps": [
+    "先把 `candidates` 排好序，小的在前",
+    "`fewest[i][total]`：第 `i` 张起凑出 `total` 最少几张，凑不出是 `unreachable`",
+    "从最后一张往前算，每张卡有「不用」和「用它」两种，取张数少的",
+    "`fewest[0][target]` 是 `unreachable`，就凑不出，交出 []",
+    "从第一张往后走：用这张卡刚好保持最少张数，就用它并减去它的值",
+    "走完交出 `result`，里面的数是从小到大的"
+   ],
+   "code": "class Solution:\n    def fewestCards(self, candidates: List[int], target: int) -> List[int]:\n        candidates.sort()\n        n = len(candidates)\n        unreachable = n + 1\n        fewest = [[unreachable] * (target + 1) for _ in range(n + 1)]\n        fewest[n][0] = 0\n        for i in range(n - 1, -1, -1):\n            card = candidates[i]\n            for total in range(target + 1):\n                fewest[i][total] = fewest[i + 1][total]\n                if total >= card:\n                    fewest[i][total] = min(fewest[i][total], fewest[i + 1][total - card] + 1)\n        if fewest[0][target] == unreachable:\n            return []\n        result = []\n        total = target\n        for i in range(n):\n            card = candidates[i]\n            if total >= card and fewest[i + 1][total - card] + 1 == fewest[i][total]:\n                result.append(card)\n                total -= card\n        return result",
+   "lines": {
+    "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+    "2": "定义方法：candidates 是卡片，target 是要凑的和",
+    "3": "先从小到大排好；小的先用，凑出来的字典序才最小",
+    "4": "一共有几张卡",
+    "5": "比任何可能的张数都大，表示「凑不出」",
+    "6": "二维表：fewest[i][total] 是只用第 i 张起往后的卡，凑出 total 最少几张",
+    "7": "一张卡都没得用时，只有和 0 能凑出，要 0 张",
+    "8": "从最后一张卡往前算，range 的第三个数 -1 表示倒着走",
+    "9": "现在看的这张卡的数",
+    "10": "每个目标和，从 0 到 target",
+    "11": "先算「不用这张卡」：和后面的卡凑出的一样",
+    "12": "目标不比这张卡小，才可能用它",
+    "13": "「用它」：凑 total - card 的张数加这一张，取少的",
+    "14": "所有卡都用上也凑不出",
+    "15": "按题目交出 []",
+    "16": "装挑出来的卡",
+    "17": "还差多少没凑",
+    "18": "从最小的卡开始，一张张决定用不用",
+    "19": "现在看的这张卡的数",
+    "20": "用它之后，后面仍能用最少的张数凑完",
+    "21": "小的优先，用它",
+    "22": "还差的和减去这张卡",
+    "23": "交出张数最少、字典序最小的挑法"
+   },
+   "t": "O(n * T)",
+   "s": "O(n * T)",
+   "def": "n 是 candidates 的长度，T 是 target 的值",
+   "why": "二维表有 n + 1 行、T + 1 列，每格只算一次；还原只扫一遍 n 张卡",
+   "traps": [
+    "表里「凑不出」要记比任何张数都大的 `unreachable`，不能记 0",
+    "还原时的判断是「用它后张数刚好是最少」，不是只看够不够",
+    "一定要先排序再还原，小的卡先用，才能保证字典序最小",
+    "每张卡只能用一次，所以表要用「第 `i` 张起往后」的 `fewest[i + 1]`，不能在同一行里找"
+   ],
+   "gen": "def gen(rng):\n    n = rng.randint(1, 9)\n    candidates = [rng.randint(1, 9) for _ in range(n)]\n    if rng.random() < 0.7:\n        picked = [x for x in candidates if rng.random() < 0.5]\n        target = sum(picked) if picked else rng.randint(1, 15)\n    else:\n        target = rng.randint(1, 25)\n    return {'candidates': candidates, 'target': target}"
+  }
+ }
+}

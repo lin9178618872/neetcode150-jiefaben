@@ -1,0 +1,90 @@
+{
+ "id": "task-scheduling",
+ "cards": {
+  "v2": {
+   "name": "逐秒挑最多的任务",
+   "one": "一秒一秒排：挑还剩次数最多且已休息好的任务，没有就空闲",
+   "idea": "像排课表：每一秒看一遍所有任务种类，在“已经休息好”的任务里挑还剩次数最多的，次数一样就挑字母小的；谁都没休息好就写 idle。挑中后它的次数减 1，并记下“下次最早第几秒能做”。种类最多只有 26 种，所以每秒扫一遍很快。例子 X、X、Y、Y，n=2：第 1 秒做 X，第 2 秒做 Y，第 3 秒 X、Y 都在休息，写 idle，第 4 秒 X，第 5 秒 Y。",
+   "same": true,
+   "why_best": "每一秒都要写进安排表，所以至少要花 O(安排表的长度)。这里每秒只扫最多 26 种任务，是常数，总共 O(L + T)，已经没法更快。卡上的“堆加队列”做法量级一样；这里不用堆和队列，只数次数和记时间，更简单。",
+   "steps": [
+    "数出每种任务的次数 `left`，记下每种任务最早第几秒能做 `free_at`",
+    "每一秒按字母顺序扫一遍所有任务种类",
+    "在次数大于 0、已经休息好的任务里，挑次数最多的（一样多先遇到的字母小）",
+    "没有能做的，这一秒写 `idle`",
+    "挑中了，就写进安排表，次数减 1，并把它下次能做的时间推后 n+1 秒",
+    "所有任务都做完，交出安排表"
+   ],
+   "code": "from collections import Counter\n\n\nclass Solution:\n    def taskPlan(self, tasks: List[str], n: int) -> List[str]:\n        left = Counter(tasks)\n        free_at = dict.fromkeys(left, 0)\n        names = sorted(left)\n        plan = []\n        remaining = len(tasks)\n        while remaining > 0:\n            second = len(plan)\n            chosen = None\n            for name in names:\n                if left[name] > 0 and free_at[name] <= second:\n                    if chosen is None or left[name] > left[chosen]:\n                        chosen = name\n            if chosen is None:\n                plan.append('idle')\n            else:\n                plan.append(chosen)\n                left[chosen] -= 1\n                free_at[chosen] = second + n + 1\n                remaining -= 1\n        return plan",
+   "lines": {
+    "1": "Counter 是自带的计数工具，能一次数出每种东西出现几次",
+    "4": "LeetCode 规定答案写在 Solution 这个类里",
+    "5": "方法 taskPlan：tasks 是任务，n 是冷却秒数，交出每一秒做什么",
+    "6": "left 记每种任务还剩几次，一开始就是出现的次数",
+    "7": "free_at 记每种任务最早第几秒能再做；一开始都是第 0 秒",
+    "8": "把任务种类按字母从小到大排好，扫的时候才能先遇到字母小的",
+    "9": "plan 装安排表，每一秒放一项",
+    "10": "remaining 是还没做的任务个数，到 0 就结束",
+    "11": "还有任务没做，就继续排下一秒",
+    "12": "现在是第几秒（从 0 数）：安排表已经有几项，就是第几秒",
+    "13": "chosen 记这一秒挑中的任务，先空着",
+    "14": "按字母顺序扫每种任务",
+    "15": "还有次数，而且已经休息好了，才能做",
+    "16": "还没挑过，或者它剩得比现在挑的更多，就换成它；一样多不换，字母小的留着",
+    "17": "挑中这一种任务",
+    "18": "扫完一遍都没有能做的",
+    "19": "这一秒空闲，写 idle",
+    "20": "否则，这一秒有能做的任务",
+    "21": "把挑中的任务写进安排表",
+    "22": "它还剩的次数减 1",
+    "23": "同一种任务要隔 n 秒，所以最早第 second+n+1 秒才能再做",
+    "24": "还没做的任务少了一个",
+    "25": "交出写好的安排表"
+   },
+   "t": "O(L + T)",
+   "s": "O(1)",
+   "def": "L 是 tasks 的长度，T 是安排表的长度（做完要花的总秒数）",
+   "why": "数次数 O(L)；之后每一秒最多扫 26 种任务，是常数，一共 T 秒；字典和列表最多装 26 种任务（不算答案）",
+   "traps": [
+    "次数一样多时要先做字母小的，所以要按字母顺序扫，且用 `>` 而不是大于等于",
+    "下次能做的时间是 `second + n + 1`，不是 `second + n`",
+    "没有能做的任务时也要写 `idle`，不能直接跳过这一秒"
+   ],
+   "gen": "def gen(rng):\n    letters = rng.choice(['AB', 'ABC', 'ABCD', 'ABCDE'])\n    return {'tasks': [rng.choice(letters) for _ in range(rng.randint(1, 10))], 'n': rng.randint(0, 4)}"
+  },
+  "v5": {
+   "name": "数次数套公式",
+   "one": "数出最多的次数和有几种任务一样多，套公式直接算出秒数",
+   "idea": "像摆货架：出现最多的任务（比如 A 出现 3 次）把时间分成 2 个“空档段”，每段长 n+1 秒，最后一次 A 单独占一格。再把和 A 次数一样多的其他任务也塞进最后一格。其余任务可以往空档里塞，塞不下就不会多花时间。公式：max(任务总数, (最多次数 - 1) * (n + 1) + 一样多的任务种数)。例子 A、A、A、B、B、B，n=2：(3-1)*(2+1)+2 = 8。",
+   "same": true,
+   "why_best": "暴力做法一秒一秒地模拟，n 大到十亿就会超时。这里只数一遍次数再套公式，是 O(L)，不管 n 多大都一样快；每个任务至少要看一眼，不可能更快。卡上的解法是同一个公式（用堆找最大次数），量级一样；这里用 `max` 更简单。",
+   "steps": [
+    "用 `Counter` 数出每种任务出现几次",
+    "找出最大的次数 `max_count`",
+    "数一数有几种任务的次数正好等于 `max_count`，记为 `max_tasks`",
+    "算 `(max_count - 1) * (n + 1) + max_tasks`，这是按最忙的任务排出的秒数",
+    "和任务总数比，取较大的那个交出（空档塞满时不会有空闲）"
+   ],
+   "code": "from collections import Counter\n\n\nclass Solution:\n    def leastInterval(self, tasks: List[str], n: int) -> int:\n        counts = Counter(tasks)\n        max_count = max(counts.values())\n        max_tasks = sum(1 for count in counts.values() if count == max_count)\n        return max(len(tasks), (max_count - 1) * (n + 1) + max_tasks)",
+   "lines": {
+    "1": "Counter 是自带的计数工具，能一次数出每种东西出现几次",
+    "4": "LeetCode 规定答案写在 Solution 这个类里",
+    "5": "方法 leastInterval：tasks 是任务，n 是冷却秒数，交出最少要几秒",
+    "6": "counts 记每种任务出现了几次",
+    "7": "出现次数最多的那个次数；counts.values() 是所有的次数",
+    "8": "有几种任务的次数正好等于最多次数；符合的每种算 1，加起来",
+    "9": "按最忙的任务排出的秒数，和任务总数比，取较大的"
+   },
+   "t": "O(L)",
+   "s": "O(1)",
+   "def": "L 是 tasks 的长度",
+   "why": "只数一遍次数再扫一遍种类，种类最多 26 种；n 再大也只是代进公式里算一下；空间只有最多 26 项的计数",
+   "traps": [
+    "最后一格里要放下所有“次数一样多”的任务，所以要加 `max_tasks`",
+    "公式算出的秒数可能比任务总数还小，要用 `max` 和 `len(tasks)` 比，取较大的",
+    "是 `(max_count - 1) * (n + 1)`，段数是次数减 1，每段 n+1 秒"
+   ],
+   "gen": "def gen(rng):\n    letters = rng.choice(['AB', 'ABC', 'ABCD', 'ABCDEF'])\n    tasks = [rng.choice(letters) for _ in range(rng.randint(1, 12))]\n    return {'tasks': tasks, 'n': rng.choice([0, 1, 2, 3, 5, 10 ** 9])}"
+  }
+ }
+}
