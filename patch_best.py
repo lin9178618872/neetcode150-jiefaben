@@ -26,7 +26,7 @@ function bestHTML(p){
     '<span class="best-sub">新手也能看懂 · ' + esc(b.name) + ' · 时间 ' + esc(b.t) + ' · 空间 ' + esc(b.s) + '</span></summary>' +
     '<div class="best-body">' +
       (b.same ? '<p class="best-flag same">✅ 网站上这题的解法已经是最优的思路；下面是同一个思路，写得更适合新手看</p>'
-              : '<p class="best-flag up">⬆️ 这是比网站上那份解法更快或更省的写法，原因看「🏁 为什么最好」</p>') +
+              : '<p class="best-flag up">⬆️ 和网站上那份解法不一样：更快、更省或者面试里更常用，原因看「🏁 为什么最好」</p>') +
       '<p class="best-one">' + fmtEx(b.one) + '</p>' +
       sec('💡 思路', '<p>' + fmtEx(b.idea) + '</p>') +
       sec('🏁 为什么最好', '<p>' + fmtEx(b.why_best) + '</p>') +
