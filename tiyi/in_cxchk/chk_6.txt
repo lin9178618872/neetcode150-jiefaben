@@ -1,0 +1,4234 @@
+=== ID: search-for-word-ii
+原题：212. Word Search II（单词搜索 II）
+--- 卡 v2：🏢 大厂面试追问「不能改的板子」
+原题 可以在板子上临时画 # 做记号，退回时再写回原来的字母 → 改成 板子 `board` 是只读的：每一行是一个字符串，不能在上面画记号
+面试官问：如果板子是只读的，不许在上面画 # 做记号，你要怎么记住走过的格子？
+题目：字母板子 `board` 是只读的：每一行是一个字符串（比如 "abcd"），不能在上面画记号。给你单词名单 `words`（单词各不相同），找出所有能在板子上拼出来的单词：每一步走到上下左右挨着的格子，同一个格子在一个单词里只能用一次。交出的先后顺序不限。
+参数：board、words
+「面试时这样说」写的复杂度：时间 O(m×n×4×3^(L-1)) · 空间 O(L)
+「面试时这样说」原文：可以这样说：思路不变，还是前缀树加 DFS，只是把「改板子做标记」换成一个哈希集合，记当前这条路上的格子，不修改输入。时间还是 O(m×n×4×3^(L-1))（L 是最长单词的长度），空间多了集合的 O(L)，再加上前缀树的 O(所有单词的字母数)。
+答案代码：
+```python
+from typing import List
+
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.word = ""
+
+class Solution:
+    def findWords(self, board: List[str], words: List[str]) -> List[str]:
+        root = TrieNode()
+        for w in words:
+            node = root
+            for ch in w:
+                if ch not in node.children:
+                    node.children[ch] = TrieNode()
+                node = node.children[ch]
+            node.word = w
+
+        rows, cols = len(board), len(board[0])
+        result = []
+        visited = set()
+
+        def backtrack(r: int, c: int, node: TrieNode):
+            ch = board[r][c]
+            if ch not in node.children:
+                return
+
+            next_node = node.children[ch]
+
+            if next_node.word != "":
+                result.append(next_node.word)
+                next_node.word = ""
+
+            visited.add((r, c))
+
+            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in visited:
+                    backtrack(nr, nc, next_node)
+
+            visited.remove((r, c))
+
+            if not next_node.children:
+                del node.children[ch]
+
+        for i in range(rows):
+            for j in range(cols):
+                backtrack(i, j, root)
+
+        return result
+```
+--- 卡 v3：🏢 大厂面试追问 2「拼得出的最长单词」
+原题 把所有能拼出的单词都交出来，交出一排单词 → 改成 只交出能拼出的最长的单词（一样长交字母靠前的），都拼不出就交出 ""
+面试官问：如果只要交出能拼出的单词里最长的那一个呢？
+题目：给你一个字母方格 `board` 和一排单词 `words`。每个单词要在方格里顺着上下左右挨着的格子拼出来，同一个格子在一个单词里只能用一次。在能拼出来的单词里，交出最长的那一个；一样长的话交字母表里靠前的；一个都拼不出就交出 ""。
+参数：board、words
+「面试时这样说」写的复杂度：时间 O(m×n×4^L) · 空间 O(单词总字母数)
+「面试时这样说」原文：找单词的部分和原题一样：用字母树一边走一边配，配上就收进结果；只在最后挑出最长的那个。时间还是 O(m×n×4^L)（L 是最长单词的长度），空间 O(单词总字母数)。
+答案代码：
+```python
+from typing import List
+
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.word = ""
+
+class Solution:
+    def findLongestWord(self, board: List[List[str]], words: List[str]) -> str:
+        root = TrieNode()
+        for w in words:
+            node = root
+            for ch in w:
+                if ch not in node.children:
+                    node.children[ch] = TrieNode()
+                node = node.children[ch]
+            node.word = w
+
+        rows, cols = len(board), len(board[0])
+        result = []
+
+        def backtrack(r: int, c: int, node: TrieNode):
+            ch = board[r][c]
+            if ch not in node.children:
+                return
+
+            next_node = node.children[ch]
+
+            if next_node.word != "":
+                result.append(next_node.word)
+                next_node.word = ""
+
+            board[r][c] = "#"
+
+            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] != "#":
+                    backtrack(nr, nc, next_node)
+
+            board[r][c] = ch
+
+            if not next_node.children:
+                del node.children[ch]
+
+        for i in range(rows):
+            for j in range(cols):
+                backtrack(i, j, root)
+
+        return min(result, key=lambda w: (-len(w), w)) if result else ""
+```
+--- 卡 v5：🏢 大厂面试追问 3「允许拼错一个字母」
+原题 路线上的每个格子都必须和单词的字母一模一样 → 改成 路线上最多有一个格子的字母和单词不一样（拼错一个字母也算找到）
+面试官问：如果单词允许拼错一个字母（路线上最多有一个格子的字母和单词不一样），还能找出哪些单词呢？
+题目：给你字母格子板 `board` 和单词清单 `words`（单词互不相同）。一个单词的路线是：一格接一格走到上、下、左、右挨着的格子，每个格子只用一次，长度和单词一样。路线上最多有一个格子的字母和单词对应位置的字母不一样，就算找到。交出所有找到的单词，顺序不限。
+参数：board、words
+「面试时这样说」写的复杂度：时间 O(m·n·26·L·3^L) · 空间 O(树的总字母数 + L)
+「面试时这样说」原文：原来每个格子只能顺着树上和它一样的那一条路走。现在允许错一个字母，所以每一步要试树上的每条路，字母不同就消耗一次机会，机会用完就不再走。其余的，字母树、画 # 记号、找到就擦掉单词、没路了就删掉，都不变。设单词最长 L，最坏时间 O(m·n·26·L·3^L)，空间 O(树的总字母数 + L)。
+答案代码：
+```python
+from typing import List
+
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.word = ""
+
+class Solution:
+    def findWordsWithOneTypo(self, board: List[List[str]], words: List[str]) -> List[str]:
+        root = TrieNode()
+        for w in words:
+            node = root
+            for ch in w:
+                if ch not in node.children:
+                    node.children[ch] = TrieNode()
+                node = node.children[ch]
+            node.word = w
+
+        rows, cols = len(board), len(board[0])
+        result = []
+
+        def backtrack(r: int, c: int, node: TrieNode, left: int):
+            ch = board[r][c]
+            board[r][c] = "#"
+
+            for key, next_node in list(node.children.items()):
+                use = left
+                if key != ch:
+                    use -= 1
+                if use < 0:
+                    continue
+
+                if next_node.word != "":
+                    result.append(next_node.word)
+                    next_node.word = ""
+
+                for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] != "#":
+                        backtrack(nr, nc, next_node, use)
+
+                if not next_node.children:
+                    del node.children[key]
+
+            board[r][c] = ch
+
+        for i in range(rows):
+            for j in range(cols):
+                backtrack(i, j, root, 1)
+
+        return result
+```
+--- 卡 v6：🧭 方向练习 1「单词在哪里开头」
+原题 单词清单里有很多单词，先建字母树，一次搜索找出所有能拼出来的单词 → 改成 只有一个单词 `word`，交出板子上所有能当起点把它拼出来的格子
+面试官问：如果单词本里只有一个单词，要问板子上哪些格子能当起点把它拼出来，怎么做？
+题目：给你一块字母板 `board`（小写字母）和一个单词 `word`。从某个格子出发，每一步走到上、下、左、右挨着的格子，同一个格子在一次拼写里只能用一次，格子上的字母依次拼出 `word`。交出所有能当起点把 `word` 拼出来的格子，写成 [行, 列]，按先行后列从小到大排好，一个都没有就交出空列表。
+参数：board、word
+「面试时这样说」写的复杂度：时间 O(R × C × 3^L) · 空间 O(L)
+「面试时这样说」原文：只有一个单词时，建字母树没有意义。直接从每个格子出发深搜：格子上的字母要等于单词的第 k 个字母，对得上就画记号往四个方向走，走到最后一个字母算拼成，退回时擦掉记号。每个格子最多往 3 个新方向走，设单词长 L、板子 R×C 格，时间最坏 O(R × C × 3^L)，空间 O(L)（递归深度）。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def findStarts(self, board: List[List[str]], word: str) -> List[List[int]]:
+        rows, cols = len(board), len(board[0])
+        result = []
+
+        def backtrack(r: int, c: int, k: int) -> bool:
+            ch = board[r][c]
+            if ch != word[k]:
+                return False
+
+            if k == len(word) - 1:
+                return True
+
+            board[r][c] = "#"
+
+            found = False
+            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] != "#":
+                    if backtrack(nr, nc, k + 1):
+                        found = True
+                        break
+
+            board[r][c] = ch
+            return found
+
+        for i in range(rows):
+            for j in range(cols):
+                if backtrack(i, j, 0):
+                    result.append([i, j])
+
+        return result
+```
+--- 卡 v7：🧭 方向练习 2「单词全都拼得出吗」
+原题 找到的单词都收进列表，最后把所有找到的单词交出一排 → 改成 只问一件事：清单里的每个单词是不是都能在板子里拼出来，清单很长、板子很大
+面试官问：如果单词清单有几万个、板子也很大，只问清单里的单词是不是全都能拼出来，怎么利用已经找到的信息提前结束？
+题目：给你一块字母板 `board` 和一份单词清单 `words`（清单可能有几万个词，里面可能有重复的词）。一个单词能拼出来，是指从某格出发，每步走到上、下、左、右挨着的格子，同一格只能用一次，字母依次对上。清单里的每个单词是不是都能拼出来？是就交出 True，否则交出 False。
+参数：board、words
+「面试时这样说」写的复杂度：时间 O(R × C × 3^L) · 空间 O(单词字母总数)
+「面试时这样说」原文：每个单词单独搜一遍会超时，所以先把清单种成一棵字母树，在板子上和树一起一步一步走。找到一个单词就取消树上它的结尾标记，把还没找到的单词数减 1，没有单词的树枝剪掉，越搜越快；数到 0 就马上交出 True。时间最坏 O(R × C × 3^L)，空间 O(单词字母总数)。
+答案代码：
+```python
+from typing import List
+
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.word = ""
+
+class Solution:
+    def canFindAll(self, board: List[List[str]], words: List[str]) -> bool:
+        root = TrieNode()
+        pending = 0
+        for w in words:
+            node = root
+            for ch in w:
+                if ch not in node.children:
+                    node.children[ch] = TrieNode()
+                node = node.children[ch]
+            if node.word == "":
+                pending += 1
+            node.word = w
+
+        rows, cols = len(board), len(board[0])
+
+        def backtrack(r: int, c: int, node: TrieNode):
+            nonlocal pending
+            ch = board[r][c]
+            if ch not in node.children:
+                return
+
+            next_node = node.children[ch]
+
+            if next_node.word != "":
+                pending -= 1
+                next_node.word = ""
+
+            board[r][c] = "#"
+
+            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] != "#":
+                    backtrack(nr, nc, next_node)
+
+            board[r][c] = ch
+
+            if not next_node.children:
+                del node.children[ch]
+
+        for i in range(rows):
+            for j in range(cols):
+                if pending == 0:
+                    return True
+                backtrack(i, j, root)
+
+        return pending == 0
+```
+
+=== ID: count-number-of-islands
+原题：200. Number of Islands（岛屿数量）
+--- 卡 v2：🏢 大厂面试追问「几种不同形状的岛」
+原题 每座岛都数一次，交出有几座岛 → 改成 形状一样（平移以后能完全重合）的岛只算一种，交出有几种不同的形状
+面试官问：如果形状一样（能平移着重合）的岛只算一种，一共有几种不同形状的岛？
+题目：地图 `grid` 里 '1' 是陆地、'0' 是水，上下左右连着的陆地是一座岛。两座岛如果只要平移（不转、不翻）就能完全重合，就算同一种形状。交出一共有几种不同形状的岛。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：可以这样说：还是 DFS 数岛，但每座岛记下各格相对起点的坐标序列当作「形状签名」，放进哈希集合去重。每格只走一次，时间 O(m×n)，空间 O(m×n)。如果还要算旋转、翻转后一样，就把 8 种变换都算出来取最小的签名。
+答案代码：
+```python
+class Solution:
+
+    def numDistinctIslands(self, grid):
+
+        m, n = len(grid), len(grid[0])
+
+        visited = set()
+
+
+        def dfs(cur, visited, extra):
+
+            grid = extra
+
+            r, c = cur
+
+
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return
+
+
+            if grid[r][c] == '0':
+                return
+
+
+            if cur in visited:
+                return
+
+
+            visited.add(cur)
+            shape.append((r - r0, c - c0))
+
+
+            dirs = [(1,0), (-1,0), (0,1), (0,-1)]
+
+            for dx, dy in dirs:
+
+                nr = r + dx
+                nc = c + dy
+
+                dfs((nr, nc), visited, grid)
+
+        shapes = set()
+
+        for r in range(m):
+            for c in range(n):
+
+                if grid[r][c] == '1' and (r, c) not in visited:
+
+                    shape = []
+                    r0, c0 = r, c
+
+                    dfs((r, c), visited, grid)
+
+                    shapes.add(tuple(shape))
+
+        return len(shapes)
+```
+--- 卡 v3：🏢 大厂面试追问 2「不靠边的岛」
+原题 每座岛都数，不管它在地图的哪里 → 改成 碰到地图边缘的岛不算，只数一格都没碰到边缘的岛
+面试官问：如果靠着地图边的岛不算，只数完全在地图里面的岛呢？
+题目：地图 `grid` 里 '1' 是陆地，'0' 是水，上下左右挨着的陆地连成一座岛。只有那些一格也没有碰到地图边缘（最上一行、最下一行、最左一列、最右一列）的岛才算数。交出这样的岛有几座。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：还是原来的 DFS 数岛，只是每座岛走的时候多记一个「有没有碰到地图边」。每个格子最多走一次，时间 O(m×n)，空间 O(m×n)。也可以先把靠边的岛都擦掉，再数剩下的岛。
+答案代码：
+```python
+class Solution:
+
+    def numClosedIslands(self, grid):
+
+        m, n = len(grid), len(grid[0])
+
+        visited = set()
+
+
+        def dfs(cur, visited, extra):
+
+            grid = extra
+
+            r, c = cur
+
+
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return
+
+
+            if grid[r][c] == '0':
+                return
+
+
+            if cur in visited:
+                return
+
+
+            visited.add(cur)
+
+            if r == 0 or r == m - 1 or c == 0 or c == n - 1:
+                touch.append(cur)
+
+
+            dirs = [(1,0), (-1,0), (0,1), (0,-1)]
+
+            for dx, dy in dirs:
+
+                nr = r + dx
+                nc = c + dy
+
+                dfs((nr, nc), visited, grid)
+
+        res = 0
+
+        for r in range(m):
+            for c in range(n):
+
+                if grid[r][c] == '1' and (r, c) not in visited:
+
+                    touch = []
+
+                    dfs((r, c), visited, grid)
+
+                    if not touch:
+                        res += 1
+
+        return res
+```
+--- 卡 v5：🏢 大厂面试追问 3「陆地陆续冒出来」
+原题 地图是现成的，数一次一共有几座岛 → 改成 地图一开始全是水，陆地一块一块地冒出来，每冒出一块都要交出当时的岛屿数
+面试官问：如果陆地是一块一块陆续冒出来的，每冒出一块，就要马上说出现在一共有几座岛呢？
+题目：地图有 `m` 行 `n` 列，一开始全是海水。给你 `positions`，是陆地依次冒出来的位置 [行, 列]（保证在地图里，同一个位置可能出现多次）。上、下、左、右挨着的陆地连成一座岛。每冒出一块陆地后，数一数现在有几座岛，把这些数按顺序交出，是一个列表。
+参数：m、n、positions
+「面试时这样说」写的复杂度：时间 O(k) · 空间 O(k)
+「面试时这样说」原文：每冒出一块陆地就从头把整张图用 DFS 数一遍，要 O(m·n)，k 块就是 O(k·m·n)，太慢。我用并查集：新陆地先算一座岛，再看四周的陆地，如果它们的代表不同，就合并成一座，岛数减 1。查代表时做路径压缩，几乎是常数。总共时间接近 O(k)，准确说是 O(k·α)，空间 O(k)。
+答案代码：
+```python
+class Solution:
+
+    def numIslands2(self, m, n, positions):
+
+        visited = set()
+
+        parent = {}
+
+        def find(x):
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+
+        def add(cur):
+
+            r, c = cur
+
+            if cur in visited:
+                return 0
+
+            visited.add(cur)
+            parent[cur] = cur
+
+            dirs = [(1,0), (-1,0), (0,1), (0,-1)]
+
+            merged = 0
+            for dx, dy in dirs:
+                nr = r + dx
+                nc = c + dy
+                if (nr, nc) in visited:
+                    a = find(cur)
+                    b = find((nr, nc))
+                    if a != b:
+                        parent[a] = b
+                        merged += 1
+
+            return 1 - merged
+
+        res = 0
+        result = []
+
+        for r, c in positions:
+            res += add((r, c))
+            result.append(res)
+
+        return result
+```
+--- 卡 v6：🧭 方向练习 1「离岸不远的水」
+原题 数的是一共有几座岛，用深搜把整座岛走遍 → 改成 不数岛了：数一数有几格水离最近的陆地不超过 `k` 步
+面试官问：如果不数岛了，而是问有几格水离最近的陆地不超过 k 步，该怎么搜？
+题目：给你一张地图 `grid`，每格是 '1'（陆地）或 '0'（水），再给一个步数 `k`。从一格走到上、下、左、右挨着的格子算一步（水和陆地都可以走）。数一数有多少格水，离最近的陆地不超过 `k` 步。`k` 是 0 时交出 0，地图上没有陆地时也交出 0。
+参数：grid、k
+「面试时这样说」写的复杂度：时间 O(m × n) · 空间 O(m × n)
+「面试时这样说」原文：深搜一次只从一个起点走，没法比较「谁离陆地更近」。改用广度优先搜索：把所有陆地同时放进队列当起点，一圈一圈往外扩，每个格子第一次被走到的圈数，就是它离陆地的最短步数；扩 k 圈，每圈新走到的水格数加起来。每个格子最多排一次队，时间 O(m × n)，空间 O(m × n)。
+答案代码：
+```python
+class Solution:
+
+    def countNearWater(self, grid, k):
+
+        m, n = len(grid), len(grid[0])
+
+        visited = set()
+
+        queue = deque()
+
+        for r in range(m):
+            for c in range(n):
+
+                if grid[r][c] == '1':
+
+                    visited.add((r, c))
+                    queue.append((r, c))
+
+        dirs = [(1,0), (-1,0), (0,1), (0,-1)]
+
+        res = 0
+
+        for _ in range(k):
+
+            for _ in range(len(queue)):
+
+                r, c = queue.popleft()
+
+                for dx, dy in dirs:
+
+                    nr = r + dx
+                    nc = c + dy
+
+                    if 0 <= nr < m and 0 <= nc < n and (nr, nc) not in visited:
+
+                        visited.add((nr, nc))
+                        queue.append((nr, nc))
+
+                        res += 1
+
+        return res
+```
+--- 卡 u0：⬆️ 升级追问 1「最多填两格水」
+原题 只数岛的座数，地图上的陆地和水都不能改 → 改成 可以把最多两格水变成陆地（两格不一定挨着，也可以只变一格或不变），变完以后岛屿最少有几座
+面试官问：如果可以填最多两格水（两格不一定挨着），岛屿最少能有几座？两格的好处还能直接加起来吗？
+题目：给你一张地图 `grid`，每格是 '1'（陆地）或 '0'（水），上下左右挨着的陆地连成一座岛。你可以把最多两格水变成陆地（这两格不一定挨着，也可以只变一格或一格都不变）。变完以后，岛屿的座数最少能是几座？交出这个最少的座数。水格最多几十个。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(格子数 + 水格数²) · 空间 O(格子数)
+「面试时这样说」原文：填一格的做法是每个水格单独看周围有几座岛。填两格时两个水格会互相影响：挨着，或者周围有同一座岛，就连成一团，好处不能直接相加。我先给岛编号，再枚举所有水格对，用编号的集合并、交来算岛数。时间 O(格子数 + 水格数²)，空间 O(格子数)。
+答案代码：
+```python
+class Solution:
+
+    def minIslandsTwo(self, grid):
+
+        m, n = len(grid), len(grid[0])
+
+        visited = {}
+
+        dirs = [(1,0), (-1,0), (0,1), (0,-1)]
+
+        def dfs(cur, visited, extra):
+
+            grid = extra
+
+            r, c = cur
+
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return
+
+            if grid[r][c] == '0':
+                return
+
+            if cur in visited:
+                return
+
+            visited[cur] = res
+
+            for dx, dy in dirs:
+
+                nr = r + dx
+                nc = c + dy
+
+                dfs((nr, nc), visited, grid)
+
+        res = 0
+
+        for r in range(m):
+            for c in range(n):
+
+                if grid[r][c] == '1' and (r, c) not in visited:
+
+                    res += 1
+
+                    dfs((r, c), visited, grid)
+
+        def around(r, c):
+            ids = set()
+            for dx, dy in dirs:
+                if (r + dx, c + dy) in visited:
+                    ids.add(visited[(r + dx, c + dy)])
+            return ids
+
+        water = [(r, c) for r in range(m) for c in range(n) if grid[r][c] == '0']
+
+        best = res
+
+        for i in range(len(water)):
+            ids = around(*water[i])
+            best = min(best, res - len(ids) + 1)
+
+            for j in range(i + 1, len(water)):
+                ids2 = around(*water[j])
+                touch = abs(water[i][0] - water[j][0]) + abs(water[i][1] - water[j][1]) == 1
+
+                if touch or ids & ids2:
+                    best = min(best, res - len(ids | ids2) + 1)
+                else:
+                    best = min(best, res - len(ids) - len(ids2) + 2)
+
+        return best
+```
+
+=== ID: max-area-of-island
+原题：695. Max Area of Island（岛屿的最大面积）
+--- 卡 v2：🏢 大厂面试追问「第 k 大的岛」
+原题 只要最大的那座岛有几格陆地 → 改成 把所有岛按面积从大到小排好，交出第 `k` 座有几格
+面试官问：如果不要最大的岛，要第 k 大的岛有多大呢？
+题目：地图 `grid` 里 1 是陆地、0 是海水，上下左右连着的陆地是一座岛。把所有岛按面积（几格）从大到小排好，一样大的也各占一个位置，交出第 `k` 座岛的面积；岛不够 `k` 座就交出 0。`k` 不小于 1。
+参数：grid、k
+「面试时这样说」写的复杂度：时间 O(m×n + s log s) · 空间 O(m×n)
+「面试时这样说」原文：可以这样说：还是 DFS 淹岛，每座岛的面积都记进列表，最后排序取第 k 个。时间 O(m×n + s log s)（s 是岛的个数），空间 O(m×n)（递归和列表）。如果岛很多，可以用一个只装 k 个数的小顶堆（最小的在最上面），时间变成 O(m×n + s log k)。
+答案代码：
+```python
+class Solution:
+    def kthLargestIsland(self, grid: List[List[int]], k: int) -> int:
+
+        res = []
+        m, n = len(grid), len(grid[0])
+        for i in range(m):
+            for j in range(n):
+                if grid[i][j] == 1:
+
+                    res.append(self.dfs(grid, i, j))
+        res.sort(reverse=True)
+        return res[k - 1] if k <= len(res) else 0
+
+
+    def dfs(self, grid, i, j):
+        m, n = len(grid), len(grid[0])
+        if i < 0  or i >= m or j < 0 or j >= n:
+
+            return 0
+        if grid[i][j] == 0:
+
+            return 0
+
+        grid[i][j] = 0
+
+        return self.dfs(grid, i - 1, j) \
+             + self.dfs(grid, i + 1, j) \
+             + self.dfs(grid, i, j - 1) \
+             + self.dfs(grid, i, j + 1) + 1
+```
+--- 卡 v3：🏢 大厂面试追问 2「周长最长的岛」
+原题 只数最大的那座岛有几格陆地（面积） → 改成 比岛的周长：岛上的边挨着海水或地图外面的有几条，交出最长的周长
+面试官问：如果不比面积，而是比岛的周长（岛的边界有多长）呢？
+题目：给你地图 `grid`，1 是陆地，0 是海水，上下左右连在一起的陆地是一座岛。岛的周长是：岛上每块陆地的四条边里，挨着海水或者地图外面的有几条。交出周长最长的那座岛的周长，一座岛都没有就交出 0。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：还是用 `dfs` 把每座岛走一遍，只是不数格子，数边：走出地图或碰到海水算 1 条边，走过的陆地标成 2。每个格子最多走一次，时间 O(m×n)，空间 O(m×n)（递归最深可能走遍整座岛）。
+答案代码：
+```python
+class Solution:
+    def maxIslandPerimeter(self, grid: List[List[int]]) -> int:
+        res = 0
+        m, n = len(grid), len(grid[0])
+        for i in range(m):
+            for j in range(n):
+                if grid[i][j] == 1:
+                    res = max(res, self.dfs(grid, i, j))
+        return res
+
+    def dfs(self, grid, i, j):
+        m, n = len(grid), len(grid[0])
+        if i < 0  or i >= m or j < 0 or j >= n:
+            return 1
+        if grid[i][j] == 0:
+            return 1
+        if grid[i][j] == 2:
+            return 0
+
+        grid[i][j] = 2
+
+        return self.dfs(grid, i - 1, j) \
+             + self.dfs(grid, i + 1, j) \
+             + self.dfs(grid, i, j - 1) \
+             + self.dfs(grid, i, j + 1)
+```
+--- 卡 v5：🏢 大厂面试追问 3「不同形状的岛」
+原题 只关心最大的那座岛有几格陆地（面积） → 改成 不比大小，比形状：平移后能完全重合的岛算同一种，数一数一共有几种不同形状的岛
+面试官问：如果不比大小，而是数地图上有几种不同形状的岛（平移后重合算同一种），你怎么做？
+题目：给你一张由 0 和 1 组成的地图，1 是陆地，0 是海水，上下左右连在一起的陆地是一座岛。两座岛如果把其中一座平移（只上下左右挪，不转、不翻）就能和另一座完全重合，就算同一种形状。请交出地图上一共有几种不同形状的岛。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m·n·log(m·n)) · 空间 O(m·n)
+「面试时这样说」原文：原来只数面积，现在要认出形状。关键一招：每座岛把每一格都换成「相对第一格的位置」，排好序做成元组，放进集合去重，平移后相同的岛就变成同一个元组。时间 O(m·n·log(m·n))（排序那一步），空间 O(m·n)。
+答案代码：
+```python
+class Solution:
+    def numDistinctIslands(self, grid: List[List[int]]) -> int:
+
+        shapes = set()
+        m, n = len(grid), len(grid[0])
+        for i in range(m):
+            for j in range(n):
+                if grid[i][j] == 1:
+
+                    cells = []
+                    self.dfs(grid, i, j, cells)
+                    shape = []
+                    for x, y in cells:
+                        shape.append((x - i, y - j))
+                    shapes.add(tuple(sorted(shape)))
+        return len(shapes)
+
+
+    def dfs(self, grid, i, j, cells):
+        m, n = len(grid), len(grid[0])
+        if i < 0  or i >= m or j < 0 or j >= n:
+
+            return
+        if grid[i][j] == 0:
+
+            return
+
+        grid[i][j] = 0
+        cells.append((i, j))
+
+        self.dfs(grid, i - 1, j, cells)
+        self.dfs(grid, i + 1, j, cells)
+        self.dfs(grid, i, j - 1, cells)
+        self.dfs(grid, i, j + 1, cells)
+```
+--- 卡 v6：🧭 方向练习 1「封闭岛的最大面积」
+原题 不管岛靠不靠边，最大的那座岛有几格就交出几格 → 改成 靠地图边缘的岛不算，只在不碰边缘的岛（封闭的岛）里找最大的面积
+面试官问：如果只有「封闭」的岛才算，也就是整座岛都碰不到地图边缘，这样的岛里最大的有几格？
+题目：给你一张地图 `grid`，1 是陆地，0 是水，上下左右挨着的陆地连成一座岛。只有「封闭」的岛才算：整座岛没有一格在地图最外一圈（第一行、最后一行、第一列、最后一列）。交出所有封闭的岛里面积（格数）最大的那个；没有封闭的岛就交出 0。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m × n) · 空间 O(m × n)
+「面试时这样说」原文：判断一座岛碰不碰边缘，不用给每次 dfs 带标记。先从最外一圈的格子出发做一遍 dfs，把碰到边缘的岛整座淹掉；剩下的岛一定是封闭的，再用原题的办法找最大面积。每个格子最多被淹一次、被数一次，时间 O(m × n)，空间是递归深度，最坏 O(m × n)。
+答案代码：
+```python
+class Solution:
+    def maxClosedIsland(self, grid: List[List[int]]) -> int:
+
+        res = 0
+        m, n = len(grid), len(grid[0])
+        for i in range(m):
+            for j in range(n):
+                if i == 0 or i == m - 1 or j == 0 or j == n - 1:
+                    self.dfs(grid, i, j)
+
+        for i in range(m):
+            for j in range(n):
+                if grid[i][j] == 1:
+
+                    res = max(res, self.dfs(grid, i, j))
+        return res
+
+
+    def dfs(self, grid, i, j):
+        m, n = len(grid), len(grid[0])
+        if i < 0  or i >= m or j < 0 or j >= n:
+
+            return 0
+        if grid[i][j] == 0:
+
+            return 0
+
+        grid[i][j] = 0
+
+        return self.dfs(grid, i - 1, j) \
+             + self.dfs(grid, i + 1, j) \
+             + self.dfs(grid, i, j - 1) \
+             + self.dfs(grid, i, j + 1) + 1
+```
+--- 卡 u0：⬆️ 升级追问 1「最小岛的桥」
+原题 找出最大的那座岛有几格陆地 → 改成 找出最小的那座岛（保证只有一座最小），问至少要把几格水变成陆地，才能把它和别的岛连起来
+面试官问：如果要把最小的那座岛和别的岛连起来，最少要把几格水变成陆地呢？
+题目：地图 `grid` 里 1 是陆地、0 是海水，上下左右连着的陆地是同一座岛。保证面积最小的岛只有一座（别的岛可以一样大）。要从这座最小的岛修一座桥通到别的任意一座岛：桥由水变成的陆地组成，要和两边的岛上下左右连起来。最少要把几格水变成陆地？只有一座岛时交出 0。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m × n) · 空间 O(m × n)
+「面试时这样说」原文：原题只比岛的面积。这里先找到最小的岛（`dfs` 顺便记下它的格子，并把所有岛标成 2），再从最小岛的所有格子同时往外一圈圈扩（宽度优先搜索）：第一次碰到别的岛时的圈数，就是最少要填的水格数。找岛和扩圈每格最多处理一次，时间 O(m × n)，空间 O(m × n)。
+答案代码：
+```python
+class Solution:
+    def smallestBridge(self, grid: List[List[int]]) -> int:
+
+        res = float('inf')
+        m, n = len(grid), len(grid[0])
+        island = []
+        for i in range(m):
+            for j in range(n):
+                if grid[i][j] == 1:
+                    cells = []
+                    area = self.dfs(grid, i, j, cells)
+                    if area < res:
+                        res = area
+                        island = cells
+
+        seen = set(island)
+        todo = deque(island)
+        steps = 0
+        while todo:
+            for _ in range(len(todo)):
+                i, j = todo.popleft()
+                for a, b in ((i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1)):
+                    if 0 <= a < m and 0 <= b < n and (a, b) not in seen:
+                        if grid[a][b] == 2:
+                            return steps
+                        seen.add((a, b))
+                        todo.append((a, b))
+            steps += 1
+        return 0
+
+
+    def dfs(self, grid, i, j, cells):
+        m, n = len(grid), len(grid[0])
+        if i < 0  or i >= m or j < 0 or j >= n:
+
+            return 0
+        if grid[i][j] != 1:
+
+            return 0
+
+        grid[i][j] = 2
+        cells.append((i, j))
+
+        return self.dfs(grid, i - 1, j, cells) \
+             + self.dfs(grid, i + 1, j, cells) \
+             + self.dfs(grid, i, j - 1, cells) \
+             + self.dfs(grid, i, j + 1, cells) + 1
+```
+
+=== ID: clone-graph
+原题：133. Clone Graph（克隆图）
+--- 卡 v2：🏢 大厂面试追问「不用递归复制图」
+原题 用递归：小帮手 `dfs` 一层层请更小的自己去复制邻居 → 改成 不能用递归：用待办列表 `todo` 一个个处理城市；复制好后把新图写成邻接表交出
+面试官问：如果图有十万座城市，递归太深会把程序撑爆，你能不用递归把图复制出来吗？
+题目：给你一张连成一片的图里的城市 `node`（城市号码是 1 到 n，路都是双向的）。不用递归，把整张图复制一份，再把新图写成邻接表交出来：第 i 个列表是新图里城市 i+1 的邻居号码（顺序和原图一样）。图是空的就交出 []。
+参数：node
+「面试时这样说」写的复杂度：时间 O(V+E) · 空间 O(V)
+「面试时这样说」原文：可以这样说：用一个自己管的栈（或队列）代替递归：城市第一次见到就复制、登记进哈希表并入栈；出栈时给它的复制品接上邻居。每座城市、每条路都只处理一次，时间 O(V+E)（V 是城市数，E 是路数），空间 O(V)。这样再大的图也不会因为递归太深而栈溢出。
+答案代码：
+```python
+class Solution:
+    def cloneGraphLoop(self, node):
+        if not node:
+            return []
+
+        memo = {}
+        todo = []
+
+        def get_copy(cur):
+            if cur in memo:
+                return memo[cur]
+
+            copy = Node(cur.val)
+            memo[cur] = copy
+            todo.append(cur)
+            return copy
+
+        get_copy(node)
+        while todo:
+            cur = todo.pop()
+            for nei in cur.neighbors:
+                memo[cur].neighbors.append(get_copy(nei))
+
+        answer = [None] * len(memo)
+        for new in memo.values():
+            answer[new.val - 1] = [nei.val for nei in new.neighbors]
+        return answer
+```
+--- 卡 v3：🏢 大厂面试追问 2「复制城市的先后顺序」
+原题 只要复制出整张图，交出新图里对应的城市 → 改成 不交出复制品，只交出城市被复制的先后顺序（号码），按深度优先、邻居名单的顺序走
+面试官问：你复制城市是按什么先后顺序走的？能把复制城市的顺序也交出来吗？
+题目：给你图里的一座城市 `node`（城市号码从 1 开始，路都是双向的）。从 `node` 出发复制：每到一座新城市就复制它，再按邻居名单的顺序，一个一个深入去复制邻居。交出城市被复制的先后顺序（写城市的号码）。
+参数：node
+「面试时这样说」写的复杂度：时间 O(V+E) · 空间 O(V)
+「面试时这样说」原文：还是 `dfs` 加记事本 `memo` 复制，Python 的字典会记着放进去的先后，所以最后把 `memo` 的键按顺序读出来，就是复制的顺序（深度优先、按邻居名单走）。每座城市、每条路处理一次，时间 O(V+E)，空间 O(V)。
+答案代码：
+```python
+class Solution:
+    def cloneOrder(self, node):
+        if not node:
+            return []
+
+        memo = {}
+
+        def dfs(cur):
+            if cur in memo:
+                return memo[cur]
+
+            copy = Node(cur.val)
+            memo[cur] = copy
+
+            for nei in cur.neighbors:
+                copy.neighbors.append(dfs(nei))
+
+            return copy
+
+        dfs(node)
+        return [old.val for old in memo]
+```
+--- 卡 v5：🏢 大厂面试追问 3「只复制附近的城市」
+原题 照原样复制出整张图，不管有多远，所有城市都要复制 → 改成 只复制离起点最多 2 步的城市（朋友的朋友），新图里只保留这些城市之间的路，交出邻接表
+面试官问：如果只要复制起点周围两步以内的城市（朋友的朋友），原来的递归还能用吗？
+题目：给你图里的起点城市 `node`（城市号码从 1 开始，路都是双向的）。只复制离起点最多 2 步的城市，新图里保留这些城市之间原来所有的路。交出新图的表：每座城市记成 [号码, 邻居号码从小到大]，整张表按城市号码从小到大排。
+参数：node
+「面试时这样说」写的复杂度：时间 O(V+E) · 空间 O(V+E)
+「面试时这样说」原文：递归会先钻进深处，同一座城市第一次碰到时的深度不一定最短，量不准步数。改用队伍一圈一圈往外走，第一次见到就是最短步数，走到 2 步就停；复制完再把 memo 里两头都有的路接起来。时间 O(V+E)，空间 O(V+E)。想改成 k 步，把 limit 换成 k 就行。
+答案代码：
+```python
+class Solution:
+    def cloneNearby(self, node):
+        if not node:
+            return []
+
+        limit = 2
+        memo = {}
+        dist = {node: 0}
+        todo = deque([node])
+
+        while todo:
+            cur = todo.popleft()
+
+            copy = Node(cur.val)
+            memo[cur] = copy
+
+            if dist[cur] == limit:
+                continue
+            for nei in cur.neighbors:
+                if nei not in dist:
+                    dist[nei] = dist[cur] + 1
+                    todo.append(nei)
+
+        for cur in memo:
+            for nei in cur.neighbors:
+                if nei in memo:
+                    memo[cur].neighbors.append(memo[nei])
+
+        answer = []
+        for copy in memo.values():
+            answer.append([copy.val, sorted(x.val for x in copy.neighbors)])
+        answer.sort()
+        return answer
+```
+--- 卡 v6：🧭 方向练习 1「分成几块的图也要复制」
+原题 给的图一定连在一起，从一座城市出发就能走到所有城市 → 改成 图可能分成好几块，要全部复制；交出一共有几块，以及复制出来的新图的表
+面试官问：如果给的图不一定连在一起，只从一座城市出发复制会漏掉别的块，该怎么办？
+题目：给你一张图的邻接表 `adj`：第 i 项是 i+1 号城市的邻居号码（路都是双向的）。图可能分成好几块，不一定连在一起。函数里先用 `adj` 造出所有城市 `nodes`，再把整张图都复制一份，交出 [图一共有几块, 新图的表]。新图的表里每座城市记成 [号码, 邻居号码]，邻居照原来的顺序，整张表按城市号码从小到大。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(V+E) · 空间 O(V+E)
+「面试时这样说」原文：只从一个起点做一次 `dfs`，只能复制到它所在的那一块。办法是每座城市都当一次起点，但 `memo` 共用同一本，复制过的直接取出来，不会重复也不会漏；起点不在 `memo` 里的次数，正好是块数。时间 O(V+E)，空间 O(V+E)。
+答案代码：
+```python
+class CloneAll:
+    def cloneAll(self, adj):
+        if not adj:
+            return [0, []]
+
+        nodes = [Node(i + 1) for i in range(len(adj))]
+        for i in range(len(adj)):
+            nodes[i].neighbors = [nodes[j - 1] for j in adj[i]]
+
+        memo = {}
+
+        def dfs(cur):
+            if cur in memo:
+                return memo[cur]
+
+            copy = Node(cur.val)
+            memo[cur] = copy
+
+            for nei in cur.neighbors:
+                copy.neighbors.append(dfs(nei))
+
+            return copy
+
+        pieces = 0
+        answer = []
+        for start in nodes:
+            if start not in memo:
+                pieces += 1
+            copy = dfs(start)
+            answer.append([copy.val, [x.val for x in copy.neighbors]])
+
+        return [pieces, answer]
+```
+--- 卡 v7：🧭 方向练习 2「带环又乱指的链表复制」
+原题 复制的是一张图：城市用邻居名单连起来，每座城市可以有很多邻居 → 改成 复制一条链表：每个节点有 `next` 和 `random` 两个指针，最后一个节点的 `next` 还可能绕回前面形成环
+面试官问：如果链表里每个节点除了 next 还有一个乱指的 random，最后还可能绕回成环，该怎么深拷贝？
+题目：`pairs[i]` 是链表第 i 个节点的 [值, `random` 指向第几个节点（从 0 数起，空就写 None）]，节点按顺序排好；`loop` 是最后一个节点的 `next` 绕回第几个节点，-1 表示不绕回（指向空）。函数里先造出这条链表 `nodes`，再整条深拷贝，交出新链表的表：从头走一遍，每个节点记成 [值, `next` 指向第几个, `random` 指向第几个]。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：克隆图的办法直接照用：用字典 `memo` 记旧节点到新节点，先记再往下走；`next` 和 `random` 都请 `dfs` 复制，环和乱指遇到 `memo` 里有的就直接取出，不会死循环。每个节点只复制一次，时间 O(n)，空间 O(n)；想省空间，可以把新节点穿插在旧节点中间，额外空间做到 O(1)。
+答案代码：
+```python
+class CopyList:
+    def copyList(self, pairs, loop):
+        if not pairs:
+            return []
+
+        nodes = [Node(p[0]) for p in pairs]
+        for i in range(len(nodes)):
+            if i + 1 < len(nodes):
+                nodes[i].next = nodes[i + 1]
+            elif loop >= 0:
+                nodes[i].next = nodes[loop]
+            if pairs[i][1] is not None:
+                nodes[i].random = nodes[pairs[i][1]]
+
+        memo = {}
+
+        def dfs(cur):
+            if not cur:
+                return None
+            if cur in memo:
+                return memo[cur]
+
+            copy = Node(cur.val)
+            memo[cur] = copy
+
+            copy.next = dfs(cur.next)
+            copy.random = dfs(cur.random)
+
+            return copy
+
+        new_head = dfs(nodes[0])
+
+        index = {}
+        cur = new_head
+        while cur and cur not in index:
+            index[cur] = len(index)
+            cur = cur.next
+
+        answer = []
+        for cur in index:
+            answer.append([cur.val, index.get(cur.next), index.get(cur.random)])
+
+        return answer
+```
+--- 卡 u1：⬆️ 升级追问 2「好几个起点一起复制」
+原题 照原样复制出整张图，只有一个起点 → 改成 复制带 `random` 的链表，一次给好几个起点 `heads`：走到的节点共用同一份复制品，交出新节点的表和各起点复制品的编号
+面试官问：如果一次给好几个起点，它们走到的节点会重合，复制以后重合的部分还要只有一份，怎么改？
+题目：`pairs[i]` 是第 i 个节点的 [值, `random` 指向第几个（空是 None）]，`next` 指向后一个；`loop` 是最后一个节点的 `next` 绕回第几个（-1 是空）。从 `heads` 的起点出发，走到的节点各复制一份（重合的只一份），按复制的先后顺序编号 0、1……（顺序：自己、`next`、`random`）。交出 [新节点表, 各起点的编号]，每项是 [值, next 编号, random 编号]。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(节点数) · 空间 O(节点数)
+「面试时这样说」原文：原来只有一个起点。现在有好几个起点，它们走到的节点可能重合，如果每个起点各复制一遍，重合的部分就被复制成好几份。所以几个起点共用同一本 `memo`，复制过的直接用，重合的部分只复制一份；编号就用 `memo` 里复制的先后顺序。时间 O(节点数)，空间 O(节点数)。
+答案代码：
+```python
+class CopyList:
+    def copyList(self, pairs, loop, heads):
+        if not pairs:
+            return []
+
+        nodes = [Node(p[0]) for p in pairs]
+        for i in range(len(nodes)):
+            if i + 1 < len(nodes):
+                nodes[i].next = nodes[i + 1]
+            elif loop >= 0:
+                nodes[i].next = nodes[loop]
+            if pairs[i][1] is not None:
+                nodes[i].random = nodes[pairs[i][1]]
+
+        memo = {}
+
+        def dfs(cur):
+            if not cur:
+                return None
+            if cur in memo:
+                return memo[cur]
+
+            copy = Node(cur.val)
+            memo[cur] = copy
+
+            copy.next = dfs(cur.next)
+            copy.random = dfs(cur.random)
+
+            return copy
+
+        new_heads = [dfs(nodes[h]) for h in heads]
+
+        index = {}
+        for cur in memo.values():
+            index[cur] = len(index)
+
+        answer = []
+        for cur in index:
+            answer.append([cur.val, index.get(cur.next), index.get(cur.random)])
+
+        return [answer, [index[h] for h in new_heads]]
+```
+
+=== ID: islands-and-treasure
+原题：286. Islands and Treasure（墙与门）
+--- 卡 v2：🏢 大厂面试追问「又来一个新宝箱」
+原题 所有宝箱一起出发，从头把每块空地算一遍 → 改成 地图已经算好了，又在空地 (`tr`, `tc`) 放一个新宝箱，只改掉变近了的空地
+面试官问：如果地图已经算好了，这时又放进来一个新宝箱，你要全部重算一遍吗？
+题目：地图 `grid` 已经算好了：-1 是墙，0 是宝箱，其他数是这块空地走到最近的宝箱要几步（2147483647 表示走不到）。现在在空地第 `tr` 行第 `tc` 列放一个新宝箱。每步走到上下左右挨着的格子，不能穿墙。把地图改成新的样子交出来。
+参数：grid、tr、tc
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：可以这样说：只从新宝箱做一次 BFS，而且只有距离变小的格子才入队继续扩散，没变小的格子，从它再往后走也不会变小。最坏时间 O(m×n)，但通常只更新新宝箱附近一小片；空间 O(m×n)。如果宝箱是一个个流进来的，每来一个就这样更新一次。
+答案代码：
+```python
+from typing import List
+from collections import deque
+
+class Solution:
+    def addTreasure(self, grid: List[List[int]], tr: int, tc: int) -> List[List[int]]:
+        m, n = len(grid), len(grid[0])
+
+        q = deque()
+        grid[tr][tc] = 0
+        q.append((tr, tc))
+
+        step = 0
+        dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        while q:
+            sz = len(q)
+            for _ in range(sz):
+                r, c = q.popleft()
+
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] > step + 1:
+                        grid[nr][nc] = step + 1
+                        q.append((nr, nc))
+            step += 1
+        return grid
+```
+--- 卡 v3：🏢 大厂面试追问 2「走不到宝箱的空地」
+原题 算出每块空地到最近宝箱的步数 → 改成 不用算步数，只数有几块空地怎么走都到不了任何宝箱
+面试官问：扫完以后，如果想知道有多少块空地怎么也走不到宝箱，你怎么数？
+题目：给你地图 `grid`：-1 是墙，0 是宝箱，`INF`（2147483647）是空地。每步可以往上、下、左、右走一格，不能穿墙。交出有几块空地怎么走都走不到任何一个宝箱。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：照原来的多源广度优先（所有宝箱一起出发，一圈圈扩）把能到的空地都改成步数，扩完再扫一遍地图，数还剩多少个 INF。每个格子最多进一次队伍，时间 O(m×n)，空间 O(m×n)。
+答案代码：
+```python
+from typing import List
+from collections import deque
+
+class Solution:
+    def cutOffCount(self, grid: List[List[int]]) -> int:
+        INF=2147483647
+        m, n = len(grid), len(grid[0])
+
+        q = deque()
+
+        for r in range(m):
+            for c in range(n):
+                if grid[r][c] == 0:
+                    q.append((r, c))
+
+        step = 0
+        dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        while q:
+            sz = len(q)
+            for _ in range(sz):
+                r, c = q.popleft()
+
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] == INF:
+                        grid[nr][nc] = step + 1
+                        q.append((nr, nc))
+            step += 1
+
+        count = 0
+        for r in range(m):
+            for c in range(n):
+                if grid[r][c] == INF:
+                    count += 1
+        return count
+```
+--- 卡 v5：🏢 大厂面试追问 3「第 k 近的宝箱」
+原题 每块空地只算它到最近的一个宝箱要走几步 → 改成 每块空地算它到第 `k` 近的宝箱要走几步（不同的宝箱才算，距离一样的各算一个），不够 `k` 个就保持 INF
+面试官问：如果不是找最近的宝箱，而是要每块空地到第 k 近的宝箱（不同的宝箱）要走几步，你怎么改？
+题目：地图 `grid` 里 -1 是墙，0 是宝箱，2147483647 是空地，每步走上下左右一格。给每块空地写上它到「第 `k` 近的宝箱」要走几步：不同的宝箱才算，距离一样的宝箱各算一个。能走到的宝箱不够 `k` 个的空地保持 2147483647，宝箱和墙不改。交出改好的地图。
+参数：grid、k
+「面试时这样说」写的复杂度：时间 O(k·m·n) · 空间 O(k·m·n)
+「面试时这样说」原文：原做法每块空地只让第一个到的宝箱写下答案，所以只得到最近的。要第 k 近，就让每个格子最多接待 k 个不同的宝箱：给每个格子一个小袋子记谁来过，第 k 个到的那一圈就是答案。每个格子最多进队 k 次，时间 O(k·m·n)，空间 O(k·m·n)。
+答案代码：
+```python
+from typing import List
+from collections import deque
+
+class Solution:
+    def kthNearestTreasure(self, grid: List[List[int]], k: int) -> List[List[int]]:
+        INF=2147483647
+        m, n = len(grid), len(grid[0])
+
+        q = deque()
+        seen = [[set() for _ in range(n)] for _ in range(m)]
+
+        for r in range(m):
+            for c in range(n):
+                if grid[r][c] == 0:
+                    seen[r][c].add((r, c))
+                    q.append((r, c, (r, c)))
+
+        step = 0
+        dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        while q:
+            sz = len(q)
+            for _ in range(sz):
+                r, c, src = q.popleft()
+
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] != -1:
+                        if src in seen[nr][nc] or len(seen[nr][nc]) == k:
+                            continue
+                        seen[nr][nc].add(src)
+                        if len(seen[nr][nc]) == k and grid[nr][nc] == INF:
+                            grid[nr][nc] = step + 1
+                        q.append((nr, nc, src))
+            step += 1
+        return grid
+```
+--- 卡 v6：🧭 方向练习 1「走出迷宫的最近出口」
+原题 所有宝箱一起出发，每块空地都要写上它离最近宝箱的步数 → 改成 只有一个起点（一个人站在某格），问他走到地图边缘的出口最少几步，还要交出最近的出口在哪
+面试官问：如果只有一个人站在某格，要走到地图边缘最近的出口，还要说出是哪个出口，该怎么改？
+题目：地图 `grid` 里 0 是空地，1 是墙。一个人站在空地 (`sr`, `sc`)，每步可以走到上下左右的空地。地图边缘上的空地都是出口，但他站的起点不算。交出 [最少步数, 出口的行, 出口的列]；同样近的出口有好几个时，取行最小的，行一样就取列最小的；走不出去就交出 [-1, -1, -1]。
+参数：grid、sr、sc
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：原题是所有宝箱一起出发、把全图写满；现在只有一个起点，不用算全图。从起点做一次广度优先，一圈一圈走，第一次碰到边缘空地的那一圈就是最少步数；同一圈可能有好几个出口，收进 `exits` 挑行小、列小的。每格最多走一次，时间 O(m×n)，空间 O(m×n)。
+答案代码：
+```python
+from typing import List
+from collections import deque
+
+class Solution:
+    def nearestExit(self, grid: List[List[int]], sr: int, sc: int) -> List[int]:
+        m, n = len(grid), len(grid[0])
+
+        q = deque()
+        q.append((sr, sc))
+        grid[sr][sc] = 1
+
+        step = 0
+        dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        while q:
+            sz = len(q)
+            exits = []
+            for _ in range(sz):
+                r, c = q.popleft()
+
+                if step > 0 and (r == 0 or r == m - 1 or c == 0 or c == n - 1):
+                    exits.append((r, c))
+
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] == 0:
+                        grid[nr][nc] = 1
+                        q.append((nr, nc))
+            if exits:
+                return [step, min(exits)[0], min(exits)[1]]
+            step += 1
+
+        return [-1, -1, -1]
+```
+--- 卡 v7：🧭 方向练习 2「过路费最少的路」
+原题 每走一步都算 1 步，所有格子一样「贵」，一圈一圈走就能算出最近的宝箱 → 改成 每块空地有自己的过路费（正整数）：从一块地出发要先付这块地的费，算出到最近宝箱最少总共付多少
+面试官问：如果每块空地的过路费都不一样，一圈一圈走的广度优先还对吗？该怎么算最便宜的总费用？
+题目：地图 `grid` 里 -1 是墙，0 是宝箱，正整数是空地的过路费：从一块空地出发，要先付它的过路费，再走到上下左右的格子，走到宝箱就不用再付。交出一张和 `grid` 一样大的表：空地写它到最近宝箱最少总共付多少，墙还是 -1，宝箱是 0，走不到宝箱的空地写 2147483647。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n log(m×n)) · 空间 O(m×n)
+「面试时这样说」原文：每块空地费用不同，一圈一圈走先到的不一定最便宜，广度优先就错了。改用 Dijkstra：所有宝箱一起放进堆 `h`，每次取总费用最小的格子往外扩，只有更便宜才更新 `res` 再放进堆。时间 O(m×n log(m×n))，空间 O(m×n)。
+答案代码：
+```python
+from typing import List
+import heapq
+
+class Solution:
+    def minToll(self, grid: List[List[int]]) -> List[List[int]]:
+        INF=2147483647
+        m, n = len(grid), len(grid[0])
+
+        res = [[INF if x > 0 else x for x in row] for row in grid]
+        h = []
+
+        for r in range(m):
+            for c in range(n):
+                if grid[r][c] == 0:
+                    heapq.heappush(h, (0, r, c))
+
+        dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        while h:
+            d, r, c = heapq.heappop(h)
+            if d > res[r][c]:
+                continue
+
+            for dr, dc in dirs:
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] > 0 and d + grid[nr][nc] < res[nr][nc]:
+                    res[nr][nc] = d + grid[nr][nc]
+                    heapq.heappush(h, (res[nr][nc], nr, nc))
+
+        return res
+```
+--- 卡 v8：🧭 方向练习 3「离宝箱不远的路」
+原题 只要算出每块空地离最近宝箱的步数就够了，不用再拿这张距离表去做别的事 → 改成 算出距离表以后，再找一条从左上角走到右下角的路，让路上离宝箱最远的那一格尽量近，交出这个最远距离
+面试官问：如果算出距离表以后，还要走一条从左上到右下的路，让路上离宝箱最远的那一格尽量近，该怎么做？
+题目：地图 `grid` 里 -1 是墙，0 是宝箱，2147483647 是空地。左上角和右下角都不是墙，而且每块空地都走得到某个宝箱。从左上角走到右下角（上下左右走，不能走墙），路上每一格都有「离最近宝箱的步数」，其中最大的叫这条路的最远值。交出所有路里最小的最远值；走不通就交出 -1。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n log(m×n)) · 空间 O(m×n)
+「面试时这样说」原文：第一步和原题一样：所有宝箱一起做多源广度优先，把 `grid` 写成距离表，O(m×n)。第二步在表上找路：用堆 `h`，每次取「路上最远值」最小的格子往外走，类似 Dijkstra，第一次取到右下角就是答案。每格最多进堆一次，时间 O(m×n log(m×n))，空间 O(m×n)。也可以二分猜答案再检查能不能走通。
+答案代码：
+```python
+from typing import List
+from collections import deque
+import heapq
+
+class Solution:
+    def closestRoute(self, grid: List[List[int]]) -> int:
+        INF=2147483647
+        m, n = len(grid), len(grid[0])
+
+        q = deque()
+
+        for r in range(m):
+            for c in range(n):
+                if grid[r][c] == 0:
+                    q.append((r, c))
+
+        step = 0
+        dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        while q:
+            sz = len(q)
+            for _ in range(sz):
+                r, c = q.popleft()
+
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] == INF:
+                        grid[nr][nc] = step + 1
+                        q.append((nr, nc))
+            step += 1
+
+        h = [(grid[0][0], 0, 0)]
+        seen = {(0, 0)}
+        while h:
+            far, r, c = heapq.heappop(h)
+            if (r, c) == (m - 1, n - 1):
+                return far
+
+            for dr, dc in dirs:
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] != -1 and (nr, nc) not in seen:
+                    seen.add((nr, nc))
+                    heapq.heappush(h, (max(far, grid[nr][nc]), nr, nc))
+
+        return -1
+```
+--- 卡 u0：⬆️ 升级追问 1「强弱不同的香味」
+原题 宝箱的香味能传到地图的每个角落，算出每块空地离宝箱几步 → 改成 每个宝箱的香味强度不同（见 `power`）：每块空地写上离它最近的、香味传得到它的宝箱要走几步，传不到的保持 `INF`
+面试官问：如果每个宝箱的香味强度不一样，有的只能传 1 步，有的能传很远，你怎么改？
+题目：给你地图 `grid`：-1 是墙，0 是宝箱，`INF`（2147483647）是空地。每步可以往上、下、左、右走一格（可以穿过别的宝箱，不能穿墙）。`power` 按从上到下、从左到右的顺序，给出每个宝箱的香味最多传几步。把每块空地改写成：离它最近的、而且香味传得到它的宝箱要走几步；谁的香味都传不到的保持 `INF`。交出改好的地图。
+参数：grid、power
+「面试时这样说」写的复杂度：时间 O(m × n × P) · 空间 O(m × n)
+「面试时这样说」原文：原来所有宝箱一起一圈圈往外扩。现在每个宝箱强度不同，扩的时候要带着「还剩几步」。一块地可能先被近处的弱香味占了，远处的强香味还要穿过它才能传得更远，所以不能见到走过的格子就挡住，而是记下每格见过的最大剩余，剩得更多才再走一遍。每格最多重入 P 次，时间 O(m × n × P)，P 是最大强度，空间 O(m × n)。
+答案代码：
+```python
+from typing import List
+from collections import deque
+
+class Solution:
+    def treasureScents(self, grid: List[List[int]], power: List[int]) -> List[List[int]]:
+        INF=2147483647
+        m, n = len(grid), len(grid[0])
+
+        q = deque()
+        best = {}
+
+        k = 0
+        for r in range(m):
+            for c in range(n):
+                if grid[r][c] == 0:
+                    q.append((r, c, power[k]))
+                    best[(r, c)] = power[k]
+                    k += 1
+
+        step = 0
+        dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        while q:
+            sz = len(q)
+            for _ in range(sz):
+                r, c, left = q.popleft()
+                if left == 0:
+                    continue
+
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] != -1 and best.get((nr, nc), -1) < left - 1:
+                        if grid[nr][nc] == INF:
+                            grid[nr][nc] = step + 1
+                        best[(nr, nc)] = left - 1
+                        q.append((nr, nc, left - 1))
+            step += 1
+        return grid
+```
+
+=== ID: rotting-fruit
+原题：994. Rotting Fruit（腐烂的橘子）
+--- 卡 v2：🏢 大厂面试追问「k 分钟后还剩几个」
+原题 交出最少几分钟后，一个新鲜水果都不剩（做不到就交出 -1） → 改成 只看前 `k` 分钟：交出 `k` 分钟以后还剩几个新鲜水果
+面试官问：如果 k 分钟以后就要来收水果，到那时还剩几个新鲜的？
+题目：格子地图 `grid` 里 0 是空地，1 是新鲜水果，2 是坏水果。每过一分钟，坏水果会把上下左右挨着的新鲜水果传染坏。给你一个数 `k`（不小于 0），交出 `k` 分钟以后还剩几个新鲜水果。
+参数：grid、k
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：可以这样说：还是多源 BFS，一层就是一分钟，只是在循环条件里加上层数小于 k，到点就停，直接交出剩下的新鲜个数。时间 O(m×n)，空间 O(m×n)（队列）。如果要回答好多个不同的 k，可以先跑一遍记下每分钟坏了几个，再一次次往下减。
+答案代码：
+```python
+from typing import List
+from collections import deque
+
+class Solution:
+    def freshAfterK(self, grid: List[List[int]], k: int) -> int:
+        m = len(grid)
+        n = len(grid[0])
+
+        q = deque()
+        fresh = 0
+
+        for r in range(m):
+            for c in range(n):
+                if grid[r][c] == 2:
+                    q.append((r, c))
+                elif grid[r][c] == 1:
+                    fresh += 1
+
+        if fresh == 0:
+            return 0
+
+        step = 0
+        directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        while q and step < k:
+            sz = len(q)
+            rotted_this_min = 0
+
+            for _ in range(sz):
+                r, c = q.popleft()
+
+                for dr, dc in directions:
+                    nr = r + dr
+                    nc = c + dc
+
+                    if nr < 0 or nr >= m or nc < 0 or nc >= n:
+                        continue
+
+                    if grid[nr][nc] == 1:
+                        grid[nr][nc] = 2
+                        fresh -= 1
+                        rotted_this_min += 1
+                        q.append((nr, nc))
+
+            if rotted_this_min > 0:
+                step += 1
+
+            if fresh == 0:
+                return 0
+
+        return fresh
+```
+--- 卡 v3：🏢 大厂面试追问 2「每个水果几分钟烂」
+原题 交出最少几分钟后，一个新鲜水果都不剩 → 改成 交出每个水果是第几分钟变坏的，排成和地图一样大的表
+面试官问：如果不只要最后用了几分钟，而是想知道每个水果具体是第几分钟变坏的呢？
+题目：给你地图 `grid`：0 是空地，1 是新鲜水果，2 是坏水果。坏水果每分钟会让上下左右挨着的新鲜水果也变坏。交出一张和 `grid` 一样大的表：原来的坏水果写 0，新鲜水果写它变坏的那一分钟，没有变坏的（空地，或一直传染不到的新鲜水果）写 -1。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：还是多源广度优先：所有坏水果一起排进队伍，一分钟一圈往外传染。多备一张和地图一样大的表 `times`，水果被传染时写下 `step + 1`。每个格子最多进一次队伍，时间 O(m×n)，空间 O(m×n)。
+答案代码：
+```python
+from typing import List
+from collections import deque
+
+class Solution:
+    def rotTimes(self, grid: List[List[int]]) -> List[List[int]]:
+        m = len(grid)
+        n = len(grid[0])
+
+        q = deque()
+        times = [[-1] * n for _ in range(m)]
+
+        for r in range(m):
+            for c in range(n):
+                if grid[r][c] == 2:
+                    q.append((r, c))
+                    times[r][c] = 0
+
+        step = 0
+        directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        while q:
+            sz = len(q)
+            rotted_this_min = 0
+
+            for _ in range(sz):
+                r, c = q.popleft()
+
+                for dr, dc in directions:
+                    nr = r + dr
+                    nc = c + dc
+
+                    if nr < 0 or nr >= m or nc < 0 or nc >= n:
+                        continue
+
+                    if grid[nr][nc] == 1:
+                        grid[nr][nc] = 2
+                        times[nr][nc] = step + 1
+                        rotted_this_min += 1
+                        q.append((nr, nc))
+
+            if rotted_this_min > 0:
+                step += 1
+
+        return times
+```
+--- 卡 v5：🏢 大厂面试追问 3「硬皮橘子烂得慢」
+原题 每个新鲜橘子都是被传染 1 分钟就烂，一圈一圈传染，每圈刚好 1 分钟 → 改成 多了硬皮橘子 3：被传染后要 2 分钟才烂（新鲜的还是 1 分钟），问最少几分钟后好橘子烂光
+面试官问：如果有些橘子是硬皮的，被传染后要 2 分钟才会烂，一圈一圈传染的队伍还能用吗？
+题目：地图 `grid`：0 是空地，1 是新鲜橘子，2 是烂橘子，3 是硬皮橘子。一个橘子变烂后，挨着它（上下左右）的新鲜橘子 1 分钟后变烂，硬皮橘子要等挨着它的橘子最早变烂的那一刻起 2 分钟才烂。交出最少几分钟后好橘子都烂光了；有永远烂不到的交出 -1；一开始就没有好橘子交出 0。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m·n·log(m·n)) · 空间 O(m·n)
+「面试时这样说」原文：一圈一圈的队伍默认每步都是 1 分钟，硬皮橘子要 2 分钟就不对了。改用堆（优先队列）：每次取出最早烂的橘子去传染邻居，用 best 记每个橘子已知的最早时间，更早才更新，这就是 Dijkstra。时间 O(m·n·log(m·n))，空间 O(m·n)。
+答案代码：
+```python
+from typing import List
+import heapq
+
+class Solution:
+    def orangesRotting(self, grid: List[List[int]]) -> int:
+        m = len(grid)
+        n = len(grid[0])
+
+        q = []
+        best = {}
+        fresh = 0
+
+        for r in range(m):
+            for c in range(n):
+                if grid[r][c] == 2:
+                    q.append((0, r, c))
+                    best[(r, c)] = 0
+                elif grid[r][c] != 0:
+                    fresh += 1
+
+        if fresh == 0:
+            return 0
+
+        heapq.heapify(q)
+        step = 0
+        directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        while q:
+            t, r, c = heapq.heappop(q)
+            if t > best[(r, c)]:
+                continue
+
+            if grid[r][c] != 2:
+                fresh -= 1
+                step = t
+                if fresh == 0:
+                    return step
+
+            for dr, dc in directions:
+                nr = r + dr
+                nc = c + dc
+
+                if nr < 0 or nr >= m or nc < 0 or nc >= n:
+                    continue
+
+                if grid[nr][nc] == 1 or grid[nr][nc] == 3:
+                    cost = 1
+                    if grid[nr][nc] == 3:
+                        cost = 2
+                    if (nr, nc) not in best or t + cost < best[(nr, nc)]:
+                        best[(nr, nc)] = t + cost
+                        heapq.heappush(q, (t + cost, nr, nc))
+
+        return -1
+```
+--- 卡 v6：🧭 方向练习 1「消息传遍公司要几分钟」
+原题 传染发生在格子地图上，往上下左右四个方向传 → 改成 传染发生在公司的上下级关系上（可能分成好几个部门）：消息每分钟传给上司和直接下属
+面试官问：如果传染不在格子里，而是在公司的上下级关系里，从某个人开始每分钟传给上司和下属，怎么算传遍要几分钟？
+题目：公司有 n 位员工，编号 0 到 n-1。`parent[i]` 是员工 i 的直接上司，-1 表示他没有上司（公司可能有好几个部门，各有一位最高的人）。员工 `start` 先知道一个消息，之后每分钟，知道消息的人会告诉他的上司和所有直接下属。交出让所有人都知道消息最少要几分钟；有人永远听不到就交出 -1。
+参数：parent、start
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：还是广度优先，一圈就是 1 分钟。关键一招是先建图：用 `parent` 把每个人的上司和下属都记进邻居列表 `nbrs`，这样消息既能往下传也能往上传，再从 `start` 出发一圈一圈传，用 `seen` 防止传回头。每个人和每条上下级线最多看一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+from typing import List
+from collections import deque, defaultdict
+
+class Solution:
+    def newsMinutes(self, parent: List[int], start: int) -> int:
+        n = len(parent)
+        nbrs = defaultdict(list)
+
+        for i in range(n):
+            if parent[i] != -1:
+                nbrs[i].append(parent[i])
+                nbrs[parent[i]].append(i)
+
+        q = deque()
+        q.append(start)
+        seen = {start}
+        fresh = n - 1
+
+        if fresh == 0:
+            return 0
+
+        step = 0
+
+        while q:
+            sz = len(q)
+            rotted_this_min = 0
+
+            for _ in range(sz):
+                v = q.popleft()
+
+                for nv in nbrs[v]:
+                    if nv in seen:
+                        continue
+
+                    seen.add(nv)
+                    fresh -= 1
+                    rotted_this_min += 1
+                    q.append(nv)
+
+            if rotted_this_min > 0:
+                step += 1
+
+            if fresh == 0:
+                return step
+
+        return -1
+```
+--- 卡 v8：🧭 方向练习 3「最晚出发逃出火场」
+原题 每分钟传染一圈，只问一共要几分钟传完，没有人要赶路 → 改成 火每 2 分钟才蔓延一圈，人要在火烧到之前走到右下角，问最晚能等几分钟再出发
+面试官问：如果火在蔓延，人要赶在火前面走到安全屋，最晚可以等几分钟再出发，该怎么算？
+题目：`grid` 里 0 是空地，1 是墙，2 是着火的格子。火每 2 分钟向上下左右的空地蔓延一圈，不能穿过墙。你站在左上角，每分钟走到上下左右的一块空地，要走到右下角的安全屋。你到某一格的那一分钟，火必须还没烧到那里（同一分钟到也算被烧），等着的左上角也一样。左上角和右下角都是空地。交出你最晚能等几分钟再出发；等 0 分钟也不行就交出 -1；火永远烧不到你的路，交出 1000000000。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：先用原题的多源广度优先，算出火烧到每格的时间，O(m×n)。等得越久越难走，所以对等待时间二分：每猜一个 `wait`，让人也用广度优先走一遍，看每格能不能比火早到，O(m×n)。二分最多 O(log(m×n)) 次，总共时间 O(m×n log(m×n))，空间 O(m×n)。
+答案代码：
+```python
+from typing import List
+from collections import deque
+
+class Solution:
+    def latestStart(self, grid: List[List[int]]) -> int:
+        INF = 10 ** 9
+        m = len(grid)
+        n = len(grid[0])
+
+        q = deque()
+        fire = [[INF] * n for _ in range(m)]
+
+        for r in range(m):
+            for c in range(n):
+                if grid[r][c] == 2:
+                    q.append((r, c))
+                    fire[r][c] = 0
+
+        step = 0
+        directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        while q:
+            sz = len(q)
+
+            for _ in range(sz):
+                r, c = q.popleft()
+
+                for dr, dc in directions:
+                    nr = r + dr
+                    nc = c + dc
+
+                    if nr < 0 or nr >= m or nc < 0 or nc >= n:
+                        continue
+
+                    if grid[nr][nc] == 0 and fire[nr][nc] == INF:
+                        fire[nr][nc] = 2 * (step + 1)
+                        q.append((nr, nc))
+
+            step += 1
+
+        def escape(wait):
+            if fire[0][0] <= wait:
+                return False
+
+            p = deque([(0, 0)])
+            seen = {(0, 0)}
+            t = wait
+
+            while p:
+                sz = len(p)
+
+                for _ in range(sz):
+                    r, c = p.popleft()
+                    if (r, c) == (m - 1, n - 1):
+                        return True
+
+                    for dr, dc in directions:
+                        nr = r + dr
+                        nc = c + dc
+
+                        if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] == 0 and (nr, nc) not in seen and fire[nr][nc] > t + 1:
+                            seen.add((nr, nc))
+                            p.append((nr, nc))
+
+                t += 1
+
+            return False
+
+        if not escape(0):
+            return -1
+        if escape(2 * m * n):
+            return INF
+
+        lo, hi = 0, 2 * m * n
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if escape(mid):
+                lo = mid
+            else:
+                hi = mid
+
+        return lo
+```
+--- 卡 u0：⬆️ 升级追问 1「中途送来的坏水果」
+原题 水果全是一开始就摆在地图上的，交出每一分钟新坏了几个 → 改成 还会有坏水果中途一个一个送来：`drops` 里每项 [分钟, 行, 列]，到那一分钟末尾才放上去
+面试官问：刚才这题如果坏水果不是一开始就全有，而是中途陆续被送来，每分钟新坏几个怎么数？
+题目：地图 `grid` 里 0 是空格，1 是新鲜水果，2 是坏水果。每过一分钟，坏水果把上下左右挨着的新鲜水果传染坏。另外 `drops` 里每项 [t, r, c]：第 t 分钟结束时，往第 r 行第 c 列送来一个坏水果，那一格是新鲜水果才会变坏（算进第 t 分钟新坏的），是空格或已经坏了就没有效果。交出第 1、2、3……分钟各新坏了几个，写到最后一次有水果新坏为止（后面不写 0）；一个都没新坏就交出 []。
+参数：grid、drops
+「面试时这样说」写的复杂度：时间 O(m·n + T·k) · 空间 O(m·n)
+「面试时这样说」原文：上一张卡把所有坏水果一开始就排进队伍，之后不会再多。现在坏水果会中途出现，关键一招：在送来的那一分钟末尾，把它也排进同一条队伍，继续一层一层传染；队伍空了也要等到最后一次送果。每个格子最多进队一次，时间 O(m·n + T·k)，T 是总分钟数，k 是 `drops` 的项数，空间 O(m·n)。
+答案代码：
+```python
+from typing import List
+from collections import deque
+
+class Solution:
+    def rotTimeline(self, grid: List[List[int]], drops: List[List[int]]) -> List[int]:
+        m = len(grid)
+        n = len(grid[0])
+
+        q = deque()
+
+        for r in range(m):
+            for c in range(n):
+                if grid[r][c] == 2:
+                    q.append((r, c))
+
+        last = 0
+        for t, _, _ in drops:
+            last = max(last, t)
+
+        counts = []
+        directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+        minute = 0
+        while q or minute < last:
+            minute += 1
+            sz = len(q)
+            rotted_this_min = 0
+
+            for _ in range(sz):
+                r, c = q.popleft()
+
+                for dr, dc in directions:
+                    nr = r + dr
+                    nc = c + dc
+
+                    if nr < 0 or nr >= m or nc < 0 or nc >= n:
+                        continue
+
+                    if grid[nr][nc] == 1:
+                        grid[nr][nc] = 2
+                        rotted_this_min += 1
+                        q.append((nr, nc))
+
+            for t, r, c in drops:
+                if t == minute and grid[r][c] == 1:
+                    grid[r][c] = 2
+                    rotted_this_min += 1
+                    q.append((r, c))
+
+            counts.append(rotted_this_min)
+
+        while counts and counts[-1] == 0:
+            counts.pop()
+        return counts
+```
+
+=== ID: pacific-atlantic-water-flow
+原题：417. Pacific Atlantic Water Flow（太平洋大西洋水流问题）
+--- 卡 v2：🏢 大厂面试追问「流进四片海」
+原题 两片海：太平洋挨着上边和左边，大西洋挨着下边和右边 → 改成 四片海：上、下、左、右四条边各挨着一片海，要四片海都能流进去
+面试官问：如果地图四条边挨着的是四片不同的海，要找雨水能流进全部四片海的格子呢？
+题目：高度表 `heights` 的上、下、左、右四条边各挨着一片不同的海。雨水能从一格流到上下左右挨着、一样高或更矮的格子，流到边上的格子就能流进那条边的海。找出雨水能流进全部四片海的格子，按从上到下、从左到右的顺序交出 [行, 列]。
+参数：heights
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：可以这样说：还是逆向 DFS，从每条边各做一次，得到四个能到达的集合，再取交集。每个集合最多把每个格子走一次，时间 O(m×n)，空间 O(m×n)。如果是 k 片海，就做 k 次，时间 O(k×m×n)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def fourOceans(self, heights: List[List[int]]) -> List[List[int]]:
+        m, n = len(heights), len(heights[0])
+
+        top = set()
+        bottom = set()
+        left = set()
+        right = set()
+
+        def isTarget(r, c, visited, prev_height):
+
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return False
+
+
+            if (r, c) in visited:
+                return False
+
+
+
+            if heights[r][c] < prev_height:
+                return False
+
+            return True
+
+        def dfs(r, c, visited, prev_height):
+
+            if not isTarget(r, c, visited, prev_height):
+                return
+
+
+            visited.add((r, c))
+
+
+            dfs(r - 1, c, visited, heights[r][c])
+            dfs(r + 1, c, visited, heights[r][c])
+            dfs(r, c - 1, visited, heights[r][c])
+            dfs(r, c + 1, visited, heights[r][c])
+
+
+        for c in range(n):
+            dfs(0, c, top, heights[0][c])
+
+        for r in range(m):
+            dfs(r, 0, left, heights[r][0])
+
+
+        for c in range(n):
+            dfs(m - 1, c, bottom, heights[m - 1][c])
+
+        for r in range(m):
+            dfs(r, n - 1, right, heights[r][n - 1])
+
+
+        res = []
+
+        for r in range(m):
+            for c in range(n):
+                if (r, c) in top and (r, c) in bottom and (r, c) in left and (r, c) in right:
+                    res.append([r, c])
+
+        return res
+```
+--- 卡 v3：🏢 大厂面试追问 2「不用递归的水流」
+原题 雨水倒着往高处爬，用会自己叫自己的小帮手 `dfs`（递归） → 改成 不许用递归：自己用一叠盘子 `stack` 记下还要去的格子，其他不变
+面试官问：地图特别大，递归叠得太深会出错，能不能不用递归，把雨水能流进两片海的格子找出来？
+题目：同样给你高度表 `heights`：太平洋挨着上边和左边，大西洋挨着下边和右边，雨水能流到一样高或更矮的格子。找出雨水既能流进太平洋、又能流进大西洋的所有格子 [行, 列]，按行、列从小到大交出。地图很大，不许用递归。
+参数：heights
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：把递归的 `dfs` 改成自己用一叠盘子 `stack`：把还要去的格子放进去，每次拿最上面一个，通过 `isTarget` 就记下，再把四个邻居放进去。每个格子最多被记下一次，时间 O(m×n)，空间 O(m×n)，不会有递归太深的问题。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def pacificAtlanticStack(self, heights: List[List[int]]) -> List[List[int]]:
+        m, n = len(heights), len(heights[0])
+
+        pac = set()
+        atl = set()
+
+        def isTarget(r, c, visited, prev_height):
+
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return False
+
+
+            if (r, c) in visited:
+                return False
+
+
+
+            if heights[r][c] < prev_height:
+                return False
+
+            return True
+
+        def dfs(r, c, visited, prev_height):
+            stack = [(r, c, prev_height)]
+
+            while stack:
+                r, c, prev_height = stack.pop()
+
+                if not isTarget(r, c, visited, prev_height):
+                    continue
+
+                visited.add((r, c))
+
+                stack.append((r - 1, c, heights[r][c]))
+                stack.append((r + 1, c, heights[r][c]))
+                stack.append((r, c - 1, heights[r][c]))
+                stack.append((r, c + 1, heights[r][c]))
+
+
+        for c in range(n):
+            dfs(0, c, pac, heights[0][c])
+
+        for r in range(m):
+            dfs(r, 0, pac, heights[r][0])
+
+
+        for c in range(n):
+            dfs(m - 1, c, atl, heights[m - 1][c])
+
+        for r in range(m):
+            dfs(r, n - 1, atl, heights[r][n - 1])
+
+
+        res = []
+
+        for r in range(m):
+            for c in range(n):
+                if (r, c) in pac and (r, c) in atl:
+                    res.append([r, c])
+
+        return res
+```
+--- 卡 v5：🏢 大厂面试追问 3「水泵券」
+原题 雨水只能流到一样高或更矮的格子，一次往高处走都不行 → 改成 雨水有 `k` 张水泵券：每张券可以把水抽到旁边更高的格子，流向每片海的路线最多用 `k` 张
+面试官问：如果雨水有 k 张水泵券，每张能把水抽到旁边更高的格子，怎么找出能流进两片海的格子？
+题目：高度表 `heights`，太平洋挨着最上面一行和最左边一列，大西洋挨着最下面一行和最右边一列。雨水平时能流到一样高或更矮的邻格（上下左右）；现在有 `k` 张水泵券，每张券能把水抽到旁边更高的一格，流向每片海的路线各自最多用 `k` 张。交出雨水能流进两片海的所有格子 [行, 列]，按行再按列从小到大排。
+参数：heights、k
+「面试时这样说」写的复杂度：时间 O(k·m·n) · 空间 O(k·m·n)
+「面试时这样说」原文：原来倒着爬只能往一样高或更高走，用一个 visited 就够了。现在往更矮的格子走要花一张券，所以状态变成（格子，用了几张券）：dfs 多带 used，超过 k 就停，字典记每个格子最少用的券数，用得更少才再走一遍。每个格子最多更新 k+1 次，时间 O(k·m·n)，空间 O(k·m·n)（递归最深可能这么多）。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def pacificAtlantic(self, heights: List[List[int]], k: int) -> List[List[int]]:
+        m, n = len(heights), len(heights[0])
+
+        pac = {}
+        atl = {}
+
+        def dfs(r, c, visited, prev_height, used):
+
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return
+
+            if heights[r][c] < prev_height:
+                used += 1
+            if used > k:
+                return
+
+            if (r, c) in visited and visited[(r, c)] <= used:
+                return
+
+            visited[(r, c)] = used
+
+            dfs(r - 1, c, visited, heights[r][c], used)
+            dfs(r + 1, c, visited, heights[r][c], used)
+            dfs(r, c - 1, visited, heights[r][c], used)
+            dfs(r, c + 1, visited, heights[r][c], used)
+
+        for c in range(n):
+            dfs(0, c, pac, heights[0][c], 0)
+
+        for r in range(m):
+            dfs(r, 0, pac, heights[r][0], 0)
+
+        for c in range(n):
+            dfs(m - 1, c, atl, heights[m - 1][c], 0)
+
+        for r in range(m):
+            dfs(r, n - 1, atl, heights[r][n - 1], 0)
+
+        res = []
+
+        for r in range(m):
+            for c in range(n):
+                if (r, c) in pac and (r, c) in atl:
+                    res.append([r, c])
+
+        return res
+```
+--- 卡 v6：🧭 方向练习 1「每格出发的最长下坡」
+原题 水从海边往里倒着爬，问每个格子的水能不能流到太平洋和大西洋 → 改成 不问去哪片海，而是问从每个格子出发，一路往更矮的邻格走，最多能走几格
+面试官问：如果不问水能流到哪片海，而是问从每个格子出发，一直往更矮的邻格走，最多能走几格，怎么算？
+题目：给你高度表 `heights`，每格写着那里有多高。从一个格子出发，每一步只能走到上、下、左、右挨着的、严格更矮的格子（一样高不行）。请算出从每个格子出发，最多能走过几个格子（出发的格子也算一个），交出一张和 `heights` 一样大的表。
+参数：heights
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：原题每个格子可能被从海边搜到好几次。现在每格的答案 = 1 + 比它矮的邻居里最大的答案，用记忆（`memo`）让每格只算一次；严格往矮处走不会绕圈，不用 `visited`。每格算一次，每次看 4 个邻居，时间 O(m×n)；表和递归栈都最多 m×n，空间 O(m×n)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def downhillLengths(self, heights: List[List[int]]) -> List[List[int]]:
+        m, n = len(heights), len(heights[0])
+
+        memo = {}
+
+        def isTarget(r, c, prev_height):
+
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return False
+
+
+            if heights[r][c] >= prev_height:
+                return False
+
+            return True
+
+        def dfs(r, c, prev_height):
+
+            if not isTarget(r, c, prev_height):
+                return 0
+
+            if (r, c) in memo:
+                return memo[(r, c)]
+
+            up = dfs(r - 1, c, heights[r][c])
+            down = dfs(r + 1, c, heights[r][c])
+            left = dfs(r, c - 1, heights[r][c])
+            right = dfs(r, c + 1, heights[r][c])
+
+            memo[(r, c)] = 1 + max(up, down, left, right)
+            return memo[(r, c)]
+
+        res = []
+
+        for r in range(m):
+            row = []
+            for c in range(n):
+                row.append(dfs(r, c, heights[r][c] + 1))
+            res.append(row)
+
+        return res
+```
+--- 卡 v7：🧭 方向练习 2「最早能游过去的水位」
+原题 水往高处倒着爬，问哪些格子的水能同时流到两片海 → 改成 水位一点点升高，高度不超过水位的格子才能游，问最早什么时候能从太平洋岸游到大西洋岸
+面试官问：如果水位一点点升高，高度不超过水位的格子才能游，问最早什么时候能从太平洋岸游到大西洋岸？
+题目：给你高度表 `heights`。水位是整数 `t` 时，高度不超过 `t` 的格子都能游。你可以从最上面一行或最左边一列的任意一个能游的格子下水（太平洋岸），上下左右一格一格游，游到最下面一行或最右边一列的任意一个能游的格子（大西洋岸）就算过去了。交出最小的 `t`。
+参数：heights
+「面试时这样说」写的复杂度：时间 O(m×n×log H) · 空间 O(m×n)
+「面试时这样说」原文：水位越高，能游的格子越多，所以「游不游得过去」随水位只会从否变成是，可以对水位二分。每猜一个水位，用原题的两次搜索判断两岸连没连上，一次是 O(m×n)；二分最多猜 log H 次（H 是最高的格子），时间 O(m×n×log H)，空间 O(m×n)。也可以用堆每次取最矮的边缘格往外扩。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def earliestCross(self, heights: List[List[int]]) -> int:
+        m, n = len(heights), len(heights[0])
+
+        def canCross(t):
+            pac = set()
+            atl = set()
+
+            def isTarget(r, c, visited):
+
+                if r < 0 or r >= m or c < 0 or c >= n:
+                    return False
+
+
+                if (r, c) in visited:
+                    return False
+
+
+
+                if heights[r][c] > t:
+                    return False
+
+                return True
+
+            def dfs(r, c, visited):
+
+                if not isTarget(r, c, visited):
+                    return
+
+
+                visited.add((r, c))
+
+
+                dfs(r - 1, c, visited)
+                dfs(r + 1, c, visited)
+                dfs(r, c - 1, visited)
+                dfs(r, c + 1, visited)
+
+
+            for c in range(n):
+                dfs(0, c, pac)
+
+            for r in range(m):
+                dfs(r, 0, pac)
+
+
+            for c in range(n):
+                dfs(m - 1, c, atl)
+
+            for r in range(m):
+                dfs(r, n - 1, atl)
+
+
+            for r in range(m):
+                for c in range(n):
+                    if (r, c) in pac and (r, c) in atl:
+                        return True
+
+            return False
+
+        low, high = 0, max(max(row) for row in heights)
+
+        while low < high:
+            mid = (low + high) // 2
+            if canCross(mid):
+                high = mid
+            else:
+                low = mid + 1
+
+        return low
+```
+--- 卡 v8：🧭 方向练习 3「每个格子积多少水」
+原题 水从海边往里倒着爬，问哪些格子的水能流到两片海 → 改成 不问流向，问下雨后每个格子能存下多少水，被更高的格子围住的地方会积水
+面试官问：如果不问水往哪片海流，而是下一场雨后，问每个格子里能存下多少水，被更高的格子围住的地方会积水，怎么算？
+题目：给你高度表 `heights`，最外圈的格子存不住水。一个格子的水位，是从它走到最外圈的所有路里，「路上最高那一格的高度」最小的那个值。积水深度 = 水位减去它自己的高度，最小是 0。交出一张和 `heights` 一样大的表，写着每格的积水深度。
+参数：heights
+「面试时这样说」写的复杂度：时间 O(m×n×log(m×n)) · 空间 O(m×n)
+「面试时这样说」原文：原题是从边出发搜一遍。积水要反过来想：水位由最矮的缺口决定，所以用堆，每次取外圈里水位最低的格子往里扩，邻居的水位是 max(当前水位, 它的高度)，积水 = 水位减它的高度。每个格子进出堆一次，时间 O(m×n×log(m×n))，空间 O(m×n)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def waterDepth(self, heights: List[List[int]]) -> List[List[int]]:
+        m, n = len(heights), len(heights[0])
+
+        visited = set()
+        heap = []
+
+        def isTarget(r, c, visited):
+
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return False
+
+
+            if (r, c) in visited:
+                return False
+
+            return True
+
+        for r in range(m):
+            for c in range(n):
+                if r == 0 or r == m - 1 or c == 0 or c == n - 1:
+                    visited.add((r, c))
+                    heapq.heappush(heap, (heights[r][c], r, c))
+
+        res = [[0] * n for _ in range(m)]
+
+        while heap:
+            level, r, c = heapq.heappop(heap)
+
+            for nr, nc in [(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)]:
+                if isTarget(nr, nc, visited):
+                    visited.add((nr, nc))
+                    res[nr][nc] = max(0, level - heights[nr][nc])
+                    heapq.heappush(heap, (max(level, heights[nr][nc]), nr, nc))
+
+        return res
+```
+--- 卡 u0：⬆️ 升级追问 1「带排水口的积水」
+原题 只有最外圈的格子是出口，水位就是它自己的高度 → 改成 地图里面还有排水口 `drains`：水一流到就漏光，水位算 0，也是出口
+面试官问：刚才这题如果地图里面还有几个排水口，水一流到就漏光，每格的积水怎么重新算？
+题目：给你高度表 `heights`，最外圈的格子存不住水；另外 `drains` 里每项 [r, c] 是一个排水口，水一流到那一格就漏光了。一个格子的水位，是从它走到最外圈或某个排水口的所有路里，「路上最高那一格的高度」最小的那个值（排水口自己的高度不算，当成 0）。积水深度 = 水位减去它自己的高度，最小是 0，排水口自己是 0。交出一张和 `heights` 一样大的表，写着每格的积水深度。
+参数：heights、drains
+「面试时这样说」写的复杂度：时间 O(m·n·log(m·n)) · 空间 O(m·n)
+「面试时这样说」原文：上一张卡只有最外圈是出口，水位从外往里推。现在里面也有排水口，不用对每个排水口各重算一遍：把排水口当成水位 0 的出口，开头和最外圈一起放进堆，再照旧一圈一圈往里推，每个格子只处理一次。时间 O(m·n·log(m·n))，空间 O(m·n)。
+答案代码：
+```python
+from typing import List
+import heapq
+
+class Solution:
+    def drainDepth(self, heights: List[List[int]], drains: List[List[int]]) -> List[List[int]]:
+        m, n = len(heights), len(heights[0])
+
+        visited = set()
+        heap = []
+        holes = set((r, c) for r, c in drains)
+
+        def isTarget(r, c, visited):
+
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return False
+
+
+            if (r, c) in visited:
+                return False
+
+            return True
+
+        for r in range(m):
+            for c in range(n):
+                if (r, c) in holes:
+                    visited.add((r, c))
+                    heapq.heappush(heap, (0, r, c))
+                elif r == 0 or r == m - 1 or c == 0 or c == n - 1:
+                    visited.add((r, c))
+                    heapq.heappush(heap, (heights[r][c], r, c))
+
+        res = [[0] * n for _ in range(m)]
+
+        while heap:
+            level, r, c = heapq.heappop(heap)
+
+            for nr, nc in [(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)]:
+                if isTarget(nr, nc, visited):
+                    visited.add((nr, nc))
+                    res[nr][nc] = max(0, level - heights[nr][nc])
+                    heapq.heappush(heap, (max(level, heights[nr][nc]), nr, nc))
+
+        return res
+```
+
+=== ID: surrounded-regions
+原题：130. Surrounded Regions（被围绕的区域）
+--- 卡 v2：🏢 大厂面试追问「不许用递归」
+原题 用会自己叫自己的小帮手 `dfs`（递归），去上下左右四格接着标记 → 改成 棋盘可能很大，递归太深会出错，所以不许用递归，要自己用一叠盘子（栈）记下还要去的格子
+面试官问：如果棋盘特别大，递归叠得太深会出错，不许用递归，你怎么改？
+题目：棋盘 `board` 的每格是 'X' 或 'O'，棋盘可能很大（比如 1000×1000）。和原题一样：上下左右连在一起、又碰到棋盘边的 'O' 留着，其余的 'O' 都改成 'X'。这次不许用递归（函数自己叫自己），因为连着的 'O' 太多时，递归叠得太深会出错。最后交出改好的棋盘 `board`。
+参数：board
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：可以这样说：还是从四条边出发找连着的 'O'，只是把递归换成自己管的栈（一叠盘子），再大的棋盘也不会因为递归太深而出错。每格最多进出栈几次，时间 O(m×n)，空间 O(m×n)。把栈换成队列，就是广度优先搜索，也一样对。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def solve(self, board: List[List[str]]) -> List[List[str]]:
+        if not board or not board[0]:
+            return board
+
+        m = len(board)
+        n = len(board[0])
+
+        def dfs(r: int, c: int) -> None:
+            stack = [(r, c)]
+            while stack:
+                r, c = stack.pop()
+                if r < 0 or r >= m or c < 0 or c >= n:
+                    continue
+                if board[r][c] != 'O':
+                    continue
+
+                board[r][c] = '#'
+
+                stack.append((r - 1, c))
+                stack.append((r + 1, c))
+                stack.append((r, c - 1))
+                stack.append((r, c + 1))
+
+        for c in range(n):
+            if board[0][c] == 'O':
+                dfs(0, c)
+            if board[m - 1][c] == 'O':
+                dfs(m - 1, c)
+
+        for r in range(m):
+            if board[r][0] == 'O':
+                dfs(r, 0)
+            if board[r][n - 1] == 'O':
+                dfs(r, n - 1)
+
+        for r in range(m):
+            for c in range(n):
+                if board[r][c] == 'O':
+                    board[r][c] = 'X'
+                elif board[r][c] == '#':
+                    board[r][c] = 'O'
+        return board
+```
+--- 卡 v3：🏢 大厂面试追问 2「被围住的 O 在哪」
+原题 把被围住的 'O' 改成 'X'，直接改棋盘 → 改成 不改棋盘，只交出所有被围住的 'O' 的位置 [行, 列]
+面试官问：我不想动棋盘，只想知道哪些位置的 O 会被围住，你怎么交出来？
+题目：给你棋盘 `board`，每格是 'X' 或 'O'。上下左右连在一起的 'O' 是一块，只要一块里有一格在棋盘最外面一圈，它就是安全的，否则就是被 'X' 围住了。棋盘不能改，交出所有被围住的 'O' 的位置 [行, 列]，按行、列从小到大排好。
+参数：board
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：还是先从四条边出发，用 `dfs` 把连着边的 O 标成 #，再扫一遍棋盘：剩下的 O 就是被围住的，记下位置，# 变回 O，棋盘就不用动了。每个格子最多处理几次，时间 O(m×n)，空间 O(m×n)（递归最深可能走遍整块）。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def capturedCells(self, board: List[List[str]]) -> List[List[int]]:
+        if not board or not board[0]:
+            return []
+
+        m = len(board)
+        n = len(board[0])
+
+        def dfs(r: int, c: int) -> None:
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return
+            if board[r][c] != 'O':
+                return
+
+            board[r][c] = '#'
+
+            dfs(r - 1, c)
+            dfs(r + 1, c)
+            dfs(r, c - 1)
+            dfs(r, c + 1)
+
+        for c in range(n):
+            if board[0][c] == 'O':
+                dfs(0, c)
+            if board[m - 1][c] == 'O':
+                dfs(m - 1, c)
+
+        for r in range(m):
+            if board[r][0] == 'O':
+                dfs(r, 0)
+            if board[r][n - 1] == 'O':
+                dfs(r, n - 1)
+
+        res = []
+        for r in range(m):
+            for c in range(n):
+                if board[r][c] == 'O':
+                    res.append([r, c])
+                elif board[r][c] == '#':
+                    board[r][c] = 'O'
+        return res
+```
+--- 卡 v5：🏢 大厂面试追问 3「围棋提子」
+原题 棋盘四条边都是出口：连着边的 'O' 留着，其他被 X 围住的 'O' 改成 'X' → 改成 像围棋提子：棋盘边不是出口，只有空位 '.' 才是「气」，没有气的白子 'O' 整块被提掉，变成 '.'
+面试官问：如果像围棋那样，棋盘边不算出口，只有空位才是白子的气，没有气的白子整块被提掉，怎么改？
+题目：棋盘 `board` 里 'X' 是黑子，'O' 是白子，'.' 是空位。上下左右连在一起的白子是一块；一块白子只要旁边（上下左右）挨着任何一个空位，就有「气」，会活下来；棋盘边不算气。没有气的整块白子要被提掉，变成 '.'。交出提子以后的棋盘。
+参数：board
+「面试时这样说」写的复杂度：时间 O(m·n) · 空间 O(m·n)
+「面试时这样说」原文：原来出口是四条边，从边出发标记安全的 O；现在出口是空位，只要把起点换成每个空位的四个邻居，其他的标记和最后的统一处理都不用改。每个格子最多访问常数次，时间 O(m·n)；递归最深可能到 m·n，空间 O(m·n)，想省栈可以改成自己用栈。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def captureStones(self, board: List[List[str]]) -> List[List[str]]:
+        if not board or not board[0]:
+            return board
+
+        m = len(board)
+        n = len(board[0])
+
+        def dfs(r: int, c: int) -> None:
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return
+            if board[r][c] != 'O':
+                return
+
+            board[r][c] = '#'
+
+            dfs(r - 1, c)
+            dfs(r + 1, c)
+            dfs(r, c - 1)
+            dfs(r, c + 1)
+
+        for r in range(m):
+            for c in range(n):
+                if board[r][c] == '.':
+                    dfs(r - 1, c)
+                    dfs(r + 1, c)
+                    dfs(r, c - 1)
+                    dfs(r, c + 1)
+
+        for r in range(m):
+            for c in range(n):
+                if board[r][c] == 'O':
+                    board[r][c] = '.'
+                elif board[r][c] == '#':
+                    board[r][c] = 'O'
+
+        return board
+```
+--- 卡 v6：🧭 方向练习 1「最大的飞地」
+原题 把被 X 围住的 O 改成 X，碰到棋盘边的 O 留着不动 → 改成 格子是 1（陆地）和 0（水），问碰不到棋盘边的陆地块里，最大的一块有几格
+面试官问：如果格子是 1（陆地）和 0（水），要问碰不到棋盘边的陆地块里，最大的一块有几格，怎么做？
+题目：给你一张 `board`，1 是陆地，0 是水。上下左右挨着的陆地连成一块。碰到棋盘边（第一行、最后一行、第一列或最后一列）的陆地块可以走出去；碰不到边的陆地块叫飞地。交出面积最大的那块飞地有几格，没有飞地就交出 0。
+参数：board
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：原题先从四条边把能走出去的区域标掉，剩下的就是被围住的。这里一样先标掉碰到边的陆地，再扫一遍剩下的陆地，让 `dfs` 数出每一块的面积，取最大的。每个格子最多被标记一次，时间 O(m×n)；递归最深可能到 m×n，空间 O(m×n)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def largestEnclave(self, board: List[List[int]]) -> int:
+        if not board or not board[0]:
+            return 0
+
+        m = len(board)
+        n = len(board[0])
+
+        def dfs(r: int, c: int) -> int:
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return 0
+            if board[r][c] != 1:
+                return 0
+
+            board[r][c] = 2
+
+            return 1 + dfs(r - 1, c) + dfs(r + 1, c) + dfs(r, c - 1) + dfs(r, c + 1)
+
+        for c in range(n):
+            if board[0][c] == 1:
+                dfs(0, c)
+            if board[m - 1][c] == 1:
+                dfs(m - 1, c)
+
+        for r in range(m):
+            if board[r][0] == 1:
+                dfs(r, 0)
+            if board[r][n - 1] == 1:
+                dfs(r, n - 1)
+
+        best = 0
+        for r in range(m):
+            for c in range(n):
+                if board[r][c] == 1:
+                    best = max(best, dfs(r, c))
+
+        return best
+```
+--- 卡 v7：🧭 方向练习 2「三种颜色的围棋」
+原题 棋盘上只有黑子 'X' 和白子 'O'，被黑子围住（碰不到边）的白子全变黑 → 改成 棋盘上多了红子 'R'：白子只有碰不到边、也没挨着红子，被黑子完全围住时才变黑
+面试官问：如果棋盘上除了黑子和白子，还有红子，只有被黑子完全围住的白子才变黑，碰到边或红子的保持不动，怎么做？
+题目：给你棋盘 `board`：'X' 是黑子，'O' 是白子，'R' 是红子。上下左右挨着的白子连成一块。碰到棋盘边、或者挨着红子的白子块保持不动；其余白子块（四周只有黑子）全部变成 'X'。交出改完的棋盘。
+参数：board
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：原题先从边上标出安全的白子，其余统一改掉。现在多了红子，安全的条件变成「碰到边或碰到非黑子」，所以改成一块一块处理：`dfs` 一边把白子标成「#」并收进 `block`，一边告诉我这块有没有碰到边或红子；没碰到就整块改成 'X'。每个格子只进一块一次，时间 O(m×n)，空间 O(m×n)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def solve(self, board: List[List[str]]) -> List[List[str]]:
+        if not board or not board[0]:
+            return board
+
+        m = len(board)
+        n = len(board[0])
+
+        def dfs(r: int, c: int, block) -> bool:
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return True
+            if board[r][c] == 'X' or board[r][c] == '#':
+                return False
+            if board[r][c] != 'O':
+                return True
+
+            board[r][c] = '#'
+            block.append((r, c))
+
+            touched = False
+            for nr, nc in [(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)]:
+                if dfs(nr, nc, block):
+                    touched = True
+            return touched
+
+        for r in range(m):
+            for c in range(n):
+                if board[r][c] == 'O':
+                    block = []
+                    if not dfs(r, c, block):
+                        for br, bc in block:
+                            board[br][bc] = 'X'
+
+        for r in range(m):
+            for c in range(n):
+                if board[r][c] == '#':
+                    board[r][c] = 'O'
+
+        return board
+```
+--- 卡 v8：🧭 方向练习 3「落子后被围住几块」
+原题 棋盘是现成的，一次把被围住的白子块都找出来 → 改成 白子一个一个落到棋盘上，每落一子都要马上说出现在有几块白子被围住
+面试官问：如果白子是一个一个落到棋盘上的，每落一子都要马上说出现在有几块白子被围住，不能每次重搜，怎么做？
+题目：`board` 是棋盘，'X' 是黑子，'O' 是已经落下的白子。再给你落子顺序 `drops`，每项 [行, 列] 是在那一格落下一个白子（那格原来是 'X'，每格最多落一次）。连在一起的白子算一块，碰不到棋盘边的块叫被围住。每落一子，记下当时被围住的块数，交出这些数。
+参数：board、drops
+「面试时这样说」写的复杂度：时间 O((m×n+k)×α) · 空间 O(m×n)
+「面试时这样说」原文：每落一子都重新搜整个棋盘要 O(m×n)，落 k 子就是 O(k×m×n)。改用并查集：棋盘外面当成一个边界点，落子时只和上下左右四个邻居、边界点合并，每次合并成功让被围住的块数减 1。每次接近 O(1)，总时间约 O((m×n+k)×α)，空间 O(m×n)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def enclosedAfterDrops(self, board: List[List[str]], drops: List[List[int]]) -> List[int]:
+        if not board or not board[0]:
+            return []
+
+        m = len(board)
+        n = len(board[0])
+
+        parent = list(range(m * n + 1))
+        inside = 0
+
+        def find(x: int) -> int:
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+
+        def union(a: int, b: int) -> None:
+            nonlocal inside
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                parent[ra] = rb
+                inside -= 1
+
+        def join(r: int, c: int, me: int) -> None:
+            if r < 0 or r >= m or c < 0 or c >= n:
+                union(me, m * n)
+                return
+            if board[r][c] != 'O':
+                return
+            union(me, r * n + c)
+
+        def put(r: int, c: int) -> None:
+            nonlocal inside
+            board[r][c] = 'O'
+            inside += 1
+            me = r * n + c
+            join(r - 1, c, me)
+            join(r + 1, c, me)
+            join(r, c - 1, me)
+            join(r, c + 1, me)
+
+        for r in range(m):
+            for c in range(n):
+                if board[r][c] == 'O':
+                    put(r, c)
+
+        res = []
+        for r, c in drops:
+            put(r, c)
+            res.append(inside)
+
+        return res
+```
+--- 卡 u0：⬆️ 升级追问 1「上下贯通的最小块」
+原题 数一数连着棋盘边的 'O' 一共有几块，棋盘四条边都算是出口 → 改成 只看有没有同时碰到最上面一行和最下面一行的 'O' 块，交出其中最小的一块有几格
+面试官问：刚才数的是碰到边的块，如果只算上下贯通的 'O' 块，其中最小的一块有几格？
+题目：棋盘 `board` 的每格是 'X' 或 'O'，上下左右挨着的 'O' 连在一起算一块。如果一块 'O' 既碰到最上面一行，又碰到最下面一行，就算贯通（只有一行时，这一行既是最上面也是最下面）。在所有贯通的块里，交出格子最少的那一块有几格；没有贯通的块就交出 0。
+参数：board
+「面试时这样说」写的复杂度：时间 O(m·n) · 空间 O(m·n)
+「面试时这样说」原文：上一张卡数碰到边的块有几块。现在要找最窄的通道：只从最上面一行出发，用同一个 `dfs` 走完一块，顺手数格数 `size`、看有没有走到最后一行，不用把每块先存起来再比。每格只标记一次，时间 O(m·n)，空间 O(m·n)（递归和标记）。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def smallestPassage(self, board: List[List[str]]) -> int:
+        if not board or not board[0]:
+            return 0
+
+        m = len(board)
+        n = len(board[0])
+        touch_bottom = False
+        size = 0
+
+        def dfs(r: int, c: int) -> None:
+            nonlocal touch_bottom, size
+            if r < 0 or r >= m or c < 0 or c >= n:
+                return
+            if board[r][c] != 'O':
+                return
+
+            board[r][c] = '#'
+            size += 1
+            if r == m - 1:
+                touch_bottom = True
+
+            dfs(r - 1, c)
+            dfs(r + 1, c)
+            dfs(r, c - 1)
+            dfs(r, c + 1)
+
+        best = 0
+        for c in range(n):
+            if board[0][c] == 'O':
+                touch_bottom = False
+                size = 0
+                dfs(0, c)
+                if touch_bottom and (best == 0 or size < best):
+                    best = size
+
+        return best
+```
+
+=== ID: course-schedule
+原题：207. Course Schedule（课程表）
+--- 卡 v2：🏢 大厂面试追问「找出绕圈的课」
+原题 只判断能不能把所有课都学完，交出 True 或 False → 改成 学不完时，把绕成圈的那几门课找出来，从小到大交出；学得完就交出空列表（保证最多只有一个圈）
+面试官问：如果学不完，能不能把绕成圈的那几门课找出来告诉我？
+题目：有 `numCourses` 门课，编号从 0 开始。`prerequisites` 里每个 [a, b] 表示学 a 之前要先学完 b。保证这些要求最多只绕成一个圈。如果有圈，把圈上的课从小到大交出来；没有圈（所有课都能学完），就交出空列表 []。
+参数：numCourses、prerequisites
+「面试时这样说」写的复杂度：时间 O(V+E) · 空间 O(V+E)
+「面试时这样说」原文：可以这样说：还是 DFS 三色标记找环，额外用一个列表记下当前这条递归路径；遇到「正在访问」的点时，路径上从它开始的那一段就是环。每门课、每条要求只看一次，时间 O(V+E)，空间 O(V+E)（V 是课数，E 是要求数）。
+答案代码：
+```python
+from typing import List
+from collections import defaultdict
+
+class Solution:
+    def findCycle(self, numCourses: int, prerequisites: List[List[int]]) -> List[int]:
+        graph = defaultdict(list)
+        for a, b in prerequisites:
+            graph[a].append(b)
+
+        state = [0] * numCourses
+        path = []
+        cycle = []
+
+        def dfs(course):
+            if state[course] == 1:
+                cycle.extend(path[path.index(course):])
+                return False
+            if state[course] == 2:
+                return True
+
+            state[course] = 1
+            path.append(course)
+            for pre in graph[course]:
+                if dfs(pre) == False:
+                    return False
+            state[course] = 2
+            path.pop()
+            return True
+
+        for c in range(numCourses):
+            if dfs(c) == False:
+                return sorted(cycle)
+        return []
+```
+--- 卡 v3：🏢 大厂面试追问 2「只想学一门课」
+原题 每一门课都要能学完，所以要把所有课都检查一遍 → 改成 只想学一门课 `target`：只看它和它的先修课能不能学完，别的课有没有圈不管
+面试官问：如果我只想上其中一门课，别的课有没有绕圈我不管，这一门能学完吗？
+题目：有 `numCourses` 门课，编号 0 到 numCourses-1，`prerequisites` 里每个 [a, b] 表示学 a 前要先学 b。你只想学课 `target`：它和它的先修课（先修的先修也算）能全部学完，交出 True，否则交出 False。别的课有没有绕圈不用管。
+参数：numCourses、prerequisites、target
+「面试时这样说」写的复杂度：时间 O(V+E) · 空间 O(V+E)
+「面试时这样说」原文：沿用原来的三色标记 `dfs`，只是不再检查每一门课，只从 target 出发查它的先修链，有圈就交出 False。每门课最多查一次，时间 O(V+E)，空间 O(V+E)（名单加递归）。
+答案代码：
+```python
+from typing import List
+from collections import defaultdict
+
+class Solution:
+    def canFinishOne(self, numCourses: int, prerequisites: List[List[int]], target: int) -> bool:
+        graph = defaultdict(list)
+        for a, b in prerequisites:
+            graph[a].append(b)
+
+        state = [0] * numCourses
+
+        def dfs(course):
+            if state[course] == 1:
+                return False
+            if state[course] == 2:
+                return True
+
+            state[course] = 1
+            for pre in graph[course]:
+                if dfs(pre) == False:
+                    return False
+            state[course] = 2
+            return True
+
+        return dfs(target)
+```
+--- 卡 v5：🏢 大厂面试追问 3「第一条出问题的要求」
+原题 先修要求一次全给你，只问能不能把所有课都学完 → 改成 先修要求按顺序一条一条发来，问发到第几条时第一次学不完（前几条就已经绕圈了）
+面试官问：如果先修要求是一条一条发来的，怎么最快知道发到第几条时开始学不完？
+题目：有 `numCourses` 门课，编号 0 到 numCourses-1。`prerequisites` 里每个 [a, b] 表示学 a 前要先学 b，要求是按顺序一条一条发来的。交出最小的 k，使得只看前 k 条要求就已经学不完了；如果全部要求都能学完，交出 -1。
+参数：numCourses、prerequisites
+「面试时这样说」写的复杂度：时间 O((V+E)·log E) · 空间 O(V+E)
+「面试时这样说」原文：最笨的办法是每发来一条就重新检查一遍，最坏要检查 E 次。但圈一旦出现就不会消失，条数越多越容易学不完，所以可以二分：试前 mid 条，能学完答案在后面，学不完答案在 mid 或更前面。只检查 O(log E) 次，每次 O(V+E)，总时间 O((V+E)·log E)，空间 O(V+E)。
+答案代码：
+```python
+from typing import List
+from collections import defaultdict
+
+class Solution:
+    def firstBadRequirement(self, numCourses: int, prerequisites: List[List[int]]) -> int:
+        if self.canFinish(numCourses, prerequisites):
+            return -1
+
+        lo, hi = 1, len(prerequisites)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if self.canFinish(numCourses, prerequisites[:mid]):
+                lo = mid + 1
+            else:
+                hi = mid
+        return lo
+
+    def canFinish(self, numCourses: int, prerequisites: List[List[int]]) -> bool:
+        graph = defaultdict(list)
+        for a, b in prerequisites:
+            graph[a].append(b)
+
+        state = [0] * numCourses
+
+        def dfs(course):
+            if state[course] == 1:
+                return False
+            if state[course] == 2:
+                return True
+
+            state[course] = 1
+            for pre in graph[course]:
+                if dfs(pre) == False:
+                    return False
+            state[course] = 2
+            return True
+
+        for c in range(numCourses):
+            if dfs(c) == False:
+                return False
+        return True
+```
+--- 卡 v6：🧭 方向练习 1「每门课的先修链有多长」
+原题 只问能不能把所有课都学完，交出 True 或 False → 改成 不只问能不能，而是问每门课沿着先修关系一路数下去最长有几门；陷进圈的课写 -1
+面试官问：如果不只问能不能学完，而是问每门课沿着先修关系一路往下数，最长能数到几门课，绕圈的课怎么处理？
+题目：有 `numCourses` 门课，编号从 0 开始。`prerequisites` 里每个 [a, b] 表示学课 a 之前要先学课 b。对每门课，沿着先修关系一路往下数：它自己、它的先修课、先修课的先修课……最长能数到几门课（算上自己）？如果它的先修关系会绕圈，就写 -1。交出这些数组成的列表。
+参数：numCourses、prerequisites
+「面试时这样说」写的复杂度：时间 O(课数 + 要求数) · 空间 O(课数 + 要求数)
+「面试时这样说」原文：原题发现一门课绕圈就整体交出 False。现在每门课都要回答，不能提前结束：照用 `state` 三种标签，让 `dfs` 查完一门课后算出链长 = 先修课里最长的链长 + 1，记进 `depth`；陷进圈的课写 -1。每门课和每条要求最多处理一次，时间 O(课数 + 要求数)，空间 O(课数 + 要求数)。
+答案代码：
+```python
+from typing import List
+from collections import defaultdict
+
+class Solution:
+    def chainLengths(self, numCourses: int, prerequisites: List[List[int]]) -> List[int]:
+        graph = defaultdict(list)
+        for a, b in prerequisites:
+            graph[a].append(b)
+
+        state = [0] * numCourses
+        depth = [0] * numCourses
+
+        def dfs(course):
+            if state[course] == 1:
+                return False
+            if state[course] == 2:
+                return True
+
+            state[course] = 1
+            longest = 0
+            for pre in graph[course]:
+                if dfs(pre) == False:
+                    return False
+                longest = max(longest, depth[pre])
+            depth[course] = longest + 1
+            state[course] = 2
+            return True
+
+        res = []
+        for c in range(numCourses):
+            if dfs(c) == False:
+                res.append(-1)
+            else:
+                res.append(depth[c])
+        return res
+```
+--- 卡 v8：🧭 方向练习 3「T 个学期最多学几门」
+原题 每个学期想学几门学几门，只问能不能把所有课都学完 → 改成 每学期最多只能学 k 门，一共只有 T 个学期，要在能学的课里挑着学，问最多能学完几门课
+面试官问：如果每学期最多只能学 k 门课，一共只有 T 个学期，要在能学的课里挑着学，问最多能学完几门课，怎么做？
+题目：有 `numCourses` 门课，编号从 0 开始。`prerequisites` 里每个 [a, b] 表示学课 a 之前要先学课 b，要在以前的学期学完才行。每个学期最多学 `k` 门课，一共只有 `T` 个学期。问最多能学完几门课？
+参数：numCourses、prerequisites、k、T
+「面试时这样说」写的复杂度：时间 O(2^n × C(n,k) × n) · 空间 O(2^n)
+「面试时这样说」原文：不能再「能学的都学」，要挑。课很少时用状态压缩：用一个二进制数表示哪些课学完了，一学期一学期做广度优先搜索，每学期在能学的课里挑 min(k, 能学的数量) 门（多学不吃亏），用集合去重。状态最多 2^n 个，每个状态最多 C(n,k) 种挑法，时间约 O(2^n × C(n,k) × n)，空间 O(2^n)。
+答案代码：
+```python
+from typing import List
+from collections import defaultdict
+
+class Solution:
+    def mostCourses(self, numCourses: int, prerequisites: List[List[int]], k: int, T: int) -> int:
+        graph = defaultdict(list)
+        for a, b in prerequisites:
+            graph[a].append(b)
+
+        def canTake(course, done):
+            if done >> course & 1:
+                return False
+            for pre in graph[course]:
+                if not done >> pre & 1:
+                    return False
+            return True
+
+        best = 0
+        queue = deque([(0, 0)])
+        seen = {0}
+
+        while queue:
+            done, term = queue.popleft()
+            best = max(best, bin(done).count('1'))
+            if term == T:
+                continue
+
+            ready = []
+            for c in range(numCourses):
+                if canTake(c, done):
+                    ready.append(c)
+
+            for pick in itertools.combinations(ready, min(k, len(ready))):
+                nxt = done
+                for c in pick:
+                    nxt |= 1 << c
+                if nxt not in seen:
+                    seen.add(nxt)
+                    queue.append((nxt, term + 1))
+        return best
+```
+--- 卡 u0：⬆️ 升级追问 1「选修够数就能学」
+原题 每门课的先修课都要全部学完，才能学这门课 → 改成 每门课只要学完先修课里的 `need` 规定的门数就能学，交出能学完的课有几门
+面试官问：刚才这题如果一门课只要学完先修课里的几门就行，不用全学完，能学完几门课怎么数？
+题目：有 `numCourses` 门课，编号从 0 开始。`prerequisites` 里每个 [a, b] 表示 b 是 a 的先修课（各不相同）。`need` 里第 i 个数，是学课 i 之前，它的先修课里至少要学完几门（不超过它的先修课总数，是 0 就能直接学）。互相等着、绕成圈学不了的课算学不完。交出能学完的课一共有几门。
+参数：numCourses、prerequisites、need
+「面试时这样说」写的复杂度：时间 O(V + E) · 空间 O(V + E)
+「面试时这样说」原文：上一张卡要先修课全学完，沿着先修课往下查有没有圈。现在只要学完 `need` 里规定的几门，往下查不准：圈上的课可能有圈外的门路。关键一招：反过来，从够条件的课出发，学完就让后面的课还差的数减 1，减到 0 就能学。每条先修关系只用一次，时间 O(V + E)，空间 O(V + E)。
+答案代码：
+```python
+from typing import List
+from collections import defaultdict
+
+class Solution:
+    def countLearnable(self, numCourses: int, prerequisites: List[List[int]], need: List[int]) -> int:
+        graph = defaultdict(list)
+        for a, b in prerequisites:
+            graph[b].append(a)
+
+        left = need[:]
+        state = [0] * numCourses
+
+        def dfs(course):
+            state[course] = 2
+            for nxt in graph[course]:
+                left[nxt] -= 1
+                if left[nxt] == 0:
+                    dfs(nxt)
+
+        for c in range(numCourses):
+            if need[c] == 0:
+                dfs(c)
+        return state.count(2)
+```
+
+=== ID: course-schedule-ii
+原题：210. Course Schedule II（课程表 II）
+--- 卡 v2：🏢 大厂面试追问「最少几个月上完」
+原题 只要交出一种上课顺序，不管每门课要上多久 → 改成 每门课要上的月数写在 `time` 里，没有先后要求的课可以同时上，问最少几个月能全部上完
+面试官问：如果每门课要上的时间不一样，没有先后要求的课可以同时上，最少多久能全部上完？
+题目：有 `numCourses` 门课，`prerequisites` 里每一对 [a, b] 表示上 a 之前要先上完 b。`time` 里第 i 个数是课 i 要上几个月。只要先修课都上完了，好几门课可以同时上。交出最少几个月能把课全部上完；先修课绕成圈、永远上不完的话，交出 -1。
+参数：numCourses、prerequisites、time
+「面试时这样说」写的复杂度：时间 O(V+E) · 空间 O(V+E)
+「面试时这样说」原文：可以这样说：这是在没有圈的有向图里找最长的路（关键路径）。DFS 后序时，一门课的完成时间等于自己的时间加上后面最长的那条路。每门课、每条要求只算一次，时间 O(V+E)，空间 O(V+E)。也可以按入度做拓扑排序，一层层往后推。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def minimumTime(self, numCourses: int, prerequisites: List[List[int]], time: List[int]) -> int:
+        graph = [[] for i in range(numCourses)]
+        for a, b in prerequisites:
+            graph[b].append(a)
+
+
+        state = [0] * numCourses
+        finish = time.copy()
+        has_cycle = False
+
+        def dfs(course: int):
+            nonlocal has_cycle
+            if has_cycle:
+                return
+
+            if state[course] == 1:
+                has_cycle = True
+                return
+            if state[course] == 2:
+                return
+
+            state[course] = 1
+            for nxt in graph[course]:
+                dfs(nxt)
+                finish[course] = max(finish[course], time[course] + finish[nxt])
+            state[course] = 2
+
+        for c in range(numCourses):
+            if state[c] == 0:
+                dfs(c)
+
+        if has_cycle:
+            return -1
+
+        return max(finish)
+```
+--- 卡 v3：🏢 大厂面试追问 2「学这门课要先学什么」
+原题 给所有课排出一个能学完的顺序 → 改成 只想学课 `target`：交出要先学的所有课（先修的先修也算），从小到大排好
+面试官问：如果我想学某一门课，要先把哪些课学完，能一次都告诉我吗？
+题目：有 `numCourses` 门课，编号 0 到 numCourses-1，`prerequisites` 里每个 [a, b] 表示学 a 前要先学 b。你想学课 `target`，交出要先学完的所有课（先修的先修也算，不含 `target` 自己），从小到大排好；不用先学别的课交出 []；先修课里绕了圈、学不完就交出 [-1]。
+参数：numCourses、prerequisites、target
+「面试时这样说」写的复杂度：时间 O(V+E) · 空间 O(V+E)
+「面试时这样说」原文：先修名单改成「学这门课要先学谁」，只从 target 出发做一遍 `dfs`，沿途走到的课就是要先学的课，有圈就交出 [-1]。每门课最多走一次，时间 O(V+E)，空间 O(V+E)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def mustTakeBefore(self, numCourses: int, prerequisites: List[List[int]], target: int) -> List[int]:
+        graph = [[] for i in range(numCourses)]
+        for a, b in prerequisites:
+            graph[a].append(b)
+
+
+        state = [0] * numCourses
+        order = []
+        has_cycle = False
+
+        def dfs(course: int):
+            nonlocal has_cycle
+            if has_cycle:
+                return
+
+            if state[course] == 1:
+                has_cycle = True
+                return
+            if state[course] == 2:
+                return
+
+            state[course] = 1
+            for nxt in graph[course]:
+                dfs(nxt)
+            state[course] = 2
+            order.append(course)
+
+        dfs(target)
+
+        if has_cycle:
+            return [-1]
+
+        order.remove(target)
+        return sorted(order)
+```
+--- 卡 v5：🏢 大厂面试追问 3「字典序最小的课表」
+原题 交出任何一种能把课学完的上课顺序（有好几种时，交出哪种都行） → 改成 有好几种上课顺序时，交出字典序最小的那一种：从左往右比，第一个不一样的位置上课号更小的算更小
+面试官问：如果有好几种合法的上课顺序，你能交出字典序最小的那一种吗？
+题目：有 `numCourses` 门课，编号 0 到 numCourses-1。`prerequisites` 里每对 [a, b] 表示上 a 之前要先上 b。交出一种能把所有课都上完的顺序；如果有好几种，交出字典序最小的那一种（从左往右比，第一个不同的位置上课号更小的顺序更小）；排不出来就交出 []。
+参数：numCourses、prerequisites
+「面试时这样说」写的复杂度：时间 O((V+E)·log V) · 空间 O(V+E)
+「面试时这样说」原文：原来的 DFS 能得到一种合法顺序，但不一定最小。要字典序最小，就用拓扑排序：每次从现在能上的课里挑编号最小的，用最小堆一下就能取出。每上完一门，就把后面课的「还差几门先修」减 1，减到 0 放进堆。时间 O((V+E)·log V)，空间 O(V+E)。
+答案代码：
+```python
+from typing import List
+import heapq
+
+class Solution:
+    def findOrder(self, numCourses: int, prerequisites: List[List[int]]) -> List[int]:
+        graph = [[] for i in range(numCourses)]
+        indeg = [0] * numCourses
+        for a, b in prerequisites:
+            graph[b].append(a)
+            indeg[a] += 1
+
+        order = []
+        ready = [c for c in range(numCourses) if indeg[c] == 0]
+        heapq.heapify(ready)
+
+        while ready:
+            course = heapq.heappop(ready)
+            order.append(course)
+            for nxt in graph[course]:
+                indeg[nxt] -= 1
+                if indeg[nxt] == 0:
+                    heapq.heappush(ready, nxt)
+
+        if len(order) < numCourses:
+            return []
+
+        return order
+```
+--- 卡 v6：🧭 方向练习 1「从右往左读的词典」
+原题 先修关系直接给：每对 [a, b] 说「上 a 之前要先上 b」，课是编号 → 改成 先修关系藏在单词里：给一组排好序的外星单词（外星人从最后一个字母往前比），要推出字母的先后顺序
+面试官问：如果不直接给先修要求，而是给一组排好序的外星单词，要你推出字母的先后顺序，你怎么做？
+题目：外星人的词典里单词已经排好序，但他们比两个单词是从最后一个字母往前比的（像押韵词典）：先看最后一个字母，一样再看倒数第二个；一个单词是另一个的结尾时，短的排前面。给你排好序的 `words`，交出所有出现过的字母从小到大连成的字符串。保证要么排不出来，要么只有一种排法；排不出来交出 ""。
+参数：words
+「面试时这样说」写的复杂度：时间 O(所有字母数) · 空间 O(字母种类 + 边数)
+「面试时这样说」原文：原来的图是现成的，现在要自己建：把相邻两个单词倒过来比，第一个不同的位置给一条边，再对字母做拓扑排序（`dfs` 加倒过来）。建图扫一遍所有字母，排序走一遍点和边，时间 O(所有字母数)，空间 O(字母种类 + 边数)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def foreignDictionary(self, words: List[str]) -> str:
+        graph = {c: [] for w in words for c in w}
+        for i in range(len(words) - 1):
+            w1, w2 = words[i][::-1], words[i + 1][::-1]
+            if len(w1) > len(w2) and w1.startswith(w2):
+                return ""
+            for a, b in zip(w1, w2):
+                if a != b:
+                    graph[a].append(b)
+                    break
+
+        state = {c: 0 for c in graph}
+        order = []
+        has_cycle = False
+
+        def dfs(ch: str):
+            nonlocal has_cycle
+            if has_cycle:
+                return
+
+            if state[ch] == 1:
+                has_cycle = True
+                return
+            if state[ch] == 2:
+                return
+
+            state[ch] = 1
+            for nxt in graph[ch]:
+                dfs(nxt)
+            state[ch] = 2
+            order.append(ch)
+
+        for c in graph:
+            if state[c] == 0:
+                dfs(c)
+
+        if has_cycle:
+            return ""
+
+        order.reverse()
+        return "".join(order)
+```
+--- 卡 v7：🧭 方向练习 2「分组连着上的课表」
+原题 只有课与课之间的先修要求，哪几门课排在一起没有任何限制 → 改成 课分成几个小组，同一组的课必须连着上，同时还有课与课之间的先修要求，交出一种顺序
+面试官问：如果课分成几个小组，同一组的课必须连着上，同时还有先修要求，你怎么排出一个顺序？
+题目：有 `numCourses` 门课，`group[c]` 是课 c 所在的组号（0 到 numCourses-1）。`prerequisites` 里每对 [a, b] 表示上 a 之前要先上 b。同一组的课必须连着上（中间不能插别的组的课）。交出一种能把课全部上完的顺序，排不出来交出 []。保证要么排不出来，要么只有一种排法。
+参数：numCourses、group、prerequisites
+「面试时这样说」写的复杂度：时间 O(课数 + 要求数) · 空间 O(课数 + 要求数)
+「面试时这样说」原文：一次拓扑排序管不住「同组连着」。我做两层：跨组的要求变成组与组之间的边，先给组排序；同组的要求留在组内，再给每组各排一次，最后按组序接起来。每条边、每个点只处理一遍，时间 O(课数 + 要求数)，空间 O(课数 + 要求数)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def findOrder(self, numCourses: int, group: List[int], prerequisites: List[List[int]]) -> List[int]:
+        graph = [[] for i in range(2 * numCourses)]
+        for a, b in prerequisites:
+            if group[a] == group[b]:
+                graph[b].append(a)
+            else:
+                graph[numCourses + group[b]].append(numCourses + group[a])
+
+        def sort(nodes: List[int]) -> List[int]:
+            state = {c: 0 for c in nodes}
+            order = []
+            has_cycle = False
+
+            def dfs(course: int):
+                nonlocal has_cycle
+                if has_cycle:
+                    return
+
+                if state[course] == 1:
+                    has_cycle = True
+                    return
+                if state[course] == 2:
+                    return
+
+                state[course] = 1
+                for nxt in graph[course]:
+                    dfs(nxt)
+                state[course] = 2
+                order.append(course)
+
+            for c in nodes:
+                if state[c] == 0:
+                    dfs(c)
+
+            if has_cycle:
+                return []
+
+            order.reverse()
+            return order
+
+        members = defaultdict(list)
+        for c in range(numCourses):
+            members[group[c]].append(c)
+
+        groupOrder = sort([numCourses + g for g in members])
+        if not groupOrder:
+            return []
+
+        res = []
+        for g in groupOrder:
+            part = sort(members[g - numCourses])
+            if not part:
+                return []
+            res += part
+        return res
+```
+--- 卡 v8：🧭 方向练习 3「最少学期的上课计划」
+原题 没有人数限制，只要交出一种能学完的顺序，一学期学几门都行 → 改成 每学期最多只能学 `k` 门课，交出学期最少的上课计划（每个学期学哪几门）
+面试官问：如果每学期最多只能学 k 门课，要怎么算出最少几个学期，并给出具体的上课计划？
+题目：有 `numCourses` 门课（编号 0 到 numCourses-1），`prerequisites` 里每对 [a, b] 表示上 a 之前要先上 b。每学期最多学 `k` 门课，先修课要在更早的学期学完。交出学期最少的上课计划：每个学期学哪几门（课号从小到大）。有好几种时，一个学期一个学期地比，课号列表更小的更好（前半截一样时短的更小）。学不完交出 []。
+参数：numCourses、prerequisites、k
+「面试时这样说」写的复杂度：时间 O(3^n) · 空间 O(2^n)
+「面试时这样说」原文：每学期学 k 门时，光排顺序不够，还要挑学哪几门，贪心（比如先学后面链最长的）不一定对。数据小时用状态压缩：`mask` 表示学完了哪些课，`left[mask]` 是还要几个学期，每个状态枚举能学的课的子集，总共 3 的 n 次方个，时间 O(3^n)，空间 O(2^n)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def findPlan(self, numCourses: int, prerequisites: List[List[int]], k: int) -> List[List[int]]:
+        graph = [[] for i in range(numCourses)]
+        need = [0] * numCourses
+        for a, b in prerequisites:
+            graph[b].append(a)
+            need[a] |= 1 << b
+
+        state = [0] * numCourses
+        has_cycle = False
+
+        def dfs(course: int):
+            nonlocal has_cycle
+            if has_cycle:
+                return
+
+            if state[course] == 1:
+                has_cycle = True
+                return
+            if state[course] == 2:
+                return
+
+            state[course] = 1
+            for nxt in graph[course]:
+                dfs(nxt)
+            state[course] = 2
+
+        for c in range(numCourses):
+            if state[c] == 0:
+                dfs(c)
+
+        if has_cycle:
+            return []
+
+        def options(mask: int):
+            avail = [c for c in range(numCourses) if not mask >> c & 1 and need[c] & mask == need[c]]
+            res = []
+            for sub in range(1, 1 << len(avail)):
+                pick = [avail[i] for i in range(len(avail)) if sub >> i & 1]
+                if len(pick) <= k:
+                    res.append((pick, mask | sum(1 << c for c in pick)))
+            return res
+
+        full = (1 << numCourses) - 1
+        left = {full: 0}
+        for mask in range(full - 1, -1, -1):
+            left[mask] = min(left[nxt] + 1 for pick, nxt in options(mask))
+
+        plan = []
+        mask = 0
+        while mask != full:
+            pick, mask = min((pick, nxt) for pick, nxt in options(mask) if left[nxt] + 1 == left[mask])
+            plan.append(pick)
+        return plan
+```
+--- 卡 u0：⬆️ 升级追问 1「字典序最小的毕业倒序」
+原题 保证上课顺序只有一种，把它倒过来（最后学的课排最前面）交出 → 改成 上课顺序可能有好几种，交出倒过来以后字典序最小的那一种
+面试官问：刚才这题如果上课顺序有好几种，倒过来以后要字典序最小的那一种，怎么排？
+题目：有 `numCourses` 门课，编号 0 到 numCourses-1，`prerequisites` 里每个 [a, b] 表示学 a 前要先学 b。上课顺序可能有好几种，把每一种倒过来（最后学的课排最前面）以后，交出字典序最小的那一个：从左往右比，第一个不一样的位置上课号更小的算更小。学不完就交出 []。
+参数：numCourses、prerequisites
+「面试时这样说」写的复杂度：时间 O(V log V + E) · 空间 O(V + E)
+「面试时这样说」原文：上一张卡靠「顺序只有一种」，用 dfs 排好再倒过来。顺序有好几种时，把字典序最小的正序倒过来并不是最小的倒序。关键一招：直接倒着排，用堆每次取「没有别的课再等它」的课里编号最小的，取完让它的先修课少一门被等。每门课进出堆一次，时间 O(V log V + E)，空间 O(V + E)。
+答案代码：
+```python
+from typing import List
+import heapq
+
+class Solution:
+    def graduateOrder(self, numCourses: int, prerequisites: List[List[int]]) -> List[int]:
+        graph = [[] for i in range(numCourses)]
+        wait = [0] * numCourses
+        for a, b in prerequisites:
+            graph[a].append(b)
+            wait[b] += 1
+
+        order = []
+        heap = []
+
+        for c in range(numCourses):
+            if wait[c] == 0:
+                heapq.heappush(heap, c)
+
+        while heap:
+            course = heapq.heappop(heap)
+            order.append(course)
+            for pre in graph[course]:
+                wait[pre] -= 1
+                if wait[pre] == 0:
+                    heapq.heappush(heap, pre)
+
+        has_cycle = len(order) < numCourses
+        if has_cycle:
+            return []
+
+        return order
+```
+
+=== ID: valid-tree
+原题：261. Graph Valid Tree（以图判树）
+--- 卡 v2：🏢 大厂面试追问「树上谁是爸爸」
+原题 只判断这些路是不是正好连成一棵树，交出 True 或 False → 改成 是树的话，交出以城市 0 为根时每个城市的爸爸（城市 0 写 -1）；不是树交出空列表
+面试官问：如果它是一棵树，能不能顺便交出以城市 0 为根时，每个城市的爸爸是谁？
+题目：有 `n` 座城市（编号从 0 开始）和一些双向的路 `edges`。如果这些路正好把城市连成一棵树，就把城市 0 当成树根：一个城市的爸爸，是从城市 0 走到它时、它前一站的城市。交出一排数，第 i 个是城市 i 的爸爸，城市 0 写 -1。如果不是树，交出空列表 []。
+参数：n、edges
+「面试时这样说」写的复杂度：时间 O(V+E) · 空间 O(V+E)
+「面试时这样说」原文：可以这样说：还是 BFS 判树，队列里本来就带着父节点，出队时记下来就得到父亲数组。每个点、每条边只看一次，时间 O(V+E)，空间 O(V+E)。有了父亲数组，还能从任意城市一路往回走，找出它到城市 0 的路线。
+答案代码：
+```python
+class Solution:
+    def treeParents(self, n: int, edges: List[List[int]]) -> List[int]:
+        if len(edges) > n - 1:
+            return []
+
+        adj = [[] for _ in range(n)]
+        for u, v in edges:
+            adj[u].append(v)
+            adj[v].append(u)
+
+        visit = set()
+        q = deque([(0, -1)])
+        visit.add(0)
+        par = [-1] * n
+
+        while q:
+            node, parent = q.popleft()
+            par[node] = parent
+            for nei in adj[node]:
+                if nei == parent:
+                    continue
+                if nei in visit:
+                    return []
+                visit.add(nei)
+                q.append((nei, node))
+
+        return par if len(visit) == n else []
+```
+--- 卡 v3：🏢 大厂面试追问 2「树有多高」
+原题 只判断这些路是不是正好连成一棵树，交出 True 或 False → 改成 是树就交出它的高度（离城市 0 最远的城市要走几条路），不是树交出 -1
+面试官问：如果它是一棵树，能不能顺便告诉我，以城市 0 为根时这棵树有多高？
+题目：给你 `n` 个城市（编号 0 到 n-1）和一些双向的路 `edges`。如果这些路正好把城市连成一棵树，以城市 0 为根，交出这棵树有多高（离城市 0 最远的城市要走几条路）；不是树就交出 -1。
+参数：n、edges
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：还是从城市 0 开始广度优先，队伍里多带一个离根几条路的 depth，边走边判断有没有圈、有没有连成一片，最后是树就交出最大的 depth。每个城市和每条路只处理一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def treeHeight(self, n: int, edges: List[List[int]]) -> int:
+        if len(edges) > n - 1:
+            return -1
+
+        adj = [[] for _ in range(n)]
+        for u, v in edges:
+            adj[u].append(v)
+            adj[v].append(u)
+
+        visit = set()
+        q = deque([(0, -1, 0)])
+        visit.add(0)
+        height = 0
+
+        while q:
+            node, parent, depth = q.popleft()
+            height = max(height, depth)
+            for nei in adj[node]:
+                if nei == parent:
+                    continue
+                if nei in visit:
+                    return -1
+                visit.add(nei)
+                q.append((nei, node, depth + 1))
+
+        if len(visit) != n:
+            return -1
+        return height
+```
+--- 卡 v5：🏢 大厂面试追问 3「树的直径」
+原题 只判断这些路是不是正好连成一棵树，交出 True 或 False → 改成 是树的话，交出树的直径：最远的两座城市之间隔着几条路；不是树交出 -1
+面试官问：如果它是一棵树，能不能顺便告诉我，树里最远的两座城市之间隔着几条路（直径）？
+题目：给你 `n` 座城市（编号 0 到 n-1）和一些双向的路 `edges`。如果它们正好连成一棵树，交出这棵树的直径：任意两座城市之间最短路的条数里，最大的那个数；不是树就交出 -1。只有一座城市时直径是 0。
+参数：n、edges
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：先用原题的 BFS 判断是不是树。是树的话，直径用两次 BFS：从任意一点出发，最后走到的最远点一定是某条最长路的端点；再从它出发 BFS，最远的距离就是直径。每次 BFS 是 O(n)，总时间 O(n)，空间 O(n)。如果对每个点都 BFS 一次，就是 O(n²)，太慢。
+答案代码：
+```python
+class Solution:
+    def treeDiameter(self, n: int, edges: List[List[int]]) -> int:
+        if len(edges) > n - 1:
+            return -1
+
+        adj = [[] for _ in range(n)]
+        for u, v in edges:
+            adj[u].append(v)
+            adj[v].append(u)
+
+        def bfs(start):
+            visit = set()
+            q = deque([(start, -1, 0)])
+            visit.add(start)
+
+            while q:
+                node, parent, dist = q.popleft()
+                for nei in adj[node]:
+                    if nei == parent:
+                        continue
+                    if nei in visit:
+                        return None
+                    visit.add(nei)
+                    q.append((nei, node, dist + 1))
+
+            if len(visit) != n:
+                return None
+            return node, dist
+
+        first = bfs(0)
+        if first is None:
+            return -1
+        far, _ = first
+        return bfs(far)[1]
+```
+--- 卡 v6：🧭 方向练习 1「找出所有多余的路」
+原题 要等路全部给齐，再判断这些路是不是正好连成一棵树，只交出是或不是 → 改成 路一条条发来，每条路到的时候，如果它的两头已经能走到，这条路就是多余的，交出所有多余的路（按发来的顺序）
+面试官问：如果路是一条条发来的，要你指出哪些路是多余的（会让图绕出圈），你怎么做？
+题目：有 `n` 座城市（编号 0 到 n-1）。`edges` 里的路是一条一条按顺序发来的，都是双向的。一条路发来时，如果它的两头在此之前已经能走到（同一条路重复、或者自己连自己，也算），它就是多余的，不修。按发来的顺序交出所有多余的路，没有就交出 []。
+参数：n、edges
+「面试时这样说」写的复杂度：时间 O(m·(n + m)) · 空间 O(n + m)
+「面试时这样说」原文：每来一条路，就从它的一头搜一遍，看另一头能不能走到：能走到就是多余的。每次搜最多走遍所有已修的路，m 条路总共时间 O(m·(n + m))，空间 O(n + m)。更快的办法是并查集（每个城市记一个老大，看两头老大是不是同一个），接近 O(m)，不过那要重写成另一套代码。
+答案代码：
+```python
+class Solution:
+    def findRedundantRoads(self, n: int, edges: List[List[int]]) -> List[List[int]]:
+        adj = [[] for _ in range(n)]
+        res = []
+        for u, v in edges:
+            visit = set()
+            q = deque([(u, -1)])
+            visit.add(u)
+
+            while q:
+                node, parent = q.popleft()
+                for nei in adj[node]:
+                    if nei == parent:
+                        continue
+                    visit.add(nei)
+                    q.append((nei, node))
+
+            if v in visit:
+                res.append([u, v])
+            else:
+                adj[u].append(v)
+                adj[v].append(u)
+
+        return res
+```
+--- 卡 v7：🧭 方向练习 2「最少改几条路变成树」
+原题 只判断这些路是不是正好连成一棵树，不能改路，只交出是或不是 → 改成 给的路不一定是树：每拆掉一条路或新修一条路算一次改动，问最少几次能让所有城市连成一棵树
+面试官问：如果给的路不一定是树，最少要拆掉或新修几条路，才能让所有城市连成一棵树？
+题目：有 `n` 座城市（编号 0 到 n-1）和 `edges`（双向的路，没有重复，也没有自己连自己的）。每拆掉一条路或新修一条路都算一次改动。交出最少改动几次，才能让所有城市正好连成一棵树。
+参数：n、edges
+「面试时这样说」写的复杂度：时间 O(n + m) · 空间 O(n + m)
+「面试时这样说」原文：先数连成几伙 c（一次搜索）。每伙如果是树，路数是点数减 1，合起来 n - c 条；多出来的 m - (n - c) 条会形成圈，每条都要拆；伙与伙之间还要补 c - 1 条，两者相加就是答案。时间 O(n + m)，空间 O(n + m)。
+答案代码：
+```python
+class Solution:
+    def minChanges(self, n: int, edges: List[List[int]]) -> int:
+        adj = [[] for _ in range(n)]
+        for u, v in edges:
+            adj[u].append(v)
+            adj[v].append(u)
+
+        visit = set()
+        comps = 0
+
+        for start in range(n):
+            if start in visit:
+                continue
+            comps += 1
+            q = deque([start])
+            visit.add(start)
+
+            while q:
+                node = q.popleft()
+                for nei in adj[node]:
+                    if nei not in visit:
+                        visit.add(nei)
+                        q.append(nei)
+
+        extra = len(edges) - (n - comps)
+        return extra + comps - 1
+```
+
+=== ID: count-connected-components
+原题：323. Number of Connected Components in an Undirected Graph（无向图中连通分量的数目）
+--- 卡 v3：🏢 大厂面试追问 2「最大的一伙有多大」
+原题 数一数城市分成了几伙 → 改成 不数有几伙，改成交出最大的一伙里有几座城市
+面试官问：如果不数有几伙，而是想知道最大的一伙里有多少座城市呢？
+题目：给你 `n` 座城市（编号 0 到 n-1）和一些双向的路 `edges`。能互相走到的城市算一伙，交出最大的一伙里有几座城市。
+参数：n、edges
+「面试时这样说」写的复杂度：时间 O(n+m) · 空间 O(n+m)
+「面试时这样说」原文：还是一伙一伙地找：每碰到没去过的城市，就用 `bfs` 把这一伙全找出来，同时数人数，外面用 max 记下最大的。每座城市、每条路只处理一次，时间 O(n+m)（m 是路的条数），空间 O(n+m)。
+答案代码：
+```python
+class Solution:
+    def largestComponent(self, n: int, edges: List[List[int]]) -> int:
+        adj = [[] for _ in range(n)]
+        visit = [False] * n
+        for u, v in edges:
+            adj[u].append(v)
+            adj[v].append(u)
+
+        def bfs(node):
+            q = deque([node])
+            visit[node] = True
+            size = 1
+            while q:
+                cur = q.popleft()
+                for nei in adj[cur]:
+                    if not visit[nei]:
+                        visit[nei] = True
+                        size += 1
+                        q.append(nei)
+            return size
+
+        res = 0
+        for node in range(n):
+            if not visit[node]:
+                res = max(res, bfs(node))
+        return res
+```
+--- 卡 v5：🏢 大厂面试追问 3「有几伙是树」
+原题 数一数城市分成了几伙，不管每一伙里有没有圈 → 改成 只数其中是「树」的几伙：这一伙里一个圈都没有（路数正好比城市数少 1），孤零零的一座城市也算
+面试官问：如果不是数一共有几伙，而是只数其中没有圈的那几伙（树），你怎么判断一伙是不是树？
+题目：给你 `n` 座城市（编号 0 到 n-1）和一些双向的路 `edges`，路没有重复，也没有连着自己的路。互相走得到的城市算一伙。一伙里如果一个圈都没有（路的条数正好比城市数少 1），这一伙就是一棵树，孤零零的一座城市也算。交出有几伙是树。
+参数：n、edges
+「面试时这样说」写的复杂度：时间 O(n+m) · 空间 O(n+m)
+「面试时这样说」原文：一伙是树，当且仅当路数正好等于城市数减 1。BFS 走一伙时，顺便数城市数 cities 和每座城市的邻居个数之和 degrees，每条路被数了两次，所以路数是 degrees 的一半。每座城市和每条路只访问常数次，时间 O(n+m)，空间 O(n+m)。
+答案代码：
+```python
+class Solution:
+    def countTreeComponents(self, n: int, edges: List[List[int]]) -> int:
+        adj = [[] for _ in range(n)]
+        visit = [False] * n
+        for u, v in edges:
+            adj[u].append(v)
+            adj[v].append(u)
+
+        def bfs(node):
+            q = deque([node])
+            visit[node] = True
+            cities = 1
+            degrees = 0
+            while q:
+                cur = q.popleft()
+                degrees += len(adj[cur])
+                for nei in adj[cur]:
+                    if not visit[nei]:
+                        visit[nei] = True
+                        cities += 1
+                        q.append(nei)
+            return degrees // 2 == cities - 1
+
+        res = 0
+        for node in range(n):
+            if not visit[node]:
+                if bfs(node):
+                    res += 1
+        return res
+```
+--- 卡 v7：🧭 方向练习 2「路一条条加后的伙数」
+原题 路已经全部给齐，只交出最后分成了几伙 → 改成 路一条条发来，每加一条路都要马上说出现在有几伙，交出每一步的伙数
+面试官问：如果路是一条条发来的，每发来一条都要马上说出现在有几伙，你怎么做？
+题目：有 `n` 座城市，开始时一条路都没有。`edges` 里的路按顺序一条一条修好，都是双向的。每修好一条路，就数一数现在城市分成了几伙。交出一个列表，第 i 个数是修好前 i 条路以后的伙数。
+参数：n、edges
+「面试时这样说」写的复杂度：时间 O(n·(n + m)) · 空间 O(n + m)
+「面试时这样说」原文：每发一条路就重新数一遍太慢，总共 O(m·(n + m))。我给每座城市贴标签，只在新路连起两伙时，才用搜索把其中一伙重新贴标签。合并最多 n - 1 次，每次最多搜一伙，总时间 O(n·(n + m))，空间 O(n + m)。想更快用并查集，接近 O(m)。
+答案代码：
+```python
+class Solution:
+    def countAfterEach(self, n: int, edges: List[List[int]]) -> List[int]:
+        adj = [[] for _ in range(n)]
+        label = list(range(n))
+        comps = n
+        res = []
+
+        def relabel(node, new):
+            q = deque([node])
+            label[node] = new
+            while q:
+                cur = q.popleft()
+                for nei in adj[cur]:
+                    if label[nei] != new:
+                        label[nei] = new
+                        q.append(nei)
+
+        for u, v in edges:
+            if label[u] != label[v]:
+                relabel(v, label[u])
+                comps -= 1
+            adj[u].append(v)
+            adj[v].append(u)
+            res.append(comps)
+        return res
+```
+--- 卡 u0：⬆️ 升级追问 1「每个人的邮箱数」
+原题 账户靠相同的邮箱连起来，只交出一共有几个人 → 改成 交出每个人一共有几个不同的邮箱，从多到少排成列表
+面试官问：刚才只数了有几个人，如果还要知道每个人一共有几个不同的邮箱，从多到少列出来，怎么改？
+题目：有一堆账户，`accounts` 里第 i 个账户是它登记的邮箱列表（同一个账户里邮箱可能重复）。两个账户只要有一个相同的邮箱，就是同一个人的（A 和 B 同人、B 和 C 同人，那 A、B、C 也是同一个人）。每个人的邮箱算在一起，相同的只算一个。交出每个人一共有几个不同的邮箱，从多到少排成一个列表。
+参数：accounts
+「面试时这样说」写的复杂度：时间 O(E + P log P) · 空间 O(E)
+「面试时这样说」原文：上一张卡建好账户之间的线，只数连通块。现在要每个人的邮箱数，如果先把每个人的账户拼成一整个再去重，要反复拼接列表。关键一招：还是用 `bfs` 走一块，边走边把邮箱倒进集合 `emails`，走完直接取 `len`。邮箱总数记作 E，人数 P，时间 O(E + P log P)（最后一步是排序），空间 O(E)。
+答案代码：
+```python
+class Solution:
+    def emailCounts(self, accounts: List[List[str]]) -> List[int]:
+        n = len(accounts)
+        adj = [[] for _ in range(n)]
+        visit = [False] * n
+        owner = {}
+        for u in range(n):
+            for email in accounts[u]:
+                if email in owner:
+                    v = owner[email]
+                    adj[u].append(v)
+                    adj[v].append(u)
+                else:
+                    owner[email] = u
+
+        def bfs(node):
+            q = deque([node])
+            visit[node] = True
+            emails = set(accounts[node])
+            while q:
+                cur = q.popleft()
+                for nei in adj[cur]:
+                    if not visit[nei]:
+                        visit[nei] = True
+                        emails.update(accounts[nei])
+                        q.append(nei)
+            return len(emails)
+
+        res = []
+        for node in range(n):
+            if not visit[node]:
+                res.append(bfs(node))
+        res.sort(reverse=True)
+        return res
+```
+
+=== ID: redundant-connection
+原题：684. Redundant Connection（冗余连接）
+--- 卡 v2：🏢 大厂面试追问「每个点离圈多远」
+原题 找出一条删掉后能变回树的线（圈上最后出现的那条） → 改成 不删线了，交出每个点离圈有几步（圈上的点是 0 步）
+面试官问：如果不问删哪条线，而是问每个点离那个圈有多远呢？
+题目：有 n 个点（编号 1 到 n），本来连成一棵树，后来多加了一条线，所以 `edges` 里一共有 n 条线，正好绕出一个圈。一个点离圈有几步，是从它出发顺着线走到圈上任何一个点，最少要走几条线。交出 n 个数：第 1 个是点 1 离圈几步，第 2 个是点 2 的……圈上的点是 0。
+参数：edges
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：先用拓扑排序的办法剪叶子，剩下度数为 2 的点就是环；再把环上的点全部放进队列做多源 BFS，第一次走到某个点的步数就是它离环的距离。每个点、每条边只看常数次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def distanceToCycle(self, edges: List[List[int]]) -> List[int]:
+        n = len(edges)
+        indegree = [0] * (n + 1)
+        adj = [[] for _ in range(n + 1)]
+        for u, v in edges:
+            adj[u].append(v)
+            adj[v].append(u)
+            indegree[u] += 1
+            indegree[v] += 1
+
+        q = deque()
+        for i in range(1, n + 1):
+            if indegree[i] == 1:
+                q.append(i)
+
+        while q:
+            node = q.popleft()
+            indegree[node] -= 1
+            for nei in adj[node]:
+                indegree[nei] -= 1
+                if indegree[nei] == 1:
+                    q.append(nei)
+
+        dist = [-1] * (n + 1)
+        for i in range(1, n + 1):
+            if indegree[i] == 2:
+                dist[i] = 0
+                q.append(i)
+
+        while q:
+            node = q.popleft()
+            for nei in adj[node]:
+                if dist[nei] == -1:
+                    dist[nei] = dist[node] + 1
+                    q.append(nei)
+        return dist[1:]
+```
+--- 卡 v3：🏢 大厂面试追问 2「删最先出现的那条线」
+原题 有好几条线都能删时，交出最后出现的那条 → 改成 有好几条线都能删时，交出最先出现的那条（从前往后第一条在圈上的线）
+面试官问：如果有好几条线都能删，要交出最先出现的那条，而不是最后出现的呢？
+题目：给你一棵树多加了一条线以后的图：`edges` 里每条 [u, v] 连着两个点，点的编号是 1 到 n（n 是线的条数）。图里有一个圈，圈上的线删掉任何一条都能变回树。请交出输入里最先出现的那条圈上的线。
+参数：edges
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：还是剪叶子找圈：先把只连着一条线的点一层层剪掉，剩下的都在圈上；最后从前往后找第一条两头都在圈上的线。每个点和每条线只处理常数次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def findFirstRedundant(self, edges: List[List[int]]) -> List[int]:
+        n = len(edges)
+        indegree = [0] * (n + 1)
+        adj = [[] for _ in range(n + 1)]
+        for u, v in edges:
+            adj[u].append(v)
+            adj[v].append(u)
+            indegree[u] += 1
+            indegree[v] += 1
+
+        q = deque()
+        for i in range(1, n + 1):
+            if indegree[i] == 1:
+                q.append(i)
+
+        while q:
+            node = q.popleft()
+            indegree[node] -= 1
+            for nei in adj[node]:
+                indegree[nei] -= 1
+                if indegree[nei] == 1:
+                    q.append(nei)
+
+        for u, v in edges:
+            if indegree[u] == 2 and indegree[v]:
+                return [u, v]
+        return []
+```
+--- 卡 v5：🏢 大厂面试追问 3「删线后树的最佳根」
+原题 找出圈上最后出现的那条多余的线，把这条线交出去 → 改成 不交出线：先把它删掉，再在剩下的树里挑一个点当根，让整棵树最矮
+面试官问：如果删掉多余的线以后，还要在剩下的树里挑一个点当根，让整棵树最矮，你会怎么做？
+题目：一棵有 `n` 个点（编号 1 到 n）的树被多加了一条线，成了 `edges`，一共 `n` 条线。像原题一样，找出圈上最后出现的那条线并删掉，得到一棵树。再在这棵树里挑一个点当根，让「离根最远的点有几步」尽量小，交出这个根的编号；有两个点一样好时，交出编号小的。
+参数：edges
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：第一轮还是剪叶子，剩下圈，把圈上最后出现的那条线删掉。第二轮对得到的树再剪叶子，但一层一层剪：每层只剪队伍里当时的那几个，剩下 1 个或 2 个点就停，留下的就是树的中心。每个点进队一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def findTreeCenter(self, edges: List[List[int]]) -> int:
+        n = len(edges)
+        indegree = [0] * (n + 1)
+        adj = [[] for _ in range(n + 1)]
+        for u, v in edges:
+            adj[u].append(v)
+            adj[v].append(u)
+            indegree[u] += 1
+            indegree[v] += 1
+
+        q = deque()
+        for i in range(1, n + 1):
+            if indegree[i] == 1:
+                q.append(i)
+
+        while q:
+            node = q.popleft()
+            indegree[node] -= 1
+            for nei in adj[node]:
+                indegree[nei] -= 1
+                if indegree[nei] == 1:
+                    q.append(nei)
+
+        for u, v in reversed(edges):
+            if indegree[u] == 2 and indegree[v]:
+                break
+        adj[u].remove(v)
+        adj[v].remove(u)
+
+        for i in range(1, n + 1):
+            indegree[i] = len(adj[i])
+            if indegree[i] == 1:
+                q.append(i)
+        left = n
+        while left > 2:
+            for _ in range(len(q)):
+                node = q.popleft()
+                left -= 1
+                for nei in adj[node]:
+                    indegree[nei] -= 1
+                    if indegree[nei] == 1:
+                        q.append(nei)
+        return min(q)
+```
+--- 卡 v6：🧭 方向练习 1「线连成几棵树」
+原题 原题：树上多出来一条线，要把这条多余的线找出来交出去 → 改成 不找多余的线了：给的线可能没有圈，也可能没连成一片，数一数连成了几棵树；有圈就交出 -1
+面试官问：要是线不一定只多出一条，只问线连成了几棵树（有圈就不行），该怎么数？
+题目：有 n 个点（编号 1 到 n）和一些线 `edges`，每条 [u, v] 连着两个点（两点之间可能有好几条线，也可能有一条线自己连自己）。如果线里没有圈，这些点就连成了一片树林：每个点都在某一棵树上，孤零零的一个点也算一棵树。请交出树的棵数。只要有圈，就交出 -1。
+参数：n、edges
+「面试时这样说」写的复杂度：时间 O(n + 线数) · 空间 O(n + 线数)
+「面试时这样说」原文：原题是树上多一条线，剪树枝尖后去圈上找线。现在不用找线，只要知道有没有圈：把连着 0 或 1 条线的点一层层剪掉，能剪光就没有圈，树的棵数等于点数减线数；剪不光就有圈，交出 -1。每个点、每条线只看常数次，时间 O(n + 线数)，空间 O(n + 线数)。
+答案代码：
+```python
+class Solution:
+    def countTrees(self, n: int, edges: List[List[int]]) -> int:
+        indegree = [0] * (n + 1)
+        adj = [[] for _ in range(n + 1)]
+        for u, v in edges:
+            adj[u].append(v)
+            adj[v].append(u)
+            indegree[u] += 1
+            indegree[v] += 1
+
+        q = deque()
+        for i in range(1, n + 1):
+            if indegree[i] <= 1:
+                q.append(i)
+
+        cut = 0
+        while q:
+            node = q.popleft()
+            cut += 1
+            for nei in adj[node]:
+                indegree[nei] -= 1
+                if indegree[nei] == 1:
+                    q.append(nei)
+
+        if cut < n:
+            return -1
+        return n - len(edges)
+```
+--- 卡 v7：🧭 方向练习 2「最少要买几根线」
+原题 原题：树上多了一条线，要把这条多余的线找出来交出去 → 改成 线可能不够，点连不成一片：多余的线可以搬走接到别处（不花钱），新买一根线花 1 块，求最少花多少
+面试官问：要是线不够把所有点连成一片，多余的线可以搬走重接，最少还要买几根新线？
+题目：有 n 个点（编号 1 到 n）和一些已经接好的线 `edges`，每条 [u, v] 连着两个点。一根线如果拿掉以后它两头的点还是连得上，它就是多余的。多余的线可以搬走，重新接在别的两个点之间，不花钱；买一根新线花 1 块钱。要让所有点连成一片，最少要花多少钱？
+参数：n、edges
+「面试时这样说」写的复杂度：时间 O(n + 线数) · 空间 O(n + 线数)
+「面试时这样说」原文：原题靠剪树枝去找圈上的线。这里要先知道点连成几伙、有几根多余的线：从每个没走到过的点出发排队走一遍，数出伙数 g；线数减去 n - g 就是多余的线数。接 g 伙要 g - 1 次，免费的多余线先用，不够的才买。每个点和每条线只走一次，时间 O(n + 线数)，空间 O(n + 线数)。
+答案代码：
+```python
+class Solution:
+    def minNewWires(self, n: int, edges: List[List[int]]) -> int:
+        adj = [[] for _ in range(n + 1)]
+        for u, v in edges:
+            adj[u].append(v)
+            adj[v].append(u)
+
+        seen = [False] * (n + 1)
+        groups = 0
+        for i in range(1, n + 1):
+            if seen[i]:
+                continue
+            groups += 1
+            q = deque([i])
+            seen[i] = True
+            while q:
+                node = q.popleft()
+                for nei in adj[node]:
+                    if not seen[nei]:
+                        seen[nei] = True
+                        q.append(nei)
+
+        spare = len(edges) - (n - groups)
+        return max(0, groups - 1 - spare)
+```
+--- 卡 v8：🧭 方向练习 3「找出关键连接」
+原题 原题：找一条删掉以后图仍然连着的多余线（它在圈上） → 改成 反过来：找出所有「一断就让图多分出一块」的线（关键连接），图本来也可能分成好几块
+面试官问：要是问哪些线一断，图就分成两块（关键连接），而不是删多余的线，该怎么找？
+题目：有 n 个点（编号 1 到 n）和一些双向的线 `edges`，每条 [u, v] 连着两个点；两个点之间可能有好几条线，点也可能连成好几块。如果一条线断掉以后，它所在的那一块就分成了两块，它就是关键连接。请按它们在 `edges` 里出现的先后，把所有关键连接交出去。
+参数：n、edges
+「面试时这样说」写的复杂度：时间 O(n + 线数) · 空间 O(n + 线数)
+「面试时这样说」原文：原题剪叶子只能找出圈，找不到「一断就分家」的线。关键一招：一条路走到底（DFS），给每个点记走到的先后号 order 和它那一片最早能回到的号 low；下面的点回不到上面（low 比上面点的 order 大），这条线就是关键连接。每个点和每条线只走一次，时间 O(n + 线数)，空间 O(n + 线数)。
+答案代码：
+```python
+class Solution:
+    def findBridges(self, n: int, edges: List[List[int]]) -> List[List[int]]:
+        indegree = [0] * (n + 1)
+        adj = [[] for _ in range(n + 1)]
+        for u, v in edges:
+            adj[u].append(v)
+            adj[v].append(u)
+            indegree[u] += 1
+            indegree[v] += 1
+
+        order = [0] * (n + 1)
+        low = [0] * (n + 1)
+        clock = 0
+        cut = set()
+
+        def dfs(node, parent):
+            nonlocal clock
+            clock += 1
+            order[node] = low[node] = clock
+            skipped = False
+            for nei in adj[node]:
+                if nei == parent and not skipped:
+                    skipped = True
+                    continue
+                if order[nei]:
+                    low[node] = min(low[node], order[nei])
+                else:
+                    dfs(nei, node)
+                    low[node] = min(low[node], low[nei])
+                    if low[nei] > order[node]:
+                        cut.add((node, nei))
+
+        q = deque()
+        for i in range(1, n + 1):
+            if indegree[i] > 0:
+                q.append(i)
+
+        while q:
+            node = q.popleft()
+            if not order[node]:
+                dfs(node, 0)
+        return [[u, v] for u, v in edges if (u, v) in cut or (v, u) in cut]
+```
+--- 卡 v9：🧭 方向练习 4「有向树的多余线」
+原题 线是双向的，没有谁是谁的父亲，交出圈上最后出现的那一条线 → 改成 线有方向了（u 是 v 的父亲），一棵有根树多了一条线；把所有删掉后能变回有根树的线都列出来
+面试官问：要是线有了方向，是一棵有根树多加了一条线，哪些线删掉以后能变回有根树？
+题目：有 n 个点（编号 1 到 n）和 n 条有方向的线 `edges`，每条 [u, v] 表示 u 是 v 的父亲。它们原本是一棵有根树（有一个根没有父亲，别的点都正好有一个父亲），后来又多加了一条线（不会和已有的线重复）。请把所有「删掉以后又变回有根树」的线列出来，按它们在 `edges` 里出现的先后交出。
+参数：edges
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：每条线都删一次再检查，要 O(n²)。关键一招：先数每个点的父亲数。有点有 2 个父亲时，只用试指向它的 2 条线；没有时，每个点正好 1 个父亲，圈上的线都能删，沿着父亲走一圈就找到。每次检查是一遍排队剪点，O(n)，所以总共时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def findAllRedundant(self, edges: List[List[int]]) -> List[List[int]]:
+        n = len(edges)
+        indegree = [0] * (n + 1)
+        adj = [[] for _ in range(n + 1)]
+        for u, v in edges:
+            adj[u].append(v)
+            indegree[v] += 1
+
+        two = 0
+        for i in range(1, n + 1):
+            if indegree[i] == 2:
+                two = i
+
+        if two == 0:
+            parent = {v: u for u, v in edges}
+            x = 1
+            for _ in range(n):
+                x = parent[x]
+            ring = {x}
+            y = parent[x]
+            while y != x:
+                ring.add(y)
+                y = parent[y]
+            return [[u, v] for u, v in edges if u in ring and v in ring]
+
+        def isTree(skip):
+            deg = indegree[:]
+            deg[edges[skip][1]] -= 1
+            q = deque()
+            for i in range(1, n + 1):
+                if deg[i] == 0:
+                    q.append(i)
+            if len(q) != 1:
+                return False
+
+            seen = 0
+            while q:
+                node = q.popleft()
+                seen += 1
+                for nei in adj[node]:
+                    if [node, nei] == edges[skip]:
+                        continue
+                    deg[nei] -= 1
+                    if deg[nei] == 0:
+                        q.append(nei)
+            return seen == n
+
+        res = []
+        for i, (u, v) in enumerate(edges):
+            if v == two and isTree(i):
+                res.append([u, v])
+        return res
+```
+
+=== ID: word-ladder
+原题：127. Word Ladder（单词接龙）
+--- 卡 v2：🏢 大厂面试追问「交出接龙的路线」
+原题 交出最短的变法里一共有几个词 → 改成 交出最短的那条变法本身：从 `beginWord` 到 `endWord` 经过的每个词（保证最短的变法最多只有一种）
+面试官问：如果不光要知道最少几个词，还要交出具体是怎么一步步变过去的呢？
+题目：从 `beginWord` 出发，每次只改一个字母，每次变出来的词都要在 `wordList` 里，要变到 `endWord`。保证最短的变法最多只有一种。把这条最短的变法交出来：从 `beginWord` 开始、到 `endWord` 结束的一串词。变不到就交出空列表 []。
+参数：beginWord、endWord、wordList
+「面试时这样说」写的复杂度：时间 O(N×26×L²) · 空间 O(N×L)
+「面试时这样说」原文：可以这样说：还是 BFS 按层找最短路，再用哈希表记下每个词的前一个词，到终点后顺着往回走，就得到路线。设词表有 N 个词、每个词长 L，每个词要试 L×26 次、每次拼新词花 L，时间 O(N×26×L²)，空间 O(N×L)。如果要交出所有最短路线，就要给每个词记下所有的前一个词，再拼出来。
+答案代码：
+```python
+from typing import List
+from collections import deque
+
+class Solution:
+    def ladderPath(self, beginWord: str, endWord: str, wordList: List[str]) -> List[str]:
+        wordSet = set(wordList)
+
+        if endWord not in wordSet:
+            return []
+
+        q = deque([beginWord])
+        visited = {beginWord: None}
+
+        while q:
+            sz = len(q)
+
+            for _ in range(sz):
+                cur = q.popleft()
+
+                if cur == endWord:
+                    path = []
+                    while cur:
+                        path.append(cur)
+                        cur = visited[cur]
+                    return path[::-1]
+
+                for i in range(len(cur)):
+                    cur_list = list(cur)
+                    old_char = cur_list[i]
+
+                    for c in range(26):
+                        new_char = chr(ord('a') + c)
+
+                        if new_char == old_char:
+                            continue
+
+                        cur_list[i] = new_char
+                        nxt = "".join(cur_list)
+
+                        if nxt in wordSet and nxt not in visited:
+                            visited[nxt] = cur
+                            q.append(nxt)
+
+        return []
+```
+--- 卡 v3：🏢 大厂面试追问 2「最短接龙有几种」
+原题 交出最短的变法一共有几个词 → 改成 最短的变法可能有好几种，交出一共有几种
+面试官问：如果最短的变法有好几种，要你数一数一共有几种呢？
+题目：给你起点词 `beginWord`、终点词 `endWord` 和词表 `wordList`。每次只能改一个字母，改出来的新词必须在词表里。把 `beginWord` 变成 `endWord` 的最短变法可能不止一种，交出最短的变法一共有几种；变不过去就交出 0。
+参数：beginWord、endWord、wordList
+「面试时这样说」写的复杂度：时间 O(N × L × 26) · 空间 O(N)
+「面试时这样说」原文：还是广度优先：用 `dist` 记每个词最少要几个词，用 `ways` 记变法种数，新词比当前词正好多一步，就把当前词的种数加过去。每个词只入队一次，时间 O(N × L × 26)，空间 O(N)（N 是词数，L 是词长）。
+答案代码：
+```python
+from typing import List
+from collections import deque
+
+class Solution:
+    def countLadders(self, beginWord: str, endWord: str, wordList: List[str]) -> int:
+        wordSet = set(wordList)
+
+        if endWord not in wordSet:
+            return 0
+
+        q = deque([beginWord])
+        dist = {beginWord: 1}
+        ways = {beginWord: 1}
+
+        while q:
+            cur = q.popleft()
+
+            if cur == endWord:
+                return ways[cur]
+
+            for i in range(len(cur)):
+                cur_list = list(cur)
+                old_char = cur_list[i]
+
+                for c in range(26):
+                    new_char = chr(ord('a') + c)
+
+                    if new_char == old_char:
+                        continue
+
+                    cur_list[i] = new_char
+                    nxt = "".join(cur_list)
+
+                    if nxt in wordSet:
+                        if nxt not in dist:
+                            dist[nxt] = dist[cur] + 1
+                            ways[nxt] = 0
+                            q.append(nxt)
+                        if dist[nxt] == dist[cur] + 1:
+                            ways[nxt] += ways[cur]
+
+        return 0
+```
+--- 卡 v5：🏢 大厂面试追问 3「最省钱的接龙」
+原题 每一步都一样，只数最少要走几个词（步数最少就是最优） → 改成 每个词有自己的价钱，走到哪个词就付哪个词的钱，交出总价钱最少的变法要花多少
+面试官问：如果每个词都有价钱，要的是总价钱最少的变法，而不是词数最少，你会怎么改？
+题目：像原题一样，每次只改一个字母，把 `beginWord` 变成 `endWord`，中间的词都要在 `wordList` 里。词表里第 k 个词的价钱是 `prices` 里的第 k 个数（都是正整数）：每走到一个词就付它的钱，起点词不用付。交出总价钱最少的变法要花多少；到不了就交出 -1。词表里的词各不相同。
+参数：beginWord、endWord、wordList、prices
+「面试时这样说」写的复杂度：时间 O(26·N·L·log N) · 空间 O(N·L)
+「面试时这样说」原文：原来的 BFS 一层一层数步数，只适合每一步代价一样。现在每个词有价钱，步数最少不一定最便宜，关键一招是把队伍换成最小堆（Dijkstra）：每次拿出总花费最小的词，第一次拿到就定下来。词表有 N 个词、长度 L，时间 O(26·N·L·log N)，空间 O(N·L)。
+答案代码：
+```python
+from typing import List
+import heapq
+
+class Solution:
+    def cheapestLadder(self, beginWord: str, endWord: str, wordList: List[str], prices: List[int]) -> int:
+        wordSet = set(wordList)
+        price = {w: p for w, p in zip(wordList, prices)}
+
+        if endWord not in wordSet:
+            return -1
+
+        minH = [(0, beginWord)]
+        visited = set()
+
+        while minH:
+            cost, cur = heapq.heappop(minH)
+            if cur in visited:
+                continue
+            visited.add(cur)
+
+            if cur == endWord:
+                return cost
+
+            for i in range(len(cur)):
+                cur_list = list(cur)
+                old_char = cur_list[i]
+
+                for c in range(26):
+                    new_char = chr(ord('a') + c)
+
+                    if new_char == old_char:
+                        continue
+
+                    cur_list[i] = new_char
+                    nxt = "".join(cur_list)
+
+                    if nxt in wordSet and nxt not in visited:
+                        heapq.heappush(minH, (cost + price[nxt], nxt))
+
+        return -1
+```
+--- 卡 v7：🧭 方向练习 2「翻前几张牌」
+原题 状态是一个单词，一步换掉其中一个字母 → 改成 状态是一排字母牌，一步可以把最前面的几张整段翻过来；问最少翻几步变成目标
+面试官问：要是状态不是单词，而是一排牌，每一步可以把最前面的几张整段翻过来，最少几步能排成目标？
+题目：桌上有一排字母牌，用字符串 `start` 表示（字母可以重复）。每一步可以选一个数 k（k 至少是 2，最多是牌的张数），把最前面的 k 张牌整段翻过来，也就是这一段的顺序倒过来。请交出最少翻几步能让牌的顺序变成 `target`；一开始就一样交出 0；怎么翻都变不成就交出 -1。
+参数：start、target
+「面试时这样说」写的复杂度：时间 O(n! · n) · 空间 O(n!)
+「面试时这样说」原文：思路和接龙一样：把每种牌的排法当成一个点，一步能翻出的排法是邻居，用 BFS 一层一层找，第几层就是第几步。关键是把排法写成字符串放进 visited，避免重复。n 张牌最多 n! 种排法，每种试 n 种翻法，时间 O(n! · n)，空间 O(n!)。
+答案代码：
+```python
+from collections import deque
+
+class Solution:
+    def minFlips(self, start: str, target: str) -> int:
+        if sorted(start) != sorted(target):
+            return -1
+
+        q = deque([start])
+        visited = set([start])
+        step = 0
+
+        while q:
+            sz = len(q)
+
+            for _ in range(sz):
+                cur = q.popleft()
+
+                if cur == target:
+                    return step
+
+                for i in range(2, len(cur) + 1):
+                    nxt = cur[:i][::-1] + cur[i:]
+
+                    if nxt not in visited:
+                        visited.add(nxt)
+                        q.append(nxt)
+
+            step += 1
+
+        return -1
+```
+--- 卡 u0：⬆️ 升级追问 1「一下连拨好几格」
+原题 每次只能把一个字母换成挨着它的字母（拨一格），交出变法一共有几个词 → 改成 拨一下可以朝同一个方向连着拨好几格，经过的词都要在词表里，交出最少拨几下
+面试官问：刚才这题如果拨一下可以朝同一个方向连着拨好几格，经过的词都要在词表里，最少拨几下？
+题目：单词都是小写字母。从 `beginWord` 出发，每一下选一个位置，把那个字母朝同一个方向（变大或变小）连着拨好几格（至少一格，在字母表里一格一格挨着拨，比如 c 往大拨是 d、e……）；拨的过程中经过的每个词，包括停下来的那个，都要在 `wordList` 里。交出变到 `endWord` 最少要拨几下；`endWord` 不在 `wordList` 里或者变不到，就交出 -1。
+参数：beginWord、endWord、wordList
+「面试时这样说」写的复杂度：时间 O(N·L²) · 空间 O(N·L)
+「面试时这样说」原文：上一张卡每一下只拨一格，层数就是步数。现在一下可以连拨多格，做法的骨架不变：广度优先的一层就是拨一下能到的所有词，每个方向用 `while` 一格一格往下走，直到出了词表才停，经过的词都排进队伍（排过的不重复排）。N 个词、每个词长 L，时间 O(N·L²)（字母表 26 当常数），空间 O(N·L)。
+答案代码：
+```python
+from typing import List
+from collections import deque
+
+class Solution:
+    def minPresses(self, beginWord: str, endWord: str, wordList: List[str]) -> int:
+        wordSet = set(wordList)
+
+        if endWord not in wordSet:
+            return -1
+
+        q = deque([beginWord])
+        visited = set([beginWord])
+        step = 0
+
+        while q:
+            sz = len(q)
+
+            for _ in range(sz):
+                cur = q.popleft()
+
+                if cur == endWord:
+                    return step
+
+                for i in range(len(cur)):
+                    for c in (-1, 1):
+                        cur_list = list(cur)
+                        new_ord = ord(cur[i]) + c
+
+                        while True:
+                            cur_list[i] = chr(new_ord)
+                            nxt = "".join(cur_list)
+
+                            if nxt not in wordSet:
+                                break
+
+                            if nxt not in visited:
+                                visited.add(nxt)
+                                q.append(nxt)
+                            new_ord += c
+
+            step += 1
+
+        return -1
+```
+--- 卡 u1：⬆️ 升级追问 2「最远的一对词」
+原题 从给定的一个起点词出发，找离它最远的那个词 → 改成 没有起点词了：词表里每个词都当一次起点，交出最远的一对词，最短变法一共有几个词
+面试官问：刚才是从给定的起点词找最远的词，如果起点也不给，要找词表里最远的一对词，怎么改？
+题目：给你词表 `wordList`（词都是小写字母，各不相同）。每次只能改一个字母，改出来的新词必须在词表里。能互相变到的两个词，它们之间最短变法的词数（两头的词都算）；在词表里所有能互相变到的词对里，交出这个词数最大的是多少。只有一个词就交出 1，词表是空的就交出 0。
+参数：wordList
+「面试时这样说」写的复杂度：时间 O(N²·L²) · 空间 O(N·L)
+「面试时这样说」原文：上一张卡只问从一个起点词出发最远的词。现在要词表里最远的一对词，关键一招：把词表里每个词都当起点，各做一遍同样的广度优先，每次最后一层的层数就是这个起点的最远词数，取最大的，不用先存下所有词对的距离。N 个词、每个词长 L，时间 O(N²·L²)（字母表 26 当常数），空间 O(N·L)。
+答案代码：
+```python
+from typing import List
+from collections import deque
+
+class Solution:
+    def ladderDiameter(self, wordList: List[str]) -> int:
+        wordSet = set(wordList)
+        best = 0
+
+        for beginWord in wordSet:
+            q = deque([beginWord])
+            visited = set([beginWord])
+            step = 1
+
+            while q:
+                sz = len(q)
+
+                for _ in range(sz):
+                    cur = q.popleft()
+
+                    for i in range(len(cur)):
+                        cur_list = list(cur)
+                        old_char = cur_list[i]
+
+                        for c in range(26):
+                            new_char = chr(ord('a') + c)
+
+                            if new_char == old_char:
+                                continue
+
+                            cur_list[i] = new_char
+                            nxt = "".join(cur_list)
+
+                            if nxt in wordSet and nxt not in visited:
+                                visited.add(nxt)
+                                q.append(nxt)
+
+                step += 1
+
+            best = max(best, step - 1)
+
+        return best
+```
+

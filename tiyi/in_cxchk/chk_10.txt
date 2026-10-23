@@ -1,0 +1,2316 @@
+=== ID: set-zeroes-in-matrix
+原题：73. Set Matrix Zeroes（矩阵置零）
+--- 卡 v3：🏢 大厂面试追问 2「清了几行几列」
+原题 什么都不用交出，只要把表格改好 → 改成 改完表格以后，交出一共有几行、几列被清零了：[行数, 列数]
+面试官问：如果只想知道，一共有几行、几列会被清零呢？
+题目：给你一个表格 `matrix`。只要某一格是 0，就把它所在的整行整列都清零，直接在表格上改。改完交出 [被清零的行数, 被清零的列数]（原来整行都是 0 的行也算被清零的行）。
+参数：matrix
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(1)
+「面试时这样说」原文：照样借第 0 行和第 0 列做记号，空间 O(1)。做完记号、清零之前，数一数第 0 列里有几个 0 就是要清的行（第 0 行看 `zero_row_flag`），第 0 行里有几个 0 就是要清的列。扫表格加数一遍，时间 O(m×n)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    """
+    如果矩阵中的一个元素为 0，则将其所在行和列的所有元素都清零，并交出被清零的行数和列数。
+    使用 O(1) 额外空间。
+    """
+    def setZeroesCount(self, matrix: List[List[int]]) -> List[int]:
+        """
+        先做记号，数出有几行几列要清零，再清零，最后交出 [行数, 列数]。
+        """
+
+        if not matrix or not matrix[0]:
+            return [0, 0]
+
+        rows = len(matrix)
+        cols = len(matrix[0])
+
+        zero_row_flag = 1
+
+        for row in range(rows):
+            for col in range(cols):
+                if matrix[row][col] == 0:
+
+                    matrix[0][col] = 0
+
+                    if row > 0:
+
+                        matrix[row][0] = 0
+                    else:
+
+                        zero_row_flag = 0
+
+        cleared_rows = 1 - zero_row_flag
+        for row in range(1, rows):
+            if matrix[row][0] == 0:
+                cleared_rows += 1
+
+        cleared_cols = 0
+        for col in range(cols):
+            if matrix[0][col] == 0:
+                cleared_cols += 1
+
+        for row in range(1, rows):
+            for col in range(1, cols):
+
+                if matrix[row][0] == 0 or matrix[0][col] == 0:
+                    matrix[row][col] = 0
+
+        if matrix[0][0] == 0:
+            for row in range(1, rows):
+                matrix[row][0] = 0
+
+        if zero_row_flag == 0:
+            for col in range(cols):
+                matrix[0][col] = 0
+
+        return [cleared_rows, cleared_cols]
+```
+--- 卡 v5：🏢 大厂面试追问 3「只清附近的十字」
+原题 某一格是 0，就把它所在的整行整列都变成 0 → 改成 某一格是 0，只把同一行、同一列上离它不超过 `d` 格的格子变成 0（十字形），改完把表格交出来
+面试官问：如果每个 0 只清它上下左右各 d 格的十字，而不是整行整列，d 又很大，怎么避免一格一格去清？
+题目：给你一个数字表格 `matrix` 和整数 `d`（至少是 0）。表格里每有一个 0，就要把同一行里离它不超过 `d` 格的格子、同一列里离它不超过 `d` 格的格子（包括它自己）都变成 0，超出表格的部分不用管。清零要按原来的 0 算，新变出来的 0 不再往外清。改完把表格交出来。
+参数：matrix、d
+「面试时这样说」写的复杂度：时间 O(mn) · 空间 O(mn)
+「面试时这样说」原文：每个 0 都一格一格去清，最坏要 O(mn·d)。关键一招是差分：在清零范围的起点记 +1，终点后一格记 -1，横着一张表、竖着一张表。第二遍扫描时边走边累加，累加大于 0 的格子就在某个十字里，就清零。每个 0 只改 4 个位置，扫描一遍，时间 O(mn)，空间 O(mn)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    """
+    如果矩阵中的一个元素为 0，则将其所在行和列上、距离不超过 d 格的所有元素都清零。
+    """
+    def setZeroesWithin(self, matrix: List[List[int]], d: int) -> List[List[int]]:
+        """
+        Modify matrix in-place and return it.
+        """
+
+        if not matrix or not matrix[0]:
+            return matrix
+
+        rows = len(matrix)
+        cols = len(matrix[0])
+
+        across = [[0] * (cols + 1) for _ in range(rows)]
+        down = [[0] * cols for _ in range(rows + 1)]
+
+        for row in range(rows):
+            for col in range(cols):
+                if matrix[row][col] == 0:
+                    across[row][max(0, col - d)] += 1
+                    across[row][min(cols, col + d + 1)] -= 1
+                    down[max(0, row - d)][col] += 1
+                    down[min(rows, row + d + 1)][col] -= 1
+
+        col_cover = [0] * cols
+
+        for row in range(rows):
+            row_cover = 0
+            for col in range(cols):
+                row_cover += across[row][col]
+                col_cover[col] += down[row][col]
+                if row_cover > 0 or col_cover[col] > 0:
+                    matrix[row][col] = 0
+
+        return matrix
+```
+--- 卡 v6：🧭 方向练习 1「邻居决定生死」
+原题 每个格子的变化只看自己：有 0 就清整行整列 → 改成 所有格子同时按周围 8 个邻居变化：活格子有 2 到 4 个活邻居才活下来，死格子恰好 3 个活邻居就变活
+面试官问：如果所有格子要同时更新，每个格子的新值由周围 8 个邻居决定，还要求原地改，你怎么避免边读边改弄乱？
+题目：表格里 1 是活格子，0 是死格子。所有格子要同时变化，新值由周围 8 个邻居（上下左右和四个斜角）里活格子的个数决定：活格子有 2 到 4 个活邻居才继续活，否则死；死格子恰好有 3 个活邻居就变活。要在原表格上改，改完交出这张表格。
+参数：matrix
+「面试时这样说」写的复杂度：时间 O(mn) · 空间 O(1)
+「面试时这样说」原文：边读边改会让后面的格子读到被改过的邻居，数错。关键一招：不开新表格，借格子自己多存一点信息：2 表示「原来活、现在死」，3 表示「原来死、现在活」，数邻居时 1 和 2 都算原来活，最后扫一遍 %= 2 改回。每格看 8 个邻居，时间 O(mn)，空间 O(1)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    """
+    所有格子同时按周围 8 个邻居变化。
+    使用 O(1) 额外空间。
+    """
+    def nextStep(self, matrix: List[List[int]]) -> List[List[int]]:
+        """
+        直接在原表格上改，改完交出这张表格。
+        """
+
+        if not matrix or not matrix[0]:
+            return matrix
+
+        rows = len(matrix)
+        cols = len(matrix[0])
+
+        for row in range(rows):
+            for col in range(cols):
+                live = 0
+                for dr in (-1, 0, 1):
+                    for dc in (-1, 0, 1):
+                        r, c = row + dr, col + dc
+                        if (dr or dc) and 0 <= r < rows and 0 <= c < cols and matrix[r][c] in (1, 2):
+                            live += 1
+
+                if matrix[row][col] == 1 and (live < 2 or live > 4):
+                    matrix[row][col] = 2
+                elif matrix[row][col] == 0 and live == 3:
+                    matrix[row][col] = 3
+
+        for row in range(rows):
+            for col in range(cols):
+                matrix[row][col] %= 2
+
+        return matrix
+```
+--- 卡 v7：🧭 方向练习 2「离最近的0几步」
+原题 只要某一格是 0，就把它所在的整行整列都变成 0 → 改成 每个格子填上它离最近的 0 有几步，可以斜着走；表格里一个 0 都没有就全部填 -1
+面试官问：如果不是清行清列，而是每个格子都要知道离最近的 0 有多远，还能斜着走，你怎么一次算出来？
+题目：给你一个 `matrix`，有的格子是 0，其他格子是别的数。每走一步可以走到上下左右或四个斜角的格子（一共 8 个方向）。把每个格子改成它走到最近的 0 要走几步（0 自己是 0）。整张表格里一个 0 都没有，就全部改成 -1。改完交出这张表格。
+参数：matrix
+「面试时这样说」写的复杂度：时间 O(mn) · 空间 O(mn)
+「面试时这样说」原文：对每个格子单独去找最近的 0 太慢，最坏 O((mn)²)。关键一招：让所有 0 同时出发做广度优先搜索，一层一层往外走，每个格子第一次被走到的步数就是最近的步数。每个格子只进队伍一次，时间 O(mn)，队伍最多装 mn 个格子，空间 O(mn)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    """
+    每个格子填上它离最近的 0 要走几步，可以斜着走。
+    没有 0 的话，全部填 -1。
+    """
+    def nearestZero(self, matrix: List[List[int]]) -> List[List[int]]:
+        """
+        直接在原表格上改，改完交出这张表格。
+        """
+
+        if not matrix or not matrix[0]:
+            return matrix
+
+        rows = len(matrix)
+        cols = len(matrix[0])
+
+        queue = deque()
+        for row in range(rows):
+            for col in range(cols):
+                if matrix[row][col] == 0:
+                    queue.append((row, col))
+                else:
+                    matrix[row][col] = -1
+
+        while queue:
+            row, col = queue.popleft()
+            for dr in (-1, 0, 1):
+                for dc in (-1, 0, 1):
+                    r, c = row + dr, col + dc
+                    if 0 <= r < rows and 0 <= c < cols and matrix[r][c] == -1:
+                        matrix[r][c] = matrix[row][col] + 1
+                        queue.append((r, c))
+
+        return matrix
+```
+
+=== ID: non-cyclical-number
+原题：202. Non-Cyclical Number（快乐数）
+--- 卡 v2：🏢 大厂面试追问「不用袋子判绕圈」
+原题 用袋子 `seen` 记住所有见过的数，又见到就说明在绕圈 → 改成 不准用袋子或本子记数，只能用几个变量（额外空间 O(1)），还是判断是不是快乐数
+面试官问：如果内存很小，不准用袋子记住见过的数，还能判断是不是快乐数吗？
+题目：给你一个正整数 `n`。不停地把它每一位上的数字平方后加起来，变成新的数。最后能变成 1 就交出 True，永远变不成 1（一直在绕圈）就交出 False。要求：不准用袋子（集合）或者本子记住见过的数，只能用几个变量。
+参数：n
+「面试时这样说」写的复杂度：时间 O(log n) · 空间 O(log n)
+「面试时这样说」原文：可以这样说：还是一直算下一个数，但不用集合记，改用快慢指针（Floyd 判圈：派一快一慢两个人走）：快的一次走两步，慢的一次走一步，在绕圈的话快的一定会追上慢的；快的先走到 1 就是快乐数。时间和原来一样是 O(log n) 左右，空间从集合的 O(log n) 降到 O(1)。
+答案代码：
+```python
+class Solution:
+    def isHappy(self, n: int) -> bool:
+        slow = n
+
+        while n != 1:
+            n = self.step(self.step(n))
+            slow = self.step(slow)
+            if n == slow:
+                break
+
+        return n == 1
+
+    def step(self, n: int) -> int:
+        total = 0
+        for ch in str(n):
+            digit = int(ch)
+            total += digit * digit
+        return total
+```
+--- 卡 v3：🏢 大厂面试追问 2「数一数快乐数」
+原题 判断一个数是不是快乐数 → 改成 数一数从 1 到 `limit` 里一共有几个快乐数
+面试官问：如果要你数一数，从 1 到某个上限里一共有多少个快乐数呢？
+题目：把一个数每一位上的数字平方后加起来，不停重复，最后变成 1，它就是快乐数；如果永远变不成 1（会绕圈），就不是。给你 `limit`，交出从 1 到 `limit`（包括 `limit`）里一共有几个快乐数。
+参数：limit
+「面试时这样说」写的复杂度：时间 O(limit × log limit) · 空间 O(log limit)
+「面试时这样说」原文：把原题的判断整个搬进一个 `for` 里，对 1 到 `limit` 的每个数都判断一遍：绕圈就 `break`，变成 1 就数一个。每个数要算的步数很少，时间大约 O(limit × log limit)，`seen` 每个数重新开，空间 O(log limit)。
+答案代码：
+```python
+class Solution:
+    def countHappy(self, limit: int) -> int:
+        count = 0
+
+        for start in range(1, limit + 1):
+            n = start
+            seen = set()
+
+            while n != 1:
+                if n in seen:
+                    break
+
+                seen.add(n)
+
+                total = 0
+                for ch in str(n):
+                    digit = int(ch)
+                    total += digit * digit
+
+                n = total
+
+            if n == 1:
+                count += 1
+
+        return count
+```
+--- 卡 v5：🏢 大厂面试追问 3「走 k 步落在哪」
+原题 只问最后能不能变成 1，一直走到变成 1 或者绕圈为止 → 改成 规定要走 `k` 步（`k` 可以大到 10 的 18 次方），交出走完 `k` 步落在哪个数
+面试官问：如果要你说出一个数走 k 步以后落在哪个数，k 大到 10 的 18 次方，不能真的走 k 步，怎么办？
+题目：一个数每走一步，就变成它各位数字的平方和（比如 16 走一步变成 1 + 36 = 37）。给你起点 `n` 和步数 `k`（至少是 0，可以大到 10 的 18 次方），交出从 `n` 出发走完 `k` 步后落在哪个数。走 0 步就是 `n` 自己。
+参数：n、k
+「面试时这样说」写的复杂度：时间 O(log n) · 空间 O(1)
+「面试时这样说」原文：真的走 k 步太慢了。但数字每一位平方和的结果很小，很快会绕圈：用字典记下每个数是第几步出现的，第一次遇到旧数就知道圈从哪里开始、一圈几步，之后每 cycle 步重复一遍，用 (k - start) % cycle 直接跳到答案。真正走的步数只有尾巴加一圈，很少，时间 O(log n)（只有第一步要看 n 的每一位），空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def landAfter(self, n: int, k: int) -> int:
+        seen = {}
+        path = []
+        step = 0
+
+        while step < k:
+            if n in seen:
+                start = seen[n]
+                cycle = step - start
+                return path[start + (k - start) % cycle]
+
+            seen[n] = step
+            path.append(n)
+
+            total = 0
+            for ch in str(n):
+                digit = int(ch)
+                total += digit * digit
+
+            n = total
+            step += 1
+
+        return n
+```
+--- 卡 v6：🧭 方向练习 1「快乐数的圈」
+原题 只问最后能不能变成 1，一直走到变成 1 或者绕圈为止 → 改成 不问能不能变成 1，而是问这串数最后绕进的圈：圈的第一个数是几、圈里有几个数
+面试官问：怎样不用集合或字典，也能找出这串数绕进的圈是从哪个数开始的，圈里有几个数？
+题目：把一个数每一位上的数字平方后加起来，得到下一个数，不停重复，这串数最后一定会绕进一个圈（1 变成 1，算圈里只有 1 个数）。给你起点 `n`，交出 [圈的第一个数, 圈里有几个数]。圈的第一个数是这串数里第一个落在圈上的数。不准用集合或字典记数，只能用几个变量。
+参数：n
+「面试时这样说」写的复杂度：时间 O(k) · 空间 O(步数)
+「面试时这样说」原文：原题用集合记下见过的数，空间是 O(步数)。关键一招是龟兔赛跑：慢的每次变一步，快的每次变两步，在圈里一定会碰头；再让一个从起点、一个从碰头点各变一步，下次碰头就是圈的第一个数；绕一圈数一下得圈长。步数是 k，时间 O(k)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def nextNum(self, n: int) -> int:
+        total = 0
+        for ch in str(n):
+            digit = int(ch)
+            total += digit * digit
+        return total
+
+    def cycleInfo(self, n: int) -> List[int]:
+        slow = self.nextNum(n)
+        fast = self.nextNum(self.nextNum(n))
+        while slow != fast:
+            slow = self.nextNum(slow)
+            fast = self.nextNum(self.nextNum(fast))
+
+        start = n
+        while start != slow:
+            start = self.nextNum(start)
+            slow = self.nextNum(slow)
+
+        length = 1
+        cur = self.nextNum(start)
+        while cur != start:
+            cur = self.nextNum(cur)
+            length += 1
+        return [start, length]
+```
+--- 卡 v7：🧭 方向练习 2「加到只剩一位」
+原题 每一位平方再加，只问最后能不能变成 1 → 改成 每一位直接相加（不平方），一直加到只剩一位数，交出这个数和一共加了几轮
+面试官问：如果不是平方，而是把各位数字直接加起来，反复加到只剩一位数，还要说出一共加了几轮，你怎么写？
+题目：给你一个不小于 0 的整数 `n`。把它每一位上的数字加起来得到一个新数，只要新数还有两位或更多位，就继续把各位加起来，直到只剩一位数。交出 [最后那个一位数, 一共加了几轮]。比如 38 → 11 → 2，加了 2 轮，交出 [2, 2]；一开始就是一位数，就是 0 轮。
+参数：n
+「面试时这样说」写的复杂度：时间 O(位数) · 空间 O(1)
+「面试时这样说」原文：这次不用集合：各位相加后的数一定变小，不会绕圈，一直加到小于 10 就停，用 steps 数轮数。每一轮位数都大大减少，轮数很少，时间约 O(位数)，空间 O(1)。只要最后那个数的话，可以用数学：n 不是 0 时结果是 1 + (n - 1) % 9，时间 O(1)，但数不出轮数。
+答案代码：
+```python
+class Solution:
+    def digitRoot(self, n: int) -> List[int]:
+        steps = 0
+
+        while n >= 10:
+            total = 0
+            for ch in str(n):
+                digit = int(ch)
+                total += digit
+
+            n = total
+            steps += 1
+
+        return [n, steps]
+```
+
+=== ID: plus-one
+原题：66. Plus One（加一）
+--- 卡 v3：🏢 大厂面试追问 2「在第 p 位加一」
+原题 只在个位（最右边那一位）加 1 → 改成 在第 `p` 位加 1（个位是第 0 位，相当于加上 10 的 p 次方）
+面试官问：如果不是在个位加 1，而是在第 p 位（个位是第 0 位）加 1 呢？
+题目：一个大数被拆成一位一位的数字放在 `digits` 里（最高位在前，没有多余的前导 0）。在它的第 `p` 位加 1：个位是第 0 位，十位是第 1 位，以此类推（也就是加上 10 的 `p` 次方）。交出加完以后的各位数字。`p` 比数的位数还大也可以，中间补 0。
+参数：digits、p
+「面试时这样说」写的复杂度：时间 O(n + p) · 空间 O(1)
+「面试时这样说」原文：还是原题从低位往高位带进位的做法，只是起点不在个位，而是从第 `p` 位开始：把 `i` 设成 `p`，数不够长就先在低位补 0。最坏每一位都要进位，时间 O(n + p)，除了结果，额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def plusOneAt(self, digits: List[int], p: int) -> List[int]:
+        one = 1
+        i = p
+        digits.reverse()
+
+        while len(digits) < p:
+            digits.append(0)
+
+        while one:
+            if i < len(digits):
+                if digits[i] == 9:
+                    digits[i] = 0
+                else:
+                    digits[i] += 1
+                    one = 0
+            else:
+                digits.append(one)
+                one = 0
+            i += 1
+
+        digits.reverse()
+        return digits
+```
+--- 卡 v6：🧭 方向练习 1「两个大数相加」
+原题 只给一个大数加 1，满 10 进 1，进位永远只会是 1 → 改成 把两个用位数组表示的大数相加，进制 `base` 可以是 2 到 10，每一位要加两个数字再加进位
+面试官问：如果要加的不是 1，而是另一个也用数组表示的大数（十进制或二进制都可以），你怎么逐位加起来？
+题目：给你两个用位数组表示的大数 `digits` 和 `other`（最高位在前，没有多余的前导 0，0 就写 [0]），再给一个进制 `base`（2 到 10）：每一位只会是 0 到 base - 1，满 `base` 进 1。不准先变成整数，把两个数加起来，交出和的位数组。
+参数：digits、other、base
+「面试时这样说」写的复杂度：时间 O(max(m, n)) · 空间 O(1)
+「面试时这样说」原文：不能先变成整数（太大会溢出或太慢）。关键一招：和加 1 一样从最低位往前，每一位把两个数字和进位加起来，写下 add % base，进位是 add // base，两个数都走完并且没有进位才停。两个数分别有 m、n 位，时间 O(max(m, n))，空间 O(1)（不算可能多出的一位）。
+答案代码：
+```python
+class Solution:
+    def addTwo(self, digits: List[int], other: List[int], base: int) -> List[int]:
+        one = 0
+        i = 0
+        digits.reverse()
+        other.reverse()
+
+        while i < len(other) or one:
+            add = one
+            if i < len(other):
+                add += other[i]
+            if i < len(digits):
+                add += digits[i]
+                digits[i] = add % base
+            else:
+                digits.append(add % base)
+            one = add // base
+            i += 1
+
+        digits.reverse()
+        return digits
+```
+--- 卡 v7：🧭 方向练习 2「链表里的大数加一」
+原题 大数放在数组 `digits` 里，想看哪一位，用下标就能直接找到 → 改成 大数放在链表里，高位在前，结点只能一个接一个往后走，没法直接找到最后一位
+面试官问：如果这个大数不是放在数组里，而是放在链表里（高位在前），只能一个结点接一个结点往后走，你怎么给它加 1？
+题目：一个大数的每一位放在链表的一个结点里，最高位在链表头（比如 123 就是 1 → 2 → 3）。给你链表头 `head`，把这个数加 1，交出加完以后的链表（还是高位在前）。链表至少有 1 个结点，除了 0 本身，开头不会是 0。
+参数：head
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：链表只能往后走，高位在前就没法从最低位往前加。关键一招：先把链表反转，让低位在前，再用原题的办法加 1（是 9 变 0 继续，不是 9 加 1 就停，走完还有进位就补一个新结点），最后再反转回来。每个结点只走常数遍，时间 O(n)，原地改结点，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def plusOne(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        one = 1
+        head = self.reverse(head)
+        node = head
+        last = None
+
+        while one:
+            if node:
+                if node.val == 9:
+                    node.val = 0
+                else:
+                    node.val += 1
+                    one = 0
+                last = node
+                node = node.next
+            else:
+                last.next = ListNode(one)
+                one = 0
+
+        return self.reverse(head)
+
+    def reverse(self, head):
+        prev = None
+        while head:
+            nxt = head.next
+            head.next = prev
+            prev = head
+            head = nxt
+        return prev
+```
+--- 卡 u0：⬆️ 升级追问 1「大数减去 k」
+原题 只把大数减 1，所以向前借位时每次只借 1 → 改成 把大数减去一个不小于 0 的整数 `k`，`k` 可以有好几位，往前借的数也可能比 1 大
+面试官问：刚才是把大数减 1，如果减的是一个可能有好几位的整数 k，借位的数也可能不止 1，你怎么改？
+题目：一个大数被一位一位放在 `digits` 里，最高位在最前面，没有多余的 0（数 0 就是 [0]）。再给你一个整数 `k`（不小于 0，可能有好几位），保证这个大数不比 `k` 小。把大数减去 `k`，一位一位交出来；最前面的 0 要去掉（结果是 0 就交出 [0]）。
+参数：digits、k
+「面试时这样说」写的复杂度：时间 O(n + len(k)) · 空间 O(1)
+「面试时这样说」原文：减 1 时借位最多借 1，遇到 0 变 9 继续借。减 k 时借位可能不止 1，所以让 one 记「从这一位起还要减多少」，每一位用 total 算出减完是多少：total % 10 留在这一位，不够减的部分借给下一位。每一位只处理一次，时间 O(n + len(k))，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def minusNumber(self, digits: List[int], k: int) -> List[int]:
+        one = k
+        i = 0
+        digits.reverse()
+
+        while one:
+            total = digits[i] - one
+            digits[i] = total % 10
+            one = -(total // 10)
+            i += 1
+
+        while len(digits) > 1 and digits[-1] == 0:
+            digits.pop()
+        digits.reverse()
+        return digits
+```
+--- 卡 u1：⬆️ 升级追问 2「链表里第 p 位加一」
+原题 数放在数组里，只在个位加 1，进位从个位一路往高位 → 改成 数放在链表里（高位在前），在第 `p` 位加 1（个位是第 0 位），`p` 可以比链表还长，缺的位当作 0
+面试官问：如果要加 1 的不是个位，而是第 p 位（相当于加 10 的 p 次方），p 还可能比链表长，你怎么改？
+题目：一个大数的每一位放在链表的一个结点里，最高位在链表头（比如 123 是 1 → 2 → 3）。给你链表头 `head` 和一个整数 `p`（不小于 0）。把这个数的第 `p` 位加 1（个位是第 0 位，也就是加上 10 的 p 次方），交出加完以后的链表，还是高位在前。`p` 可能比链表长，缺的位当作 0。链表至少有 1 个结点，除了 0 本身，开头不会是 0。
+参数：head、p
+「面试时这样说」写的复杂度：时间 O(n + p) · 空间 O(1)
+「面试时这样说」原文：链表只能从头往后走，所以先倒过来让个位在前，再往高位走 p 步，不够长就补值为 0 的结点，从那里开始做原来的进位：9 变 0 继续进 1，不是 9 就加 1 停下，走到头就接一个 1。每个结点只看常数次，时间 O(n + p)，额外空间 O(1)（补的结点算在答案里）。
+答案代码：
+```python
+class Solution:
+    def plusAt(self, head: Optional[ListNode], p: int) -> Optional[ListNode]:
+        one = 1
+        head = self.reverse(head)
+        node = head
+        last = None
+
+        for _ in range(p):
+            if not node:
+                node = ListNode(0)
+                last.next = node
+            last = node
+            node = node.next
+
+        while one:
+            if node:
+                if node.val == 9:
+                    node.val = 0
+                else:
+                    node.val += 1
+                    one = 0
+                last = node
+                node = node.next
+            else:
+                last.next = ListNode(one)
+                one = 0
+
+        return self.reverse(head)
+
+    def reverse(self, head):
+        prev = None
+        while head:
+            nxt = head.next
+            head.next = prev
+            prev = head
+            head = nxt
+        return prev
+```
+
+=== ID: pow-x-n
+原题：50. Pow(x, n)（Pow(x, n)）
+--- 卡 v2：🏢 大厂面试追问「超过上限交出 -1」
+原题 `x` 是小数，`n` 可以是负数，直接算出 x 的 n 次方 → 改成 `x`、`n` 都是不小于 0 的整数；x 的 n 次方比上限 `limit` 大就算装不下，交出 -1
+面试官问：如果 x 和 n 都是整数，结果超过上限 limit 就算溢出、要交出 -1，你怎么改？
+题目：给你三个整数 `x`、`n`、`limit`：`x` 和 `n` 都不小于 0（不会同时是 0），`n` 可能很大（比如 10 的 18 次方），`limit` 至少是 1。算 x 的 n 次方：不超过 `limit` 就交出它；超过了就算装不下（溢出），交出 -1。比如 3 的 5 次方是 243，`limit` 是 100 时交出 -1。
+参数：x、n、limit
+「面试时这样说」写的复杂度：时间 O(log n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：还是快速幂，每次把 x 乘进答案后检查有没有超过 limit，超过立刻返回 -1；x 平方之前也先检查它是否已经超过 limit。这样中途的数都不超过 limit 的平方，用 64 位整数就不会溢出。时间 O(log n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def myPowLimit(self, x: int, n: int, limit: int) -> int:
+        if x == 0:
+            return 0
+        if n == 0:
+            return 1
+
+        res = 1
+        power = abs(n)
+
+        while power:
+            if x > limit:
+                return -1
+            if power & 1:
+                res *= x
+                if res > limit:
+                    return -1
+            x *= x
+            power >>= 1
+
+        return res
+```
+--- 卡 v5：🏢 大厂面试追问 3「斐波那契第 n 项」
+原题 `x` 是小数，`n` 可以是负数，算的是 x 的 n 次方 → 改成 算斐波那契数列的第 n 项除以 `mod` 的余数，n 能大到 10 的 18 次方，做法是把 2×2 的小表连乘
+面试官问：如果要算斐波那契数列的第 n 项（n 能大到 10 的 18 次方），只要结果除以 mod 的余数，一项一项往后加肯定来不及，怎么办？
+题目：斐波那契数列是 0, 1, 1, 2, 3, 5, 8, 13……（第 0 项是 0，第 1 项是 1，以后每一项等于前两项相加）。给你 `n` 和 `mod`（`mod` 至少是 2，`n` 可以大到 10 的 18 次方，不能一项一项往后算），交出第 `n` 项除以 `mod` 的余数。
+参数：n、mod
+「面试时这样说」写的复杂度：时间 O(log n) · 空间 O(1)
+「面试时这样说」原文：一项一项往后加要 O(n)，n 大到 10 的 18 次方就不可能。关键一招：斐波那契可以写成 2×2 小表的连乘，第 n 项就是小表的 n 次方；原题的快速幂不用改，只要把「数」换成「小表」，每次乘完取余。时间 O(log n)，空间 O(1)。
+答案代码：
+```python
+class Mat:
+    def __init__(self, a, b, c, d, mod):
+        self.a, self.b, self.c, self.d, self.mod = a, b, c, d, mod
+
+    def __mul__(self, o):
+        a = (self.a * o.a + self.b * o.c) % self.mod
+        b = (self.a * o.b + self.b * o.d) % self.mod
+        c = (self.c * o.a + self.d * o.c) % self.mod
+        d = (self.c * o.b + self.d * o.d) % self.mod
+        return Mat(a, b, c, d, self.mod)
+
+class Solution:
+    def fib(self, n: int, mod: int) -> int:
+        res = Mat(1, 0, 0, 1, mod)
+        x = Mat(1, 1, 1, 0, mod)
+        power = n
+
+        while power:
+            if power & 1:
+                res *= x
+            x *= x
+            power >>= 1
+
+        return res.b % mod
+```
+--- 卡 v6：🧭 方向练习 1「n 是不是 x 的幂」
+原题 算出 `x` 的 `n` 次方本身，`n` 可以是负数 → 改成 不算幂，只问整数 `n` 是不是整数 `x` 的幂（`x` 连乘若干次正好等于 `n`），交出 True 或 False
+面试官问：如果不用算出 x 的 n 次方，只问一个整数 n 是不是 x 的幂，怎样做最省事？
+题目：给你两个整数 `x` 和 `n`（`x` 不小于 0）。问 `n` 是不是 `x` 的幂：有没有一个不小于 0 的整数 k，让 k 个 `x` 连乘正好等于 `n`（连乘 0 次算 1）。比如 8 是 2 的 3 次方，所以 8 是 2 的幂；1 是谁的 0 次方，也是谁的幂。交出 True 或 False。
+参数：x、n
+「面试时这样说」写的复杂度：时间 O(log n) · 空间 O(1)
+「面试时这样说」原文：原题是真的把 x 连乘 n 次，要快速幂才快。现在只问 n 是不是 x 的幂，反过来做：从 1 开始一直乘 x，乘到不比 n 小就停，看是不是正好等于 n。每乘一次至少翻一倍，所以最多乘 log n 次，时间 O(log n)，空间 O(1)。x 是 2 时还可以用二进制，n 只有一个 1，n & (n - 1) 等于 0，时间 O(1)。
+答案代码：
+```python
+class Solution:
+    def isPower(self, x: int, n: int) -> bool:
+        if x == 0:
+            return n == 0 or n == 1
+        if n == 0:
+            return False
+        if x == 1:
+            return n == 1
+
+        res = 1
+        while res < n:
+            res *= x
+        return res == n
+```
+--- 卡 v7：🧭 方向练习 2「向下取整的 n 次方根」
+原题 已知底数 `x` 和次数 `n`，算出 `x` 的 `n` 次方 → 改成 反过来：已知结果 `x` 和次数 `n`，求最大的整数 r，让 r 的 `n` 次方不超过 `x`（向下取整的 `n` 次方根）
+面试官问：已知结果和次数，反过来求底数（向下取整的 n 次方根），你能用上刚才的快速幂吗？
+题目：给你两个整数 `x` 和 `n`（`x` 不小于 0，`n` 不小于 1）。求最大的整数 r，让 r 连乘 `n` 次后不超过 `x`，也就是 `x` 向下取整的 `n` 次方根。比如 `x` 是 17、`n` 是 2，4 乘 4 是 16 不超过 17，5 乘 5 是 25 超过了，所以交出 4。
+参数：x、n
+「面试时这样说」写的复杂度：时间 O(log x · log n) · 空间 O(1)
+「面试时这样说」原文：乘方的反面是开方。底数越大，n 次方越大，是单调的，所以对底数二分：猜 mid，用原题的快速幂算 mid 的 n 次方，和 x 比大小，不大就往大猜，大了就往小猜。二分大约 log x 轮，每轮快速幂 O(log n)，总共时间 O(log x · log n)，空间 O(1)。平方根还可以用牛顿迭代，更快。
+答案代码：
+```python
+class Solution:
+    def myPow(self, x: int, n: int) -> int:
+        if x == 0:
+            return 0
+
+        res = 1
+        power = n
+
+        while power:
+            if power & 1:
+                res *= x
+            x *= x
+            power >>= 1
+
+        return res
+
+    def myRoot(self, x: int, n: int) -> int:
+        left, right = 0, x + 1
+
+        while left < right:
+            mid = (left + right) // 2
+            if self.myPow(mid, n) <= x:
+                left = mid + 1
+            else:
+                right = mid
+
+        return left - 1
+```
+
+=== ID: multiply-strings
+原题：43. Multiply Strings（字符串相乘）
+--- 卡 v2：🏢 大厂面试追问「一排大数连乘」
+原题 只把两个大数 `num1`、`num2` 乘起来 → 改成 给一排写成文字的大数 `nums`，把它们全部乘起来，交出乘积（也写成文字）
+面试官问：如果不是两个大数，而是一整排大数要全部乘起来呢？
+题目：给你一排写成文字（字符串）的不小于 0 的整数 `nums`，至少有一个数；除了 0 本身，开头都不会是 0。把它们全部乘起来，乘积也写成文字交出来。不准把文字一下子变成整数，要像原题那样一位一位乘。比如 "12"、"3"、"5" 乘起来是 "180"。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(L²) · 空间 O(L)
+「面试时这样说」原文：可以这样说：复用两数相乘的竖式算法，从 "1" 开始依次乘进每个数。如果所有数一共有 L 位，每次乘法最多做「结果的位数 × 这个数的位数」次一位数乘法，总时间 O(L²)，空间 O(L)。再追问怎么更快，可以两两配对相乘（分治），让很长的数少乘几次。
+答案代码：
+```python
+class Solution:
+    def multiplyAll(self, nums: List[str]) -> str:
+        ans = "1"
+        for num in nums:
+            ans = self.multiply(ans, num)
+        return ans
+
+    def multiply(self, num1: str, num2: str) -> str:
+        if "0" in [num1, num2]:
+            return "0"
+
+        res = [0] * (len(num1) + len(num2))
+        num1, num2 = num1[::-1], num2[::-1]
+        for i1 in range(len(num1)):
+            for i2 in range(len(num2)):
+                digit = int(num1[i1]) * int(num2[i2])
+                res[i1 + i2] += digit
+                res[i1 + i2 + 1] += res[i1 + i2] // 10
+                res[i1 + i2] = res[i1 + i2] % 10
+
+        res, beg = res[::-1], 0
+        while beg < len(res) and res[beg] == 0:
+            beg += 1
+        res = map(str, res[beg:])
+        return "".join(res)
+```
+--- 卡 v3：🏢 大厂面试追问 2「乘积有几位」
+原题 交出两个大数的乘积本身，写成文字 → 改成 不交乘积本身，只交出乘积有几位数字（一个整数）
+面试官问：两个大数乘出来，我不要乘积本身，只想知道它有几位数字？
+题目：两个不小于 0 的整数写成了文字 `num1`、`num2`，不许把它们整个变成整数。先想象它们乘起来，交出乘积写成十进制有几位数字。乘积是 0 时算 1 位。
+参数：num1、num2
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m+n)
+「面试时这样说」原文：还是竖式乘法：每两位相乘放进对应的格子，满 10 进位，最后跳过开头多余的 0，剩下的格子数就是位数，不用再拼成文字。两个数长度是 m 和 n，时间 O(m×n)，空间 O(m+n)。
+答案代码：
+```python
+class Solution:
+    def multiplyLength(self, num1: str, num2: str) -> int:
+        if "0" in [num1, num2]:
+            return 1
+
+        res = [0] * (len(num1) + len(num2))
+        num1, num2 = num1[::-1], num2[::-1]
+        for i1 in range(len(num1)):
+            for i2 in range(len(num2)):
+                digit = int(num1[i1]) * int(num2[i2])
+                res[i1 + i2] += digit
+                res[i1 + i2 + 1] += res[i1 + i2] // 10
+                res[i1 + i2] = res[i1 + i2] % 10
+
+        res, beg = res[::-1], 0
+        while beg < len(res) and res[beg] == 0:
+            beg += 1
+        return len(res) - beg
+```
+--- 卡 v5：🏢 大厂面试追问 3「乘积的第 k 位」
+原题 交出两个大数的乘积本身，写成文字 → 改成 只交出乘积从右数第 `k` 位的数字（个位是第 1 位），乘积不够长，那一位就是 0
+面试官问：如果两个大数相乘，我只想知道乘积从右数第 k 位的数字，能不能不算出整个乘积？
+题目：给你两个写成文字的非负整数 `num1`、`num2`（位数很多），还有一个整数 `k`（从 1 开始，不超过两个数的位数相加）。把它们的乘积写成十进制，交出从右数第 `k` 位的数字（个位是第 1 位；乘积不够长，那一位就是 0）。
+参数：num1、num2、k
+「面试时这样说」写的复杂度：时间 O(min(n,k)·min(m,k)) · 空间 O(k)
+「面试时这样说」原文：完整的竖式乘法要乘 O(n·m) 对数字，还要存 n+m 个格子。第 k 位只受低位数字对的影响：位置加起来超过 k-1 的数字对只会落到更高位，直接不算。这样只算不到 k²/2 对，只存 k+1 个格子。时间 O(min(n,k)·min(m,k))，空间 O(k)。
+答案代码：
+```python
+class Solution:
+    def digitAt(self, num1: str, num2: str, k: int) -> int:
+        if "0" in [num1, num2]:
+            return 0
+
+        res = [0] * (k + 1)
+        num1, num2 = num1[::-1], num2[::-1]
+        for i1 in range(min(len(num1), k)):
+            for i2 in range(min(len(num2), k - i1)):
+                digit = int(num1[i1]) * int(num2[i2])
+                res[i1 + i2] += digit
+                res[i1 + i2 + 1] += res[i1 + i2] // 10
+                res[i1 + i2] = res[i1 + i2] % 10
+
+        return res[k - 1]
+```
+--- 卡 v6：🧭 方向练习 1「一排大数相加」
+原题 只把两个大数 `num1`、`num2` 相乘，要两层循环把每两位相乘 → 改成 不乘了：把一排用文字写的大数 `nums` 全部加起来，交出和（也是文字）
+面试官问：如果两个大数不是相乘而是相加，甚至是一排大数加在一起，不能先转成整数，该怎么加？
+题目：给你一排用文字写的非负整数 `nums`（至少一个数，除了「0」本身，数不会以 0 开头）。把它们全部加起来，交出和，也写成文字。数很长，不要直接变成整数再加。比如 [「19」, 「5」] 的和是 「24」。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(k·L) · 空间 O(L + k)
+「面试时这样说」原文：乘法要两层循环，每两位乘一次。加法简单多了：把每个数倒过来对齐个位，一列一列把所有数这一位的数字加起来，满 10 就进位到下一格。每一位只看一次，k 个数、最长 L 位，时间 O(k·L)，格子空间 O(L + k)。
+答案代码：
+```python
+class Solution:
+    def addAll(self, nums: List[str]) -> str:
+        if set(nums) == {"0"}:
+            return "0"
+
+        res = [0] * (max(map(len, nums)) + len(nums))
+        nums = [num[::-1] for num in nums]
+        for i in range(len(res) - 1):
+            for num in nums:
+                if i < len(num):
+                    res[i] += int(num[i])
+            res[i + 1] += res[i] // 10
+            res[i] = res[i] % 10
+
+        res, beg = res[::-1], 0
+        while beg < len(res) and res[beg] == 0:
+            beg += 1
+        res = map(str, res[beg:])
+        return "".join(res)
+```
+--- 卡 v7：🧭 方向练习 2「链表里的大数相乘」
+原题 两个数写成文字 `num1`、`num2`，用下标就能挑出任意一位 → 改成 两个数的每一位放在链表的节点里（个位在最前面），不准转成整数，也只能顺着走，乘积也用链表交出
+面试官问：如果两个大数的每一位放在链表里，不准转成整数，只能顺着走，怎么把它们乘起来？
+题目：两个非负整数的每一位放在一个链表的节点里，个位在最前面（比如 123 是 3→2→1）。不准把链表转成整数，直接算出 `num1` 和 `num2` 的乘积，也用同样的链表交出（个位在最前面）。乘积是 0 就交出只有一个节点 0 的链表。
+参数：num1、num2
+「面试时这样说」写的复杂度：时间 O(n·m) · 空间 O(n + m)
+「面试时这样说」原文：链表不能按下标取，所以原来的两层 for 改成两根指针，各带一个计数，对 num1 的每一位都让 num2 从头走一遍，每两位乘一次加进对应的格子，进位照旧。长度 n 和 m 时间 O(n·m)，格子空间 O(n + m)。最后从最高位起一个一个放到链表最前面，得到个位在前的链表。
+答案代码：
+```python
+class Solution:
+    def multiply(self, num1: Optional[ListNode], num2: Optional[ListNode]) -> Optional[ListNode]:
+        res = []
+        node1, i1 = num1, 0
+        while node1:
+            node2, i2 = num2, 0
+            while node2:
+                while len(res) < i1 + i2 + 2:
+                    res.append(0)
+                digit = node1.val * node2.val
+                res[i1 + i2] += digit
+                res[i1 + i2 + 1] += res[i1 + i2] // 10
+                res[i1 + i2] = res[i1 + i2] % 10
+                node2, i2 = node2.next, i2 + 1
+            node1, i1 = node1.next, i1 + 1
+
+        res, beg = res[::-1], 0
+        while beg < len(res) and res[beg] == 0:
+            beg += 1
+        head = None
+        for val in res[beg:]:
+            head = ListNode(val, head)
+        return head or ListNode(0)
+```
+--- 卡 v8：🧭 方向练习 3「大数乘法的分治」
+原题 两个数用两层循环，每两位乘一次，O(n·m) → 改成 两个数各有成千上万位，两层循环太慢，要用分治（Karatsuba）：每个数劈成两半，只做三次小乘法
+面试官问：两个数各有 10 万位，两层循环太慢了，有没有比 O(n²) 更快的乘法？
+题目：`num1`、`num2` 是用文字写的非负整数，各自可能有成千上万位，两层循环太慢。请交出它们的乘积（文字），并用分治来加速：把每个数劈成低半和高半，只做三次小的乘法，再拼起来。不要直接把整个数变成整数相乘。
+参数：num1、num2
+「面试时这样说」写的复杂度：时间 O(n^1.58) · 空间 O(n)
+「面试时这样说」原文：两层循环每两位乘一次，两个 n 位的数要 O(n²)，10 万位太慢。Karatsuba 把每个数劈成高低两半，原来要乘 4 次小的，现在只乘 3 次（低×低、高×高、和×和，中间项用减法得到），每次再递归。T(n)=3T(n/2)+O(n)，时间约 O(n^1.58)，空间 O(n)。再大用 FFT，约 O(n log n)。
+答案代码：
+```python
+class Solution:
+    def multiply(self, num1: str, num2: str) -> str:
+        if "0" in [num1, num2]:
+            return "0"
+
+        num1, num2 = num1[::-1], num2[::-1]
+        res = self.karatsuba([int(c) for c in num1], [int(c) for c in num2])
+        for i in range(len(res) - 1):
+            res[i + 1] += res[i] // 10
+            res[i] = res[i] % 10
+
+        res, beg = res[::-1], 0
+        while beg < len(res) and res[beg] == 0:
+            beg += 1
+        res = map(str, res[beg:])
+        return "".join(res)
+
+    def karatsuba(self, num1: List[int], num2: List[int]) -> List[int]:
+        size = max(len(num1), len(num2))
+        size += size % 2
+        num1 = num1 + [0] * (size - len(num1))
+        num2 = num2 + [0] * (size - len(num2))
+        res = [0] * (2 * size)
+
+        if size <= 8:
+            for i1 in range(size):
+                for i2 in range(size):
+                    res[i1 + i2] += num1[i1] * num2[i2]
+            return res
+
+        half = size // 2
+        low = self.karatsuba(num1[:half], num2[:half])
+        high = self.karatsuba(num1[half:], num2[half:])
+        sum1 = [a + b for a, b in zip(num1[:half], num1[half:])]
+        sum2 = [a + b for a, b in zip(num2[:half], num2[half:])]
+        mid = self.karatsuba(sum1, sum2)
+        for i in range(size):
+            res[i] += low[i]
+            res[i + half] += mid[i] - low[i] - high[i]
+            res[i + size] += high[i]
+        return res
+```
+--- 卡 u0：⬆️ 升级追问 1「带小数点的乘法」
+原题 两个数都是整数，只可能带负号，乘积写成整数就行 → 改成 两个数还可以带小数点，比如 "1.5" 乘 "2.25"，乘积要写成最简的样子：小数部分末尾的 0 去掉，没有小数就不写小数点
+面试官问：如果两个数还带小数点，比如 "1.5" 和 "2.25"，乘积要怎么写成最简的样子？
+题目：`num1` 和 `num2` 是写成文字的两个数，前面可能带负号 "-"，中间可能带小数点（小数点前后都至少有一位数字，比如 "0.5"、"-12.50"），0 不带负号。算出它们的乘积，也写成文字交出来：小数部分末尾多余的 0 要去掉，没有小数部分就不写小数点，是负数才在前面写 "-"。
+参数：num1、num2
+「面试时这样说」写的复杂度：时间 O(m·n) · 空间 O(m+n)
+「面试时这样说」原文：带小数的乘法不用另学：先数两个数一共有几位小数，去掉小数点当整数相乘，再从右数这么多位放回小数点。要补够位数（0.01 之类要补 0），小数部分末尾的 0 要去掉，乘积是 0 时不能带负号。乘法部分和原来一样，时间 O(m·n)，空间 O(m+n)。
+答案代码：
+```python
+class Solution:
+    def multiply(self, num1: str, num2: str) -> str:
+        minus = (num1 + num2).count("-")
+        num1, num2 = num1.lstrip("-"), num2.lstrip("-")
+        dots = 0
+        for s in (num1, num2):
+            if "." in s:
+                dots += len(s) - s.index(".") - 1
+        num1, num2 = num1.replace(".", ""), num2.replace(".", "")
+        res = [0] * (len(num1) + len(num2))
+        num1, num2 = num1[::-1], num2[::-1]
+        for i1 in range(len(num1)):
+            for i2 in range(len(num2)):
+                digit = int(num1[i1]) * int(num2[i2])
+                res[i1 + i2] += digit
+                res[i1 + i2 + 1] += res[i1 + i2] // 10
+                res[i1 + i2] = res[i1 + i2] % 10
+
+        res, beg = res[::-1], 0
+        while beg < len(res) and res[beg] == 0:
+            beg += 1
+        res = map(str, res[beg:])
+        digits = "".join(res).zfill(dots + 1)
+        whole, frac = digits[:len(digits) - dots], digits[len(digits) - dots:].rstrip("0")
+        out = whole + ("." + frac if frac else "")
+        return ("-" if minus == 1 and out != "0" else "") + out
+```
+--- 卡 u1：⬆️ 升级追问 2「链表大数的阶乘」
+原题 只把两个现成的链表大数相乘一次，乘积用链表交出 → 改成 用这个链表大数乘法算 n 的阶乘：从 1 开始依次乘 2、3、……、n，结果同样用链表交出
+面试官问：接着链表大数乘法，如果要用它算 n 的阶乘（n 可能到几十，数早就超过普通整数了），结果也用链表交出，你怎么做？
+题目：一个大数的每一位放在一个链表的节点里，个位在最前面（比如 123 是 3→2→1）。给你一个整数 `n`（不小于 0），请算出 n 的阶乘（1 乘 2 乘……乘 n，0 的阶乘是 1）。不准把数转成整数来算，结果也用同样的链表交出（个位在最前面）。
+参数：n
+「面试时这样说」写的复杂度：时间 O(n² log² n) · 空间 O(n log n)
+「面试时这样说」原文：阶乘就是从 1 开始，一次一次乘 2、3、……、n。每一步先把 x 一位一位做成个位在前的小链表，再用大数乘法乘进结果，全程不转成整数。n 的阶乘大约有 n·log n 位，第 x 步的乘法是 O(当前位数 × x 的位数)，总时间约 O(n² log² n)，空间 O(n log n)。
+答案代码：
+```python
+class Solution:
+    def factorial(self, n: int) -> Optional[ListNode]:
+        fact = ListNode(1)
+        for x in range(2, n + 1):
+            dummy = ListNode(0)
+            tail = dummy
+            while x:
+                tail.next = ListNode(x % 10)
+                tail = tail.next
+                x //= 10
+            fact = self.multiply(fact, dummy.next)
+        return fact
+
+    def multiply(self, num1: Optional[ListNode], num2: Optional[ListNode]) -> Optional[ListNode]:
+        res = []
+        node1, i1 = num1, 0
+        while node1:
+            node2, i2 = num2, 0
+            while node2:
+                while len(res) < i1 + i2 + 2:
+                    res.append(0)
+                digit = node1.val * node2.val
+                res[i1 + i2] += digit
+                res[i1 + i2 + 1] += res[i1 + i2] // 10
+                res[i1 + i2] = res[i1 + i2] % 10
+                node2, i2 = node2.next, i2 + 1
+            node1, i1 = node1.next, i1 + 1
+
+        res, beg = res[::-1], 0
+        while beg < len(res) and res[beg] == 0:
+            beg += 1
+        head = None
+        for val in res[beg:]:
+            head = ListNode(val, head)
+        return head or ListNode(0)
+```
+
+=== ID: count-squares
+原题：2013. Detect Squares（检测正方形）
+--- 卡 v3：🏢 大厂面试追问 2「边长正好是 k」
+原题 数一数能拼出几个正方形，边长是多少都可以 → 改成 `count` 多收一个数 `k`，只数边长正好是 `k` 的正方形
+面试官问：如果每次查询只想数边长正好是 k 的正方形呢？
+题目：做一个盒子 `CountSquares`：`add` 记下一个点 [x, y]（同一个点可以记很多次）；`count` 收一个查询点和一个边长 `k`，数一数，从记下的点里挑三个，和查询点拼成摆正的、边长正好是 `k` 的正方形，有几种办法。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：`add` 还是 O(1)。`count` 多加一个条件，边长不等于 `k` 的对角点直接跳过，剩下的还是用两个角的次数相乘。每次查询要扫一遍记下的点，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class CountSquares:
+    def __init__(self):
+        self.ptsCount = defaultdict(int)
+        self.pts = []
+
+    def add(self, point: List[int]) -> None:
+        self.ptsCount[tuple(point)] += 1
+        self.pts.append(point)
+
+    def count(self, point: List[int], k: int) -> int:
+        res = 0
+        px, py = point
+        for x, y in self.pts:
+            if (abs(py - y) != abs(px - x)) or x == px or y == py or abs(px - x) != k:
+                continue
+            res += self.ptsCount[(x, py)] * self.ptsCount[(px, y)]
+        return res
+```
+--- 卡 v5：🏢 大厂面试追问 3「斜着的正方形也数」
+原题 只数摆得正正的正方形（四条边都是横着、竖着的） → 改成 斜着摆的正方形也要数：四个角可以在任何位置，只要拼成正方形，边长大于 0
+面试官问：如果正方形可以斜着放，不一定是横平竖直的，count 怎么数？
+题目：做一个盒子 `CountSquares`，会两件事：`add` 记下一个点 [x, y]（同一个点可以记很多次）；`count` 给一个查询点 `point`，数一数从记下的点里挑三个，和它拼成正方形有几种挑法。正方形可以斜着放，边长大于 0；同一个点记了几次，就算几个不同的点。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原来的做法靠「边横平竖直」找对角，斜着放就不行了。换个角度：把每个记下的点当成和查询点挨着的邻角，箭头转 90 度，直接算出另外两个角，再查记事本里各来过几次，相乘。只转一个方向，每个正方形只会被数到一次。每次 count 要看所有记下的点，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class CountSquares:
+    def __init__(self):
+        self.ptsCount = defaultdict(int)
+        self.pts = []
+
+    def add(self, point: List[int]) -> None:
+        self.ptsCount[tuple(point)] += 1
+        self.pts.append(point)
+
+    def count(self, point: List[int]) -> int:
+        res = 0
+        px, py = point
+        for x, y in self.pts:
+            dx, dy = x - px, y - py
+            if dx == 0 and dy == 0:
+                continue
+            res += self.ptsCount[(px - dy, py + dx)] * self.ptsCount[(x - dy, y + dx)]
+        return res
+```
+--- 卡 v7：🧭 方向练习 2「方格里全是 1 的正方形」
+原题 点一个一个添加，在点集里数摆正的正方形 → 改成 盒子开头给一张 0 和 1 组成的方格图，`add` 把一格涂成 1，`count` 数左上角到查询格这一块里每一格都是 1 的正方形
+面试官问：如果点不是一个个加，而是给一张 0 和 1 的方格图，全是 1 的正方形怎么数最快？
+题目：做一个盒子 `CountSquares`，做出来时拿到一张由 0 和 1 组成的方格图 `grid`。`add` 把第 [行, 列] 那一格涂成 1；`count` 给一个查询格 [行, 列]，数一数从左上角 [0, 0] 到它（包括它）围出的这一块里，有几个正方形，里面每一格都是 1（边长几都行，位置不同算不同的）。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(行×列) · 空间 O(行×列)
+「面试时这样说」原文：原解法数的是点集里的正方形，要枚举对角的点。方格图用动态规划：dp 记每格当右下角的最大边长，等于左、上、左上三格最小值加 1。右下角边长是 k，就能拼出 k 个正方形，所以所有 dp 加起来就是总数。每次 count 时间 O(行×列)，空间 O(行×列)。
+答案代码：
+```python
+class CountSquares:
+    def __init__(self, grid: List[List[int]]):
+        self.grid = grid
+
+    def add(self, point: List[int]) -> None:
+        self.grid[point[0]][point[1]] = 1
+
+    def count(self, point: List[int]) -> int:
+        res = 0
+        px, py = point
+        dp = [row[:py + 1] for row in self.grid[:px + 1]]
+        for x in range(len(dp)):
+            for y in range(len(dp[0])):
+                if x > 0 and y > 0 and dp[x][y]:
+                    dp[x][y] = min(dp[x - 1][y], dp[x][y - 1], dp[x - 1][y - 1]) + 1
+                res += dp[x][y]
+        return res
+```
+
+=== ID: single-number
+原题：136. Single Number（只出现一次的数字）
+--- 卡 v2：🏢 大厂面试追问「别的数都出现三次」
+原题 别的数都正好出现两次，只有一个数出现一次 → 改成 别的数都正好出现三次，只有一个数出现一次（数都不小于 0）
+面试官问：如果别的数都出现三次，只有一个数出现一次，异或就抵消不掉了，你怎么找？
+题目：一排数 `nums` 里都是不小于 0 的整数（不超过 2147483647）。除了一个数只出现一次，别的数都正好出现三次。把只出现一次的那个数找出来交出。比如 [2, 2, 3, 2] 里 2 出现了三次，3 只出现一次，交出 3。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(32n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：异或相当于每一位数 1 的个数再除以 2 取余数，别的数出现三次，就改成除以 3 取余数。一共 32 位，每位扫一遍数组，时间 O(32n) 也就是 O(n)，空间 O(1)。如果有负数，要按 32 位补码（电脑存负数的写法）把最高位当成负的来处理。
+答案代码：
+```python
+class Solution:
+    def singleNumber(self, nums: List[int]) -> int:
+        res = 0
+        for b in range(32):
+            cnt = 0
+            for num in nums:
+                cnt += (num >> b) & 1
+            if cnt % 3 == 1:
+                res |= 1 << b
+        return res
+```
+--- 卡 v3：🏢 大厂面试追问 2「两个落单的数」
+原题 别的数都出现两次，只有一个数出现一次 → 改成 有两个不一样的数只出现一次，别的数都出现两次，把两个都找出来（从小到大交出）
+面试官问：如果有两个数只出现一次，别的数都出现两次，还能只用异或找出来吗？
+题目：给你一排整数 `nums`：有两个不一样的数只出现一次，别的数都正好出现两次。把这两个只出现一次的数找出来，从小到大排好交出，比如 [3, 5]。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：先把所有数异或，成对的抵消，剩下两个落单的数的异或。找出它最右边的 1，按这一位把数分成两组，两个落单的数一定被分开，每组各异或一遍就得到两个数。扫两遍，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def singleNumber(self, nums: List[int]) -> List[int]:
+        res = 0
+        for num in nums:
+            res = num ^ res
+        low = res & -res
+        a = 0
+        for num in nums:
+            if num & low:
+                a = num ^ a
+        return sorted([a, res ^ a])
+```
+--- 卡 v5：🏢 大厂面试追问 3「区间里的落单数」
+原题 同一排数只问一次：整排数里那个只出现一次的数是谁 → 改成 同一排数要回答很多次询问：每个询问问一段 [left, right] 里那个只出现一次的数
+面试官问：如果要回答很多次「某一段里落单的数是谁」，每次都把这一段重新异或一遍太慢，怎么办？
+题目：给你一排数 `nums` 和很多个询问 `queries`，每个询问是 [left, right]（两端都算）。保证每个询问的这一段里，别的数都正好出现两次，只有一个数出现一次。按顺序交出每个询问里那个只出现一次的数。
+参数：nums、queries
+「面试时这样说」写的复杂度：时间 O(n+q) · 空间 O(n)
+「面试时这样说」原文：每个询问把区间重新异或一遍是 O(n)，q 个询问就是 O(n·q)。关键一招：先做前缀异或本子，prefix[i] 是前 i 个数的异或，区间 [l, r] 的异或 = prefix[r+1] 异或 prefix[l]，前面相同的部分抵消，成对的数也抵消，剩下的就是落单的。预处理 O(n)，每个询问 O(1)，总时间 O(n+q)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def singleInRanges(self, nums: List[int], queries: List[List[int]]) -> List[int]:
+        res = 0
+        prefix = [0]
+        for num in nums:
+            res = num ^ res
+            prefix.append(res)
+
+        ans = []
+        for left, right in queries:
+            ans.append(prefix[right + 1] ^ prefix[left])
+        return ans
+```
+--- 卡 v6：🧭 方向练习 1「排好序的落单数」
+原题 `nums` 没有排序，只能把每个数都看一遍 → 改成 `nums` 已经从小到大排好，别的数都正好出现三次，只有一个数出现一次，要求时间 O(log n)
+面试官问：如果数组已经排好序，别的数都出现三次，只有一个数出现一次，能做到 O(log n) 吗？
+题目：`nums` 已经从小到大排好序。除了一个数只出现一次，别的数都正好出现三次。找出那个只出现一次的数，要求时间 O(log n)。比如 [4, 4, 4, 7, 9, 9, 9]，交出 7。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(log n) · 空间 O(1)
+「面试时这样说」原文：原题异或要把每个数看一遍，O(n)。排好序以后可以二分：落单数前面的数是三个三个一组，每组从 3 的倍数的位置开始。取中间位置，退到所在组的开头，看这一组的头尾是不是同一个数：是就往右找，不是就往左找（包括这一组）。每次砍掉一半，时间 O(log n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def singleNumber(self, nums: List[int]) -> int:
+        left, right = 0, len(nums) - 1
+        while left < right:
+            mid = (left + right) // 2
+            mid -= mid % 3
+            if nums[mid] == nums[mid + 2]:
+                left = mid + 3
+            else:
+                right = mid
+        return nums[left]
+```
+--- 卡 v7：🧭 方向练习 2「找出现两次的数」
+原题 一排数里别的数都出现两次，找出只出现一次的那个 → 改成 n + 1 个数，都在 1 到 n 之间，只有一个数出现两次，别的各出现一次，反过来找出现两次的那个
+面试官问：如果反过来，n + 1 个数都在 1 到 n 之间，只有一个数出现两次，怎么用异或找出它？
+题目：`nums` 里有 n + 1 个整数，每个数都在 1 到 n 之间，其中恰好有一个数出现了两次，别的数各出现一次。找出出现两次的那个数。不许改 `nums`，只用 O(1) 的额外空间。比如 [2, 4, 1, 4, 3]，n 是 4，交出 4。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原题是成对的抵消、剩下落单的。反过来找重复的数：1 到 n 每个数本来各出现一次，把 nums 里所有数和 1 到 n 一起异或，别的数各出现两次抵消，重复的数出现三次剩下一个。只走两遍，时间 O(n)，空间 O(1)，也不改 nums。哈希集合要 O(n) 空间。
+答案代码：
+```python
+class Solution:
+    def findRepeat(self, nums: List[int]) -> int:
+        res = 0
+        for num in nums:
+            res = num ^ res
+        for num in range(1, len(nums)):
+            res = num ^ res
+        return res
+```
+--- 卡 u0：⬆️ 升级追问 1「两个落单的相反数」
+原题 别的数都正好出现两次，只有一个数出现一次，把它找出来 → 改成 成对的是一个数和它的相反数，而且有两个不一样的数落单，把两个都找出来（从小到大交出）
+面试官问：如果落单的不是一个，而是两个不一样的数，而且只许 O(1) 的额外空间，你怎么把它们找出来？
+题目：给你一排不是 0 的整数 `nums`。里面的数大多能两两配成一对，每一对是一个数和它的相反数（比如 3 和 -3）；配完以后，正好剩下两个不一样的数配不上，而且这两个数加起来不是 0。把这两个落单的数从小到大放进列表交出。比如 [5, -3, 3, 2]，3 和 -3 配成一对，交出 [2, 5]。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：只加总只能得到两个落单数的和，不够用。关键一招：再算三次方的和（相反数的三次方也会抵消），得到 a³+b³，就能解出 ab，再解出 a 和 b。不用哈希表，只扫一遍，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def twoSingles(self, nums: List[int]) -> List[int]:
+        res = 0
+        cube = 0
+        for num in nums:
+            res = num + res
+            cube = num ** 3 + cube
+        prod = (res * res - cube // res) // 3
+        diff = math.isqrt(res * res - 4 * prod)
+        return [(res - diff) // 2, (res + diff) // 2]
+```
+--- 卡 u1：⬆️ 升级追问 2「重复数的两个位置」
+原题 一排数里别的数都出现两次，找出只出现一次的那个 → 改成 n + 1 个数都在 1 到 n 之间，只有一个数出现两次，不光要找出它，还要交出它出现的两个位置
+面试官问：如果不光要找出重复的数，还要交出它出现的两个位置，仍然不许改数组、只用 O(1) 额外空间，你怎么做？
+题目：`nums` 里有 n + 1 个整数，每个数都在 1 到 n 之间，恰好有一个数出现了两次，别的数各出现一次。请交出这个数出现的两个位置（下标从 0 数起，小的在前）。不许改 `nums`，除了要交出的列表，只能用 O(1) 的额外空间。比如 [2, 4, 1, 4, 3]，4 出现在下标 1 和 3，交出 [1, 3]。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：上一张卡只给出值，可面试官还要位置；用哈希表记下标要 O(n) 空间，不符合要求。做法：先用异或找出重复的数（成对抵消，不要额外空间），有了值再扫一遍收下标。一共扫三遍，时间 O(n)，额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def findRepeatPositions(self, nums: List[int]) -> List[int]:
+        res = 0
+        for num in nums:
+            res = num ^ res
+        for num in range(1, len(nums)):
+            res = num ^ res
+        ans = []
+        for i in range(len(nums)):
+            if nums[i] == res:
+                ans.append(i)
+        return ans
+```
+
+=== ID: number-of-one-bits
+原题：191. Number of 1 Bits（位1的个数）
+--- 卡 v2：🏢 大厂面试追问「两个数有几位不同」
+原题 只给一个数 `n`，数它的二进制里有几个 1 → 改成 给两个数 `x` 和 `y`，数它们的二进制有几位不一样（汉明距离）
+面试官问：如果给你两个数，问它们写成二进制以后有几位不一样呢？
+题目：给你两个不小于 0 的整数 `x` 和 `y`，把它们都写成二进制（只用 0 和 1 写数），右边对齐、一位一位比（短的前面补 0）。数一数有几位不一样，交出个数。比如 1 是 001，4 是 100，有两位不一样，交出 2。
+参数：x、y
+「面试时这样说」写的复杂度：时间 O(1) · 空间 O(1)
+「面试时这样说」原文：可以这样说：先把两个数异或，一样的位变 0、不一样的位变 1，再用原题 n & (n - 1) 每次消掉最右边的 1 来数个数。循环次数就是不一样的位数，最多 32 次，时间 O(1)，空间 O(1)。再追问一排数两两距离的总和，就一位一位数这一位有几个 0、几个 1，相乘再加起来。
+答案代码：
+```python
+class Solution:
+    def hammingDistance(self, x: int, y: int) -> int:
+        n = x ^ y
+        res = 0
+        while n:
+            n &= (n - 1)
+            res += 1
+        return res
+```
+--- 卡 v3：🏢 大厂面试追问 2「负数的二进制里的 1」
+原题 `n` 是不小于 0 的整数，数它的二进制里有几个 1 → 改成 `n` 可能是负数：按 32 位二进制（负数用补码）来数有几个 1
+面试官问：如果 n 可能是负数，按 32 位的二进制来数有几个 1，你怎么改？
+题目：给你一个 32 位整数 `n`（范围 -2147483648 到 2147483647，可能是负数）。负数按 32 位二进制补码来写（-1 就是 32 个 1）。交出它的 32 位二进制里一共有几个 1。
+参数：n
+「面试时这样说」写的复杂度：时间 O(1) · 空间 O(1)
+「面试时这样说」原文：Python 里负数的二进制没有固定长度，直接 while n 会停不下来。先用 n &= 0xFFFFFFFF 只留最右边 32 位，把负数变成 32 位的补码，再照原样一次消掉最右边的 1。最多消 32 次，时间 O(1)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def hammingWeight(self, n: int) -> int:
+        res = 0
+        n &= 0xFFFFFFFF
+        while n:
+            n &= (n - 1)
+            res += 1
+        return res
+```
+--- 卡 v5：🏢 大厂面试追问 3「1 的总数能被整除」
+原题 只给一个数 `n`，数它的二进制里一共有几个 1 → 改成 给一排数 `nums`，找最长的连续一段，使这一段所有数的 1 加起来的总数能被 `k` 整除
+面试官问：一排数里，要找最长的一段，使这一段所有数的二进制里 1 的总个数能被 k 整除，怎么做到比两层循环快？
+题目：给你一排不小于 0 的整数 `nums` 和一个整数 `k`（至少是 1）。把每个数写成二进制，数出里面有几个 1。找出最长的一段连续的数，使这一段里所有 1 的个数加起来能被 `k` 整除，交出这一段有几个数。一段都找不到就交出 0。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n·B) · 空间 O(k)
+「面试时这样说」原文：枚举每一段、累加 1 的个数是 O(n²)。关键一招是前缀余数：记每个位置之前所有 1 的总数除以 k 的余数，两个位置余数相同，中间这一段 1 的总数就是 k 的倍数。用哈希表记每个余数第一次出现的位置，扫一遍就够；数每个数的 1 用 n &= (n - 1)，最多 B 位。时间 O(n·B)，空间 O(k)。
+答案代码：
+```python
+class Solution:
+    def longestDivisible(self, nums: List[int], k: int) -> int:
+        first = {0: -1}
+        total = 0
+        best = 0
+        for i, n in enumerate(nums):
+            res = 0
+            while n:
+                n &= (n - 1)
+                res += 1
+            total = (total + res) % k
+            if total in first:
+                best = max(best, i - first[total])
+            else:
+                first[total] = i
+        return best
+```
+--- 卡 v6：🧭 方向练习 1「1 多的排前面」
+原题 只数一个数的二进制里有几个 1 → 改成 给一排数，按二进制里 1 的个数从多到少排好，个数一样多的保持原来的先后顺序
+面试官问：如果给你一排数，要按二进制里 1 的个数从多到少排，个数一样多的保持原来的先后，你怎么用数 1 的方法来做？
+题目：给你一排非负整数 `nums`。请把它们按二进制里 1 的个数从多到少排好，1 的个数一样多的数，保持它们在 `nums` 里原来的先后顺序。交出排好的新列表。比如 [3, 8, 7]：7 有 3 个 1，3 有 2 个，8 有 1 个，排好是 [7, 3, 8]。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n log n) · 空间 O(n)
+「面试时这样说」原文：原题只会数一个数的 1。排序时把它当零件：给 `sorted` 一个 `key`，每个数的分数是「负的 1 的个数」，分数小的排前面，也就是 1 多的在前；`sorted` 对分数一样的会保持原来的先后。每个数数 1 最多 32 次，排序 O(n log n)，总时间 O(n log n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def hammingWeight(self, n: int) -> int:
+        res = 0
+        while n:
+            n &= (n - 1)
+            res += 1
+        return res
+
+    def sortByBits(self, nums: List[int]) -> List[int]:
+        return sorted(nums, key=lambda x: -self.hammingWeight(x))
+```
+--- 卡 v7：🧭 方向练习 2「查表数 1（多次调用）」
+原题 每次调用都现数一遍：一位一位消掉 1，最多要消 32 次 → 改成 同一个计数器要被调用几百万次，每次调用必须 O(1)：先造一张 0 到 255 的小表，调用时只查 4 次表
+面试官问：同一个函数要被调用几百万次，一次一次地消 1 太慢了，怎么让每次调用都更快？
+题目：做一个计数器 `BitCounter`：方法 `count` 交出 `n` 的二进制里有几个 1，`n` 是 0 到 2 的 32 次方减 1 之间的整数。它会被调用几百万次，所以不能每次都一位一位消。请在创建的时候先造好一张表，之后每次调用都不循环，只查表再加起来。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(1) · 空间 O(256)
+「面试时这样说」原文：原来每次调用要循环最多 32 次，调用几百万次就太浪费了。关键一招：把 32 位拆成 4 个小块（每个小块的值是 0 到 255），创建时用慢办法造好 256 项的表，一次性 O(256)；之后每次调用查 4 次表再加起来，时间 O(1)，空间 O(256)，也就是常数。
+答案代码：
+```python
+class BitCounter:
+    def __init__(self):
+        self.table = [self.slowCount(i) for i in range(256)]
+
+    def slowCount(self, n: int) -> int:
+        res = 0
+        while n:
+            n &= (n - 1)
+            res += 1
+        return res
+
+    def count(self, n: int) -> int:
+        return self.table[n & 255] + self.table[(n >> 8) & 255] + self.table[(n >> 16) & 255] + self.table[(n >> 24) & 255]
+```
+--- 卡 v8：🧭 方向练习 3「恰好k个1的第N小」
+原题 给一个数，数它的二进制里有几个 1 → 改成 反过来：给 `k` 和 `N`，找二进制里恰好有 `k` 个 1 的、从小到大排第 `N` 个的整数
+面试官问：不是数一个数里有几个 1，而是反过来：找二进制里恰好有 k 个 1 的第 N 小的整数，怎么不一个一个试就找到？
+题目：给你 `k` 和 `N`（都不小于 1，`k` 不超过 40）。把二进制里恰好有 `k` 个 1 的正整数从小到大排好，交出第 `N` 个（从第 1 个数起）。保证答案小于 2 的 40 次方。比如 `k` 是 2 时，排出来是 3、5、6、9、10……（二进制 11、101、110、1001、1010），第 4 个是 9。
+参数：k、N
+「面试时这样说」写的复杂度：时间 O(位数²) · 空间 O(位数²)
+「面试时这样说」原文：一个一个试要从小到大数下去，N 很大时太慢。关键一招：用组合数（挑法表）从高位往低位定每一位——这一位放 0 时剩下的位有 C(pos,k) 种，N 比它大就放 1 并减掉。先花 O(40²) 填好挑法表，再走 40 位，时间 O(位数²)，空间 O(位数²)。
+答案代码：
+```python
+class Solution:
+    def kthWithKOnes(self, k: int, N: int) -> int:
+        res = 0
+
+        c = [[0] * 42 for _ in range(42)]
+        for a in range(42):
+            c[a][0] = 1
+            for b in range(1, a + 1):
+                c[a][b] = c[a - 1][b - 1] + c[a - 1][b]
+
+        for pos in range(39, -1, -1):
+            if N > c[pos][k]:
+                res |= (1 << pos)
+                N -= c[pos][k]
+                k -= 1
+
+        return res
+```
+--- 卡 u0：⬆️ 升级追问 1「最高位的 1 求和」
+原题 给一个数 `n`，数它的二进制里一共有几个 1 → 改成 不数 1 了：交出 1 到 `n` 每个数「最高位的 1」对应的值（不超过它的最大的 2 的几次方）加起来的总和，`n` 可以大到 10^18
+面试官问：如果问的是 1 到 n 每个数最高位的 1 对应的值加起来的总和，而且 n 可以大到 10^18，你怎么算？
+题目：给你一个正整数 `n`（最大到 10^18）。每个数 i（从 1 到 `n`）都有一个「不超过 i 的最大的 2 的几次方」，也就是 i 的二进制只留下最左边那个 1，比如 12 对应 8。把 i 从 1 到 `n` 的这些值全部加起来，交出总和。比如 `n` 是 5：1 + 2 + 2 + 4 + 4 = 13。
+参数：n
+「面试时这样说」写的复杂度：时间 O(log n) · 空间 O(1)
+「面试时这样说」原文：一个数一个数地算要 O(n)，n 到 10^18 肯定超时。关键一招：最高位的 1 相同的数是连续的一段，从 p 到 2p-1，一段一段加，每段 O(1)。一共只有大约 log n 段，时间 O(log n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def highestBitSum(self, n: int) -> int:
+        res = 0
+        p = 1
+        while p <= n:
+            res += p * (min(n, 2 * p - 1) - p + 1)
+            p *= 2
+        return res
+```
+--- 卡 u1：⬆️ 升级追问 2「最多改一个 0 的连续 1」
+原题 数二进制里一共有几个 1，不管它们连不连着 → 改成 找最长一串连续的 1，而且可以先把二进制里的一个 0 改成 1（前面补的 0 也行），交出改完最长有多长
+面试官问：如果允许先把二进制里的一个 0 改成 1，再找最长的连续 1，你怎么一遍扫完就得到答案？
+题目：给你一个不小于 0 的整数 `n`，写成二进制（前面可以补任意多个 0）。你可以最多把其中一个 0 改成 1（也可以不改）。交出改完以后，最长的一串连续的 1 有多长。比如 11 写成 1011，把中间的 0 改成 1 变成 1111，交出 4；0 写成 0，改成 1 以后交出 1。
+参数：n
+「面试时这样说」写的复杂度：时间 O(log n) · 空间 O(1)
+「面试时这样说」原文：上一张卡一轮轮削掉末尾，只能知道最长一串有多长，看不出两串 1 中间只隔了一个 0。关键一招：从低位到高位只扫一遍，用两个数记住当前这串和上一串 1 的长度，隔着一个 0 就能接起来。时间 O(log n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def longestWithOneFlip(self, n: int) -> int:
+        res = 1
+        prev = cur = 0
+        while n:
+            if n & 1:
+                cur += 1
+            else:
+                prev = cur
+                cur = 0
+            res = max(res, prev + cur + 1)
+            n >>= 1
+        return res
+```
+
+=== ID: counting-bits
+原题：338. Counting Bits（比特位计数）
+--- 卡 v2：🏢 大厂面试追问「正好 k 个 1 的数」
+原题 交出 0 到 `num` 每个数各有几个 1（一整张表） → 改成 只交出 0 到 `num` 里，二进制正好有 `k` 个 1 的数有几个
+面试官问：如果只想知道 0 到 num 里，有几个数的二进制正好有 k 个 1 呢？
+题目：给你一个不小于 0 的整数 `num` 和一个整数 `k`。把 0、1、2、……、`num` 每个数都写成二进制（只用 0 和 1 写数），数一数其中有几个数的二进制里正好有 `k` 个 1，交出这个个数。比如 `num` 是 5、`k` 是 2，只有 3（11）和 5（101）有两个 1，交出 2。
+参数：num、k
+「面试时这样说」写的复杂度：时间 O(num) · 空间 O(num)
+「面试时这样说」原文：可以这样说：先用原题的动态规划（大的答案靠小的答案算）把 0 到 num 每个数有几个 1 填好，再数等于 k 的有几个。时间 O(num)，空间 O(num)。如果再追问 num 特别大、表格放不下，就要一位一位用组合数来数（数位动态规划）。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def countWithKOnes(self, num: int, k: int) -> int:
+        ans = [0] * (num + 1)
+        for i in range(1, num + 1):
+            ans[i] = ans[i & (i - 1)] + 1
+        return ans.count(k)
+```
+--- 卡 v5：🏢 大厂面试追问 3「区间里 1 最多的数」
+原题 交出 0 到 `num` 每个数各有几个 1（一整张表） → 改成 不交整张表，回答一排询问：每个询问 [left, right] 问这一段里二进制 1 最多的那个数（并列取最小的）
+面试官问：如果有很多次询问，每次问 [left, right] 里哪个数的二进制 1 最多，怎么避免每次都把区间扫一遍？
+题目：给你 `num` 和一排询问 `queries`，每个询问是 [left, right]（0 ≤ left ≤ right ≤ `num`）。每个询问要交出：left 到 right 的整数里，二进制 1 的个数最多的那个数；如果有好几个一样多，交出最小的。按顺序交出每个询问的答案。
+参数：num、queries
+「面试时这样说」写的复杂度：时间 O(n log n + q) · 空间 O(n log n)
+「面试时这样说」原文：每个询问扫一遍区间是 O(n)，q 个询问就是 O(n·q)。先用原题的办法 O(n) 算出每个数的 1 的个数，再做冠军表（也叫稀疏表）：第 j 层记每段长 2 的 j 次方的冠军，由上一层相邻两段比出来。查询时用两段盖住区间，重叠也不影响挑冠军，每个询问 O(1)。总时间 O(n log n + q)，空间 O(n log n)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def mostOnes(self, num: int, queries: List[List[int]]) -> List[int]:
+        ans = [0] * (num + 1)
+        for i in range(1, num + 1):
+            ans[i] = ans[i & (i - 1)] + 1
+
+        table = [[(-ans[i], i) for i in range(num + 1)]]
+        size = 1
+        while size * 2 <= num + 1:
+            prev = table[-1]
+            table.append([min(prev[i], prev[i + size]) for i in range(len(prev) - size)])
+            size *= 2
+
+        res = []
+        for left, right in queries:
+            j = (right - left + 1).bit_length() - 1
+            row = table[j]
+            res.append(min(row[left], row[right - (1 << j) + 1])[1])
+        return res
+```
+--- 卡 v6：🧭 方向练习 1「一排数各有几个1」
+原题 交出 0 到 num 每个数的 1 的个数，后面的数靠前面算好的数来算 → 改成 给一排任意的非负整数 `nums`，交出每个数的二进制里各有几个 1；前面的数帮不上忙，每个数要自己数
+面试官问：如果给的不是 0 到 n，而是一排任意的数，要交出每个数二进制里 1 的个数，原来那个递推还能用吗？
+题目：给你一排非负整数 `nums`（可以是任意的数，可以重复，也不一定从 0 开始）。请交出一个同样长的列表，第 i 个格子是 `nums[i]` 的二进制里有几个 1。比如 [5, 9, 7, 0]：5 是 101，9 是 1001，7 是 111，0 里没有 1，交出 [2, 2, 3, 0]。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(32n) · 空间 O(n)
+「面试时这样说」原文：原题的递推 `ans[i] = ans[i & (i - 1)] + 1` 靠的是前面的数都算好了，一排任意的数没有这种关系。所以每个数单独算，用 `x &= (x - 1)` 一次去掉最右边的 1，一个数最多 32 次。n 个数总时间 O(32n)，空间只要交出去的答案 O(n)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def countEach(self, nums: List[int]) -> List[int]:
+        ans = [0] * len(nums)
+        for i in range(len(nums)):
+            x = nums[i]
+            while x:
+                x &= (x - 1)
+                ans[i] += 1
+        return ans
+```
+--- 卡 v7：🧭 方向练习 2「两两不同位数之和」
+原题 交出 0 到 num 每个数各有几个 1（一整张表） → 改成 对 0 到 `num` 的所有数，交出它们两两之间汉明距离（二进制有几位不一样）的总和
+面试官问：给 0 到 num 的所有数，要把任意两个数之间不一样的二进制位数全部加起来，又不能两两去比，怎么算？
+题目：给你 `num`（0 到 100000）。把 0 到 `num` 每个数写成二进制，任意两个不同的数之间，二进制里有几位不一样，叫它们的汉明距离。每一对只算一次，把所有对的距离加起来，交出总和。比如 `num` 是 3，有 0、1、2、3 四个数，6 对的距离是 1、1、2、2、1、1，总和 8。
+参数：num
+「面试时这样说」写的复杂度：时间 O(32n) · 空间 O(32)
+「面试时这样说」原文：两两比较有 O(n²) 对，num 大了就不行。关键一招：一位一位地看，某一位上有 c 个数是 1，其余 num + 1 - c 个是 0，这一位恰好让 c 乘以（num + 1 - c）对数不一样，32 位各算一遍再相加。统计每一位有几个 1 要走一遍 0 到 num，时间 O(32n)，空间 O(32)，也就是常数。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def onesPerBit(self, num: int) -> List[int]:
+        ans = [0] * 32
+        for i in range(1, num + 1):
+            for b in range(32):
+                ans[b] += (i >> b) & 1
+        return ans
+
+    def totalDistance(self, num: int) -> int:
+        res = 0
+        for c in self.onesPerBit(num):
+            res += c * (num + 1 - c)
+        return res
+```
+--- 卡 u0：⬆️ 升级追问 1「很大的数各位和总和」
+原题 交出 0 到 `num` 每个数各有几个 1，做成一整张表 → 改成 不做表了：每次询问一个 `num`（最大到 10^18），交出 0 到 `num` 所有数的各位数字全部加起来的总和
+面试官问：如果 num 大到 10^18，还要问很多次，从 0 加到 num 的各位数字总和，你怎么不用一个一个数地算出来？
+题目：给你一排整数 `nums`（每个数最大到 10^18）。对每个 `num`，把 0 到 `num` 每个数各位上的数字加起来（比如 12 是 1 + 2 = 3），再把这些结果全部加起来，交出这个总和。按 `nums` 的顺序把答案排成一排交出来。比如 12：0 到 9 一共 45，10、11、12 是 1、2、3，总共 51。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(log num) · 空间 O(1)
+「面试时这样说」原文：上一张卡做整张表，要 O(num) 的时间和空间，num 到 10^18 根本做不到。关键一招：按位置算贡献，每满一圈 0 到 9 各出现同样多次，再单独处理最后不满一圈的那一截。一个数只有大约 18 个位置，每个询问时间 O(log num)，额外空间 O(1)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def digitSumTotals(self, nums: List[int]) -> List[int]:
+        ans = []
+        for num in nums:
+            total = 0
+            p = 1
+            while p <= num:
+                high, cur, low = num // (p * 10), num // p % 10, num % p
+                total += high * 45 * p + cur * (cur - 1) // 2 * p + cur * (low + 1)
+                p *= 10
+            ans.append(total)
+        return ans
+```
+
+=== ID: reverse-bits
+原题：190. Reverse Bits（颠倒二进制位）
+--- 卡 v2：🏢 大厂面试追问「二进制是不是回文」
+原题 32 位全部倒过来，交出倒过来以后的数 → 改成 只看 `n` 自己的二进制（从最高位的 1 开始），判断倒过来读是不是和原来一样（回文）
+面试官问：如果要判断一个数的二进制是不是回文，也就是倒过来读还是一样，你怎么改？
+题目：给你一个整数 `n`（0 ≤ `n` < 2³²）。把它写成二进制，从最高位的 1 开始写，前面不补 0（0 就写成 0）。如果这串 0 和 1 倒过来读还是一模一样（回文），交出 True，否则交出 False。比如 9 写成 1001，倒过来还是 1001，交出 True；6 写成 110，倒过来是 011，交出 False。
+参数：n
+「面试时这样说」写的复杂度：时间 O(1) · 空间 O(1)
+「面试时这样说」原文：可以这样说：复用原题的 32 位翻转，再右移 32 减位数，把补出来的 0 去掉，和原数一比就知道是不是回文。只看 32 位，时间 O(1)，空间 O(1)。也可以用两根指针分别从最高位和最低位往中间比，遇到不一样就停。
+答案代码：
+```python
+class Solution:
+    def isBinaryPalindrome(self, n: int) -> bool:
+        res = 0
+
+
+        for i in range(32):
+
+            bit = (n >> i) & 1
+
+
+            res |= (bit << (31 - i))
+
+
+        res >>= 32 - n.bit_length()
+        return res == n
+```
+--- 卡 v3：🏢 大厂面试追问 2「倒过来最右 m 位」
+原题 固定把 32 位二进制从头到尾倒过来 → 改成 多给一个 `m`：只把最右边的 `m` 位倒过来，更高的位不要
+面试官问：如果不是固定的 32 位，而是只倒过来最右边的 m 位呢？
+题目：给你两个不小于 0 的整数 `n` 和 `m`。把 `n` 写成二进制，只看最右边的 `m` 位（不够就补 0），把这 `m` 位从头到尾倒过来，交出倒过来以后代表的那个数。更高的位不要。
+参数：n、m
+「面试时这样说」写的复杂度：时间 O(m) · 空间 O(1)
+「面试时这样说」原文：还是一位一位地搬：循环从 32 次改成 m 次，第 i 位放到第 m - 1 - i 位。比 m 更高的位根本不看，自然就丢掉了。循环 m 次，时间 O(m)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def reverseBits(self, n: int, m: int) -> int:
+        res = 0
+
+        for i in range(m):
+
+            bit = (n >> i) & 1
+
+            res |= (bit << (m - 1 - i))
+
+        return res
+```
+--- 卡 v5：🏢 大厂面试追问 3「下一个 1 一样多的数」
+原题 32 位二进制每一位首尾倒过来，交出倒过来以后的数 → 改成 不倒过来了，找出比 `n` 大、二进制里 1 的个数一样多的最小的数，装不下 32 位就交出 -1
+面试官问：如果要找比 n 大、二进制里 1 的个数一样多的最小的数，不能一个一个往上试，你怎么做？
+题目：给你一个 32 位的非负整数 `n`（0 到 4294967295）。找出比 `n` 大、而且二进制里 1 的个数和 `n` 一样多的最小的数。如果这样的数装不下 32 位（超过 4294967295），或者根本没有，就交出 -1。
+参数：n
+「面试时这样说」写的复杂度：时间 O(1) · 空间 O(1)
+「面试时这样说」原文：一个一个往上试，最坏要试到 2 的 32 次方那么多个数，太慢。关键一招：想让数变大得最少，就找最右边那一串 1 后面的第一个 0，把它点亮；这串 1 少了一个，就把剩下的 1 全挤到最右边，数就最小。32 位每位只看一次，所以时间 O(1)（固定 32 次），空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def nextSameBits(self, n: int) -> int:
+        res = -1
+        ones = 0
+
+        for i in range(32):
+            bit = (n >> i) & 1
+            if bit == 1:
+                ones += 1
+            elif ones > 0:
+                res = (n >> (i + 1) << (i + 1)) | (1 << i) | ((1 << (ones - 1)) - 1)
+                break
+
+        return res
+```
+--- 卡 v6：🧭 方向练习 1「十进制10位倒过来」
+原题 把 32 位二进制从头到尾倒过来，第 i 位放到第 31 - i 位 → 改成 不倒二进制位，改成把一个数写成固定 10 位的十进制（前面补 0），再把 10 个数字从头到尾倒过来
+面试官问：如果不是倒二进制位，而是把一个数写成固定 10 位的十进制数再倒过来，原来的做法要怎么改？
+题目：给你一个整数 `n`，0 ≤ `n` < 10 的 10 次方。把它写成固定 10 位的十进制数（前面不够的补 0），再把这 10 个数字从头到尾倒过来，交出倒过来以后代表的整数。比如 123 写成 0000000123，倒过来是 3210000000，交出 3210000000。
+参数：n
+「面试时这样说」写的复杂度：时间 O(1) · 空间 O(1)
+「面试时这样说」原文：做法和原题一样：从右边数第 i 位，放到对面第 9 - i 位，只是二进制换成了十进制，右移、左移换成「除以 10 的几次方再取余 10」和「乘 10 的几次方」。位数固定是 10，循环只走 10 次，时间 O(1)（准确说是 O(10)），空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def reverseDigits(self, n: int) -> int:
+        res = 0
+
+        for i in range(10):
+
+            digit = (n // 10 ** i) % 10
+
+            res += digit * 10 ** (9 - i)
+
+        return res
+```
+--- 卡 v7：🧭 方向练习 2「查表倒位（多次调用）」
+原题 每次调用都用一个循环，把 32 位一位一位倒过来 → 改成 同一个函数要被调用几百万次：先造一张 0 到 255 的小表，存每个 8 位小块倒过来的值，调用时查 4 次表再拼起来
+面试官问：同一个倒位函数要被调用几百万次，每次都循环 32 次太慢了，怎么让每次调用都更快？
+题目：做一个 `BitReverser`：方法 `reverse` 把 `n`（0 到 2 的 32 次方减 1 的整数）的 32 位二进制从头到尾倒过来，交出倒过来以后的数。它会被调用几百万次，所以请在创建时先造好一张表，之后每次调用不再循环，只查表再拼起来。比如 1 倒过来是 2147483648。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(1) · 空间 O(256)
+「面试时这样说」原文：原来每次调用要循环 32 次，调用几百万次太浪费。关键一招：把 32 位拆成 4 个小块（每块 8 位，值是 0 到 255），创建时用原来的办法造一张 256 项的表，存每块倒过来的值，一次性 O(256)；之后每次调用查 4 次表，再按相反的顺序拼起来，时间 O(1)，空间 O(256)，也就是常数。
+答案代码：
+```python
+class BitReverser:
+    def __init__(self):
+        self.table = [self.reverseByte(i) for i in range(256)]
+
+    def reverseByte(self, n: int) -> int:
+        res = 0
+
+        for i in range(8):
+
+            bit = (n >> i) & 1
+
+            res |= (bit << (7 - i))
+
+        return res
+
+    def reverse(self, n: int) -> int:
+        return (self.table[n & 255] << 24) | (self.table[(n >> 8) & 255] << 16) | (self.table[(n >> 16) & 255] << 8) | self.table[(n >> 24) & 255]
+```
+--- 卡 u0：⬆️ 升级追问 1「转圈挪出最小的数」
+原题 把 32 位二进制从头到尾倒过来（第 `i` 位放到第 31 - `i` 位） → 改成 每一位往右转圈挪 `k` 格，`k` 取遍 0 到 31，交出能挪出的最小的数和对应最小的 `k`
+面试官问：如果 32 位二进制可以转圈挪 0 到 31 格中的任意一种，要你找挪出来最小的数和最小的挪法，你怎么做？
+题目：给你一个数 `n`（0 到 4294967295）。把它写成 32 位二进制，想成 32 个小朋友围成一圈：每一位往右挪 `k` 格，从最右边挤出去的绕回到最左边。`k` 可以取 0 到 31 的任何一个数。找出挪完以后最小的那个数，交出 [最小的数, 最小的 `k`]；有好几个 `k` 挪出同样小的数时，取最小的 `k`。比如 12 挪 2 格得到 3，交出 [3, 2]。
+参数：n
+「面试时这样说」写的复杂度：时间 O(32 × 32) · 空间 O(1)
+「面试时这样说」原文：上一张卡只做一种挪法，现在 32 种都要试：外面套一层循环，里面每种挪法逐位做 32 次，再比较大小。一共 32 × 32 次，时间 O(32 × 32)，因为位数固定，也就是 O(1)，空间 O(1)。想更快，可以一步挪好一种，每种 O(1)。
+答案代码：
+```python
+class Solution:
+    def minRotate(self, n: int) -> List[int]:
+        best, kk = n, 0
+        for k in range(32):
+            res = 0
+            for i in range(32):
+                bit = (n >> i) & 1
+                res |= (bit << ((i - k) % 32))
+            if res < best:
+                best, kk = res, k
+        return [best, kk]
+```
+
+=== ID: missing-number
+原题：268. Missing Number（丢失的数字）
+--- 卡 v2：🏢 大厂面试追问「缺了两个数」
+原题 本来应该是 0 到 n，`nums` 里只缺了一个数 → 改成 本来应该是 0 到 n+1，`nums` 里缺了两个数，两个都要找出来
+面试官问：如果缺的不是一个数而是两个，还能只靠异或、不用额外的本子找出来吗？
+题目：`nums` 里有 n 个不同的数，本来应该是 0、1、2、……、n+1 这 n+2 个数，现在正好缺了两个，剩下的顺序是乱的。找出缺的两个数，小的在前，交出 [小的, 大的]。比如 `nums` 是 [0, 3, 1]，本来应该是 0 到 4，缺了 2 和 4。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：先把下标、n、n+1 和所有数全部异或，得到两个缺的数的异或值；取它为 1 的最低一位当分组标准，两组各自异或就得到两个数。只扫几遍，时间 O(n)，空间 O(1)。也可以用「和」与「平方和」列两个方程来解，但数大了要小心溢出。
+答案代码：
+```python
+class Solution:
+    def missingTwo(self, nums: List[int]) -> List[int]:
+        res = len(nums) ^ (len(nums) + 1)
+
+        for i in range(len(nums)):
+            res ^= (i ^ nums[i])
+
+
+        low = 1
+        while not (res & low):
+            low <<= 1
+
+
+        a = 0
+        for i in range(len(nums) + 2):
+            if i & low:
+                a ^= i
+        for num in nums:
+            if num & low:
+                a ^= num
+
+        return sorted([a, res ^ a])
+```
+--- 卡 v3：🏢 大厂面试追问 2「排好序的丢失数字」
+原题 `nums` 是乱序的，用异或把每个数和位置都碰一碰 → 改成 `nums` 已经从小到大排好了，用二分查找，不用每个数都看
+面试官问：如果 nums 已经从小到大排好了，能不能比扫一遍更快地找出缺的数？
+题目：`nums` 里有 n 个不同的数，都在 0 到 n 之间，正好缺了一个，而且已经从小到大排好了。找出缺的那个数。要求比从头扫到尾更快。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(log n) · 空间 O(1)
+「面试时这样说」原文：排好序以后，没缺数的位置上数就等于位置。我用二分查找：中间的数比位置大，说明缺的在左边（含中间），否则在右边，一半一半地缩小。时间 O(log n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def missingNumber(self, nums: List[int]) -> int:
+        res = len(nums)
+
+        left, right = 0, len(nums) - 1
+        while left <= right:
+            mid = (left + right) // 2
+            if nums[mid] > mid:
+                res = mid
+                right = mid - 1
+            else:
+                left = mid + 1
+
+        return res
+```
+--- 卡 v5：🏢 大厂面试追问 3「每个窗口缺了谁」
+原题 整排数只问一次：这 n 个数来自 0 到 n，缺了哪一个 → 改成 一排很长的数，每连续 `w` 个数是一个窗口，窗口里的数来自 0 到 `w`、缺一个；问每个窗口缺了谁
+面试官问：如果要对一排数里每个长度为 w 的窗口，都找出缺的那个数，怎么避免每个窗口都重新算一遍？
+题目：给你一排数 `nums` 和窗口长度 `w`。每连续 `w` 个数是一个窗口（从左往右，每次滑一格）。保证每个窗口里的 `w` 个数都不同，而且都在 0 到 `w` 之间，所以正好缺一个。按顺序交出每个窗口缺的那个数。
+参数：nums、w
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：每个窗口都重新异或一遍是 O(w)，n 个窗口共 O(n·w)。关键一招：缺的数 = 0 到 w 的异或，再异或窗口里所有的数。窗口滑一格，只有一个数滑出、一个数滑进，缺的数再异或这两个数就更新了，每个窗口 O(1)。总时间 O(n)，空间 O(1)（不算交出的答案）。
+答案代码：
+```python
+class Solution:
+    def missingInWindows(self, nums: List[int], w: int) -> List[int]:
+        res = w
+        for i in range(w):
+            res ^= (i ^ nums[i])
+
+        ans = [res]
+        for i in range(w, len(nums)):
+            res ^= nums[i - w] ^ nums[i]
+            ans.append(res)
+        return ans
+```
+--- 卡 v6：🧭 方向练习 1「数流里缺了谁」
+原题 整排数都放在 `nums` 里，可以回头看，也可以存下来 → 改成 数一个一个流进来，不能存下来，看一眼就忘；n 个数都到了以后，说出缺了哪个
+面试官问：如果数不是放在数组里，而是一个一个流进来，不能存下来，最后还要说出缺了哪个数，怎么做？
+题目：先告诉你 `n`：马上会有 `n` 个互不相同的数一个一个到来，都在 0 到 `n` 之间，正好缺了一个。数不能存下来，每个数只在 `add` 里露一次脸。`n` 个数都到了以后，问 `missingNumber`，交出缺的那个。比如 `n` 是 3，来了 3、0、1，缺的是 2。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原题的异或本来就是一个一个碰的，所以不用存数。用一个变量记已经来了几个（当位置），每来一个数就把「位置 ^ 数」碰进另一个变量，到齐后再碰上 n，剩下的就是缺的数。每个数 O(1)，n 个数总时间 O(n)，只有几个变量，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def __init__(self, n: int):
+        self.n = n
+        self.seen = 0
+        self.xor = 0
+
+    def add(self, x: int) -> None:
+        self.xor ^= (self.seen ^ x)
+        self.seen += 1
+
+    def missingNumber(self) -> int:
+        res = self.n
+        res ^= self.xor
+        return res
+```
+--- 卡 v7：🧭 方向练习 2「多一个又缺一个」
+原题 0 到 n 的数一个都不重复，只缺了一个 → 改成 本该是 0 到 n-1 各一个，但有一个数出现了两次、另一个数缺了，两个都要找出来
+面试官问：如果数组里有一个数重复了，同时有一个数缺了，怎么把重复的和缺的都找出来？
+题目：给你 `nums`，里面有 n 个数，本该是 0 到 n-1 每个数各出现一次。现在有一个数出现了两次，同时另一个数不见了（n 至少是 2）。请交出 [出现两次的数, 不见的数]。比如 [0, 2, 2, 3]：2 出现了两次，1 不见了，交出 [2, 1]。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原题的异或只能找一个缺的。现在多了一个重复的，我用两个式子：每个数减去位置加起来是 a - b（a 是重复数，b 是缺失数），平方差加起来是（a - b）乘（a + b），两式相除得 a + b，两个一解就得 a 和 b。只走一遍，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def findDuplicateAndMissing(self, nums: List[int]) -> List[int]:
+        diff = 0
+        sq = 0
+
+        for i in range(len(nums)):
+            diff += nums[i] - i
+            sq += nums[i] * nums[i] - i * i
+
+        total = sq // diff
+        return [(total + diff) // 2, (total - diff) // 2]
+```
+--- 卡 u0：⬆️ 升级追问 1「缺了哪几段数」
+原题 `nums` 里本来是一段固定的数，正好缺了一个，找出它 → 改成 给一个范围 `lo` 到 `hi`，`nums` 乱序、有重复、还有范围外的数，缺的可以很多个，把缺的连成一段一段交出
+面试官问：如果缺的不止一个，nums 还是乱序、有重复、有范围外的数，要把缺的数连成一段一段交出来，你怎么做？
+题目：给你一个整数列表 `nums`（乱序，可以有重复，也可以有 `lo` 到 `hi` 之外的数）和两个整数 `lo`、`hi`。把 `lo` 到 `hi`（含两头）里 `nums` 没有出现过的整数，连在一起的归成一段 [开头, 结尾]，按从小到大交出所有段。比如 [7, 1, 2]，`lo` 是 1，`hi` 是 10，交出 [[3, 6], [8, 10]]。
+参数：nums、lo、hi
+「面试时这样说」写的复杂度：时间 O(n log n) · 空间 O(n)
+「面试时这样说」原文：原来把每个数异或一遍，只能找出一个缺的。缺很多个时，先去重、排序，再从左往右看相邻两个数中间的空隙，每个空隙就是一段缺的范围。排序是主要开销，时间 O(n log n)，空间 O(n)；如果已经排好序，扫一遍就够，是 O(n)。
+答案代码：
+```python
+class Solution:
+    def findMissingRanges(self, nums: List[int], lo: int, hi: int) -> List[List[int]]:
+        res = []
+        nums = sorted(set(x for x in nums if lo <= x <= hi)) + [hi + 1]
+        prev = lo - 1
+        for i in range(len(nums)):
+            if nums[i] - prev > 1:
+                res.append([prev + 1, nums[i] - 1])
+            prev = nums[i]
+        return res
+```
+
+=== ID: sum-of-two-integers
+原题：371. Sum of Two Integers（两整数之和）
+--- 卡 v2：🏢 大厂面试追问「两个大数相加」
+原题 两个普通整数 `a` 和 `b`，直接交出 `a + b` → 改成 两个很大的数写成文字 `num1`、`num2`，要像列竖式一样一位一位加，交出的和也写成文字
+面试官问：如果两个数特别大，有几百位，用文字给你，不准一下子整个变成整数，怎么加？
+题目：给你两个不小于 0 的大整数，写成文字（字符串）`num1` 和 `num2`，可能有几百位；除了 0 本身，开头都不会是 0。不准把整串文字一下子变成整数，要像列竖式那样一位一位加，把它们的和也写成文字交出来。
+参数：num1、num2
+「面试时这样说」写的复杂度：时间 O(max(m, n)) · 空间 O(max(m, n))
+「面试时这样说」原文：可以这样说：模拟竖式加法，两个指针从末尾往前走，每位相加再加进位，个位放进结果，十位当新的进位，最后反转拼起来。时间 O(max(m, n))，空间 O(max(m, n))，m 和 n 是两个数的位数。再追问大数相减或相乘，也是同样列竖式的思路。
+答案代码：
+```python
+class Solution:
+    def addStrings(self, num1: str, num2: str) -> str:
+        i, j = len(num1) - 1, len(num2) - 1
+        carry = 0
+        res = []
+        while i >= 0 or j >= 0 or carry:
+            a = int(num1[i]) if i >= 0 else 0
+            b = int(num2[j]) if j >= 0 else 0
+            total = a + b + carry
+            res.append(str(total % 10))
+            carry = total // 10
+            i -= 1
+            j -= 1
+        return "".join(res[::-1])
+```
+--- 卡 v3：🏢 大厂面试追问 2「加完绕一圈」
+原题 直接交出 `a + b`，和不限大小 → 改成 `a`、`b` 和结果都装在 32 位整数里，超出范围就像 C 语言一样绕一圈回来
+面试官问：如果两个数加完超出了 32 位整数的范围，要像 C 语言那样绕一圈回来，你怎么改？
+题目：`a` 和 `b` 是两个 32 位整数（范围 -2147483648 到 2147483647）。交出它们的和，但结果也要装在 32 位整数里：加完超出范围，就像 C 语言一样绕一圈回来。比如 2147483647 + 1 交出 -2147483648。
+参数：a、b
+「面试时这样说」写的复杂度：时间 O(1) · 空间 O(1)
+「面试时这样说」原文：先正常加，再用 & 0xFFFFFFFF 只留最右边 32 位。如果结果不小于 2 ** 31，说明最左边那一位是 1，是个负数，要减去 2 ** 32 变回来。只有几次运算，时间 O(1)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def getSum(self, a: int, b: int) -> int:
+        res = (a + b) & 0xFFFFFFFF
+        return res if res < 2 ** 31 else res - 2 ** 32
+```
+--- 卡 v5：🏢 大厂面试追问 3「负二进制相加」
+原题 两个数是普通的整数 a 和 b，直接交出它们的和 a + b → 改成 两个数写成「负二进制」（每位价值是 1、-2、4、-8……）的一排 0 和 1，交出它们的和，也写成这样的一排
+面试官问：如果两个数是用「负二进制」（每位价值是 1、-2、4、-8……）写的一排 0 和 1，怎么直接把它们相加？
+题目：有一种「负二进制」：用一排 0 和 1 写数，最左边是最高位，从右往左每一位的价值依次是 1、-2、4、-8、16……例如 [1, 1, 0, 1] 是 -8 + 4 + 0 + 1 = -3。给你两个这样写的数 `arr1`、`arr2`（除了 [0] 以外都不以 0 开头），交出它们的和，也写成同样的一排（除了 [0] 以外不以 0 开头）。
+参数：arr1、arr2
+「面试时这样说」写的复杂度：时间 O(n+m) · 空间 O(1)
+「面试时这样说」原文：不用先转成普通整数。像竖式加法一样从右往左一列一列加：每列的和 total 留下 total&1 这一位，剩下的变成进位。因为下一列的价值是本列的 -2 倍，所以进位是 -(total>>1)，可能是负数。最后去掉前面多余的 0。一共走 O(max(n, m)) 列，时间 O(n+m)，空间 O(1)（不算交出的答案）。
+答案代码：
+```python
+class Solution:
+    def getSum(self, arr1: List[int], arr2: List[int]) -> List[int]:
+        i, j = len(arr1) - 1, len(arr2) - 1
+        carry = 0
+        res = []
+
+        while i >= 0 or j >= 0 or carry:
+            total = carry
+            if i >= 0:
+                total += arr1[i]
+                i -= 1
+            if j >= 0:
+                total += arr2[j]
+                j -= 1
+            res.append(total & 1)
+            carry = -(total >> 1)
+
+        while len(res) > 1 and res[-1] == 0:
+            res.pop()
+        return res[::-1]
+```
+--- 卡 v6：🧭 方向练习 1「数组里的竖式加法」
+原题 两个数是普通的整数 `a` 和 `b`，直接交出 `return a + b` → 改成 两个数的每一位放在数组 `a`、`b` 里（个位在最后），是 `base` 进制，不准转成整数，交出的和也是数组
+面试官问：如果两个数大得只能一位一位放在数组里，不准转成整数，你怎么把它们加起来？
+题目：给你两个数组 `a` 和 `b`，各是一个 `base` 进制数（2 到 10）的每一位，最高位在最前面，个位在最后面，除了 [0] 以外开头都不是 0。不准把数组转成整数，像列竖式一样把两个数加起来，交出和的每一位，也是一个数组。比如二进制里 [1, 1] 加 [1] 是 [1, 0, 0]。
+参数：a、b、base
+「面试时这样说」写的复杂度：时间 O(n + m) · 空间 O(max(n, m))
+「面试时这样说」原文：转成整数在别的语言里会溢出，所以直接在数组上列竖式：两根手指从个位往前走，每位加上进位 `carry`，用 `% base` 取这一位，`// base` 得新进位，一边走完当 0，最后还有进位就再补一位，结果反转。时间 O(n + m)，空间 O(max(n, m))（结果数组）。
+答案代码：
+```python
+class Solution:
+    def getSum(self, a: List[int], b: List[int], base: int) -> List[int]:
+        res = []
+        carry = 0
+        i, j = len(a) - 1, len(b) - 1
+
+        while i >= 0 or j >= 0 or carry:
+            total = carry
+            if i >= 0:
+                total += a[i]
+                i -= 1
+            if j >= 0:
+                total += b[j]
+                j -= 1
+            res.append(total % base)
+            carry = total // base
+
+        res.reverse()
+        return res
+```
+--- 卡 v7：🧭 方向练习 2「不用符号做乘法」
+原题 只求两个整数的和（`return a + b`） → 改成 求两个不小于 0 的整数的积，加、减、乘、除四个符号都不准用，只能用位运算
+面试官问：如果加号、减号、乘号、除号都不让用，只许位运算，你怎么算两个数的乘积？
+题目：给你两个不小于 0 的整数 `a` 和 `b`（都不超过 10000），交出它们的积，也就是 `a` 乘 `b`。不准用加、减、乘、除四个符号，只能用 `&`、`^`、`<<`、`>>` 这些位运算。比如 3 乘 5 是 15。
+参数：a、b
+「面试时这样说」写的复杂度：时间 O(32 × log b) · 空间 O(1)
+「面试时这样说」原文：乘法就是把 `b` 拆成二进制，每一位是 1 就加上 `a` 左移后的值；加法本身再用「异或加进位」的循环做。`b` 最多十几位，每次加法最多约 32 轮，所以时间 O(32 × log b)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def getSum(self, a: int, b: int) -> int:
+        while b:
+            carry = (a & b) << 1
+            a = a ^ b
+            b = carry
+        return a
+
+    def multiply(self, a: int, b: int) -> int:
+        res = 0
+        while b:
+            if b & 1:
+                res = self.getSum(res, a)
+            a <<= 1
+            b >>= 1
+        return res
+```
+
+=== ID: reverse-integer
+原题：7. Reverse Integer（整数反转）
+--- 卡 v2：🏢 大厂面试追问「是不是回文数」
+原题 把 `x` 的数字倒过来交出（倒过来超出范围就交 0） → 改成 判断 `x` 是不是回文数：数字倒过来和原来一样就交出 True，不一样就交出 False
+面试官问：如果要判断一个整数是不是回文数（倒过来和原来一样），而且不准把它变成文字呢？
+题目：给你一个整数 `x`（在 -2147483648 到 2147483647 之间）。如果把它的数字倒过来写和原来一模一样，它就是回文数，交出 True，否则交出 False。负数不是回文数（负号倒过来跑到后面了）。不准把整数变成文字来做。比如 121 倒过来还是 121，交出 True；10 倒过来是 01，交出 False。
+参数：x
+「面试时这样说」写的复杂度：时间 O(log x) · 空间 O(1)
+「面试时这样说」原文：可以这样说：不转字符串，用取余和整除把数字倒过来，再和原数比较；负数直接不是。只走一遍各位数字，时间 O(log x)，空间 O(1)。再追问怕溢出的话，可以只倒一半：倒过来的那一半不小于剩下的一半就停，再比较两半。
+答案代码：
+```python
+class Solution:
+    def isPalindrome(self, x: int) -> bool:
+
+
+        MIN = -(2 ** 31)
+        MAX = 2 ** 31 - 1
+        if x < 0:
+            return False
+        original = x
+
+        res = 0
+        while x:
+            digit = int(math.fmod(x, 10))
+            x = int(x / 10)
+
+            if res > MAX // 10 or (res == MAX // 10 and digit > MAX % 10):
+                return False
+            if res < MIN // 10 or (res == MIN // 10 and digit < MIN % 10):
+                return False
+            res = (res * 10) + digit
+
+        return res == original
+```
+--- 卡 v3：🏢 大厂面试追问 2「几进制倒过来」
+原题 `x` 是十进制，数字倒过来（取余数、除法、乘法都是用 10） → 改成 多给一个进制 `base`（2 到 10）：`x` 按这个进制倒过来读，结果写成十进制
+面试官问：如果不是十进制，而是按二进制、三进制……来倒过来读呢？
+题目：给你一个不小于 0 的整数 `x`（不超过 2147483647）和一个进制 `base`（2 到 10）。把 `x` 写成 `base` 进制，数字倒过来读，把倒过来的数当成 `base` 进制转回十进制交出。如果结果比 2147483647 大，装不下，就交出 0。
+参数：x、base
+「面试时这样说」写的复杂度：时间 O(log x) · 空间 O(1)
+「面试时这样说」原文：倒过来的过程是一样的：取最后一位、去掉最后一位、接到新数末尾。只是把写死的 10 全部换成 base，包括取余数、除法、乘法，还有检查会不会超出范围的那两行。位数是 log(x)，时间 O(log x)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def reverse(self, x: int, base: int) -> int:
+
+
+        MIN = -(2 ** 31)
+        MAX = 2 ** 31 - 1
+
+        res = 0
+        while x:
+            digit = int(math.fmod(x, base))
+            x = int(x / base)
+
+            if res > MAX // base or (res == MAX // base and digit > MAX % base):
+                return 0
+            if res < MIN // base or (res == MIN // base and digit < MIN % base):
+                return 0
+            res = (res * base) + digit
+
+        return res
+```
+--- 卡 v8：🧭 方向练习 3「倒过来的二进制位」
+原题 倒的是十进制的数字，倒过来装不下 32 位就交出 0 → 改成 倒的是 32 位有符号整数的二进制位（`x` 可以是负数），结果也按 32 位有符号整数来读
+面试官问：如果要倒的不是十进制的数字，而是一个 32 位整数的二进制位（还可能是负数），你怎么改？
+题目：给你一个 32 位有符号整数 `x`（-2147483648 到 2147483647，可以是负数，负数用补码）。把它的 32 个二进制位头尾倒过来，再把倒过来的 32 位按有符号整数读出来：最高位是 1 就是负数。交出这个数。比如 1 倒过来最高位是 1，其余全是 0，交出 -2147483648。
+参数：x
+「面试时这样说」写的复杂度：时间 O(32) · 空间 O(1)
+「面试时这样说」原文：把原来的「除以 10 取一位」换成位运算：`x & 1` 取最右边一位，`res << 1` 腾位置接上，`x >>= 1` 去掉。位数固定是 32，重复 32 次就不会溢出，最后用 `MIN + (res & MAX)` 把最高位是 1 的读成负数。时间 O(32)，也就是 O(1)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def reverse(self, x: int) -> int:
+
+        MIN = -(2 ** 31)
+        MAX = 2 ** 31 - 1
+
+        res = 0
+        for _ in range(32):
+            res = (res << 1) | (x & 1)
+            x >>= 1
+
+        if res > MAX:
+            res = MIN + (res & MAX)
+        return res
+```
+--- 卡 u0：⬆️ 升级追问 1「倒过来再饱和累加」
+原题 把一个整数 x 的数字倒过来，倒过来装不下 32 位时交出 0 → 改成 给一排整数 `nums`，每个数倒过来（装不下就夹住），再依次加进账户，账户每加一次也要夹在 32 位范围里
+面试官问：如果有一排整数，每个都要倒过来（装不下就夹住），再依次加进一个不许超出 32 位范围的账户，你怎么写？
+题目：给你一排 32 位整数 `nums`（每个数都在 -2147483648 到 2147483647 之间）。账户 `acc` 先是 0。从左到右，每次把一个数的数字倒过来：倒过来的数比 2147483647 大就当成 2147483647，比 -2147483648 小就当成 -2147483648；再把它加进账户，账户加完也要夹在这个范围里。交出最后的账户。比如 [123, 456] 倒过来是 321 和 654，交出 975。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：难点是账户每加一次都要夹住，不能先全加完再夹，因为边加边夹和最后再夹的结果可能不一样。做法：每个数用原来的「拼一位检查一次」倒过来，装不下就夹成边界，立刻加进账户并夹住。每个数最多 10 位，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def saturatingSum(self, nums: List[int]) -> int:
+
+
+        MIN = -(2 ** 31)
+        MAX = 2 ** 31 - 1
+
+        acc = 0
+        for x in nums:
+            res = 0
+            while x:
+                digit = int(math.fmod(x, 10))
+                x = int(x / 10)
+
+                if res > MAX // 10 or (res == MAX // 10 and digit > MAX % 10):
+                    res = MAX
+                    break
+                if res < MIN // 10 or (res == MIN // 10 and digit < MIN % 10):
+                    res = MIN
+                    break
+                res = (res * 10) + digit
+
+            acc = max(MIN, min(MAX, acc + res))
+        return acc
+```
+
+=== ID: carl-remove-element
+原题：27. Remove Element（移除元素）
+--- 卡 v2：🏢 大厂面试追问「去掉一整组数」
+原题 只去掉等于 `val` 的那一种数 → 改成 给一组数 `vals`，凡是在这组里出现的数都去掉
+面试官问：如果要去掉的不止一个数，而是给你一整组要去掉的数呢？
+题目：给你一排数 `nums` 和一组要去掉的数 `vals`（`vals` 里可能有重复，也可能有 `nums` 里没有的数）。把 `nums` 里所有在 `vals` 里出现过的数都去掉，剩下的数按原来的顺序挪到最前面，交出留下了几个数。
+参数：nums、vals
+「面试时这样说」写的复杂度：时间 O(n + m) · 空间 O(m)
+「面试时这样说」原文：可以这样说：还是快慢双指针原地覆盖，只是判断条件换成查哈希集合（袋子），每次查找 O(1)。数组长 n、要去掉的数有 m 个，时间 O(n + m)，空间 O(m)。如果不建集合、每次挨个去比，就会变成 O(n×m)。
+答案代码：
+```python
+class Solution:
+    def removeElements(self, nums: List[int], vals: List[int]) -> int:
+        bad = set(vals)
+        k = 0
+        for n in nums:
+            if n not in bad:
+                nums[k] = n
+                k += 1
+        return k
+```
+--- 卡 v3：🏢 大厂面试追问 2「把 val 挪到最后」
+原题 把等于 `val` 的数去掉，交出还剩几个数 → 改成 不丢掉等于 `val` 的数，而是把它们都挪到最后面，其他数的顺序不变，交出整排数
+面试官问：如果不是丢掉那些 `val`，而是要把它们都挪到最后面，其他数的顺序不变呢？
+题目：给你一排整数 `nums` 和一个数 `val`。把所有等于 `val` 的数都挪到最后面，其他的数保持原来的先后顺序，排在前面。交出挪好以后的整排数。
+参数：nums、val
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：还是快慢手指：慢手指 `k` 把不等于 `val` 的数按原来的顺序抄到前面，抄完以后，从第 `k` 格到最后全部填上 `val`。只扫两遍，时间 O(n)，空间 O(1)，是原地改。要去掉的很少时，还可以用交换来少写几次。
+答案代码：
+```python
+class Solution:
+    def moveToEnd(self, nums: List[int], val: int) -> List[int]:
+        k = 0
+        for n in nums:
+            if n != val:
+                nums[k] = n
+                k += 1
+        for i in range(k, len(nums)):
+            nums[i] = val
+        return nums
+```
+--- 卡 v5：🏢 大厂面试追问 3「最少搬几次的搬法」
+原题 把等于 `val` 的数去掉，用 `nums[k] = n` 把留下的数一个个往前抄，交出还剩几个 → 改成 顺序可以乱，前 `k` 格里已经好的数不许动，只搬必须搬的数，交出搬法清单（每个数最多搬一次）
+面试官问：如果顺序可以乱，而且要尽量少搬动数（前面已经住好的数不许动），该怎么搬、最少搬几次？
+题目：给你一排数 `nums` 和要去掉的数 `val`，不等于 `val` 的数有 `k` 个。要让这 `k` 个数都住进前 `k` 格（顺序可以乱），前 `k` 格里已经住好的数不许动。前 `k` 格里等于 `val` 的是「坑」，`k` 格以后不等于 `val` 的是「外来户」。最左的坑配最右的外来户，往后依次配对。按坑从左到右交出搬法 [外来户位置, 坑位置]，不用搬就交出 `[]`。
+参数：nums、val
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原题把每个留下的数都往前抄一遍，抄的次数等于留下的个数。其实前 k 格里已经不是 val 的数根本不用动，只有 val 占的坑需要人来填，坑的个数就是最少搬动次数。先数出 k，再一边从左往右看坑，一边用手指 j 从右往左找外来户，每个格子最多看一次，时间 O(n)，额外空间 O(1)（不算交出的清单）。
+答案代码：
+```python
+class Solution:
+    def removeMoves(self, nums: List[int], val: int) -> List[List[int]]:
+        k = 0
+        for n in nums:
+            if n != val:
+                k += 1
+        res = []
+        j = len(nums) - 1
+        for i in range(k):
+            if nums[i] == val:
+                while nums[j] == val:
+                    j -= 1
+                res.append([j, i])
+                j -= 1
+        return res
+```
+--- 卡 v6：🧭 方向练习 1「链表里最多删几个」
+原题 数据放在数组里，用 `nums[k] = n` 把不等于 `val` 的数往前抄 → 改成 数据是一条链表，把值等于 `val` 的结点删掉，但最多只删最前面的 `cnt` 个
+面试官问：如果数据不在数组里，而是一条链表，还只许删最前面的几个等于 val 的结点，你怎么删？
+题目：给你一条链表的头结点 `head`，一个数 `val` 和一个数 `cnt`。把链表里值等于 `val` 的结点删掉，但只删最前面的 `cnt` 个，后面再碰到的 `val` 结点都留着。不能改结点的值，只能改指向。保证删完以后链表里还剩至少一个结点。交出处理完的链表。
+参数：head、val、cnt
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：数组可以按下标往前抄，链表不行，只能改 next 指向。关键一招是多放一个假头结点，这样删头结点和删中间结点都是 prev.next = node.next；再用计数 k 控制最多删 cnt 个。从头到尾扫一遍，时间 O(n)，只用几个指针，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def removeElements(self, head: Optional[ListNode], val: int, cnt: int) -> Optional[ListNode]:
+        dummy = ListNode(0, head)
+        prev = dummy
+        k = 0
+        while prev.next:
+            node = prev.next
+            if node.val == val and k < cnt:
+                prev.next = node.next
+                k += 1
+            else:
+                prev = node
+        return dummy.next
+```
+--- 卡 v7：🧭 方向练习 2「乱序也要去重」
+原题 只去掉等于 `val` 的那一种数，用 `nums[k] = n` 把留下的数往前抄 → 改成 数没有排序，重复的数只留第一次出现的那个，其他数的顺序不变，交出留下的数
+面试官问：如果数没有排好序，也要把重复的数去掉（每个数只留第一次出现的那个），你怎么做？
+题目：给你一排没有排序的数 `nums`。同一个数出现好几次时，只留第一次出现的那个，后面重复的都去掉，其他数的顺序不变。请像原题一样用 `nums[k] = n` 往前抄，交出留下的那一排数（长度就是留下的个数）。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：排好序的时候，重复的数挨在一起，和前一个比一下就行；没排序就不行。关键一招是用集合记下见过的数，查一次是 O(1)。仍然是一遍扫完、用慢手指往前抄，时间 O(n)，集合最多装 n 个数，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def removeDuplicates(self, nums: List[int]) -> List[int]:
+        k = 0
+        seen = set()
+        for n in nums:
+            if n not in seen:
+                seen.add(n)
+                nums[k] = n
+                k += 1
+        return nums[:k]
+```
+
+=== ID: carl-squares-of-a-sorted-array
+原题：977. Squares of a Sorted Array（有序数组的平方）
+--- 卡 v2：🏢 大厂面试追问「平方后有几种数」
+原题 把每个数平方，排好序交出一整排 → 改成 只交出平方以后一共有几种不同的数，而且不能再开一个新数组来装
+面试官问：如果只要数一数平方以后有几种不同的数，而且不许再开一个新数组呢？
+题目：给你一排从小到大排好的数 `nums`，里面可能有负数，也可能有重复的数。把每个数都平方（自己乘自己），数一数一共有几种不同的结果，交出这个个数。这次不能再开一个和 `nums` 一样长的新数组。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：还是对撞双指针，从两头往中间比，平方按从大到小的顺序出来，一样的会挨在一起，所以只要和上一个比就能去重计数。时间 O(n)，空间 O(1)。如果允许多用内存，也可以全放进集合再数个数，但空间就变成 O(n)。
+答案代码：
+```python
+class Solution:
+    def countDistinctSquares(self, nums: List[int]) -> int:
+        n = len(nums)
+        res = 0
+        left, right = 0, n - 1
+        last = -1
+        for i in range(n - 1, -1, -1):
+            if nums[left] * nums[left] > nums[right] * nums[right]:
+                big = nums[left] * nums[left]
+                left += 1
+            else:
+                big = nums[right] * nums[right]
+                right -= 1
+            if big != last:
+                res += 1
+                last = big
+        return res
+```
+--- 卡 v3：🏢 大厂面试追问 2「最大的 k 个平方」
+原题 把每个数的平方都排好，整排交出来 → 改成 只要平方后最大的 `k` 个数，按从小到大排好交出来
+面试官问：如果只要平方后最大的 `k` 个数，不用把整排都排好呢？
+题目：给你一排从小到大排好的整数 `nums`（可能有负数）和一个数 `k`（1 ≤ `k` ≤ 数的个数）。把每个数平方，交出其中最大的 `k` 个，按从小到大排好。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(k) · 空间 O(1)
+「面试时这样说」原文：还是两头比大小：最大的平方一定在两头，每次拿更大的那个填到答案后面，填满 `k` 个就停，中间那些小的不用管。时间 O(k)，除了答案以外额外空间 O(1)。如果换成要最小的 `k` 个，就得从中间往两边走。
+答案代码：
+```python
+class Solution:
+    def largestSquares(self, nums: List[int], k: int) -> List[int]:
+        n = len(nums)
+        res = [0] * k
+        left, right = 0, n - 1
+        for i in range(k - 1, -1, -1):
+            if nums[left] * nums[left] > nums[right] * nums[right]:
+                res[i] = nums[left] * nums[left]
+                left += 1
+            else:
+                res[i] = nums[right] * nums[right]
+                right -= 1
+        return res
+```
+--- 卡 v5：🏢 大厂面试追问 3「二次函数后的排序」
+原题 每个数自己乘自己（平方，`nums[left] * nums[left]`），再从小到大排好交出 → 改成 每个数 x 先变成 `a * x * x + b * x + c`（`a` 可以是负数或 0），再从小到大排好交出
+面试官问：如果平方换成 a·x² + b·x + c，a 还可能是负数，数组本来是排好序的，还能不重新排序做到线性吗？
+题目：给你一串从小到大排好的整数 `nums` 和三个整数 `a`、`b`、`c`。把每个数 x 换成 `a * x * x + b * x + c`（`a` 可以是负数，也可以是 0），再把换出来的数从小到大排好交出，要求不能再整个重新排序。
+参数：nums、a、b、c
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：整个变换后重新排序要 O(n log n)。关键是排好序的数放进抛物线，a 不小于 0 时开口向上，最大值一定在最两头；a 是负数时开口向下，最小值一定在最两头。所以还是左右两个手指比较两头：a 不小于 0 就取大的、从后往前填，a 是负数就取小的、从前往后填。每个数只看一次，时间 O(n)，空间 O(1)（不算答案）。
+答案代码：
+```python
+class Solution:
+    def sortedTransform(self, nums: List[int], a: int, b: int, c: int) -> List[int]:
+        def f(x):
+            return a * x * x + b * x + c
+        n = len(nums)
+        res = [0] * n
+        left, right = 0, n - 1
+        sign, i, step = (1, n - 1, -1) if a >= 0 else (-1, 0, 1)
+        for _ in range(n):
+            if sign * f(nums[left]) > sign * f(nums[right]):
+                res[i] = f(nums[left])
+                left += 1
+            else:
+                res[i] = f(nums[right])
+                right -= 1
+            i += step
+        return res
+```
+--- 卡 v6：🧭 方向练习 1「乱序数的平方排序」
+原题 `nums` 是从小到大排好的，所以最大的平方一定在两头 → 改成 `nums` 是乱序的，但每个数的绝对值都不超过 `m`，用计数的办法把平方排好
+面试官问：如果 nums 没有排好序，而且数的范围很小，怎么在不用比较排序的情况下，把平方排好序？
+题目：给你一排乱序的整数 `nums`，保证每个数的绝对值都不超过 `m`（`m` 不大）。把每个数平方，再从小到大排好交出来。请不要用 `sort`，也不要用 `sorted`，用 `cnt` 数一数每个绝对值出现了几次。
+参数：nums、m
+「面试时这样说」写的复杂度：时间 O(n + m) · 空间 O(m)
+「面试时这样说」原文：没排序时，最大的平方不一定在两头，双指针失效。直接先平方再排序是 O(n log n)。但绝对值不超过 m，可以开一排大小 m + 1 的计数器，数完以后从小到大倒出来，不用比较。时间 O(n + m)，空间 O(m)（交出的列表不算）。
+答案代码：
+```python
+class Solution:
+    def sortedSquares(self, nums: List[int], m: int) -> List[int]:
+        n = len(nums)
+        res = [0] * n
+        cnt = [0] * (m + 1)
+        for x in nums:
+            cnt[abs(x)] += 1
+        i = 0
+        for v in range(m + 1):
+            for _ in range(cnt[v]):
+                res[i] = v * v
+                i += 1
+        return res
+```
+--- 卡 v7：🧭 方向练习 2「两排数一起平方排序」
+原题 只有一个排好序的数组，用两个手指从两头往中间挑最大的平方 → 改成 有两个各自排好序的数组，把所有数平方后合在一起排好序
+面试官问：如果给你的是两个各自排好序的数组，要把所有数平方后合在一起排好序，怎么做才最快？
+题目：给你两个各自从小到大排好的整数数组 `nums1` 和 `nums2`（可以有负数，也可以是空的）。把两个数组里所有的数都平方，合在一起从小到大排好交出来。要求只扫每个数组一遍。
+参数：nums1、nums2
+「面试时这样说」写的复杂度：时间 O(m + n) · 空间 O(m + n)
+「面试时这样说」原文：两个数组合在一起再排序是 O((m + n) log(m + n))。更快的办法是：每个数组各用一次原题的双指针，O(m) 和 O(n) 得到两条排好序的平方队，再像合并有序数组那样归并，O(m + n)。总时间 O(m + n)，空间 O(m + n)（交出的列表和中间的两条队）。
+答案代码：
+```python
+class Solution:
+    def sortedSquares(self, nums1: List[int], nums2: List[int]) -> List[int]:
+        a = self.squares(nums1)
+        b = self.squares(nums2)
+        res = []
+        i = j = 0
+        while i < len(a) and j < len(b):
+            if a[i] <= b[j]:
+                res.append(a[i])
+                i += 1
+            else:
+                res.append(b[j])
+                j += 1
+        return res + a[i:] + b[j:]
+
+    def squares(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+        res = [0] * n
+        left, right = 0, n - 1
+        for i in range(n - 1, -1, -1):
+            if nums[left] * nums[left] > nums[right] * nums[right]:
+                res[i] = nums[left] * nums[left]
+                left += 1
+            else:
+                res[i] = nums[right] * nums[right]
+                right -= 1
+        return res
+```
+--- 卡 u0：⬆️ 升级追问 1「多排数一起平方排序」
+原题 只有一个排好序的数组，用两个手指从两头往中间挑最大的平方 → 改成 有 k 个各自排好序的数组 `arrays`（k 可能很大），把所有数平方后合在一起从小到大排好
+面试官问：如果不是两排而是 k 排各自排好序的数（k 可能很大），都要平方后合在一起排好，你怎么做？
+题目：给你 k 个各自从小到大排好的整数数组，放在 `arrays` 里（数组里可以有负数，也可以是空的，k 可能很大）。把所有数都平方，合在一起从小到大排好交出来。要求时间 O(N log k)（N 是数的总个数），不要全部放在一起再整个排序。比如 [[-3, 1], [-2, 0, 2]]，平方后是 [1, 9] 和 [0, 4, 4]，交出 [0, 1, 4, 4, 9]。
+参数：arrays
+「面试时这样说」写的复杂度：时间 O(N log k) · 空间 O(N)
+「面试时这样说」原文：两排合并用两个手指就够；k 排时每一步要在 k 个队头里挑最小的，逐个比要 O(k)，太慢。关键一招：用小根堆，每次取走最小的，再补进同一排的下一个，堆里始终最多 k 个。一共 N 次堆操作，时间 O(N log k)，空间 O(N)。
+答案代码：
+```python
+class Solution:
+    def mergeSquares(self, arrays: List[List[int]]) -> List[int]:
+        lists = [self.squares(nums) for nums in arrays]
+        heap = [(a[0], k, 0) for k, a in enumerate(lists) if a]
+        heapq.heapify(heap)
+        res = []
+        while heap:
+            val, k, i = heapq.heappop(heap)
+            res.append(val)
+            if i + 1 < len(lists[k]):
+                heapq.heappush(heap, (lists[k][i + 1], k, i + 1))
+        return res
+
+    def squares(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+        res = [0] * n
+        left, right = 0, n - 1
+        for i in range(n - 1, -1, -1):
+            if nums[left] * nums[left] > nums[right] * nums[right]:
+                res[i] = nums[left] * nums[left]
+                left += 1
+            else:
+                res[i] = nums[right] * nums[right]
+                right -= 1
+        return res
+```
+

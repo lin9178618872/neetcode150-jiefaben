@@ -1,0 +1,2989 @@
+=== ID: ext-count-different-palindromic-subsequences
+原题：730. Count Different Palindromic Subsequences（统计不同回文子序列）
+--- 卡 v3：🏢 大厂面试追问 2「切一刀分两段」
+原题 整个字符串 `s` 数一次，有几种不同的回文子序列 → 改成 把 `s` 切成左右两段，两段各数一次不同回文的种数，加起来取最大的切法
+面试官问：如果把字符串切成左右两段，两段各自的不同回文种数加起来，最大能是多少？
+题目：给你一个字符串 `s`，只有字母 a、b、c、d，长度 2 到 20。从某个位置切一刀，把它切成左右两段（每段至少 1 个字母）。每一段各自数一数有几种不同的回文子序列（和原题一样：按顺序挑字母，正着倒着读都一样，单个字母也算，一样的只数 1 种），两段的种数加起来。交出所有切法里最大的和（数不大，不用取余）。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：原题的表格 `count[i][j]` 已经记了每一段的答案，所以表格照原样填好，再试每个切口 `cut`：左段是 `count[0][cut]`，右段是 `count[cut + 1][n - 1]`，加起来取最大。填表 O(n²)，试切口 O(n)，时间 O(n²)，空间 O(n²)。
+答案代码：
+```python
+class Solution:
+    def bestCutScore(self, s: str) -> int:
+        n = len(s)
+        next_same = [n] * n
+        last_seen = {}
+        for i in range(n - 1, -1, -1):
+            if s[i] in last_seen:
+                next_same[i] = last_seen[s[i]]
+            last_seen[s[i]] = i
+        prev_same = [-1] * n
+        last_seen = {}
+        for j in range(n):
+            if s[j] in last_seen:
+                prev_same[j] = last_seen[s[j]]
+            last_seen[s[j]] = j
+        count = []
+        for i in range(n):
+            count.append([0] * n)
+        for i in range(n - 1, -1, -1):
+            count[i][i] = 1
+            for j in range(i + 1, n):
+                if s[i] != s[j]:
+                    count[i][j] = count[i + 1][j] + count[i][j - 1] - count[i + 1][j - 1]
+                else:
+                    inner = count[i + 1][j - 1]
+                    low = next_same[i]
+                    high = prev_same[j]
+                    if low > high:
+                        count[i][j] = inner * 2 + 2
+                    elif low == high:
+                        count[i][j] = inner * 2 + 1
+                    else:
+                        count[i][j] = inner * 2 - count[low + 1][high - 1]
+        best = 0
+        for cut in range(n - 1):
+            best = max(best, count[0][cut] + count[cut + 1][n - 1])
+        return best
+```
+--- 卡 v5：🏢 大厂面试追问 3「按长度分开数」
+原题 只问整个字符串一共有几种不同的回文，交出一个数 → 改成 把答案按回文的长度拆开：交出一个列表，第 L 个数是长度正好是 L 的不同回文有几种
+面试官问：如果不光要知道一共有几种不同的回文，还要知道每种长度各有几种，怎么在原来的表格上改？
+题目：给你只含 a、b、c、d 的字符串 `s`，长度是 n。对每个 L 从 1 到 n，数 `s` 的子序列里长度正好是 L 的不同回文有几种（内容一样只算一种）。每个数都对 10^9 + 7 取余，按 L 从小到大交出一个长度为 n 的列表。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n³) · 空间 O(n³)
+「面试时这样说」原文：原来每格只记一个总数，看不出长度。把每格改成一排数，下标是回文长度：两头各包一个字母，长度加 2，所以把中间那排往后挪 2 格再加上，去重时减掉的也按长度对齐。有 O(n²) 格，每格一排 O(n) 个数，时间 O(n³)，空间 O(n³)。
+答案代码：
+```python
+class Solution:
+    def countPalindromicSubsequences(self, s: str) -> List[int]:
+        MOD = 10**9 + 7
+        n = len(s)
+        next_same = [n] * n
+        last_seen = {}
+        for i in range(n - 1, -1, -1):
+            if s[i] in last_seen:
+                next_same[i] = last_seen[s[i]]
+            last_seen[s[i]] = i
+        prev_same = [-1] * n
+        last_seen = {}
+        for j in range(n):
+            if s[j] in last_seen:
+                prev_same[j] = last_seen[s[j]]
+            last_seen[s[j]] = j
+        size = n + 3
+        count = []
+        for i in range(n):
+            count.append([[0] * size for _ in range(n)])
+        for i in range(n - 1, -1, -1):
+            count[i][i][1] = 1
+            for j in range(i + 1, n):
+                if s[i] != s[j]:
+                    for L in range(size):
+                        count[i][j][L] = count[i + 1][j][L] + count[i][j - 1][L] - count[i + 1][j - 1][L]
+                else:
+                    inner = count[i + 1][j - 1]
+                    low = next_same[i]
+                    high = prev_same[j]
+                    for L in range(size):
+                        count[i][j][L] = inner[L]
+                        if L >= 2:
+                            count[i][j][L] += inner[L - 2]
+                    if low > high:
+                        count[i][j][1] += 1
+                        count[i][j][2] += 1
+                    elif low == high:
+                        count[i][j][2] += 1
+                    else:
+                        for L in range(2, size):
+                            count[i][j][L] -= count[low + 1][high - 1][L - 2]
+                for L in range(size):
+                    count[i][j][L] = count[i][j][L] % MOD
+        return count[0][n - 1][1:n + 1]
+```
+--- 卡 v6：🧭 方向练习 1「最长的双数长回文」
+原题 数有几种不同的回文，单数长、双数长的都算 → 改成 只问最长的回文子序列有多长，而且长度必须是双数（正中间不能单放一个字母）
+面试官问：如果不数有几种，只问 s 里最长的回文子序列有多长，而且长度必须是双数，该怎么改？
+题目：给你一个只有 a、b、c、d 的字符串 `s`（至少 1 个字母）。从里面按顺序挑一些字母（可以不连着），挑出来要是回文，而且长度必须是双数，像 abba、aa。交出能挑出的最长长度；一个双数长的回文也挑不出就交出 0。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：原题要数种数还要去重，用了 `next_same`、`prev_same` 这些。只问最长长度就不用去重了：`count[i][j]` 记这一段里最长的双数长回文，两头一样就用 `inner + 2`，不一样就丢一头取大的。单个字母那一格保持 0，保证长度是双数。表格 n×n，时间 O(n²)，空间 O(n²)。
+答案代码：
+```python
+class Solution:
+    def longestEvenPalindrome(self, s: str) -> int:
+        n = len(s)
+        count = []
+        for i in range(n):
+            count.append([0] * n)
+        for i in range(n - 1, -1, -1):
+            for j in range(i + 1, n):
+                if s[i] != s[j]:
+                    count[i][j] = max(count[i + 1][j], count[i][j - 1])
+                else:
+                    inner = count[i + 1][j - 1]
+                    count[i][j] = inner + 2
+        return count[0][n - 1]
+```
+--- 卡 v7：🧭 方向练习 2「长度是 4 的不同回文」
+原题 数所有长度的不同回文子序列，交出一个数（取余） → 改成 只数长度正好是 4 的不同回文子序列（像 abba、aaaa）
+面试官问：如果只数长度正好是 4 的不同回文子序列（像 abba），不用整张大表，该怎么数？
+题目：给你一个只有 a、b、c、d 的字符串 `s`。从里面按顺序挑 4 个字母（可以不连着），挑出来要是回文，像 abba、aaaa、acca。内容一样的回文只算一种，挑哪几个位置不重要。交出不同回文一共有几种。
+参数：s
+「面试时这样说」写的复杂度：时间 O(k×n) · 空间 O(n)
+「面试时这样说」原文：原题用 n×n 的大表，O(n²)。长度正好是 4 的回文只有「x y y x」一种样子，不用大表：每种字母取最左和最右的位置（用 `next_same` 一路跳到最后一个），再数中间有几种字母至少出现 2 次。字母种类是常数 k，时间 O(k×n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def countLengthFour(self, s: str) -> int:
+        n = len(s)
+        next_same = [n] * n
+        last_seen = {}
+        for i in range(n - 1, -1, -1):
+            if s[i] in last_seen:
+                next_same[i] = last_seen[s[i]]
+            last_seen[s[i]] = i
+        prev_same = [-1] * n
+        last_seen = {}
+        for j in range(n):
+            if s[j] in last_seen:
+                prev_same[j] = last_seen[s[j]]
+            last_seen[s[j]] = j
+        total = 0
+        for i in range(n):
+            if prev_same[i] == -1 and next_same[i] < n:
+                high = i
+                while next_same[high] < n:
+                    high = next_same[high]
+                middle = s[i + 1:high]
+                for ch in set(middle):
+                    if middle.count(ch) >= 2:
+                        total += 1
+        return total
+```
+--- 卡 v8：🧭 方向练习 3「按位置数回文子序列」
+原题 相同的回文只算一种，要想办法去重 → 改成 挑的位置不同就算不同的挑法，相同的回文也各算各的，不去重
+面试官问：如果相同的回文只要挑的位置不同就算不同，不用去重，数一共有多少种挑法？
+题目：给你一个字符串 `s`，从里面按顺序挑一些字母（可以不连着，至少挑 1 个），挑出来要是回文。挑的位置不同就算不同的挑法，即使挑出的回文一模一样也各算一种。比如 aa 有 3 种：第 1 个 a、第 2 个 a、两个 a 一起。交出一共有几种挑法，对 10 亿零 7（代码里的 `MOD`）取余。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：原题为了去重，要用 `next_same`、`prev_same` 查中间有没有一样的字母。不去重时更简单：`count[i][j]` 两头不同用容斥（两个小段相加再减掉重复的），两头相同就是去掉右头的、去掉左头的再加 1。表格 n×n，时间 O(n²)，空间 O(n²)。
+答案代码：
+```python
+class Solution:
+    def countPalindromicSubsequences(self, s: str) -> int:
+        MOD = 10**9 + 7
+        n = len(s)
+        count = []
+        for i in range(n):
+            count.append([0] * n)
+        for i in range(n - 1, -1, -1):
+            count[i][i] = 1
+            for j in range(i + 1, n):
+                if s[i] != s[j]:
+                    count[i][j] = count[i + 1][j] + count[i][j - 1] - count[i + 1][j - 1]
+                else:
+                    count[i][j] = count[i + 1][j] + count[i][j - 1] + 1
+                count[i][j] = count[i][j] % MOD
+        return count[0][n - 1]
+```
+--- 卡 v9：🧭 方向练习 4「长度为 k 的不同子序列」
+原题 数的是回文子序列，挑出来要正着倒着读都一样 → 改成 不要求是回文了，改数长度正好是 k 的不同子序列有几种
+面试官问：如果去掉回文这个条件，数 s 里长度正好是 k 的不同子序列有几种，该怎么改？
+题目：给你一个字符串 `s` 和一个数 `k`（至少是 1）。从 `s` 里按顺序挑 `k` 个字母（可以不连着）拼成一个新字符串，不要求是回文。内容一样的只算一种。交出一共有几种不同的，对 10 亿零 7（代码里的 `MOD`）取余。
+参数：s、k
+「面试时这样说」写的复杂度：时间 O(n×k) · 空间 O(n×k)
+「面试时这样说」原文：原题的表只有区间两个下标。不要求回文后，不用两头配对了，改成「从第 i 个字母起、挑 j 个」的表：第 i 个字母不用或当开头，右边有一样的字母就用 `next_same` 减掉重复。表格 (n+1)×(k+1)，时间 O(n×k)，空间 O(n×k)。
+答案代码：
+```python
+class Solution:
+    def countDistinctSubsequences(self, s: str, k: int) -> int:
+        MOD = 10**9 + 7
+        n = len(s)
+        next_same = [n] * n
+        last_seen = {}
+        for i in range(n - 1, -1, -1):
+            if s[i] in last_seen:
+                next_same[i] = last_seen[s[i]]
+            last_seen[s[i]] = i
+        count = []
+        for i in range(n + 1):
+            count.append([1] + [0] * k)
+        for i in range(n - 1, -1, -1):
+            for j in range(1, k + 1):
+                count[i][j] = count[i + 1][j] + count[i + 1][j - 1]
+                if next_same[i] < n:
+                    count[i][j] -= count[next_same[i] + 1][j - 1]
+                count[i][j] = count[i][j] % MOD
+        return count[0][k]
+```
+
+=== ID: ext-maximize-palindrome-length-from-subsequences
+原题：1771. Maximize Palindrome Length From Subsequences（由子序列构造的最长回文串的长度）
+--- 卡 v2：🏢 大厂面试追问「谁在前都行」
+原题 拼的时候 `word1` 挑的字母一定在前，`word2` 的在后 → 改成 谁在前都可以：可以 `word1` 挑的放前面，也可以 `word2` 挑的放前面
+面试官问：如果两个单词谁放前面都可以，最长的回文有多长？
+题目：给你两个单词 `word1`、`word2`。从两个单词里各挑至少一个字母（保持各自原来的顺序），再把两段接起来，哪一段放前面都可以。最长能拼出多长的回文（正着读、倒着读都一样）？拼不出就交出 0。
+参数：word1、word2
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：可以这样说：顺序不固定，就把两种顺序各做一遍原题的区间动态规划，取大的。n 是两个单词的总长度，每遍时间 O(n²)、空间 O(n²)，做两遍还是 O(n²)。
+答案代码：
+```python
+class Solution:
+    def longestPalindromeAnyOrder(self, word1: str, word2: str) -> int:
+        answer = 0
+        for first, second in [(word1, word2), (word2, word1)]:
+            s = first + second
+            n = len(s)
+            split = len(first)
+
+            best = [[0] * n for _ in range(n)]
+            for i in range(n - 1, -1, -1):
+                best[i][i] = 1
+                for j in range(i + 1, n):
+                    if s[i] == s[j]:
+                        best[i][j] = best[i + 1][j - 1] + 2
+
+                        if i < split and j >= split:
+                            answer = max(answer, best[i][j])
+                    else:
+                        best[i][j] = max(best[i + 1][j], best[i][j - 1])
+        return answer
+```
+--- 卡 v3：🏢 大厂面试追问 2「内存只够一行」
+原题 用一张 n 行 n 列的大表格 `best` 来算，内存是 n×n 那么大 → 改成 内存很小，只能用一两行的空间（O(n)），答案还是一样
+面试官问：如果两个单词特别长，n×n 的表格内存放不下，你能把空间降下来吗？
+题目：和原题一样：从 `word1` 里挑一些字母（至少 1 个），从 `word2` 里也挑一些字母（至少 1 个），按顺序前后接起来，要拼成回文（正着倒着读都一样），问最长能拼出多长；拼不出就交出 0。但是这次两个单词合起来最长有 4000 个字母，n×n 的大表格放不下，内存只够放一两行。
+参数：word1、word2
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：算表格的第 i 行只会用到第 i+1 行，所以不用存整张表，只留两行：`below` 是下面一行，`best` 是这一行，每算完一行就让 `below = best`。时间还是 O(n²)，空间从 O(n²) 降到 O(n)，n 是两个单词合起来的长度。
+答案代码：
+```python
+class Solution:
+    def longestPalindrome(self, word1: str, word2: str) -> int:
+        s = word1 + word2
+        n = len(s)
+        split = len(word1)
+
+        below = [0] * n
+        answer = 0
+        for i in range(n - 1, -1, -1):
+            best = [0] * n
+            best[i] = 1
+            for j in range(i + 1, n):
+                if s[i] == s[j]:
+                    best[j] = below[j - 1] + 2
+
+                    if i < split and j >= split:
+                        answer = max(answer, best[j])
+                else:
+                    best[j] = max(below[j], best[j - 1])
+            below = best
+        return answer
+```
+--- 卡 v5：🏢 大厂面试追问 3「交出最长回文本身」
+原题 只交出能拼出的最长回文有多长，一个数 → 改成 要交出这个最长回文本身；一样长的有好几个时，交出字典序最小的；拼不出就交出空字符串
+面试官问：如果不只要最长回文有多长，还要把这个回文本身交出来，长度一样时要字典序最小的，怎么改？
+题目：给你两个单词 `word1` 和 `word2`。从 `word1` 里按顺序挑一些字母（至少一个），再从 `word2` 里按顺序挑一些字母（至少一个），前后接起来要是回文。交出能拼出的最长回文本身；一样长的有好几个时，交出字典序最小的；拼不出来就交出空字符串。
+参数：word1、word2
+「面试时这样说」写的复杂度：时间 O(n³) · 空间 O(n³)
+「面试时这样说」原文：原来的表格只记长度，说不出回文是什么。把每格改成存最好的回文字符串：两头一样就中间那格前后各接一个字母，不一样就在去左头、去右头两个里挑更长的，一样长挑字典序小的，这样每格都是最优里最小的。每格拼接和比较 O(n)，时间 O(n³)，空间 O(n³)。
+答案代码：
+```python
+class Solution:
+    def longestPalindrome(self, word1: str, word2: str) -> str:
+        s = word1 + word2
+        n = len(s)
+        split = len(word1)
+
+        best = [[""] * n for _ in range(n)]
+        answer = ""
+        for i in range(n - 1, -1, -1):
+            best[i][i] = s[i]
+            for j in range(i + 1, n):
+                if s[i] == s[j]:
+                    best[i][j] = s[i] + best[i + 1][j - 1] + s[j]
+
+                    if i < split and j >= split:
+                        if len(best[i][j]) > len(answer) or (len(best[i][j]) == len(answer) and best[i][j] < answer):
+                            answer = best[i][j]
+                else:
+                    left = best[i + 1][j]
+                    right = best[i][j - 1]
+                    if len(left) > len(right) or (len(left) == len(right) and left < right):
+                        best[i][j] = left
+                    else:
+                        best[i][j] = right
+        return answer
+```
+--- 卡 v6：🧭 方向练习 1「带百搭牌的回文」
+原题 要从两个单词里各挑一些字母拼起来，求最长回文 → 改成 只有一个字符串，里面的 ? 是百搭牌（能当成任何字母），求最长回文子序列
+面试官问：如果只有一个字符串，里面还有能当成任何字母的百搭牌 ?，最长回文子序列怎么求？
+题目：给你一个字符串 `s`，里面有小写字母，还有「?」。「?」是百搭牌，可以当成任何一个字母（每个「?」自己定，互不影响）。从 `s` 里按顺序挑一些字母（可以不连着）拼成回文：对称位置的两个字母要一样，或者其中一个是「?」。交出最长能挑多长。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：原题要左右两头分别落在两个单词里，所以多记一个 `answer`。只有一个字符串时不用了，答案就是整张表 `best` 最左上的格子。百搭牌只改一处：两头「一样或有一头是 ?」都算配得上。两头配得上就一定一起用，表格 n×n，时间 O(n²)，空间 O(n²)。
+答案代码：
+```python
+class Solution:
+    def longestPalindrome(self, s: str) -> int:
+        n = len(s)
+
+        best = [[0] * n for _ in range(n)]
+        for i in range(n - 1, -1, -1):
+            best[i][i] = 1
+            for j in range(i + 1, n):
+                if s[i] == s[j] or s[i] == "?" or s[j] == "?":
+                    best[i][j] = best[i + 1][j - 1] + 2
+                else:
+                    best[i][j] = max(best[i + 1][j], best[i][j - 1])
+        return best[0][n - 1]
+```
+--- 卡 v7：🧭 方向练习 2「补字母要花钱的回文」
+原题 求的是最长能挑出多长的回文，数的是留下的字母 → 改成 最少花多少钱在字符串里插入字母才能变成回文，插入的字母按字母表位置收钱
+面试官问：如果问最少要在字符串里插入几个字母才能变成回文，而且每个字母价钱不一样（a 是 1 元，b 是 2 元……），怎么改？
+题目：给你一个字符串 `s`（只有小写字母）。可以在任意位置插入字母，让整个字符串变成回文。插入一个字母要花钱：a 花 1 元，b 花 2 元，……z 花 26 元。交出最少要花多少钱；本来就是回文就交出 0。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：原题的表记的是最长回文有多长。补字母的钱是要补的字母价钱之和，和「留下最长回文」不是一回事了，所以表格改成直接记最小花费：两头一样不花钱；不一样就在两种补法里取便宜的，价钱用 `ord(s[i]) - 96`。表格 n×n，时间 O(n²)，空间 O(n²)。
+答案代码：
+```python
+class Solution:
+    def minInsertionCost(self, s: str) -> int:
+        n = len(s)
+
+        best = [[0] * n for _ in range(n)]
+        for i in range(n - 1, -1, -1):
+            for j in range(i + 1, n):
+                if s[i] == s[j]:
+                    best[i][j] = best[i + 1][j - 1]
+                else:
+                    best[i][j] = min(best[i + 1][j] + ord(s[i]) - 96, best[i][j - 1] + ord(s[j]) - 96)
+        return best[0][n - 1]
+```
+--- 卡 v8：🧭 方向练习 3「拼两段子串的回文」
+原题 两个单词里挑的是子序列（可以不连着） → 改成 两个单词里各挑一段连续的子串（都不能为空），拼起来求最长回文
+面试官问：如果两个单词里各挑的不是子序列，而是连续的一段子串（都不能为空），拼起来的最长回文怎么求？
+题目：给你两个单词 `word1`、`word2`。从 `word1` 里挑一段连续的子串，从 `word2` 里也挑一段连续的子串，两段都不能是空的，前后接起来（`word1` 挑的在前）要是回文。交出能拼出的最长回文有多长，拼不出就交出 0。
+参数：word1、word2
+「面试时这样说」写的复杂度：时间 O(n×m×min(n, m)) · 空间 O((n+m)²)
+「面试时这样说」原文：原题的表只管子序列，两头一样就能用。子串要连着，所以表改成记「这一段是不是回文」。拼出的回文长这样：外面 t 对从两个单词的两头往里配，里面再多一段回文，整个在其中一个单词里。枚举外面的起点和终点，一对一对配（最多 min(n, m) 对），时间 O(n×m×min(n, m))，建表 O((n+m)²)，空间 O((n+m)²)。
+答案代码：
+```python
+class Solution:
+    def longestPalindrome(self, word1: str, word2: str) -> int:
+        s = word1 + word2
+        n = len(s)
+        split = len(word1)
+
+        best = [[0] * n for _ in range(n)]
+        answer = 0
+        for i in range(n - 1, -1, -1):
+            best[i][i] = 1
+            for j in range(i + 1, n):
+                if s[i] == s[j] and (j == i + 1 or best[i + 1][j - 1] > 0):
+                    best[i][j] = j - i + 1
+
+        left = [0] * (n + 1)
+        right = [0] * n
+        for i in range(split):
+            left[i] = max(best[i][:split])
+        for j in range(split, n):
+            right[j] = max(best[i][j] for i in range(split, j + 1))
+
+        for x in range(split):
+            for v in range(split, n):
+                t = 0
+                while x + t < split and v - t >= split and s[x + t] == s[v - t]:
+                    t += 1
+                    answer = max(answer, 2 * t + left[x + t], 2 * t + right[v - t])
+        return answer
+```
+--- 卡 v9：🧭 方向练习 4「两词都用上的回文种数」
+原题 问的是最长能拼出多长的回文，交出一个长度 → 改成 数不同的回文子序列一共有几种：左头在 `word1`、右头在 `word2`，答案取余
+面试官问：如果不问最长多长，而是问不同的回文子序列一共有几种（左头要在第一个单词、右头在第二个），怎么数？
+题目：给你两个只有小写字母的单词 `word1`、`word2`，接起来看成一长串。从里面按顺序挑字母（可以不连着）拼成回文，要求挑出的第一个字母在 `word1` 里、最后一个字母在 `word2` 里。内容一样的回文只算一种。交出一共有几种不同的，对 10 亿零 7（代码里的 `MOD`）取余。
+参数：word1、word2
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：最长长度只要记一个数，种数却要去重：同一个回文可能有很多种挑法。去重靠 `low` 和 `high`：看中间还有没有一样的字母，算出每一段有几种不同的回文。最后只数最外一对左头在 `word1`、右头在 `word2` 的。表格 n×n，时间 O(n²)，空间 O(n²)，n 是两个单词的总长。
+答案代码：
+```python
+class Solution:
+    def countCrossPalindromes(self, word1: str, word2: str) -> int:
+        MOD = 10**9 + 7
+        s = word1 + word2
+        n = len(s)
+        split = len(word1)
+
+        best = [[0] * n for _ in range(n)]
+        answer = 0
+        for i in range(n - 1, -1, -1):
+            best[i][i] = 1
+            for j in range(i + 1, n):
+                if s[i] == s[j]:
+                    low = s.find(s[i], i + 1)
+                    high = s.rfind(s[j], 0, j)
+                    inner = best[i + 1][j - 1]
+                    if low > high:
+                        best[i][j] = inner * 2 + 2
+                    elif low == high:
+                        best[i][j] = inner * 2 + 1
+                    else:
+                        best[i][j] = inner * 2 - best[low + 1][high - 1]
+                else:
+                    best[i][j] = best[i + 1][j] + best[i][j - 1] - best[i + 1][j - 1]
+                best[i][j] = best[i][j] % MOD
+
+        for c in set(s):
+            i = s.find(c)
+            j = s.rfind(c)
+            if i < split and j >= split:
+                answer += 1 + best[i + 1][j - 1]
+        return answer % MOD
+```
+--- 卡 u0：⬆️ 升级追问 1「两段子串的回文串」
+原题 两个单词里各挑一些字母（可以不连着），只交出最长回文有多长 → 改成 两个单词里各挑一段连续子串，要交出最长回文本身，一样长交字典序最小的，拼不出交空字符串
+面试官问：刚才只问最长回文有多长。如果要交出这个回文本身，一样长的有好几个就要字典序最小的，你怎么改？
+题目：给你两个单词 `word1`、`word2`。从 `word1` 里挑一段连续的子串，从 `word2` 里也挑一段连续的子串，两段都不能是空的，前后接起来（`word1` 挑的在前）要是回文。交出能拼出的最长回文本身；一样长的有好几个时，交出字典序最小的那个；拼不出就交出空字符串。
+参数：word1、word2
+「面试时这样说」写的复杂度：时间 O(n^4) · 空间 O(n^2)
+「面试时这样说」原文：上一张卡只比长度，所以 left、right 存长度就够。现在每个候选都要把字符串拼出来比较：先比长度，一样长再比字典序，这就是新的一招。拼字符串要 O(n)，最坏时间 O(n^4)（n 是两个单词的总长度），空间 O(n^2)；想更快，可以只在长度打平时才拼字符串。
+答案代码：
+```python
+class Solution:
+    def longestPalindrome(self, word1: str, word2: str) -> str:
+        s = word1 + word2
+        n = len(s)
+        split = len(word1)
+
+        best = [[0] * n for _ in range(n)]
+        answer = ""
+        for i in range(n - 1, -1, -1):
+            best[i][i] = 1
+            for j in range(i + 1, n):
+                if s[i] == s[j] and (j == i + 1 or best[i + 1][j - 1] > 0):
+                    best[i][j] = j - i + 1
+
+        left = [0] * (n + 1)
+        right = [0] * n
+        for i in range(split):
+            left[i] = max(best[i][:split])
+        for j in range(split, n):
+            right[j] = max(best[i][j] for i in range(split, j + 1))
+
+        for x in range(split):
+            for v in range(split, n):
+                t = 0
+                while x + t < split and v - t >= split and s[x + t] == s[v - t]:
+                    t += 1
+                    for text in (s[x:x + t + left[x + t]] + s[v - t + 1:v + 1], s[x:x + t] + s[v - t + 1 - right[v - t]:v + 1]):
+                        if len(text) > len(answer) or (len(text) == len(answer) and text < answer):
+                            answer = text
+        return answer
+```
+
+=== ID: ext-minimum-path-sum
+原题：64. Minimum Path Sum（最小路径和）
+--- 卡 v2：🏢 大厂面试追问「交出最省的路线」
+原题 只要交出路上的数加起来最小是多少 → 改成 要交出那条和最小的路线：按顺序写出走过的每一格 [行, 列]（保证最小的路线只有一条）
+面试官问：如果不光要最小的和，还要你把这条路线怎么走也交出来呢？
+题目：数字格子 `grid` 里，从左上角走到右下角，每步只能往右或往下。这次要交出路上的数加起来最小的那条路线：按走的顺序写出经过的每一格 [行, 列]（从 0 开始数）。保证和最小的路线只有一条。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：可以这样说：先照原题做动态规划填好 `best` 表，再从终点倒着回溯，每步退到上边、左边里值更小的那格，最后把路线反转。填表 O(m×n)，回溯只要 O(m+n)，总时间 O(m×n)，空间 O(m×n)。
+答案代码：
+```python
+class Solution:
+    def minPathRoute(self, grid: list[list[int]]) -> list[list[int]]:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        best = []
+        for r in range(rows):
+            best.append([0] * cols)
+        for r in range(rows):
+            for c in range(cols):
+                if r == 0 and c == 0:
+                    best[r][c] = grid[r][c]
+                elif r == 0:
+                    best[r][c] = best[r][c - 1] + grid[r][c]
+                elif c == 0:
+                    best[r][c] = best[r - 1][c] + grid[r][c]
+                else:
+                    best[r][c] = min(best[r - 1][c], best[r][c - 1]) + grid[r][c]
+
+        route = [[rows - 1, cols - 1]]
+        r = rows - 1
+        c = cols - 1
+        while r > 0 or c > 0:
+            if r == 0:
+                c -= 1
+            elif c == 0:
+                r -= 1
+            elif best[r - 1][c] < best[r][c - 1]:
+                r -= 1
+            else:
+                c -= 1
+            route.append([r, c])
+        return route[::-1]
+```
+--- 卡 v3：🏢 大厂面试追问 2「最省的路有几条」
+原题 只要交出路径和最小是多少 → 改成 不问最小是多少，问路径和最小的路线一共有几条
+面试官问：如果路径和最小的路线不止一条，你能数出一共有几条吗？
+题目：给你一个数字格子 `grid`（里面都是不小于 0 的整数）。从左上角走到右下角，每步只能往右或往下，路上经过的数加起来叫路径和。路径和最小的路线可能不止一条，请交出一共有几条路线的路径和是最小的。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：还是原题的表格 `best`，再配一张同样大小的 `ways`，记走到这一格路径和最小的路线有几条。上面和左边哪个小就抄哪边的条数，一样小就把两边加起来。最后交出右下角的 `ways`。时间 O(m×n)，空间 O(m×n)。
+答案代码：
+```python
+class Solution:
+    def countBestPaths(self, grid: list[list[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        best = []
+        ways = []
+        for r in range(rows):
+            best.append([0] * cols)
+            ways.append([0] * cols)
+        for r in range(rows):
+            for c in range(cols):
+                if r == 0 and c == 0:
+                    best[r][c] = grid[r][c]
+                    ways[r][c] = 1
+                elif r == 0:
+                    best[r][c] = best[r][c - 1] + grid[r][c]
+                    ways[r][c] = ways[r][c - 1]
+                elif c == 0:
+                    best[r][c] = best[r - 1][c] + grid[r][c]
+                    ways[r][c] = ways[r - 1][c]
+                else:
+                    best[r][c] = min(best[r - 1][c], best[r][c - 1]) + grid[r][c]
+                    if best[r - 1][c] <= best[r][c - 1]:
+                        ways[r][c] += ways[r - 1][c]
+                    if best[r][c - 1] <= best[r - 1][c]:
+                        ways[r][c] += ways[r][c - 1]
+        return ways[rows - 1][cols - 1]
+```
+--- 卡 v5：🏢 大厂面试追问 3「最小的 k 个路线和」
+原题 只交出路上的数加起来最小的那一个和 → 改成 交出最小的 k 个路线和，从小到大；不同的路线哪怕和相同也各算一个，路线不够 k 条就全交出
+面试官问：如果不只要最小的路径和，而是要最小的 k 个路径和（相同的和也各算一个），怎么在原来的表格上改？
+题目：在数字格子 `grid` 里从左上角走到右下角，每步只能往右或往下，每条路线的和是路上所有数加起来。把所有路线的和从小到大排好，交出最小的 `k` 个。不同的路线哪怕和相同也各算一个；路线不足 `k` 条，就把所有路线的和都交出。
+参数：grid、k
+「面试时这样说」写的复杂度：时间 O(rows·cols·k log k) · 空间 O(rows·cols·k)
+「面试时这样说」原文：原来每格只记一个最小值。要前 k 小，就让每格记一个有序列表，里面是走到这格的最小的 k 个和：上面和左边两个列表接起来排序，只留前 k 个，再每个加上这格的数。每格处理 O(k log k)，一共 rows 乘 cols 格，时间 O(rows·cols·k log k)，空间 O(rows·cols·k)。
+答案代码：
+```python
+class Solution:
+    def kSmallestPathSums(self, grid: list[list[int]], k: int) -> list[int]:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        best = []
+        for r in range(rows):
+            best.append([0] * cols)
+        for r in range(rows):
+            for c in range(cols):
+                if r == 0 and c == 0:
+                    options = [0]
+                elif r == 0:
+                    options = best[r][c - 1]
+                elif c == 0:
+                    options = best[r - 1][c]
+                else:
+                    options = sorted(best[r - 1][c] + best[r][c - 1])[:k]
+                best[r][c] = [x + grid[r][c] for x in options]
+        return best[rows - 1][cols - 1]
+```
+--- 卡 v6：🧭 方向练习 1「三角形的每个出口」
+原题 格子是方方正正的长方形，只交出右下角那一个最小路径和 → 改成 格子是三角形（第 r 行有 r + 1 个数），每步走到下一行的正下方或右下方，交出走到最后一行每一格的最小路径和
+面试官问：如果格子变成三角形，每步走到下一行的正下方或右下方，要交出走到最后一行每一格的最小路径和，表格怎么改？
+题目：给你一个三角形 `grid`：第 0 行有 1 个数，第 1 行有 2 个数……第 r 行有 r + 1 个数。从最上面那个数出发，每步走到下一行的正下方或右下方（第 r 行第 c 个，走到第 r + 1 行的第 c 个或第 c + 1 个），一直走到最后一行。路线的和是路上所有数加起来（数可以是负数）。交出一个列表：第 j 个数是走到最后一行第 j 个数时，最小的路线和。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：表格的做法不变，从上往下一行一行填。三角形每行格子数不同，所以每行按自己的长度填；每格只看上一行的左上、正上两个邻居，挑小的再加自己的数。一共 n 行、约 n²/2 个格子，每格 O(1)，时间 O(n²)，空间 O(n²)；只保留上一行的话，空间可以降到 O(n)。
+答案代码：
+```python
+class Solution:
+    def minPathSums(self, grid: list[list[int]]) -> list[int]:
+        rows = len(grid)
+
+        best = []
+        for r in range(rows):
+            best.append([0] * len(grid[r]))
+        for r in range(rows):
+            for c in range(len(grid[r])):
+                if r == 0:
+                    best[r][c] = grid[r][c]
+                elif c == 0:
+                    best[r][c] = best[r - 1][c] + grid[r][c]
+                elif c == r:
+                    best[r][c] = best[r - 1][c - 1] + grid[r][c]
+                else:
+                    best[r][c] = min(best[r - 1][c - 1], best[r - 1][c]) + grid[r][c]
+        return best[rows - 1]
+```
+--- 卡 v7：🧭 方向练习 2「四个方向的最小代价」
+原题 每步只能往右或往下，不会走回头路，一遍从上到下扫表就够 → 改成 每步可以上下左右四个方向走（可以走回头路），格子的数是走进去要付的代价，要用堆（每次取最小）来扩
+面试官问：如果每步可以上下左右四个方向走，会走回头路，一遍从上到下扫表就不对了，怎么办？
+题目：给你一个数字格子 `grid`，每个数是走进这一格要付的代价（不会是负数）。从左上角出发，每步可以往上、下、左、右走一格（可以走回头路），走到右下角。起点那一格的代价也要付。交出路上付的代价加起来最少是多少。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(mn log(mn)) · 空间 O(mn)
+「面试时这样说」原文：原来每格只依赖上面和左边，一遍扫表就够；能走回头路以后，一格的答案可能来自任何方向。改用堆：每次取出目前代价最小的格子，它的答案就定下来了，再去更新它的四个邻居。格子数 mn，每个格子最多进堆几次，时间 O(mn log(mn))，空间 O(mn)。
+答案代码：
+```python
+class Solution:
+    def minPathSum(self, grid: list[list[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        best = []
+        for r in range(rows):
+            best.append([float('inf')] * cols)
+        best[0][0] = grid[0][0]
+        heap = [(grid[0][0], 0, 0)]
+        while heap:
+            cost, r, c = heapq.heappop(heap)
+            if cost > best[r][c]:
+                continue
+            for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                nr = r + dr
+                nc = c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and cost + grid[nr][nc] < best[nr][nc]:
+                    best[nr][nc] = cost + grid[nr][nc]
+                    heapq.heappush(heap, (best[nr][nc], nr, nc))
+        return best[rows - 1][cols - 1]
+```
+--- 卡 v8：🧭 方向练习 3「来回收金币」
+原题 只走一趟：从左上角走到右下角，求路径和最小 → 改成 要走一个来回（去了还要走回左上角），每格的数只收一次（负数是要付的过路费），求能收到的最大和
+面试官问：如果要从左上走到右下、再走回左上，每个格子的数只能收一次，怎么才不会重复算？
+题目：给你一个格子 `grid`，每格的数是金币（负数表示要付的过路费）。你从左上角走到右下角，每步往右或往下；再从右下角走回左上角，每步往左或往上。走过的格子，它的数只算一次（两趟都经过也只算一次）。交出最多能收到多少，也就是加起来最大是多少。
+参数：grid
+「面试时这样说」写的复杂度：时间 O((rows+cols)·rows²) · 空间 O(rows²)
+「面试时这样说」原文：把回程倒过来看，就是两个人同时从左上出发。分开算两趟会重复算同一格，所以要一起算：状态记两个人此刻各在第几行，列号用步数减出来。步数约 rows+cols，每步 rows×rows 种状态、每种看 4 个来路，时间 O((rows+cols)·rows²)，空间 O(rows²)（只留上一步的表）。
+答案代码：
+```python
+class Solution:
+    def maxRoundTrip(self, grid: list[list[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        best = []
+        for r in range(rows):
+            best.append([float('-inf')] * rows)
+        best[0][0] = grid[0][0]
+        for t in range(1, rows + cols - 1):
+            new_best = []
+            for r in range(rows):
+                new_best.append([float('-inf')] * rows)
+            for r1 in range(rows):
+                for r2 in range(rows):
+                    c1 = t - r1
+                    c2 = t - r2
+                    if c1 < 0 or c1 >= cols or c2 < 0 or c2 >= cols:
+                        continue
+                    before = float('-inf')
+                    for d1 in range(2):
+                        for d2 in range(2):
+                            if r1 - d1 >= 0 and r2 - d2 >= 0:
+                                before = max(before, best[r1 - d1][r2 - d2])
+                    gain = grid[r1][c1]
+                    if r1 != r2:
+                        gain += grid[r2][c2]
+                    new_best[r1][r2] = before + gain
+            best = new_best
+        return best[rows - 1][rows - 1]
+```
+
+=== ID: ext-dungeon-game
+原题：174. Dungeon Game（地下城游戏）
+--- 卡 v2：🏢 大厂面试追问「血量有上限」
+原题 骑士的血想有多少就有多少，加血房间加的血都能留着 → 改成 骑士的血任何时候最多只能有 `cap` 点，加血超过的部分浪费掉；救不出公主就交出 -1
+面试官问：如果骑士的血有上限，最多只能有 cap 点，一开始最少要几点血才救得出公主？
+题目：骑士从地下城 `dungeon` 的左上角出发，每步往右或往下，走到右下角救公主。负数房间扣血、正数房间加血，血降到 0 或更少就死了。这次骑士的血有上限：任何时候最多 `cap` 点，加血超过 `cap` 的部分就浪费了。交出一开始最少要几点血（不能超过 `cap`）；怎么都救不出公主就交出 -1。
+参数：dungeon、cap
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(m×n)
+「面试时这样说」原文：可以这样说：还是从终点倒着做动态规划，`need` 等于下一步较小的需求减去本格的值、至少为 1。有了上限，只要某格需求超过 `cap` 就标成不可达，起点不可达就返回 -1。时间 O(m×n)，空间 O(m×n)，也能压成一行做到 O(n)。
+答案代码：
+```python
+class Solution:
+    def calculateMinimumHPWithCap(self, dungeon: list[list[int]], cap: int) -> int:
+        rows = len(dungeon)
+        cols = len(dungeon[0])
+
+        need = []
+        for i in range(rows):
+            need.append([0] * cols)
+        for i in range(rows - 1, -1, -1):
+            for j in range(cols - 1, -1, -1):
+                if i == rows - 1 and j == cols - 1:
+                    next_need = 1
+                elif i == rows - 1:
+                    next_need = need[i][j + 1]
+                elif j == cols - 1:
+                    next_need = need[i + 1][j]
+                else:
+                    next_need = min(need[i + 1][j], need[i][j + 1])
+                need[i][j] = max(1, next_need - dungeon[i][j])
+                if need[i][j] > cap:
+                    need[i][j] = float('inf')
+        if need[0][0] == float('inf'):
+            return -1
+        return need[0][0]
+```
+--- 卡 v3：🏢 大厂面试追问 2「血量表只留一行」
+原题 用一整张 rows 行 cols 列的表格 `need` 来存每个房间的答案 → 改成 内存很小，只能用一行（cols 个格子）来存
+面试官问：如果地下城特别大，整张 need 表格放不下，你能只用一行的内存吗？
+题目：和原题一样：骑士从地下城左上角走到右下角救公主，每步只能往右或往下，房间里的数负数是扣血、正数是加血，血任何时候都不能少于 1。问开始至少要几点血。但是这次房间表格特别大（最多 1000 行 1000 列），整张 `need` 表格放不下，内存只够放一行。
+参数：dungeon
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(n)
+「面试时这样说」原文：倒着算时，一个房间只用到下面的房间和右边的房间，所以一整张表不用存，只留一行 `need`：`need[j]` 被改写之前装的就是下面房间的答案，改写之后装的是这一行的答案，从右往左算就不会弄乱。时间 O(m×n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def calculateMinimumHP(self, dungeon: list[list[int]]) -> int:
+        rows = len(dungeon)
+        cols = len(dungeon[0])
+
+        need = [0] * cols
+        for i in range(rows - 1, -1, -1):
+            for j in range(cols - 1, -1, -1):
+                if i == rows - 1 and j == cols - 1:
+                    next_need = 1
+                elif i == rows - 1:
+                    next_need = need[j + 1]
+                elif j == cols - 1:
+                    next_need = need[j]
+                else:
+                    next_need = min(need[j], need[j + 1])
+                need[j] = max(1, next_need - dungeon[i][j])
+        return need[0]
+```
+--- 卡 v5：🏢 大厂面试追问 3「交出救公主的路线」
+原题 只交出骑士开始时最少要几点血，一个数 → 改成 还要交出一条能用最少血救出公主的路线（R 往右、D 往下）；好几条时交字典序最小的，D 排在 R 前面
+面试官问：如果不只要最少的开始血量，还要把骑士该怎么走也交出来，路线有好几条时要字典序最小的，怎么做？
+题目：骑士从 `dungeon` 左上角出发，每步只能往右（R）或往下（D）走到右下角救公主。房间里的数是负数就扣血、是正数就加血，血任何时候都至少要有 1 点。交出 [最少的开始血量, 路线]，路线是 R 和 D 写成的字符串；能用最少血救出公主的路线有好几条时，交字典序最小的（D 排在 R 前面）。
+参数：dungeon
+「面试时这样说」写的复杂度：时间 O(rows·cols) · 空间 O(rows·cols)
+「面试时这样说」原文：先照原题倒着算出 need 表格，need[0][0] 就是最少血量。路线不能只看哪边 need 小，因为血够时两边都行。所以让骑士带着最少的血正着走一遍，血量够走进下面房间就先往下（D 比 R 小），否则往右，走进房间就更新血量。建表 O(rows·cols)，走路 O(rows+cols)，总时间 O(rows·cols)，空间 O(rows·cols)。
+答案代码：
+```python
+class Solution:
+    def calculateMinimumHP(self, dungeon: list[list[int]]) -> list:
+        rows = len(dungeon)
+        cols = len(dungeon[0])
+
+        need = []
+        for i in range(rows):
+            need.append([0] * cols)
+        for i in range(rows - 1, -1, -1):
+            for j in range(cols - 1, -1, -1):
+                if i == rows - 1 and j == cols - 1:
+                    next_need = 1
+                elif i == rows - 1:
+                    next_need = need[i][j + 1]
+                elif j == cols - 1:
+                    next_need = need[i + 1][j]
+                else:
+                    next_need = min(need[i + 1][j], need[i][j + 1])
+                need[i][j] = max(1, next_need - dungeon[i][j])
+
+        hp = need[0][0] + dungeon[0][0]
+        steps = []
+        i = 0
+        j = 0
+        while i < rows - 1 or j < cols - 1:
+            if i < rows - 1 and need[i + 1][j] <= hp:
+                steps.append("D")
+                i += 1
+            else:
+                steps.append("R")
+                j += 1
+            hp += dungeon[i][j]
+        return [need[0][0], "".join(steps)]
+```
+--- 卡 v6：🧭 方向练习 1「斜着走的地下城」
+原题 骑士每步只能往右或往下走一格 → 改成 骑士每步可以往右、往下，也可以斜着往右下走一格
+面试官问：如果骑士除了往右、往下，还能斜着往右下走一格，从后往前推的表格要怎么改？
+题目：地下城是一张房间表格 `dungeon`，负数扣血、正数加血。骑士从左上角出发，每步可以往右、往下，也可以斜着往右下走一格，走到右下角救公主。任何时候（包括救公主的那间）血量都不能降到 0 或以下。交出骑士一开始最少要有几点血。
+参数：dungeon
+「面试时这样说」写的复杂度：时间 O(mn) · 空间 O(mn)
+「面试时这样说」原文：表格的做法不变，仍然从公主那里倒着往回推。每间房的去处从两个变成三个（下、右、右下），取需要血最少的那个，也就是多比较一次。每间房 O(1)，一共 mn 间，时间 O(mn)，空间 O(mn)（只留两行也行，降到 O(n)）。
+答案代码：
+```python
+class Solution:
+    def calculateMinimumHP(self, dungeon: list[list[int]]) -> int:
+        rows = len(dungeon)
+        cols = len(dungeon[0])
+
+        need = []
+        for i in range(rows):
+            need.append([0] * cols)
+        for i in range(rows - 1, -1, -1):
+            for j in range(cols - 1, -1, -1):
+                if i == rows - 1 and j == cols - 1:
+                    next_need = 1
+                elif i == rows - 1:
+                    next_need = need[i][j + 1]
+                elif j == cols - 1:
+                    next_need = need[i + 1][j]
+                else:
+                    next_need = min(need[i + 1][j], need[i][j + 1], need[i + 1][j + 1])
+                need[i][j] = max(1, next_need - dungeon[i][j])
+        return need[0][0]
+```
+--- 卡 v7：🧭 方向练习 2「一排房间要多少血」
+原题 房间排成一张二维表格，要从左上角选路走到右下角 → 改成 房间排成一排，骑士从头走到尾，路线只有一条，没有选择
+面试官问：如果房间排成一排，骑士只能一间一间往前走，还要不要二维表格？最少的初始血量怎么算？
+题目：地牢里的房间排成一排，用列表 `dungeon` 给出：负数扣血，正数加血。骑士从第 0 间一直走到最后一间（每间都要走），每走进一间，血量马上加上这个数。任何时候（包括最后一间之后）血量都不能降到 0 或以下。交出骑士一开始最少要有几点血。
+参数：dungeon
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：路线只有一条，没有选择，所以不需要二维表，也不需要 min 比较。从最后一间倒着推，每间只看后面一间要多少血，一个循环搞定，时间 O(n)，空间 O(n)。其实只留下后面一间的数就够，空间可以降到 O(1)；也可以用前缀和：初始血量等于 1 减去最低的前缀和（至少为 1）。
+答案代码：
+```python
+class Solution:
+    def calculateMinimumHP(self, dungeon: list[int]) -> int:
+        rows = len(dungeon)
+
+        need = []
+        for i in range(rows):
+            need.append(0)
+        for i in range(rows - 1, -1, -1):
+            if i == rows - 1:
+                next_need = 1
+            else:
+                next_need = need[i + 1]
+            need[i] = max(1, next_need - dungeon[i])
+        return need[0]
+```
+--- 卡 v8：🧭 方向练习 3「最多还能剩多少血」
+原题 问骑士一开始最少要几点血，救完公主只要剩 1 点就行 → 改成 骑士一开始的血量 `hp` 固定，路上不能死，问救完公主后最多还能剩多少血；救不出来交出 -1
+面试官问：如果骑士一开始的血量是固定的，路上不能死，问救完公主后最多还能剩多少血，该怎么改？
+题目：地下城是房间表格 `dungeon`，负数扣血、正数加血。骑士从左上角出发，每步往右或往下，走到右下角救公主。他一开始有 `hp` 点血，任何时候血量都不能降到 0 或以下（包括救公主那间）。交出他救完公主后，最多还能剩多少点血；不管怎么走都救不出来，就交出 -1。
+参数：dungeon、hp
+「面试时这样说」写的复杂度：时间 O(mn log(hp+S)) · 空间 O(mn)
+「面试时这样说」原文：原题倒着推的表，算的是「救完至少剩 1 点，一开始最少要几点」。把终点的 1 换成 goal，同一张表就能回答「救完至少剩 goal 点」。goal 越大越难，具有单调性，所以对 goal 二分。每次检查是一遍 O(mn) 的填表，二分约 log(hp + 加血总和) 次，时间 O(mn log(hp+S))，空间 O(mn)。
+答案代码：
+```python
+class Solution:
+    def maxHPLeft(self, dungeon: list[list[int]], hp: int) -> int:
+        low = 0
+        high = hp
+        for row in dungeon:
+            for x in row:
+                if x > 0:
+                    high += x
+        while low < high:
+            mid = (low + high + 1) // 2
+            if self.minStart(dungeon, mid) <= hp:
+                low = mid
+            else:
+                high = mid - 1
+        return low if low > 0 else -1
+
+    def minStart(self, dungeon: list[list[int]], goal: int) -> int:
+        rows = len(dungeon)
+        cols = len(dungeon[0])
+
+        need = []
+        for i in range(rows):
+            need.append([0] * cols)
+        for i in range(rows - 1, -1, -1):
+            for j in range(cols - 1, -1, -1):
+                if i == rows - 1 and j == cols - 1:
+                    next_need = goal
+                elif i == rows - 1:
+                    next_need = need[i][j + 1]
+                elif j == cols - 1:
+                    next_need = need[i + 1][j]
+                else:
+                    next_need = min(need[i + 1][j], need[i][j + 1])
+                need[i][j] = max(1, next_need - dungeon[i][j])
+        return need[0][0]
+```
+
+=== ID: ext-minimum-path-cost-in-a-grid
+原题：2304. Minimum Path Cost in a Grid（网格中的最小路径代价）
+--- 卡 v2：🏢 大厂面试追问「一张免费券」
+原题 每次往下走一行，都要付路费 → 改成 有一张免费券，可以让某一次的路费不算钱（最多用一次，也可以不用）
+面试官问：如果你有一张免费券，可以让某一次的路费不算钱，最少要花多少？
+题目：数字表格 `grid` 有好几行。从第一行任意一格出发，每次走到下一行的任意一格，一直走到最后一行。花费是走过的格子里的数，加上每次的路费：从数字 `value` 走到下一行第 `j` 列，路费是 `moveCost[value][j]`。这次你有一张免费券，可以让某一次的路费不算钱（只能用一次，也可以不用）。交出最少花多少。
+参数：grid、moveCost
+「面试时这样说」写的复杂度：时间 O(m×n×n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：在原来的动态规划上多加一维状态「券用没用」，`best` 是没用券，`free` 是券可能已经用掉，用券的转移就是从 `best[k]` 下来不付路费。时间还是 O(m×n×n)，滚动数组空间 O(n)。如果有 k 张券，就记 k+1 排。
+答案代码：
+```python
+class Solution:
+    def minPathCostWithTicket(self, grid: list[list[int]], moveCost: list[list[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        best = list(grid[0])
+
+        free = list(grid[0])
+        for r in range(1, rows):
+            new_best = []
+            new_free = []
+            for j in range(cols):
+                cheapest = float('inf')
+                cheapest_free = float('inf')
+                for k in range(cols):
+
+                    value = grid[r - 1][k]
+                    cost = best[k] + moveCost[value][j]
+                    if cost < cheapest:
+                        cheapest = cost
+                    cheapest_free = min(cheapest_free, free[k] + moveCost[value][j], best[k])
+                new_best.append(cheapest + grid[r][j])
+                new_free.append(cheapest_free + grid[r][j])
+            best = new_best
+            free = new_free
+        return min(free)
+```
+--- 卡 v3：🏢 大厂面试追问 2「交出最便宜的路线」
+原题 只要交出最少要花多少钱 → 改成 要交出最便宜的那条路线：每一行走到第几列（保证最便宜的路线只有一条）
+面试官问：如果不光要最少花多少钱，还要把走过的路线交出来，你会怎么改？
+题目：和原题一样：`grid` 是数字表格（里面的数各不相同，是 0 到 rows×cols-1），`moveCost` 的第 v 行第 j 个数，是从数字 v 的格子走到下一行第 j 列的路费。从第一行任意一格出发，每次走到下一行的任意一格，一直走到最后一行，花费是路上格子里的数加路费。这次要交出最便宜的路线：从上到下每一行走到的列号，写成一排。保证最便宜的路线只有一条。
+参数：grid、moveCost
+「面试时这样说」写的复杂度：时间 O(m×n²) · 空间 O(m×n)
+「面试时这样说」原文：每算一格，除了记最便宜的花费，还顺便记它是从上一行哪一列来的，存进 `came`。最后在最后一行找出花费最小的那一列，沿着 `came` 一行一行倒着走回去，再把路线倒过来。时间 O(m×n²)，空间 O(m×n)。
+答案代码：
+```python
+class Solution:
+    def minCostRoute(self, grid: list[list[int]], moveCost: list[list[int]]) -> list[int]:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        best = list(grid[0])
+        came = []
+        for r in range(1, rows):
+            new_best = []
+            came_row = []
+            for j in range(cols):
+                cheapest = float('inf')
+                from_k = 0
+                for k in range(cols):
+                    value = grid[r - 1][k]
+                    cost = best[k] + moveCost[value][j]
+                    if cost < cheapest:
+                        cheapest = cost
+                        from_k = k
+                new_best.append(cheapest + grid[r][j])
+                came_row.append(from_k)
+            best = new_best
+            came.append(came_row)
+        j = best.index(min(best))
+        route = [j]
+        for r in range(rows - 1, 0, -1):
+            j = came[r - 1][j]
+            route.append(j)
+        return route[::-1]
+```
+--- 卡 v5：🏢 大厂面试追问 3「一步最多跨几行」
+原题 每一步都只能走到紧挨着的下一行，一行也不能跳过 → 改成 每一步可以跨最多 `jump` 行：往下 1 行、2 行……直到 `jump` 行都行，中间跳过的行不用付钱
+面试官问：如果一步不一定走到紧挨着的下一行，而是最多可以往下跨 jump 行，最后一行也要到，怎么在原来的基础上改？
+题目：`grid` 是一张数字表，里面每个数都不一样；`moveCost` 是路费表：从数字 v 所在的格子走到别的行第 j 列，路费是它第 v 行第 j 个数。从第一行任意一格出发，每步往下跨 1 到 `jump` 行，走到别行的任意一格，一直走到最后一行。花费是路上所有格子里的数加上所有路费，被跨过去的行不算。交出最少的花费。
+参数：grid、moveCost、jump
+「面试时这样说」写的复杂度：时间 O(rows·cols²·jump) · 空间 O(rows·cols)
+「面试时这样说」原文：原来每行只依赖上一行，只留一行就够。现在一步最多跨 jump 行，每一行的结果都要留着，算当前行时往回看 1 到 jump 行，每行里每个格子都试一遍。每一格要试 jump 乘 cols 个来路，时间 O(rows·cols²·jump)，空间 O(rows·cols)。
+答案代码：
+```python
+class Solution:
+    def minPathCost(self, grid: list[list[int]], moveCost: list[list[int]], jump: int) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        best = [list(grid[0])]
+        for r in range(1, rows):
+            new_best = []
+            for j in range(cols):
+                cheapest = float('inf')
+                for back in range(1, min(jump, r) + 1):
+                    for k in range(cols):
+                        value = grid[r - back][k]
+                        cost = best[r - back][k] + moveCost[value][j]
+                        if cost < cheapest:
+                            cheapest = cost
+                new_best.append(cheapest + grid[r][j])
+            best.append(new_best)
+        return min(best[rows - 1])
+```
+--- 卡 v6：🧭 方向练习 1「最贵的路线」
+原题 要找代价最小的路线，也就是最便宜的走法 → 改成 要找代价最大的路线（比如要刁难出题人），其他规矩都不变
+面试官问：如果不是找最便宜的路线，而是找代价最大的路线，原来的解法要改哪几处？
+题目：给你 m 行 n 列的格子 `grid`，里面的数是 0 到 m×n-1，每个数恰好出现一次；还有路费表 `moveCost`：从数字为 `value` 的格子走到下一行第 j 列，要付 `moveCost[value][j]`。你从第一行任意一格出发，每次走到下一行的任意一格，走到最后一行。路线的代价是路上所有格子的数加上所有路费。交出代价最大的那条路线的代价。
+参数：grid、moveCost
+「面试时这样说」写的复杂度：时间 O(m·n²) · 空间 O(n)
+「面试时这样说」原文：思路完全不变，只是把「最小」换成「最大」：起始值从正无穷换成负无穷，比较的方向反过来，最后在最后一行里取 max。每一格还是要试上一行的 n 个格子，一共 m×n 格，所以时间 O(m·n²)，空间 O(n)（只留上一行）。
+答案代码：
+```python
+class Solution:
+    def maxPathCost(self, grid: list[list[int]], moveCost: list[list[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        best = list(grid[0])
+        for r in range(1, rows):
+            new_best = []
+            for j in range(cols):
+                priciest = float('-inf')
+                for k in range(cols):
+
+                    value = grid[r - 1][k]
+                    cost = best[k] + moveCost[value][j]
+                    if cost > priciest:
+                        priciest = cost
+                new_best.append(priciest + grid[r][j])
+            best = new_best
+        return max(best)
+```
+--- 卡 v7：🧭 方向练习 2「路费跟列差成正比」
+原题 路费是一张大表 `moveCost`，每一对（数字，列）都要查表 → 改成 不再有路费表，路费有规律：从第 j 列走到第 k 列，要付列差 |j - k| 乘 `step`
+面试官问：如果路费不是一张大表，而是列差的 step 倍，能不能不再对每一格扫遍上一行，做得更快？
+题目：给你一张数字格子 `grid`（数可以随便取，不会是负数）和一个整数 `step`。从第一行任意一格出发，每次走到下一行的任意一格，走到最后一行。从第 j 列走到下一行的第 k 列，要付 |j - k| 乘 `step` 的路费（列差越大越贵，同一列不用付）。路线的代价是路上所有格子的数加上所有路费。交出代价最小的路线的代价。
+参数：grid、step
+「面试时这样说」写的复杂度：时间 O(mn) · 空间 O(n)
+「面试时这样说」原文：原来每格要试上一行的 n 个格子，一共 O(m·n²)。路费是列差乘 step，就是每横走一列加 step，所以从左到右扫一遍、再从右到左扫一遍，每格只和相邻格比较，就得到了「从上一行任意一格走来」的最小值。每行 O(n)，时间 O(mn)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def minPathCost(self, grid: list[list[int]], step: int) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        best = list(grid[0])
+        for r in range(1, rows):
+            new_best = list(best)
+            for j in range(1, cols):
+                new_best[j] = min(new_best[j], new_best[j - 1] + step)
+            for j in range(cols - 2, -1, -1):
+                new_best[j] = min(new_best[j], new_best[j + 1] + step)
+            for j in range(cols):
+                new_best[j] += grid[r][j]
+            best = new_best
+        return min(best)
+```
+--- 卡 u0：⬆️ 升级追问 1「最便宜路线有几条」
+原题 下一行的哪一格都能走，只交出最少要花多少钱，不问有几种走法 → 改成 下一行只能走到列号差不超过 1 的格子，还要数一数花费最少的路线有几条
+面试官问：刚才只要最少花费，只能走到附近三格。如果还想知道有几条不同的路线都能达到这个最少花费呢？
+题目：和原题一样：`grid` 是数字表格（里面的数各不相同，是 0 到 rows×cols-1），`moveCost` 的第 v 行第 j 个数，是从数字 v 的格子走到下一行第 j 列的路费。从第一行任意一格出发，每次走到下一行，但下一行只能走到正下方、左下、右下的格子（列号最多差 1），花费是路上格子里的数加路费。交出 [最少花费, 花费最少的路线有几条]。
+参数：grid、moveCost
+「面试时这样说」写的复杂度：时间 O(rows·cols) · 空间 O(cols)
+「面试时这样说」原文：上一张卡只留最小花费，不知道有几条路线并列最便宜。关键一招：每格再记一个路线数，更便宜就换成那格的条数，一样便宜就把条数加起来；同时只看附近三格，不再扫整行。时间 O(rows·cols)，空间 O(cols)。
+答案代码：
+```python
+class Solution:
+    def minPathCostNearCount(self, grid: list[list[int]], moveCost: list[list[int]]) -> list[int]:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        best = list(grid[0])
+        count = [1] * cols
+        for r in range(1, rows):
+            new_best = []
+            new_count = []
+            for j in range(cols):
+                cheapest = float('inf')
+                ways = 0
+                for k in range(max(0, j - 1), min(cols, j + 2)):
+
+                    value = grid[r - 1][k]
+                    cost = best[k] + moveCost[value][j]
+                    if cost < cheapest:
+                        cheapest = cost
+                        ways = count[k]
+                    elif cost == cheapest:
+                        ways += count[k]
+                new_best.append(cheapest + grid[r][j])
+                new_count.append(ways)
+            best = new_best
+            count = new_count
+        fewest = min(best)
+        total = 0
+        for j in range(cols):
+            if best[j] == fewest:
+                total += count[j]
+        return [fewest, total]
+```
+
+=== ID: ext-minimum-cost-homecoming-of-a-robot-in-a-grid
+原题：2087. Minimum Cost Homecoming of a Robot in a Grid（网格图中机器人回家的最小代价）
+--- 卡 v2：🏢 大厂面试追问「好几个家挑一个」
+原题 地图上只有一个家 `homePos`，机器人要回这个家 → 改成 地图上有好几个家 `homes`，回哪一个都行，交出最少要付的钱
+面试官问：如果地图上有好几个家（充电站），机器人回哪个都行，最少要付多少钱？
+题目：机器人站在 `startPos`，地图上有好几个家，写在 `homes` 里（每个是 [行, 列]）。机器人每次往上下左右走一格：走进第 row 行要付 `rowCosts[row]`，走进第 col 列要付 `colCosts[col]`，钱都不是负数。机器人回到哪个家都行，交出最少要付多少钱。
+参数：startPos、homes、rowCosts、colCosts
+「面试时这样说」写的复杂度：时间 O(h×(m+n)) · 空间 O(1)
+「面试时这样说」原文：可以这样说：单个家的最小花费就是直走经过的行费和列费之和，多个家就逐个算再取最小。每个家要 O(m+n)，时间 O(h×(m+n))（h 是家的个数），空间 O(1)。如果家很多，可以先做前缀和，每个家 O(1) 算出来。
+答案代码：
+```python
+class Solution:
+    def minCostAnyHome(self, startPos: List[int], homes: List[List[int]], rowCosts: List[int], colCosts: List[int]) -> int:
+        best = float('inf')
+        for homePos in homes:
+            row = startPos[0]
+            col = startPos[1]
+            home_row = homePos[0]
+            home_col = homePos[1]
+            total = 0
+
+            while row < home_row:
+                row += 1
+                total += rowCosts[row]
+            while row > home_row:
+                row -= 1
+                total += rowCosts[row]
+
+            while col < home_col:
+                col += 1
+                total += colCosts[col]
+            while col > home_col:
+                col -= 1
+                total += colCosts[col]
+            best = min(best, total)
+        return best
+```
+--- 卡 v3：🏢 大厂面试追问 2「带免费券回家」
+原题 每走进一行（一列）都要付钱，一次也不能免 → 改成 有 `coupons` 张免费券，每张能让一次走进一行（或一列）不用付钱
+面试官问：如果机器人有几张免费券，每张能免掉一次过路费，最少要付多少钱？
+题目：机器人在格子地图上从 `startPos` 走回家 `homePos`（都是 [行, 列]），每次走一格，走进第 r 行要付 `rowCosts` 里第 r 个数，走进第 c 列要付 `colCosts` 里第 c 个数（离开不用付）。机器人有 `coupons` 张免费券，每张券能让一次走进某一行（或某一列）不用付钱。交出最少要付多少钱。
+参数：startPos、homePos、rowCosts、colCosts、coupons
+「面试时这样说」写的复杂度：时间 O(m log m) · 空间 O(m)
+「面试时这样说」原文：还是走原来的最短路，只是不直接累加，而是把每次要付的钱先放进 `fees`。券当然用在最贵的几次上，所以从大到小排序后，跳过最前面的 `coupons` 个，把剩下的加起来。设走了 m 步，排序 O(m log m)，时间 O(m log m)，空间 O(m)。
+答案代码：
+```python
+class Solution:
+    def minCostWithCoupons(self, startPos: List[int], homePos: List[int], rowCosts: List[int], colCosts: List[int], coupons: int) -> int:
+        row = startPos[0]
+        col = startPos[1]
+        home_row = homePos[0]
+        home_col = homePos[1]
+        fees = []
+
+        while row < home_row:
+            row += 1
+            fees.append(rowCosts[row])
+        while row > home_row:
+            row -= 1
+            fees.append(rowCosts[row])
+
+        while col < home_col:
+            col += 1
+            fees.append(colCosts[col])
+        while col > home_col:
+            col -= 1
+            fees.append(colCosts[col])
+        fees.sort(reverse=True)
+        return sum(fees[coupons:])
+```
+--- 卡 v5：🏢 大厂面试追问 3「环形地图回家」
+原题 地图是一块平的长方形，机器人只能直着走，走到边上就停了 → 改成 地图是环形的：走出最后一行回到第 0 行，走出最后一列回到第 0 列；机器人可以朝任一个方向绕过去
+面试官问：如果地图是环形的，走出边界会从另一边回来，机器人回家时可以朝哪边绕都行，怎么算最少要付的钱？
+题目：地图是环形的：走过最后一行会回到第 0 行，走过最后一列会回到第 0 列，每走进一行付 `rowCosts` 里这一行的钱，每走进一列付 `colCosts` 里这一列的钱。机器人每步走一格（上下左右），从 `startPos` 走回 `homePos`。交出最少要付多少钱。
+参数：startPos、homePos、rowCosts、colCosts
+「面试时这样说」写的复杂度：时间 O(rows+cols) · 空间 O(1)
+「面试时这样说」原文：环形地图上走上下只付行的钱，走左右只付列的钱，两个方向互不影响，所以分开算。每个方向有顺着绕和反着绕两条路，各走一遍把钱加起来，用取余数绕回去，挑便宜的，最后行列相加。每个方向最多走一圈，时间 O(rows+cols)，额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def minCost(self, startPos: List[int], homePos: List[int], rowCosts: List[int], colCosts: List[int]) -> int:
+        row = startPos[0]
+        col = startPos[1]
+        home_row = homePos[0]
+        home_col = homePos[1]
+        total = 0
+
+        down = 0
+        r = row
+        while r != home_row:
+            r = (r + 1) % len(rowCosts)
+            down += rowCosts[r]
+        up = 0
+        r = row
+        while r != home_row:
+            r = (r - 1) % len(rowCosts)
+            up += rowCosts[r]
+        total += min(down, up)
+
+        right = 0
+        c = col
+        while c != home_col:
+            c = (c + 1) % len(colCosts)
+            right += colCosts[c]
+        left = 0
+        c = col
+        while c != home_col:
+            c = (c - 1) % len(colCosts)
+            left += colCosts[c]
+        total += min(right, left)
+        return total
+```
+--- 卡 v6：🧭 方向练习 1「每格自带价钱回家」
+原题 过路费只和行、列有关（`rowCosts`、`colCosts`），机器人直着走就行，路线不用选 → 改成 每个格子自己有价钱，机器人每一步必须走近家（家在上面就只能往上……），要在好几条路里选最便宜的
+面试官问：如果每个格子自己有价钱，机器人每一步必须走近家，要在好几条路线里选最便宜的，怎么改？
+题目：地图是格子 `cellCosts`，每个格子自己有一个价钱。机器人在 `startPos`，家在 `homePos`（都是 [行, 列]）。机器人每一步都必须走近家：家在下面就只能往下，在上面就只能往上，左右也一样，不能走远路。走进一格要付这一格的价钱，起点那一格不用付。交出回到家最少要付多少钱。
+参数：startPos、homePos、cellCosts
+「面试时这样说」写的复杂度：时间 O(mn) · 空间 O(mn)
+「面试时这样说」原文：原来价钱只和行列有关，无论怎么走近家，付的钱都一样，直走一遍就行。现在每格价钱不同，路线有选择，就像最小路径和：对起点到家的长方形区域填表，每格只有两个来路，取便宜的再加自己的价钱。格子数是长方形的面积 m×n，时间 O(mn)，空间 O(mn)。
+答案代码：
+```python
+class Solution:
+    def minCost(self, startPos: List[int], homePos: List[int], cellCosts: List[List[int]]) -> int:
+        row = startPos[0]
+        col = startPos[1]
+        home_row = homePos[0]
+        home_col = homePos[1]
+        dr = 1 if home_row >= row else -1
+        dc = 1 if home_col >= col else -1
+
+        best = []
+        for r in range(len(cellCosts)):
+            best.append([0] * len(cellCosts[0]))
+        for r in range(row, home_row + dr, dr):
+            for c in range(col, home_col + dc, dc):
+                if r == row and c == col:
+                    best[r][c] = 0
+                elif r == row:
+                    best[r][c] = best[r][c - dc] + cellCosts[r][c]
+                elif c == col:
+                    best[r][c] = best[r - dr][c] + cellCosts[r][c]
+                else:
+                    best[r][c] = min(best[r - dr][c], best[r][c - dc]) + cellCosts[r][c]
+        total = best[home_row][home_col]
+        return total
+```
+--- 卡 v7：🧭 方向练习 2「很多次回家询问」
+原题 只有一个机器人，一次走回家，每一步一步走着数钱 → 改成 有成千上万次询问，每次给一个起点和一个家，每次都要很快答出
+面试官问：如果有成千上万次询问，每次给不同的起点和家，要求每次都很快回答，怎么改？
+题目：机器人回家的次数很多：`queries` 里每一项是 [起点, 家]（都是 [行, 列]）。每次机器人先上下走到家所在的行，再左右走到家所在的列，每走进一行付 `rowCosts` 里这一行的价钱，每走进一列付 `colCosts` 里这一列的价钱，起点那一格不用付。交出一个列表，第 k 个数是第 k 次询问要付的钱。
+参数：queries、rowCosts、colCosts
+「面试时这样说」写的复杂度：时间 O(m+n+q) · 空间 O(m+n)
+「面试时这样说」原文：原来每次询问一步一步走着加钱，一次要 O(m+n)，q 次询问就是 O(q·(m+n))。把 rowCosts 和 colCosts 各做一次前缀和，之后一段路的钱就是两个前缀和相减，O(1)。预处理 O(m+n)，每次询问 O(1)，总时间 O(m+n+q)，空间 O(m+n)。
+答案代码：
+```python
+class Solution:
+    def minCosts(self, queries: List[List[List[int]]], rowCosts: List[int], colCosts: List[int]) -> List[int]:
+        row_sum = [0]
+        for x in rowCosts:
+            row_sum.append(row_sum[-1] + x)
+        col_sum = [0]
+        for x in colCosts:
+            col_sum.append(col_sum[-1] + x)
+
+        answers = []
+        for startPos, homePos in queries:
+            row = startPos[0]
+            col = startPos[1]
+            home_row = homePos[0]
+            home_col = homePos[1]
+            total = 0
+
+            if row < home_row:
+                total += row_sum[home_row + 1] - row_sum[row + 1]
+            if row > home_row:
+                total += row_sum[row] - row_sum[home_row]
+
+            if col < home_col:
+                total += col_sum[home_col + 1] - col_sum[col + 1]
+            if col > home_col:
+                total += col_sum[col] - col_sum[home_col]
+            answers.append(total)
+        return answers
+```
+--- 卡 u0：⬆️ 升级追问 1「共享路费的车队」
+原题 只有一个机器人，走进每一行、每一列都要付一次路费 → 改成 好几个机器人各走各的路回同一个家，但每一行、每一列的路费整个车队只收一次
+面试官问：如果有好几个机器人，而且每一行、每一列的路费整个车队只收一次，别人走过的你就不用再付，怎么算总共要付多少？
+题目：机器人在格子地图上走回同一个家 `homePos`（[行, 列]），每次走一格，走进第 r 行要付 `rowCosts` 里第 r 个数，走进第 c 列要付 `colCosts` 里第 c 个数（离开不用付）。现在有好几个机器人，起点写在 `starts` 里，各走最短的路。但路费是一次性的：某一行（某一列）只有第一个走进它的机器人要付钱，后面别的机器人再走进它就免费。交出所有机器人一共要付多少钱。
+参数：starts、homePos、rowCosts、colCosts
+「面试时这样说」写的复杂度：时间 O(k·D) · 空间 O(行数 + 列数)
+「面试时这样说」原文：各付各的做法会把同一行、同一列重复收费。关键一招：用两个集合记下已经收过费的行和列，走进时没收过才付钱，结果和机器人的先后顺序无关。设有 k 个机器人，每个最多走 D 步，时间 O(k·D)，空间 O(行数 + 列数)；想更快可以用差分数组合并区间，做到 O(k + 行数 + 列数)。
+答案代码：
+```python
+class Solution:
+    def minCostSharedTolls(self, starts: List[List[int]], homePos: List[int], rowCosts: List[int], colCosts: List[int]) -> int:
+        paid_rows = set()
+        paid_cols = set()
+        total = 0
+        for startPos in starts:
+            row = startPos[0]
+            col = startPos[1]
+            home_row = homePos[0]
+            home_col = homePos[1]
+
+            while row < home_row:
+                row += 1
+                if row not in paid_rows:
+                    paid_rows.add(row)
+                    total += rowCosts[row]
+            while row > home_row:
+                row -= 1
+                if row not in paid_rows:
+                    paid_rows.add(row)
+                    total += rowCosts[row]
+
+            while col < home_col:
+                col += 1
+                if col not in paid_cols:
+                    paid_cols.add(col)
+                    total += colCosts[col]
+            while col > home_col:
+                col -= 1
+                if col not in paid_cols:
+                    paid_cols.add(col)
+                    total += colCosts[col]
+        return total
+```
+
+=== ID: ext-paths-in-matrix-whose-sum-is-divisible-by-k
+原题：2435. Paths in Matrix Whose Sum Is Divisible by K（矩阵中和能被 K 整除的路径）
+--- 卡 v2：🏢 大厂面试追问「绕开石头的路线」
+原题 方格里每一格都能走 → 改成 方格里写着 -1 的格子是石头，不能走（保证起点和终点不是石头）
+面试官问：如果方格里有些格子放了石头不能走，和能被 k 整除的路线还有几条？
+题目：方格 `grid` 里每格写着一个数，写 -1 的格子是石头，不能走。从左上角走到右下角，每步只能往右或往下。路上的数加起来能被 `k` 整除的路线一共有几条？保证左上角和右下角不是石头；路线太多时交出除以 10^9+7 的余数。
+参数：grid、k
+「面试时这样说」写的复杂度：时间 O(m×n×k) · 空间 O(n×k)
+「面试时这样说」原文：可以这样说：还是网格动态规划，每格存 k 个余数各有几条路线；障碍格直接置零、不参与转移，后面的格子自然加不到它。时间 O(m×n×k)，用滚动数组空间 O(n×k)。
+答案代码：
+```python
+class Solution:
+    def numberOfPathsWithRocks(self, grid: List[List[int]], k: int) -> int:
+        MOD = 10 ** 9 + 7
+        rows = len(grid)
+        cols = len(grid[0])
+        zeros = [0] * k
+
+        above = [zeros] * cols
+        for i in range(rows):
+            current = []
+            for j in range(cols):
+                value = grid[i][j]
+                ways = [0] * k
+                if i == 0 and j == 0:
+                    ways[value % k] = 1
+                elif value != -1:
+                    from_up = above[j]
+                    if j > 0:
+                        from_left = current[j - 1]
+                    else:
+                        from_left = zeros
+                    for r in range(k):
+                        new_r = (r + value) % k
+                        ways[new_r] = (from_up[r] + from_left[r]) % MOD
+                current.append(ways)
+            above = current
+        return above[cols - 1][0]
+```
+--- 卡 v3：🏢 大厂面试追问 2「余数是指定的数」
+原题 数一数路线上的和能被 `k` 整除（余数是 0）的路线有几条 → 改成 数一数路线上的和除以 `k` 余数正好是 `rem` 的路线有几条
+面试官问：如果不是问和能被 k 整除，而是问和除以 k 余数正好等于 rem，该怎么改？
+题目：给你一个数字方格 `grid` 和两个数 `k`、`rem`（0 ≤ `rem` < `k`）。从左上角走到右下角，每步只能往右或往下。数一数有几条路线，路上的数加起来除以 `k` 的余数正好是 `rem`。答案很大，交出它除以 1000000007 的余数。
+参数：grid、k、rem
+「面试时这样说」写的复杂度：时间 O(m×n×k) · 空间 O(n×k)
+「面试时这样说」原文：记录表里 `ways` 本来就按余数记了每一种余数的路线条数，整除只是余数是 0 的特殊情况。所以填表一点不用动，最后把取 `[0]` 改成取 `[rem]` 就行。时间 O(m×n×k)，空间 O(n×k)，因为每次只留上一行。
+答案代码：
+```python
+class Solution:
+    def numberOfPathsWithRemainder(self, grid: List[List[int]], k: int, rem: int) -> int:
+        MOD = 10 ** 9 + 7
+        rows = len(grid)
+        cols = len(grid[0])
+        zeros = [0] * k
+
+        above = [zeros] * cols
+        for i in range(rows):
+            current = []
+            for j in range(cols):
+                value = grid[i][j]
+                ways = [0] * k
+                if i == 0 and j == 0:
+                    ways[value % k] = 1
+                else:
+                    from_up = above[j]
+                    if j > 0:
+                        from_left = current[j - 1]
+                    else:
+                        from_left = zeros
+                    for r in range(k):
+                        new_r = (r + value) % k
+                        ways[new_r] = (from_up[r] + from_left[r]) % MOD
+                current.append(ways)
+            above = current
+        return above[cols - 1][rem]
+```
+--- 卡 v5：🏢 大厂面试追问 3「整除路线里最大和」
+原题 数一数路线上的和能被 `k` 整除的路线有几条 → 改成 不数条数了，在路线上的和能被 `k` 整除的路线里，交出最大的那个和；一条都没有就交出 -1
+面试官问：如果不是数有几条路线的和能被 k 整除，而是要在这些路线里找最大的和，该怎么改？
+题目：方格 `grid` 里是不小于 0 的整数。从左上角走到右下角，每步只能往右或往下，路线的和是路上所有数加起来。在和能被 `k` 整除的路线里，交出最大的那个和；如果没有一条路线的和能被 `k` 整除，就交出 -1。
+参数：grid、k
+「面试时这样说」写的复杂度：时间 O(rows·cols·k) · 空间 O(cols·k)
+「面试时这样说」原文：原来每个余数记路线条数，两边相加。现在每个余数记走到这里的最大路线和：从上面和左边来的取大的，再加上这格的数；没有这样的路线用负无穷，避免和真的 0 混在一起。最后看右下角余数 0，是负无穷就交出 -1。每格算 k 个余数，时间 O(rows·cols·k)，空间 O(cols·k)。
+答案代码：
+```python
+class Solution:
+    def maxDivisiblePathSum(self, grid: List[List[int]], k: int) -> int:
+        NONE = float('-inf')
+        rows = len(grid)
+        cols = len(grid[0])
+        nothing = [NONE] * k
+
+        above = [nothing] * cols
+        for i in range(rows):
+            current = []
+            for j in range(cols):
+                value = grid[i][j]
+                ways = [NONE] * k
+                if i == 0 and j == 0:
+                    ways[value % k] = value
+                else:
+                    from_up = above[j]
+                    if j > 0:
+                        from_left = current[j - 1]
+                    else:
+                        from_left = nothing
+                    for r in range(k):
+                        new_r = (r + value) % k
+                        ways[new_r] = max(from_up[r], from_left[r]) + value
+                current.append(ways)
+            above = current
+        if above[cols - 1][0] == NONE:
+            return -1
+        return above[cols - 1][0]
+```
+--- 卡 v6：🧭 方向练习 1「乘积最大的路线」
+原题 路线上的数加起来，和要能被 `k` 整除，数这样的路线有几条 → 改成 路线上的数乘起来，求最大的乘积（格子里有负数，可以是负的，不取余）
+面试官问：如果方格里有负数，要求路线上的数乘起来最大，只记一个最大值还够用吗？
+题目：给你一个方格 `grid`，里面的数可正可负，也可以是 0。从左上角走到右下角，每步只能往下或往右。把路上经过的数乘起来，交出所有路线里最大的乘积（可以是负数，也不用取余）。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(mn) · 空间 O(n)
+「面试时这样说」原文：只记最大乘积不够：负数乘负数会变成正数，现在最小的，后面可能变成最大的。所以每格同时记最大和最小两个乘积，从上面和左边来的各取两个，乘上当前的数后再取最大和最小。每格只做常数次，时间 O(mn)，空间 O(n)（只留一行）。
+答案代码：
+```python
+class Solution:
+    def maxProduct(self, grid: List[List[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        above = [None] * cols
+        for i in range(rows):
+            current = []
+            for j in range(cols):
+                value = grid[i][j]
+                if i == 0 and j == 0:
+                    ends = (value, value)
+                else:
+                    from_up = above[j]
+                    if j > 0:
+                        from_left = current[j - 1]
+                    else:
+                        from_left = None
+                    products = []
+                    for before in (from_up, from_left):
+                        if before is not None:
+                            products.append(before[0] * value)
+                            products.append(before[1] * value)
+                    ends = (max(products), min(products))
+                current.append(ends)
+            above = current
+        return above[cols - 1][0]
+```
+--- 卡 u0：⬆️ 升级追问 1「限斜步数的整除路线」
+原题 每步只能往右或往下走一格，数路线上的和能被 `k` 整除的路线有几条 → 改成 每步可以往右、往下，也可以斜着往右下走，但斜着走的步数最多 `d` 步
+面试官问：刚才斜着走不限次数。如果斜着走最多只许 d 步（比如每次斜着走都有额外的限制），数路线要怎么改？
+题目：数字方格 `grid`，从左上角走到右下角，每步可以往右、往下，也可以斜着往右下走一格，但整条路线上斜着走的步数最多 `d` 步。有多少条路线上的数加起来能被 `k` 整除？答案交出除以 10^9 + 7 的余数。
+参数：grid、k、d
+「面试时这样说」写的复杂度：时间 O(rows·cols·k·d) · 空间 O(cols·k·d)
+「面试时这样说」原文：上一张卡每格只记一排余数。斜着走有了名额，状态就多一维：已经斜着走了几步。关键一招：从上面、左边来，名额不变；从左上斜着来，要从「少用一步」的那排拿。时间 O(rows·cols·k·d)，空间 O(cols·k·d)。
+答案代码：
+```python
+class Solution:
+    def numberOfPathsFewDiagonals(self, grid: List[List[int]], k: int, d: int) -> int:
+        MOD = 10 ** 9 + 7
+        rows = len(grid)
+        cols = len(grid[0])
+        zeros = [[0] * k for _ in range(d + 1)]
+
+        above = [zeros] * cols
+        for i in range(rows):
+            current = []
+            for j in range(cols):
+                value = grid[i][j]
+                ways = [[0] * k for _ in range(d + 1)]
+                if i == 0 and j == 0:
+                    ways[0][value % k] = 1
+                else:
+                    from_up = above[j]
+                    if j > 0:
+                        from_left = current[j - 1]
+                        from_diag = above[j - 1]
+                    else:
+                        from_left = zeros
+                        from_diag = zeros
+                    for used in range(d + 1):
+                        for r in range(k):
+                            new_r = (r + value) % k
+                            ways[used][new_r] = (from_up[used][r] + from_left[used][r]) % MOD
+                            if used > 0:
+                                ways[used][new_r] = (ways[used][new_r] + from_diag[used - 1][r]) % MOD
+                current.append(ways)
+            above = current
+        total = 0
+        for used in range(d + 1):
+            total = (total + above[cols - 1][used][0]) % MOD
+        return total
+```
+--- 卡 u1：⬆️ 升级追问 2「乘积最大路线怎么走」
+原题 路线上的数加起来，数一数和能被 `k` 整除的路线有几条 → 改成 路线上的数乘起来（有负数和 0），不数条数，交出乘积最大的那条路线怎么走
+面试官问：刚才只要最大的乘积是多少。如果还要说出具体怎么走（用 D 和 R 排成路线），保证最大的路线只有一条呢？
+题目：给你一个方格 `grid`，里面的数可正可负，也可以是 0。从左上角走到右下角，每步只能往下（D）或往右（R）。把路上经过的数乘起来，找出乘积最大的那条路线，交出它怎么走：用 D 和 R 排成的字符串，比如 DR 是先往下再往右。保证乘积最大的路线只有一条。只有一格时交出空字符串。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(rows·cols·(rows+cols)) · 空间 O(cols·(rows+cols))
+「面试时这样说」原文：上一张卡只交出最大的乘积，没有说怎么走。关键一招：每格留下的「最大」和「最小」都带着自己的路线，多走一步就把 D 或 R 接在后面；保证最大的路线唯一，所以并列的情况不会影响答案。拼路线要线性时间，时间 O(rows·cols·(rows+cols))，空间 O(cols·(rows+cols))。
+答案代码：
+```python
+class Solution:
+    def maxProductPath(self, grid: List[List[int]]) -> str:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        above = [None] * cols
+        for i in range(rows):
+            current = []
+            for j in range(cols):
+                value = grid[i][j]
+                if i == 0 and j == 0:
+                    ends = ((value, ""), (value, ""))
+                else:
+                    from_up = above[j]
+                    if j > 0:
+                        from_left = current[j - 1]
+                    else:
+                        from_left = None
+                    products = []
+                    for before, move in ((from_up, "D"), (from_left, "R")):
+                        if before is not None:
+                            products.append((before[0][0] * value, before[0][1] + move))
+                            products.append((before[1][0] * value, before[1][1] + move))
+                    ends = (max(products), min(products))
+                current.append(ends)
+            above = current
+        return above[cols - 1][0][1]
+```
+
+=== ID: ext-shortest-common-supersequence
+原题：1092. Shortest Common Supersequence （最短公共超序列）
+--- 卡 v3：🏢 大厂面试追问 2「交出最长公共部分」
+原题 要交出最短的、能同时包住两个字符串的大串 → 改成 不要大串了，要交出两个字符串最长的公共部分（按顺序、可以不连着）
+面试官问：如果不要最短的大串了，只要两个字符串最长的公共部分本身，该怎么改？
+题目：给你两个字符串 `str1` 和 `str2`。交出它们最长的公共部分：一个字符串，它的字母既能从 `str1` 里按顺序（可以不连着）挑出来，也能从 `str2` 里按顺序挑出来。没有公共字母就交出空字符串。保证最长的公共部分只有一种。
+参数：str1、str2
+「面试时这样说」写的复杂度：时间 O(n×m) · 空间 O(n×m)
+「面试时这样说」原文：表格 `dp[i][j]` 本来记的就是最多能对上几个共同字母，所以填表不用动。往前走的时候，字母一样才写进 `result`，不一样就看 `dp`，往能对上更多的那边挪一根手指，什么也不写。时间 O(n×m)，空间 O(n×m)。
+答案代码：
+```python
+class Solution:
+    def longestCommonSubsequence(self, str1: str, str2: str) -> str:
+        n = len(str1)
+        m = len(str2)
+
+        dp = []
+        for i in range(n + 1):
+            dp.append([0] * (m + 1))
+        for i in range(n - 1, -1, -1):
+            for j in range(m - 1, -1, -1):
+                if str1[i] == str2[j]:
+                    dp[i][j] = dp[i + 1][j + 1] + 1
+                else:
+                    dp[i][j] = max(dp[i + 1][j], dp[i][j + 1])
+
+        result = []
+        i = 0
+        j = 0
+        while i < n and j < m:
+            if str1[i] == str2[j]:
+                result.append(str1[i])
+                i += 1
+                j += 1
+            elif dp[i + 1][j] >= dp[i][j + 1]:
+                i += 1
+            else:
+                j += 1
+        return ''.join(result)
+```
+--- 卡 v5：🏢 大厂面试追问 3「第 k 个最短大串」
+原题 最短的大串有好几个时，交出任意一个（或全部列出来）就行 → 改成 把所有不同的最短大串按字典序排好，只交出第 `k` 个，不用全部列出来；不够 `k` 个就交出空字符串
+面试官问：如果最短的大串有很多个，全部列出来太多，只想要字典序排好后的第 k 个，怎么不用列出来就找到它？
+题目：找一个最短的字符串，让 `str1` 和 `str2` 都能从它里面删掉一些字母（不改顺序）得到。最短的大串可能有很多个不同的，把它们按字典序从小到大排好，交出第 `k` 个（从 1 数起）。如果不同的最短大串不足 `k` 个，就交出空字符串。
+参数：str1、str2、k
+「面试时这样说」写的复杂度：时间 O(n·m) · 空间 O(n·m)
+「面试时这样说」原文：全部列出来再排序，数量可能是指数级。关键一招：每个不同的最短大串对应唯一一条走法（共同字母写一次，不一样的地方两条路写的字母不同），所以倒着多记一张表数每格后面有几种。走的时候两条路按字母排好，k 落在哪条路下面就走哪条，否则减掉它的种数。时间 O(n·m)，空间 O(n·m)。
+答案代码：
+```python
+class Solution:
+    def kthShortestSupersequence(self, str1: str, str2: str, k: int) -> str:
+        n = len(str1)
+        m = len(str2)
+
+        dp = []
+        ways = []
+        for i in range(n + 1):
+            dp.append([0] * (m + 1))
+            ways.append([1] * (m + 1))
+        for i in range(n - 1, -1, -1):
+            for j in range(m - 1, -1, -1):
+                if str1[i] == str2[j]:
+                    dp[i][j] = dp[i + 1][j + 1] + 1
+                    ways[i][j] = ways[i + 1][j + 1]
+                else:
+                    dp[i][j] = max(dp[i + 1][j], dp[i][j + 1])
+                    ways[i][j] = 0
+                    if dp[i + 1][j] == dp[i][j]:
+                        ways[i][j] += ways[i + 1][j]
+                    if dp[i][j + 1] == dp[i][j]:
+                        ways[i][j] += ways[i][j + 1]
+        if k > ways[0][0]:
+            return ""
+
+        result = []
+        i = 0
+        j = 0
+        while i < n and j < m:
+            if str1[i] == str2[j]:
+                result.append(str1[i])
+                i += 1
+                j += 1
+            else:
+                options = []
+                if dp[i + 1][j] == dp[i][j]:
+                    options.append((str1[i], ways[i + 1][j], i + 1, j))
+                if dp[i][j + 1] == dp[i][j]:
+                    options.append((str2[j], ways[i][j + 1], i, j + 1))
+                options.sort()
+                for letter, count, next_i, next_j in options:
+                    if k <= count:
+                        result.append(letter)
+                        i = next_i
+                        j = next_j
+                        break
+                    k -= count
+        result.append(str1[i:])
+        result.append(str2[j:])
+        return ''.join(result)
+```
+--- 卡 v6：🧭 方向练习 1「删到一样最省钱」
+原题 要拼出一个最短的大串，把两个字符串都包在里面 → 改成 不拼大串了，两个字符串都只能删字母变成一样，删每个位置要花不同的钱，求最少花多少钱
+面试官问：如果两个字符串都只能删字母变成一样，而且删每个位置要花不同的钱，怎么求最少花多少钱？
+题目：给你两个字符串 `str1`、`str2`，和两张价钱表：删掉 `str1` 第 i 个字母要花 `cost1[i]` 元，删掉 `str2` 第 j 个字母要花 `cost2[j]` 元（价钱都是正数）。两个字符串都只能删字母（不能加、不能改顺序），最后要变得一模一样（可以都删光）。交出最少要花多少钱。
+参数：str1、str2、cost1、cost2
+「面试时这样说」写的复杂度：时间 O(nm) · 空间 O(nm)
+「面试时这样说」原文：原题的表记公共部分有多长，这里每个位置价钱不同，长的不一定省钱，所以表改记「省下的钱最多是多少」：字母一样时对上就加两边价钱，同时还要和跳过任一边的结果比，取最大。答案是总价钱减去省下的。时间 O(nm)，空间 O(nm)。
+答案代码：
+```python
+class Solution:
+    def minDeleteCost(self, str1: str, str2: str, cost1: List[int], cost2: List[int]) -> int:
+        n = len(str1)
+        m = len(str2)
+
+        dp = []
+        for i in range(n + 1):
+            dp.append([0] * (m + 1))
+        for i in range(n - 1, -1, -1):
+            for j in range(m - 1, -1, -1):
+                dp[i][j] = max(dp[i + 1][j], dp[i][j + 1])
+                if str1[i] == str2[j]:
+                    dp[i][j] = max(dp[i][j], dp[i + 1][j + 1] + cost1[i] + cost2[j])
+        return sum(cost1) + sum(cost2) - dp[0][0]
+```
+--- 卡 v7：🧭 方向练习 2「补成互相倒写」
+原题 要拼出一个最短的大串，把两个字符串都正着包在里面 → 改成 不拼大串，只往两个字符串里插字母，让 `str1` 倒过来读正好等于 `str2`，求最少插几个
+面试官问：如果不是拼大串，而是只能往两个字符串里插字母，让一个倒着读等于另一个，最少插几个？
+题目：给你两个字符串 `str1` 和 `str2`。你可以往它们里面任意位置插入字母（只能插入，不能删、不能改），目标是让 `str1` 倒过来读，正好等于 `str2`。交出最少一共要插入几个字母（两个字符串里插的都要算）。
+参数：str1、str2
+「面试时这样说」写的复杂度：时间 O(nm) · 空间 O(nm)
+「面试时这样说」原文：倒着读相等，就是把 str2 倒过来后两个串一样，每个串都要补成同一个最短公共超序列。所以先倒转，再算最长公共子序列 L，答案是 n + m − 2L。表有 n×m 格，时间 O(nm)，空间 O(nm)，用滚动数组可以压到 O(m)。
+答案代码：
+```python
+class Solution:
+    def minInsertions(self, str1: str, str2: str) -> int:
+        str2 = str2[::-1]
+        n = len(str1)
+        m = len(str2)
+
+        dp = []
+        for i in range(n + 1):
+            dp.append([0] * (m + 1))
+        for i in range(n - 1, -1, -1):
+            for j in range(m - 1, -1, -1):
+                if str1[i] == str2[j]:
+                    dp[i][j] = dp[i + 1][j + 1] + 1
+                else:
+                    dp[i][j] = max(dp[i + 1][j], dp[i][j + 1])
+        return n + m - 2 * dp[0][0]
+```
+--- 卡 v8：🧭 方向练习 3「三个字符串的大串」
+原题 只有两个字符串 `str1`、`str2`，找最短的大串把它们都包在里面 → 改成 有三个字符串，要找最短的大串把三个都包住，最短的有好几个时交出字典序最小的
+面试官问：如果给的不是两个而是三个字符串，要求同时包含它们的最短大串，表要怎么改？
+题目：给你三个字符串 `str1`、`str2`、`str3`，找一个最短的字符串，让这三个字符串都能从它里面删掉一些字母（不改顺序）得到。最短的有好几个时，交出字典序最小（按字母表排最靠前）的那一个。
+参数：str1、str2、str3
+「面试时这样说」写的复杂度：时间 O(nmp) · 空间 O(nmp)
+「面试时这样说」原文：两个字符串的表是二维的，三个就多一维：dp[i][j][k] 是三个字符串各从当前位置往后的最短大串长度。每格最多试 3 个字母，每个字母让等着它的字符串一起前进。表有 n×m×p 格，时间 O(nmp)，空间 O(nmp)。
+答案代码：
+```python
+class Solution:
+    def shortestCommonSupersequence(self, str1: str, str2: str, str3: str) -> str:
+        n = len(str1)
+        m = len(str2)
+        p = len(str3)
+
+        def moves(i, j, k):
+            found = []
+            for ch in set(str1[i:i + 1] + str2[j:j + 1] + str3[k:k + 1]):
+                a = i + (str1[i:i + 1] == ch)
+                b = j + (str2[j:j + 1] == ch)
+                c = k + (str3[k:k + 1] == ch)
+                found.append((ch, a, b, c))
+            return found
+
+        dp = []
+        for i in range(n + 1):
+            dp.append([0] * (m + 1))
+            for j in range(m + 1):
+                dp[i][j] = [0] * (p + 1)
+        for i in range(n, -1, -1):
+            for j in range(m, -1, -1):
+                for k in range(p, -1, -1):
+                    for ch, a, b, c in moves(i, j, k):
+                        if dp[i][j][k] == 0 or dp[a][b][c] + 1 < dp[i][j][k]:
+                            dp[i][j][k] = dp[a][b][c] + 1
+
+        result = []
+        i = 0
+        j = 0
+        k = 0
+        while i < n or j < m or k < p:
+            options = []
+            for ch, a, b, c in moves(i, j, k):
+                if dp[a][b][c] + 1 == dp[i][j][k]:
+                    options.append((ch, a, b, c))
+            ch, i, j, k = min(options)
+            result.append(ch)
+        return ''.join(result)
+```
+--- 卡 u0：⬆️ 升级追问 1「省钱删法和剩下的串」
+原题 要拼一个最短的大串，把两个字符串都包在里面，交出这个大串 → 改成 不拼大串，两个字符串都只能删字母变成一样，删每个位置要花钱，交出最少花费和剩下的串（并列时交字典序最小的）
+面试官问：刚才只问最少要花多少钱。如果还要交出删完以后剩下的那个字符串，花钱一样多时要字典序最小的，怎么改？
+题目：给你两个字符串 `str1`、`str2`，和两张价钱表：删掉 `str1` 第 i 个字母要花 `cost1[i]` 元，删掉 `str2` 第 j 个字母要花 `cost2[j]` 元（价钱都是正数）。两个字符串都只能删字母（不能加、不能改顺序），最后要变得一模一样。交出 [最少要花多少钱, 变完以后剩下的那个字符串]；花钱最少的删法有好几种、剩下的串不一样时，交出字典序最小的那个。
+参数：str1、str2、cost1、cost2
+「面试时这样说」写的复杂度：时间 O(n·m·L) · 空间 O(n·m·L)
+「面试时这样说」原文：上一张卡的 dp 只知道最少花多少钱，不知道剩下什么。关键一招：多填一张 words 表，每格只在「能达到最优价钱」的几条路里取字典序最小的串，子问题里已经是最小的，直接接上一个字母就可以比较。设剩下的串最长为 L，时间 O(n·m·L)，空间 O(n·m·L)。
+答案代码：
+```python
+class Solution:
+    def minDeleteCostPlan(self, str1: str, str2: str, cost1: List[int], cost2: List[int]) -> list:
+        n = len(str1)
+        m = len(str2)
+
+        dp = []
+        for i in range(n + 1):
+            dp.append([0] * (m + 1))
+        words = []
+        for i in range(n + 1):
+            words.append([""] * (m + 1))
+        for i in range(n - 1, -1, -1):
+            for j in range(m - 1, -1, -1):
+                if str1[i] == str2[j]:
+                    dp[i][j] = max(dp[i + 1][j], dp[i][j + 1], dp[i + 1][j + 1] + cost1[i] + cost2[j])
+                else:
+                    dp[i][j] = max(dp[i + 1][j], dp[i][j + 1])
+                options = []
+                if dp[i + 1][j] == dp[i][j]:
+                    options.append(words[i + 1][j])
+                if dp[i][j + 1] == dp[i][j]:
+                    options.append(words[i][j + 1])
+                if str1[i] == str2[j] and dp[i + 1][j + 1] + cost1[i] + cost2[j] == dp[i][j]:
+                    options.append(str1[i] + words[i + 1][j + 1])
+                words[i][j] = min(options)
+        return [sum(cost1) + sum(cost2) - dp[0][0], words[0][0]]
+```
+
+=== ID: ext-maximize-number-of-subsequences-in-a-string
+原题：2207. Maximize Number of Subsequences in a String（字符串中最多数目的子序列）
+--- 卡 v3：🏢 大厂面试追问 2「每个字母只用一次」
+原题 一个字母可以同时和好几个字母配对（共用） → 改成 每个字母最多只能用在一对里，不能共用
+面试官问：如果每个字母只能用一次，不能同时和好几个字母配对，最多能配成几对？
+题目：给你文字 `text` 和两个不一样的字母 `pattern`（第 1 个字母在前、第 2 个字母在后，配成一对）。每个字母最多只能用在一对里，不能共用。你可以往 `text` 的任意位置插入一个字母（必须是 `pattern` 里的字母），交出插完以后最多能配成几对。
+参数：text、pattern
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：从左往右扫，遇到第一个字母就记下「有一个在等」，遇到第二个字母时如果有在等的，就配成一对并用掉，没有就记为落单。这样贪心就是最多的配对。插一个字母最多再多一对，只要还有落单或在等的字母就加 1。时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maximumDisjointPairs(self, text: str, pattern: str) -> int:
+        first = pattern[0]
+        second = pattern[1]
+        count_first = 0
+        count_second = 0
+        pairs = 0
+        for ch in text:
+
+            if ch == second:
+                if count_first > 0:
+                    count_first -= 1
+                    pairs += 1
+                else:
+                    count_second += 1
+            if ch == first:
+                count_first += 1
+
+        return pairs + min(1, count_first + count_second)
+```
+--- 卡 v6：🧭 方向练习 1「最少插几个字母」
+原题 只能插 1 个字母，问之后 `pattern` 最多出现几次 → 改成 不限个数：问最少要插几个字母（每个是 `pattern` 的第一个或第二个），`pattern` 才至少出现 `k` 次
+面试官问：如果不是只能插 1 个字母，而是要让 `pattern` 至少出现 `k` 次，最少要插几个字母？
+题目：给你文字 `text`、两个字母的 `pattern`，和一个目标次数 `k`。你可以往 `text` 里任意位置插字母，每个插的字母必须是 `pattern` 的第一个或第二个。最少要插几个，才能让 `pattern` 作为子序列（按顺序、可以不连着）在 `text` 里至少出现 `k` 次？
+参数：text、pattern、k
+「面试时这样说」写的复杂度：时间 O(n + k²) · 空间 O(1)
+「面试时这样说」原文：原题插 1 个字母，比较两种插法就行。要插很多个时，先数出 pairs 和两个字母各有几个；插 a 个第一个字母放最前、b 个第二个字母放最后，一共多配 a×count_second + b×count_first + a×b 对。从 0 个往上试，每个数量枚举 a，时间 O(n + k²)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def minInsertions(self, text: str, pattern: str, k: int) -> int:
+        first = pattern[0]
+        second = pattern[1]
+        count_first = 0
+        count_second = 0
+        pairs = 0
+        for ch in text:
+
+            if ch == second:
+                pairs += count_first
+                count_second += 1
+            if ch == first:
+                count_first += 1
+
+        added = 0
+        while True:
+            if first == second:
+                best = pairs + added * count_first + added * (added - 1) // 2
+            else:
+                best = pairs
+                for firsts in range(added + 1):
+                    seconds = added - firsts
+                    gain = firsts * count_second + seconds * count_first + firsts * seconds
+                    best = max(best, pairs + gain)
+            if best >= k:
+                return added
+            added += 1
+```
+
+=== ID: ext-subsequence-with-the-minimum-score
+原题：2565. Subsequence With the Minimum Score（最少得分子序列）
+--- 卡 v2：🏢 大厂面试追问「删字母要花钱」
+原题 得分是删掉的那一段有几个字母（从删掉的最左边到最右边占几格） → 改成 删掉第 i 个字母要花 `cost[i]`，得分是删掉的那一段（从最左到最右）的价钱加起来
+面试官问：如果删掉每个字母的代价不一样，得分变成删掉那一段的代价加起来呢？
+题目：从 `t` 里删掉一些字母，让剩下的字母能在 `s` 里按顺序找到。删掉 `t` 的第 i 个字母的价钱是 `cost[i]`（都是正整数）。得分是：从删掉的最左边那个字母到最右边那个字母，这一整段字母的价钱加起来；一个都不删就是 0。交出最小得分。
+参数：s、t、cost
+「面试时这样说」写的复杂度：时间 O(n + m) · 空间 O(m)
+「面试时这样说」原文：可以这样说：还是「只删中间一段」加双指针，`back` 随 `front` 单调右移；代价都是正数，每个 `front` 取最小的 `back` 仍然最优，只要用前缀和把段长换成这段的代价和。时间 O(n + m)，空间 O(m)。
+答案代码：
+```python
+class Solution:
+    def minimumScoreCost(self, s: str, t: str, cost: List[int]) -> int:
+        n = len(s)
+        m = len(t)
+
+        suffix_start = [-1] * (m + 1)
+        suffix_start[m] = n
+        j = m - 1
+        for p in range(n - 1, -1, -1):
+            if j >= 0 and s[p] == t[j]:
+                suffix_start[j] = p
+                j -= 1
+
+        prefix = [0] * (m + 1)
+        for i in range(m):
+            prefix[i + 1] = prefix[i] + cost[i]
+
+        best = prefix[j + 1]
+        if best == 0:
+            return 0
+
+        front = 0
+        back = j + 1
+        for p in range(n):
+            if s[p] == t[front]:
+                front += 1
+
+                while back < m and (back < front or suffix_start[back] <= p):
+                    back += 1
+                best = min(best, prefix[back] - prefix[front])
+        return best
+```
+--- 卡 v3：🏢 大厂面试追问 2「最小得分有几种删法」
+原题 只要交出最小得分 → 改成 除了最小得分，还要数有几种不同的删法能达到最小得分
+面试官问：如果最小得分的删法不止一种，你能一起数出有几种吗？
+题目：给你两个字符串 `s` 和 `t`。从 `t` 里删掉一些字母，让剩下的能在 `s` 里按顺序（可以不连着）找到。删掉的最左的是 `t` 的第 left 个、最右的是第 right 个（从 0 数），得分是 right - left + 1；不删得分是 0。交出 [最小得分, 有几个不同的 [left, right] 能达到它]（left 到 right 之间全删掉，剩下的能在 `s` 里找到就算一个）；不用删时第二个数是 1。
+参数：s、t
+「面试时这样说」写的复杂度：时间 O(n + m) · 空间 O(m)
+「面试时这样说」原文：原题每个 `front` 配一个最小的 `back`，这就是一种删法。所以只要在更新最小得分的时候多记一个 `ways`：得分更小就重新记 1，一样小就加 1。双指针扫一遍，时间 O(n + m)，空间 O(m)。
+答案代码：
+```python
+class Solution:
+    def minimumScoreWays(self, s: str, t: str) -> List[int]:
+        n = len(s)
+        m = len(t)
+
+        suffix_start = [-1] * (m + 1)
+        suffix_start[m] = n
+        j = m - 1
+        for p in range(n - 1, -1, -1):
+            if j >= 0 and s[p] == t[j]:
+                suffix_start[j] = p
+                j -= 1
+
+        best = j + 1
+        if best == 0:
+            return [0, 1]
+        ways = 1
+        front = 0
+        back = j + 1
+        for p in range(n):
+            if s[p] == t[front]:
+                front += 1
+
+                while back < m and (back < front or suffix_start[back] <= p):
+                    back += 1
+                if back - front < best:
+                    best = back - front
+                    ways = 1
+                elif back - front == best:
+                    ways += 1
+        return [best, ways]
+```
+--- 卡 v5：🏢 大厂面试追问 3「能删的段有几种」
+原题 只问删掉哪一段得分最小，交出最小得分 → 改成 不问最小得分，问一共有几种删法：从 `t` 里删掉连续的一段，剩下的能在 `s` 里按顺序找到，数这样的段有几个
+面试官问：如果不是求最小得分，而是要数一共有多少种合格的删法（删掉哪一段都算），还能保持线性时间吗？
+题目：从 `t` 里删掉连续的一段（至少删 1 个字母），剩下的字母顺序不变，如果能在 `s` 里按顺序找到（不必连着），这种删法就合格。数一数一共有几种合格的删法，删的位置不同就算不同的删法。
+参数：s、t
+「面试时这样说」写的复杂度：时间 O(n+m) · 空间 O(m)
+「面试时这样说」原文：合格的删法有性质：前面留的字母固定时，后面一段从最靠左的合格起点往右的每个起点都合格，所以不用一个一个试。沿用原题的两根手指，对每个 front 加上 m - back + 1 条，front 为 0 的单独数，整个 t 能放进 s 时每个段都合格。每根手指只往右走，时间 O(n+m)，空间 O(m)。
+答案代码：
+```python
+class Solution:
+    def countRemovableSegments(self, s: str, t: str) -> int:
+        n = len(s)
+        m = len(t)
+
+        suffix_start = [-1] * (m + 1)
+        suffix_start[m] = n
+        j = m - 1
+        for p in range(n - 1, -1, -1):
+            if j >= 0 and s[p] == t[j]:
+                suffix_start[j] = p
+                j -= 1
+
+        if j == -1:
+            return m * (m + 1) // 2
+
+        total = m - j
+        front = 0
+        back = j + 1
+        for p in range(n):
+            if s[p] == t[front]:
+                front += 1
+
+                while back < m and (back < front or suffix_start[back] <= p):
+                    back += 1
+                total += m - back + 1
+        return total
+```
+--- 卡 v6：🧭 方向练习 1「删一段变严格递增」
+原题 删掉 `t` 里连续的一段，剩下的要能在 `s` 里按顺序找到 → 改成 把字符串换成数组 `arr`：删掉连续的一段，让剩下的数严格从小到大排好，求最短要删多长
+面试官问：如果把字符串换成数组，删掉连续的一段让剩下的数严格从小到大，最短要删多长？
+题目：给你一个整数数组 `arr`。你要删掉连续的一段（可以不删，也可以全删），让剩下的数从左到右严格变大（后一个必须比前一个大，相等不行）。交出最短要删掉几个数。
+参数：arr
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：暴力是试每一段删掉后是否合法，O(n³)。关键是剩下的一定是「前面一段」加「后面一段」：先找最长严格递增后缀，再让前面一段变长，同时只往右推后面一段的起点。两根手指各只走一趟，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def shortestRemoval(self, arr: List[int]) -> int:
+        n = len(arr)
+
+        j = n - 1
+        while j > 0 and arr[j - 1] < arr[j]:
+            j -= 1
+
+        best = j
+        if best == 0:
+            return 0
+
+        front = 0
+        back = j
+        for p in range(n):
+            if p > 0 and arr[p - 1] >= arr[p]:
+                break
+            front = p + 1
+            while back < n and (back < front or arr[back] <= arr[p]):
+                back += 1
+            best = min(best, back - front)
+        return best
+```
+--- 卡 v7：🧭 方向练习 2「连着删和随便删」
+原题 删掉的字母必须连成一段，只交出得分（那一段的长度） → 改成 多交一个数：删的字母不要求连着时，最少要删几个，和连着删的得分一起交出
+面试官问：如果删掉的字母可以不连着，最少要删几个？它和必须连着删相比，能省多少？
+题目：给你两个字符串 `s` 和 `t`。要从 `t` 里删掉一些字母，让剩下的能在 `s` 里按顺序找到。交出两个数：第一个，删掉的字母必须连成一段时，最少删几个；第二个，删的字母可以不连着时，最少删几个。
+参数：s、t
+「面试时这样说」写的复杂度：时间 O(nm) · 空间 O(nm)
+「面试时这样说」原文：连着删用双指针，O(n + m)。不连着时，剩下的只要是 s 的子序列，要留得最多，就是求 s 和 t 的最长公共子序列，用二维表，答案是 m 减去它。两种一起交出来，能看出「连着」多花了多少。时间 O(nm)，空间 O(nm)。
+答案代码：
+```python
+class Solution:
+    def minimumScore(self, s: str, t: str) -> List[int]:
+        n = len(s)
+        m = len(t)
+
+        suffix_start = [-1] * (m + 1)
+        suffix_start[m] = n
+        j = m - 1
+        for p in range(n - 1, -1, -1):
+            if j >= 0 and s[p] == t[j]:
+                suffix_start[j] = p
+                j -= 1
+
+        best = j + 1
+        if best == 0:
+            return [0, 0]
+
+        front = 0
+        back = j + 1
+        for p in range(n):
+            if s[p] == t[front]:
+                front += 1
+
+                while back < m and (back < front or suffix_start[back] <= p):
+                    back += 1
+                best = min(best, back - front)
+
+        table = []
+        for p in range(n + 1):
+            table.append([0] * (m + 1))
+        for p in range(n - 1, -1, -1):
+            for j in range(m - 1, -1, -1):
+                if s[p] == t[j]:
+                    table[p][j] = table[p + 1][j + 1] + 1
+                else:
+                    table[p][j] = max(table[p + 1][j], table[p][j + 1])
+        return [best, m - table[0][0]]
+```
+--- 卡 u0：⬆️ 升级追问 1「隔开后删哪一段」
+原题 前后两段在 `s` 里挨着也行，只交出最小得分（要删的那一段有几个字母） → 改成 前后两段在 `s` 里要隔开至少 `gap` 个字母，并且交出要删的那一段 [起点, 终点]，一样短时交起点最靠左的
+面试官问：刚才只问最少要删几个字母。如果还要说出具体删哪一段（起点和终点），一样短的有好几种时要起点最靠左的呢？
+题目：给你两个字符串 `s`、`t` 和一个数 `gap`。从 `t` 里删掉连着的一段，让 `t` 剩下的前后两段能在 `s` 里按顺序找到，并且前一段在 `s` 里的结尾和后一段的开头之间至少隔开 `gap` 个字母（前后两段只剩一段就不用管间隔）。交出要删的那一段 [起点, 终点]（从 0 数，两头都算）；有好几段一样短时交起点最靠左的；`t` 本来就能在 `s` 里按顺序找到，一个都不用删，就交出 []。
+参数：s、t、gap
+「面试时这样说」写的复杂度：时间 O(n + m) · 空间 O(m)
+「面试时这样说」原文：上一张卡的两根手指只算出最小得分，没有记下是哪一段。关键一招：每次发现更短的删法，就记下 [front, back - 1]，只在严格更短时才更新，并列时自然留下起点最靠左的。预处理扫一遍 s，两根手指各走一遍，时间 O(n + m)，空间 O(m)。
+答案代码：
+```python
+class Solution:
+    def minimumScoreSegment(self, s: str, t: str, gap: int) -> List[int]:
+        n = len(s)
+        m = len(t)
+
+        suffix_start = [-1] * (m + 1)
+        suffix_start[m] = n
+        j = m - 1
+        for p in range(n - 1, -1, -1):
+            if j >= 0 and s[p] == t[j]:
+                suffix_start[j] = p
+                j -= 1
+
+        best = j + 1
+        if best == 0:
+            return []
+        segment = [0, j]
+
+        front = 0
+        back = j + 1
+        for p in range(n):
+            if s[p] == t[front]:
+                front += 1
+
+                while back < m and (back < front or suffix_start[back] <= p + gap):
+                    back += 1
+                if back - front < best:
+                    best = back - front
+                    segment = [front, back - 1]
+        return segment
+```
+--- 卡 u1：⬆️ 升级追问 2「两种删法各花多少」
+原题 得分是删掉的那一段有几个字母，只算连着删这一种 → 改成 删每个字母价钱不同，连着删和随便删（可以不连着）各自最少花多少钱，两个数一起交出
+面试官问：刚才每个字母删掉的代价是一样的。如果 t 里每个字母的价钱不同，连着删和随便删各最少花多少钱呢？
+题目：给你两个字符串 `s` 和 `t`，还有价钱表 `cost`：删掉 `t` 的第 j 个字母要花 cost[j] 元（价钱都是正数）。要从 `t` 里删掉一些字母，让剩下的能在 `s` 里按顺序找到。交出两个数：第一个，删掉的字母必须连成一段时，最少花多少钱；第二个，删的字母可以不连着时，最少花多少钱。一个字母都不用删就是 [0, 0]。
+参数：s、t、cost
+「面试时这样说」写的复杂度：时间 O(n·m) · 空间 O(m)
+「面试时这样说」原文：上一张卡数的是删了几个字母，现在每个字母价钱不同。关键一招：连着删的一段，价钱用前缀和相减（价钱都是正数，每个前段配的后段仍然是越短越省）；随便删变成带权的最长公共子序列，配上一个字母就多留下它的价钱，用一行滚动数组。时间 O(n·m)，空间 O(m)。
+答案代码：
+```python
+class Solution:
+    def minimumScoreCost(self, s: str, t: str, cost: List[int]) -> List[int]:
+        n = len(s)
+        m = len(t)
+
+        suffix_start = [-1] * (m + 1)
+        suffix_start[m] = n
+        j = m - 1
+        for p in range(n - 1, -1, -1):
+            if j >= 0 and s[p] == t[j]:
+                suffix_start[j] = p
+                j -= 1
+
+        prefix = [0]
+        for price in cost:
+            prefix.append(prefix[-1] + price)
+
+        best = prefix[j + 1]
+        if best == 0:
+            return [0, 0]
+
+        front = 0
+        back = j + 1
+        for p in range(n):
+            if s[p] == t[front]:
+                front += 1
+
+                while back < m and (back < front or suffix_start[back] <= p):
+                    back += 1
+                best = min(best, prefix[back] - prefix[front])
+
+        common = [0] * (m + 1)
+        for p in range(n):
+            diag = 0
+            for j in range(1, m + 1):
+                above = common[j]
+                common[j] = max(common[j], common[j - 1])
+                if s[p] == t[j - 1]:
+                    common[j] = max(common[j], diag + cost[j - 1])
+                diag = above
+        return [best, prefix[m] - common[m]]
+```
+
+=== ID: ext-number-of-ways-to-earn-points
+原题：2585. Number of Ways to Earn Points（获得分数的方法数）
+--- 卡 v2：🏢 大厂面试追问「每道题都不一样」
+原题 同一种题分不出谁是谁，只看这种题做了几道 → 改成 同一种题里每道题都不一样：分数一样但挑的题不一样，也算不同的做法
+面试官问：如果同一种题里每道题都不一样，挑的题不同就算不同的做法，有几种做法？
+题目：考试有几种题，`types` 里每一项是 [这种题有几道, 每道几分]。这次同一种题里每道题都不一样：得的分一样，但挑的题不一样，也算不同的做法。想正好考到 `target` 分，一共有几种做法？答案很大时交出除以 10^9+7 的余数。
+参数：target、types
+「面试时这样说」写的复杂度：时间 O(target×题目总数) · 空间 O(target)
+「面试时这样说」原文：可以这样说：还是分组背包，只是每组做 k 道时转移要乘上组合数 C(count, k)，组合数在枚举 k 时用 C(n, k+1) = C(n, k)×(n−k)/(k+1) 递推出来。时间 O(target×题目总数)，空间 O(target)。
+答案代码：
+```python
+class Solution:
+    def waysToReachTargetDistinct(self, target: int, types: List[List[int]]) -> int:
+        MOD = 10**9 + 7
+
+        ways = [0] * (target + 1)
+        ways[0] = 1
+        for count, marks in types:
+            new_ways = [0] * (target + 1)
+            for score in range(target + 1):
+
+                choose = 1
+                for k in range(count + 1):
+                    new_score = score + k * marks
+                    if new_score > target:
+                        break
+                    new_ways[new_score] = (new_ways[new_score] + ways[score] * choose) % MOD
+                    choose = choose * (count - k) // (k + 1)
+            ways = new_ways
+        return ways[target]
+```
+--- 卡 v3：🏢 大厂面试追问 2「每种题都要做」
+原题 每种题型可以一道都不做，最多做到 `count` 道 → 改成 每种题型至少要做 1 道，最多还是 `count` 道
+面试官问：如果每种题型都至少要做一道，一共有几种做法？
+题目：考试有几种题，`types` 里每一项是 [有几道, 每道几分]。现在规定每种题型至少要做 1 道，最多做它有的道数。问正好考到 `target` 分有几种做法？答案可能很大，交出除以 1000000007 的余数。
+参数：target、types
+「面试时这样说」写的复杂度：时间 O(T × target × c) · 空间 O(target)
+「面试时这样说」原文：还是一种题型一种题型地往表里加，只是「这种题做几道」从 1 开始数，不再从 0 开始。时间 O(T × target × c)，空间 O(target)，T 是题型数，c 是每种题最多的道数。
+答案代码：
+```python
+class Solution:
+    def waysAllTypes(self, target: int, types: List[List[int]]) -> int:
+        MOD = 10**9 + 7
+
+        ways = [0] * (target + 1)
+        ways[0] = 1
+        for count, marks in types:
+            new_ways = [0] * (target + 1)
+            for score in range(target + 1):
+
+                for k in range(1, count + 1):
+                    new_score = score + k * marks
+                    if new_score > target:
+                        break
+                    new_ways[new_score] = (new_ways[new_score] + ways[score]) % MOD
+            ways = new_ways
+        return ways[target]
+```
+--- 卡 v5：🏢 大厂面试追问 3「正好做 m 道题」
+原题 只要正好得 `target` 分，一共做了几道题不管 → 改成 还要正好做 `m` 道题：题数和分数两样都要正好对上
+面试官问：如果规定总共要正好做 m 道题，同时还要正好得 target 分，一共有几种做法？
+题目：考试有几种题型，`types` 里每项是 [有几道, 每道几分]。要正好做 `m` 道题，并且正好得 `target` 分，一共有几种做法？同一种题型的题分不出谁是谁，只看做了几道。答案除以 `MOD` 取余数后交出。
+参数：target、m、types
+「面试时这样说」写的复杂度：时间 O(T·m·target·C) · 空间 O(m·target)
+「面试时这样说」原文：原来的一排格子只记分数，管不住做了几道。关键一招是多加一维：表格 `ways[done][score]`（做了几道、得了几分），每种题型再按「做 k 道」扩到新表，题数超过 m 或分数超过 target 就停。状态有 (m+1)(target+1) 个，每个最多枚举 count 个 k，时间 O(T·m·target·C)（T 是题型数，C 是每种题最多的道数），空间 O(m·target)。
+答案代码：
+```python
+class Solution:
+    def waysToReachTarget(self, target: int, m: int, types: List[List[int]]) -> int:
+        MOD = 10**9 + 7
+
+        ways = [[0] * (target + 1) for _ in range(m + 1)]
+        ways[0][0] = 1
+        for count, marks in types:
+            new_ways = [[0] * (target + 1) for _ in range(m + 1)]
+            for done in range(m + 1):
+                for score in range(target + 1):
+
+                    for k in range(count + 1):
+                        new_done = done + k
+                        new_score = score + k * marks
+                        if new_done > m or new_score > target:
+                            break
+                        new_ways[new_done][new_score] = (new_ways[new_done][new_score] + ways[done][score]) % MOD
+            ways = new_ways
+        return ways[m][target]
+```
+--- 卡 u0：⬆️ 升级追问 1「最少题数的具体做法」
+原题 只交出正好考到 `target` 分最少要做几道题，一个数 → 改成 要交出具体做法：每种题型各做几道；最少题数的做法有好几种时，让靠前的题型尽量少做
+面试官问：刚才这题如果不只要最少做几道，还要交出具体每种题做几道，并列时靠前的题型尽量少做，你怎么改？
+题目：考试有几种题，`types` 里每一项是 [有几道, 每道几分]。想正好考到 `target` 分，做的题数要最少。请交出具体做法：一个列表，第 i 个数是第 i 种题做了几道。最少题数的做法有好几种时，交出第 1 种题做得最少的；还并列就比第 2 种，以此类推。怎么都凑不出，交出 [-1]。
+参数：target、types
+「面试时这样说」写的复杂度：时间 O(target·总道数) · 空间 O(题型数·target)
+「面试时这样说」原文：只记最少题数，没法知道每种题做了几道。关键一招：每处理完一种题型就把整张表收起来，题型倒着处理，最后从第 1 种题开始从小到大试做几道，第一个不让总题数变多的就定下来，自然让靠前的题型做得最少。每格最多试 count 次，时间 O(target·总道数)，空间 O(题型数·target)。
+答案代码：
+```python
+class Solution:
+    def minQuestionsPlan(self, target: int, types: List[List[int]]) -> List[int]:
+
+        ways = [float('inf')] * (target + 1)
+        ways[0] = 0
+        tables = [ways]
+        for count, marks in reversed(types):
+            new_ways = [float('inf')] * (target + 1)
+            for score in range(target + 1):
+
+                for k in range(count + 1):
+                    new_score = score + k * marks
+                    if new_score > target:
+                        break
+                    new_ways[new_score] = min(new_ways[new_score], ways[score] + k)
+            ways = new_ways
+            tables.append(ways)
+        if ways[target] == float('inf'):
+            return [-1]
+        plan = []
+        left = target
+        for i in range(len(types)):
+            count, marks = types[i]
+            before = tables[len(types) - i - 1]
+            for k in range(count + 1):
+                if k * marks <= left and before[left - k * marks] + k == tables[len(types) - i][left]:
+                    plan.append(k)
+                    left -= k * marks
+                    break
+        return plan
+```
+--- 卡 u1：⬆️ 升级追问 2「题很多时能考出几种分数」
+原题 每种题型的道数 `count` 不大，可以一道一道枚举「做几道」 → 改成 每种题型的道数 `count` 可以大到 10**9，枚举做几道太慢，要对每个分数只看一个邻居
+面试官问：刚才这题如果每种题的道数 count 大到十亿，只问有几个分数能考出来，你怎么改？
+题目：考试有几种题，`types` 里每一项是 [有几道, 每道几分]，`count`（有几道）可以大到 10**9，每道至少 1 分。每种题可以做 0 道到它有的道数。在 0 分到 `target` 分里，一共有几个分数能正好考出来？（一道题都不做是 0 分，也算一个。）
+参数：target、types
+「面试时这样说」写的复杂度：时间 O(题型数·target) · 空间 O(target)
+「面试时这样说」原文：原做法每个分数要试 count 次做几道，count 到十亿就太慢。关键一招：处理一种题型时，一个分数只看少 1 道的那个分数，它能考出来而且这种题用的道数还没到 count，就能考出来，再多开一排 used 记道数。每种题型只扫一遍表，时间 O(题型数·target)，空间 O(target)。
+答案代码：
+```python
+class Solution:
+    def countReachableScores(self, target: int, types: List[List[int]]) -> int:
+
+        ways = [0] * (target + 1)
+        ways[0] = 1
+        for count, marks in types:
+            new_ways = [0] * (target + 1)
+            used = [0] * (target + 1)
+            for score in range(target + 1):
+                if ways[score]:
+                    new_ways[score] = 1
+                elif score >= marks and new_ways[score - marks] and used[score - marks] < count:
+                    new_ways[score] = 1
+                    used[score] = used[score - marks] + 1
+            ways = new_ways
+        return sum(ways)
+```
+
+=== ID: ext-ways-to-express-an-integer-as-sum-of-powers
+原题：2787. Ways to Express an Integer as Sum of Powers（将一个数字表示成幂的和的方案数）
+--- 卡 v2：🏢 大厂面试追问「正好用 k 个数」
+原题 写法里用几个数都可以，只要互不相同 → 改成 写法里必须正好用 `k` 个互不相同的数
+面试官问：如果规定必须正好用 k 个数，一共有几种写法？
+题目：把 `n` 写成正好 `k` 个互不相同的正整数的 `x` 次方加起来，一共有几种写法？（只是顺序不同的算同一种写法。）答案很大时交出除以 10^9+7 的余数。
+参数：n、x、k
+「面试时这样说」写的复杂度：时间 O(B×k×n) · 空间 O(k×n)
+「面试时这样说」原文：可以这样说：还是 0-1 背包，只是多一维「已经选了几个数」，状态是 `ways[c][total]`，选当前这个数就从 c-1 转移过来。可用的底数记作 B（大约是 n 开 x 次方），时间 O(B×k×n)，空间 O(k×n)。
+答案代码：
+```python
+class Solution:
+    def numberOfWaysK(self, n: int, x: int, k: int) -> int:
+        MOD = 10**9 + 7
+
+        ways = [[0] * (n + 1) for _ in range(k + 1)]
+        ways[0][0] = 1
+        base = 1
+        while base ** x <= n:
+            power = base ** x
+            new_ways = [row[:] for row in ways]
+            for c in range(1, k + 1):
+                for total in range(power, n + 1):
+                    new_ways[c][total] = (new_ways[c][total] + ways[c - 1][total - power]) % MOD
+            ways = new_ways
+            base += 1
+        return ways[k][n]
+```
+--- 卡 v3：🏢 大厂面试追问 2「只能用前几个数」
+原题 能用哪些数不限，只要它的 `x` 次方不超过 `n` → 改成 只能用 1 到 `top` 这几个数的 `x` 次方
+面试官问：如果只有 1 到 top 这几个数可以用，一共有几种写法？
+题目：给你三个正整数 `n`、`x` 和 `top`。把 `n` 写成几个互不相同的正整数的 `x` 次方加起来，但这些正整数只能在 1 到 `top` 之间选。问一共有几种写法？（换了顺序的算同一种。）答案可能很大，交出除以 1000000007 的余数。
+参数：n、x、top
+「面试时这样说」写的复杂度：时间 O(b × n) · 空间 O(n)
+「面试时这样说」原文：还是一个底数一个底数地往表里加，只是 `while` 的条件里多一个限制，底数超过 top 就不再用。时间 O(b × n)，b 是实际试的底数个数（不超过 top），空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def numberOfWaysTop(self, n: int, x: int, top: int) -> int:
+        MOD = 10**9 + 7
+
+        ways = [0] * (n + 1)
+        ways[0] = 1
+        base = 1
+        while base <= top and base ** x <= n:
+            power = base ** x
+            new_ways = ways[:]
+            for total in range(power, n + 1):
+                new_ways[total] = (new_ways[total] + ways[total - power]) % MOD
+            ways = new_ways
+            base += 1
+        return ways[n]
+```
+--- 卡 v5：🏢 大厂面试追问 3「相邻的数不能一起用」
+原题 用到的数只要互不相同就行，谁挨着谁不管 → 改成 用到的数里不能有两个相邻的数（比如 3 和 4 不能一起用）
+面试官问：如果用到的数里不能有两个相邻的数，比如 3 和 4 不能一起用，一共有几种写法？
+题目：把 `n` 写成几个互不相同的正整数的 `x` 次方加起来，并且用到的正整数里不能有两个相邻的数（比如 3 和 4 不能一起用）。一共有几种写法？答案除以 `MOD` 取余数后交出。
+参数：n、x
+「面试时这样说」写的复杂度：时间 O(n·n^(1/x)) · 空间 O(n)
+「面试时这样说」原文：原来每个底数用不用都行，不管谁挨着谁。现在相邻的数不能一起用，就得知道上一个底数用没用。关键一招是多记一位：`ways` 记上一个底数没用的写法，`used` 记用了的，这次要用，只能接在 `ways` 后面。底数最多约 n 开 x 次方个，每个扫一遍 O(n)，时间 O(n·n^(1/x))，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def numberOfWays(self, n: int, x: int) -> int:
+        MOD = 10**9 + 7
+
+        ways = [0] * (n + 1)
+        ways[0] = 1
+        used = [0] * (n + 1)
+        base = 1
+        while base ** x <= n:
+            power = base ** x
+            new_ways = [(ways[total] + used[total]) % MOD for total in range(n + 1)]
+            new_used = [0] * (n + 1)
+            for total in range(power, n + 1):
+                new_used[total] = ways[total - power]
+            ways = new_ways
+            used = new_used
+            base += 1
+        return (ways[n] + used[n]) % MOD
+```
+--- 卡 v6：🧭 方向练习 1「加号还是减号」
+原题 每个数的 `x` 次方要么用上（加进去），要么不用 → 改成 每个数的 `x` 次方都要用，前面放加号或减号，加起来要等于 `n`
+面试官问：如果每个数的 x 次方前面可以放加号或减号，数有几种放法能得到 n，你能把它变回背包吗？
+题目：给你三个整数 `n`、`x`、`m`（`n` 不小于 0）。有 m 个数：1 的 x 次方、2 的 x 次方、……、m 的 x 次方。每个数前面都必须放一个加号或减号，数一数有几种放法，让它们加起来正好等于 `n`。答案可能很大，交出除以 10**9 + 7 的余数。
+参数：n、x、m
+「面试时这样说」写的复杂度：时间 O(m·s) · 空间 O(s)
+「面试时这样说」原文：直接枚举正负号要 2 的 m 次方种。关键一招：设加号那堆的和是 s，减号那堆是 总和 - s，则 s = (总和 + n) / 2，问题变成原题的「挑数凑出 s」的 0/1 背包。总和是单数或比 n 小就直接得 0。时间 O(m·s)，空间 O(s)。
+答案代码：
+```python
+class Solution:
+    def numberOfWays(self, n: int, x: int, m: int) -> int:
+        MOD = 10**9 + 7
+
+        whole = sum(b ** x for b in range(1, m + 1))
+        if n > whole or (whole + n) % 2 == 1:
+            return 0
+        goal = (whole + n) // 2
+        ways = [0] * (goal + 1)
+        ways[0] = 1
+        base = 1
+        while base <= m:
+            power = base ** x
+            new_ways = ways[:]
+            for total in range(power, goal + 1):
+                new_ways[total] = (new_ways[total] + ways[total - power]) % MOD
+            ways = new_ways
+            base += 1
+        return ways[goal]
+```
+--- 卡 u0：⬆️ 升级追问 1「最少个数的具体写法」
+原题 只交出最少要用几个数，一个数；写不出来交出 -1 → 改成 要交出具体写法：用到的底数从大到小排好；最少个数的写法有好几种时，交出先用到大底数的那一种
+面试官问：刚才这题如果不只要最少用几个数，还要交出具体用了哪几个数，你怎么改？
+题目：给你两个正整数 `n` 和 `x`。把 `n` 写成几个互不相同的正整数的 `x` 次方加起来，用的个数要最少。请交出具体写法：用到的底数，从大到小排好的列表。最少个数的写法有好几种时，交出列表从头比起来更大的那一种（先比最大的底数，再比第二大的……）。怎么都写不出来，交出 []。
+参数：n、x
+「面试时这样说」写的复杂度：时间 O(n·n^(1/x)) · 空间 O(n·n^(1/x))
+「面试时这样说」原文：只记最少个数，不知道用了哪些底数。关键一招：每试完一个底数就把整张表收进 tables，最后从最大的底数倒着看，用它而不多用就用它，这样并列时自然先用大的。底数最多 n 的 x 次根个，时间 O(n·n^(1/x))，空间也是 O(n·n^(1/x))。
+答案代码：
+```python
+class Solution:
+    def minPowersPlan(self, n: int, x: int) -> List[int]:
+
+        ways = [float('inf')] * (n + 1)
+        ways[0] = 0
+        tables = [ways]
+        base = 1
+        while base ** x <= n:
+            power = base ** x
+            new_ways = ways[:]
+            for total in range(power, n + 1):
+                new_ways[total] = min(new_ways[total], ways[total - power] + 1)
+            ways = new_ways
+            tables.append(ways)
+            base += 1
+        if ways[n] == float('inf'):
+            return []
+        plan = []
+        total = n
+        for b in range(len(tables) - 1, 0, -1):
+            power = b ** x
+            if total >= power and tables[b - 1][total - power] + 1 == tables[b][total]:
+                plan.append(b)
+                total -= power
+        return plan
+```
+
+=== ID: ext-number-of-increasing-paths-in-a-grid
+原题：2328. Number of Increasing Paths in a Grid（网格图中递增路径的数目）
+--- 卡 v3：🏢 大厂面试追问 2「可以斜着走」
+原题 每一步只能往上、下、左、右四个方向走 → 改成 每一步可以往八个方向走：上下左右，再加上四个斜角
+面试官问：如果可以斜着走，八个方向都行，路线有几条？
+题目：给你一个数字网格 `grid`。从任意一格出发，每一步可以走到周围八个格子之一（上、下、左、右和四个斜角），而且下一格的数必须比这一格的大。问一共有多少条这样的路线？走一格就停也算一条。答案可能很大，交出除以 1000000007 的余数。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(R×C×log(R×C)) · 空间 O(R×C)
+「面试时这样说」原文：还是按数字从小到大处理格子，每个格子的路线数等于自己一条加上比它小的邻居的路线数，只是邻居从 4 个变成 8 个，只要改 `directions` 这一个列表。时间 O(R×C×log(R×C))，排序占大头，空间 O(R×C)。
+答案代码：
+```python
+class Solution:
+    def countPathsEight(self, grid: list[list[int]]) -> int:
+        MOD = 10**9 + 7
+        rows = len(grid)
+        cols = len(grid[0])
+        cells = []
+        for r in range(rows):
+            for c in range(cols):
+                cells.append((grid[r][c], r, c))
+        cells.sort()
+
+        ways = []
+        for r in range(rows):
+            ways.append([1] * cols)
+        directions = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)]
+        total = 0
+        for value, r, c in cells:
+            for dr, dc in directions:
+                nr = r + dr
+                nc = c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] < value:
+                    ways[r][c] = (ways[r][c] + ways[nr][nc]) % MOD
+            total = (total + ways[r][c]) % MOD
+        return total
+```
+--- 卡 v5：🏢 大厂面试追问 3「正好走 k 个格子」
+原题 路线走几个格子都可以，只要一个比一个大 → 改成 路线必须正好走 `k` 个格子，一个比一个大
+面试官问：如果规定路线必须正好走 k 个格子，这样的递增路线有几条？
+题目：`grid` 是一格一格的数字网格。路线每一步可以走到上、下、左、右的格子，路上的数一个比一个大。数一数正好走过 `k` 个格子的这种路线一共有几条（起点终点任意，起点和路线不同就算不同的路线）。答案除以 `MOD` 取余数后交出。
+参数：grid、k
+「面试时这样说」写的复杂度：时间 O(rows·cols·k) · 空间 O(rows·cols·k)
+「面试时这样说」原文：原来每个格子只记一个数，分不出路线走了几个格子。关键一招是每个格子记一小排：正好走 size 个格子、停在这里的路线条数。从小到大处理，邻居的 size-1 接过来变成 size，最后只加 `ways[r][c][k]`。每个格子最多 4 个邻居、k 种长度，时间 O(rows·cols·k)，空间 O(rows·cols·k)。
+答案代码：
+```python
+class Solution:
+    def countPaths(self, grid: list[list[int]], k: int) -> int:
+        MOD = 10**9 + 7
+        rows = len(grid)
+        cols = len(grid[0])
+        cells = []
+        for r in range(rows):
+            for c in range(cols):
+                cells.append((grid[r][c], r, c))
+        cells.sort()
+
+        ways = []
+        for r in range(rows):
+            ways.append([[0, 1] + [0] * (k - 1) for _ in range(cols)])
+        directions = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        total = 0
+        for value, r, c in cells:
+            for dr, dc in directions:
+                nr = r + dr
+                nc = c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] < value:
+                    for size in range(2, k + 1):
+                        ways[r][c][size] = (ways[r][c][size] + ways[nr][nc][size - 1]) % MOD
+            total = (total + ways[r][c][k]) % MOD
+        return total
+```
+--- 卡 v6：🧭 方向练习 1「最长的递增路线」
+原题 只数一共有多少条递增路线 → 改成 交出最长的一条递增路线，把路上的数从头到尾列出来；一样长时交出字典序最小的
+面试官问：如果不数有几条递增路线，而是要交出最长的那一条（路上的数都列出来，一样长取字典序最小），你怎么改？
+题目：给你数字格子 `grid`。从一格出发，每步走到上下左右相邻的格子，路上的数必须一个比一个大。交出最长的一条路线，把路上的数从头到尾列出来；有几条一样长，就交出字典序最小的那条（先比第一个数，再比第二个）。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(mn·log(mn) + mn·路线长度) · 空间 O(mn·路线长度)
+「面试时这样说」原文：原做法每格存条数。关键一招：每格改存「以这格结尾的最好路线」，从更小的邻居的路线后面接上自己，先比长度、一样长再比字典序，因为前面部分最好，整条也最好。仍然按数字从小到大排序处理，时间 O(mn·log(mn) + mn·路线长度)，空间 O(mn·路线长度)。
+答案代码：
+```python
+class Solution:
+    def longestPath(self, grid: list[list[int]]) -> list[int]:
+        rows = len(grid)
+        cols = len(grid[0])
+        cells = []
+        for r in range(rows):
+            for c in range(cols):
+                cells.append((grid[r][c], r, c))
+        cells.sort()
+
+        paths = []
+        for r in range(rows):
+            paths.append([[grid[r][c]] for c in range(cols)])
+        directions = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        best = []
+        for value, r, c in cells:
+            for dr, dc in directions:
+                nr = r + dr
+                nc = c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] < value:
+                    longer = paths[nr][nc] + [value]
+                    if len(longer) > len(paths[r][c]) or (len(longer) == len(paths[r][c]) and longer < paths[r][c]):
+                        paths[r][c] = longer
+            if len(paths[r][c]) > len(best) or (len(paths[r][c]) == len(best) and paths[r][c] < best):
+                best = paths[r][c]
+        return best
+```
+--- 卡 v7：🧭 方向练习 2「最高分的路线有几条」
+原题 只数路线有几条，路线没有好坏之分 → 改成 每格有得分，要找总分最高的路线，并数有几条得到这个最高分
+面试官问：如果每个格子有得分，要问路线总分最高是多少，还要数有几条路线得到这个最高分，你怎么改？
+题目：给你两个同样大小的格子：`grid` 是格子里的数，`points` 是每格的得分（可以是负数）。从一格出发，每步走到上下左右相邻的格子，`grid` 里的数必须一个比一个大；走一格就停也算一条路线。路线总分是经过的格子的得分之和。交出 [最高总分, 得到最高总分的路线有几条]，条数除以 10**9 + 7 取余数。
+参数：grid、points
+「面试时这样说」写的复杂度：时间 O(mn·log(mn)) · 空间 O(mn)
+「面试时这样说」原文：原做法每格只记条数。关键一招：每格记两样，走到这格结束的最高分和得到它的条数。从更小的邻居走来时，新得分是邻居最高分加自己的得分：更高就覆盖条数，一样高就把条数加起来，全场再同样合并一次。还是按数字从小到大一格一格算，时间 O(mn·log(mn))，空间 O(mn)。
+答案代码：
+```python
+class Solution:
+    def bestRoutes(self, grid: list[list[int]], points: list[list[int]]) -> list[int]:
+        MOD = 10**9 + 7
+        rows = len(grid)
+        cols = len(grid[0])
+        cells = []
+        for r in range(rows):
+            for c in range(cols):
+                cells.append((grid[r][c], r, c))
+        cells.sort()
+
+        score = []
+        ways = []
+        for r in range(rows):
+            score.append(points[r][:])
+            ways.append([1] * cols)
+        directions = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        top = points[0][0]
+        total = 0
+        for value, r, c in cells:
+            for dr, dc in directions:
+                nr = r + dr
+                nc = c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] < value:
+                    gain = score[nr][nc] + points[r][c]
+                    if gain > score[r][c]:
+                        score[r][c] = gain
+                        ways[r][c] = ways[nr][nc]
+                    elif gain == score[r][c]:
+                        ways[r][c] = (ways[r][c] + ways[nr][nc]) % MOD
+            if score[r][c] > top:
+                top = score[r][c]
+                total = ways[r][c]
+            elif score[r][c] == top:
+                total = (total + ways[r][c]) % MOD
+        return [top, total]
+```
+--- 卡 v8：🧭 方向练习 3「一次问很多个限制」
+原题 只数网格里的递增路线有几条，没有询问，也不限制能走哪些格 → 改成 有很多个询问 q：只能走数字不超过 q 的格子，问从左上角出发能走到的格子数字总和
+面试官问：如果一次给很多个询问，每次问只能走数字不超过 q 的格子时，从左上角出发能走到的格子数字总和，怎么不重复地回答？
+题目：给你数字格子 `grid` 和一串询问 `queries`。对每个询问 q：只能站在数字不超过 q 的格子上，从左上角出发，每步走到上下左右相邻的格子，问能走到的所有格子（包括左上角）的数字加起来是多少。左上角本身就大于 q 时，一格都进不去，交出 0。按询问的顺序交出一排答案。
+参数：grid、queries
+「面试时这样说」写的复杂度：时间 O(mn·log(mn) + 询问数·log(询问数)) · 空间 O(mn)
+「面试时这样说」原文：每个询问单独走一遍是 O(询问数·mn)。关键一招：把询问从小到大排好，用小根堆从左上角往外扩，q 变大就多放行一些格子，前面扩出的结果后面的询问接着用，每个格子只进堆一次。时间 O(mn·log(mn) + 询问数·log(询问数))，空间 O(mn)。
+答案代码：
+```python
+class Solution:
+    def reachSums(self, grid: list[list[int]], queries: list[int]) -> list[int]:
+        rows = len(grid)
+        cols = len(grid[0])
+        directions = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        seen = [[False] * cols for _ in range(rows)]
+        seen[0][0] = True
+        heap = [(grid[0][0], 0, 0)]
+        answer = [0] * len(queries)
+        total = 0
+        for i in sorted(range(len(queries)), key=lambda i: queries[i]):
+            while heap and heap[0][0] <= queries[i]:
+                value, r, c = heapq.heappop(heap)
+                total += value
+                for dr, dc in directions:
+                    nr = r + dr
+                    nc = c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and not seen[nr][nc]:
+                        seen[nr][nc] = True
+                        heapq.heappush(heap, (grid[nr][nc], nr, nc))
+            answer[i] = total
+        return answer
+```
+--- 卡 u1：⬆️ 升级追问 2「最多允许 k 次例外」
+原题 每一步只能往右或往下，路上的数每一步都必须变大 → 改成 整条路线最多可以有 `k` 次例外：这一步下一格不比这一格大也能走
+面试官问：刚才这题如果允许整条路线有最多 k 次例外，下一格不比这一格大也能走，你怎么改？
+题目：数字格子 `grid`，每一步只能往右或往下，走到挨着的格子。路上的数原本要一个比一个大，但整条路线最多可以有 `k` 次例外：下一格不比这一格大（相等或更小）也能走。只站一格也算一条路。一共有几条这样的路？答案太大时，交出它除以 1000000007 的余数。
+参数：grid、k
+「面试时这样说」写的复杂度：时间 O(mn·k) · 空间 O(mn·k)
+「面试时这样说」原文：原做法靠数字排序保证先算小的，一旦有例外，大小顺序就不管用了。关键一招：只往右往下，按行列顺序处理就能保证邻居先算好；再给每个格子多记一维「已经用了几次例外」，邻居不比自己小时从少用一次的那格来。时间 O(mn·k)，空间 O(mn·k)。
+答案代码：
+```python
+class Solution:
+    def countPaths(self, grid: list[list[int]], k: int) -> int:
+        MOD = 10**9 + 7
+        rows = len(grid)
+        cols = len(grid[0])
+
+        ways = []
+        for r in range(rows):
+            ways.append([[1] + [0] * k for _ in range(cols)])
+        directions = [(-1, 0), (0, -1)]
+        total = 0
+        for r in range(rows):
+            for c in range(cols):
+                for dr, dc in directions:
+                    nr = r + dr
+                    nc = c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols:
+                        for used in range(k + 1):
+                            if grid[nr][nc] < grid[r][c]:
+                                ways[r][c][used] = (ways[r][c][used] + ways[nr][nc][used]) % MOD
+                            elif used > 0:
+                                ways[r][c][used] = (ways[r][c][used] + ways[nr][nc][used - 1]) % MOD
+                total = (total + sum(ways[r][c])) % MOD
+        return total
+```
+
+=== ID: ext-number-of-unique-good-subsequences
+原题：1987. Number of Unique Good Subsequences（不同的好子序列数目）
+--- 卡 v2：🏢 大厂面试追问「不用去重」
+原题 挑出来样子一样的子序列只算一次（要去掉重复的） → 改成 挑的位置不一样就算不同的挑法，挑出来样子一样的也分开算
+面试官问：如果挑的位置不同就算不同的挑法，不用去重，一共有几种？
+题目：`binary` 是一串 0 和 1。按顺序挑出一些数字（至少一个，不能改顺序），开头不能是 0（单独一个 0 除外）。这次挑的位置不一样就算不同的挑法，就算挑出来的样子一样也分开算。一共有几种挑法？答案很大时交出除以 10^9+7 的余数。
+参数：binary
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：还是一遍扫描、按结尾分两类计数。不去重时，以新字母结尾的子序列就是之前所有好子序列接上它、再加它自己，要累加到旧数上，而不是替换。时间 O(n)，空间 O(1)。也可以直接算：每个 1 后面还有 k 个字母，就贡献 2 的 k 次方个，再加上 0 的个数。
+答案代码：
+```python
+class Solution:
+    def numberOfGoodSubsequencesAll(self, binary: str) -> int:
+        MOD = 10**9 + 7
+
+        end_with_0 = 0
+        end_with_1 = 0
+        zeros = 0
+        for ch in binary:
+            if ch == '1':
+
+                end_with_1 = (end_with_1 + (end_with_0 + end_with_1 + 1)) % MOD
+            else:
+
+                end_with_0 = (end_with_0 + (end_with_0 + end_with_1)) % MOD
+                zeros += 1
+        answer = end_with_0 + end_with_1
+
+        answer += zeros
+        return answer % MOD
+```
+--- 卡 v3：🏢 大厂面试追问 2「每来一个字符就回答」
+原题 整串读完以后，只交出一个答案 → 改成 字符一个一个流进来，每来一个都要说出到现在为止的答案，交出一排答案
+面试官问：如果字符是一个一个流进来的，每来一个都要马上说出答案呢？
+题目：给你一串只有 0 和 1 的字符 `binary`，一个一个读进来。每读进一个字符，就要说出：到现在为止读到的这部分里，有多少种不同的好子序列。好子序列是从左到右挑出一些字符拼成的，开头不能是 0（单独一个「0」除外），样子一样的只算一种。交出每一步的答案，排成一排。答案可能很大，每个都除以 1000000007 取余。
+参数：binary
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：`end_with_0`、`end_with_1` 本来就是一个字符一个字符更新的，所以每读到一个字符，顺手算出答案放进列表就行。每个字符只花 O(1)，总时间 O(n)，空间 O(1)（交出的那一排答案不算）。
+答案代码：
+```python
+class Solution:
+    def uniqueGoodSubsequencesEachStep(self, binary: str) -> List[int]:
+        MOD = 10**9 + 7
+
+        end_with_0 = 0
+        end_with_1 = 0
+        has_zero = False
+        result = []
+        for ch in binary:
+            if ch == '1':
+
+                end_with_1 = (end_with_0 + end_with_1 + 1) % MOD
+            else:
+
+                end_with_0 = (end_with_0 + end_with_1) % MOD
+                has_zero = True
+            answer = end_with_0 + end_with_1
+
+            if has_zero:
+                answer += 1
+            result.append(answer % MOD)
+        return result
+```
+--- 卡 v5：🏢 大厂面试追问 3「正好 k 个的好子序列」
+原题 好子序列有多长都可以，长短不限 → 改成 好子序列的长度必须正好是 `k`
+面试官问：如果好子序列的长度必须正好是 k，不同的好子序列有几个？
+题目：`binary` 是一串只有 0 和 1 的字符。从里面按顺序挑出一些字符，叫子序列。「好子序列」开头不能是 0（单独一个 "0" 除外）。数一数长度正好是 `k` 的不同的好子序列有几个（样子一样的只算一个）。答案除以 `MOD` 取余数后交出。
+参数：binary、k
+「面试时这样说」写的复杂度：时间 O(n·k) · 空间 O(k)
+「面试时这样说」原文：原来的两个数只能数所有长度加在一起。关键一招是按长度分开记：把 `end_with_0`、`end_with_1` 变成长度为 k+1 的一排，新字符接到长度少 1 的所有旧子序列后面，再整排换掉，所以不会重复。每个字符扫 k 个位置，时间 O(n·k)，空间 O(k)。
+答案代码：
+```python
+class Solution:
+    def numberOfUniqueGoodSubsequences(self, binary: str, k: int) -> int:
+        MOD = 10**9 + 7
+
+        end_with_0 = [0] * (k + 1)
+        end_with_1 = [0] * (k + 1)
+        has_zero = False
+        for ch in binary:
+            grown = [0] * (k + 1)
+            for size in range(2, k + 1):
+                grown[size] = (end_with_0[size - 1] + end_with_1[size - 1]) % MOD
+            if ch == '1':
+                grown[1] = 1
+                end_with_1 = grown
+            else:
+                end_with_0 = grown
+                has_zero = True
+        answer = end_with_0[k] + end_with_1[k]
+
+        if has_zero and k == 1:
+            answer += 1
+        return answer % MOD
+```
+--- 卡 v6：🧭 方向练习 1「固定开头的子序列」
+原题 好的子序列只要不以 0 开头就行，开头是什么都不限 → 改成 只数以给定的串 `t` 开头的不同好子序列（`t` 以 1 开头，`t` 自己也算）
+面试官问：如果要数的不是所有好子序列，而是以某个给定的串 t 开头的不同子序列，你能不能不枚举，直接数出来？
+题目：给你一串只有 0 和 1 的 `binary`，和一个以 1 开头的非空串 `t`。从 `binary` 里按顺序挑出一些字符（可以不连续）拼成子序列，样子一样的只算一个。数一数有多少个不同的子序列是以 `t` 开头的（`t` 自己也算）。交出除以 10**9 + 7 的余数。
+参数：binary、t
+「面试时这样说」写的复杂度：时间 O(n + len(t)) · 空间 O(1)
+「面试时这样说」原文：枚举所有子序列再筛选是指数级。关键一招：想让 t 做开头，t 越早配好，后面能选的字符越多，所以从左往右最早配好 t 就行；配好以后，剩下字符的不同子序列数，还是原题两个按结尾计数，覆盖旧值就自动去重。时间 O(n + len(t))，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def numberOfUniqueGoodSubsequences(self, binary: str, t: str) -> int:
+        MOD = 10**9 + 7
+
+        end_with_0 = 0
+        end_with_1 = 0
+        matched = 0
+        for ch in binary:
+            if matched < len(t):
+                if ch == t[matched]:
+                    matched += 1
+            elif ch == '1':
+                end_with_1 = (end_with_0 + end_with_1 + 1) % MOD
+            else:
+                end_with_0 = (end_with_0 + end_with_1 + 1) % MOD
+        if matched < len(t):
+            return 0
+        return (end_with_0 + end_with_1 + 1) % MOD
+```
+
+=== ID: ext-minimum-white-tiles-after-covering-with-carpets
+原题：2209. Minimum White Tiles After Covering With Carpets（用地毯覆盖后的最少白色砖块）
+--- 卡 v2：🏢 大厂面试追问「反过来问几条地毯」
+原题 给你地毯的条数 `numCarpets`，问最少还露几块白砖 → 改成 反过来：给你最多能露几块白砖 `limit`，问最少要铺几条地毯
+面试官问：如果反过来问：要让露出来的白砖不超过 limit 块，最少要铺几条地毯？
+题目：一排砖 `floor`（'1' 是白砖，'0' 是黑砖），黑地毯每条长 `carpetLen`，可以叠着铺，也可以伸到砖外面。想让露在外面的白砖不超过 `limit` 块，最少要铺几条地毯？
+参数：floor、limit、carpetLen
+「面试时这样说」写的复杂度：时间 O(n×n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：这是把目标和限制对调，表格定义和转移都不变，只要按地毯数从小到大一行行填表，第一次 `dp[k][n]` 不超过 `limit` 就停。时间、空间都是 O(n×n)，只留两行能把空间降到 O(n)。
+答案代码：
+```python
+class Solution:
+    def minimumCarpets(self, floor: str, limit: int, carpetLen: int) -> int:
+        n = len(floor)
+
+        numCarpets = n
+
+        dp = []
+        for k in range(numCarpets + 1):
+            dp.append([0] * (n + 1))
+
+        for i in range(1, n + 1):
+            dp[0][i] = dp[0][i - 1]
+            if floor[i - 1] == '1':
+                dp[0][i] += 1
+        if dp[0][n] <= limit:
+            return 0
+        for k in range(1, numCarpets + 1):
+            for i in range(1, n + 1):
+
+                skip = dp[k][i - 1]
+                if floor[i - 1] == '1':
+                    skip += 1
+
+                start = max(0, i - carpetLen)
+                cover = dp[k - 1][start]
+                dp[k][i] = min(skip, cover)
+            if dp[k][n] <= limit:
+                return k
+```
+--- 卡 v3：🏢 大厂面试追问 2「每铺一块就回答」
+原题 整排砖一次给你，铺完只问一个答案 → 改成 砖一块一块地铺过来，每多一块，都要说出到现在为止最少露出几块白砖
+面试官问：如果砖是一块一块铺过来的，每多一块都要说出现在的答案呢？
+题目：给你一排砖 `floor`（1 是白砖，0 是黑砖），再给你地毯的条数 `numCarpets` 和每条地毯的长度 `carpetLen`，地毯可以叠在一起。砖是一块一块往右铺过来的：每铺一块，就要说出只看到现在这些砖时，最少还会露出几块白砖。交出每一步的答案，排成一排。
+参数：floor、numCarpets、carpetLen
+「面试时这样说」写的复杂度：时间 O(k×n) · 空间 O(k×n)
+「面试时这样说」原文：表格 `dp` 本来就记着每个前缀的答案，所以不用重新算：填完表以后，把 `dp[numCarpets]` 这一行每一格都交出来就行。时间 O(k×n)，空间 O(k×n)，k 是地毯条数，n 是砖的块数。
+答案代码：
+```python
+class Solution:
+    def whiteTilesByPrefix(self, floor: str, numCarpets: int, carpetLen: int) -> List[int]:
+        n = len(floor)
+
+        dp = []
+        for k in range(numCarpets + 1):
+            dp.append([0] * (n + 1))
+
+        for i in range(1, n + 1):
+            dp[0][i] = dp[0][i - 1]
+            if floor[i - 1] == '1':
+                dp[0][i] += 1
+        for k in range(1, numCarpets + 1):
+            for i in range(1, n + 1):
+
+                skip = dp[k][i - 1]
+                if floor[i - 1] == '1':
+                    skip += 1
+
+                start = max(0, i - carpetLen)
+                cover = dp[k - 1][start]
+                dp[k][i] = min(skip, cover)
+        return [dp[numCarpets][i] for i in range(1, n + 1)]
+```
+--- 卡 v6：🧭 方向练习 1「盖住全部白砖要几条」
+原题 地毯条数 `numCarpets` 是固定的，要让露出来的白砖尽量少 → 改成 要把所有白砖都盖住，问实际最少要用几条地毯；`numCarpets` 条不够就交出 -1
+面试官问：如果不限制露出几块白砖，而是要把所有白砖都盖住，最少要铺几条地毯，你怎么做？
+题目：一排砖 `floor`（'1' 是白砖，'0' 是黑砖），每条地毯长 `carpetLen`，手里有 `numCarpets` 条。要把所有白砖都盖住（地毯可以叠在一起，也可以伸出砖外面），最少要用几条？手里的条数不够就交出 -1。
+参数：floor、numCarpets、carpetLen
+「面试时这样说」写的复杂度：时间 O(n·numCarpets) · 空间 O(1)
+「面试时这样说」原文：原题用动态规划表格找最少露出的白砖，这里目标变成全盖住。关键一招是贪心：从左到右，碰到第一块没盖住的白砖，就把地毯开头放在这里，往右盖得最远，不会更差。我的代码一轮铺一条，每轮从头扫一遍，时间 O(n·numCarpets)，空间 O(1)；只扫一遍用指针往右跳，可以做到 O(n)。
+答案代码：
+```python
+class Solution:
+    def minCarpetsToCover(self, floor: str, numCarpets: int, carpetLen: int) -> int:
+        n = len(floor)
+
+        if '1' not in floor:
+            return 0
+
+        last = 0
+        for k in range(numCarpets + 1):
+            first = 0
+            for i in range(1, n + 1):
+                if floor[i - 1] == '1':
+                    start = max(0, i - carpetLen)
+                    if last <= start:
+                        first = i
+                        break
+            if first == 0:
+                return k
+            last = first
+        return -1
+```
+--- 卡 v7：🧭 方向练习 2「一圈砖只铺一条地毯」
+原题 有 `numCarpets` 条地毯，砖排成一条直线，要让露出的白砖最少 → 改成 这排砖首尾相连围成一圈，只有一条长 `carpetLen` 的地毯，问最多能盖住多少块白砖
+面试官问：如果只有一条地毯，而且这排砖首尾相连围成一圈，最多能盖住多少块白砖？
+题目：`floor` 里的砖排成一圈（'1' 是白砖，'0' 是黑砖），最后一块和第一块挨着。只有一条长 `carpetLen` 的地毯，要铺在连着的几块砖上，可以从圈的末尾绕回开头。最多能盖住几块白砖？地毯比圈还长就全盖住。
+参数：floor、carpetLen
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：只有一条地毯就不用按条数分层了。先做前缀和，一段里的白砖数等于两个前缀数相减；圈的处理办法是：地毯右端在第 i 块时，如果左边不够长，就从圈的末尾补一截。每个右端取最大，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def maxWhiteCovered(self, floor: str, carpetLen: int) -> int:
+        n = len(floor)
+
+        dp = []
+        for k in range(2):
+            dp.append([0] * (n + 1))
+
+        for i in range(1, n + 1):
+            dp[0][i] = dp[0][i - 1]
+            if floor[i - 1] == '1':
+                dp[0][i] += 1
+        if carpetLen >= n:
+            return dp[0][n]
+        for i in range(1, n + 1):
+            start = max(0, i - carpetLen)
+            cover = dp[0][i] - dp[0][start]
+            if i < carpetLen:
+                cover += dp[0][n] - dp[0][n - (carpetLen - i)]
+            dp[1][i] = max(dp[1][i - 1], cover)
+        return dp[1][n]
+```
+--- 卡 u0：⬆️ 升级追问 1「一圈砖铺多条地毯」
+原题 砖排成一条直线，最后一块和第一块不挨着，地毯不能绕回开头 → 改成 砖围成一圈，最后一块和第一块挨着，有 `numCarpets` 条地毯，可以从圈的末尾绕回开头，问最少露出几块白砖
+面试官问：刚才的直线版如果砖围成一圈，地毯可以从末尾绕回开头，有好几条地毯，露出的白砖最少几块，你怎么改？
+题目：`floor` 里的砖围成一圈（'1' 是白砖，'0' 是黑砖），最后一块和第一块挨着。有 `numCarpets` 条黑地毯，每条长 `carpetLen`，每条铺在连着的几块砖上，可以从圈的末尾绕回开头，地毯可以叠在一起。盖完以后，露出来的白砖最少有几块？地毯够多能把整圈盖住时，交出 0。
+参数：floor、numCarpets、carpetLen
+「面试时这样说」写的复杂度：时间 O(n²·numCarpets) · 空间 O(n·numCarpets)
+「面试时这样说」原文：原来的表只会处理一条直线，圈上的地毯可能绕回开头。关键一招：最好的铺法里一定有一条地毯的起点，把圈从那里剪开就成了不用绕的直线，原表格直接用；起点不知道，就把每个位置都剪一次试，取最小。时间 O(n²·numCarpets)，空间 O(n·numCarpets)。
+答案代码：
+```python
+class Solution:
+    def minimumWhiteTiles(self, floor: str, numCarpets: int, carpetLen: int) -> int:
+        n = len(floor)
+
+        if numCarpets * carpetLen >= n:
+            return 0
+
+        answer = n
+        for cut in range(n):
+            ring = floor[cut:] + floor[:cut]
+            dp = []
+            for k in range(numCarpets + 1):
+                dp.append([0] * (n + 1))
+
+            for i in range(1, n + 1):
+                dp[0][i] = dp[0][i - 1]
+                if ring[i - 1] == '1':
+                    dp[0][i] += 1
+            for k in range(1, numCarpets + 1):
+                for i in range(1, n + 1):
+
+                    skip = dp[k][i - 1]
+                    if ring[i - 1] == '1':
+                        skip += 1
+
+                    start = max(0, i - carpetLen)
+                    cover = dp[k - 1][start]
+                    dp[k][i] = min(skip, cover)
+            answer = min(answer, dp[numCarpets][n])
+        return answer
+```
+

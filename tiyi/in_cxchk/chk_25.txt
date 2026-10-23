@@ -1,0 +1,2634 @@
+=== ID: ext-expression-add-operators
+原题：282. Expression Add Operators（给表达式添加运算符）
+--- 卡 v3：🏢 大厂面试追问 2「数字不能拼在一起」
+原题 相邻的数字可以拼成一个多位数，比如 1 和 2 拼成 12 → 改成 每一位数字都要单独成一个数，不能拼在一起
+面试官问：如果规定数字不能拼在一起，每一位都是单独的数，代码要怎么改？
+题目：给你一串数字 `num` 和一个整数 `target`。在每两个相邻的数字之间，都放一个 +、- 或 *，数字不能拼成多位数。把所有算出来正好等于 `target` 的式子交出来，乘号要先算，顺序随便；没有就交出空列表。
+参数：num、target
+「面试时这样说」写的复杂度：时间 O(3^n × n) · 空间 O(n)
+「面试时这样说」原文：回溯的做法不变：一位一位往后搭式子，每个空隙试加、减、乘，用 `last` 让乘号先算。现在每次只切一位数字，每个空隙只有 3 种选择。时间 O(3^n × n)，除了答案以外空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def addOperatorsSingle(self, num: str, target: int) -> list[str]:
+        answers = []
+
+        def build(start, expression, value, last):
+            if start == len(num):
+                if value == target:
+                    answers.append(expression)
+                return
+            for end in range(start + 1, start + 2):
+                piece = num[start:end]
+
+                number = int(piece)
+                if start == 0:
+                    build(end, piece, number, number)
+                else:
+                    build(end, expression + '+' + piece, value + number, number)
+                    build(end, expression + '-' + piece, value - number, -number)
+
+                    build(end, expression + '*' + piece, value - last + last * number, last * number)
+        build(0, '', 0, 0)
+        return answers
+```
+--- 卡 v5：🏢 大厂面试追问 3「最少用几个运算符」
+原题 交出所有算出来正好等于 `target` 的式子 → 改成 不交式子，只交出这样的式子里最少用了几个运算符，一个式子也凑不出来交出 -1
+面试官问：如果不用把式子写出来，只要知道凑成 target 最少需要放几个运算符，怎么改？
+题目：`num` 是只有数字的字符串。在它的数字之间可以放 +、-、* 三种运算符，也可以不放（相邻的数字就拼成一个多位数，多位数不能以 0 开头）。乘号要先算。想让算出来的结果正好等于 `target`，最少要放几个运算符？凑不出来交出 -1。
+参数：num、target
+「面试时这样说」写的复杂度：时间 O(4^n) · 空间 O(n)
+「面试时这样说」原文：把所有式子拼出来再数运算符是浪费的。关键一招是搜索时不拼字符串，只带一个计数 `used`：每放一个运算符加 1，数字用完而且结果等于 target 时记下它，最后取最小。乘号仍然用 `last` 先算。数字之间有 4 种选择（不放、加、减、乘），最坏时间 O(4^n)，不拼式子，空间只有递归深度 O(n)。
+答案代码：
+```python
+class Solution:
+    def fewestOperators(self, num: str, target: int) -> int:
+        answers = []
+
+        def build(start, used, value, last):
+            if start == len(num):
+                if value == target:
+                    answers.append(used)
+                return
+            for end in range(start + 1, len(num) + 1):
+                piece = num[start:end]
+
+                if len(piece) > 1 and piece[0] == '0':
+                    break
+                number = int(piece)
+                if start == 0:
+                    build(end, 0, number, number)
+                else:
+                    build(end, used + 1, value + number, number)
+                    build(end, used + 1, value - number, -number)
+
+                    build(end, used + 1, value - last + last * number, last * number)
+        build(0, 0, 0, 0)
+        if len(answers) == 0:
+            return -1
+        return min(answers)
+```
+--- 卡 v6：🧭 方向练习 1「切成等差数列」
+原题 原题是在数字之间放运算符（+ - *），找出算出 `target` 的式子 → 改成 不放运算符，只把数字串切成至少三段，每段不能有前导零，相邻两段的差都一样
+面试官问：如果不放运算符，只把数字串切成几段，要求每段连起来是等差数列，怎么列出所有切法？
+题目：`num` 是一串数字。把它切成至少 3 段（不放运算符），每一段不能以 0 开头（单独的 0 可以），而且相邻两段的数的差都一样，比如 1,3,5,7 的差都是 2；差可以是 0 或负数。找出所有这样的切法，每种交出成用逗号隔开的字符串，顺序随意。
+参数：num
+「面试时这样说」写的复杂度：时间 O(n·2^n) · 空间 O(n)
+「面试时这样说」原文：切法最多有 2 的 n-1 次方种，每种都检查是笨办法。还是回溯，但边切边检查：第二段切出来就定下差，之后每一段必须等于上一段加差，不对就马上退回，砍掉整棵子树。最坏时间 O(n·2^n)，空间 O(n)（递归深度）。
+答案代码：
+```python
+class Solution:
+    def splitArithmetic(self, num: str) -> list[str]:
+        answers = []
+
+        def build(start, expression, value, last):
+            if start == len(num):
+                if expression.count(',') >= 2:
+                    answers.append(expression)
+                return
+            for end in range(start + 1, len(num) + 1):
+                piece = num[start:end]
+
+                if len(piece) > 1 and piece[0] == '0':
+                    break
+                number = int(piece)
+                if start == 0:
+                    build(end, piece, number, None)
+                elif last is None:
+                    build(end, expression + ',' + piece, number, number - value)
+                elif number - value == last:
+                    build(end, expression + ',' + piece, number, last)
+        build(0, '', 0, None)
+        return answers
+```
+--- 卡 v7：🧭 方向练习 2「加减凑目标的方法数」
+原题 用回溯把每一种放法都走一遍，列出所有式子 → 改成 只放 + 和 -，每个数最多两位，`num` 有几十上百位，只数有几种放法能凑成 `target`
+面试官问：如果只能放 + 和 -，`num` 有一百位，要数有多少种方法凑成 `target`，回溯还来得及吗？
+题目：`num` 是一串数字，最长一百位。把它切成若干个数（每个数最多两位，两位的数不能以 0 开头），在相邻的数之间放 + 或 -（第一个数前面不放符号）。问有多少种不同的放法，算出来正好等于 `target`？交出方法数。
+参数：num、target
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：回溯要走的路有指数条，位数一多就爆。可是很多路走到同一个位置、值也一样，后面完全一样，没必要重复。所以用动态规划，字典记（位置，值）对应的走法数。每个数最多两位，每个位置的值最多 O(n) 种，每种推 2 步，时间约 O(n²)，空间 O(n²)。
+答案代码：
+```python
+class Solution:
+    def countWays(self, num: str, target: int) -> int:
+        ways = [defaultdict(int) for _ in range(len(num) + 1)]
+        ways[0][0] = 1
+        for start in range(len(num)):
+            for value, count in ways[start].items():
+                for end in range(start + 1, len(num) + 1):
+                    piece = num[start:end]
+
+                    if len(piece) > 1 and piece[0] == '0':
+                        break
+                    if len(piece) > 2:
+                        break
+                    number = int(piece)
+                    if start == 0:
+                        ways[end][number] += count
+                    else:
+                        ways[end][value + number] += count
+                        ways[end][value - number] += count
+        return ways[len(num)][target]
+```
+--- 卡 u0：⬆️ 升级追问 1「从左往右数放法」
+原题 乘号不先算，从左往右算，要把每个算出 `target` 的式子都拼出来 → 改成 只数有几种放法，同一个（位置，现在的值）只算一次，数字串可以长一些
+面试官问：刚才从左往右算，如果只要数有几种放法，而且数字串比较长，同样的情况会被重复算很多遍，你怎么办？
+题目：给你一串数字 `num` 和目标数 `target`。在数字之间放 +、-、*（也可以不放，让数字连成多位数），这次不分先后，像简单的计算器一样从左往右一步一步算，比如 1+2*3 算成 3×3=9。交出有几种放法算出来正好等于 `target`。多位数不能用 0 开头。
+参数：num、target
+「面试时这样说」写的复杂度：时间 O(状态数 × n) · 空间 O(状态数)
+「面试时这样说」原文：从左往右算时，往后怎么选只取决于两样：走到第几位、现在算到多少，和前面怎么放的无关。所以把（位置，值）当钥匙存进 `seen`，同一个情况只算一次，返回「从这里往后有几种放法」。时间 O(状态数 × n)，空间 O(状态数)。
+答案代码：
+```python
+class Solution:
+    def countOperators(self, num: str, target: int) -> int:
+        seen = {}
+
+        def build(start, value):
+            if start == len(num):
+                return 1 if value == target else 0
+            if (start, value) in seen:
+                return seen[(start, value)]
+            total = 0
+            for end in range(start + 1, len(num) + 1):
+                piece = num[start:end]
+
+                if len(piece) > 1 and piece[0] == '0':
+                    break
+                number = int(piece)
+                if start == 0:
+                    total += build(end, number)
+                else:
+                    total += build(end, value + number)
+                    total += build(end, value - number)
+
+                    total += build(end, value * number)
+            seen[(start, value)] = total
+            return total
+        return build(0, 0)
+```
+--- 卡 u1：⬆️ 升级追问 2「乘号最少的式子」
+原题 乘号最多只能放 k 个，算出 `target` 的式子都交出 → 改成 不给 k 了：算出 `target` 的式子里，只交出乘号最少的那些，并列的都交出
+面试官问：刚才限制乘号最多 k 个，如果不给 k，而是要求乘号越少越好，你怎么找？
+题目：给你一串数字 `num` 和目标数 `target`。在数字之间放 +、-、*（也可以不放，让数字连成多位数），乘号要先算。算出来正好等于 `target` 的式子里，只交出乘号最少的那些（并列的都交出，顺序不限）；凑不出就交出空列表。多位数不能用 0 开头。
+参数：num、target
+「面试时这样说」写的复杂度：时间 O(4^n) · 空间 O(n)
+「面试时这样说」原文：之前要先知道 k，才知道乘号该限制到几个。现在不给 k：一边搜一边记下目前最少的乘号数 fewest，搜到的式子乘号更少就清空旧答案，一样多就加进去，乘号已经比 fewest 多的路直接剪掉。最坏仍要走遍所有放法，时间 O(4^n)，空间 O(n)（不算答案）。
+答案代码：
+```python
+class Solution:
+    def addOperators(self, num: str, target: int) -> list[str]:
+        answers = []
+        fewest = len(num)
+
+        def build(start, expression, value, last, stars):
+            nonlocal fewest
+            if stars > fewest:
+                return
+            if start == len(num):
+                if value == target:
+                    if stars < fewest:
+                        fewest = stars
+                        answers.clear()
+                    answers.append(expression)
+                return
+            for end in range(start + 1, len(num) + 1):
+                piece = num[start:end]
+
+                if len(piece) > 1 and piece[0] == '0':
+                    break
+                number = int(piece)
+                if start == 0:
+                    build(end, piece, number, number, stars)
+                else:
+                    build(end, expression + '+' + piece, value + number, number, stars)
+                    build(end, expression + '-' + piece, value - number, -number, stars)
+
+                    build(end, expression + '*' + piece, value - last + last * number, last * number, stars + 1)
+        build(0, '', 0, 0, 0)
+        return answers
+```
+
+=== ID: ext-online-stock-span
+原题：901. Online Stock Span（股票价格跨度）
+--- 卡 v6：🧭 方向练习 1「等到涨价的提醒」
+原题 往前看：问今天往前连着有几天价格不超过今天 → 改成 往后看：问每一天要等几天才出现更贵的价格，并在等到的那天交出来
+面试官问：如果不是问「往前连着几天」，而是问每一天要等几天才出现更贵的价格，而且价格是一天一天报来的，怎么做？
+题目：设计 `StockSpanner`。每一天都在等「以后第一个比自己价格更高的一天」。`next` 报今天的价格 `price`（日子从 0 开始数），交出一个列表：因为今天，刚刚等到更高价格的那些日子，各自等了几天（今天 − 它的日子），按日子从晚到早排；没有就交出 []。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(1) · 空间 O(n)
+「面试时这样说」原文：对每一天往后一个一个找更贵的，最坏要 O(n²)。改用单调栈：栈里放还没等到更贵价格的天，新价格来了，把比它低的天全部弹出，它们的等待天数一下子就算出来了。每一天最多进栈、出栈一次，n 天总共 O(n) 时间，平均每次 O(1)，空间 O(n)。
+答案代码：
+```python
+class StockSpanner:
+
+    def __init__(self):
+        self.stack = []
+        self.today = 0
+
+    def next(self, price: int) -> List[int]:
+        waits = []
+        while self.stack and self.stack[-1][0] < price:
+            old_price, old_day = self.stack.pop()
+            waits.append(self.today - old_day)
+        self.stack.append((price, self.today))
+        self.today += 1
+        return waits
+```
+--- 卡 u1：⬆️ 升级追问 2「围成一圈的最长一段」
+原题 日子排成一排，头尾不相连：左右各数一遍，以今天为最高价的最长一段 → 改成 日子首尾相接围成一圈，一段可以绕过头尾，最长不超过一整圈
+面试官问：如果这些日子不是排成一排，而是首尾相接围成一圈，一段可以绕过头尾，你怎么改？
+题目：设计 `StockSpanner`。里面已经有原题的 `next`，可以直接用。再加一个 `longestWindows`：给一排价格 `prices`，日子首尾相接围成一圈（最后一天的后面是第一天）。对每一天，交出包含这一天、没有哪天比它贵（可以并列）的最长连续一段有几天，一段最多绕一整圈。交出一排数。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：上一张卡：从左扫一遍得到每天往左能数几天，从右扫一遍得到往右能数几天，合起来减 1。围成一圈时，把价格接成两倍长再扫：第二份的每一天往左能看到整圈，第一份的每一天往右能看到整圈。每边最多取 n，合起来也最多 n。时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class StockSpanner:
+
+    def __init__(self):
+        self.stack = []
+
+    def next(self, price: int) -> int:
+        span = 1
+        while self.stack and self.stack[-1][0] <= price:
+            old_price, old_span = self.stack.pop()
+            span += old_span
+        self.stack.append((price, span))
+        return span
+
+    def longestWindows(self, prices: List[int]) -> List[int]:
+        n = len(prices)
+        self.stack = []
+        before = []
+        for price in prices + prices:
+            before.append(self.next(price))
+
+        self.stack = []
+        after = []
+        for price in reversed(prices + prices):
+            after.append(self.next(price))
+        after.reverse()
+
+        return [min(n, min(before[n + i], n) + min(after[i], n) - 1) for i in range(n)]
+```
+
+=== ID: ext-car-fleet-ii
+原题：1776. Car Fleet II（车队 II）
+--- 卡 v2：🏢 大厂面试追问「第 t 秒有几个车队」
+原题 交出每辆车几秒后追上它前面的车 → 改成 再给一个时间 `t`，交出第 `t` 秒的时候路上一共有几个车队
+面试官问：如果要问第 `t` 秒的时候路上一共有几个车队，你怎么改？
+题目：一条路上的车都往同一个方向开，`cars[i]` 是第 i 辆车的 [位置, 速度]，按位置从小到大排好。后车追上前车就并在一起，按前车的速度走，并在一起的车算一个车队。给你一个时间 `t`（整数秒），交出第 `t` 秒的时候路上一共有几个车队（正好在第 `t` 秒追上的也算并在一起了）。
+参数：cars、t
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：先用原题的单调栈算出每辆车追上前车的时间，再数一数到第 `t` 秒还没追上的车：每辆这样的车领着一个车队。单调栈 O(n)，再扫一遍也是 O(n)，所以时间 O(n)，空间 O(n)。如果要回答很多个不同的 `t`，可以把时间排好序再二分查找。
+答案代码：
+```python
+class Solution:
+    def countFleets(self, cars: List[List[int]], t: int) -> int:
+        n = len(cars)
+        answer = [-1.0] * n
+
+        stack = []
+        for i in range(n - 1, -1, -1):
+            position = cars[i][0]
+            speed = cars[i][1]
+            while stack:
+                j = stack[-1]
+                ahead_position = cars[j][0]
+                ahead_speed = cars[j][1]
+                if speed > ahead_speed:
+                    meet_time = (ahead_position - position) / (speed - ahead_speed)
+
+                    if answer[j] == -1 or meet_time <= answer[j]:
+                        answer[i] = meet_time
+                        break
+
+                stack.pop()
+            stack.append(i)
+        fleets = 0
+        for meet in answer:
+            if meet == -1 or meet > t:
+                fleets += 1
+        return fleets
+```
+--- 卡 v3：🏢 大厂面试追问 2「第一次撞车是几秒」
+原题 交出每辆车几秒后追上它前面的车（一排时间） → 改成 只交出整条路上第一次撞车是第几秒，一次都没有就交出 `-1.0`
+面试官问：如果只想知道路上第一次撞车是在第几秒，你怎么改？
+题目：路上的车朝同一个方向开，`cars` 里每辆车是 [位置, 速度]，按位置从小到大排好。后面的车追上前面的车后，两辆车并成一个车队，一起按前车的速度开。请交出整条路上第一次有车追上前车是第几秒；一次都没有，就交出 `-1.0`。
+参数：cars
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题的单调栈（一摞盘子）已经把每辆车追上前车的时间都算进 `answer` 了，我最后只要从里面挑出最小的那个。时间 O(n)，空间 O(n)。再追问的话：车不能互相穿过，第一次撞车只会发生在挨着的两辆车之间，只比相邻两辆就行，空间能降到 O(1)。
+答案代码：
+```python
+class Solution:
+    def getFirstCollision(self, cars: List[List[int]]) -> float:
+        n = len(cars)
+        answer = [-1.0] * n
+
+        stack = []
+        for i in range(n - 1, -1, -1):
+            position = cars[i][0]
+            speed = cars[i][1]
+            while stack:
+                j = stack[-1]
+                ahead_position = cars[j][0]
+                ahead_speed = cars[j][1]
+                if speed > ahead_speed:
+                    meet_time = (ahead_position - position) / (speed - ahead_speed)
+
+                    if answer[j] == -1 or meet_time <= answer[j]:
+                        answer[i] = meet_time
+                        break
+
+                stack.pop()
+            stack.append(i)
+        first = -1.0
+        for t in answer:
+            if t != -1 and (first == -1 or t < first):
+                first = t
+        return first
+```
+--- 卡 v5：🏢 大厂面试追问 3「车队数降到m个」
+原题 原题 交出每辆车几秒后追上它前面的车（一排时间） → 改成 追上后合成一个车队，再给一个 `m`，交出车队数第一次降到 `m` 个或更少是第几秒
+面试官问：如果问路上的车队数第一次降到 m 个或更少，是在第几秒，你怎么改？
+题目：给你 `cars`，每辆车是 [位置, 速度]，位置从小到大排好，都朝同一个方向开。追上前车后两辆车合成一个车队，按前车的速度一起开。一开始每辆车自己一队。再给一个整数 `m`，问车队数第一次变成 `m` 个或更少，是第几秒？一开始就不超过 `m` 个交出 `0.0`，永远降不到交出 `-1.0`。
+参数：cars、m
+「面试时这样说」写的复杂度：时间 O(n log n) · 空间 O(n)
+「面试时这样说」原文：原题要的是每辆车自己的追上时间，这里要的是整条路上第几次追上。关键一招：每追上一次车队就少一个，所以降到 m 个，就是第 n-m 次追上。先用原题的栈 O(n) 算出每辆车的追上时间，把能追上的排序，取第 n-m 个。排序最慢，时间 O(n log n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def timeToFleets(self, cars: List[List[int]], m: int) -> float:
+        n = len(cars)
+        answer = [-1.0] * n
+
+        stack = []
+        for i in range(n - 1, -1, -1):
+            position = cars[i][0]
+            speed = cars[i][1]
+            while stack:
+                j = stack[-1]
+                ahead_position = cars[j][0]
+                ahead_speed = cars[j][1]
+                if speed > ahead_speed:
+                    meet_time = (ahead_position - position) / (speed - ahead_speed)
+
+                    if answer[j] == -1 or meet_time <= answer[j]:
+                        answer[i] = meet_time
+                        break
+
+                stack.pop()
+            stack.append(i)
+        need = n - m
+        if need <= 0:
+            return 0.0
+        times = sorted(t for t in answer if t != -1)
+        if len(times) < need:
+            return -1.0
+        return times[need - 1]
+```
+--- 卡 v6：🧭 方向练习 1「到终点时的车速」
+原题 路一直开下去没有终点，问每辆车几秒后追上前面的车 → 改成 路有终点 `target`：追上前面的车队就一起慢下来，交出每辆车到终点时的速度
+面试官问：如果路有一个终点，后面的车追上前面的车队就一起慢下来，那每辆车到终点的时候速度各是多少？
+题目：一条路上有若干辆车，都朝终点 `target` 开。`cars[i]` 是 [位置, 速度]，位置各不相同、从小到大排好，都小于 `target`，编号大的车更靠前。后面的车追上前面的车或车队后，就跟着它们慢下来，速度变成前面那辆的；正好在终点追上也算追上。交出一排数：每辆车到终点时的速度。
+参数：cars、target
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：一辆一辆去追前面的车，要模拟很多次相遇，很麻烦。有了终点就简单了：算出每辆车到终点要多久，只和最近的车队头比，不比它长就追得上，速度跟它一样，否则自己当新车队头。从前往后扫一遍，用整数乘法比较，时间 O(n)，空间 O(1)（不算答案）。
+答案代码：
+```python
+class Solution:
+    def finalSpeeds(self, cars: List[List[int]], target: int) -> List[int]:
+        n = len(cars)
+        answer = [0] * n
+
+        j = -1
+        for i in range(n - 1, -1, -1):
+            position = cars[i][0]
+            speed = cars[i][1]
+            answer[i] = speed
+            if j != -1:
+                ahead_position = cars[j][0]
+                ahead_speed = cars[j][1]
+                if (target - position) * ahead_speed <= (target - ahead_position) * speed:
+                    answer[i] = ahead_speed
+                    continue
+            j = i
+        return answer
+```
+
+=== ID: ext-count-collisions-on-a-road
+原题：2211. Count Collisions on a Road（统计道路上的碰撞次数）
+--- 卡 v2：🏢 大厂面试追问「从左往右看一遍」
+原题 整排车一次全给你，可以先从最右边往回跳过往右开的车 → 改成 车从左往右一辆一辆报给你，只能看一遍，不能先跑到最右边往回看
+面试官问：如果车是从左往右一辆一辆报给你的，你只能看一遍、不能回头，还能算出来吗？
+题目：一排车 `directions`：L 往左开，R 往右开，S 停着；迎面相撞记 2 次，撞上停着的车记 1 次，撞完的车都停下。车是从左往右一辆一辆报给你的：你只能从左往右看一遍，不能先跑到最右边往回看。算出一共记几次。
+参数：directions
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：还是「每辆最后撞上东西的车正好记 1 次」，只是改成一遍扫描：开头的 L 跳过，R 先记个数等着，碰到 L 或 S 就把等着的 R 一次结清，L 自己也记 1。只看一遍，时间 O(n)，空间 O(1)，车流再长也不用存下来。
+答案代码：
+```python
+class Solution:
+    def countCollisions(self, directions: str) -> int:
+        n = len(directions)
+
+        left = 0
+        while left < n and directions[left] == 'L':
+            left += 1
+
+        waiting = 0
+
+        count = 0
+        for i in range(left, n):
+            if directions[i] == 'R':
+                waiting += 1
+            else:
+                count += waiting
+                waiting = 0
+                if directions[i] != 'S':
+                    count += 1
+        return count
+```
+--- 卡 v3：🏢 大厂面试追问 2「哪几辆车会撞」
+原题 数一数一共撞了几次（迎面撞记 2 次） → 改成 交出所有会撞车的车的编号，从小到大
+面试官问：如果不只要知道撞了几次，还要说出是哪几辆车撞了，你怎么改？
+题目：一排车 `directions`：L 往左开，R 往右开，S 停着，撞上东西的车都停下不动。请交出所有会撞上东西的车的编号（从 0 开始数，从小到大）。原来就停着的 S 自己不算会撞车；一辆都不撞，就交出 []。
+参数：directions
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：还是原题的两根手指：跳过最左边的 L 和最右边的 R，它们永远撞不上。中间每辆开着的车都会撞，所以不再数数，而是把它的编号记进名单。一遍扫描，时间 O(n)，空间 O(n)（名单最多 n 个）。如果只要个数，用一个计数就行，空间能降到 O(1)。
+答案代码：
+```python
+class Solution:
+    def crashedCars(self, directions: str) -> List[int]:
+        n = len(directions)
+
+        left = 0
+        while left < n and directions[left] == 'L':
+            left += 1
+
+        right = n - 1
+        while right >= 0 and directions[right] == 'R':
+            right -= 1
+
+        crashed = []
+        for i in range(left, right + 1):
+            if directions[i] != 'S':
+                crashed.append(i)
+        return crashed
+```
+--- 卡 v5：🏢 大厂面试追问 3「从每一辆开始上路」
+原题 原题 整排车一起上路，交出一个总撞车次数 → 改成 对每个 k，只让从第 k 辆到最后一辆上路，交出每个 k 的撞车次数（一排数）
+面试官问：如果要对每个 k 都说出「只让第 k 辆到最后一辆上路」会撞几次，怎么避免每个 k 都重算一遍？
+题目：一排车用字符串 `directions` 表示：L 往左开，R 往右开，S 停着。迎面相撞各记 1 次，开着的车撞上停着的车记 1 次，撞完都停下。如果只让第 k 辆到最后一辆车上路（前面的车都不在），一共会撞几次？对每个 k 都回答，交出一排数，第 k 个数对应从第 k 辆开始（从 0 数）。
+参数：directions
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：每个起点都重数一遍，一次 O(n)，总共 O(n²)。关键一招：先砍一次右边那串 R，再从右往左走，用 `count` 累加开着的车。起点是 L 就逃走，答案抄下一个起点的；是 R 或 S，答案就是 `count`。每辆车只看一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def collisionsFromEach(self, directions: str) -> List[int]:
+        n = len(directions)
+
+        right = n - 1
+        while right >= 0 and directions[right] == 'R':
+            right -= 1
+
+        answer = [0] * (n + 1)
+        count = 0
+        for i in range(right, -1, -1):
+            if directions[i] != 'S':
+                count += 1
+            if directions[i] == 'L':
+                answer[i] = answer[i + 1]
+            else:
+                answer[i] = count
+        return answer[:n]
+```
+--- 卡 v7：🧭 方向练习 2「第一次撞车几秒」
+原题 只数一共撞了几次，不管车在哪里、开多快 → 改成 给出每辆车的位置和速度（往右 `a`、往左 `b`），交出第一次撞车发生在第几秒
+面试官问：如果每辆车有自己的位置，往右和往左的速度不一样，第一次撞车是第几秒？
+题目：一排车，`directions` 里 R 是往右开、L 是往左开、S 是停着；`positions` 是每辆车的位置，各不相同、从小到大。往右的车每秒开 `a` 格，往左的车每秒开 `b` 格。交出第一次撞车发生在第几秒（小数），一直撞不上就交出 -1.0。
+参数：directions、positions、a、b
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(1)
+「面试时这样说」原文：把每一对车都算一遍相遇时间是 O(n²)。第一次撞车之前，车的先后顺序不会变，所以最早相遇的一对一定是相邻的两辆，只算 n − 1 对，取最小。再跳过两头逃走的车，扫一遍，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def firstCollision(self, directions: str, positions: List[int], a: int, b: int) -> float:
+        n = len(directions)
+
+        left = 0
+        while left < n and directions[left] == 'L':
+            left += 1
+
+        right = n - 1
+        while right >= 0 and directions[right] == 'R':
+            right -= 1
+
+        first = -1.0
+        for i in range(left, right):
+            gap = positions[i + 1] - positions[i]
+            pair = directions[i] + directions[i + 1]
+            if pair == 'RL':
+                time = gap / (a + b)
+            elif pair == 'RS':
+                time = gap / a
+            elif pair == 'SL':
+                time = gap / b
+            else:
+                continue
+            if first == -1.0 or time < first:
+                first = time
+        return first
+```
+
+=== ID: ext-maximal-rectangle
+原题：85. Maximal Rectangle（最大矩形）
+--- 卡 v2：🏢 大厂面试追问「全是 1 的长方形有几个」
+原题 找一块全是「1」的长方形，交出最大的面积 → 改成 数一数一共有几块全是「1」的长方形（位置或大小不同就算不同的块）
+面试官问：如果不要最大的那块，而是数一数一共有几块全是 1 的长方形，你怎么改？
+题目：给你一张只有「0」和「1」的格子表 `matrix`。横平竖直、里面全是「1」的长方形（一格也算），一共有几块？只要位置或大小不一样，就算不同的块。交出块数，一个「1」都没有就交出 0。
+参数：matrix
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：还是按行叠成柱状图，再用单调栈。弹出一根柱子时，它当最矮的那段能往左、往右伸多远就知道了，用「左边几种 × 右边几种 × 高度」算出以它为最矮的长方形个数。每行 O(n)，时间 O(m×n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def countRectangles(self, matrix: list[list[str]]) -> int:
+        cols = len(matrix[0])
+        heights = [0] * cols
+        best = 0
+        for row in matrix:
+
+            for j in range(cols):
+                if row[j] == "1":
+                    heights[j] = heights[j] + 1
+                else:
+                    heights[j] = 0
+            count = self.countInHistogram(heights)
+            best = best + count
+        return best
+
+    def countInHistogram(self, heights):
+        bars = heights + [0]
+        stack = []
+        best = 0
+        for i in range(len(bars)):
+            while stack and bars[stack[-1]] >= bars[i]:
+                top = stack.pop()
+                if stack:
+                    left = stack[-1] + 1
+                else:
+                    left = 0
+                starts = top - left + 1
+                best = best + bars[top] * starts * (i - top)
+            stack.append(i)
+        return best
+```
+--- 卡 v3：🏢 大厂面试追问 2「最长的围栏」
+原题 交出全是 1 的长方形里最大的面积 → 改成 交出全是 1 的长方形里最大的周长，没有 1 就交出 0
+面试官问：如果不问最大面积，而是问全是 1 的长方形里最大的周长是多少，你怎么改？
+题目：给你一张由 "0" 和 "1" 组成的格子表 `matrix`。在所有只含 "1" 的长方形里，找周长最大的，交出这个周长（高 h、宽 w 的长方形，周长是 2×(h+w)）。一个 "1" 都没有，就交出 0。
+参数：matrix
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(n)
+「面试时这样说」原文：还是原题的柱状图招数：一行一行往上摞，用栈（一摞盘子）找出每根柱子能画的最宽的长方形。算出高和宽以后，不算面积，改算周长 2×(高+宽)，注意高度为 0 的柱子不算长方形。时间 O(m×n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def maximalPerimeter(self, matrix: list[list[str]]) -> int:
+        cols = len(matrix[0])
+        heights = [0] * cols
+        best = 0
+        for row in matrix:
+
+            for j in range(cols):
+                if row[j] == "1":
+                    heights[j] = heights[j] + 1
+                else:
+                    heights[j] = 0
+            area = self.largestInHistogram(heights)
+            best = max(best, area)
+        return best
+
+    def largestInHistogram(self, heights):
+        bars = heights + [0]
+        stack = []
+        best = 0
+        for i in range(len(bars)):
+            while stack and bars[stack[-1]] >= bars[i]:
+                top = stack.pop()
+                if stack:
+                    left = stack[-1] + 1
+                else:
+                    left = 0
+                width = i - left
+                if bars[top] > 0:
+                    best = max(best, 2 * (bars[top] + width))
+            stack.append(i)
+        return best
+```
+--- 卡 v5：🏢 大厂面试追问 3「盖住某格的最大长方形」
+原题 原题 全是「1」的长方形，放在表格哪里都行 → 改成 长方形必须盖住指定的格子（第 `r` 行第 `c` 列），交出这样的最大面积
+面试官问：如果要求这个全是 1 的长方形必须盖住某一个指定的格子，你怎么改？
+题目：给你一张由「0」和「1」组成的表格 `matrix`，再给一个格子的位置：第 `r` 行第 `c` 列（都从 0 数）。找一块全是「1」、并且盖住这个格子的长方形，交出它最大能有几个格子。这个格子本身是「0」就交出 0。
+参数：matrix、r、c
+「面试时这样说」写的复杂度：时间 O(行×列) · 空间 O(列)
+「面试时这样说」原文：原题每行用栈找最大长方形，这里长方形必须盖住指定格子。关键一招：底在第 i 行时，往上至少要 need = i-r+1 行高，所以只能用不矮于 need 的柱子；从第 c 列出发，每次往更高的邻居撑一格，边撑边记最矮的柱子和面积。每行撑一遍是 O(列数)，总共时间 O(行×列)，额外空间 O(列)。
+答案代码：
+```python
+class Solution:
+    def maximalRectangleAt(self, matrix: list[list[str]], r: int, c: int) -> int:
+        cols = len(matrix[0])
+        heights = [0] * cols
+        best = 0
+        for i, row in enumerate(matrix):
+
+            for j in range(cols):
+                if row[j] == "1":
+                    heights[j] = heights[j] + 1
+                else:
+                    heights[j] = 0
+            if i >= r:
+                area = self.largestAround(heights, c, i - r + 1)
+                best = max(best, area)
+        return best
+
+    def largestAround(self, heights, c, need):
+        if heights[c] < need:
+            return 0
+        left = c
+        right = c
+        smallest = heights[c]
+        best = smallest
+        while True:
+            go_left = left > 0 and heights[left - 1] >= need
+            go_right = right < len(heights) - 1 and heights[right + 1] >= need
+            if not go_left and not go_right:
+                break
+            if go_left and (not go_right or heights[left - 1] >= heights[right + 1]):
+                left -= 1
+            else:
+                right += 1
+            smallest = min(smallest, heights[left], heights[right])
+            best = max(best, smallest * (right - left + 1))
+        return best
+```
+
+=== ID: ext-maximum-score-of-a-good-subarray
+原题：1793. Maximum Score of a Good Subarray（好子数组的最大分数）
+--- 卡 v2：🏢 大厂面试追问「最高分是哪一段」
+原题 只要交出最高能得几分 → 改成 交出得分最高的那一段左右两头的位置；分数一样高时交出最短的那段
+面试官问：如果除了最高分，还要交出那一段是从哪到哪，你怎么改？
+题目：给你一排正整数 `nums` 和一个位置 `k`。选一段包含位置 `k` 的连续数字，分数 = 这段里最小的数 × 这段有几个数。交出得分最高的那一段的 [左端位置, 右端位置]（位置从 0 数）；有好几段分数一样高时，交出最短的那段（这样的段只有一个）。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：还是双指针从 `k` 往两边贪心地扩，每扩一步更新最小值和分数，分数严格变大时记下当前区间。只多记两个下标，时间 O(n)，空间 O(1)。如果再追问不用包含 `k`、任意一段都行，就变成柱状图里的最大矩形，用单调栈做。
+答案代码：
+```python
+class Solution:
+    def bestRange(self, nums: List[int], k: int) -> List[int]:
+        n = len(nums)
+        left = k
+        right = k
+        smallest = nums[k]
+        best = nums[k]
+        where = [k, k]
+        while left > 0 or right < n - 1:
+
+            if left == 0:
+                right += 1
+            elif right == n - 1:
+                left -= 1
+            elif nums[left - 1] < nums[right + 1]:
+                right += 1
+            else:
+                left -= 1
+            smallest = min(smallest, nums[left], nums[right])
+            if smallest * (right - left + 1) > best:
+                best = smallest * (right - left + 1)
+                where = [left, right]
+        return where
+```
+--- 卡 v3：🏢 大厂面试追问 2「至少 m 个数」
+原题 这一段多长都可以，只要包含位置 `k` → 改成 这一段至少要有 `m` 个数
+面试官问：如果这一段至少要有 m 个数才算数，你怎么改？
+题目：给你一排数 `nums`、一个位置 `k` 和一个数 `m`。选一段连着的数，要包含位置 `k`，而且至少有 `m` 个数（`m` 不小于 2，不超过 `nums` 的个数）。这一段的分数是：里面最小的数 × 这一段有几个数。交出最高能得几分。
+参数：nums、k、m
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：还是原题的往大的邻居撑：每次撑一格，最小的数是尽量大的。区别是只有框里的数够 m 个，才拿它的分数去比，所以 `best` 一开始记 0。每一种长度下，这样撑出来的框最小数都是最大的，所以不会漏掉。时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maximumScoreAtLeast(self, nums: List[int], k: int, m: int) -> int:
+        n = len(nums)
+        left = k
+        right = k
+        smallest = nums[k]
+        best = 0
+        while left > 0 or right < n - 1:
+
+            if left == 0:
+                right += 1
+            elif right == n - 1:
+                left -= 1
+            elif nums[left - 1] < nums[right + 1]:
+                right += 1
+            else:
+                left -= 1
+            smallest = min(smallest, nums[left], nums[right])
+            if right - left + 1 >= m:
+                best = max(best, smallest * (right - left + 1))
+        return best
+```
+--- 卡 v5：🏢 大厂面试追问 3「围成一圈的好子数组」
+原题 原题 数排成一排，选的一段不能越过头和尾 → 改成 数首尾相接围成一圈，选的一段可以绕过头尾接着拿，最多拿一整圈
+面试官问：如果这些数是首尾相接围成一圈的，选的一段可以绕过头尾，你怎么改？
+题目：给你一圈整数 `nums`：最后一个数的右边是第一个，第一个的左边是最后一个。再给一个位置 `k`。选一段连着的数，要包含位置 `k`，可以绕过头尾接着拿，但同一个位置不能拿两次（最多一整圈）。分数 = 这一段里最小的数 × 这一段有几个数，交出最高的分数。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：排成一排时，到了头只能往另一边撑。围成一圈就没有头：把邻居位置都 `% n` 绕回来，框里不满 n 个数就继续，其余和原题一样。每次装进一个邻居，每个位置最多装一次，一共撑 n-1 步，每步 O(1)，所以时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maximumScoreCircular(self, nums: List[int], k: int) -> int:
+        n = len(nums)
+        left = k
+        right = k
+        smallest = nums[k]
+        best = nums[k]
+        while right - left + 1 < n:
+
+            if nums[(left - 1) % n] < nums[(right + 1) % n]:
+                right += 1
+            else:
+                left -= 1
+            smallest = min(smallest, nums[left % n], nums[right % n])
+            best = max(best, smallest * (right - left + 1))
+        return best
+```
+--- 卡 v7：🧭 方向练习 2「最小值乘总和」
+原题 分数 = 这一段里最小的数 × 这一段有几个数 → 改成 分数 = 这一段里最小的数 × 这一段所有数加起来的和
+面试官问：如果分数改成「这一段里最小的数 × 这一段所有数的和」（数都是正的），原来往大邻居撑的做法还对吗？
+题目：给你一排正整数 `nums` 和一个位置 `k`。选一段连续的数字，一定要包含位置 `k`（位置从 0 数）。分数 = 这一段里最小的数 × 这一段所有数加起来的和。交出最高的分数。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：数都是正的，所以包含 k 且最小值是 m 的最好一段，就是从 k 往两边撑到所有数都不小于 m 的最长一段，往大邻居撑的过程里一定会经过它。只要在撑的时候顺手维护框里的和，每一步算 最小值 × 和，取最大。每一步 O(1)，一共 n − 1 步，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maximumScore(self, nums: List[int], k: int) -> int:
+        n = len(nums)
+        left = k
+        right = k
+        smallest = nums[k]
+        total = nums[k]
+        best = nums[k] * total
+        while left > 0 or right < n - 1:
+
+            if left == 0:
+                right += 1
+                total += nums[right]
+            elif right == n - 1:
+                left -= 1
+                total += nums[left]
+            elif nums[left - 1] < nums[right + 1]:
+                right += 1
+                total += nums[right]
+            else:
+                left -= 1
+                total += nums[left]
+            smallest = min(smallest, nums[left], nums[right])
+            best = max(best, smallest * total)
+        return best
+```
+--- 卡 u0：⬆️ 升级追问 1「只含两个位置之一」
+原题 这一段要同时包含位置 `k` 和位置 `j`（`k` 不大于 `j`） → 改成 这一段要正好包含 `k`、`j` 其中一个：含 `k` 就不能含 `j`，含 `j` 就不能含 `k`
+面试官问：如果窗口要正好包含 k、j 两个位置里的一个（不能两个都含），你怎么改？
+题目：给你一排正整数 `nums` 和两个位置 `k`、`j`（`k` 比 `j` 小）。选一段连续的数，要正好包含 `k` 和 `j` 中的一个，不能两个都包含，也不能两个都不含。分数 = 这段里最小的数 × 这段有几个数。最高能得几分？
+参数：nums、k、j
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：同时包含两个位置的做法，是把窗口从 [k, j] 往外撑。现在是「正好含一个」：含 k 不含 j，就是在 0 到 j-1 里从 k 往外撑；含 j 不含 k，就是在 k+1 到末尾里从 j 往外撑。把原题的撑法写成带左右边界的方法，各撑一遍，取大的。时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maximumScore(self, nums: List[int], k: int, j: int) -> int:
+        n = len(nums)
+        return max(self.expand(nums, k, 0, j - 1), self.expand(nums, j, k + 1, n - 1))
+
+    def expand(self, nums, start, low, high):
+        left = start
+        right = start
+        smallest = nums[start]
+        best = nums[start]
+        while left > low or right < high:
+
+            if left == low:
+                right += 1
+            elif right == high:
+                left -= 1
+            elif nums[left - 1] < nums[right + 1]:
+                right += 1
+            else:
+                left -= 1
+            smallest = min(smallest, nums[left], nums[right])
+            best = max(best, smallest * (right - left + 1))
+        return best
+```
+--- 卡 u1：⬆️ 升级追问 2「左右相差不超过d」
+原题 `k` 必须正好在这一段正中间，左右各取的个数一样多 → 改成 `k` 不必在正中间，左右各取的个数可以不一样，但相差不能超过 `d`
+面试官问：如果 k 不必正好在中间，只要求左右取的个数相差不超过 d，你怎么改？
+题目：给你一排数 `nums`、一个位置 `k` 和一个数 `d`。选一段连着的数，要包含位置 `k`：`k` 左边取的个数和右边取的个数相差不能超过 `d`，也不能超出这一排。这一段的分数是：里面最小的数 × 这一段有几个数。交出最高能得几分。`d` 是 0 时，就是 `k` 正好在正中间。
+参数：nums、k、d
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：要求正好居中时，左右一起一步一步扩。现在允许相差 d，窗口就不一定对称了。仍用原题的贪心往外撑（每次吃较大的邻居），这样每个最小值对应的最大窗口都会经过；每经过一个，把长的一边砍到「短的一边加 d」，用当前最小值乘这个长度更新答案。时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maximumScoreBalanced(self, nums: List[int], k: int, d: int) -> int:
+        n = len(nums)
+        left = k
+        right = k
+        smallest = nums[k]
+        best = nums[k]
+        while left > 0 or right < n - 1:
+
+            if left == 0:
+                right += 1
+            elif right == n - 1:
+                left -= 1
+            elif nums[left - 1] < nums[right + 1]:
+                right += 1
+            else:
+                left -= 1
+            smallest = min(smallest, nums[left], nums[right])
+            left_take = min(k - left, right - k + d)
+            right_take = min(right - k, k - left + d)
+            best = max(best, smallest * (left_take + right_take + 1))
+        return best
+```
+
+=== ID: ext-remove-all-adjacent-duplicates-in-string-ii
+原题：1209. Remove All Adjacent Duplicates in String II（删除字符串中的所有相邻重复项 II）
+--- 卡 v2：🏢 大厂面试追问「每一步还剩几个」
+原题 等所有字母都读完，交出最后剩下的字符串 → 改成 字母一个一个打进来，每打进一个，就交出这时还剩几个字母（交出一排数）
+面试官问：如果字母是一个一个打进来的，每打一个就要马上说出现在还剩几个字母，你怎么改？
+题目：像消消乐：字母一个一个打进来，只要有 `k` 个一样的字母挨在一起，就马上把它们消掉、两边接上，一直消到消不动。给你打字的顺序 `s`，每打进一个字母（消完以后），都记下这时还剩几个字母。交出这一排数。
+参数：s、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：还是栈里存（字母, 连续个数），够 `k` 个就弹出；另外维护当前长度，进一个字母加 1，弹出一组减 `k`，每一步记下来。每个字母进出栈各一次，时间 O(n)，空间 O(n)。如果还要随时交出剩下的字符串，就要按需从栈里拼，不能每次都拼一遍。
+答案代码：
+```python
+class Solution:
+    def lengthsAfterEach(self, s: str, k: int) -> List[int]:
+        stack = []
+        length = 0
+        lengths = []
+        for ch in s:
+            length += 1
+            if stack and stack[-1][0] == ch:
+                stack[-1][1] += 1
+                if stack[-1][1] == k:
+                    stack.pop()
+                    length -= k
+            else:
+                stack.append([ch, 1])
+            lengths.append(length)
+        return lengths
+```
+--- 卡 v3：🏢 大厂面试追问 2「能不能全消完」
+原题 交出消到消不动以后剩下的字符串 → 改成 只问能不能全部消完，全消完交出 True，还有剩的交出 False
+面试官问：如果不要剩下的字符串，只想知道能不能一个字母都不剩地全消掉，你怎么改？
+题目：给你一个字符串 `s` 和一个整数 `k`。只要有 `k` 个一样的字母挨在一起，就把它们删掉、两边接上，一直删到删不动为止。如果最后一个字母都不剩，交出 True，否则交出 False。
+参数：s、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：还是原题的栈（一摞盘子）：每个盘子记字母和连着几个，够 k 个就拿走。读完以后不用拼字符串，只看盘子是不是空的，空的就是全消掉。时间 O(n)，空间 O(n)。再追问的话，盘子里存的是分段后的字母，最坏情况下要存 n 个。
+答案代码：
+```python
+class Solution:
+    def canRemoveAll(self, s: str, k: int) -> bool:
+        stack = []
+        for ch in s:
+            if stack and stack[-1][0] == ch:
+                stack[-1][1] += 1
+                if stack[-1][1] == k:
+                    stack.pop()
+            else:
+                stack.append([ch, 1])
+        return len(stack) == 0
+```
+--- 卡 v6：🧭 方向练习 1「两两消除的先后」
+原题 连着 `k` 个一样的字母才删，要数个数，交出剩下的字符串 → 改成 只要两个一样的字母相邻就一起消掉，不用数个数；改成交出消掉的字母，按消掉的先后排好
+面试官问：如果规则改成只要有两个一样的字母挨着就消，而且要问消掉的字母是按什么顺序消的，你怎么做？
+题目：给你一个只有小写字母的字符串 `s`。从左到右一个一个读：新读到的字母，如果和前面还没消掉的最后一个字母一样，这两个字母就一起消掉。交出消掉的字母，按消掉的先后顺序连成一个字符串（每消掉一对，只写一个字母）。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题要数连着几个，栈里放 [字母, 次数]。现在只消两个，栈里直接放字母，看栈顶一样就 `pop`，并把字母记进答案。每个字母最多进栈一次、出栈一次，所以时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def removeDuplicates(self, s: str) -> str:
+        stack = []
+        gone = []
+        for ch in s:
+            if stack and stack[-1] == ch:
+                stack.pop()
+                gone.append(ch)
+            else:
+                stack.append(ch)
+        return ''.join(gone)
+```
+--- 卡 v7：🧭 方向练习 2「对称字母互相抵消」
+原题 只有连着 `k` 个一样的字母才会被删，要数个数 → 改成 相邻两个字母在字母表里「对称」（第 i 个和倒数第 i 个，比如 a 和 z）就互相抵消，不数个数
+面试官问：如果不是两个一样的字母才消，而是「对称」的两个字母（比如 a 和 z）才互相抵消，你怎么改？
+题目：给你一个只有小写字母的字符串 `s`。相邻两个字母如果在字母表里是对称的（a 和 z、b 和 y、c 和 x……m 和 n，前后顺序都可以），它们就互相抵消，两边接上，一直抵消到不能再抵消。交出剩下的字符串。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题要数连着几个。现在只看相邻两个，仍用栈：新来的字母和栈顶合得上就弹出，合不上就压进去，「合得上」写成小函数。这种抵消不分先后，结果只有一个。每个字母最多进出栈各一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def removeDuplicates(self, s: str) -> str:
+        stack = []
+        for ch in s:
+            if stack and self.mirror(stack[-1], ch):
+                stack.pop()
+            else:
+                stack.append(ch)
+        return ''.join(stack)
+
+    def mirror(self, top: str, ch: str) -> bool:
+        return ord(top) + ord(ch) == 219
+```
+--- 卡 v8：🧭 方向练习 3「先删哪种最省钱」
+原题 删的是连着 `k` 个一样的字母，不花钱，交出剩下的字符串 → 改成 字符串只有 a、b：删相邻的 ab 要付 x 元、删 ba 要付 y 元，必须删到不能再删，求最少一共付多少
+面试官问：如果删一对 ab 和删一对 ba 要付的钱不一样，而且必须删到删不动，你怎么安排顺序才最省钱？
+题目：给你一个只有 a、b 的字符串 `s` 和两个整数 `x`、`y`。每次可以删掉一对相邻的 ab（付 `x` 元）或一对相邻的 ba（付 `y` 元），删完两边接上；必须一直删到不能再删为止。交出一共最少要付多少元。
+参数：s、x、y
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：要删的对数是固定的（a 和 b 里少的那个数），所以要让便宜的那种尽量多删。贪心：先用栈把便宜的那种删干净，再用栈删另一种。两遍栈各 O(n)，总时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def minCost(self, s: str, x: int, y: int) -> int:
+        if x <= y:
+            order = [('ab', x), ('ba', y)]
+        else:
+            order = [('ba', y), ('ab', x)]
+        cost = 0
+        for pair, price in order:
+            stack = []
+            for ch in s:
+                if stack and stack[-1] + ch == pair:
+                    stack.pop()
+                    cost += price
+                else:
+                    stack.append(ch)
+            s = ''.join(stack)
+        return cost
+```
+--- 卡 u0：⬆️ 升级追问 1「消除记录和各自的个数」
+原题 所有字母读完以后，交出消到消不动剩下的字符串 → 改成 交出消除记录：每消一次，记下消掉的字母原来的位置，按消的先后排；每种字母要连着的个数不一样
+面试官问：如果消除要留下记录：每消一次写下消掉的字母原来的位置，而且每种字母要连着的个数不一样，你怎么改？
+题目：字符串 `s` 像消消乐：字母 c 只要连着 need[c] 个一样的挨在一起，就把它们消掉、两边接上，一直消到消不动。每种字母要连着的个数记在字典 `need` 里（至少是 2）。交出消除记录：每消一次记一条，写下这次消掉的字母原来在 `s` 里的位置（从 0 数，从小到大），按消的先后排。
+参数：s、need
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：上一张卡只交出剩下的位置，消掉的就丢了。现在每一段本来就带着位置，消掉一段时不丢，放进记录本即可，记录天然按消的先后排；个数够不够，改成查字典 need[ch]。每个字母最多进出栈一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def removalLog(self, s: str, need: dict) -> List[List[int]]:
+        stack = []
+        log = []
+        for i, ch in enumerate(s):
+            if stack and stack[-1][0] == ch:
+                stack[-1][1] += 1
+                stack[-1][2].append(i)
+                if stack[-1][1] == need[ch]:
+                    log.append(stack.pop()[2])
+            else:
+                stack.append([ch, 1, [i]])
+        return log
+```
+
+=== ID: ext-removing-stars-from-a-string
+原题：2390. Removing Stars From a String（从字符串中移除星号）
+--- 卡 v2：🏢 大厂面试追问「不开新盘子原地删」
+原题 另外准备一摞盘子 `stack` 放留下来的字母 → 改成 不另外开盘子，就在那排格子 `chars` 上原地改，额外只用一个数 `top`
+面试官问：如果内存很紧，不许另外开一摞盘子（栈），只能在原来那排格子上改，你怎么做？
+题目：字符串 `s` 里有小写字母和星号 *，每个星号会把自己和左边最近的、还没删掉的一个字母一起删掉（保证都删得了）。这次内存很紧：先把 `s` 变成一排能改的格子 `chars`，不许再开一摞盘子，只能在 `chars` 上改，额外只用几个数。交出删完以后剩下的字符串。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：还是栈的思路，只是把栈放在原数组的前半段，用一个下标当栈顶：写字母就写在栈顶再加 1，碰到星号就减 1。写的位置永远不超过读的位置，不会盖掉没读的字符。时间 O(n)，在能改的字符数组上额外空间 O(1)；Python 的字符串不能改，要先变成列表。
+答案代码：
+```python
+class Solution:
+    def removeStars(self, s: str) -> str:
+        chars = list(s)
+        top = 0
+        for ch in s:
+            if ch == '*':
+                top -= 1
+            else:
+                chars[top] = ch
+                top += 1
+        return ''.join(chars[:top])
+```
+--- 卡 v3：🏢 大厂面试追问 2「多余的星号」
+原题 每个星号左边保证有字母可删 → 改成 星号左边可能已经没有字母可删，这时它什么也不删
+面试官问：如果星号比字母多，有的星号左边已经没有字母可删了，你怎么处理？
+题目：给你一串字母和星号 `s`。每个星号删掉自己和它左边最近的、还没被删掉的一个字母；如果星号左边已经没有字母可删了，这个星号就什么也不删。交出处理完所有星号以后剩下的字符串。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：还是原题的栈（一摞盘子）：字母放进去，星号拿走最上面的。区别是星号来的时候，先看盘子是不是空的，空的就跳过，不然会出错。这样输入多乱都不会崩。时间 O(n)，空间 O(n)。如果不许开新栈，可以在原数组上用一个下标原地改，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def removeStarsSafely(self, s: str) -> str:
+        stack = []
+        for ch in s:
+            if ch == '*':
+                if stack:
+                    stack.pop()
+            else:
+                stack.append(ch)
+        return ''.join(stack)
+```
+--- 卡 v5：🏢 大厂面试追问 3「星号和字母配对」
+原题 原题 交出删完所有星号以后剩下的字符串 → 改成 交出每个星号和它删掉的那个字母各排第几位，一对一对地交出
+面试官问：如果不只要知道删完剩下什么，还要说出每个星号具体删掉了哪个位置的字母，你怎么改？
+题目：字符串 `s` 里有字母和星号 `*`。每个星号会把自己和它左边最近的、还没被删掉的一个字母一起删掉（保证每个星号左边都有字母可删）。按星号出现的先后，交出每个星号删掉的是哪个字母，写成 [字母的位置, 星号的位置]，位置从 0 数。没有星号就交出空列表。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题交出剩下的字符串，这里要交出每个星号具体删了哪个字母。关键一招：盘子上不放字母本身，放字母的位置；星号来了，拿走最上面的位置，和星号自己的位置配成一对记下。这和括号配对是一回事。每个位置只进出盘子一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def starPairs(self, s: str) -> List[List[int]]:
+        stack = []
+        pairs = []
+        for i, ch in enumerate(s):
+            if ch == '*':
+                pairs.append([stack.pop(), i])
+            else:
+                stack.append(i)
+        return pairs
+```
+--- 卡 v6：🧭 方向练习 1「两人打字的共同开头」
+原题 只有一个字符串，交出删完星号以后剩下的字符串 → 改成 有两段含星号的按键，各自删完以后，比一比开头有几个字符是一样的
+面试官问：两个人各敲了一串含退格（星号）的键，你怎么快速知道他们最后打出的文字，开头有几个字符是一样的？
+题目：两个人各自在键盘上敲字，字符串 `s` 和 `t` 是他们按的键：字母是打字，星号 `*` 是退格，会删掉自己和左边最近的一个字母（保证左边总有字母可删）。交出两个人最后打出来的文字，从开头起有几个字符是一样的。
+参数：s、t
+「面试时这样说」写的复杂度：时间 O(n + m) · 空间 O(n + m)
+「面试时这样说」原文：先把原题的栈做法当小工具，两串各用一遍，得到最后的文字，每串 O(长度)。再从开头逐个比较，最多比较较短那段的长度。设两串长度是 n 和 m，总时间 O(n + m)，空间 O(n + m)。
+答案代码：
+```python
+class Solution:
+    def commonPrefix(self, s: str, t: str) -> int:
+        a = self.removeStars(s)
+        b = self.removeStars(t)
+        n = 0
+        while n < len(a) and n < len(b) and a[n] == b[n]:
+            n += 1
+        return n
+
+    def removeStars(self, s: str) -> str:
+        stack = []
+        for ch in s:
+            if ch == '*':
+                stack.pop()
+            else:
+                stack.append(ch)
+        return ''.join(stack)
+```
+--- 卡 v7：🧭 方向练习 2「星号删最大的字母」
+原题 星号删掉的是左边紧挨着的那个字母（盘子最上面的） → 改成 星号删掉的是它左边还在的字母里最大的那个，有好几个一样大就删最靠左的
+面试官问：如果星号删的不是左边紧挨着的字母，而是左边还在的字母里最大的那个（并列就删最靠左的），你怎么做？
+题目：字符串 `s` 里有小写字母和星号 `*`。每个星号会删掉自己，还会删掉它左边还在的字母里最大的那一个（按字母表排，z 最大）；如果有好几个一样大的，删最靠左的那个。保证每个星号左边都有字母可删。交出删完以后剩下的字符串。
+参数：s
+「面试时这样说」写的复杂度：时间 O(26n) · 空间 O(n)
+「面试时这样说」原文：原题的星号只删最右边的字母，一个栈够用。现在要删最大的，栈顶不一定是最大的：分 26 个队伍，每种字母一个，记位置；星号时从 z 往 a 找第一个不空的队伍，`popleft`。每个星号最多找 26 个队伍，所以时间 O(26n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def removeStars(self, s: str) -> str:
+        queues = [deque() for _ in range(26)]
+        for i, ch in enumerate(s):
+            if ch == '*':
+                for letter in range(25, -1, -1):
+                    if queues[letter]:
+                        queues[letter].popleft()
+                        break
+            else:
+                queues[ord(ch) - 97].append(i)
+        alive = sorted(i for q in queues for i in q)
+        return ''.join(s[i] for i in alive)
+```
+
+=== ID: ext-minimize-string-length
+原题：2716. Minimize String Length（最小化字符串长度）
+--- 卡 v2：🏢 大厂面试追问「边打字边回答」
+原题 整个字符串一次给你，只要交出一个答案 → 改成 字母一个一个打进来，每打进一个，就交出到现在为止最短能剩几个（交出一排数）
+面试官问：如果字母是一个一个打进来的，每打一个都要马上说出最短能剩几个，你怎么改？
+题目：字母一个一个打进来，拼成字符串 `s`。对打到现在的这一段，可以反复挑一个字母，删掉它左边离它最近的同样字母和右边离它最近的同样字母（有的话）。每打进一个字母，都要回答：到现在为止，最短能剩几个字母？把每一步的回答排成一排交出。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：答案就是前缀里不同字母的个数，所以边读边往哈希集合里加，每一步交出集合的大小。每个字母 O(1)，时间 O(n)；集合最多 26 个字母，额外空间 O(1)（不算答案）。如果还要支持删掉最后打的字母，就要改成计数的字典，个数变成 0 才算少了一种。
+答案代码：
+```python
+class Solution:
+    def minimizedLengths(self, s: str) -> List[int]:
+
+        different = set()
+        answers = []
+        for ch in s:
+            different.add(ch)
+            answers.append(len(different))
+        return answers
+```
+--- 卡 v3：🏢 大厂面试追问 2「剩下的是哪些字母」
+原题 只交出最短能剩几个字母 → 改成 交出最短的字符串本身，每种字母留下它第一次出现的那一个
+面试官问：如果不只要问最短能剩几个字母，还要交出剩下的字符串，你怎么改？
+题目：给你一个全是小写字母的字符串 `s`。可以反复挑一个字母，删掉它左边和右边离它最近的同样字母（有就删）。请交出能得到的最短的字符串：每种字母留下的是它第一次出现的那一个，顺序不变。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：还是原题的结论：每种字母最后只留一个。这次要交出具体的字符串，所以从左往右读，用一个袋子（集合）记见过的字母，第一次见到就留下，见过就跳过。小写字母最多 26 种，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def minimizedString(self, s: str) -> str:
+
+        different = set()
+        kept = []
+        for ch in s:
+            if ch not in different:
+                different.add(ch)
+                kept.append(ch)
+        return ''.join(kept)
+```
+--- 卡 v5：🏢 大厂面试追问 3「字典序最小的最短串」
+原题 原题 只交出最短能剩几个字母 → 改成 交出最短的字符串本身；每种字母留下哪个位置的都可以，交出字典序最小的那个
+面试官问：如果不只要最短能剩几个字母，还要交出字典序最小的那个最短字符串，你怎么改？
+题目：可以反复挑一个字母，删掉它左边和右边离它最近的同样字母（一边没有就只删另一边）。让字符串最短，每种字母最后只剩一个，但留下哪个位置的那一个有多种选择，剩下的字母保持原来的前后顺序。在所有最短的字符串里，交出字典序最小的那个（从左往右比，第一个不同的字母小的更小）。
+参数：s
+「面试时这样说」写的复杂度：时间 O(26·26·n) · 空间 O(n)
+「面试时这样说」原文：最短的字符串里每种字母正好一个，难点是留哪个位置才能字典序最小。关键一招：一位一位选，从小到大试每个没选过的字母，找到它第一次出现的位置 i，如果 i 往后还包含所有没选的字母，就选它。字母最多 26 种，每位最多试 26 个、各检查 O(n)，时间 O(26·26·n)，字母表固定，可看成 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def minimizedString(self, s: str) -> str:
+
+        different = set(s)
+        answer = []
+        start = 0
+        while different:
+            for ch in sorted(different):
+                i = s.index(ch, start)
+                if set(s[i:]) >= different:
+                    answer.append(ch)
+                    different.remove(ch)
+                    start = i + 1
+                    break
+        return ''.join(answer)
+```
+--- 卡 v6：🧭 方向练习 1「每种字母最多留k个」
+原题 每种字母最后只剩 1 个，只数有几种不同的字母 → 改成 每种字母最多留 `k` 个：同一种只留最先出现的 `k` 个，多出来的删掉，交出剩下的字符串
+面试官问：如果每种字母不是只剩 1 个，而是最多可以留 `k` 个，最后的字符串是什么？
+题目：给你一个只有小写字母的字符串 `s` 和一个整数 `k`。每种字母最多只能留下 `k` 个：同一种字母从左往右数，只留最先出现的 `k` 个，后面多出来的都删掉。交出剩下的字符串，字母的前后顺序不变。
+参数：s、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(字母种类数)
+「面试时这样说」原文：原题只关心有几种，一个集合就够。现在每种要留 k 个，就得知道每种已经留了几个：用计数字典，读到一个字母，没满 k 个就留下并加 1。每个字母读一次，时间 O(n)，空间 O(字母种类数)，小写字母最多 26 种，也就是 O(1)。
+答案代码：
+```python
+class Solution:
+    def keepAtMost(self, s: str, k: int) -> str:
+
+        different = set(s)
+        count = {letter: 0 for letter in different}
+        kept = []
+        for ch in s:
+            if count[ch] < k:
+                count[ch] += 1
+                kept.append(ch)
+        return ''.join(kept)
+```
+--- 卡 v7：🧭 方向练习 2「每一段有几种字母」
+原题 整个字符串只问一个数：一共有几种不同的字母 → 改成 每个长度为 `k` 的连续一段，各问一次有几种不同的字母，按顺序交出一排数
+面试官问：如果不是问整个字符串有几种字母，而是问每个固定长度 `k` 的一段里有几种，你怎么避免每段都重新数？
+题目：给你一个只有小写字母的字符串 `s` 和一个整数 `k`（保证 `k` 不超过 `s` 的长度）。把每个长度为 `k` 的连续一段都看一遍，数出这一段里有几种不同的字母。从左到右，每段一个数，排成一排交出。
+参数：s、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(种类数)
+「面试时这样说」原文：每段都用集合重数，总共 O(nk)。更好的一招是窗口往右挪：进一个字母计数加 1，从 0 变 1 就多一种；出一个计数减 1，变 0 就少一种。每个字母进出各一次，时间 O(n)，空间 O(种类数)，小写字母最多 26 种，也就是 O(1)。
+答案代码：
+```python
+class Solution:
+    def windowKinds(self, s: str, k: int) -> list[int]:
+
+        different = set(s)
+        count = {letter: 0 for letter in different}
+        kinds = 0
+        answers = []
+        for i, ch in enumerate(s):
+            count[ch] += 1
+            if count[ch] == 1:
+                kinds += 1
+            if i >= k:
+                old = s[i - k]
+                count[old] -= 1
+                if count[old] == 0:
+                    kinds -= 1
+            if i >= k - 1:
+                answers.append(kinds)
+        return answers
+```
+--- 卡 u0：⬆️ 升级追问 1「所有子串的最短长度和」
+原题 删掉的是左右两边离它最近的同样字母，只问整个字符串最短能剩几个 → 改成 改成只有紧挨着的同样字母才能删，而且要把每个连续子串的最短长度都算出来加成一个总数，字符串很长
+面试官问：刚才是问整个字符串最短能剩几个，如果要把每一个连续子串的最短长度都加起来，字符串又很长，你怎么算？
+题目：给你一个全是小写字母的字符串 `s`，规则是：挑一个字母，如果它左边或右边紧挨着的字母和它一样，就删掉那个紧挨着的。把每个连续子串（位置不同就算不同的子串）都单独算出最短能剩几个字母，再全部加起来，交出总和。`s` 最长有 10 万个字母。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：枚举每个子串再各算一遍要 O(n^3)，字符串长到 10 万就不行了。关键一招是换个角度数：一个子串的答案是 1 加上里面「相邻字母不同」的缝数，所以每条不同的缝被 i×(n-i) 个子串盖住，直接乘起来加上就行。只扫一遍，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def minimizedStringLength(self, s: str) -> int:
+        n = len(s)
+        total = n * (n + 1) // 2
+        for i in range(1, n):
+            if s[i] != s[i - 1]:
+                total += i * (n - i)
+        return total
+```
+--- 卡 u1：⬆️ 升级追问 2「最多m种字母的最长段」
+原题 整个字符串只问一个数：一共有几种不同的字母 → 改成 改成找最长的一段连续字母，里面最多只有 `m` 种不同的字母，字母是边挪边数的，窗口的长度不固定
+面试官问：刚才是每个定长的窗口各数一次有几种字母，如果窗口长度不固定，要找最长的一段、里面最多只有 m 种不同字母，你怎么做？
+题目：给你一个只有小写字母的字符串 `s` 和一个整数 `m`（m 至少是 1）。找出最长的一段连续字母，要求这一段里最多只有 `m` 种不同的字母，交出这一段的长度。比如 eceba、`m` 是 2，最长的是 ece，长度 3。
+参数：s、m
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：每个起点都往右试，再数种类，是 O(n^2) 级别。关键一招是让窗口像毛毛虫一样：右边吃进字母更新计数，种类一超过 m 就从左边吐，左右两头都只往右走。每个位置最多进出一次，时间 O(n)，空间 O(1)（字母只有 26 种）。
+答案代码：
+```python
+class Solution:
+    def longestWithKinds(self, s: str, m: int) -> int:
+        different = set(s)
+        count = {letter: 0 for letter in different}
+        kinds = 0
+        left = 0
+        best = 0
+        for i, ch in enumerate(s):
+            count[ch] += 1
+            if count[ch] == 1:
+                kinds += 1
+            while kinds > m:
+                old = s[left]
+                count[old] -= 1
+                if count[old] == 0:
+                    kinds -= 1
+                left += 1
+            best = max(best, i - left + 1)
+        return best
+```
+
+=== ID: ext-crawler-log-folder
+原题：1598. Crawler Log Folder（文件夹操作日志搜集器）
+--- 卡 v2：🏢 大厂面试追问「最深到过第几层」
+原题 交出走完以后在第几层（最少几步回到主文件夹） → 改成 交出这一路上最深钻到过第几层
+面试官问：如果还想知道这一路上最深钻到过第几层，你怎么改？
+题目：从主文件夹（第 0 层）出发，照着 `logs` 里的操作一条一条走：「../」回到上一层（已经在主文件夹就不动），「./」原地不动，别的像「d1/」就是进入这个子文件夹，多钻一层。交出这一路上最深钻到过第几层。
+参数：logs
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：还是用一个计数器代替栈，记当前深度；层数只会在进入子文件夹时变大，所以每次加 1 后顺手更新最大值。一遍扫描，时间 O(n)，空间 O(1)。这个最大深度，也就是用栈模拟时栈最高会有多高。
+答案代码：
+```python
+class Solution:
+    def maxDepth(self, logs: list[str]) -> int:
+        depth = 0
+        deepest = 0
+        for log in logs:
+            if log == '../':
+                if depth > 0:
+                    depth -= 1
+            elif log == './':
+                pass
+            else:
+                depth += 1
+                deepest = max(deepest, depth)
+        return deepest
+```
+--- 卡 v3：🏢 大厂面试追问 2「几次回到主文件夹」
+原题 交出走完以后在第几层 → 改成 交出这一路上有几次从子文件夹回到了主文件夹
+面试官问：如果还想知道这一路上一共有几次回到了主文件夹，你怎么改？
+题目：从主文件夹出发，照着 `logs` 里的操作一条一条走：「d1/」这样的是进入子文件夹，「../」是回上一层（已经在主文件夹就什么也不做），「./」是留在原地。请交出这一路上一共有几次，是从子文件夹回到了主文件夹。
+参数：logs
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：还是原题的计数器 `depth`，记现在在第几层。每次回上一层之后，如果层数正好变成 0，就说明刚刚回到了主文件夹，再用一个计数器加 1。一遍扫描就够，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def countBackToMain(self, logs: list[str]) -> int:
+        depth = 0
+        back = 0
+        for log in logs:
+            if log == '../':
+                if depth > 0:
+                    depth -= 1
+                    if depth == 0:
+                        back += 1
+            elif log == './':
+                pass
+            else:
+                depth += 1
+        return back
+```
+--- 卡 v5：🏢 大厂面试追问 3「到过几个不同文件夹」
+原题 原题 走完以后只问在第几层，一个数就够 → 改成 数这一路上到过多少个不同的文件夹，同名但位置不同的算不同
+面试官问：如果要数这一路上到过多少个不同的文件夹（同名但位置不同的算不同），你怎么改？
+题目：同原题，从主文件夹出发，照着操作记录 `logs` 走：「名字/」进入子文件夹，「../」回上一层（已经在主文件夹就不动），「./」原地不动。交出这一路上到过多少个不同的文件夹。主文件夹不算；同样的名字在不同位置算不同的文件夹，回到同一个位置的同名文件夹只算一个。
+参数：logs
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题只记层数，一个数就够；数到过几个不同的文件夹，就得分清每次进的是哪一个，同名文件夹在不同位置不是同一个。关键一招：给每个文件夹发编号，用字典 child 记（上一层编号，名字）对应编号，路径用一摞编号 path。每条操作 O(1)，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def distinctFolders(self, logs: list[str]) -> int:
+        path = [0]
+        child = {}
+        for log in logs:
+            if log == '../':
+                if len(path) > 1:
+                    path.pop()
+            elif log == './':
+                pass
+            else:
+                key = (path[-1], log)
+                if key not in child:
+                    child[key] = len(child) + 1
+                path.append(child[key])
+        return len(child)
+```
+--- 卡 v6：🧭 方向练习 1「能前进后退的文件夹」
+原题 只有进子文件夹、`../`、`./` 三种操作，走过的路不能回头 → 改成 多了像浏览器一样的后退 k 次、前进 k 次，只有真的换了一层才记一次浏览
+面试官问：如果文件夹日志里还有像浏览器一样的「后退 k 次」「前进 k 次」，你怎么记住走过的路？
+题目：照着 `logs` 走：「d1/」这样的是进子文件夹，「../」回上一层（已经在主文件夹就不动），「./」原地不动。真的换了一层才记一次浏览。「back k」后退 k 次浏览，「forward k」前进 k 次浏览（到头就停在头）；换到新的一层，会清掉所有「可前进」的浏览。交出走完以后在第几层。
+参数：logs
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：只记层数不够，要记走过的历史：用列表 trail 记每次浏览的层数，下标 pos 指现在在哪。后退前进只是挪 pos（不越界）；换层时用 del 砍掉 pos 后面的历史再追加。每条日志摊下来 O(1)，总时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def minOperations(self, logs: list[str]) -> int:
+        depth = 0
+        trail = [0]
+        pos = 0
+        for log in logs:
+            if log.startswith('back '):
+                pos = max(pos - int(log.split()[1]), 0)
+                depth = trail[pos]
+            elif log.startswith('forward '):
+                pos = min(pos + int(log.split()[1]), len(trail) - 1)
+                depth = trail[pos]
+            else:
+                before = depth
+                if log == '../':
+                    if depth > 0:
+                        depth -= 1
+                elif log == './':
+                    pass
+                else:
+                    depth += 1
+                if depth != before:
+                    del trail[pos + 1:]
+                    trail.append(depth)
+                    pos += 1
+        return depth
+```
+--- 卡 v7：🧭 方向练习 2「最长的文件路径」
+原题 日志里只有进子文件夹、回上一层、原地不动，只关心现在在第几层 → 改成 日志里还会出现文件（名字不以 / 结尾），问看到过的最长的文件绝对路径有多长
+面试官问：如果日志里还会碰到文件，问走过的路上最长的文件绝对路径有多长，你怎么记路径的长度？
+题目：照着 `logs` 走：「d1/」这样以 / 结尾的是进子文件夹，「../」回上一层（已经在主文件夹就不动），「./」原地不动，其他的（比如「a.txt」）是现在这个文件夹里的一个文件。文件的绝对路径是一路进来的文件夹名加文件名连起来。交出看到过的最长的文件路径有几个字符，一个文件都没有就交出 0。
+参数：logs
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(层数)
+「面试时这样说」原文：只记层数不够，要记每一层路径的长度：用列表 lens，进文件夹压入「旧长度 + 名字长度」，回上一层弹出，lens 最后一格永远是现在文件夹的路径长度。碰到文件就算总长度取最大。每条日志 O(1)，总时间 O(n)，空间 O(层数)。
+答案代码：
+```python
+class Solution:
+    def longestFilePath(self, logs: list[str]) -> int:
+        lens = [0]
+        best = 0
+        for log in logs:
+            if log == '../':
+                if len(lens) > 1:
+                    lens.pop()
+            elif log == './':
+                pass
+            elif log.endswith('/'):
+                lens.append(lens[-1] + len(log))
+            else:
+                best = max(best, lens[-1] + len(log))
+        return best
+```
+--- 卡 u0：⬆️ 升级追问 1「带撤销的第一次走错」
+原题 已经在主文件夹还想回上一层就是走错；操作只有进子文件夹、回上一层、原地不动三种，走过的不能反悔 → 改成 多了一种操作 undo：撤销最近一条还没被撤销的操作，可以连着撤销好几次；其余规则不变，仍交出第一次走错的是第几条
+面试官问：如果操作里还有一种 undo，能撤销前面最近一条还没被撤销的操作，你怎么找出第一次走错的是第几条？
+题目：从主文件夹出发，照着 `logs` 里的操作一条一条走：「d1/」这样的是进入子文件夹，「../」是回上一层，「./」是留在原地，「undo」是撤销前面最近一条还没被撤销的操作（「./」也算一条，可以连着撤销；没有可撤销的就什么也不做）。已经在主文件夹还想回上一层就算走错。交出第一次走错的是第几条操作（从 0 开始数）；没走错就交出 -1。
+参数：logs
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：刚才的做法只记现在在第几层，撤销时不知道该退回哪一层。关键一招是再配一摞盘子（栈）：每做一条操作前，把当时的层数压进去；遇到 undo 就弹出最上面的恢复。每条操作最多压一次、弹一次，时间 O(n)，空间 O(n)（最坏全压在栈里）。
+答案代码：
+```python
+class Solution:
+    def firstWrongStep(self, logs: list[str]) -> int:
+        depth = 0
+        history = []
+        for i, log in enumerate(logs):
+            if log == 'undo':
+                if history:
+                    depth = history.pop()
+                continue
+            history.append(depth)
+            if log == '../':
+                if depth > 0:
+                    depth -= 1
+                else:
+                    return i
+            elif log == './':
+                pass
+            else:
+                depth += 1
+        return -1
+```
+
+=== ID: ext-next-greater-element-iii
+原题：556. Next Greater Element III（下一个更大元素 III）
+--- 卡 v2：🏢 大厂面试追问「只能换一次」
+原题 各位数字想怎么重新摆都行 → 改成 只准挑两位数字交换一次，在换出来比 `n` 大的数里找最小的
+面试官问：如果只准把两位数字交换一次，比 `n` 大的最小数是多少？
+题目：给你一个正整数 `n`。只准挑它的两位数字交换一次位置（只换一次）。在换出来比 `n` 大的数里，交出最小的那个；一个都换不出来，或者它比 2 的 31 次方减 1 还大，就交出 -1。
+参数：n
+「面试时这样说」写的复杂度：时间 O(d) · 空间 O(d)
+「面试时这样说」原文：可以这样说：还是下一个排列的前两步，找到要换的位置，只是省掉最后的排序；为了让结果最小，和它交换的数要选「刚好更大」的那个数字里最靠左的一个。扫两遍，时间 O(d)，空间 O(d)（d 是位数）。如果反过来问只换一次能换出的最大数，就是另一道经典题。
+答案代码：
+```python
+class Solution:
+    def nextGreaterOneSwap(self, n: int) -> int:
+        digits = list(str(n))
+
+        i = len(digits) - 2
+        while i >= 0 and digits[i] >= digits[i + 1]:
+            i -= 1
+        if i < 0:
+            return -1
+
+        j = len(digits) - 1
+        while digits[j] <= digits[i]:
+            j -= 1
+
+        while digits[j - 1] == digits[j]:
+            j -= 1
+
+        digits[i], digits[j] = digits[j], digits[i]
+        answer = int(''.join(digits))
+        if answer > 2 ** 31 - 1:
+            return -1
+        return answer
+```
+--- 卡 v3：🏢 大厂面试追问 2「很长的下一个数」
+原题 `n` 是普通整数，答案超过 32 位整数的上限就交出 -1 → 改成 `n` 是一串很长的数字字符，答案不限大小，没有更大的才交出 "-1"
+面试官问：如果 n 特别长，长到 32 位整数放不下，是用一串数字字符给你的，你怎么改？
+题目：给你一个用字符串写的正整数 `n`，数字可以非常长。把它的各位数字重新摆一摆，在比 `n` 大的数里找最小的那个，也用字符串交出来。答案大小不受限制；找不到更大的，就交出 "-1"。
+参数：n
+「面试时这样说」写的复杂度：时间 O(d log d) · 空间 O(d)
+「面试时这样说」原文：还是原题的找下一个排列：从右往左找第一个变小的数字，和右边刚好比它大一点的换，再把后面排到最小。因为数字太长，一直用字符串处理，不转成整数，也就没有 32 位上限要检查。时间 O(d log d)，空间 O(d)，d 是位数。后面那段本来就是从大到小排的，反转一下就行，能降到 O(d)。
+答案代码：
+```python
+class Solution:
+    def nextGreaterElementBig(self, n: str) -> str:
+        digits = list(n)
+
+        i = len(digits) - 2
+        while i >= 0 and digits[i] >= digits[i + 1]:
+            i -= 1
+        if i < 0:
+            return "-1"
+
+        j = len(digits) - 1
+        while digits[j] <= digits[i]:
+            j -= 1
+
+        digits[i], digits[j] = digits[j], digits[i]
+
+        digits[i + 1:] = sorted(digits[i + 1:])
+        return ''.join(digits)
+```
+--- 卡 v5：🏢 大厂面试追问 3「下一个回文数」
+原题 `n` 的各位数字想怎么重新摆都行，找比 `n` 大的最小数 → 改成 `n` 是回文数，重新摆出来的数也必须是回文数，找比 `n` 大的最小回文数
+面试官问：如果重新摆出来的数还必须是回文数，只对整个数做下一个更大排列还行吗，怎么改？
+题目：`n` 是一个正整数，而且是回文数（从左往右读和从右往左读一样）。把它的各位数字重新摆一摆，要求摆出来的数也是回文数。交出比 `n` 大的、这样摆出来的最小的数；没有就交出 -1。
+参数：n
+「面试时这样说」写的复杂度：时间 O(d) · 空间 O(d)
+「面试时这样说」原文：直接对整个数做原题的方法，摆出来的数一般不是回文。回文的后半是前半倒过来，所以只摆前半、中间那位不动，前半的下一个更大排列就对应下一个更大的回文数，再拼回去。找位置、交换、排序都只在前半做，时间 O(d)，d 是位数（排序用 O(d log d)），空间 O(d)。
+答案代码：
+```python
+class Solution:
+    def nextPalindrome(self, n: int) -> int:
+        full = str(n)
+        digits = list(full[:len(full) // 2])
+
+        i = len(digits) - 2
+        while i >= 0 and digits[i] >= digits[i + 1]:
+            i -= 1
+        if i < 0:
+            return -1
+
+        j = len(digits) - 1
+        while digits[j] <= digits[i]:
+            j -= 1
+
+        digits[i], digits[j] = digits[j], digits[i]
+
+        digits[i + 1:] = sorted(digits[i + 1:])
+        left = ''.join(digits)
+        middle = full[len(full) // 2] if len(full) % 2 else ''
+        return int(left + middle + left[::-1])
+```
+--- 卡 v6：🧭 方向练习 1「数组的下一个排列」
+原题 把一个整数的各位数字重新摆，找比它大的最小数 → 改成 给的是一排数，找字典序（像查字典的顺序）上的下一种排法；已经是最大排法就交出最小排法
+面试官问：如果给的不是一个整数，而是一个数组，要你找出它字典序上的下一个排列，已经最大就交出最小的，怎么做？
+题目：给你一排整数 `nums`（可能有重复的数）。把它的数字重新排一排，所有排法按字典序（像查字典，从左到右一位一位比大小）排好队，交出紧挨在 `nums` 后面的那一种排法。如果 `nums` 已经是最后一种，就交出最小的那一种（从小到大排好）。不要改动原来的 `nums`，交出一个新的列表。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原题把数字拆开、排序、再拼回整数。数组版不用拼回去：从右往左找第一个比右边邻居小的位置 `i`，和右边刚好比它大的 `j` 交换，再把 `i` 后面那段倒过来（它本来就是从大到小，倒过来就是最小，不用排序）。只扫几遍，时间 O(n)；在原数组上做空间 O(1)，我为了不改原数组多复制了一份，所以是 O(n)。
+答案代码：
+```python
+class Solution:
+    def nextPermutation(self, nums: List[int]) -> List[int]:
+        digits = list(nums)
+
+        i = len(digits) - 2
+        while i >= 0 and digits[i] >= digits[i + 1]:
+            i -= 1
+        if i < 0:
+            return digits[::-1]
+
+        j = len(digits) - 1
+        while digits[j] <= digits[i]:
+            j -= 1
+
+        digits[i], digits[j] = digits[j], digits[i]
+
+        digits[i + 1:] = digits[i + 1:][::-1]
+        return digits
+```
+
+=== ID: ext-sum-of-subarray-ranges
+原题：2104. Sum of Subarray Ranges（子数组范围和）
+--- 卡 v2：🏢 大厂面试追问「最多 k 个数的段」
+原题 每一段连着的数都要算，多长都行 → 改成 只算长度不超过 `k` 的段（最多 `k` 个数），把它们的「最大减最小」加起来
+面试官问：如果只算长度不超过 `k` 的段，你怎么改，能快多少？
+题目：给你一排数 `nums` 和一个正整数 `k`。把每一段连在一起、最多 `k` 个数的段都拿出来，算出这一段的「最大减最小」，再把这些结果全部加起来交出。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(1)
+「面试时这样说」原文：可以这样说：还是枚举开头、往右扩展结尾并维护最小最大值，只是结尾最多扩 `k` 步。每个开头最多看 `k` 个数，时间从 O(n²) 降到 O(n×k)，空间 O(1)。如果不限长度又要更快，就用单调栈数每个数当最大、最小各几次，做到 O(n)。
+答案代码：
+```python
+class Solution:
+    def subArrayRanges(self, nums: List[int], k: int) -> int:
+        n = len(nums)
+        total = 0
+        for start in range(n):
+            smallest = nums[start]
+            biggest = nums[start]
+            for end in range(start, min(n, start + k)):
+                smallest = min(smallest, nums[end])
+                biggest = max(biggest, nums[end])
+                total += biggest - smallest
+        return total
+```
+--- 卡 v3：🏢 大厂面试追问 2「每一步的范围和」
+原题 数据一次全给你，只交出最后的总和 → 改成 数一个一个进来，交出每进来一个数以后的总和，是一排数
+面试官问：如果数是一个一个流进来的，每进来一个就要说出现在所有段的范围之和，你怎么改？
+题目：数一个一个进来，你一次拿到全部放在 `nums` 里。每进来一个数，就算一次现在所有连着的段的「最大数减最小数」之和。把每一步的和按顺序放在一排数里交出，每个数对应一步。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n)
+「面试时这样说」原文：还是原题的两层循环：每个位置当开头，结尾往右伸。区别是不直接加到 `total`，而是按结尾记在 `added[end]` 里，因为第 end 个数进来时，新增的正好是以它结尾的那些段。再一步一步累加就是每一步的答案。时间 O(n²)，空间 O(n)。再追问可以用单调栈（一摞盘子）优化到 O(n)。
+答案代码：
+```python
+class Solution:
+    def subArrayRangesEachStep(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+        added = [0] * n
+        for start in range(n):
+            smallest = nums[start]
+            biggest = nums[start]
+            for end in range(start, n):
+                smallest = min(smallest, nums[end])
+                biggest = max(biggest, nums[end])
+                added[end] += biggest - smallest
+        total = 0
+        answers = []
+        for x in added:
+            total += x
+            answers.append(total)
+        return answers
+```
+--- 卡 v5：🏢 大厂面试追问 3「盖住每个位置的范围和」
+原题 原题 把所有段的范围加成一个总数 → 改成 对每个位置，交出所有盖住它的段的范围之和（一排数）
+面试官问：如果要对每个位置都说出「盖住它的所有段的范围之和」，怎么避免给每段里的位置挨个加一遍？
+题目：给你一排整数 `nums`。一段连着的数的「范围」是这一段里最大的数减最小的数（只有一个数的段，范围是 0）。对每个位置，交出所有包含这个位置的段的范围之和，按位置从左到右交出一排数。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n)
+「面试时这样说」原文：每段算出范围后，如果给它盖住的每个位置都加一遍，要三层循环，O(n³)。关键一招是差分：一段只在开头记「+范围」、在结尾后一格记「-范围」，各 O(1)，最后从左到右累加一遍，每个位置的和就出来了。两层循环不变，时间 O(n²)，额外空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def coverRangeSums(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+        diff = [0] * (n + 1)
+        for start in range(n):
+            smallest = nums[start]
+            biggest = nums[start]
+            for end in range(start, n):
+                smallest = min(smallest, nums[end])
+                biggest = max(biggest, nums[end])
+                spread = biggest - smallest
+                diff[start] += spread
+                diff[end + 1] -= spread
+        answer = []
+        total = 0
+        for i in range(n):
+            total += diff[i]
+            answer.append(total)
+        return answer
+```
+--- 卡 v6：🧭 方向练习 1「最小值乘段长」
+原题 每一段的分数是「最大值减最小值」 → 改成 每一段的分数改成「最小值 × 这一段有几个数」，全部加起来
+面试官问：如果每一段的分数只看最小值，再乘上这一段的长度，两层循环太慢了，怎么在线性时间里算出总和？
+题目：给你一排非负整数 `nums`。把每一段连在一起的数都拿出来，这一段的分数 = 这一段里的最小值 × 这一段一共有几个数。把所有段的分数加起来，交出这个总数。比如 [2, 1, 3] 里 [2, 1] 这一段的分数是 1 × 2 = 2。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：暴力是枚举所有段，O(n²)。换个角度：问每个数「当最小值时管多大一片」。用单调栈（栈里的数从下到上越来越大），新来的数把不比它小的挤出去，被挤出去的那个数左右边界就知道了：左边 `a` 个起点、右边 `b` 个终点，所有段长之和是 `a * b * (a + b) // 2`。每个数进出栈一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def sumMinTimesLength(self, nums: List[int]) -> int:
+        n = len(nums)
+        total = 0
+        stack = []
+        for i in range(n + 1):
+            current = nums[i] if i < n else -1
+            while stack and nums[stack[-1]] >= current:
+                mid = stack.pop()
+                left = stack[-1] if stack else -1
+                a = mid - left
+                b = i - mid
+                total += nums[mid] * a * b * (a + b) // 2
+            stack.append(i)
+        return total
+```
+--- 卡 v7：🧭 方向练习 2「次数乘种类」
+原题 每一段的分数是「最大值减最小值」 → 改成 每一段的分数改成「出现次数最多的数出现了几次」乘「有几种不同的数」
+面试官问：如果每一段的分数不再是最大减最小，而是「最多的次数 × 不同的数的种数」，你还能怎么一段一段算？
+题目：给你一排整数 `nums`。把每一段连在一起的数都拿出来，这一段的分数 = 段里出现次数最多的那个数出现的次数 × 段里不同的数有几种。把所有段的分数加起来，交出总数。比如 [1, 1, 2] 这一段：1 出现 2 次，有 2 种数，分数是 2 × 2 = 4。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n)
+「面试时这样说」原文：暴力是对每一段重新数一遍次数，要 O(n³)。固定开头、结尾往右伸一格时只多了一个数：字典里它的次数加 1，最多的次数只会变大不会变小，所以 `biggest` 用 `max` 就能维护，种类数就是 `len(count)`。两层循环，时间 O(n²)，空间 O(n)。如果量是「最少的次数」，就没这么简单，得另想办法。
+答案代码：
+```python
+class Solution:
+    def sumScores(self, nums: List[int]) -> int:
+        n = len(nums)
+        total = 0
+        for start in range(n):
+            count = {}
+            biggest = 0
+            for end in range(start, n):
+                count[nums[end]] = count.get(nums[end], 0) + 1
+                biggest = max(biggest, count[nums[end]])
+                total += biggest * len(count)
+        return total
+```
+--- 卡 u0：⬆️ 升级追问 1「大圈上的范围和（很多数）」
+原题 每一段都用两层循环一段一段试出来，数很少的时候才够快 → 改成 数首尾接成一圈，一段可以绕过末尾，而且数多达 10 万个：不能再一段一段试，要换成数每个数管了几段
+面试官问：如果这一圈数有 10 万个，一段一段试肯定超时，你怎么在接近线性的时间里算出圈上所有段的范围和？
+题目：给你一排数 `nums`，把它们首尾接起来围成一圈。从每个位置出发，顺着圈往后拿 1 个、2 个……一直拿到全部的数，每一种都算一段（出发的位置不同就算不同的段）。把每一段的最大减最小加起来，交出总和。`nums` 最长有 10 万个数。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：两层循环把每一段都试一遍是 O(n^2)，n 到 10 万就超时。关键一招是换成数每个数当最大值时管了几段：用单调栈找出它左右能伸多远，圈用抄三遍的数组处理，段长不超过 n 的部分要扣掉一个三角形；最小值取负数再算一遍。时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def subArrayRanges(self, nums: List[int]) -> int:
+        n = len(nums)
+
+        def sum_of_maxes(values):
+
+            arr = values * 3
+            left = [-1] * (3 * n)
+            right = [3 * n] * (3 * n)
+            stack = []
+            for i in range(3 * n):
+                while stack and arr[stack[-1]] < arr[i]:
+                    right[stack.pop()] = i
+                if stack:
+                    left[i] = stack[-1]
+                stack.append(i)
+            total = 0
+            for j in range(n, 2 * n):
+                a = min(j - left[j] - 1, n - 1)
+                b = min(right[j] - j - 1, n - 1)
+                count = (a + 1) * (b + 1)
+                if a + b > n - 1:
+                    over = a + b - (n - 1)
+                    count -= over * (over + 1) // 2
+                total += arr[j] * count
+            return total
+
+        negatives = []
+        for x in nums:
+            negatives.append(-x)
+        return sum_of_maxes(nums) + sum_of_maxes(negatives)
+```
+
+=== ID: ext-sum-of-total-strength-of-wizards
+原题：2281. Sum of Total Strength of Wizards（巫师的总力量和）
+--- 卡 v2：🏢 大厂面试追问「最强的那一组」
+原题 把所有组的力量加起来 → 改成 只要力量最大的那一组：交出所有组里最大的力量（对 10 的 9 次方加 7 取余数）
+面试官问：如果不要把所有组加起来，只要力量最大的那一组的力量呢？
+题目：巫师站成一排，`strength` 是每位巫师的力量（都是正数）。连着站的一组巫师（至少一人），力量 = 最弱者的力量 × 全组力量之和。在所有组里找出力量最大的那一组，交出它的力量除以 10 的 9 次方加 7 的余数（先找最大，再取余数）。
+参数：strength
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：还是单调栈求每个数当最小值时能伸到的左右边界。数都是正的，区间越长和越大，所以只取最宽的区间，用前缀和 O(1) 求和再乘最小值，取最大。时间 O(n)，空间 O(n)。如果数里有负数，就不能只取最宽的了。
+答案代码：
+```python
+class Solution:
+    def maxGroupStrength(self, strength: List[int]) -> int:
+        MOD = 10 ** 9 + 7
+        n = len(strength)
+
+        left = [-1] * n
+        stack = []
+        for i in range(n):
+            while stack and strength[stack[-1]] >= strength[i]:
+                stack.pop()
+            if stack:
+                left[i] = stack[-1]
+            stack.append(i)
+
+        right = [n] * n
+        stack = []
+        for i in range(n - 1, -1, -1):
+            while stack and strength[stack[-1]] > strength[i]:
+                stack.pop()
+            if stack:
+                right[i] = stack[-1]
+            stack.append(i)
+
+        pre = [0] * (n + 1)
+        for k in range(n):
+            pre[k + 1] = pre[k] + strength[k]
+        best = 0
+        for i in range(n):
+            L = left[i]
+            R = right[i]
+
+            group = pre[R] - pre[L + 1]
+            best = max(best, strength[i] * group)
+        return best % MOD
+```
+--- 卡 v3：🏢 大厂面试追问 2「每位巫师的贡献」
+原题 把所有小组的力量加起来，只交出一个总数 → 改成 不加总，而是交出每位巫师当最弱者时，那些小组的力量和
+面试官问：如果我想知道每一位巫师当最弱者时贡献了多少力量，而不只是总数呢？
+题目：有一排巫师，`strength` 是每位巫师的力量。连着站的几位巫师是一组，一组的力量 = 最弱者的力量 × 全组力量之和；一组里有几位一样弱时，只算站在最右边的那一位。交出一排数：第 i 个数是「以第 i 位巫师为最弱者的所有小组」的力量之和，每个数都对 `10 ** 9 + 7` 取余数。
+参数：strength
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：还是用两次单调栈（一摞盘子）找出每位巫师能当最弱者的范围，再用前缀和的前缀和一次算出他所有小组的和。原来把贡献加进 `total`，现在放进各自的 `result[i]`。时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def strengthEachWizard(self, strength: List[int]) -> List[int]:
+        MOD = 10 ** 9 + 7
+        n = len(strength)
+
+        left = [-1] * n
+        stack = []
+        for i in range(n):
+            while stack and strength[stack[-1]] >= strength[i]:
+                stack.pop()
+            if stack:
+                left[i] = stack[-1]
+            stack.append(i)
+
+        right = [n] * n
+        stack = []
+        for i in range(n - 1, -1, -1):
+            while stack and strength[stack[-1]] > strength[i]:
+                stack.pop()
+            if stack:
+                right[i] = stack[-1]
+            stack.append(i)
+
+        pre = [0] * (n + 1)
+        for k in range(n):
+            pre[k + 1] = pre[k] + strength[k]
+
+        pre_pre = [0] * (n + 2)
+        for k in range(n + 1):
+            pre_pre[k + 1] = pre_pre[k] + pre[k]
+        result = [0] * n
+        for i in range(n):
+            L = left[i]
+            R = right[i]
+
+            right_ends = (i - L) * (pre_pre[R + 1] - pre_pre[i + 1])
+            left_ends = (R - i) * (pre_pre[i + 1] - pre_pre[L + 1])
+            result[i] = strength[i] * (right_ends - left_ends) % MOD
+        return result
+```
+--- 卡 v5：🏢 大厂面试追问 3「边排队边报总力量」
+原题 队伍已经站好，把所有小组的力量一次加成一个总数 → 改成 巫师一位一位排进队伍，每进来一位，就要说出现在队伍里所有小组的力量总和
+面试官问：如果巫师是一位一位排进队伍的，每进来一位就要马上说出所有小组的力量总和，怎么避免每次重新算？
+题目：巫师一位一位排进队伍，`strength` 是他们依次进来的力量。每进来一位，就要说出「到现在为止队伍里所有连着站的小组」的力量总和：一组的力量 = 最弱者的力量 × 全组力量之和，总和对 10^9 + 7 取余数。按顺序交出每次说出的数。
+参数：strength
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：每进来一位就整个队伍重新算一遍，一次 O(n)，总共 O(n²)。关键一招：只算以新来的人结尾的小组，分两种：左端在左边第一个更弱者之后的，最弱者就是他，用前缀和的前缀和一次算出；更靠左的，直接借更弱者那一位的结果。每位 O(1)，总共时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def totalStrengthEachStep(self, strength: List[int]) -> List[int]:
+        MOD = 10 ** 9 + 7
+        n = len(strength)
+
+        left = [-1] * n
+        stack = []
+        for i in range(n):
+            while stack and strength[stack[-1]] >= strength[i]:
+                stack.pop()
+            if stack:
+                left[i] = stack[-1]
+            stack.append(i)
+
+        pre = [0] * (n + 1)
+        for k in range(n):
+            pre[k + 1] = pre[k] + strength[k]
+
+        pre_pre = [0] * (n + 2)
+        for k in range(n + 1):
+            pre_pre[k + 1] = pre_pre[k] + pre[k]
+        mins = [0] * n
+        ending = [0] * n
+        total = 0
+        answer = []
+        for i in range(n):
+            L = left[i]
+            mins[i] = strength[i] * (i - L)
+            ending[i] = strength[i] * ((i - L) * pre[i + 1] - (pre_pre[i + 1] - pre_pre[L + 1]))
+            if L >= 0:
+                mins[i] += mins[L]
+                ending[i] += ending[L] + mins[L] * (pre[i + 1] - pre[L + 1])
+            total += ending[i]
+            answer.append(total % MOD)
+        return answer
+```
+--- 卡 v6：🧭 方向练习 1「并列最弱各算一次」
+原题 一组的力量 = 最弱者的力量 × 全组力量之和 → 改成 一组的力量 = 最弱者的力量 × 组里有几位和最弱者一样弱的人（并列最弱各算一次）
+面试官问：如果一组的力量只看最弱者，而且并列最弱的人每个都要算一次，原来的前缀和还要吗？怎么改？
+题目：`strength` 是排成一排的巫师的力量。连着站的一组，力量 = 这一组里最弱的力量 × 组里有几位和最弱者一样弱（并列最弱的每一位各算一次）。把所有组的力量加起来，交出除以 `MOD`（10 的 9 次方加 7）的余数。比如 [2, 1, 1] 里的组 [1, 1] 力量是 1 × 2 = 2。
+参数：strength
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题的单调栈本来就是在找每位巫师左右的边界。这次组的力量不再乘总和，前缀和不用了。关键是并列：让左右都找「严格更弱」，一样弱的不挡路，这样每位巫师在所有「他是最弱者之一」的组里各出现一次。贡献 = 力量 × 左边选法 × 右边选法，每个人进出栈一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def totalWeakest(self, strength: List[int]) -> int:
+        MOD = 10 ** 9 + 7
+        n = len(strength)
+
+        left = [-1] * n
+        stack = []
+        for i in range(n):
+            while stack and strength[stack[-1]] >= strength[i]:
+                stack.pop()
+            if stack:
+                left[i] = stack[-1]
+            stack.append(i)
+
+        right = [n] * n
+        stack = []
+        for i in range(n - 1, -1, -1):
+            while stack and strength[stack[-1]] >= strength[i]:
+                stack.pop()
+            if stack:
+                right[i] = stack[-1]
+            stack.append(i)
+
+        total = 0
+        for i in range(n):
+            L = left[i]
+            R = right[i]
+
+            total += strength[i] * (i - L) * (R - i)
+        return total % MOD
+```
+--- 卡 v7：🧭 方向练习 2「围成一圈的总力量」
+原题 巫师排成一排，一组只能从左往右连着站 → 改成 巫师围成一圈，一组可以绕过队尾接着拿队首的人（起点不同算不同的组）
+面试官问：如果巫师不是排成一排，而是围成一圈，一组可以绕过队尾接着拿队首的人，原来的算法还能用吗？
+题目：`strength` 是围成一圈站的巫师的力量（最后一位的右边是第一位）。一组 = 从某位巫师开始，顺着圈往后连着站的 1 到全部人数那么多位；起点不同算不同的组，哪怕站满一整圈。组的力量 = 最弱者 × 全组力量之和。把所有组加起来，交出除以 `MOD` 的余数。
+参数：strength
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：圈上的组最长是一整圈，我把数组复制一份接在后面，绕圈的组就变成了普通的一段。原来的单调栈加前缀和的前缀和照用，只多算两个修正：开头只数前一半，避免同一个组算两遍；接长后长过一圈的组一定包含所有人，最弱者是全圈最弱，把它们一次减掉。时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def totalStrengthRing(self, strength: List[int]) -> int:
+        MOD = 10 ** 9 + 7
+        ring = len(strength)
+        strength = strength + strength
+        n = len(strength)
+
+        left = [-1] * n
+        stack = []
+        for i in range(n):
+            while stack and strength[stack[-1]] >= strength[i]:
+                stack.pop()
+            if stack:
+                left[i] = stack[-1]
+            stack.append(i)
+
+        right = [n] * n
+        stack = []
+        for i in range(n - 1, -1, -1):
+            while stack and strength[stack[-1]] > strength[i]:
+                stack.pop()
+            if stack:
+                right[i] = stack[-1]
+            stack.append(i)
+
+        pre = [0] * (n + 1)
+        for k in range(n):
+            pre[k + 1] = pre[k] + strength[k]
+
+        pre_pre = [0] * (n + 2)
+        for k in range(n + 1):
+            pre_pre[k + 1] = pre_pre[k] + pre[k]
+        total = 0
+        for i in range(n):
+            L = left[i]
+            R = right[i]
+            last = min(i, ring - 1)
+            if last <= L:
+                continue
+
+            right_ends = (last - L) * (pre_pre[R + 1] - pre_pre[i + 1])
+            left_ends = (R - i) * (pre_pre[last + 1] - pre_pre[L + 1])
+            total += strength[i] * (right_ends - left_ends)
+
+        weakest = min(strength)
+        for start in range(ring):
+            too_long = (pre_pre[n + 1] - pre_pre[start + ring + 1]) - (ring - start) * pre[start]
+            total -= weakest * too_long
+        return total % MOD
+```
+
+=== ID: ext-next-greater-element-iv
+原题：2454. Next Greater Element IV（下一个更大元素 IV）
+--- 卡 v2：🏢 大厂面试追问「围成一圈的第二个更大」
+原题 只往右边找，走到最后一个就停 → 改成 数组首尾相连围成一圈：走到最后还可以接着从头往后找，但每个数最多只看一圈（不能把同一个数算两次）
+面试官问：如果数组首尾相连围成一圈，走到最后还能接着从头找，你怎么改？
+题目：给你一排数 `nums`，首尾相连围成一圈。对每个数，从它后面一个开始顺着圈往后看（走到最后就接着从头看，最多看完其他所有数，不会看到自己），找出第二个比它大的数；找不到就写 -1。交出一排答案。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：环形就把数组遍历两遍，下标对 n 取余，只在第一遍入栈。第二个更大值还要防止同一个数被数两次，所以填答案前检查两个下标相差小于 n。每个下标进出两个栈各一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def secondGreaterCircular(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+        answer = [-1] * n
+        wait_first = []
+        wait_second = []
+        for i in range(2 * n):
+            x = nums[i % n]
+            while wait_second and nums[wait_second[-1]] < x:
+                j = wait_second.pop()
+                if i - j < n:
+                    answer[j] = x
+            moved = []
+            while wait_first and nums[wait_first[-1]] < x:
+                moved.append(wait_first.pop())
+            for j in reversed(moved):
+                wait_second.append(j)
+            if i < n:
+                wait_first.append(i)
+        return answer
+```
+--- 卡 v3：🏢 大厂面试追问 2「往左看第二个更大」
+原题 只往右边找第二个比它大的数 → 改成 改成往左边找（由近到远数）第二个比它大的数
+面试官问：如果要找的是每个数左边的第二个更大的数，而不是右边呢？
+题目：给你一排数 `nums`。对每个数，往它的左边看（由近到远数），找出第二个比它大的数；找不到就写 -1。交出一排答案，第 i 个数是第 i 个数的答案。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：往左边找，就是把数组倒着看：从右往左走，两摞盘子（栈）的做法完全不变，一摞等第一个更大，一摞等第二个更大。每个位置最多进出每摞各一次。时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def secondGreaterOnLeft(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+        answer = [-1] * n
+        wait_first = []
+        wait_second = []
+        for i in range(n - 1, -1, -1):
+            x = nums[i]
+            while wait_second and nums[wait_second[-1]] < x:
+                j = wait_second.pop()
+                answer[j] = x
+            moved = []
+            while wait_first and nums[wait_first[-1]] < x:
+                moved.append(wait_first.pop())
+            for j in reversed(moved):
+                wait_second.append(j)
+            wait_first.append(i)
+        return answer
+```
+--- 卡 v5：🏢 大厂面试追问 3「一路跳到第二个更大」
+原题 只问每个数右边第二个比它大的数是多少 → 改成 把「第二个更大的数」当成落脚点，一路往右接着跳，数每个数最多能跳几次
+面试官问：如果每个数都跳到它右边第二个更大的数那里，到了还能接着跳，每个数最多能跳几次？
+题目：给你一串数 `nums`。每个数都可以跳到它右边「第二个比它大的数」那里，到了以后再从新位置接着跳，直到右边找不到第二个更大的数为止。对每个数，交出它最多能跳几次。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：先用原题的两摞盘子扫一遍，O(n) 找出每个数第二个更大的数的位置。再从右往左：这个数的跳数 = 它跳去的位置的跳数 + 1。跳去的位置在右边，已经算好，不用一步步模拟（那样最坏 O(n²)）。总共时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def secondGreaterJumps(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+        answer = [-1] * n
+        wait_first = []
+        wait_second = []
+        for i in range(n):
+            x = nums[i]
+            while wait_second and nums[wait_second[-1]] < x:
+                j = wait_second.pop()
+                answer[j] = i
+            moved = []
+            while wait_first and nums[wait_first[-1]] < x:
+                moved.append(wait_first.pop())
+            for j in reversed(moved):
+                wait_second.append(j)
+            wait_first.append(i)
+
+        jumps = [0] * n
+        for i in range(n - 1, -1, -1):
+            if answer[i] != -1:
+                jumps[i] = jumps[answer[i]] + 1
+        return jumps
+```
+--- 卡 v6：🧭 方向练习 1「最多看 k 步的下一个更大」
+原题 每个数找右边第二个比它大的数，一直找到最后 → 改成 每个数找右边第一个比它大的数，但最多只往右看 `k` 个数
+面试官问：如果每个数只找右边第一个比它大的数，而且最多只往右看 k 个数，你的栈要怎么改才能保持线性时间？
+题目：给你一排数字 `nums` 和一个整数 `k`。对每个数，只看它右边紧挨着的 `k` 个数，交出这 `k` 个数里第一个比它大的数；看完都没有（或者右边不够 `k` 个也没找到）就写 -1。交出一排答案。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：暴力是每个数往右看 k 个，O(nk)。用单调栈：栈里的数从左到右不增，来了更大的数就从右头弹出并写答案。多了距离的限制：栈里位置从左到右越来越新，所以太远的一定在最左边，用 deque 的 `popleft` 丢掉就行。每个位置最多进出一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def nextGreaterWithin(self, nums: List[int], k: int) -> List[int]:
+        n = len(nums)
+        answer = [-1] * n
+        wait_first = deque()
+        for i in range(n):
+            x = nums[i]
+            while wait_first and i - wait_first[0] > k:
+                wait_first.popleft()
+            while wait_first and nums[wait_first[-1]] < x:
+                j = wait_first.pop()
+                answer[j] = x
+            wait_first.append(i)
+        return answer
+```
+--- 卡 u0：⬆️ 升级追问 1「第k个不比它小的数」
+原题 只找右边第二个不比它小的数，两摞盘子刚好够用 → 改成 第几个不再固定是第二个，而是输入给出的 `k`：找右边第 `k` 个不比它小的数（一样大的也算），k 可以是 1、2、3……
+面试官问：刚才找的是右边第二个不比它小的数，如果这个 2 变成输入的 k，要找第 k 个，你的做法怎么推广？
+题目：给你一排数 `nums` 和一个整数 `k`（k 至少是 1）。对每个数，往它的右边看，找出第 `k` 个不比它小（大于或等于它）的数；找不到就写 -1。交出一排答案，第 i 个是第 i 个数的答案。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n·k) · 空间 O(n)
+「面试时这样说」原文：两摞盘子刚好够第二个用，k 一变就不行了。关键一招是推广成 k 摞：第 j 摞放已经遇到 j 个不比自己小的数的位置，新数来了从最后一摞往前处理，弹出的写答案，其余搬到后一摞。每个位置最多搬 k 次，时间 O(n·k)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def kthNotSmaller(self, nums: List[int], k: int) -> List[int]:
+        n = len(nums)
+        answer = [-1] * n
+        waits = [[] for _ in range(k)]
+        for i in range(n):
+            x = nums[i]
+            while waits[k - 1] and nums[waits[k - 1][-1]] <= x:
+                j = waits[k - 1].pop()
+                answer[j] = x
+            for level in range(k - 2, -1, -1):
+                moved = []
+                while waits[level] and nums[waits[level][-1]] <= x:
+                    moved.append(waits[level].pop())
+                for j in reversed(moved):
+                    waits[level + 1].append(j)
+            waits[0].append(i)
+        return answer
+```
+
+=== ID: ext-smallest-missing-integer-greater-than-sequential-prefix-sum
+原题：2996. Smallest Missing Integer Greater Than Sequential Prefix Sum（大于等于顺序前缀和的最小缺失整数）
+--- 卡 v2：🏢 大厂面试追问「最小的 k 个缺失数」
+原题 只交出一个：不在数组里、又不小于和的最小整数 → 改成 交出 `k` 个：不在数组里、又不小于和的整数里，最小的 `k` 个，从小到大
+面试官问：如果不只要一个，而是要最小的 `k` 个这样的数呢？
+题目：给你一排正整数 `nums` 和一个正整数 `k`。先算出开头「每个都比前一个大 1」最长那一段的和。再从这个和开始往上找，交出不在 `nums` 里、又不小于这个和的最小的 `k` 个整数，从小到大排好。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n + k) · 空间 O(n)
+「面试时这样说」原文：可以这样说：顺序前缀和照算，再用哈希集合从和往上逐个判断，收集 `k` 个缺失的数。数组里最多 n 个数挡路，所以往上最多试 n + k 次，时间 O(n + k)，空间 O(n)。如果 `k` 很大，可以把数组排好序，一段一段跳过空位。
+答案代码：
+```python
+class Solution:
+    def missingIntegers(self, nums: List[int], k: int) -> List[int]:
+        total = nums[0]
+        for i in range(1, len(nums)):
+            if nums[i] != nums[i - 1] + 1:
+                break
+            total += nums[i]
+
+        seen = set(nums)
+        answer = total
+        found = []
+        while len(found) < k:
+            if answer not in seen:
+                found.append(answer)
+            answer += 1
+        return found
+```
+--- 卡 v3：🏢 大厂面试追问 2「缺了几个整数」
+原题 找第一个不在数组里、又不小于和的整数 → 改成 数一数，从和到最大的数之间，一共缺了几个整数
+面试官问：如果不是只找第一个缺的数，而是想知道到最大的数为止一共缺了几个呢？
+题目：给你一些整数 `nums`。先找出开头那一段「每个数都比前一个数大 1」的最长一段（只有第一个数也算一段），把它们加起来，得到 `total`。再数一数：从 `total` 到 `nums` 里最大的数（两头都算）之间，有几个整数不在 `nums` 里。`total` 比最大的数还大时，交出 0。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n + m) · 空间 O(n)
+「面试时这样说」原文：先和原题一样算出开头那一段的和，再把数装进袋子（集合），查数在不在是很快的一步。然后把和到最大的数之间的每个整数都查一遍，缺一个就加 1。时间 O(n + m)，m 是这段范围的长度，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def countMissing(self, nums: List[int]) -> int:
+        total = nums[0]
+        for i in range(1, len(nums)):
+            if nums[i] != nums[i - 1] + 1:
+                break
+            total += nums[i]
+
+        seen = set(nums)
+        count = 0
+        for number in range(total, max(nums) + 1):
+            if number not in seen:
+                count += 1
+        return count
+```
+--- 卡 v5：🏢 大厂面试追问 3「每个前缀的最小缺失数」
+原题 只看最长顺序前缀的和，交出一个最小缺失整数 → 改成 顺序前缀每取一步（前 1 个、前 2 个、……）都问一次，交出每次的最小缺失整数
+面试官问：如果顺序前缀取前 1 个、前 2 个、……每种长度都要问一次最小缺失数，怎么避免每次从头找？
+题目：给你一排整数 `nums`。开头那一段「每个数都比前一个大 1」的数叫顺序前缀。顺序前缀取前 1 个数、前 2 个数、……一直取到最长，每次求它们的和，再找「不在 `nums` 里、又不小于这个和」的最小整数。按顺序交出每次找到的整数。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：每个前缀都从它的和往上找，最坏每次 O(n) 步，总共 O(n²)。关键一招：前缀越长，和越大，答案只会往上走，所以用同一个 answer 指针，只往上挪、不回头。每个数最多被走过一次，总共时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def missingEachPrefix(self, nums: List[int]) -> List[int]:
+        sums = [nums[0]]
+        for i in range(1, len(nums)):
+            if nums[i] != nums[i - 1] + 1:
+                break
+            sums.append(sums[-1] + nums[i])
+
+        seen = set(nums)
+        answer = 0
+        res = []
+        for total in sums:
+            answer = max(answer, total)
+            while answer in seen:
+                answer += 1
+            res.append(answer)
+        return res
+```
+--- 卡 v6：🧭 方向练习 1「找连着的空位」
+原题 从顺序前缀的和开始往上找，找第一个不在数组里的数 → 改成 不要顺序前缀，从 1 开始往上找，找连着 `width` 个都不在数组里的开头
+面试官问：如果去掉「顺序前缀」这个条件，问的是无序数组里最小的缺失正整数，甚至要连着 width 个都缺，怎么做？
+题目：给你一些整数 `nums`（无序，可能重复，也可能有负数和 0）和一个整数 `width`。找最小的正整数 `answer`，使得从它开始连着 `width` 个正整数都不在 `nums` 里（就像找 `width` 个连着的空座位）。交出这个 `answer`。`width` 是 1 时，就是找最小的缺失正整数。
+参数：nums、width
+「面试时这样说」写的复杂度：时间 O(n × width) · 空间 O(n)
+「面试时这样说」原文：没有和可以当起点，就从 1 开始往上试。用集合 `seen` 查一个数在不在，是 O(1)。开头 `answer` 最多试 n + 1 个就一定有空位（n 是数的个数），每个开头最多查 `width` 个数，所以时间 O(n × width)，空间 O(n)。`width` 是 1 时就是最小缺失正整数；要 O(1) 额外空间的话，可以把每个数 x 换到位置 x - 1 再扫一遍。
+答案代码：
+```python
+class Solution:
+    def missingInteger(self, nums: List[int], width: int) -> int:
+        seen = set(nums)
+        answer = 1
+        while any(answer + d in seen for d in range(width)):
+            answer += 1
+        return answer
+```
+--- 卡 v7：🧭 方向练习 2「最长的一段连续整数」
+原题 只看开头那一段「一个比一个大 1」，交出它的和以后的缺失数 → 改成 这一段可以在任何位置、顺序随便，找最长的一段「一个比一个大 1」的数，交出长度和起点
+面试官问：如果要找的不是开头那一段，而是数组里任意位置、顺序随便的最长一段「一个比一个大 1」的数，怎么做到线性时间？
+题目：给你一些整数 `nums`（无序，可能重复，不会是空的）。找出最长的一段「一个比一个大 1」的整数，比如 5、6、7，它们在 `nums` 里的位置随便。交出 [最长的长度, 这一段的起点]；有几段一样长就交起点最小的那段。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：先排序再扫是 O(n log n)。用集合代替排序：只从「前一个数不在集合里」的数开始往上数，因为每一段只有一个这样的开头，而每个数最多被往上数一次，总共 O(n) 次查询，时间 O(n)，空间 O(n)。还要交出起点，一样长就取起点小的，比较一下就行。
+答案代码：
+```python
+class Solution:
+    def longestRun(self, nums: List[int]) -> List[int]:
+        seen = set(nums)
+        best = [0, 0]
+        for start in seen:
+            if start - 1 in seen:
+                continue
+            answer = start
+            while answer in seen:
+                answer += 1
+            length = answer - start
+            if length > best[0] or (length == best[0] and start < best[1]):
+                best = [length, start]
+        return best
+```
+
+=== ID: ext-maximum-and-minimum-sums-of-at-most-size-k-subarrays
+原题：3430. Maximum and Minimum Sums of at Most Size K Subarrays（最多 K 个元素的子数组的最值之和）
+--- 卡 v2：🏢 大厂面试追问「至少 k 个数的小段」
+原题 只算最多 `k` 个数的小段（1 到 `k` 个都算） → 改成 只算至少 `k` 个数的小段（`k` 个、`k`+1 个……一直到整排都算）
+面试官问：如果小段改成至少要有 k 个数（不是最多 k 个），最大数和最小数的总和又是多少？
+题目：给你一排数 `nums` 和一个数 `k`。找出所有至少有 `k` 个数的连续小段，把每段的最大数和最小数都加进总和，交出总和。保证 1 ≤ `k` ≤ `nums` 的长度。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：还是单调栈加贡献法，每个数当最小值的小段数 = 整段里合格的小段 − 左边的 − 右边的；只要把数小段的公式换成长度至少 k 的：(L−k+1)(L−k+2)/2。每个数进出栈一次，时间 O(n)，空间 O(n)。如果长度要在 lo 到 hi 之间，就用两个公式相减。
+答案代码：
+```python
+class Solution:
+    def minMaxSumAtLeastK(self, nums: List[int], k: int) -> int:
+        def count_pieces(length):
+
+            if length < k:
+                return 0
+            return (length - k + 1) * (length - k + 2) // 2
+
+        def sum_of_mins(values):
+
+            values = values + [float('-inf')]
+            total = 0
+            stack = []
+            for i in range(len(values)):
+                while stack and values[stack[-1]] >= values[i]:
+                    mid = stack.pop()
+                    if stack:
+                        left = stack[-1]
+                    else:
+                        left = -1
+
+                    whole = count_pieces(i - left - 1)
+                    left_part = count_pieces(mid - left - 1)
+                    right_part = count_pieces(i - mid - 1)
+                    total += values[mid] * (whole - left_part - right_part)
+                stack.append(i)
+            return total
+
+        negatives = []
+        for x in nums:
+            negatives.append(-x)
+
+        return sum_of_mins(nums) - sum_of_mins(negatives)
+```
+--- 卡 v3：🏢 大厂面试追问 2「只加最大的数」
+原题 每一段的最大数和最小数都加进总和 → 改成 每一段只加最大的那个数，不加最小的
+面试官问：如果每一段只要最大的那个数，不要最小的了，总和怎么算？
+题目：给你一排数 `nums` 和一个数 `k`。找出所有最多有 `k` 个数的连续小段（1 个到 `k` 个数都算），把每一段里最大的那个数加起来，交出总和（只加最大的，不加最小的）。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：最大的数就是负数里最小的：把数变成负数，用同一个单调栈小帮手算出最小值之和，再取负。每个数当一次最值，数出它管着几个小段。时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def maxSubarraySum(self, nums: List[int], k: int) -> int:
+        def count_pieces(length):
+
+            if length <= k:
+                return length * (length + 1) // 2
+            return (2 * length - k + 1) * k // 2
+
+        def sum_of_mins(values):
+
+            values = values + [float('-inf')]
+            total = 0
+            stack = []
+            for i in range(len(values)):
+                while stack and values[stack[-1]] >= values[i]:
+                    mid = stack.pop()
+                    if stack:
+                        left = stack[-1]
+                    else:
+                        left = -1
+
+                    whole = count_pieces(i - left - 1)
+                    left_part = count_pieces(mid - left - 1)
+                    right_part = count_pieces(i - mid - 1)
+                    total += values[mid] * (whole - left_part - right_part)
+                stack.append(i)
+            return total
+
+        negatives = []
+        for x in nums:
+            negatives.append(-x)
+
+        return -sum_of_mins(negatives)
+```
+--- 卡 v5：🏢 大厂面试追问 3「边来边报最值总和」
+原题 数全都给你了，只交出一个总数：所有不超过 k 个数的小段，最大数加最小数的总和 → 改成 数一个一个到达，每多一个数，就要说出到现在为止所有不超过 k 个数的小段的最大数加最小数的总和
+面试官问：如果数是一个一个到达的，每到一个数就要说出此刻所有不超过 k 个数的小段的最大数加最小数的总和，怎么做？
+题目：给你一排整数 `nums` 和 `k`。数是一个一个依次到达的，每到一个数，就要说出「到现在为止收到的数里，所有不超过 `k` 个数的连续小段」的最大数加最小数的总和。按顺序交出每次说出的总和。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n log n) · 空间 O(n)
+「面试时这样说」原文：每到一个数就整个重新算，一次 O(n)，总共 O(n²)。关键一招：只算以新数结尾的小段。单调栈把左端按最小值分成一级级台阶，run 记前缀总和；超过 k 个数的左端落在某一级台阶里，二分找到它，切掉多余的一截。最大值用负数同样处理。每个数 O(log n)，总共时间 O(n log n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def minMaxSumEachStep(self, nums: List[int], k: int) -> List[int]:
+        def ending_mins(values):
+
+            ending = []
+            stack = []
+            run = []
+            for i in range(len(values)):
+                while stack and values[stack[-1]] >= values[i]:
+                    stack.pop()
+                    run.pop()
+                if stack:
+                    left = stack[-1]
+                    below = run[-1]
+                else:
+                    left = -1
+                    below = 0
+
+                stack.append(i)
+                run.append(below + values[i] * (i - left))
+
+                start = max(0, i - k + 1)
+                t = bisect.bisect_left(stack, start)
+                piece = values[stack[t]] * (stack[t] - start + 1)
+                ending.append(run[-1] - run[t] + piece)
+            return ending
+
+        negatives = []
+        for x in nums:
+            negatives.append(-x)
+
+        small = ending_mins(nums)
+        big = ending_mins(negatives)
+        total = 0
+        answer = []
+        for i in range(len(nums)):
+            total += small[i] - big[i]
+            answer.append(total)
+        return answer
+```
+--- 卡 v6：🧭 方向练习 1「奇数个数小段的最小值」
+原题 小段最多 `k` 个数，算一段里有几个小段，要分「够不够 `k`」两种情况 → 改成 没有 `k` 了，小段不限长度，但只算有奇数个数的小段，只加最小数
+面试官问：如果小段不限长度，只加最小值，而且只算有奇数个数的小段，你怎么改？
+题目：给你一排整数 `nums`（可以有负数）。找出所有有奇数个数（1 个、3 个、5 个……）的连续小段，把每一段里最小的数加起来，交出总和。小段的长度没有上限，也不用管最大的数。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题的 count_pieces 要分「够不够 k」两种情况。去掉长度限制后，每个数当最小值时，只需数它管的范围里有几个奇数个数的小段，公式是 (L+1)//2 × ((L+2)//2)，O(1) 算出。单调栈每个数最多进出一次，所以时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def sumOddMins(self, nums: List[int]) -> int:
+        def count_pieces(length):
+
+            return (length + 1) // 2 * ((length + 2) // 2)
+
+        def sum_of_mins(values):
+
+            values = values + [float('-inf')]
+            total = 0
+            stack = []
+            for i in range(len(values)):
+                while stack and values[stack[-1]] >= values[i]:
+                    mid = stack.pop()
+                    if stack:
+                        left = stack[-1]
+                    else:
+                        left = -1
+
+                    whole = count_pieces(i - left - 1)
+                    left_part = count_pieces(mid - left - 1)
+                    right_part = count_pieces(i - mid - 1)
+                    total += values[mid] * (whole - left_part - right_part)
+                stack.append(i)
+            return total
+
+        return sum_of_mins(nums)
+```
+--- 卡 v7：🧭 方向练习 2「每个窗口的最大减最小」
+原题 把所有最多 `k` 个数的小段，各自的最大数加最小数，加成一个总数 → 改成 只看长度正好是 `k` 的窗口，每个窗口各交出一个数：最大数减最小数，排成一列
+面试官问：每个长度为 k 的窗口，要的是最大数减最小数，一个窗口交一个数，你怎么在单调栈的基础上改？
+题目：给你一排整数 `nums` 和 `k`（1 ≤ `k` ≤ `nums` 的长度）。一个长度正好是 `k` 的框从左往右一格一格地移，每停一次，算框里 `k` 个数中最大的减去最小的。按顺序交出这些差，排成一个列表。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题把每个小段的值加成总数。现在每个窗口要单独交出一个数，所以弹出 mid 时，把它当最小值的那些窗口在结果里填上，每个窗口只会被填一次。最大值靠取负再做一遍。每个数进出栈一次，填格总共 n-k+1 次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def windowSpreads(self, nums: List[int], k: int) -> List[int]:
+        def window_mins(values):
+
+            values = values + [float('-inf')]
+            result = [0] * (len(values) - k)
+            stack = []
+            for i in range(len(values)):
+                while stack and values[stack[-1]] >= values[i]:
+                    mid = stack.pop()
+                    if stack:
+                        left = stack[-1]
+                    else:
+                        left = -1
+
+                    for start in range(max(left + 1, mid - k + 1), min(mid, i - k) + 1):
+                        result[start] = values[mid]
+                stack.append(i)
+            return result
+
+        negatives = []
+        for x in nums:
+            negatives.append(-x)
+
+        mins = window_mins(nums)
+        neg_mins = window_mins(negatives)
+        return [-a - b for a, b in zip(neg_mins, mins)]
+```
+--- 卡 v8：🧭 方向练习 3「最大数在范围里的小段」
+原题 把最多 `k` 个数的每个小段的最大数、最小数都加进总和 → 改成 不求总和，数一数最多 `k` 个数、最大数落在 `low` 到 `high` 之间的小段有几个
+面试官问：只数最大数落在某个范围里的小段有几个，不求和，你怎么在原题的单调栈上改？
+题目：给你一排整数 `nums`，还有 `k`、`low`、`high`。在所有最多有 `k` 个数的连续小段里，数一数有多少段，它们里面最大的数落在 `low` 到 `high` 之间（两头也算）。不用求和，交出这个个数。
+参数：nums、k、low、high
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题弹出一个数时，把「值 × 盖住它的小段数」加进总和。现在只数个数：弹出的数当最小值，且它的值在范围里，就把盖住它的段数加进答案。最大数在范围里，就取负变成最小数在范围里。每个数进出栈一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def countBoundedMax(self, nums: List[int], k: int, low: int, high: int) -> int:
+        def count_pieces(length):
+
+            if length <= k:
+                return length * (length + 1) // 2
+            return (2 * length - k + 1) * k // 2
+
+        def count_mins(values, small, big):
+
+            values = values + [float('-inf')]
+            total = 0
+            stack = []
+            for i in range(len(values)):
+                while stack and values[stack[-1]] >= values[i]:
+                    mid = stack.pop()
+                    if stack:
+                        left = stack[-1]
+                    else:
+                        left = -1
+
+                    whole = count_pieces(i - left - 1)
+                    left_part = count_pieces(mid - left - 1)
+                    right_part = count_pieces(i - mid - 1)
+                    if small <= values[mid] <= big:
+                        total += whole - left_part - right_part
+                stack.append(i)
+            return total
+
+        negatives = []
+        for x in nums:
+            negatives.append(-x)
+
+        return count_mins(negatives, -high, -low)
+```
+--- 卡 v9：🧭 方向练习 4「最小数乘和最大的小段」
+原题 小段的值是最大数加最小数，要把最多 `k` 个数的所有小段的值加起来 → 改成 小段的值改成「最小数 × 这段的和」，不限长度，找值最大的小段，交出值和位置
+面试官问：如果每个小段的值是「最小数 × 这段的和」，要找最大的那一段并说出它在哪，你怎么改？
+题目：给你一排正整数 `nums`。一个连续小段的值是「它里面最小的数 × 它所有数的和」。找出值最大的小段，交出 [值, 开头位置, 结尾位置]（位置从 0 数）。有好几段一样大，交出开头最靠左的；开头也一样，交出结尾最靠左的。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题要数每个数当最小值管几段。现在每个数当最小值时，只需看它能管到的最长一段：数都是正的，段越长和越大。用前缀和 O(1) 算这一段的和，再和目前最好的比。每个数进出栈一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def bestMinProduct(self, nums: List[int]) -> List[int]:
+        prefix = [0]
+        for x in nums:
+            prefix.append(prefix[-1] + x)
+
+        values = nums + [float('-inf')]
+        best = (0, 0, 0)
+        stack = []
+        for i in range(len(values)):
+            while stack and values[stack[-1]] >= values[i]:
+                mid = stack.pop()
+                if stack:
+                    left = stack[-1]
+                else:
+                    left = -1
+
+                total = values[mid] * (prefix[i] - prefix[left + 1])
+                best = max(best, (total, -(left + 1), -(i - 1)))
+            stack.append(i)
+        return [best[0], -best[1], -best[2]]
+```
+--- 卡 u0：⬆️ 升级追问 1「每个k的最值之和」
+原题 小段最多 `k` 个数，`k` 只给一个值，算一次就行 → 改成 小段正好 `k` 个数，而且不只问一个 `k`：要对 k = 1、2、……一直到整排的长度，每个 `k` 都交出一个总和，排成一列
+面试官问：刚才的 k 只有一个值，如果要对 k 从 1 到整排的长度每一个都交出答案，怎么比跑 n 次快？
+题目：给你一排数 `nums`。对每个 k = 1、2、……、`nums` 的长度，找出所有正好 k 个数的连续小段，把每段的最大数和最小数都加进总和。按 k 从小到大，交出每个 k 的总和，排成一个列表。`nums` 最长有 10 万个数。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：每个 k 都重新跑一遍单调栈，要 O(n^2)，n 到 10 万就不行了。关键一招是：一个数当最小值时，正好 k 个数的窗口数随 k 是「先涨、再平、再掉」的折线，只有 4 个转弯点，把转弯点记进差分数组，最后扫一遍 k 就得到全部答案。时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def minMaxSubarraySum(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+
+        def sum_of_mins(values):
+
+            values = values + [float('-inf')]
+            diff = [0] * (n + 2)
+            stack = []
+            for i in range(len(values)):
+                while stack and values[stack[-1]] >= values[i]:
+                    mid = stack.pop()
+                    if stack:
+                        left = stack[-1]
+                    else:
+                        left = -1
+
+                    a = mid - left
+                    b = i - mid
+                    for t, c in ((0, 1), (min(a, b), -1), (max(a, b), -1), (a + b, 1)):
+                        if t <= n:
+                            diff[t] += c * values[mid]
+                stack.append(i)
+            result = []
+            slope = 0
+            value = 0
+            for k in range(1, n + 1):
+                slope += diff[k - 1]
+                value += slope
+                result.append(value)
+            return result
+
+        negatives = []
+        for x in nums:
+            negatives.append(-x)
+
+        return [p - q for p, q in zip(sum_of_mins(nums), sum_of_mins(negatives))]
+```
+--- 卡 u1：⬆️ 升级追问 2「方框里的最大减最小」
+原题 把所有最多 `k` 个数的小段，各自的最大数加最小数，加成一个总数 → 改成 数排成一个方格，用 k×k 的方框一格一格地移，每个位置交出方框里最大减最小，排成一个方格
+面试官问：刚才是一排数里每个宽 k 的窗口，如果数排成方格，要看每个 k×k 的方框里最大减最小，你怎么做？
+题目：给你一个整数方格 `grid`（行数和列数都不小于 `k`）和一个整数 `k`。一个 k×k 的方框在方格上从左往右、从上往下一格一格地移，每停一次，算框里最大的数减去最小的数。交出一个方格：第 r 行第 c 列放「框的左上角在 (r, c)」时的差。
+参数：grid、k
+「面试时这样说」写的复杂度：时间 O(R·C) · 空间 O(R·C)
+「面试时这样说」原文：每个方框都从头找最大最小要 O(R·C·k²)。关键一招：k×k 框的最小值可以拆成两步，先在每一行里取宽 k 的窗口最小，再对结果的每一列取高 k 的窗口最小，一维的单调栈做法原样横着用一遍、竖着用一遍。最大值用负数同样算。时间 O(R·C)，空间 O(R·C)。
+答案代码：
+```python
+class Solution:
+    def windowSpreads(self, grid: List[List[int]], k: int) -> List[List[int]]:
+        def window_mins(values):
+
+            values = values + [float('-inf')]
+            result = [0] * (len(values) - k)
+            stack = []
+            for i in range(len(values)):
+                while stack and values[stack[-1]] >= values[i]:
+                    mid = stack.pop()
+                    if stack:
+                        left = stack[-1]
+                    else:
+                        left = -1
+
+                    for start in range(max(left + 1, mid - k + 1), min(mid, i - k) + 1):
+                        result[start] = values[mid]
+                stack.append(i)
+            return result
+
+        def grid_mins(rows):
+            across = [window_mins(row) for row in rows]
+            columns = [list(column) for column in zip(*across)]
+            down = [window_mins(column) for column in columns]
+            return [list(row) for row in zip(*down)]
+
+        negatives = []
+        for row in grid:
+            negatives.append([-x for x in row])
+
+        mins = grid_mins(grid)
+        neg_mins = grid_mins(negatives)
+        return [[-a - b for a, b in zip(row_a, row_b)] for row_a, row_b in zip(neg_mins, mins)]
+```
+

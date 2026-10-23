@@ -1,0 +1,2763 @@
+=== ID: ext-merge-sorted-array
+原题：88. Merge Sorted Array（合并两个有序数组）
+--- 卡 v2：🏢 大厂面试追问「合并时去掉重复」
+原题 合起来的数全都留着，一样的数也照样都放进 `nums1` → 改成 合起来时一样的数只留一个，最后交出 `nums1` 里填好的那一段
+面试官问：如果合起来以后一样的数只能留一个，还能在 `nums1` 里从后往前填吗？
+题目：`nums1` 前 `m` 个数从小到大排好，后面留着 `n` 格空位；`nums2` 有 `n` 个数，也从小到大排好（两排里都可能有一样的数）。把它们合起来，一样的数只留一个，还是在 `nums1` 里从后往前填，最后交出填好的那一段（从小到大）。
+参数：nums1、m、nums2、n
+「面试时这样说」写的复杂度：时间 O(m + n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：还是从后往前的三指针合并，每次取较大的数，和上一个写入的数相同就跳过。每个数只看一次，时间 O(m + n)，额外空间 O(1)。如果要合并 k 个有序数组，可以用最小堆每次取最小的，时间 O(N log k)。
+答案代码：
+```python
+class Solution:
+    def mergeUnique(self, nums1: list[int], m: int, nums2: list[int], n: int) -> list[int]:
+        """
+        Merge into nums1 in-place, keep each number once, return the merged part.
+        """
+        i = m - 1
+        j = n - 1
+        write = m + n - 1
+
+        while i >= 0 or j >= 0:
+            if j < 0 or (i >= 0 and nums1[i] > nums2[j]):
+                num = nums1[i]
+                i -= 1
+            else:
+                num = nums2[j]
+                j -= 1
+            if write == m + n - 1 or nums1[write + 1] != num:
+                nums1[write] = num
+                write -= 1
+        return nums1[write + 1:]
+```
+--- 卡 v3：🏢 大厂面试追问 2「合并后只要最大的 k 个」
+原题 合并后把整个 `nums1` 交出来（全部 m + n 个数） → 改成 合并后只交出最大的 k 个数（也是从小到大排着），小的那些不用管了
+面试官问：如果合并后只想要最大的 k 个数，还要把整个 nums1 都排好吗？
+题目：给你两排已经从小到大排好的数。`nums1` 的前 `m` 个是排好的数，后面留着 `n` 个空位；`nums2` 有 `n` 个数。把它们合起来（从小到大），只交出最大的 `k` 个数，也从小到大排。保证 `k` 不超过 `m + n`。
+参数：nums1、m、nums2、n、k
+「面试时这样说」写的复杂度：时间 O(k) · 空间 O(1)
+「面试时这样说」原文：不用。原题是从后往前先填最大的数，所以只要填满最后 k 格就可以停，在循环条件里多加一个判断，最后交出最后 k 个。时间 O(k)，最多 O(m+n)，空间 O(1)，因为只用了 nums1 里的空位。
+答案代码：
+```python
+class Solution:
+    def mergeTopK(self, nums1: list[int], m: int, nums2: list[int], n: int, k: int) -> list[int]:
+        """
+        Merge from the back only until the k biggest numbers are in place, then return them.
+        """
+        i = m - 1
+        j = n - 1
+        write = m + n - 1
+
+        while j >= 0 and write >= m + n - k:
+            if i >= 0 and nums1[i] > nums2[j]:
+                nums1[write] = nums1[i]
+                i -= 1
+            else:
+                nums1[write] = nums2[j]
+                j -= 1
+            write -= 1
+        return nums1[m + n - k:]
+```
+--- 卡 v5：🏢 大厂面试追问 3「合并顺便数大小对」
+原题 只管合并：把 `nums2` 并进 `nums1`，合起来从小到大，不数任何东西 → 改成 合并的同时，数有多少个数对（`nums1` 里取一个数、`nums2` 里取一个数）前者严格大于后者，交出 [合并好的 `nums1`, 数对数]
+面试官问：合并两个有序数组时，怎么顺便数出有多少对「前一排的数比后一排的数大」，而不用两层循环？
+题目：给你两排从小到大排好的数：`nums1` 前 `m` 个是有用的数，后面 `n` 格是空位（用 0 占着）；`nums2` 有 `n` 个数。把 `nums2` 并进 `nums1`，合起来从小到大。同时数一数：从 `nums1` 取一个数、从 `nums2` 取一个数配成一对，前者严格大于后者的对子一共有几对。交出 [合并好的 `nums1`, 对数]。
+参数：nums1、m、nums2、n
+「面试时这样说」写的复杂度：时间 O(m + n) · 空间 O(1)
+「面试时这样说」原文：两层循环逐对比较要 O(m * n)。关键一招：两排都有序，从后往前合并时，`nums1[i]` 比 `nums2[j]` 大，它就比 `nums2` 里没填的 j + 1 个数都大，一次加上 `j + 1`；每个数只处理一次，不会重复数。这就是归并排序数逆序对的思路。时间 O(m + n)，额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def mergeCountPairs(self, nums1: list[int], m: int, nums2: list[int], n: int) -> list:
+        i = m - 1
+        j = n - 1
+        write = m + n - 1
+        pairs = 0
+
+        while j >= 0:
+            if i >= 0 and nums1[i] > nums2[j]:
+                nums1[write] = nums1[i]
+                pairs += j + 1
+                i -= 1
+            else:
+                nums1[write] = nums2[j]
+                j -= 1
+            write -= 1
+        return [nums1, pairs]
+```
+--- 卡 v6：🧭 方向练习 1「从后往前接成链表」
+原题 合并好的结果要放回数组 `nums1` 后面的空位里，数字挪来挪去 → 改成 结果不放回数组，改成接成一条从小到大的链表交出来，每个数造一节新车厢
+面试官问：如果两排有序的数不要放回 `nums1`，而是要接成一条从小到大的链表交出来，你怎么改？
+题目：给你两排已经从小到大排好的数：`nums1` 的前 `m` 个是排好的数，后面 `n` 个 0 只是占位，不用管；`nums2` 有 `n` 个数。把它们合起来，交出一条从小到大的链表（每个数一节车厢）。保证 m 和 n 加起来至少是 1。
+参数：nums1、m、nums2、n
+「面试时这样说」写的复杂度：时间 O(m+n) · 空间 O(m+n)
+「面试时这样说」原文：放回数组要从后往前，是怕盖住还没用的数。接成链表不用挪数，但单向链表只能往前挂新车头，所以仍然从后往前挑最大的，每个数造一节新车厢挂在链头前面，最后链表正好从小到大。每个数只碰一次，时间 O(m+n)，空间 O(m+n)（新车厢）。
+答案代码：
+```python
+class Solution:
+    def merge(self, nums1: list[int], m: int, nums2: list[int], n: int) -> Optional[ListNode]:
+        i = m - 1
+        j = n - 1
+        head = None
+
+        while i >= 0 or j >= 0:
+            if j < 0 or (i >= 0 and nums1[i] > nums2[j]):
+                head = ListNode(nums1[i], head)
+                i -= 1
+            else:
+                head = ListNode(nums2[j], head)
+                j -= 1
+        return head
+```
+--- 卡 v7：🧭 方向练习 2「很多排一起合并」
+原题 只有两排有序的数：`nums1` 和 `nums2`，每次只在两个队尾之间选大的 → 改成 除了 `nums1`，还有 k 排有序的数 `others`，每次要在所有排的队尾里选最大的
+面试官问：如果不是 `nums1` 加一排 `nums2`，而是 `nums1` 加上好多排有序的数 `others` 要一起并进来，你怎么改？
+题目：给你 `nums1`：前 `m` 个是从小到大排好的数，后面是空位（用 0 占着），长度刚好够放下所有的数。还有 `others`：好几排各自从小到大排好的数（有的排可能是空的）。把 `others` 里所有的数都并进 `nums1`，合起来从小到大，交出 `nums1`。
+参数：nums1、m、others
+「面试时这样说」写的复杂度：时间 O(N log k) · 空间 O(k)
+「面试时这样说」原文：一排一排地合并，每多一排就要把已经合好的再走一遍，总共约 O(N·k)。改成从后往前，把各排的队尾放进堆，堆顶和 `nums1[i]` 比，大的填进去，再把那一排的前一个补进堆。每个数进出堆一次，时间 O(N log k)，N 是数的总个数，额外空间 O(k)。
+答案代码：
+```python
+class Solution:
+    def merge(self, nums1: list[int], m: int, others: List[List[int]]) -> list[int]:
+        i = m - 1
+        write = len(nums1) - 1
+        heap = []
+        for k in range(len(others)):
+            if others[k]:
+                heap.append((-others[k][-1], k, len(others[k]) - 1))
+        heapq.heapify(heap)
+
+        while heap:
+            neg, k, j = heap[0]
+            if i >= 0 and nums1[i] > -neg:
+                nums1[write] = nums1[i]
+                i -= 1
+            else:
+                nums1[write] = -neg
+                if j > 0:
+                    heapq.heapreplace(heap, (-others[k][j - 1], k, j - 1))
+                else:
+                    heapq.heappop(heap)
+            write -= 1
+        return nums1
+```
+--- 卡 v8：🧭 方向练习 3「不合并求某个位置」
+原题 要把两排数真的合并，把合并好的结果交出来 → 改成 不合并，只问：合并后从小到大排好，位置 `index` 上的数是多少
+面试官问：如果不需要真的合并，只问合并后排在位置 `index` 上的那个数，能不能比 O(m+n) 更快？
+题目：给你两排已经从小到大排好的数：`nums1` 的前 `m` 个是排好的数，后面是占位，不用管；`nums2` 有 `n` 个数。想象把它们合起来从小到大排好，交出位置 `index` 上的数（位置从 0 数起，保证 `index` 在 0 到 `m + n - 1` 之间）。不要真的合并。
+参数：nums1、m、nums2、n、index
+「面试时这样说」写的复杂度：时间 O(log(m+n)) · 空间 O(1)
+「面试时这样说」原文：真的合并要 O(m+n)。其实目标是「从大到小数第 k 个」：每次比较两排各自第 k/2 大的数，较大的那一排最大的 k/2 个肯定比目标还大，整段扔掉，k 减半。最多 log 轮，时间 O(log(m+n))，空间 O(1)，两排都不用动。
+答案代码：
+```python
+class Solution:
+    def valueAt(self, nums1: list[int], m: int, nums2: list[int], n: int, index: int) -> int:
+        """
+        Return the number at position index of the merged order, without merging.
+        """
+        i = m - 1
+        j = n - 1
+        write = m + n - 1
+
+        while write > index and i >= 0 and j >= 0:
+            step = min((write - index + 1) // 2, i + 1, j + 1)
+            if nums1[i - step + 1] > nums2[j - step + 1]:
+                i -= step
+            else:
+                j -= step
+            write -= step
+        if i < 0:
+            return nums2[j - (write - index)]
+        if j < 0:
+            return nums1[i - (write - index)]
+        return max(nums1[i], nums2[j])
+```
+--- 卡 u0：⬆️ 升级追问 1「至少c排都有的数」
+原题 只有 `nums1` 和 `nums2` 两排，合起来的数全都留着，一样大的也照样放进去 → 改成 除了 `nums1` 还有很多排 `others`，合并时只留下在至少 `c` 排里出现过的数，每个数只留一份
+面试官问：刚才那题合并很多排以后，如果只要在至少 `c` 排里出现过的数，每个数只留一份，你怎么改？
+题目：`nums1` 前 `m` 个是从小到大排好的数，后面是空位（用 0 占着），长度刚好够放下所有的数。`others` 是好几排各自从小到大排好的数（可能有空排）。找出在至少 `c` 排里出现过的数（`nums1` 前 `m` 个算一排；同一排里重复的只算一次），每个数只留一份，从小到大交出列表。
+参数：nums1、m、others、c
+「面试时这样说」写的复杂度：时间 O(N log k) · 空间 O(k)
+「面试时这样说」原文：把所有排拼起来排序是 O(N log N)（N 是数的总个数）。关键一招：沿用从后往前的堆合并，一样大的数一定挨着出来，用一个小集合记它们来自几个不同的排，数够 `c` 排才写一份。每个数进出堆一次，时间 O(N log k)（k 是排数），空间 O(k)。
+答案代码：
+```python
+class Solution:
+    def merge(self, nums1: list[int], m: int, others: List[List[int]], c: int) -> list[int]:
+        i = m - 1
+        write = len(nums1) - 1
+        heap = []
+        for k in range(len(others)):
+            if others[k]:
+                heap.append((-others[k][-1], k, len(others[k]) - 1))
+        heapq.heapify(heap)
+
+        last = None
+        rows = set()
+        while heap or i >= 0:
+            if i >= 0 and (not heap or nums1[i] > -heap[0][0]):
+                value, row = nums1[i], -1
+                i -= 1
+            else:
+                neg, k, j = heap[0]
+                value, row = -neg, k
+                if j > 0:
+                    heapq.heapreplace(heap, (-others[k][j - 1], k, j - 1))
+                else:
+                    heapq.heappop(heap)
+            if value != last:
+                if len(rows) >= c:
+                    nums1[write] = last
+                    write -= 1
+                last = value
+                rows = set()
+            rows.add(row)
+        if len(rows) >= c:
+            nums1[write] = last
+            write -= 1
+        return nums1[write + 1:]
+```
+
+=== ID: ext-sort-list
+原题：148. Sort List（排序链表）
+--- 卡 v2：🏢 大厂面试追问「不用递归排链表」
+原题 用递归：从中间剪开，请更小的自己 `self.sortList` 把两半排好再合起来 → 改成 不许用递归，额外空间只能用 O(1)：从下往上，一段一段两两合并
+面试官问：递归会一层层叠起来占地方（栈空间），能不能不用递归，只用 O(1) 的额外空间排好？
+题目：把链表 `head`（至少有一节车厢）里的数从小到大排好，交出排好的链表。这次不许用递归（请更小的自己帮忙），额外空间只能用 O(1)：只能用几个变量，不能开列表。
+参数：head
+「面试时这样说」写的复杂度：时间 O(n log n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：用自底向上的归并排序：段长从 1 开始每轮翻倍，每轮把相邻两段剪下来合并再接回去。一共 log n 轮，每轮 O(n)，时间 O(n log n)；没有递归，只用几个指针，空间 O(1)。
+答案代码：
+```python
+
+
+
+
+
+class Solution:
+    def sortList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        n = 0
+        node = head
+        while node is not None:
+            n += 1
+            node = node.next
+        front = ListNode(0, head)
+        size = 1
+        while size < n:
+            prev = front
+            rest = front.next
+            while rest is not None:
+                left = rest
+                right = self.cut(left, size)
+                rest = self.cut(right, size)
+                prev.next = self.merge(left, right)
+                while prev.next is not None:
+                    prev = prev.next
+            size = size * 2
+        return front.next
+
+    def cut(self, node, size):
+        for step in range(size - 1):
+            if node is not None:
+                node = node.next
+        if node is None:
+            return None
+        second = node.next
+        node.next = None
+        return second
+
+    def merge(self, left, right):
+
+        dummy = ListNode(0)
+        tail = dummy
+        while left is not None and right is not None:
+            if left.val <= right.val:
+                tail.next = left
+                left = left.next
+            else:
+                tail.next = right
+                right = right.next
+            tail = tail.next
+        if left is not None:
+            tail.next = left
+        else:
+            tail.next = right
+        return dummy.next
+```
+--- 卡 v3：🏢 大厂面试追问 2「只要最小的 k 个」
+原题 把整列火车从小到大排好，全部交出 → 改成 只要最小的 `k` 节：排好以后只交出最前面的 `k` 节
+面试官问：如果不用把整串都排好，只想要最小的 k 个数，你怎么改？
+题目：给你一串火车 `head`（链表）和一个整数 `k`（保证 `k` 不超过车厢数）。把车厢里的数从小到大排好，只交出最前面的 `k` 节，也就是最小的 `k` 个数。
+参数：head、k
+「面试时这样说」写的复杂度：时间 O(n log n) · 空间 O(log n)
+「面试时这样说」原文：还是归并排序：剪开、递归、合并。不同的是只要最小的 k 个，所以每次合并完，数到第 k 节就把后面剪掉，下一层拿到的火车最多也只有 k 节。时间 O(n log n)，递归栈空间 O(log n)。再追问的话，可以用大小为 k 的堆，时间 O(n log k)。
+答案代码：
+```python
+class Solution:
+    def sortSmallest(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+
+        if head is None or head.next is None:
+            return head
+
+        slow = head
+        fast = head.next
+        while fast is not None and fast.next is not None:
+            slow = slow.next
+            fast = fast.next.next
+
+        second = slow.next
+        slow.next = None
+
+        left = self.sortSmallest(head, k)
+        right = self.sortSmallest(second, k)
+
+        dummy = ListNode(0)
+        tail = dummy
+        while left is not None and right is not None:
+            if left.val <= right.val:
+                tail.next = left
+                left = left.next
+            else:
+                tail.next = right
+                right = right.next
+            tail = tail.next
+        if left is not None:
+            tail.next = left
+        else:
+            tail.next = right
+
+        cut = dummy
+        for step in range(k):
+            if cut.next is not None:
+                cut = cut.next
+        cut.next = None
+        return dummy.next
+```
+--- 卡 v5：🏢 大厂面试追问 3「搬到队头排好」
+原题 把整列火车从小到大排好，排好的火车就是答案 → 改成 不交出火车，只问最少要几次「把一节车厢搬到最前面」的操作，整列火车才能从小到大排好
+面试官问：要是每次只能把一节车厢搬到最前面，最少搬几次才能让整列火车从小到大排好？
+题目：给你一列火车 `head`，每节车厢一个整数，数字各不相同（可以一节都没有）。一次操作可以选任意一节车厢，把它搬到整列火车的最前面。最少要几次操作，整列火车才能从小到大排好？交出这个次数。
+参数：head
+「面试时这样说」写的复杂度：时间 O(n log n) · 空间 O(n)
+「面试时这样说」原文：试遍搬法太慢。关键一招：没搬的车厢先后不变且留在最后，所以它们必须是最大的几个数，并且已经从左到右依次出现；搬走的车厢按从大到小的顺序一节节搬到最前面，自然排好。先归并排序，再扫一遍找最长的这样一段，答案是总数减去它。时间 O(n log n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def minMovesToFront(self, head: Optional[ListNode]) -> int:
+        pos = {}
+        node = head
+        i = 0
+        while node is not None:
+            pos[node.val] = i
+            node = node.next
+            i += 1
+
+        ordered = self.sortList(head)
+        run = 0
+        before = -1
+        while ordered is not None:
+            if pos[ordered.val] > before:
+                run += 1
+            else:
+                run = 1
+            before = pos[ordered.val]
+            ordered = ordered.next
+        return len(pos) - run
+
+    def sortList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+
+        if head is None or head.next is None:
+            return head
+
+        slow = head
+        fast = head.next
+        while fast is not None and fast.next is not None:
+            slow = slow.next
+            fast = fast.next.next
+
+        second = slow.next
+        slow.next = None
+
+        left = self.sortList(head)
+        right = self.sortList(second)
+
+        dummy = ListNode(0)
+        tail = dummy
+        while left is not None and right is not None:
+            if left.val <= right.val:
+                tail.next = left
+                left = left.next
+            else:
+                tail.next = right
+                right = right.next
+            tail = tail.next
+        if left is not None:
+            tail.next = left
+        else:
+            tail.next = right
+        return dummy.next
+```
+--- 卡 v6：🧭 方向练习 1「只有 0、1、2 的链表」
+原题 链表里的数什么样都有，只能靠比较大小：从中间剪开，排好两半再合起来 → 改成 链表里的数只有 0、1、2 三种，不用比较，先数一数各有几个，再照数目造一条新链表
+面试官问：如果链表里的数只有 0、1、2 三种，还需要像原题那样比较大小、剪开再合并吗？能不能更快？
+题目：给你一列火车（链表），每节车厢装的数只可能是 0、1、2。把它从小到大排好，交出排好的火车。不要比较大小：先数一数 0、1、2 各有几个，再按数目造一列新火车。
+参数：head
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原题的归并排序靠比较，最少要 O(n log n)。数的种类只有三种时可以不比较：扫一遍用 `counts` 数出各有几个，再按 0、1、2 的顺序造新链表。两遍都是一趟扫描，时间 O(n)，额外只多 3 个计数器，空间 O(1)（不算交出的新链表）。
+答案代码：
+```python
+class Solution:
+    def sortList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+
+        if head is None or head.next is None:
+            return head
+
+        counts = [0, 0, 0]
+        current = head
+        while current is not None:
+            counts[current.val] += 1
+            current = current.next
+
+        dummy = ListNode(0)
+        tail = dummy
+        value = 0
+        while value < 3:
+            if counts[value] == 0:
+                value += 1
+            else:
+                tail.next = ListNode(value)
+                tail = tail.next
+                counts[value] -= 1
+        return dummy.next
+```
+
+=== ID: ext-merge-two-2d-arrays-by-summing-values
+原题：2570. Merge Two 2D Arrays by Summing Values（合并两个二维数组 - 求和法）
+--- 卡 v2：🏢 大厂面试追问「k 张清单合成一张」
+原题 只有两张清单 `nums1`、`nums2` 要合并 → 改成 有好几张清单放在 `lists` 里，要把它们全部合成一张
+面试官问：如果不是两张清单，而是有 k 张清单要合成一张呢？
+题目：`lists` 里有好几张清单（至少一张，每张至少一项），每一项是 [编号, 数值]，同一张清单里编号都不一样，并且从小到大排好。把所有清单合成一张：同一个编号的数值全部加起来，按编号从小到大排好交出。
+参数：lists
+「面试时这样说」写的复杂度：时间 O(N log k) · 空间 O(N)
+「面试时这样说」原文：可以这样说：复用两路合并，分治地两两合并，每一轮清单张数减半。设一共 N 项、k 张清单，一共 log k 轮，每轮 O(N)，时间 O(N log k)，空间 O(N)。也可以用最小堆每次取编号最小的一项，复杂度一样。
+答案代码：
+```python
+class Solution:
+    def mergeAllArrays(self, lists: List[List[List[int]]]) -> List[List[int]]:
+        while len(lists) > 1:
+            merged = []
+            for k in range(0, len(lists), 2):
+                if k + 1 < len(lists):
+                    merged.append(self.mergeArrays(lists[k], lists[k + 1]))
+                else:
+                    merged.append(lists[k])
+            lists = merged
+        return lists[0]
+
+    def mergeArrays(self, nums1: List[List[int]], nums2: List[List[int]]) -> List[List[int]]:
+        i = 0
+        j = 0
+        result = []
+        while i < len(nums1) and j < len(nums2):
+            id1 = nums1[i][0]
+            id2 = nums2[j][0]
+            if id1 == id2:
+                result.append([id1, nums1[i][1] + nums2[j][1]])
+                i += 1
+                j += 1
+            elif id1 < id2:
+                result.append(nums1[i])
+                i += 1
+            else:
+                result.append(nums2[j])
+                j += 1
+        while i < len(nums1):
+            result.append(nums1[i])
+            i += 1
+        while j < len(nums2):
+            result.append(nums2[j])
+            j += 1
+        return result
+```
+--- 卡 v3：🏢 大厂面试追问 2「和为 0 的编号不留」
+原题 编号一样的两项，数值相加后一定放进结果 → 改成 编号一样的两项，数值相加后如果是 0，这个编号就不留下
+面试官问：如果合起来的数值是 0，这个编号就没有意义了，想直接丢掉，你怎么改？
+题目：给你两张按编号从小到大排好的清单 `nums1`、`nums2`，每项是 [编号, 数值]，数值可以是负数，但每张清单里的数值都不是 0。合成一张：编号一样的数值相加，只在一张清单里的编号原样放进去；合起来数值是 0 的编号不要留下。按编号从小到大交出。
+参数：nums1、nums2
+「面试时这样说」写的复杂度：时间 O(n+m) · 空间 O(1)
+「面试时这样说」原文：还是两根手指的归并：编号一样时先把和存进变量，只有不是 0 才放进结果，手指照样都往后挪；剩下的接到后面。每项只看一次，时间 O(n+m)，除了结果以外空间 O(1)。如果清单没有排好序，可以改用哈希表（字典）累加，再丢掉和为 0 的。
+答案代码：
+```python
+class Solution:
+    def mergeNonZero(self, nums1: List[List[int]], nums2: List[List[int]]) -> List[List[int]]:
+        i = 0
+        j = 0
+        result = []
+        while i < len(nums1) and j < len(nums2):
+            id1 = nums1[i][0]
+            id2 = nums2[j][0]
+            if id1 == id2:
+                total = nums1[i][1] + nums2[j][1]
+                if total != 0:
+                    result.append([id1, total])
+                i += 1
+                j += 1
+            elif id1 < id2:
+                result.append(nums1[i])
+                i += 1
+            else:
+                result.append(nums2[j])
+                j += 1
+        while i < len(nums1):
+            result.append(nums1[i])
+            i += 1
+        while j < len(nums2):
+            result.append(nums2[j])
+            j += 1
+        return result
+```
+--- 卡 v5：🏢 大厂面试追问 3「两个龙头的总水量」
+原题 同一个编号的数值相加，每一项只在它自己那一刻有用 → 改成 清单变成阶梯：每项 [分钟, 水量] 表示从这一分钟起水量一直保持到下一项；两个龙头同时开，每个出现过的分钟都交出总水量
+面试官问：如果清单里的数值不是只在那一刻有效，而是一直保持到下一项，两张清单怎么合起来？
+题目：两个水龙头同时开着。`nums1`、`nums2` 是它们的清单，每项是 [第几分钟, 水量]，表示从这一分钟起每分钟流这么多水，一直保持到清单的下一项（第一项之前没开，水量是 0）。每张清单里的分钟从小到大。两张清单里出现过的每一个分钟，都交出一项 [分钟, 这一分钟起两个龙头每分钟共流多少水]（总量没变也要写），分钟从小到大。
+参数：nums1、nums2
+「面试时这样说」写的复杂度：时间 O(m + n) · 空间 O(1)
+「面试时这样说」原文：把两条阶梯线相加，每个时刻都重新算一遍太慢。关键一招：两根手指按时间顺序一起往前走，用 cur1、cur2 记住两条线「现在」的高度，谁在这一刻变了就更新谁，再交出两个高度之和。每一项只看一次，时间 O(m + n)，除了结果以外额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def mergeSteps(self, nums1: List[List[int]], nums2: List[List[int]]) -> List[List[int]]:
+        i = 0
+        j = 0
+        cur1 = 0
+        cur2 = 0
+        result = []
+        while i < len(nums1) and j < len(nums2):
+            id1 = nums1[i][0]
+            id2 = nums2[j][0]
+            if id1 == id2:
+                cur1 = nums1[i][1]
+                cur2 = nums2[j][1]
+                result.append([id1, cur1 + cur2])
+                i += 1
+                j += 1
+            elif id1 < id2:
+                cur1 = nums1[i][1]
+                result.append([id1, cur1 + cur2])
+                i += 1
+            else:
+                cur2 = nums2[j][1]
+                result.append([id2, cur1 + cur2])
+                j += 1
+        while i < len(nums1):
+            cur1 = nums1[i][1]
+            result.append([nums1[i][0], cur1 + cur2])
+            i += 1
+        while j < len(nums2):
+            cur2 = nums2[j][1]
+            result.append([nums2[j][0], cur1 + cur2])
+            j += 1
+        return result
+```
+--- 卡 u0：⬆️ 升级追问 1「乱序又重复的清单」
+原题 两张清单都按编号排好，而且同一张清单里编号不重复；两根手指就能一起往前走 → 改成 两张清单都是乱序，而且同一张清单里同一个编号还会出现好几次，要先把同编号的合起来
+面试官问：如果两张清单都是乱序，而且同一张清单里同一个编号还会出现好几次，你怎么合并求和？
+题目：有两张清单 `nums1`、`nums2`，每项是 [编号, 数值]，数值都是正整数。清单里的项是乱序的，而且同一张清单里同一个编号可能出现好几次。把两张合成一张：同一个编号的数值全部相加（不管它在哪张里、出现几次）。交出的清单按编号从小到大排，每个编号只出现一次。不要改动传进来的两张清单。
+参数：nums1、nums2
+「面试时这样说」写的复杂度：时间 O(n log n) · 空间 O(n)
+「面试时这样说」原文：原题靠两张清单都排好序，两根手指才能一起走；现在既乱序又有重复。关键一招：先让每张清单自己整理（排序后把挨着的同编号合成一项），再用原题的双指针合并。设两张清单一共 n 项，排序 O(n log n)，合并 O(n)，所以时间 O(n log n)，空间 O(n)（整理后的副本和结果）。
+答案代码：
+```python
+class Solution:
+    def mergeMessy(self, nums1: List[List[int]], nums2: List[List[int]]) -> List[List[int]]:
+        nums1 = self.squeeze(nums1)
+        nums2 = self.squeeze(nums2)
+        i = 0
+        j = 0
+        result = []
+        while i < len(nums1) and j < len(nums2):
+            id1 = nums1[i][0]
+            id2 = nums2[j][0]
+            if id1 == id2:
+                result.append([id1, nums1[i][1] + nums2[j][1]])
+                i += 1
+                j += 1
+            elif id1 < id2:
+                result.append(nums1[i])
+                i += 1
+            else:
+                result.append(nums2[j])
+                j += 1
+        while i < len(nums1):
+            result.append(nums1[i])
+            i += 1
+        while j < len(nums2):
+            result.append(nums2[j])
+            j += 1
+        return result
+
+    def squeeze(self, nums: List[List[int]]) -> List[List[int]]:
+        merged = []
+        for pair in sorted(nums):
+            if merged and merged[-1][0] == pair[0]:
+                merged[-1][1] += pair[1]
+            else:
+                merged.append([pair[0], pair[1]])
+        return merged
+```
+
+=== ID: ext-delete-the-middle-node-of-a-linked-list
+原题：2095. Delete the Middle Node of a Linked List（删除链表的中间节点）
+--- 卡 v2：🏢 大厂面试追问「删掉三分之一处」
+原题 删掉正中间那一节：从 0 开始编号，删编号是 n ÷ 2 的整数部分的那节 → 改成 删掉三分之一处那一节：从 0 开始编号，删编号是 n ÷ 3 的整数部分的那节
+面试官问：如果不删正中间，而是删掉三分之一处的那一节，快慢指针要怎么改？
+题目：链表 `head` 至少有两节车厢，从 0 开始编号，一共 n 节。删掉编号是 n ÷ 3 的整数部分的那一节（比如 7 节时，7 ÷ 3 = 2 余 1，删编号 2），交出剩下的链表。
+参数：head
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：还是快慢指针，快指针每次走三步、并且先领先三步，快指针到尾时慢指针正好停在第 n/3 个节点的前一个，改一下指针就删掉了。只走一遍，时间 O(n)，空间 O(1)。推广到 1/k 处，就让快指针一次走 k 步。
+答案代码：
+```python
+
+
+
+
+
+class Solution:
+    def deleteThird(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        if head.next is None or head.next.next is None:
+            return head.next
+        slow = head
+        fast = head.next.next.next
+        while fast and fast.next and fast.next.next:
+            slow = slow.next
+            fast = fast.next.next.next
+        slow.next = slow.next.next
+        return head
+```
+--- 卡 v3：🏢 大厂面试追问 2「拆掉倒数第 k 节」
+原题 拆掉正中间的那一节 → 改成 拆掉倒数第 `k` 节（从最后一节往前数的第 `k` 节）
+面试官问：如果不删中间，而是要删倒数第 k 个节点，快慢指针要怎么改？
+题目：给你一串火车 `head`（链表）和一个整数 `k`（保证 `k` 不超过车厢数）。拆掉倒数第 `k` 节车厢（最后一节是倒数第 1 节），交出剩下的火车（一节也不剩就交出 `None`）。
+参数：head、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：让快指针先走 k 步，然后快慢指针一起每次走 1 步。快指针走到最后一节时，慢指针刚好停在要删那节的前面，改一下指针就删掉了。要注意 k 等于链表长度的时候，删的是头节点。只扫一遍，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def removeKthFromEnd(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        if head.next is None:
+            return None
+        fast = head
+        for step in range(k):
+            fast = fast.next
+        if fast is None:
+            return head.next
+        slow = head
+        while fast and fast.next:
+            slow = slow.next
+            fast = fast.next
+        slow.next = slow.next.next
+        return head
+```
+--- 卡 v5：🏢 大厂面试追问 3「连拆 k 次中间」
+原题 只拆一次：拆掉正中间的那一节，其他车厢都留着 → 改成 连续拆 `k` 次：每次都拆掉当前火车正中间那一节（双数节时拆靠后的），交出剩下的火车
+面试官问：如果要连续拆 k 次正中间那节，每次都重新找中间太慢，怎么一趟走完？
+题目：给你一列火车 `head` 和一个整数 `k`（1 ≤ k < 车厢数）。连续做 `k` 次：每次都拆掉当前火车正中间那一节（现在有 n 节，从 0 开始数，就拆编号是 n ÷ 2 整数部分的那节）。每次拆完车厢数变了，下一次再重新找中间。交出拆完以后剩下的火车。
+参数：head、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：老办法拆一次中间要走 O(n)，拆 k 次就是 O(n * k)。关键一招：连拆 k 次中间，拆掉的是连在一起的 k 节，剩下的 n − k 节被这个洞分成前后两半（前半多一节或一样多）。让兔子先多跑 k + 1 步再龟兔赛跑，乌龟停在洞前面一节，一刀拆掉 k 节。时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def deleteMiddleK(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        slow = head
+        fast = head
+        for step in range(k + 1):
+            fast = fast.next
+        while fast and fast.next:
+            slow = slow.next
+            fast = fast.next.next
+        skip = slow.next
+        for step in range(k):
+            skip = skip.next
+        slow.next = skip
+        return head
+```
+--- 卡 u0：⬆️ 升级追问 1「改成最小的回文火车」
+原题 只数一数有几对数字不一样，交出一个节数；后半段反转以后火车就不管了 → 改成 真的把火车改成回文：改的节数最少，从头读的数字尽量小，改完后半段要反转回来，火车还是连好的一整列
+面试官问：刚才只是数要改几节。如果要真的改出来：改得最少，整列数字还要尽量小，改完火车要连回原样，你怎么做？
+题目：给你一列火车的火车头 `head`，车厢里装着数字。每次可以把一节车厢的数字改成任何数，要让整列火车正着读、倒着读都一样（回文）。请真的把它改好：改的节数要最少；在这个前提下，从头往后读的数字要尽量小（先比第一节，再比第二节……）。交出改好的火车头，车厢要还是连成一整列。
+参数：head
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：数个数只要比一遍，火车不用改；现在要真的改，而且改完火车必须连好。关键一招：反转后半段，两头一对一对比，不同就都改成较小的；比完再反转一次接回去。每一节只走常数遍，时间 O(n)，只多用几根手指，额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def makePalindrome(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        if head.next is None:
+            return head
+        slow = head
+        fast = head.next.next
+        while fast and fast.next:
+            slow = slow.next
+            fast = fast.next.next
+        prev = None
+        cur = slow.next
+        while cur:
+            nxt = cur.next
+            cur.next = prev
+            prev = cur
+            cur = nxt
+        left = head
+        right = prev
+        while right:
+            if left.val != right.val:
+                left.val = right.val = min(left.val, right.val)
+            left = left.next
+            right = right.next
+        cur = prev
+        prev = None
+        while cur:
+            nxt = cur.next
+            cur.next = prev
+            prev = cur
+            cur = nxt
+        slow.next = prev
+        return head
+```
+--- 卡 u1：⬆️ 升级追问 2「拆车厢能撤销」
+原题 `deleteMiddle` 把中间那节车厢拆下来就不管了，拆错了没法挽回 → 改成 再加一个 `undo`：把最近拆掉的那节原样装回它原来的位置，可以一路装回去，每次只要常数步
+面试官问：如果还要支持撤销，把最近拆掉的车厢原样装回原来的位置，而且每次撤销都只能花常数步，你怎么改？
+题目：做一个 `DoublyList`：用 `vals` 造一列双向火车，每节有 `prev`、`next` 两个挂钩。`deleteMiddle` 拆掉正中间那节（从 0 编号，拆编号是 n ÷ 2 的整数部分的那节），保证至少还有 1 节。`undo` 把最近拆掉、还没装回的那节原样装回原位（可连续调用），保证有得装。`toList` 交出数字：`back` 为 False 从头往后读，为 True 从最后一节往前读。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(1) · 空间 O(拆掉的节数)
+「面试时这样说」原文：重新造一列火车或者再数一遍找位置都太慢。关键一招：拆下的车厢自己还记着原来的前后邻居，把它放进一摞 `trash`，撤销时倒着取出来，让邻居重新指向它就行，不用找位置。`undo` 只改两三个挂钩，时间 O(1)；拆掉要找中间，是 O(n)；额外空间 O(拆掉的节数)。
+答案代码：
+```python
+class DoublyList:
+    def __init__(self, vals: List[int]):
+        self.head = ListNode(0)
+        self.trash = []
+        prev = self.head
+        for val in vals:
+            node = ListNode(val)
+            node.prev = prev
+            prev.next = node
+            prev = node
+
+    def deleteMiddle(self):
+        head = self.head.next
+        slow = head
+        fast = head
+        while fast and fast.next:
+            slow = slow.next
+            fast = fast.next.next
+        slow.prev.next = slow.next
+        if slow.next:
+            slow.next.prev = slow.prev
+        self.trash.append(slow)
+
+    def undo(self):
+        node = self.trash.pop()
+        node.prev.next = node
+        if node.next:
+            node.next.prev = node
+
+    def toList(self, back):
+        node = self.head.next
+        while back and node and node.next:
+            node = node.next
+        res = []
+        while node and node is not self.head:
+            res.append(node.val)
+            node = node.prev if back else node.next
+        return res
+```
+
+=== ID: ext-take-k-of-each-character-from-left-and-right
+原题：2516. Take K of Each Character From Left and Right（每种字符至少取 K 个）
+--- 卡 v2：🏢 大厂面试追问「字母不止三种」
+原题 只有 a、b、c 三种字母，记事本先备好三格 `{'a': 0, 'b': 0, 'c': 0}` → 改成 26 个小写字母都可能出现，`s` 里出现过的每种字母都要拿到至少 `k` 个
+面试官问：如果字母不只 a、b、c，26 个小写字母都可能出现，每种出现过的都要拿够 k 个呢？
+题目：一串小写字母 `s`（什么字母都可能有，至少一个字母），每分钟从最左边或最右边拿走一个。`s` 里出现过的每种字母，都要至少拿到 `k` 个。最少要几分钟？怎么拿都不够就交出 -1。
+参数：s、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(Σ)
+「面试时这样说」原文：可以这样说：还是逆向思维加滑动窗口，找框外每种字母都至少 k 个的最长中间段，只是把固定的三个计数换成哈希表。每个字母进出窗口各一次，时间 O(n)，空间 O(Σ)（Σ 是字母的种类数，最多 26）。
+答案代码：
+```python
+class Solution:
+    def takeCharacters(self, s: str, k: int) -> int:
+        total = {}
+        for ch in s:
+            total[ch] = total.get(ch, 0) + 1
+        if min(total.values()) < k:
+            return -1
+
+
+        window = {}
+        left = 0
+        longest = 0
+        for right in range(len(s)):
+            ch = s[right]
+            window[ch] = window.get(ch, 0) + 1
+
+            while total[ch] - window[ch] < k:
+                window[s[left]] -= 1
+                left += 1
+            longest = max(longest, right - left + 1)
+        return len(s) - longest
+```
+--- 卡 v3：🏢 大厂面试追问 2「最少分钟的拿法数」
+原题 只问最少要几分钟（交出一个数） → 改成 问用最少的分钟数拿够，一共有几种不同的拿法
+面试官问：如果除了最少要几分钟，还想知道有几种不同的拿法都是这个最少分钟，你怎么改？
+题目：一串只有 a、b、c 的字母 `s`，每分钟可以从最左边或最右边拿走一个字母，要让每种字母都至少拿到 `k` 个。拿法按「左边拿几个、右边拿几个」来算，数量不同就是不同的拿法。问：用最少的分钟数拿够，一共有几种拿法？怎么拿都拿不够就交出 -1。
+参数：s、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：还是滑动窗口找中间最长能留下不拿的一段，最少分钟就是总长减去它。每个右端点对应一个最长的窗口，所以数一数有几个窗口和最长的一样长：更长就把计数重置为 1，一样长就加 1。整串都要拿的情况单独算。时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def countWays(self, s: str, k: int) -> int:
+        total = {'a': 0, 'b': 0, 'c': 0}
+        for ch in s:
+            total[ch] += 1
+        if total['a'] < k or total['b'] < k or total['c'] < k:
+            return -1
+
+
+        window = {'a': 0, 'b': 0, 'c': 0}
+        left = 0
+        longest = 0
+        ways = 0
+        for right in range(len(s)):
+            ch = s[right]
+            window[ch] += 1
+
+            while total[ch] - window[ch] < k:
+                window[s[left]] -= 1
+                left += 1
+            size = right - left + 1
+            if size > longest:
+                longest = size
+                ways = 1
+            elif size == longest:
+                ways += 1
+        if longest == 0:
+            return len(s) + 1
+        return ways
+```
+--- 卡 v5：🏢 大厂面试追问 3「右边拿更费时间」
+原题 从左边拿一个、从右边拿一个都是 1 分钟，只要数拿了几个 → 改成 从右边拿一个要 `cost` 分钟（左边还是 1 分钟），交出最少要花多少分钟
+面试官问：如果从右边拿一个字母比从左边拿要贵（要 cost 分钟），最长的不拿的框还是最省的吗？怎么改？
+题目：一串只有 a、b、c 的字母 `s`，每次可以从最左边或最右边拿走一个字母：拿左边的一个花 1 分钟，拿右边的一个花 `cost` 分钟（`cost` 是不小于 1 的整数）。要让 a、b、c 每种都至少拿到 `k` 个，最少要花多少分钟？不可能拿够就交出 -1。
+参数：s、k、cost
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原来找最长的不拿的框，是因为每个字母都花 1 分钟，框越长拿得越少。现在右边更贵，最长的框不一定最省。关键一招：滑动窗口里，每个 right 缩框之后 left 就是最靠左的合法位置，花费是 left 加 cost 乘右边剩下的个数，对每个 right 都算一次，取最小。每个位置进出框各一次，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def takeCharactersCost(self, s: str, k: int, cost: int) -> int:
+        total = {'a': 0, 'b': 0, 'c': 0}
+        for ch in s:
+            total[ch] += 1
+        if total['a'] < k or total['b'] < k or total['c'] < k:
+            return -1
+
+
+        window = {'a': 0, 'b': 0, 'c': 0}
+        left = 0
+        cheapest = len(s)
+        for right in range(len(s)):
+            ch = s[right]
+            window[ch] += 1
+
+            while total[ch] - window[ch] < k:
+                window[s[left]] -= 1
+                left += 1
+            cheapest = min(cheapest, left + cost * (len(s) - 1 - right))
+        return cheapest
+```
+--- 卡 v6：🧭 方向练习 1「只能从左边拿」
+原题 每分钟可以从最左边或者最右边拿走一个字母 → 改成 每分钟只能从最左边拿走一个字母，不能从右边拿，每种字母还是至少要 `k` 个
+面试官问：如果不能从两头拿，只能从最左边一个一个拿，每种字母至少要 k 个，最少拿几个？
+题目：一串只有 a、b、c 的字母 `s`，每分钟只能从最左边拿走一个字母（不能从右边拿）。要让拿到的每种字母都至少有 `k` 个（`k` 至少是 1），最少要几分钟？怎么拿都不够就交出 -1。
+参数：s、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：只能从一头拿，拿走的一定是开头的一截，没有中间可留，所以不需要滑动窗口。从左往右走一遍，用记事本数每种字母的个数，第一次三种都达到 k 个就停，已经拿的个数就是答案。每个字母只看一次，时间 O(n)，记事本只有三格，额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def takeCharacters(self, s: str, k: int) -> int:
+        total = {'a': 0, 'b': 0, 'c': 0}
+        taken = 0
+        for ch in s:
+            taken += 1
+            total[ch] += 1
+            if total['a'] >= k and total['b'] >= k and total['c'] >= k:
+                return taken
+        return -1
+```
+--- 卡 v7：🧭 方向练习 2「两头拿数凑够总和」
+原题 拿的是 a、b、c 三种字母，每种都要拿到至少 `k` 个 → 改成 拿的是正整数，两头拿走的数加起来要至少是 `target`
+面试官问：如果字母换成正整数，每次从两头拿一个数，拿走的数加起来要至少是 target，最少拿几个？
+题目：一排正整数 `nums`，每次可以拿走最左边或最右边的一个数。拿走的数加起来至少要是 `target`（`target` 至少是 1），最少要拿几个数？全部拿走也不够，就交出 -1。
+参数：nums、target
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：拿走两头的数，等于总和减去留下的中间一段，所以问题变成：找和不超过「总和减 target」的最长中间一段。数都是正数，所以窗口右边加数、和太大了就缩左边，左右指针都只往右走一遍。时间 O(n)，只用几个变量，额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def takeNumbers(self, nums: List[int], target: int) -> int:
+        total = 0
+        for num in nums:
+            total += num
+        if total < target:
+            return -1
+
+
+        window = 0
+        left = 0
+        longest = 0
+        for right in range(len(nums)):
+            window += nums[right]
+
+            while total - window < target:
+                window -= nums[left]
+                left += 1
+            longest = max(longest, right - left + 1)
+        return len(nums) - longest
+```
+--- 卡 v8：🧭 方向练习 3「最短的够数子串」
+原题 要拿的是两头，留下中间一段；每种字母至少 `k` 个，求最少拿几分钟 → 改成 改问中间一段连续的子串：里面每种字母至少有 `k` 个，求这一段最短多长
+面试官问：如果改问最短的一段连续子串，里面 a、b、c 每种至少有 k 个，滑动窗口要怎么改？
+题目：一串只有 a、b、c 的字母 `s`。找出最短的一段连续子串，使它里面 a、b、c 每种都至少有 `k` 个（`k` 至少是 1）。交出这一段的长度；找不到就交出 -1。
+参数：s、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原题的框是「留下不拿的一段」，越长越好；现在的框是「要找的一段」，越短越好。右边一直加字母，一旦三种都够 k 个，就不停地缩左边，每缩一步前先记下长度，直到不够为止。左右指针各只往右走一遍，时间 O(n)，记事本只有三格，额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def shortestSegment(self, s: str, k: int) -> int:
+        window = {'a': 0, 'b': 0, 'c': 0}
+        left = 0
+        shortest = len(s) + 1
+        for right in range(len(s)):
+            ch = s[right]
+            window[ch] += 1
+            while window['a'] >= k and window['b'] >= k and window['c'] >= k:
+                shortest = min(shortest, right - left + 1)
+                window[s[left]] -= 1
+                left += 1
+        if shortest > len(s):
+            return -1
+        return shortest
+```
+--- 卡 u0：⬆️ 升级追问 1「环形的最长一段」
+原题 字符串是一条直线，留下的一段不能越过两头 → 改成 字符串首尾相连成一个圈：留下的一段可以从尾巴绕回头，但最长只能是一整圈
+面试官问：如果字符串是首尾相连的一个圈，留下的一段可以从尾巴绕回开头，你怎么改滑动窗口？
+题目：给你一串只有 a、b、c 的字母 `s` 和一个整数 `k`。把 `s` 的首尾接起来围成一个圈，从圈上留下连着的一段（可以从末尾绕回开头，最长是整个圈），要求这一段里 a、b、c 每种都最多只能有 `k` 个。问这一段最长能有多长？
+参数：s、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：圈上的一段会绕过尾巴，直接在原串上滑，覆盖不到它。关键一招：把串写两遍，圈上的一段就变成直线上的一段，再用滑动窗口，并限制框长不超过一圈 n。左右手指都只往右走，每个字母最多进框一次、出框一次，时间 O(n)，空间 O(n)（写两遍的串）。
+答案代码：
+```python
+class Solution:
+    def longestCircular(self, s: str, k: int) -> int:
+        n = len(s)
+        s = s + s
+        window = {'a': 0, 'b': 0, 'c': 0}
+        left = 0
+        longest = 0
+        for right in range(len(s)):
+            ch = s[right]
+            window[ch] += 1
+
+            while window[ch] > k or right - left + 1 > n:
+                window[s[left]] -= 1
+                left += 1
+            longest = max(longest, right - left + 1)
+        return longest
+```
+
+=== ID: ext-swapping-nodes-in-a-linked-list
+原题：1721. Swapping Nodes in a Linked List（交换链表中的节点）
+--- 卡 v2：🏢 大厂面试追问「真的换车厢」
+原题 只把两节车厢里的数字互换，挂钩一个都不动 → 改成 车厢里的数字不许动，只能改挂钩，把两节车厢真的换位置
+面试官问：只换车厢里的数有点取巧，如果规定数不许动，只能改挂钩把两节车厢换位置呢？
+题目：链表 `head` 有 n 节车厢，`k` 在 1 到 n 之间。把正数第 `k` 节和倒数第 `k` 节换位置，交出新的火车头。这次车厢里的数字不许改，只能改车厢之间的挂钩（`next`）。
+参数：head、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：还是间隔 k 的双指针，但要找到两个节点的前驱，用哑节点省去换头节点的特判；交换时先换两个前驱的 next，再换两个节点的 next，两个节点相邻时也成立。走一遍，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+
+
+
+
+
+class Solution:
+    def swapNodes(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        dummy = ListNode(0, head)
+        front_prev = dummy
+        for step in range(k - 1):
+            front_prev = front_prev.next
+        front = front_prev.next
+        back_prev = dummy
+        runner = front
+        while runner.next is not None:
+            runner = runner.next
+            back_prev = back_prev.next
+        back = back_prev.next
+        front_prev.next, back_prev.next = back, front
+        front.next, back.next = back.next, front.next
+        return dummy.next
+```
+--- 卡 v3：🏢 大厂面试追问 2「k 太大就不换」
+原题 保证 `k` 不超过车厢数，一定能找到第 `k` 节 → 改成 `k` 可能比车厢数还大：这时车厢不够数，什么也不换
+面试官问：如果 k 可能比链表还长，找不到第 k 个节点，你怎么处理？
+题目：给你一串火车 `head`（链表）和一个整数 `k`（`k` 可能比车厢数还大）。把正数第 `k` 节和倒数第 `k` 节车厢里的数字互换。如果车厢不够 `k` 节，就什么也不换。交出火车头。
+参数：head、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：手指往后走的每一步都要检查有没有走出链表：一旦变成空，就说明节点不够 k 个，直接返回原链表，什么都不换。其余的做法不变：前后两个指针保持 k 的距离，一次遍历。时间 O(n)，空间 O(1)。面试时这种边界情况要主动问清楚。
+答案代码：
+```python
+class Solution:
+    def swapNodesSafe(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        front = head
+        for step in range(k - 1):
+            front = front.next
+            if front is None:
+                return head
+        back = head
+        runner = front
+        while runner.next is not None:
+            runner = runner.next
+            back = back.next
+        front.val, back.val = back.val, front.val
+        return head
+```
+--- 卡 v5：🏢 大厂面试追问 3「两头之间整段倒转」
+原题 只把正数第 `k` 节和倒数第 `k` 节这两节的数字互换，中间的车厢不动 → 改成 把正数第 `k` 节到倒数第 `k` 节之间的整段（含这两节）倒过来，两头外面的车厢不动
+面试官问：只互换两节的数字太取巧了，如果要把正数第 k 节到倒数第 k 节之间的整段倒过来，怎么不另开数组就做到？
+题目：给你一列火车 `head` 和一个整数 `k`（保证 `k` 不小于 1，并且正数第 `k` 节不在倒数第 `k` 节的后面）。把从正数第 `k` 节到倒数第 `k` 节的这一整段（含这两节）倒过来，其余车厢的位置不动。交出新的火车。
+参数：head、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：把这一段的数抄进数组再倒着写回去，要 O(n) 额外空间。关键一招：先用两根手指隔着 k-1 节一起走，找到这一段的两头；再用三根手指 prev、node、following 一节一节让挂钩掉头，最后把两头接回去。整列火车只走常数遍，时间 O(n)，额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def reverseBetweenEnds(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        dummy = ListNode(0, head)
+        before = dummy
+        for step in range(k - 1):
+            before = before.next
+        front = before.next
+        back = head
+        runner = front
+        while runner.next is not None:
+            runner = runner.next
+            back = back.next
+        after = back.next
+        prev = after
+        node = front
+        while node is not after:
+            following = node.next
+            node.next = prev
+            prev = node
+            node = following
+        before.next = prev
+        return dummy.next
+```
+--- 卡 v6：🧭 方向练习 1「倒数第k节搬到车头」
+原题 找到倒数第 `k` 节以后，是把它和正数第 `k` 节的数字互换 → 改成 找到倒数第 `k` 节以后，不互换，而是把这一节摘下来，挂到整列火车的最前面
+面试官问：如果不是互换数字，而是把倒数第 `k` 个节点摘下来挂到最前面，你怎么改？
+题目：给你一列火车 `head`（链表）和整数 `k`，保证 1 ≤ k ≤ 车厢数。把倒数第 `k` 节车厢摘下来，挂到整列火车的最前面，其余车厢的先后顺序不变，交出新的车头。比如 1→2→3→4→5，k 是 2，倒数第 2 节是 4，交出 4→1→2→3→5。
+参数：head、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原题用两根相隔 k 步的手指，一趟就能找到倒数第 k 个。现在要摘下它，必须知道它的前一节，所以让 `back` 从假头 `dummy` 出发，多落后一节，停下时正好是目标的前一节，再改三个挂钩就搬好了。只走一趟，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def moveToFront(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        dummy = ListNode(0, head)
+        front = head
+        for step in range(k - 1):
+            front = front.next
+        back = dummy
+        runner = front
+        while runner.next is not None:
+            runner = runner.next
+            back = back.next
+        node = back.next
+        back.next = node.next
+        node.next = dummy.next
+        return node
+```
+--- 卡 v7：🧭 方向练习 2「头尾配对的和」
+原题 只在乎正数第 `k` 节和倒数第 `k` 节这一对 → 改成 每一节都要和它在另一头的对称伙伴配对（第 1 节配最后一节，第 2 节配倒数第 2 节……），交出每一对的和
+面试官问：如果每次拿第一节和最后一节配成一对，交出每一对的和，链表又只能往后走，你怎么做？
+题目：给你一列火车 `head`（链表），至少 1 节。把第 1 节和最后一节配成一对，第 2 节和倒数第 2 节配成一对，依此类推；节数是奇数时，最中间那一节自己配自己。按从外到里的顺序，交出每一对的两个数加起来的和，组成一个列表。比如 1→5→2→8，交出 [9, 7]。
+参数：head
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：链表没法从尾巴往回走，所以先用快慢手指（`runner` 走两步、`back` 走一步）找到中点，把后半段原地倒过来，再让 `front` 和 `prev` 一起往中间走，一步配一对。不用额外数组：时间 O(n)，空间只有答案本身，额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def pairSums(self, head: Optional[ListNode]) -> List[int]:
+        front = head
+        back = head
+        runner = front
+        while runner is not None and runner.next is not None:
+            runner = runner.next.next
+            back = back.next
+        prev = None
+        while back is not None:
+            after = back.next
+            back.next = prev
+            prev = back
+            back = after
+        sums = []
+        while prev is not None:
+            sums.append(front.val + prev.val)
+            front = front.next
+            prev = prev.next
+        return sums
+```
+--- 卡 v8：🧭 方向练习 3「隔一组倒转一组」
+原题 只换一对，其余车厢不动 → 改成 每 `k` 节分成一组，第 1、3、5……组整组倒转，第 2、4……组原样不动；最后不够 `k` 节的一组也看它是第几组
+面试官问：如果要每 `k` 节分成一组，只把第 1、3、5……组整组倒转，该怎么改？
+题目：给你一列火车 `head`（链表）和整数 `k`（k ≥ 1）。从车头开始每 `k` 节分成一组，最后一组可能不够 `k` 节。第 1、3、5……组整组倒转（只改挂钩，不改数字），第 2、4……组原样不动。最后不够 `k` 节的那组，也按它是第几组来处理。交出新的车头。比如 1 到 8，k 是 3，交出 3→2→1→4→5→6→8→7。
+参数：head、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原题用 `for step in range(k - 1)` 数到第 k 节。现在对每一组都这样数出最后一节 `runner`，再按开关 `flip` 决定倒转还是跳过；倒转时用假头 `dummy`、上一组的尾巴 `back` 把它接回去。每节车厢只被处理常数次，时间 O(n)，只用几个指针，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def reverseAlternateGroups(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        dummy = ListNode(0, head)
+        back = dummy
+        flip = True
+        while head is not None:
+            front = head
+            runner = front
+            for step in range(k - 1):
+                if runner.next is None:
+                    break
+                runner = runner.next
+            head = runner.next
+            if flip:
+                prev = head
+                node = front
+                while node is not head:
+                    after = node.next
+                    node.next = prev
+                    prev = node
+                    node = after
+                back.next = runner
+                back = front
+            else:
+                back = runner
+            flip = not flip
+        return dummy.next
+```
+--- 卡 u0：⬆️ 升级追问 1「数加上倒过来的数」
+原题 每一对的和是互不相干的几个数，原样排成一个列表交出 → 改成 把整列火车读成一个数（车头是最高位），加上它倒过来读的数：每一对的和落在各自那一列上，还要带进位，交出和的每一位
+面试官问：如果把整列火车读成一个数，再加上它倒过来读的数，要交出和的每一位，怎么用刚才头尾配对的和算出来？
+题目：给你一列火车 `head`，每节装一位数字（0 到 9），车头是最高位，第一节不是 0（除非整列只有一节 0）。把整列火车读成一个数，再加上它倒过来读的数（最后一节当最高位）。交出和的每一位组成的列表，最高位在前。比如 1→5→2→8 是 1528，倒过来是 8251，和是 9779，交出 [9, 7, 7, 9]。
+参数：head
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：把两个数的数位各存一份再竖式相加，要多存整列数位。关键一招：加数和被加数每一列的两位正好是头尾对称的一对，所以头尾配对的和就是各列的和；反转后半段拿到 `sums`，铺成各列再带进位。链表只走常数遍，时间 O(n)，额外空间 O(n)（`sums` 和 `columns`）。
+答案代码：
+```python
+class Solution:
+    def mirrorSum(self, head: Optional[ListNode]) -> List[int]:
+        front = head
+        back = head
+        runner = front
+        while runner is not None and runner.next is not None:
+            runner = runner.next.next
+            back = back.next
+        odd = runner is not None
+        prev = None
+        while back is not None:
+            after = back.next
+            back.next = prev
+            prev = back
+            back = after
+        sums = []
+        while prev is not None:
+            sums.append(front.val + prev.val)
+            front = front.next
+            prev = prev.next
+        columns = sums + sums[::-1][odd:]
+        digits = []
+        carry = 0
+        for total in columns:
+            total += carry
+            digits.append(total % 10)
+            carry = total // 10
+        if carry:
+            digits.append(carry)
+        digits.reverse()
+        return digits
+```
+
+=== ID: ext-add-binary
+原题：67. Add Binary（二进制求和）
+--- 卡 v2：🏢 大厂面试追问「不用加号的加法」
+原题 每一位用加法算出和 `total`，再用 `total % 2`、`total // 2` 拆出这一位和进位 → 改成 不许用加号、取余、整除，只能用位运算 `^`、`&`、`|` 算出这一位和进位
+面试官问：如果每一位都不许用加号、取余和整除来算，只能用位运算，你会怎么写？
+题目：给你两个二进制数 `a`、`b`（只有 0 和 1 的文字），交出它们的和，也写成二进制。这次算每一位时不许用加号、取余和整除，只能用位运算：`^`（两个一样得 0，不一样得 1）、`&`（两个都是 1 才得 1）、`|`（有一个是 1 就得 1）。
+参数：a、b
+「面试时这样说」写的复杂度：时间 O(max(m, n)) · 空间 O(max(m, n))
+「面试时这样说」原文：可以这样说：还是从低位到高位逐位相加，每一位用全加器的公式：和是三个数的异或，进位是 `(x & y) | (carry & (x ^ y))`。每位 O(1)，时间 O(max(m, n))，空间 O(max(m, n)) 存答案。也可以把整个数一起算：用异或求不进位的和、用与再左移求进位，反复做到进位为 0。
+答案代码：
+```python
+class Solution:
+    def addBinary(self, a: str, b: str) -> str:
+        i = len(a) - 1
+        j = len(b) - 1
+        carry = 0
+        digits = []
+        while i >= 0 or j >= 0 or carry > 0:
+            x = 0
+            y = 0
+            if i >= 0:
+                x = int(a[i])
+                i -= 1
+            if j >= 0:
+                y = int(b[j])
+                j -= 1
+            digits.append(str(x ^ y ^ carry))
+            carry = (x & y) | (carry & (x ^ y))
+        digits.reverse()
+        return ''.join(digits)
+```
+--- 卡 v3：🏢 大厂面试追问 2「一共进位几次」
+原题 把两个二进制数加起来，交出相加的结果（一串 0 和 1） → 改成 只数一数加的过程中一共进位了几次，交出这个次数
+面试官问：如果不问相加的结果，只想知道加的过程中一共进位了几次，你怎么改？
+题目：给你两个二进制数 `a`、`b`（只用 0 和 1 写的文字）。像竖式那样从最右边一位一位加起来，满 2 就向前进 1。问加的过程中一共进位了几次？交出这个次数。
+参数：a、b
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：还是从最低位一位一位加：每一位 total 等于进位加上两个数的这一位，total 除以 2 的商就是新的进位。商是 1 就说明进位了一次，直接累加，不用再造结果字符串。时间 O(n)，空间 O(1)，n 是两个数里更长的那个的长度。
+答案代码：
+```python
+class Solution:
+    def countCarries(self, a: str, b: str) -> int:
+        i = len(a) - 1
+        j = len(b) - 1
+        carry = 0
+        carries = 0
+        while i >= 0 or j >= 0 or carry > 0:
+            total = carry
+            if i >= 0:
+                total += int(a[i])
+                i -= 1
+            if j >= 0:
+                total += int(b[j])
+                j -= 1
+            carry = total // 2
+            carries += carry
+        return carries
+```
+--- 卡 v5：🏢 大厂面试追问 3「一堆二进制数相加」
+原题 只有两个二进制数 `a`、`b` 相加，一列上最多两个 1，进位最多是 1 → 改成 有一堆二进制数（放在 `nums` 里）一起加，一列上可能有好多个 1，进位可以大于 1
+面试官问：如果不是两个而是一堆二进制数相加，一列上有很多个 1，进位也不止 1，怎么让每个字符只看一次？
+题目：给你一堆二进制数 `nums`（至少 2 个，每个是只有 0 和 1 的文字，除了 "0" 本身都不以 0 开头）。把它们全部加起来，答案也写成二进制文字交出来。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(S + L) · 空间 O(L)
+「面试时这样说」原文：一列一列地去问每个数，数的长短差得大时很浪费。关键一招：先把所有数扫一遍，数出每一列有几个 1（`ones`），再从最低位往左加，每一列的和是 1 的个数加进位，写 total % 2，进位 total // 2，进位可以大于 1。每个字符只看一次，设总长度是 S、最长的数长 L，时间 O(S + L)，额外空间 O(L)。
+答案代码：
+```python
+class Solution:
+    def addBinaryMany(self, nums: List[str]) -> str:
+        ones = [0] * max(len(x) for x in nums)
+        for x in nums:
+            for col in range(len(x)):
+                if x[len(x) - 1 - col] == '1':
+                    ones[col] += 1
+        i = 0
+        carry = 0
+        digits = []
+        while i < len(ones) or carry > 0:
+            total = carry
+            if i < len(ones):
+                total += ones[i]
+            digits.append(str(total % 2))
+            carry = total // 2
+            i += 1
+        digits.reverse()
+        return ''.join(digits)
+```
+--- 卡 v6：🧭 方向练习 1「长二进制加小整数」
+原题 两个数都是二进制，都写成只有 0 和 1 的文字 → 改成 一个数是很长的二进制文字 `a`，另一个只是个普通的整数 `k`，要把 `k` 自己拆成二进制一位一位加
+面试官问：如果一个数是很长的二进制文字，另一个只是个普通整数，还要把它们加起来，你怎么改？
+题目：给你一个很长的二进制数 `a`（只有 0 和 1 的文字，除了 "0" 本身不以 0 开头）和一个普通的非负整数 `k`。把它们加起来，交出和的二进制写法（文字）。比如 `a` 是 "1010"（十进制的 10），`k` 是 3，和是 13，交出 "1101"。
+参数：a、k
+「面试时这样说」写的复杂度：时间 O(max(n, m)) · 空间 O(max(n, m))
+「面试时这样说」原文：原题用两根手指从两个文字的末尾往前走。普通整数不用手指：每轮用 `k % 2` 取最低位、`k //= 2` 去掉最低位，就能和 `a` 的一位对齐着加。设 `a` 有 n 位，`k` 有 m 位，只走一趟，时间 O(max(n, m))，空间 O(max(n, m))。
+答案代码：
+```python
+class Solution:
+    def addBinaryInt(self, a: str, k: int) -> str:
+        i = len(a) - 1
+        carry = 0
+        digits = []
+        while i >= 0 or k > 0 or carry > 0:
+            total = carry
+            if i >= 0:
+                total += int(a[i])
+                i -= 1
+            if k > 0:
+                total += k % 2
+                k //= 2
+            digits.append(str(total % 2))
+            carry = total // 2
+        digits.reverse()
+        return ''.join(digits)
+```
+--- 卡 v7：🧭 方向练习 2「链表里的二进制和」
+原题 两个二进制数是字符串，从最后一位往前一位一位读 → 改成 两个二进制数放在链表里，每一节一位，最高位在最前面，可能有多余的前导 0 节点，和也要做成链表，不留前导 0
+面试官问：如果两个二进制数放在链表里（最高位在前，还可能有多余的前导 0），和也要做成链表，该怎么做？
+题目：给你两个链表 `a`、`b`，各表示一个二进制数，每一节装一位（0 或 1），最高位在最前面，可能有多余的前导 0 节点。把两个数加起来，交出和的链表，同样最高位在最前面，除了和是 0（交出只有一个 0 的链表）以外不能有前导 0。比如 1→0→1 加 1→1，交出 1→0→0→0。
+参数：a、b
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：链表只能往后走，而加法要从最低位开始。我先把每一位抄进列表，之后和原题一样两根手指从末尾往前加；再去掉前导 0，一位一位挂到链表最前面，最高位就在前了。一共几趟 O(n) 的扫描，时间 O(n)，抄进列表要额外空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def addBinary(self, a: Optional[ListNode], b: Optional[ListNode]) -> Optional[ListNode]:
+        x = []
+        while a:
+            x.append(a.val)
+            a = a.next
+        y = []
+        while b:
+            y.append(b.val)
+            b = b.next
+        i = len(x) - 1
+        j = len(y) - 1
+        carry = 0
+        digits = []
+        while i >= 0 or j >= 0 or carry > 0:
+            total = carry
+            if i >= 0:
+                total += x[i]
+                i -= 1
+            if j >= 0:
+                total += y[j]
+                j -= 1
+            digits.append(total % 2)
+            carry = total // 2
+        while len(digits) > 1 and digits[-1] == 0:
+            digits.pop()
+        head = None
+        for d in digits:
+            head = ListNode(d, head)
+        return head
+```
+--- 卡 v8：🧭 方向练习 3「二进制数相乘」
+原题 两个二进制数相加：满 2 进 1，结果是它们的和 → 改成 两个二进制数相乘：把 `b` 里每个是 1 的位，对应的 `a` 往左挪几位，再用原来的加法一个个加起来，结果也用二进制文字交出
+面试官问：如果不是把两个二进制数相加，而是相乘，你能用原来的加法做出来吗？
+题目：给你两个二进制数 `a`、`b`（只有 0 和 1 的文字，除了 "0" 本身不以 0 开头）。交出它们的乘积，也写成二进制文字。不要把它们变成整数来乘，请用 `addBinary` 一遍遍地加。比如 `a` 是 "101"（5），`b` 是 "11"（3），乘积是 15，交出 "1111"。
+参数：a、b
+「面试时这样说」写的复杂度：时间 O(m × (n + m)) · 空间 O(n + m)
+「面试时这样说」原文：乘法就是挪位再相加。`b` 有 m 位，每个是 1 的位把 `a` 往左挪几位，再用原来的 `addBinary` 加进 `result`。每次加法最多 O(n + m)，最多加 m 次，所以时间 O(m × (n + m))，空间 O(n + m)。更快的做法是分治，但这个办法最直接。
+答案代码：
+```python
+class Solution:
+    def multiplyBinary(self, a: str, b: str) -> str:
+        if a == "0" or b == "0":
+            return "0"
+        result = "0"
+        for k in range(len(b)):
+            if b[len(b) - 1 - k] == "1":
+                result = self.addBinary(result, a + "0" * k)
+        return result
+
+    def addBinary(self, a: str, b: str) -> str:
+        i = len(a) - 1
+        j = len(b) - 1
+        carry = 0
+        digits = []
+        while i >= 0 or j >= 0 or carry > 0:
+            total = carry
+            if i >= 0:
+                total += int(a[i])
+                i -= 1
+            if j >= 0:
+                total += int(b[j])
+                j -= 1
+            digits.append(str(total % 2))
+            carry = total // 2
+        digits.reverse()
+        return ''.join(digits)
+```
+--- 卡 u0：⬆️ 升级追问 1「平衡三进制加法」
+原题 三进制每一位是 0、1、2，没有负的，进位也不会是负的 → 改成 平衡三进制：每一位只能是 -1、0、1（写成 `-`、`0`、`+`），进位也可能是负的
+面试官问：如果两个数是平衡三进制，每一位只能是 -1、0、1（写成 `-`、`0`、`+`），进位也可能是负的，你怎么加？
+题目：平衡三进制用 -1、0、1 三个数字写数，分别写成 `-`、`0`、`+`，每往左一位权重乘 3。比如 `+-` 是 1×3 + (-1) = 2。给你两个平衡三进制数 `a`、`b`（除了 `0` 自己，都不以 `0` 开头），把它们加起来，答案也写成平衡三进制的文字交出来，不要多余的前导 `0`。
+参数：a、b
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：三进制的进位只有 0、1、2，这里每一位可以是负的。关键一招：先算这一位的和 total，写下 (total + 1) % 3 - 1（只会是 -1、0、1），进位是 (total - 这一位) // 3，可以是负的，循环到进位是 0 为止，最后去掉前导 0。每一位只看一次，设较长的数有 n 位，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def addBalanced(self, a: str, b: str) -> str:
+        value = {'-': -1, '0': 0, '+': 1}
+        i = len(a) - 1
+        j = len(b) - 1
+        carry = 0
+        digits = []
+        while i >= 0 or j >= 0 or carry != 0:
+            total = carry
+            if i >= 0:
+                total += value[a[i]]
+                i -= 1
+            if j >= 0:
+                total += value[b[j]]
+                j -= 1
+            digit = (total + 1) % 3 - 1
+            digits.append('0+-'[digit])
+            carry = (total - digit) // 3
+        digits.reverse()
+        return ''.join(digits).lstrip('0') or '0'
+```
+
+=== ID: ext-add-strings
+原题：415. Add Strings（字符串相加）
+--- 卡 v2：🏢 大厂面试追问「36 进制加法」
+原题 十进制：每一位是 0 到 9，满十进一 → 改成 36 进制：每一位是 0 到 9 或 a 到 z（a 代表 10……z 代表 35），满 36 进一
+面试官问：如果两个数是 36 进制的（0 到 9 再加上 a 到 z），要怎么相加？
+题目：两个不是负数的 36 进制数写成文字 `num1`、`num2`：每一位是 0 到 9 或小写字母 a 到 z，a 代表 10，b 代表 11……z 代表 35，满 36 进一。算出它们的和，也写成 36 进制的文字交出（除了 0 本身，最前面不会是 0）。
+参数：num1、num2
+「面试时这样说」写的复杂度：时间 O(max(m, n)) · 空间 O(max(m, n))
+「面试时这样说」原文：可以这样说：还是双指针从低位逐位相加，只把进制从 10 换成 36，用一张字符表在字符和数值之间转换。时间 O(max(m, n))，空间 O(max(m, n)) 存答案。换成任意 k 进制也一样，把 36 换成 k 就行。
+答案代码：
+```python
+class Solution:
+    def addBase36(self, num1: str, num2: str) -> str:
+        chars = '0123456789abcdefghijklmnopqrstuvwxyz'
+        i = len(num1) - 1
+        j = len(num2) - 1
+        carry = 0
+        digits = []
+
+        while i >= 0 or j >= 0 or carry:
+            total = carry
+            if i >= 0:
+                total += chars.index(num1[i])
+                i -= 1
+            if j >= 0:
+                total += chars.index(num2[j])
+                j -= 1
+            digits.append(chars[total % 36])
+            carry = total // 36
+
+        digits.reverse()
+        return ''.join(digits)
+```
+--- 卡 v3：🏢 大厂面试追问 2「带小数点的加法」
+原题 两个数都是整数，写成数字文字，没有小数点 → 改成 两个数可以带小数点，比如 1.5 加 22.75，和也要带着小数点
+面试官问：如果两个数里带小数点，比如 1.5 加 22.75，你要怎么相加？
+题目：给你两个非负小数 `num1`、`num2`，都写成文字，比如 "1.5" 或 "22.75"（也可以没有小数点，比如 "7"）。交出它们的和，也写成文字。和的小数位数取两个数里多的那个，没有小数点的数算 0 位。
+参数：num1、num2
+「面试时这样说」写的复杂度：时间 O(m + n) · 空间 O(m + n)
+「面试时这样说」原文：先把两个数的小数位补零补齐，拿掉小数点，就变回原题：两个数字文字从个位一列一列地加；最后按小数位数把小数点放回去。时间 O(m + n)，空间 O(m + n)。再追问的话，可以说负数要先比较大小，再决定用加还是用减。
+答案代码：
+```python
+class Solution:
+    def addDecimals(self, num1: str, num2: str) -> str:
+        whole1, _, frac1 = num1.partition('.')
+        whole2, _, frac2 = num2.partition('.')
+        size = max(len(frac1), len(frac2))
+        num1 = whole1 + frac1.ljust(size, '0')
+        num2 = whole2 + frac2.ljust(size, '0')
+        i = len(num1) - 1
+        j = len(num2) - 1
+        carry = 0
+        digits = []
+
+        while i >= 0 or j >= 0 or carry:
+            total = carry
+            if i >= 0:
+                total += int(num1[i])
+                i -= 1
+            if j >= 0:
+                total += int(num2[j])
+                j -= 1
+            digits.append(str(total % 10))
+            carry = total // 10
+
+        digits.reverse()
+        text = ''.join(digits)
+        if size == 0:
+            return text
+        return text[:-size] + '.' + text[-size:]
+```
+--- 卡 v5：🏢 大厂面试追问 3「带正负号的加法」
+原题 两个数都是不带正负号的非负整数，每一列直接相加、满十进 1 → 改成 两个数可以带负号，比如 -123 加 45：异号的要变成大的减小的，结果有时是负数
+面试官问：如果两个数可以是负数，比如 -123 加 45，又不许直接转成整数，你的竖式要怎么改？
+题目：`num1`、`num2` 是两个整数写成的文字，可以以 `-` 开头表示负数，除了 0 以外开头没有多余的 0，也不会出现 「-0」。不许直接把整个文字变成整数，交出它们的和，也写成文字（负数带 `-`）。
+参数：num1、num2
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：先比两个数的绝对值，让大的做被加数，这样异号时是大减小，结果的正负号就是大的那个的正负号。竖式不变：同号的列加，异号的列减，减不够时 total 变成负数，用向下取整的 % 和 // 得到借位。每个数字只看一次，时间 O(n)，n 是较长数的位数，空间 O(n) 放答案。
+答案代码：
+```python
+class Solution:
+    def addSigned(self, num1: str, num2: str) -> str:
+        sign1 = -1 if num1[0] == '-' else 1
+        sign2 = -1 if num2[0] == '-' else 1
+        num1 = num1.lstrip('-')
+        num2 = num2.lstrip('-')
+        if (len(num1), num1) < (len(num2), num2):
+            num1, num2 = num2, num1
+            sign1, sign2 = sign2, sign1
+        i = len(num1) - 1
+        j = len(num2) - 1
+        carry = 0
+        digits = []
+
+        while i >= 0 or j >= 0 or carry:
+            total = carry
+            if i >= 0:
+                total += int(num1[i])
+                i -= 1
+            if j >= 0:
+                total += sign1 * sign2 * int(num2[j])
+                j -= 1
+            digits.append(str(total % 10))
+            carry = total // 10
+
+        digits.reverse()
+        text = ''.join(digits).lstrip('0') or '0'
+        return '-' + text if sign1 < 0 and text != '0' else text
+```
+--- 卡 v6：🧭 方向练习 1「文字加数组的和」
+原题 两个数都写成数字文字，一位一位从末尾读 → 改成 一个数写成数字文字 `num1`，另一个数拆在一个数组 `arr` 里，每个格子一位数字（高位在前）
+面试官问：如果一个数写成数字文字，另一个数拆在数组里（每个格子一位，高位在前），要把它们加起来，该怎么改？
+题目：给你一个非负整数 `num1`（写成数字文字）和另一个非负整数 `arr`（拆在数组里，每个格子一位数字 0 到 9，最高位在最前面）。两个数都不以 0 开头（除了 0 本身）。把它们加起来，交出和（写成数字文字）。比如 `num1` 是 "99"，`arr` 是 [1, 5]，和是 114，交出 "114"。
+参数：num1、arr
+「面试时这样说」写的复杂度：时间 O(n + m) · 空间 O(n + m)
+「面试时这样说」原文：文字和数组都能用下标从最后一位往前读，所以保留原题的两根手指，只把读第二个数的那一句换成 `arr[j]`，数组里的数本来就是数字，不用 `int`。进位逻辑不变。设两个数分别有 n、m 位，只扫一趟，时间 O(n + m)，空间 O(n + m)。
+答案代码：
+```python
+class Solution:
+    def addStringArray(self, num1: str, arr: List[int]) -> str:
+        i = len(num1) - 1
+        j = len(arr) - 1
+        carry = 0
+        digits = []
+        while i >= 0 or j >= 0 or carry:
+            total = carry
+            if i >= 0:
+                total += int(num1[i])
+                i -= 1
+            if j >= 0:
+                total += arr[j]
+                j -= 1
+            digits.append(str(total % 10))
+            carry = total // 10
+        digits.reverse()
+        return ''.join(digits)
+```
+--- 卡 v7：🧭 方向练习 2「大数乘小整数」
+原题 两个数都是写成文字的大数，要把它们相加 → 改成 一个写成文字的大数 `num1`，乘一个普通整数 `m`（最大 10 的 9 次方），结果也写成文字
+面试官问：如果是一个写成文字的大数乘一个普通整数 `m`，不能把大数整个变成整数，你怎么改？
+题目：给你一个很大的非负整数 `num1`（写成数字文字，不以 0 开头，除非是 "0"）和一个普通整数 `m`（0 ≤ m ≤ 1000000000）。不要把 `num1` 整个变成整数，请一位一位地算。交出 `num1` 乘 `m` 的结果（数字文字）。比如 `num1` 是 "25"，`m` 是 4，交出 "100"。
+参数：num1、m
+「面试时这样说」写的复杂度：时间 O(n + log m) · 空间 O(n + log m)
+「面试时这样说」原文：原题一位一位加，进位最多是 1。乘整数 `m` 也是一位一位算：每一位乘 `m` 再加进位，进位可能很大，但 `total % 10` 写一位、`total // 10` 留给下一轮，`while` 里的 `carry` 会把它写完。n 是 `num1` 的位数，m 约有 log m 位，时间 O(n + log m)，空间 O(n + log m)。
+答案代码：
+```python
+class Solution:
+    def multiplyByInt(self, num1: str, m: int) -> str:
+        if m == 0:
+            return "0"
+        i = len(num1) - 1
+        carry = 0
+        digits = []
+        while i >= 0 or carry:
+            total = carry
+            if i >= 0:
+                total += int(num1[i]) * m
+                i -= 1
+            digits.append(str(total % 10))
+            carry = total // 10
+        digits.reverse()
+        return ''.join(digits)
+```
+--- 卡 u0：⬆️ 升级追问 1「一堆数字串相加」
+原题 只有两个数相加，一列上最多两个数字，进位最多是 1 → 改成 有一堆数（放在 `nums` 里）一起加，一列上可能有好多个数字，进位可以大于 1，每个字符只看一次
+面试官问：如果不是两个数，而是一堆数字串相加，一列上有很多个数字，进位也不止 1，怎么让每个字符只看一次？
+题目：给你一堆写成文字的非负整数 `nums`（至少 2 个，除了 "0" 自己都不以 0 开头）。不许把整串直接变成数，要像列竖式一样从个位加起，算出它们全部的和，答案也写成文字交出来。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(S + L) · 空间 O(L)
+「面试时这样说」原文：一列一列去问每个数，数的长短差得大就很浪费。关键一招：把所有数扫一遍，每个数字加进它所在的那一列（`columns`），再从个位往前写，进位可以大于 1，列用完了还有进位就继续。每个字符只看一次，设总长度是 S、最长的数长 L，时间 O(S + L)，额外空间 O(L)。
+答案代码：
+```python
+class Solution:
+    def addMany(self, nums: List[str]) -> str:
+        columns = [0] * max(len(x) for x in nums)
+        for x in nums:
+            for c in range(len(x)):
+                columns[c] += int(x[len(x) - 1 - c])
+        i = 0
+        carry = 0
+        digits = []
+
+        while i < len(columns) or carry:
+            total = carry
+            if i < len(columns):
+                total += columns[i]
+            digits.append(str(total % 10))
+            carry = total // 10
+            i += 1
+
+        digits.reverse()
+        return ''.join(digits)
+```
+
+=== ID: ext-add-two-numbers-ii
+原题：445. Add Two Numbers II（两数相加 II）
+--- 卡 v2：🏢 大厂面试追问「不用栈的两数相加」
+原题 先把两列火车的数字抄进两个栈 `stack1`、`stack2`，再从栈顶的个位加起 → 改成 不许用栈：把两列火车原地倒过来，个位就到了最前面，直接从车头加起
+面试官问：两个栈要多占 O(m + n) 的地方，如果内存很紧、允许改动输入的链表，能不用栈吗？
+题目：两个链表 `l1`、`l2` 各表示一个不是负数的整数，最高位在最前面（除了 0 本身，最前面不是 0）。把两数相加，和也做成最高位在前的链表交出。这次内存很紧，不许把数字抄进栈或列表，但可以改动 `l1`、`l2` 的挂钩。
+参数：l1、l2
+「面试时这样说」写的复杂度：时间 O(m + n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：允许修改输入的话，先原地反转两个链表，从个位逐位相加，结果用头插法放到前面，就是正序。时间 O(m + n)，额外空间 O(1)（不算答案）。如果不许改输入，就只能用栈或递归，空间变成 O(m + n)。
+答案代码：
+```python
+
+
+
+
+
+class Solution:
+    def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:
+
+        l1 = self.reverse(l1)
+        l2 = self.reverse(l2)
+        head = None
+        carry = 0
+
+        while l1 or l2 or carry:
+            total = carry
+            if l1:
+                total += l1.val
+                l1 = l1.next
+            if l2:
+                total += l2.val
+                l2 = l2.next
+            carry = total // 10
+
+            node = ListNode(total % 10)
+            node.next = head
+            head = node
+        return head
+
+    def reverse(self, node):
+        prev = None
+        while node:
+            after = node.next
+            node.next = prev
+            prev = node
+            node = after
+        return prev
+```
+--- 卡 v3：🏢 大厂面试追问 2「一节装三位的加法」
+原题 每节车厢只装一位数字（0 到 9），满十进 1 → 改成 每节车厢装三位数字（0 到 999），满一千进 1
+面试官问：如果每节车厢装的不是一位，而是三位数字，要怎么相加？
+题目：两列火车（链表）`l1`、`l2` 各表示一个很大的数，每节车厢装 0 到 999 里的一个数，最前面一节是最高的一段（比如 [7, 243] 就是 7243）。把两个数加起来，答案也做成这样的火车：每节 0 到 999，满一千进 1。
+参数：l1、l2
+「面试时这样说」写的复杂度：时间 O(m + n) · 空间 O(m + n)
+「面试时这样说」原文：加法的骨架不变：两个栈，从最低的一段加起，每一段再加上进位。区别只是「满十进 1」变成「满一千进 1」，也就是 `total // 1000` 和 `total % 1000`。时间 O(m + n)，空间 O(m + n)。这样链表更短，大整数库就是这样存的。
+答案代码：
+```python
+class Solution:
+    def addChunks(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:
+
+        stack1 = []
+        while l1:
+            stack1.append(l1.val)
+            l1 = l1.next
+        stack2 = []
+        while l2:
+            stack2.append(l2.val)
+            l2 = l2.next
+        head = None
+        carry = 0
+
+        while stack1 or stack2 or carry:
+            total = carry
+            if stack1:
+                total += stack1.pop()
+            if stack2:
+                total += stack2.pop()
+            carry = total // 1000
+
+            node = ListNode(total % 1000)
+            node.next = head
+            head = node
+        return head
+```
+--- 卡 v5：🏢 大厂面试追问 3「链表数相乘」
+原题 两个链表表示的数相加，每一位只要对齐相加、满十进 1 → 改成 两个链表表示的数相乘：第一个数的每一位都要去乘第二个数的每一位，再统一进位
+面试官问：如果不是两个数相加，而是两个用链表表示的大数相乘，不许转成整数，你怎么做？
+题目：两个非空链表 `l1`、`l2` 各表示一个非负整数，每个节点装一位，最高位在最前面，除了数 0 本身以外开头没有多余的 0。不许把链表直接转成整数，交出它们的乘积，也用同样的链表交回（最高位在最前面）。
+参数：l1、l2
+「面试时这样说」写的复杂度：时间 O(m*n) · 空间 O(m+n)
+「面试时这样说」原文：先把两个链表的数字抄进数组，第一个数的第 a 位乘第二个数的第 b 位，积一定落在固定的一列 a+b+1，所以先把所有积攒进 columns，不进位，最后从个位起统一进位建链表，再去掉多余的前导 0。两个数分别 m、n 位，时间 O(m*n)，空间 O(m+n)。
+答案代码：
+```python
+
+
+
+
+
+class Solution:
+    def multiplyTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:
+
+        stack1 = []
+        while l1:
+            stack1.append(l1.val)
+            l1 = l1.next
+        stack2 = []
+        while l2:
+            stack2.append(l2.val)
+            l2 = l2.next
+        columns = [0] * (len(stack1) + len(stack2))
+        for a in range(len(stack1)):
+            for b in range(len(stack2)):
+                columns[a + b + 1] += stack1[a] * stack2[b]
+        head = None
+        carry = 0
+
+        while columns:
+            total = carry + columns.pop()
+            carry = total // 10
+
+            node = ListNode(total % 10)
+            node.next = head
+            head = node
+        while head.next and head.val == 0:
+            head = head.next
+        return head
+```
+--- 卡 v6：🧭 方向练习 1「两个数组形式的数相加」
+原题 两个数各放在一条链表里，最高位在最前面，和也交出链表 → 改成 两个数各放在一个数组里，每个格子一位数字，最高位在最前面，和也交出一个数组
+面试官问：如果两个数不是放在链表里，而是放在数组里（每格一位，高位在前），要把它们加起来，该怎么改？
+题目：给你两个数组 `nums1`、`nums2`，各表示一个非负整数：每个格子装一位数字（0 到 9），最高位在最前面，除了数字 0 本身不以 0 开头。把两个数加起来，交出和，也用同样的数组形式（每个格子一位数字，最高位在最前面）。比如 [3, 8, 5] 加 [4, 7]，是 385+47=432，交出 [4, 3, 2]。
+参数：nums1、nums2
+「面试时这样说」写的复杂度：时间 O(n + m) · 空间 O(n + m)
+「面试时这样说」原文：数组自己就能当栈用：最后一格是个位，`pop()` 拿走它，所以原题的栈做法不用大改，抄一份数组、其余的加法照旧；每一位 `total % 10` 先放进 `digits`，最后 `reverse()` 得到高位在前的数组。设两个数分别有 n、m 位，时间 O(n + m)，空间 O(n + m)。
+答案代码：
+```python
+class Solution:
+    def addTwoArrays(self, nums1: List[int], nums2: List[int]) -> List[int]:
+        stack1 = list(nums1)
+        stack2 = list(nums2)
+        digits = []
+        carry = 0
+        while stack1 or stack2 or carry:
+            total = carry
+            if stack1:
+                total += stack1.pop()
+            if stack2:
+                total += stack2.pop()
+            carry = total // 10
+            digits.append(total % 10)
+        digits.reverse()
+        return digits
+```
+--- 卡 v7：🧭 方向练习 2「两数的和是回文吗」
+原题 交出的是两个数相加以后的和（一条链表） → 改成 不交出和的链表，只问这两个数的和是不是回文数（正着读、倒着读一样）
+面试官问：如果只问两个链表表示的数的和是不是回文数，不用交出和的链表，你怎么做？
+题目：给你两个链表 `l1`、`l2`，各表示一个非负整数：每节装一位数字，最高位在最前面，除了 0 本身不以 0 开头。算出两个数的和，判断它的各位数字正着读、倒着读是不是一样，交出 True 或 False。比如 4→8 加 5→3，和是 101，是回文，交出 True。
+参数：l1、l2
+「面试时这样说」写的复杂度：时间 O(n + m) · 空间 O(n + m)
+「面试时这样说」原文：先用原题的方法算出和的链表，再判断回文：快慢手指找到中点，把后半段原地倒过来，和前半段一一比较。链表没法从尾巴读，这样不用再抄一份数组。设两个数分别有 n、m 位，加法 O(n + m)，判断 O(n + m)，时间 O(n + m)，空间 O(n + m)（栈和答案）。
+答案代码：
+```python
+class Solution:
+    def isSumPalindrome(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> bool:
+        stack1 = []
+        while l1:
+            stack1.append(l1.val)
+            l1 = l1.next
+        stack2 = []
+        while l2:
+            stack2.append(l2.val)
+            l2 = l2.next
+        head = None
+        carry = 0
+        while stack1 or stack2 or carry:
+            total = carry
+            if stack1:
+                total += stack1.pop()
+            if stack2:
+                total += stack2.pop()
+            carry = total // 10
+            node = ListNode(total % 10)
+            node.next = head
+            head = node
+        slow = head
+        fast = head
+        while fast is not None and fast.next is not None:
+            fast = fast.next.next
+            slow = slow.next
+        prev = None
+        while slow is not None:
+            after = slow.next
+            slow.next = prev
+            prev = slow
+            slow = after
+        while prev is not None:
+            if prev.val != head.val:
+                return False
+            prev = prev.next
+            head = head.next
+        return True
+```
+
+=== ID: ext-add-to-array-form-of-integer
+原题：989. Add to Array-Form of Integer（数组形式的整数加法）
+--- 卡 v3：🏢 大厂面试追问 2「两个数组相加」
+原题 要加的数 `k` 是一个平常的整数 → 改成 要加的数 `other` 也像 `num` 一样，一位一位放在数组里
+面试官问：如果要加的数 k 也很大，也是按位放在数组里的，你怎么加？
+题目：两个非负整数都按位放进数组，最高位在前：`num` 和 `other`（数组里没有多余的开头 0，数 0 就是 [0]）。把它们加起来，结果也这样放进数组交回来。
+参数：num、other
+「面试时这样说」写的复杂度：时间 O(max(m, n)) · 空间 O(max(m, n))
+「面试时这样说」原文：那就不用再摘整数的个位了，给第二个数组也配一根手指，和第一个数组的手指一起从最后一格往左走，加上进位，写下个位。其余照旧。时间 O(max(m, n))，空间 O(max(m, n))。再追问的话，可以说怎么处理两个数里有负数的情况。
+答案代码：
+```python
+class Solution:
+    def addArrays(self, num: List[int], other: List[int]) -> List[int]:
+        result = []
+        i = len(num) - 1
+        j = len(other) - 1
+        carry = 0
+        while i >= 0 or j >= 0 or carry > 0:
+            total = carry
+            if i >= 0:
+                total += num[i]
+                i -= 1
+            if j >= 0:
+                total += other[j]
+                j -= 1
+            result.append(total % 10)
+            carry = total // 10
+        result.reverse()
+        return result
+```
+--- 卡 v5：🏢 大厂面试追问 3「数组形式的加减法」
+原题 `k` 一定是不小于 0 的整数，只会越加越大，进位是 0 或 1 → 改成 `k` 可以是负数（保证加完不小于 0），要从 `num` 里减掉 |k|，会遇到向前借位
+面试官问：如果 k 可以是负数，也就是要从大数里减去一个数，你的竖式要怎么改，借位怎么处理？
+题目：`num` 是一个非负整数按位放进数组（最高位在前，除了 [0] 以外开头没有 0）。整数 `k` 可以是负数，保证 `num` 加上 `k` 以后不小于 0。不许把整个数组变成整数，交出 num 加 k 的和，也一位一位放进数组（最高位在前，不能有多余的前导 0）。
+参数：num、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：加法的竖式照用，只是每一位加的数乘上 k 的符号。不够减时这一位的和变成负数，用向下取整的 % 得到 0 到 9 的数字，用 // 得到 -1 的进位，也就是向前借 1。最后丢掉减出来的前导 0。每一位只处理一次，时间 O(n)，n 是 num 的位数加上 k 的位数；除了答案外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def addToArrayForm(self, num: List[int], k: int) -> List[int]:
+        result = []
+        i = len(num) - 1
+        carry = 0
+        sign = 1 if k >= 0 else -1
+        k = abs(k)
+        while i >= 0 or k > 0 or carry != 0:
+            total = carry
+            if i >= 0:
+                total += num[i]
+                i -= 1
+            if k > 0:
+                total += sign * (k % 10)
+                k = k // 10
+            result.append(total % 10)
+            carry = total // 10
+        while len(result) > 1 and result[-1] == 0:
+            result.pop()
+        result.reverse()
+        return result
+```
+--- 卡 v7：🧭 方向练习 2「给大数加一位数」
+原题 `k` 可以是任何整数，要一位一位拆开，从头到尾都得加一遍 → 改成 `k` 只是 1 到 9 的一位数，`num` 很长，加完最多只有最后一串 9 会变
+面试官问：如果加上的数只是 1 到 9 的一位数（比如「加一」），而原来的数特别长，你能让多数情况下只碰最后几位吗？
+题目：`num` 是一个很长的数，每一位从高到低放在数组里，`k` 是 1 到 9 的一位数。把这个数加上 `k`，交出加完以后同样形式的数组。不要另开新数组，直接在 `num` 上改。比如 `num` 是 [1, 2, 9]，`k` 是 3，和是 132，交出 [1, 3, 2]。
+参数：num、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原做法把 num 从头到尾都抄一遍。加的数只有一位时，第一圈就加完了，后面只带着进位，进位变成 0 就可以停，前面的位一个都不碰，也不另开列表。最坏的情况（全是 9）要走完整个数组，时间 O(n)，额外空间 O(1)；一般情况只碰最后一串 9 和它前面一位。
+答案代码：
+```python
+class Solution:
+    def addToArrayForm(self, num: List[int], k: int) -> List[int]:
+        i = len(num) - 1
+        carry = 0
+        while i >= 0 and (k > 0 or carry > 0):
+            total = carry
+            total += num[i]
+            if k > 0:
+                total += k % 10
+                k = k // 10
+            num[i] = total % 10
+            carry = total // 10
+            i -= 1
+        if carry > 0:
+            num.insert(0, carry)
+        return num
+```
+--- 卡 u0：⬆️ 升级追问 1「链表数减去 k」
+原题 把 `k` 加到 `num` 上，数只会变大，每一位满十往前进 1 → 改成 从链表数里减去 `k`（保证 `num` 不小于 `k`），不够减就向前借 1，差的最前面可能多出 0 要去掉
+面试官问：如果不是加上 k，而是从链表数里减去 k，不够减要向前借位，差的前面还可能多出 0，你怎么算？
+题目：一个整数的每一位从高到低放在链表 `num` 里（车头是最高位），再给你一个整数 `k`，保证这个数不小于 `k`。算出这个数减去 `k` 的差，也用同样的链表交出来（车头是最高位）。差的前面不要多余的 0，差是 0 时交出只有一节 0 的链表。比如 `num` 是 2 → 7 → 4，`k` 是 181，差是 93，交出 9 → 3。
+参数：num、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：链表只能从头往后走，可减法要从个位借位。关键一招：先把每一位抄进 `digits`，从个位往前减；借位用 `total // 10` 自动得到 0 或 -1（负数向小取整），新节点挂在最前面，不用反转；最后去掉多余的 0。链表扫一遍、位数再扫一遍，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def subtractFromList(self, num: Optional[ListNode], k: int) -> Optional[ListNode]:
+        digits = []
+        while num is not None:
+            digits.append(num.val)
+            num = num.next
+        head = None
+        i = len(digits) - 1
+        carry = 0
+        while i >= 0 or k > 0:
+            total = carry
+            if i >= 0:
+                total += digits[i]
+                i -= 1
+            if k > 0:
+                total -= k % 10
+                k = k // 10
+            head = ListNode(total % 10, head)
+            carry = total // 10
+        while head.next is not None and head.val == 0:
+            head = head.next
+        return head
+```
+
+=== ID: ext-double-a-number-represented-as-a-linked-list
+原题：2816. Double a Number Represented as a Linked List（翻倍以链表形式表示的数字）
+--- 卡 v2：🏢 大厂面试追问「乘以一位数 m」
+原题 乘以 2：进位最多是 1，偷看下一位是不是 ≥ 5 就知道 → 改成 乘以一位数 `m`（1 到 9）：进位可能比 1 大，还会一路往前传，要从个位开始算
+面试官问：偷看下一位的办法只对乘 2 管用，如果要乘以任意一位数 m，比如 7，你怎么改？
+题目：链表 `head` 从头到尾放着一个不是负数的整数的每一位（最高位在车头，除了 0 本身，最前面不是 0）。`m` 是 1 到 9 里的一个数。把这个整数乘以 `m`，交出结果，也用这样的链表表示。
+参数：head、m
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：乘 2 时进位只看下一位，乘任意一位数时进位会连续传播，所以要从低位算起：用栈把节点倒着取出，逐位乘再加进位，最后还有进位就在头部补一个节点。时间 O(n)，空间 O(n)。想要 O(1) 空间，可以先原地反转链表，算完再反转回来。
+答案代码：
+```python
+
+
+
+
+
+class Solution:
+    def multiplyIt(self, head: Optional[ListNode], m: int) -> Optional[ListNode]:
+        stack = []
+        node = head
+        while node is not None:
+            stack.append(node)
+            node = node.next
+        carry = 0
+        while stack:
+            node = stack.pop()
+            total = node.val * m + carry
+            node.val = total % 10
+            carry = total // 10
+        if carry > 0:
+            head = ListNode(carry, head)
+        return head
+```
+--- 卡 v3：🏢 大厂面试追问 2「倒着放的翻倍」
+原题 链表从最高位写到个位：最高位在车头，从左到右读就是这个数 → 改成 链表倒着放：个位在车头，最高位在最后面
+面试官问：如果链表是倒着放的，个位在车头，翻倍要怎么改？
+题目：链表（一串用箭头连起来的小盒子）`head` 表示一个非负整数，每节放一位数字，但是倒着放：个位在车头，最高位在最后（比如 [9, 8, 1] 表示 189）。把这个数乘以 2，结果也这样倒着放，交出车头。
+参数：head
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：个位在车头时，进位正好顺着链表往后传，所以不用再偷看下一节：从车头走到尾，每节算 val 乘 2 加进位，写下个位，进位交给下一节；最后还有进位，就在尾巴接一节。只走一遍，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def doubleIt(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        node = head
+        carry = 0
+        last = head
+        while node is not None:
+            total = node.val * 2 + carry
+            node.val = total % 10
+            carry = total // 10
+            last = node
+            node = node.next
+        if carry > 0:
+            last.next = ListNode(carry)
+        return head
+```
+--- 卡 v5：🏢 大厂面试追问 3「链表数除以 m」
+原题 把链表表示的数乘以 2，偷看下一位就能知道进位 → 改成 把链表表示的数除以 `m`，只交出商：要从最高位往低位走，带着余数除
+面试官问：翻倍时我们偷看下一位。如果要把链表表示的数除以 m，比如除以 7，该怎么做？
+题目：链表 `head` 从头到尾放着一个非负整数的每一位（最高位在车头，除了数 0 本身以外开头没有 0）。整数 `m` 是 1 到 1000。不许把链表转成整数，把这个数除以 `m`，只要商（向下取整，丢掉余数），也用同样的链表交回，开头不能有多余的 0。
+参数：head、m
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：除法的余数从高位传到低位，正好和链表从车头往后走的方向一致。所以一遍遍历：把上一位剩下的余数乘 10 加上这一位，除以 m 的商写回当前节点，余数留给下一位，最后丢掉多余的前导 0。不用反转链表，也不用栈。时间 O(n)，空间 O(1)，原地改。
+答案代码：
+```python
+
+
+
+
+
+class Solution:
+    def divideIt(self, head: Optional[ListNode], m: int) -> Optional[ListNode]:
+        remainder = 0
+        node = head
+        while node is not None:
+            current = remainder * 10 + node.val
+            node.val = current // m
+            remainder = current % m
+            node = node.next
+        while head.next is not None and head.val == 0:
+            head = head.next
+        return head
+```
+--- 卡 v6：🧭 方向练习 1「字符串里的大数翻倍」
+原题 数的每一位已经串成链表，车头是最高位，直接就能翻倍 → 改成 大数写在字符串 `s` 里，先把它一位一位挂成链表，再用同一招乘以 2，用链表交出
+面试官问：如果这个大数不是放在链表里，而是写在一个字符串里，你还能用偷看下一位的办法把它翻倍吗？
+题目：一个很大的数写在字符串 `s` 里（全是数字，除了 0 本身没有多余的前导 0，最高位在前）。把这个数乘以 2，用链表交出来：每一节放一位，车头是最高位。比如 `s` 是「189」，乘 2 是 378，交出 3 → 7 → 8。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：偷看下一位的办法要从左往右走，字符串也能做，但要交出链表，所以先从最后一位往前把字符串挂成链表，再照原样翻倍：每位乘 2 取个位，下一位 ≥ 5 就加进位。挂链表走一遍，翻倍走一遍，时间 O(n)，除了答案链表没有别的额外空间，O(1)。
+答案代码：
+```python
+class Solution:
+    def doubleIt(self, s: str) -> Optional[ListNode]:
+        head = None
+        for digit in reversed(s):
+            head = ListNode(int(digit), head)
+        if head.val >= 5:
+            head = ListNode(0, head)
+        node = head
+        while node is not None:
+            node.val = (node.val * 2) % 10
+            if node.next is not None and node.next.val >= 5:
+                node.val += 1
+            node = node.next
+        return head
+```
+--- 卡 v7：🧭 方向练习 2「二进制链表的余数」
+原题 链表的每一节是十进制的一位，一节一节翻倍，交出一条链表 → 改成 链表的每一节只有 0 或 1（二进制，最高位在前），不翻倍了，问这个数除以 `m` 的余数
+面试官问：如果链表里放的是一个二进制数，长到连整数都存不下，要你交出它除以 m 的余数，怎么做？
+题目：链表 `head` 从头到尾放着一个二进制数的每一位（只有 0 或 1，最高位在前），再给你一个整数 `m`（至少是 1）。链表可能很长很长，数大到存不下。请交出这个数除以 `m` 的余数。比如 `head` 是 1 → 0 → 1 → 1（二进制 1011，就是十进制 11），`m` 是 3，交出 2。
+参数：head、m
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：把整条链表转成整数再取余，数会大到存不下。关键一招：二进制每读一位，前面的数乘 2 再加这一位，而取余可以边算边取：(result × 2 + 当前位) % m，结果永远小于 m。手指只走一遍链表，时间 O(n)，只用 result 一个变量，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def binaryRemainder(self, head: Optional[ListNode], m: int) -> int:
+        result = 0
+        node = head
+        while node is not None:
+            result = (result * 2 + node.val) % m
+            node = node.next
+        return result
+```
+--- 卡 u0：⬆️ 升级追问 1「翻倍再减 1」
+原题 翻倍以后每一位的进位只由下一位是不是 ≥ 5 决定，不会有借位 → 改成 翻倍以后再减 1：减 1 可能要一路向前借位，借位经过的 0 都会变成 9
+面试官问：如果是翻倍再减 1，翻倍后末尾是 0 的话要一路向前借位，你怎么处理？
+题目：链表（一串用箭头连起来的小盒子）`head` 从头到尾放着一个正整数的每一位，最高位在最前面，比如 [1, 8, 9] 是 189。把这个数乘 2 再减 1，答案也做成这样的链表交出来，前面不要多余的 0。
+参数：head
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：加 1 只动最后一位，减 1 却可能一路借位。关键一招：翻倍时顺手记下最后一个不是 0 的节点 last，它减 1，它后面的 0 全变成 9，不用反转链表，也不用额外数组。链表只走常数遍，时间 O(n)，额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def doubleItMinusOne(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        if head.val >= 5:
+            head = ListNode(0, head)
+        node = head
+        last = None
+        while node is not None:
+            node.val = (node.val * 2) % 10
+            if node.next is not None and node.next.val >= 5:
+                node.val += 1
+            if node.val != 0:
+                last = node
+            node = node.next
+        last.val -= 1
+        node = last.next
+        while node is not None:
+            node.val = 9
+            node = node.next
+        if head.val == 0 and head.next is not None:
+            head = head.next
+        return head
+```
+
+=== ID: ext-first-missing-positive
+原题：41. First Missing Positive（缺失的第一个正数）
+--- 卡 v2：🏢 大厂面试追问「缺的第 k 个正数」
+原题 找缺的第一个（最小的）正数 → 改成 找缺的第 `k` 个正数：1、2、3……里第 `k` 个没出现的数
+面试官问：如果不是缺的第一个正数，而是要找缺的第 k 个正数呢？
+题目：给你一串没排好的整数 `nums`（可能有负数、0 和重复的数）和一个正整数 `k`。把 1、2、3……里没在 `nums` 出现过的数从小到大排好，交出第 `k` 个。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n + k) · 空间 O(n + k)
+「面试时这样说」原文：可以这样说：缺的第 k 个正数不超过 n + k，所以把数组补上 k 个 0，再用原地哈希把 1 到 n + k 的数放回自己的位置，扫描时数到第 k 个对不上的位置。每次交换至少让一个数归位，时间 O(n + k)，空间 O(n + k)（补出来的数组）。
+答案代码：
+```python
+class Solution:
+    def findKthMissing(self, nums: list[int], k: int) -> int:
+        nums = nums + [0] * k
+        n = len(nums)
+
+        for i in range(n):
+            while 1 <= nums[i] <= n and nums[nums[i] - 1] != nums[i]:
+                seat = nums[i] - 1
+                nums[i], nums[seat] = nums[seat], nums[i]
+
+        for i in range(n):
+            if nums[i] != i + 1:
+                k -= 1
+                if k == 0:
+                    return i + 1
+```
+--- 卡 v3：🏢 大厂面试追问 2「方格表里缺的正数」
+原题 数放成一排：`nums` 是一排乱序的整数 → 改成 数放在方格表里：`grid` 有好几行，每行好几个数
+面试官问：如果这些数不是一排，而是放在一张 m 行 n 列的方格表里，怎么找缺的第一个正数？
+题目：给你一张方格表 `grid`（好几行，每行一样多个整数，没排序，可能有重复、负数）。找出没在表里出现过的最小正整数（1、2、3……里第一个缺的）。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(1)
+「面试时这样说」原文：方格表只是换了个摆法：把每一行接起来拉成一排，就变回原题，再用对号入座。拉平要多占 O(m×n) 的地方，时间也是 O(m×n)。如果面试官要额外空间 O(1)，可以不拉平，用整除和取余把座位号换成第几行第几列，直接在表里换。
+答案代码：
+```python
+class Solution:
+    def firstMissingInGrid(self, grid: list[list[int]]) -> int:
+        nums = [x for row in grid for x in row]
+        n = len(nums)
+
+        for i in range(n):
+            while 1 <= nums[i] <= n and nums[nums[i] - 1] != nums[i]:
+                seat = nums[i] - 1
+                nums[i], nums[seat] = nums[seat], nums[i]
+
+        for i in range(n):
+            if nums[i] != i + 1:
+                return i + 1
+        return n + 1
+```
+--- 卡 v5：🏢 大厂面试追问 3「边来边报缺的正数」
+原题 数一次全给你，只交出缺的第一个正数 → 改成 数一个一个依次到达，每到一个数就要马上交出「到现在为止」缺的第一个正数
+面试官问：如果数是一个一个依次到达的，每到一个数就要说出现在缺的第一个正数，怎么避免每次都重新找？
+题目：`nums` 是一串依次到达的整数。每到一个数，就要说出「到现在为止收到的所有数里，没出现过的最小正整数」是几。按到达的顺序，交出每次说出的数。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：每来一个数就重新找一遍，一次 O(n)，总共 O(n²)。关键一招是座位只会越坐越满，缺的第一个正数只增不减：用座位表记谁来过，再用一根只往右走的手指指着最小的空座位，每来一个数手指顺着往右挪。手指一共最多挪 n 次，所以总时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def firstMissingAfterEach(self, nums: list[int]) -> list[int]:
+        n = len(nums)
+        seats = [False] * (n + 1)
+        first = 0
+        answer = []
+
+        for i in range(n):
+            seat = nums[i] - 1
+            if 0 <= seat < n:
+                seats[seat] = True
+            while seats[first]:
+                first += 1
+            answer.append(first + 1)
+        return answer
+```
+--- 卡 v6：🧭 方向练习 1「有序数组里缺的正数」
+原题 `nums` 是乱序的，要先把每个数送回自己的座位，再找坐错的座位 → 改成 `nums` 已经从小到大排好（可能有重复、0 和负数），不用放座位，一遍扫过去，额外空间 O(1)
+面试官问：如果数组已经从小到大排好了，找缺的第一个正数，还需要放座位吗？能做到额外空间 O(1) 吗？
+题目：`nums` 是一串已经从小到大排好的整数（可以有重复，也可以有 0 和负数）。找出没在里面出现过的最小的正整数。额外空间只能用 O(1)。比如 `nums` 是 [-1, 1, 1, 2, 4]，1 和 2 都在，3 不在，交出 3。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原做法为了对付乱序，把每个数送回座位，要改动数组。排好序以后根本不用：从左到右扫一遍，用 want 记着在等几，碰到就往后等一个，碰到更大的数就说明 want 没来。时间 O(n)，空间 O(1)，也不改数组。如果数都是不重复的正数，还能用二分找第一个对不上的位置，做到 O(log n)。
+答案代码：
+```python
+class Solution:
+    def firstMissingPositive(self, nums: list[int]) -> int:
+        n = len(nums)
+        want = 1
+        for i in range(n):
+            if nums[i] == want:
+                want += 1
+            elif nums[i] > want:
+                return want
+        return want
+```
+--- 卡 u0：⬆️ 升级追问 1「多次问范围里缺几个」
+原题 只找缺的最小的那个正数，交出一个数 → 改成 询问很多次：每次问 `low` 到 `high` 之间有几个数缺着，每个询问都要马上答出来
+面试官问：如果有很多个询问，每个询问问 1 到 n 里某个范围缺了几个数，怎么避免每次都重新数？
+题目：给你一排没排序的整数 `nums`，一共 `n` 个（可能有负数、0、重复的数和很大的数），还有很多个询问 `queries`。每个询问是两个数 `low` 和 `high`（1 ≤ low ≤ high ≤ n）：问 low 到 high（包括两头）里有几个数没在 `nums` 里出现过。按询问的顺序交出每个询问的答案。
+参数：nums、queries
+「面试时这样说」写的复杂度：时间 O(n + Q) · 空间 O(n)
+「面试时这样说」原文：每个询问都扫一遍范围，Q 个询问就是 O(Q·n)。关键一招：送完座位后做一张前缀表，记下每个格子前面有几个坐错的，一个询问就是两个格子相减。送座位 O(n)，建表 O(n)，每个询问 O(1)，总时间 O(n + Q)，额外空间 O(n)（前缀表，答案不算）。
+答案代码：
+```python
+class Solution:
+    def countMissingInRanges(self, nums: list[int], queries: list[list[int]]) -> list[int]:
+        n = len(nums)
+
+        for i in range(n):
+            while 1 <= nums[i] <= n and nums[nums[i] - 1] != nums[i]:
+                seat = nums[i] - 1
+                nums[i], nums[seat] = nums[seat], nums[i]
+
+        missing_before = [0] * (n + 1)
+        for i in range(n):
+            missing_before[i + 1] = missing_before[i]
+            if nums[i] != i + 1:
+                missing_before[i + 1] += 1
+
+        answer = []
+        for low, high in queries:
+            answer.append(missing_before[high] - missing_before[low - 1])
+        return answer
+```
+
+=== ID: ext-set-mismatch
+原题：645. Set Mismatch（错误的集合）
+--- 卡 v2：🏢 大厂面试追问「不用点名表找错」
+原题 另开一张点名表 `count`（n + 1 个格子），记每个数出现了几次 → 改成 不许另开点名表，额外空间只能用 O(1)：直接在 `nums` 上用负号做记号
+面试官问：如果不许另开点名表，额外空间只能用 O(1)，你会怎么找？
+题目：本来 1 到 n 每个数各有一个，结果有一个数被抄成了另一个数，变成了 `nums`（n 是 `nums` 的长度）。找出重复的数和丢失的数，交出 [重复的, 丢失的]。这次不许另开列表，额外空间只能用 O(1)，但可以改 `nums` 里的数。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：把数组本身当哈希表，用正负号做标记：看 abs(x) - 1 号位置，已经是负数说明 x 重复，否则把它变负；最后仍是正数的位置加 1 就是丢失的数。时间 O(n)，额外空间 O(1)。也可以用求和与平方和列方程，或者用异或。
+答案代码：
+```python
+class Solution:
+    def findErrorNums(self, nums: list[int]) -> list[int]:
+        n = len(nums)
+        duplicate = 0
+        missing = 0
+        for num in nums:
+            seat = abs(num) - 1
+            if nums[seat] < 0:
+                duplicate = abs(num)
+            else:
+                nums[seat] = -nums[seat]
+        for number in range(1, n + 1):
+            if nums[number - 1] > 0:
+                missing = number
+        return [duplicate, missing]
+```
+--- 卡 v3：🏢 大厂面试追问 2「把数组修好」
+原题 只要找出重复的数和丢失的数，交出这两个数 → 改成 把数组修好：把重复的数的第二次出现换成丢失的数，交出修好的数组
+面试官问：找到重复的数和丢失的数以后，能不能顺手把数组修好？
+题目：本来 `nums` 是 1 到 n 每个数各一个，结果有个数被抄成了另一个数：一个数出现了两次，另一个数丢了。把重复的数的第二次出现换成丢失的数，交出修好以后的 `nums`。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：先照原题用点名表数出每个数出现几次，找到重复的数和丢失的数；再从头走一遍，把重复的数的第二次出现换成丢失的数。点名表占 O(n) 的地方，所以时间 O(n)，空间 O(n)。再追问的话，可以用负号做记号，把额外空间降到 O(1)。
+答案代码：
+```python
+class Solution:
+    def fixNums(self, nums: list[int]) -> list[int]:
+        n = len(nums)
+        count = [0] * (n + 1)
+        for num in nums:
+            count[num] += 1
+        duplicate = 0
+        missing = 0
+        for number in range(1, n + 1):
+            if count[number] == 2:
+                duplicate = number
+            elif count[number] == 0:
+                missing = number
+        found = False
+        for i in range(n):
+            if nums[i] == duplicate:
+                if found:
+                    nums[i] = missing
+                found = True
+        return nums
+```
+--- 卡 v5：🏢 大厂面试追问 3「两张清单对账」
+原题 应该有的清单是固定的 1 到 n 每个一个，只有一个重复、一个丢失 → 改成 应该有的清单 `expected` 也由输入给出，可以有重复，多出来的和缺的可能有好几个、好几次
+面试官问：如果应该有的清单不是固定的 1 到 n，而是另一张可以有重复的清单，多出来的和缺的又可能有好几个，怎么对账？
+题目：`nums` 是实际写下来的编号清单，`expected` 是应该有的编号清单，两张清单里的编号都是 1 到 `n` 之间的整数，长度可以不同，编号可以重复。交出 [多出来的, 缺的]：某个编号在 `nums` 里比在 `expected` 里多出现几次，就在「多出来的」里写几次；少出现几次，就在「缺的」里写几次。两个列表都从小到大。
+参数：nums、expected、n
+「面试时这样说」写的复杂度：时间 O(n + len) · 空间 O(n)
+「面试时这样说」原文：原来的点名表可以直接推广：实际清单每个编号加 1，应该有的清单每个编号减 1，点完以后格子大于 0 的是多出来的，小于 0 的是缺的，格子里的数就是多几个、缺几个，从 1 扫到 n 天然有序。两张清单各扫一遍，点名表 n+1 个格子，时间 O(n + len)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def reconcile(self, nums: list[int], expected: list[int], n: int) -> list[list[int]]:
+        count = [0] * (n + 1)
+        for num in nums:
+            count[num] += 1
+        for num in expected:
+            count[num] -= 1
+        duplicate = []
+        missing = []
+        for number in range(1, n + 1):
+            if count[number] > 0:
+                duplicate += [number] * count[number]
+            elif count[number] < 0:
+                missing += [number] * -count[number]
+        return [duplicate, missing]
+```
+--- 卡 v6：🧭 方向练习 1「只找丢失的数」
+原题 要交出两样东西：重复的数和丢失的数 → 改成 只要交出丢失的数，不用管重复的数是谁
+面试官问：如果 1 到 n 里有一个数被抄成了别的数，而你只需要找出那个丢失的数，不用管重复的数，怎么做？
+题目：`nums` 有 n 个数，本来是 1 到 n 各一个，结果有一个数被抄成了别的数，所以有一个数重复了、有一个数丢了。只交出那个丢失的数。比如 `nums` 是 [1, 2, 2, 4]，2 重复了，3 丢了，交出 3。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原做法点名后还要同时记重复的数和丢失的数。现在只要丢失的数，点名表照旧画，再从 1 扫到 n，第一个次数是 0 的数就是答案，马上交出。时间 O(n)，空间 O(n)。想省空间：丢的数 = 1 到 n 的和 - 去掉重复后的和，用集合求去重和仍是 O(n)，用负号做记号则可以 O(1)。
+答案代码：
+```python
+class Solution:
+    def findMissing(self, nums: list[int]) -> int:
+        n = len(nums)
+        count = [0] * (n + 1)
+        for num in nums:
+            count[num] += 1
+        for number in range(1, n + 1):
+            if count[number] == 0:
+                return number
+```
+--- 卡 v7：🧭 方向练习 2「用算术找出错的数」
+原题 另开一张点名表 `count`，一个数一个数地记出现了几次 → 改成 不许另开表，也不许改 `nums`，只留几个变量，靠和与平方和算出两个数
+面试官问：如果不许另开点名表，也不许改原数组，只能用几个变量，你怎么找出重复的数和丢失的数？
+题目：`nums` 有 n 个数，本来是 1 到 n 各一个，现在有一个数重复了、有一个数丢了。请交出 [重复的数, 丢失的数]。不许另开数组、集合或字典，也不许改 `nums`，额外空间只能是 O(1)。比如 `nums` 是 [1, 2, 2, 4]，交出 [2, 3]。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原做法用 O(n) 的点名表。关键一招：把 1 到 n 和 nums 对比，和的差等于「丢的 - 重复的」，平方和的差等于「丢的² - 重复的²」。后者除以前者就是「丢的 + 重复的」，一加一减除以 2 就解出两个数。只扫两遍，时间 O(n)，只有几个变量，空间 O(1)，也不改数组。
+答案代码：
+```python
+class Solution:
+    def findErrorNums(self, nums: list[int]) -> list[int]:
+        n = len(nums)
+        diff = 0
+        diff_square = 0
+        for num in nums:
+            diff -= num
+            diff_square -= num * num
+        for number in range(1, n + 1):
+            diff += number
+            diff_square += number * number
+        total = diff_square // diff
+        duplicate = (total - diff) // 2
+        missing = (total + diff) // 2
+        return [duplicate, missing]
+```
+--- 卡 u0：⬆️ 升级追问 1「改最少又最小的修法」
+原题 只抄错一个数，交出重复的数和丢失的数 → 改成 可能抄错好几个：把 `nums` 修成 1 到 n 的排列，改的位置最少，改完的数组还要字典序最小
+面试官问：如果可能抄错好几个，要求改动最少，改动一样少时数组还要字典序最小，怎么修？
+题目：1 到 n 每个数本来各有一个。现在 `nums`（一共 n 个数，每个数都在 1 到 n 之间）里有的数被抄成了别的数，所以有的数重复、有的数丢了。请改动尽量少的位置，把 `nums` 修成 1 到 n 的一个排列（每个数恰好出现一次）；改动同样少的修法有好几种时，交出从左往右比较字典序最小的那个修好的数组。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：枚举所有排列找最小的要 O(n!)。关键一招：改动数就是丢失的数的个数，难在换哪几个。从左往右贪心：数已经留过一份就必须换；后面还有同样的数、而且最小的丢失的数更小，也换。点名 O(n)，扫一遍 O(n)，总时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def repairSmallest(self, nums: list[int]) -> list[int]:
+        n = len(nums)
+        count = [0] * (n + 1)
+        for num in nums:
+            count[num] += 1
+        missing = []
+        for number in range(1, n + 1):
+            if count[number] == 0:
+                missing.append(number)
+        used = [False] * (n + 1)
+        next_missing = 0
+        for i in range(n):
+            num = nums[i]
+            if used[num] or (count[num] > 1 and missing[next_missing] < num):
+                count[num] -= 1
+                nums[i] = missing[next_missing]
+                next_missing += 1
+            else:
+                used[num] = True
+        return nums
+```
+
+=== ID: ext-lfu-cache
+原题：460. LFU Cache（LFU 缓存）
+--- 卡 v3：🏢 大厂面试追问 2「能改容量的缓存」
+原题 柜子的容量 `capacity` 一开始定好，以后不会变 → 改成 多一个操作 `resize`：随时把容量改成新的 `capacity`，改小了要把多出来的东西按老规矩赶走
+面试官问：如果缓存的容量可以随时调整，比如突然调小，你怎么处理？
+题目：照原题设计 LFU 缓存 `LFUCache`，`get`、`put` 的规则不变。再加一个操作 `resize`，把容量改成新的 `capacity`（至少是 1）。要是柜子里的东西比新容量多，就一个一个赶走，规则和放满时一样：先赶用得最少的，一样少就赶最久没用的，直到不超过新容量。`resize` 不交出东西。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(k) · 空间 O(1)
+「面试时这样说」原文：容量调小时，就像放满了一样，一个一个按老规矩赶走：先赶用得最少的，一样少就赶最久没用的，直到不超过新容量，赶完把 min_count 挪到有人的那一组。赶走一样是 O(1)，赶 k 样时间大约 O(k)，额外空间 O(1)；get 和 put 仍是 O(1)。
+答案代码：
+```python
+from collections import defaultdict, OrderedDict
+
+class LFUCache:
+
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.values = {}
+        self.counts = {}
+        self.groups = defaultdict(OrderedDict)
+        self.min_count = 0
+
+    def add_use(self, key):
+
+        count = self.counts[key]
+        del self.groups[count][key]
+        if count == self.min_count and len(self.groups[count]) == 0:
+            self.min_count = count + 1
+        self.counts[key] = count + 1
+        self.groups[count + 1][key] = True
+
+    def get(self, key: int) -> int:
+        if key not in self.values:
+            return -1
+        self.add_use(key)
+        return self.values[key]
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.values:
+            self.values[key] = value
+            self.add_use(key)
+            return
+        if len(self.values) == self.capacity:
+
+            old_key, _ = self.groups[self.min_count].popitem(last=False)
+            del self.values[old_key]
+            del self.counts[old_key]
+        self.values[key] = value
+        self.counts[key] = 1
+        self.groups[1][key] = True
+        self.min_count = 1
+
+    def resize(self, capacity: int) -> None:
+        self.capacity = capacity
+        while len(self.values) > self.capacity:
+            old_key, _ = self.groups[self.min_count].popitem(last=False)
+            del self.values[old_key]
+            del self.counts[old_key]
+            while self.values and len(self.groups[self.min_count]) == 0:
+                self.min_count += 1
+```
+--- 卡 v6：🧭 方向练习 1「能看最近用过的缓存」
+原题 满了先赶走用得最少的，一样少再赶最久没用的 → 改成 只看最近用过没有：满了赶走最久没用的；再多一个操作 `recent`，交出最近用过的 `k` 个编号
+面试官问：如果缓存只按「最近用过没有」来赶人，不再数用了多少次，再支持一个「看最近用过的 k 个」的操作，怎么做？
+题目：设计缓存 `LRUCache`：`put` 放东西，满了（个数等于 `capacity`）就赶走最久没用过的那个；`get` 取东西，没有交出 -1。`get` 和已有编号的 `put` 都算用过。`recent` 交出最近用过的至多 `k` 个编号，最近的排最前。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(k) · 空间 O(capacity)
+「面试时这样说」原文：用一个 OrderedDict 按使用先后排好：用过的编号用 move_to_end 挪到最后，满了就 popitem(last=False) 赶走最前面的，这样 get、put 都是 O(1)。recent(k) 倒着遍历前 k 个编号，时间 O(k)。空间 O(capacity)。原来的 LFU 要次数表和分组，这里都不需要。
+答案代码：
+```python
+from collections import OrderedDict
+
+class LRUCache:
+
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.values = {}
+        self.order = OrderedDict()
+
+    def add_use(self, key):
+        self.order.move_to_end(key)
+
+    def get(self, key: int) -> int:
+        if key not in self.values:
+            return -1
+        self.add_use(key)
+        return self.values[key]
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.values:
+            self.values[key] = value
+            self.add_use(key)
+            return
+        if len(self.values) == self.capacity:
+            old_key, _ = self.order.popitem(last=False)
+            del self.values[old_key]
+        self.values[key] = value
+        self.order[key] = True
+
+    def recent(self, k: int) -> List[int]:
+        result = []
+        for key in reversed(self.order):
+            if len(result) == k:
+                break
+            result.append(key)
+        return result
+```
+
+=== ID: ext-ugly-number-ii
+原题：264. Ugly Number II（丑数 II）
+--- 卡 v2：🏢 大厂面试追问「一次问很多个丑数」
+原题 一次只问一个 `n`，交出第 `n` 个丑数 → 改成 一次问很多个：`queries` 里每个数都要交出对应的第几个丑数，而且丑数只造一遍
+面试官问：如果这个函数要被问很多次，比如一次问第 3、第 10、第 7 个丑数，你怎么做才不用每次都重新算？
+题目：只用 2、3、5 相乘能得到的正整数叫丑数（1 也算），从小到大排好。给你一排问题 `queries`，每个数 q 都在问「第 q 个丑数是几」。按顺序交出每个问题的答案。丑数只能造一遍，不能每问一次就从头造。
+参数：queries
+「面试时这样说」写的复杂度：时间 O(N + q) · 空间 O(N)
+「面试时这样说」原文：可以这样说：先取最大的询问 N，用三指针只造一次前 N 个丑数，存成一张表，每个询问直接查表。时间 O(N + q)（q 是询问个数），空间 O(N)。如果询问是一个一个来的，就把表留着，不够长时再接着往后造。
+答案代码：
+```python
+class Solution:
+    def nthUglyNumbers(self, queries: List[int]) -> List[int]:
+        ugly = [1]
+        i2 = 0
+        i3 = 0
+        i5 = 0
+        n = max(queries)
+        while len(ugly) < n:
+            next2 = ugly[i2] * 2
+            next3 = ugly[i3] * 3
+            next5 = ugly[i5] * 5
+            smallest = min(next2, next3, next5)
+            ugly.append(smallest)
+            if smallest == next2:
+                i2 += 1
+            if smallest == next3:
+                i3 += 1
+            if smallest == next5:
+                i5 += 1
+        return [ugly[q - 1] for q in queries]
+```
+--- 卡 v5：🏢 大厂面试追问 3「2x+1 与 3x+1 数列」
+原题 丑数是只用 2、3、5 相乘得到的数，每台机器把手指指着的数乘一个质数 → 改成 数列 S：1 在 S 里；S 里有 x，就有 2x+1 和 3x+1，只有这些。机器把手指指着的数乘 2 加 1、乘 3 加 1
+面试官问：如果数列的规则是：1 在里面，有 x 就有 2x+1 和 3x+1，要第 n 小的数，还能用丑数那套多指针吗？
+题目：有一个数列 S：1 在 S 里；如果 x 在 S 里，那么 2x+1 和 3x+1 也在 S 里；S 里没有别的数。把 S 里的数从小到大排好（相同的数只算一个），交出第 `n` 个数。
+参数：n
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：能。关键是每条规则 x 变成 2x+1 或 3x+1 都是越变越大的：队伍从小到大，每条规则产生的候选也从小到大，所以每条规则只要一根手指。每次从两个候选里挑最小的放进队伍，谁算出了它谁的手指就挪一格；两条规则可能算出同一个数，要一起挪，保证不重复。每个数 O(1)，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def nthNumber(self, n: int) -> int:
+        ugly = [1]
+        i2 = 0
+        i3 = 0
+        while len(ugly) < n:
+            next2 = ugly[i2] * 2 + 1
+            next3 = ugly[i3] * 3 + 1
+            smallest = min(next2, next3)
+            ugly.append(smallest)
+            if smallest == next2:
+                i2 += 1
+            if smallest == next3:
+                i3 += 1
+        return ugly[n - 1]
+```
+--- 卡 v6：🧭 方向练习 1「除到 1 要几步」
+原题 造出数列里的第 `n` 个丑数 → 改成 给一个数 `x`，问把它一步一步除成 1 最少要几步（每步只能整除 2、3 或 5），除不到 1 就交出 -1
+面试官问：如果只给你一个数 x，问把它一步一步除成 1 最少要几步（每步只能除以 2、3 或 5），你怎么做？
+题目：给你一个整数 `x`。每一步可以把它整除以 2、整除以 3 或整除以 5，问最少几步能把 `x` 变成 1。只含质因子 2、3、5 的数（丑数）才能做到；做不到（`x` 里还有别的质因子，或者 `x` 不是正数）就交出 -1。
+参数：x
+「面试时这样说」写的复杂度：时间 O(log x) · 空间 O(1)
+「面试时这样说」原文：不用造丑数数列。先反复除以 2，再反复除以 3，再反复除以 5，用三个计数器数各除了几次；最后剩下的不是 1，说明还有别的质因子，交出 -1，否则交出三个计数之和。每次除法都让 x 至少缩小一半，所以时间 O(log x)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def divideSteps(self, x: int) -> int:
+        if x <= 0:
+            return -1
+        i2 = 0
+        i3 = 0
+        i5 = 0
+        while x % 2 == 0:
+            x //= 2
+            i2 += 1
+        while x % 3 == 0:
+            x //= 3
+            i3 += 1
+        while x % 5 == 0:
+            x //= 5
+            i5 += 1
+        if x != 1:
+            return -1
+        return i2 + i3 + i5
+```
+--- 卡 u0：⬆️ 升级追问 1「离 x 最近的丑数」
+原题 给名次 `n`，交出第 `n` 个只用 2、3、5、7 相乘得到的丑数 → 改成 反过来给一个很大的数 `x`（最大 10 的 18 次方），交出离它最近的丑数，一样近交出小的
+面试官问：如果给你一个高达 10 的 18 次方的 x，要找离它最近的丑数，不能一个数一个数试，怎么办？
+题目：只用 2、3、5、7 相乘能得到的正整数（1 也算）叫丑数：1、2、3、4、5、6、7、8、9、10、12、14……给你一个正整数 `x`（最大到 10 的 18 次方），交出离 `x` 最近的丑数；有两个丑数离 `x` 一样近，就交出小的那个。
+参数：x
+「面试时这样说」写的复杂度：时间 O(m) · 空间 O(m)
+「面试时这样说」原文：一个数一个数试要 O(x)，x 到 10 的 18 次方根本跑不完。关键一招：丑数很稀疏，用四台机器一路造，造到第一个不小于 x 的就停，只会造出几万个；停下后拿最后两个比距离，一样近取小的。时间 O(m)，空间 O(m)，m 是造出的丑数个数（x 到 10 的 18 次方时约 6.6 万）。
+答案代码：
+```python
+class Solution:
+    def closestHumbleNumber(self, x: int) -> int:
+        ugly = [1]
+        i2 = 0
+        i3 = 0
+        i5 = 0
+        i7 = 0
+        while ugly[-1] < x:
+            next2 = ugly[i2] * 2
+            next3 = ugly[i3] * 3
+            next5 = ugly[i5] * 5
+            next7 = ugly[i7] * 7
+            smallest = min(next2, next3, next5, next7)
+            ugly.append(smallest)
+            if smallest == next2:
+                i2 += 1
+            if smallest == next3:
+                i3 += 1
+            if smallest == next5:
+                i5 += 1
+            if smallest == next7:
+                i7 += 1
+        if len(ugly) > 1 and x - ugly[-2] <= ugly[-1] - x:
+            return ugly[-2]
+        return ugly[-1]
+```
+
+=== ID: ext-smallest-subarrays-with-maximum-bitwise-or
+原题：2411. Smallest Subarrays With Maximum Bitwise OR（按位或最大的最小子数组长度）
+--- 卡 v2：🏢 大厂面试追问「按位与最小的最短段」
+原题 这一段要「按位或」出最大的数（有一个 1，这一位就是 1） → 改成 改成「按位与」，这一段要与出最小的数（大家这一位都是 1，结果这位才是 1）
+面试官问：如果把按位或换成按位与，要与出来的数最小，从每个位置开始最短要取多长？
+题目：给你一排不小于 0 的整数 `nums`。对每个位置 i，从 i 开始往右取连在一起的一段，让这段所有数「按位与」（二进制每一位上大家都是 1，结果这一位才是 1）的结果最小。这段最短要多长？交出每个位置的答案。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(30n) · 空间 O(30)
+「面试时这样说」原文：可以这样说：思路和原题一样，按位拆开，从右往左维护每一位最近的 0 的位置；与要最小，就得把右边出现过的每一位的 0 都收进来，所以长度由最远的那个「最近的 0」决定。时间 O(30n)，也就是 O(n)，空间 O(30)，答案数组另算。
+答案代码：
+```python
+class Solution:
+    def smallestAndSubarrays(self, nums: list[int]) -> list[int]:
+        n = len(nums)
+
+        nearest = [-1] * 30
+        answer = [0] * n
+        for i in range(n - 1, -1, -1):
+            farthest = i
+            for b in range(30):
+                if (nums[i] >> b) & 1 == 0:
+                    nearest[b] = i
+                if nearest[b] > farthest:
+                    farthest = nearest[b]
+            answer[i] = farthest - i + 1
+        return answer
+```
+--- 卡 v3：🏢 大厂面试追问 2「整排里最短的凑满段」
+原题 每个位置 i 都要一个答案：从 i 开始，或到最大的最短段有多长 → 改成 整排数里只要一个答案：或起来正好等于整排数全部或起来的值的最短一段
+面试官问：如果不是每个位置都要答案，只要整排里最短的一段，让它按位或的值等于整排全部或起来的值，怎么求？
+题目：给你一排不小于 0 的整数 `nums`（都小于 2 的 30 次方）。把整排数全部按位或起来，得到一个值。找一段连在一起的数（至少 1 个），让它按位或的结果正好等于这个值，交出最短的那段有多长。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(30n) · 空间 O(1)
+「面试时这样说」原文：沿用原题从右往左、记每一位最近的 1 的办法。先把整排数或起来得到 full，再逐个起点看右边能不能凑齐 full 的所有位，能的话取最短的。n 个起点，每个看 30 位，时间 O(30n)，也就是 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def shortestFullOr(self, nums: list[int]) -> int:
+        n = len(nums)
+        full = 0
+        for x in nums:
+            full |= x
+
+        nearest = [-1] * 30
+        best = n
+        for i in range(n - 1, -1, -1):
+            farthest = i
+            missing = False
+            for b in range(30):
+                if (nums[i] >> b) & 1 == 1:
+                    nearest[b] = i
+                if nearest[b] > farthest:
+                    farthest = nearest[b]
+                if (full >> b) & 1 == 1 and nearest[b] == -1:
+                    missing = True
+            if not missing:
+                best = min(best, farthest - i + 1)
+        return best
+```
+--- 卡 v5：🏢 大厂面试追问 3「刚好或出目标的最短段」
+原题 这一段按位或出的结果要尽量大（有一个 1，这一位就是 1），收满右边所有出现过的位 → 改成 这一段按位或出的结果要刚好等于 `target`：要收齐 `target` 里的每一位，还不能多带 `target` 里没有的位
+面试官问：如果不是求或出最大值，而是要刚好或出一个目标值 target，每个位置开始最短取多长？
+题目：`nums` 是一排不小于 0 的整数（都小于 2 的 30 次方），`target` 也是。对每个位置 i，从 i 开始往右取连在一起的一段，让这一段按位或的结果刚好等于 `target`，最短取几个？取不到就交出 -1。按位置交出一排答案。
+参数：nums、target
+「面试时这样说」写的复杂度：时间 O(30n) · 空间 O(n)
+「面试时这样说」原文：分两个条件：target 里每个 1 都要被收到，所以对 target 需要的每一位用 nearest 记最近的 1，段至少伸到最远的那个；多余的位不能带，所以倒着扫的时候顺便记 bad，即右边第一个带多余位的数，段必须停在它前面。每个位置只看 30 位，时间 O(30n)，空间 O(n)（答案），其余 O(1)。
+答案代码：
+```python
+class Solution:
+    def shortestExactOr(self, nums: list[int], target: int) -> list[int]:
+        n = len(nums)
+
+        nearest = [-1] * 30
+        answer = [0] * n
+        bad = n
+        for i in range(n - 1, -1, -1):
+            if nums[i] | target != target:
+                bad = i
+            farthest = i
+            for b in range(30):
+                if (nums[i] >> b) & 1 == 1:
+                    nearest[b] = i
+                if (target >> b) & 1 == 1:
+                    if nearest[b] == -1:
+                        farthest = n
+                    elif nearest[b] > farthest:
+                        farthest = nearest[b]
+            answer[i] = farthest - i + 1 if farthest < bad else -1
+        return answer
+```
+--- 卡 u0：⬆️ 升级追问 1「环形限长的最短段」
+原题 数组是一条直线，每个位置往右取多长都行 → 改成 数组首尾相连成一个圈，而且每段最多只能取 `limit` 个数
+面试官问：如果圈上每段最多只能取 limit 个数，在这个限制里或出最大值的最短段，要怎么改？
+题目：一排不小于 0 的整数 `nums`（都小于 2 的 30 次方）首尾相连围成一个圈：最后一个数的右边是第一个数。对每个位置 i，从 i 开始往右取连在一起的一段（可以绕回开头），最多只能取 `limit` 个数（1 ≤ limit ≤ n）。在这些取法里，让这段按位或的结果最大，交出最短要取多长，一共交出 n 个答案。
+参数：nums、limit
+「面试时这样说」写的复杂度：时间 O(30n) · 空间 O(n)
+「面试时这样说」原文：每个起点把 1 到 limit 的长度都试一遍，是 O(n·limit)。关键一招：接长一倍后倒着走，记住每一位最近的 1 在哪；这一位只有在 i 的 limit 个数以内才收，够不着的不管，其余照旧取最远的。每个位置只看 30 位，时间 O(30n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def smallestCircularLimit(self, nums: list[int], limit: int) -> list[int]:
+        n = len(nums)
+        nums = nums + nums
+
+        nearest = [-1] * 30
+        answer = [0] * (2 * n)
+        for i in range(2 * n - 1, -1, -1):
+            farthest = i
+            for b in range(30):
+                if (nums[i] >> b) & 1 == 1:
+                    nearest[b] = i
+                if farthest < nearest[b] < i + limit:
+                    farthest = nearest[b]
+            answer[i] = farthest - i + 1
+        return answer[:n]
+```
+--- 卡 u1：⬆️ 升级追问 2「有负数的最短凑够段」
+原题 `nums` 全是正整数，往右加和只会变大，用两个指针缩窗口就行 → 改成 `nums` 里可以有 0 和负数，和不再一直变大，要用前缀和加单调栈、二分来找
+面试官问：如果 nums 里可以有 0 和负数，往右加的和不再一直变大，原来缩窗口的办法还行吗？怎么改？
+题目：给你一排整数 `nums`（可以有负数和 0）和一个正整数 `target`。对每个位置 i，从 i 开始往右取连在一起的一段，让这段的和不小于 `target`，这段最短多长？如果怎么取都凑不够，就写 0。交出一个列表，第 i 个是位置 i 的答案。
+参数：nums、target
+「面试时这样说」写的复杂度：时间 O(n log n) · 空间 O(n)
+「面试时这样说」原文：每个起点往右一个个加，最坏 O(n²)。有负数后，窗口往右和只会变大不成立，指针不能缩。关键一招：做前缀和，倒着走，用单调栈只留「越远前缀和越高」的候选段尾，栈有序所以能二分找到最近的够用段尾。每个位置进出栈一次、二分一次，时间 O(n log n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def smallestSubarrays(self, nums: list[int], target: int) -> list[int]:
+        n = len(nums)
+
+        prefix = [0] * (n + 1)
+        for i in range(n):
+            prefix[i + 1] = prefix[i] + nums[i]
+        answer = [0] * n
+        ends = []
+        tops = []
+        for i in range(n - 1, -1, -1):
+            while len(ends) > 0 and prefix[ends[-1] + 1] <= prefix[i + 1]:
+                ends.pop()
+                tops.pop()
+            ends.append(i)
+            tops.append(-prefix[i + 1])
+            k = bisect.bisect_right(tops, -(prefix[i] + target)) - 1
+            if k >= 0:
+                farthest = ends[k]
+                answer[i] = farthest - i + 1
+        return answer
+```
+

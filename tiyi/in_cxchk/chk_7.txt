@@ -1,0 +1,2743 @@
+=== ID: network-delay-time
+原题：743. Network Delay Time（网络延迟时间）
+--- 卡 v3：🏢 大厂面试追问 2「限时内收到信号的点」
+原题 要所有点都收到信号，交出最晚的那个时间 → 改成 不要求所有点都收到：只数 `limit` 秒之内能收到信号的点有几个
+面试官问：如果不要求所有点都收到，只想知道 T 秒之内有几个点能收到信号呢？
+题目：网络里有一些单向的线：`times` 里每条 [u, v, w] 表示信号从 u 传到 v 要 w 秒。信号在 0 秒从点 `k` 发出，沿着线传出去。老板只关心 `limit` 秒之内（正好 `limit` 秒也算）：交出一共有几个点能收到信号，点 `k` 自己也算一个。
+参数：times、k、limit
+「面试时这样说」写的复杂度：时间 O(E log E) · 空间 O(E)
+「面试时这样说」原文：还是 Dijkstra：用最小堆每次拿出时间最早的点，一旦拿出的时间超过 `limit` 就停，后面的只会更晚。最后数 `visit` 里有几个点。每条线最多入堆一次，时间 O(E log E)，空间 O(E)（E 是线的条数）。
+答案代码：
+```python
+class Solution:
+    def countReached(self, times: List[List[int]], k: int, limit: int) -> int:
+        edges = collections.defaultdict(list)
+        for u, v, w in times:
+            edges[u].append((v, w))
+
+        minHeap = [(0, k)]
+        visit = set()
+        while minHeap:
+            w1, n1 = heapq.heappop(minHeap)
+            if n1 in visit:
+                continue
+            if w1 > limit:
+                break
+            visit.add(n1)
+
+            for n2, w2 in edges[n1]:
+                if n2 not in visit:
+                    heapq.heappush(minHeap, (w1 + w2, n2))
+        return len(visit)
+```
+--- 卡 v6：🧭 方向练习 1「最难收到的概率」
+原题 每条线要花时间 w，一条路的好坏是路上的时间相加，求最晚收到信号的时间 → 改成 每条线有一个成功传过去的概率 p，一条路的好坏是路上的概率相乘（越大越好），交出最难收到信号的那个点的最好概率
+面试官问：要是每条线有一个成功传过去的概率，一条路的好坏是概率相乘，最难收到的点最好能有多大概率？
+题目：`times` 里每项 [u, v, p] 是一条单向的线：信号从 u 传到 v，成功的概率是 p（在 0 到 1 之间，不会是 0）。一条路成功的概率，是路上每条线的 p 相乘。信号在 `k` 点发出，每个点（编号 1 到 `n`）都选成功概率最大的那条路。请交出所有点里最小的那个概率，也就是最难收到信号的点的最好概率；有点怎么也收不到，就交出 0。
+参数：times、n、k
+「面试时这样说」写的复杂度：时间 O(E log V) · 空间 O(V + E)
+「面试时这样说」原文：时间相加改成概率相乘，Dijkstra 的挑法仍然成立：概率都不超过 1，越乘越小，所以每次拿出概率最大的点，第一次拿到就是它的最好概率。堆里存负的概率，让最大的先出来。拿出的概率不会变大，最后拿到的就是最小的。时间 O(E log V)，空间 O(V + E)。
+答案代码：
+```python
+class Solution:
+    def worstSignal(self, times: List[List[float]], n: int, k: int) -> float:
+        edges = collections.defaultdict(list)
+        for u, v, w in times:
+            edges[u].append((v, w))
+
+        maxHeap = [(-1, k)]
+        visit = set()
+        t = 1
+        while maxHeap:
+            w1, n1 = heapq.heappop(maxHeap)
+            if n1 in visit:
+                continue
+            visit.add(n1)
+            t = -w1
+
+            for n2, w2 in edges[n1]:
+                if n2 not in visit:
+                    heapq.heappush(maxHeap, (w1 * w2, n2))
+        return t if len(visit) == n else 0
+```
+--- 卡 v7：🧭 方向练习 2「最快的传法有几种」
+原题 只问所有点都收到的最晚时间，一条最快的路就够了 → 改成 要数一数：信号传到 `target`，能在最早时间收到的传法一共有几种
+面试官问：要是不只问最早什么时候收到，还要数最早时间收到的传法有几种，该怎么算？
+题目：`times` 里每项 [u, v, w] 是一条单向的线：信号从 u 传到 v 要 w 秒（w 至少是 1）。信号在 `k` 点发出，要传到 `target` 点。请交出一个列表 [最早几秒收到, 能在这个最早时间收到的传法有几种]；两种传法不同，是指走的线不同（两个点之间有好几条线时，每条线算一种）。传不到就交出 [-1, 0]。
+参数：times、k、target
+「面试时这样说」写的复杂度：时间 O(E log V) · 空间 O(V + E)
+「面试时这样说」原文：多记一个走法数：Dijkstra 拿出一个点时它的最短时间已经定了，因为每条线至少 1 秒，能走到它的前一个点都已拿过。放邻居时，找到更短的路就把走法数换成当前点的，一样短就加起来。这样不用把所有路列出来（路的条数可能多得吓人）。时间 O(E log V)，空间 O(V + E)。
+答案代码：
+```python
+class Solution:
+    def fastestWays(self, times: List[List[int]], k: int, target: int) -> List[int]:
+        edges = collections.defaultdict(list)
+        for u, v, w in times:
+            edges[u].append((v, w))
+
+        minHeap = [(0, k)]
+        visit = set()
+        best = {k: 0}
+        ways = {k: 1}
+        while minHeap:
+            w1, n1 = heapq.heappop(minHeap)
+            if n1 in visit:
+                continue
+            visit.add(n1)
+            if n1 == target:
+                return [w1, ways[n1]]
+
+            for n2, w2 in edges[n1]:
+                if n2 not in visit:
+                    if n2 not in best or w1 + w2 < best[n2]:
+                        best[n2] = w1 + w2
+                        ways[n2] = ways[n1]
+                        heapq.heappush(minHeap, (w1 + w2, n2))
+                    elif w1 + w2 == best[n2]:
+                        ways[n2] += ways[n1]
+        return [-1, 0]
+```
+--- 卡 u0：⬆️ 升级追问 1「每个点属于哪个起点」
+原题 好几个点同时发出信号，交出最晚收到信号的那个时间 → 改成 不问时间：交出每个点最先收到的是哪个起点的信号，两个起点同时到就算编号小的
+面试官问：刚才是好几个起点一起发信号，如果要知道每个点最先收到的是哪个起点的信号，怎么改？
+题目：有 `n` 个点，编号 1 到 n。`times` 里每项 [u, v, w] 是一根单向的线：信号从 u 传到 v 要 w 秒（w 至少是 1）。`sources` 里的几个点在 0 秒同时发出信号。每个点收到的是最先到达的那个起点的信号；两个起点同时到达，算编号小的起点。交出一个长度为 n 的列表，第 i 个数是点 i 收到的是哪个起点的信号，收不到就写 -1。
+参数：times、n、sources
+「面试时这样说」写的复杂度：时间 O((V + E)·log(V + E)) · 空间 O(V + E)
+「面试时这样说」原文：上一张卡只要最晚收到的时间。现在要每个点属于哪个起点，如果对每个起点各跑一次 Dijkstra 再比，要跑 S 次。关键一招：所有起点一起进同一个堆，每项带上自己的起点编号往下传，第一次拿到某个点时带着的起点就是答案；堆按（时间，点，起点）排，同时到时编号小的先出来。时间 O((V + E)·log(V + E))，空间 O(V + E)。
+答案代码：
+```python
+class Solution:
+    def nearestSource(self, times: List[List[int]], n: int, sources: List[int]) -> List[int]:
+        edges = collections.defaultdict(list)
+        for u, v, w in times:
+            edges[u].append((v, w))
+
+        minHeap = []
+        for s in sources:
+            heapq.heappush(minHeap, (0, s, s))
+        owner = {}
+        while minHeap:
+            w1, n1, src = heapq.heappop(minHeap)
+            if n1 in owner:
+                continue
+            owner[n1] = src
+
+            for n2, w2 in edges[n1]:
+                if n2 not in owner:
+                    heapq.heappush(minHeap, (w1 + w2, n2, src))
+        return [owner.get(i, -1) for i in range(1, n + 1)]
+```
+
+=== ID: reconstruct-flight-path
+原题：332. Reconstruct Flight Path（重新安排行程）
+--- 卡 v3：🏢 大厂面试追问 2「排不出行程就交出空」
+原题 保证一定能连成一条用完全部机票的行程 → 改成 机票不一定能连成行程，连不成就交出空列表 []
+面试官问：如果这叠机票不一定能连成一条行程，连不成就要告诉我呢？
+题目：给你一叠机票 `tickets`，每张 [src, dst] 是从 src 飞到 dst。必须从 JFK 出发，把每张票正好用一次，连成一条行程；有好几种连法时交出字母顺序（像查字典）最小的那种。这次票不一定能连成行程，连不成就交出空列表 []。
+参数：tickets
+「面试时这样说」写的复杂度：时间 O(E!) · 空间 O(E)
+「面试时这样说」原文：还是回溯：按字母顺序先飞最小的目的地，飞不通就退回来换，最后看有没有排出用完所有票的行程，没有就交出 []。最坏要试遍各种排法，时间 O(E!)，空间 O(E)（E 是票数）。再追问更快的办法，可以说 Hierholzer 算法 O(E log E)。
+答案代码：
+```python
+class Solution:
+    def findItineraryOrEmpty(self, tickets: List[List[str]]) -> List[str]:
+        adj = {src: [] for src, dst in tickets}
+        tickets.sort()
+        for src, dst in tickets:
+            adj[src].append(dst)
+
+        res = ["JFK"]
+        def dfs(src):
+            if len(res) == len(tickets) + 1:
+                return True
+            if src not in adj:
+                return False
+
+            temp = list(adj[src])
+            for i, v in enumerate(temp):
+                adj[src].pop(i)
+                res.append(v)
+                if dfs(v): return True
+                adj[src].insert(i, v)
+                res.pop()
+            return False
+
+        if dfs("JFK"):
+            return res
+        return []
+```
+--- 卡 v6：🧭 方向练习 1「列出全部行程」
+原题 只要字典序最小的那一条行程，找到一条就马上停下来 → 改成 把所有不同的行程都列出来（每张票各用一次），按字典序从小到大交出
+面试官问：要是不只要字典序最小的一条，而是要把所有不同的行程都列出来，该怎么改回溯？
+题目：`tickets` 是一叠机票，每张 [出发地, 目的地]。从 "JFK" 出发，把所有机票各用一次连成一条行程。请把所有不同的行程都列出来（两张一模一样的票只算一种），按字典序从小到大排好交出；一条也排不出来就交出 []。
+参数：tickets
+「面试时这样说」写的复杂度：时间 O(R · E) · 空间 O(E)
+「面试时这样说」原文：原题找到第一条就停。要全部列出来，就是找到一条记一条，再退回去试别的目的地，直到都试完。目的地先排好序，列出来的行程自然是字典序；同一个机场里相同的目的地只试一次，避免重复。行程条数可能很多，每条要 O(E)，总时间 O(R · E)（R 是行程条数，E 是票数），空间 O(E)，不算答案本身。
+答案代码：
+```python
+class Solution:
+    def findAllItineraries(self, tickets: List[List[str]]) -> List[List[str]]:
+        adj = {src: [] for src, dst in tickets}
+        tickets.sort()
+        for src, dst in tickets:
+            adj[src].append(dst)
+
+        res = ["JFK"]
+        ans = []
+        def dfs(src):
+            if len(res) == len(tickets) + 1:
+                ans.append(list(res))
+                return
+            if src not in adj:
+                return
+
+            temp = list(adj[src])
+            for i, v in enumerate(temp):
+                if i > 0 and v == temp[i - 1]:
+                    continue
+                adj[src].pop(i)
+                res.append(v)
+                dfs(v)
+                adj[src].insert(i, v)
+                res.pop()
+
+        dfs("JFK")
+        return ans
+```
+--- 卡 v7：🧭 方向练习 2「每个机场只去一次」
+原题 每张机票各用一次，机场可以重复去，要走完所有的票 → 改成 不管票用没用完，而是每个机场只能去一次，要走遍所有机场（哈密顿路径）
+面试官问：要是不看票用没用完，而是每个机场只能去一次、要走遍所有机场，字典序最小的路线是什么？
+题目：`tickets` 是一叠机票，每张 [出发地, 目的地]。只能顺着票飞：飞到下一个机场，要有一张从这里飞过去的票。从 "JFK" 出发，要走遍所有出现过的机场，每个机场正好去一次（JFK 是第一个）。有好几种走法时，交出字典序最小的那条路线；走不出来就交出 []。
+参数：tickets
+「面试时这样说」写的复杂度：时间 O(n!) · 空间 O(n)
+「面试时这样说」原文：这和用光票完全不是一类问题（哈密顿路径），没有线性的好办法。机场不多时用回溯：按字典序试目的地，去过的跳过，走遍所有机场就成功，第一个成功的就是字典序最小的。最坏时间 O(n!)，空间 O(n)；机场再多一点，可以用状态压缩动态规划，时间 O(2ⁿ · n²)。
+答案代码：
+```python
+class Solution:
+    def findHamiltonPath(self, tickets: List[List[str]]) -> List[str]:
+        adj = {src: [] for src, dst in tickets}
+        tickets.sort()
+        for src, dst in tickets:
+            adj[src].append(dst)
+
+        airports = {"JFK"} | {x for t in tickets for x in t}
+        res = ["JFK"]
+        def dfs(src):
+            if len(res) == len(airports):
+                return True
+            if src not in adj:
+                return False
+
+            for v in adj[src]:
+                if v in res:
+                    continue
+                res.append(v)
+                if dfs(v): return True
+                res.pop()
+            return False
+
+        return res if dfs("JFK") else []
+```
+
+=== ID: min-cost-to-connect-points
+原题：1584. Min Cost to Connect Points（连接所有点的最小费用）
+--- 卡 v5：🏢 大厂面试追问 3「点一个个来的连线费」
+原题 所有点一次给齐，只交出连成一片的最小总费用（一个数） → 改成 点是一个一个按顺序来的：每来一个新点，就交出到现在为止所有点连成一片的最小总费用
+面试官问：如果点是一个一个来的，每来一个都要马上回答连成一片的最小费用，你会怎么做？
+题目：`points` 里的点 [x, y] 是一个一个按顺序出现的，两点连线的费用是横差加竖差。每出现一个新点，就要回答：到现在为止出现的所有点连成一片，最少要花多少钱？交出一排数，第 i 个数是前 i 个点连成一片的最小总费用（只有 1 个点时是 0）。
+参数：points
+「面试时这样说」写的复杂度：时间 O(N² log N) · 空间 O(N)
+「面试时这样说」原文：每来一个点就从头做一遍原题，要 O(N³ log N)，太慢。关键性质：新点来了，最小的连法只会用到上一轮选中的线和新点的线，所以每轮只有约 2j 条线可选，重跑一遍堆就行，选中的线留给下一轮。总时间 O(N² log N)，空间 O(N)。
+答案代码：
+```python
+class Solution:
+    def minCostEachStep(self, points: List[List[int]]) -> List[int]:
+        N = len(points)
+        keep = []
+        ans = []
+        for j in range(N):
+            x2, y2 = points[j]
+            edges = list(keep)
+            for i in range(j):
+                x1, y1 = points[i]
+                dist = abs(x1 - x2) + abs(y1 - y2)
+                edges.append([dist, i, j])
+
+            adj = {i: [] for i in range(j + 1)}
+            for dist, a, b in edges:
+                adj[a].append([dist, b])
+                adj[b].append([dist, a])
+
+            res = 0
+            keep = []
+            visit = set()
+            minH = [[0, 0, -1]]
+            while len(visit) < j + 1:
+                cost, i, frm = heapq.heappop(minH)
+                if i in visit:
+                    continue
+                res += cost
+                if frm >= 0:
+                    keep.append([cost, frm, i])
+                visit.add(i)
+                for neiCost, nei in adj[i]:
+                    if nei not in visit:
+                        heapq.heappush(minH, [neiCost, nei, i])
+            ans.append(res)
+        return ans
+```
+--- 卡 v6：🧭 方向练习 1「线已列好的连接」
+原题 给的是平面上的点，连线的费用要自己用横差加竖差算 → 改成 不给点的位置了，直接给一份可以拉的线（两个点加费用），连不成一片就交出 -1
+面试官问：如果不给点的位置，而是直接给一份能拉的线的清单（有的点之间根本没有线），问怎么把所有点连起来最省钱，连不成就交出 -1，你怎么做？
+题目：有 `n` 个点，编号 0 到 n - 1。`edges` 里每项 [a, b, w] 表示点 a 和点 b 之间可以拉一条线，费用是 w（两个点不同，同一对点可能有好几条线）。线是双向的，想拉哪条都行。问把所有点连成一片最少花多少钱；怎么都连不成一片就交出 -1。
+参数：n、edges
+「面试时这样说」写的复杂度：时间 O(E log E) · 空间 O(n + E)
+「面试时这样说」原文：原题要自己算每两个点的距离，光建图就是 O(n²)。现在线是现成的，建图只要读一遍 `edges`，O(E)。然后还是 Prim：堆里放候选的线，每次拿最便宜的去连新点，每条线最多进堆两次，所以时间 O(E log E)，空间 O(n + E)。最后点数不够 n 个就是连不成，交出 -1。
+答案代码：
+```python
+class Solution:
+    def minCostConnect(self, n: int, edges: List[List[int]]) -> int:
+        adj = {i: [] for i in range(n)}
+        for a, b, w in edges:
+            adj[a].append([w, b])
+            adj[b].append([w, a])
+
+        res = 0
+        visit = set()
+        minH = [[0, 0]]
+        while minH and len(visit) < n:
+            cost, i = heapq.heappop(minH)
+            if i in visit:
+                continue
+            res += cost
+            visit.add(i)
+            for neiCost, nei in adj[i]:
+                if nei not in visit:
+                    heapq.heappush(minH, [neiCost, nei])
+        return res if len(visit) == n else -1
+```
+--- 卡 v7：🧭 方向练习 2「一定要用的线」
+原题 只问连通所有点的最小总费用是多少 → 改成 问有几条线一定要用（关键线），有几条线只在一部分最省钱的连法里出现
+面试官问：如果不问最少花多少钱，而是问哪些线是每种最省钱的连法都「一定要拉」的，哪些是「有的连法拉、有的连法不拉」的，你怎么做？
+题目：有 `n` 个点，编号 0 到 n - 1。`edges` 里每项 [a, b, w] 是点 a 和点 b 之间可以拉的一条线，费用 w 是正整数（两个点不同，同一对点可能有好几条线）。保证所有点能连成一片。最省钱的连法可能不止一种。交出 [x, y]：x 是出现在每一种最省钱连法里的线有几条，y 是只出现在其中一部分连法里的线有几条。
+参数：n、edges
+「面试时这样说」写的复杂度：时间 O(E² log E) · 空间 O(n + E)
+「面试时这样说」原文：最小生成树不一定只有一棵。笨办法是对每条线各试两次：去掉它，总费用变大就是一定要用的线；强制先用它（费用当 0），总费用不变就说明有的最小生成树用得到它。每试一次重做一遍 Prim 是 O(E log E)，E 条线各两次，所以时间 O(E² log E)，空间 O(n + E)。
+答案代码：
+```python
+class Solution:
+    def countKeyEdges(self, n: int, edges: List[List[int]]) -> List[int]:
+        def mst(skip, force):
+            adj = {i: [] for i in range(n)}
+            for k, (a, b, w) in enumerate(edges):
+                if k == skip:
+                    continue
+                if k == force:
+                    w = 0
+                adj[a].append([w, b])
+                adj[b].append([w, a])
+
+            res = 0
+            visit = set()
+            minH = [[0, 0]]
+            while minH and len(visit) < n:
+                cost, i = heapq.heappop(minH)
+                if i in visit:
+                    continue
+                res += cost
+                visit.add(i)
+                for neiCost, nei in adj[i]:
+                    if nei not in visit:
+                        heapq.heappush(minH, [neiCost, nei])
+            return res if len(visit) == n else float("inf")
+
+        best = mst(-1, -1)
+        critical, pseudo = 0, 0
+        for k, edge in enumerate(edges):
+            if mst(k, -1) > best:
+                critical += 1
+            elif mst(-1, k) + edge[2] == best:
+                pseudo += 1
+        return [critical, pseudo]
+```
+
+=== ID: swim-in-rising-water
+原题：778. Swim in Rising Water（水位上升的泳池中游泳）
+--- 卡 v2：🏢 大厂面试追问「最矮的一格尽量高」
+原题 一条路看路上最高的那块石头，要让它尽量矮 → 改成 一条路看路上最矮的那一格，要让这一格尽量高（像找一条最结实的路）
+面试官问：如果反过来，要让一路上最矮的那一格尽量高，最高能到多少？
+题目：`grid` 是一张 N×N 的地图，每格写着一个数，可以想成这一格的桥能承受多重。从左上角走到右下角，每次往上下左右走一格。一条路能过多重的车，看路上（包括起点和终点）最小的那个数。交出最多能过多重的车：在所有路线里，路上最小的数最大是多少。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(N² log N) · 空间 O(N²)
+「面试时这样说」原文：可以这样说：这叫最大瓶颈路径，把每格的数取负，就变回原题的「让路径上的最大值最小」，代码几乎不用改。时间 O(N² log N)，空间 O(N²)。也可以把格子从高到低一个个加进来，用并查集看起点和终点什么时候连通。
+答案代码：
+```python
+class Solution:
+    def maximumMinimumPath(self, grid: List[List[int]]) -> int:
+        N = len(grid)
+        visit = set()
+        minH = [[-grid[0][0], 0, 0]]
+        directions = [[0, 1], [0, -1], [1, 0], [-1, 0]]
+
+        visit.add((0, 0))
+        while minH:
+            t, r, c = heapq.heappop(minH)
+            if r == N - 1 and c == N - 1:
+                return -t
+            for dr, dc in directions:
+                neiR, neiC = r + dr, c + dc
+                if (neiR < 0 or neiC < 0 or
+                    neiR == N or neiC == N or
+                    (neiR, neiC) in visit
+                ):
+                    continue
+                visit.add((neiR, neiC))
+                heapq.heappush(minH, [max(t, -grid[neiR][neiC]), neiR, neiC])
+```
+--- 卡 v3：🏢 大厂面试追问 2「游到最下面一行就行」
+原题 一定要游到右下角那一格 → 改成 只要游到最下面一行的任意一格就行
+面试官问：如果不一定要游到右下角，游到最下面一行的任意一格就行呢？
+题目：`grid` 是 N×N 的泳池。每格有一个数，表示水位升到这个数时才能游进这一格。水位从 0 开始，每秒升 1。水位是 t 时，只要相邻两格的数都不超过 t，就能从一格游到另一格（上下左右四个方向），游的过程不花时间。你从左上角出发，只要游到最下面一行的任意一格就行。交出最早要等到几秒。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(N² log N) · 空间 O(N²)
+「面试时这样说」原文：还是用最小堆，每次拿出水位最低的格子，邻居入堆时取路上最高的水位。只把终点条件从右下角改成最后一行，一拿到最后一行的格子就交出当时的水位。每格进堆一次，时间 O(N² log N)，空间 O(N²)。
+答案代码：
+```python
+class Solution:
+    def swimToBottom(self, grid: List[List[int]]) -> int:
+        N = len(grid)
+        visit = set()
+        minH = [[grid[0][0], 0, 0]]
+        directions = [[0, 1], [0, -1], [1, 0], [-1, 0]]
+
+        visit.add((0, 0))
+        while minH:
+            t, r, c = heapq.heappop(minH)
+            if r == N - 1:
+                return t
+            for dr, dc in directions:
+                neiR, neiC = r + dr, c + dc
+                if (neiR < 0 or neiC < 0 or
+                    neiR == N or neiC == N or
+                    (neiR, neiC) in visit
+                ):
+                    continue
+                visit.add((neiR, neiC))
+                heapq.heappush(minH, [max(t, grid[neiR][neiC]), neiR, neiC])
+```
+--- 卡 v5：🏢 大厂面试追问 3「带 k 张券的泳池」
+原题 每一格都要等水淹过它：一条路要等多久，看路上最高的那一格 → 改成 有 k 张免费券：最多可以让 k 格不用管它的高度（当作 0），别的格子照旧
+面试官问：如果有 k 张券，每张券能让一格不用管它的高度，最少要等多久才能游到终点？
+题目：`grid` 是 N×N 的地图，每格写着高度，时刻 t 时可以游进高度不超过 t 的格子（上下左右走），要从左上角游到右下角。你有 `k` 张券，每张券能让一格不用管它的高度（起点和终点也行）。最少要到几时刻才能游到？
+参数：grid、k
+「面试时这样说」写的复杂度：时间 O(N²·k·log(N²·k)) · 空间 O(N²·k)
+「面试时这样说」原文：原题堆里挑水位最低的格子，因为一条路只看最高的那一格。有 k 张券后，同一格用过几张券会影响后面，所以状态变成（格子，已用券数），仍用堆按等待时间从小到大处理，每个状态只处理一次。状态有 N²·(k+1) 个，时间 O(N²·k·log(N²·k))，空间 O(N²·k)。
+答案代码：
+```python
+class Solution:
+    def swimInWater(self, grid: List[List[int]], k: int) -> int:
+        N = len(grid)
+        visit = set()
+        minH = [[grid[0][0], 0, 0, 0]]
+        if k > 0:
+            heapq.heappush(minH, [0, 0, 0, 1])
+        directions = [[0, 1], [0, -1], [1, 0], [-1, 0]]
+
+        while minH:
+            t, r, c, used = heapq.heappop(minH)
+            if (r, c, used) in visit:
+                continue
+            visit.add((r, c, used))
+            if r == N - 1 and c == N - 1:
+                return t
+            for dr, dc in directions:
+                neiR, neiC = r + dr, c + dc
+                if (neiR < 0 or neiC < 0 or
+                    neiR == N or neiC == N
+                ):
+                    continue
+                heapq.heappush(minH, [max(t, grid[neiR][neiC]), neiR, neiC, used])
+                if used < k:
+                    heapq.heappush(minH, [t, neiR, neiC, used + 1])
+```
+--- 卡 v6：🧭 方向练习 1「爬坡最陡的一步」
+原题 一条路要等多久，看路上最高的那块石头 → 改成 每格的高度只用来比较：走一步的难度是往上爬的高度，一条路看最难的那一步
+面试官问：如果每个格子写的是高度，走一步的难度不是格子本身，而是往上爬的高度，一条路看最难的那一步，要找最不难的路，你怎么改？
+题目：`grid` 是 N×N 的格子地图，每格写着高度。你从左上角出发，每次走到上下左右相邻的格子，要走到右下角。走一步的难度是「往上爬了多少」：走到更高的格子，难度是两格的高度差；走到一样高或更矮的格子，难度是 0。一条路的难度是路上最难的那一步。交出所有路里最小的难度。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(N² log N) · 空间 O(N²)
+「面试时这样说」原文：原题的值只和格子本身有关，所以放进堆时就能标记走过。现在难度是「爬坡」，同一格从不同方向进来值不一样，只能等它从堆里拿出来才定下来。其余还是 Dijkstra 的变体：堆每次拿最小的，值用 max 累计。每个格子最多放进堆 4 次，时间 O(N² log N)，空间 O(N²)。
+答案代码：
+```python
+class Solution:
+    def swimClimb(self, grid: List[List[int]]) -> int:
+        N = len(grid)
+        visit = set()
+        minH = [[0, 0, 0]]
+        directions = [[0, 1], [0, -1], [1, 0], [-1, 0]]
+
+        while minH:
+            t, r, c = heapq.heappop(minH)
+            if (r, c) in visit:
+                continue
+            visit.add((r, c))
+            if r == N - 1 and c == N - 1:
+                return t
+            for dr, dc in directions:
+                neiR, neiC = r + dr, c + dc
+                if (neiR < 0 or neiC < 0 or
+                    neiR == N or neiC == N or
+                    (neiR, neiC) in visit
+                ):
+                    continue
+                climb = max(0, grid[neiR][neiC] - grid[r][c])
+                heapq.heappush(minH, [max(t, climb), neiR, neiC])
+```
+--- 卡 v7：🧭 方向练习 2「游到 k 格的水位」
+原题 只问一件事：要游到右下角，水位最少要涨到多高 → 改成 给一串询问 `queries`：想从左上角游到至少 k 个格子，水位最少要涨到多高
+面试官问：如果不是只问游到右下角的水位，而是有很多次询问，每次问「想让左上角能游到至少 k 个格子，水位最少要多高」，你怎么一次做完？
+题目：`grid` 是 N×N 的格子地图，每格写着高度。水位涨到 L 时，只有高度不超过 L 的格子能游；你从左上角出发，一步步游到上下左右相邻的、能游的格子（起点自己也要不超过 L）。`queries` 里每个数 k 是一个问题：想让游得到的格子至少有 k 个，水位最少要涨到多高？格子总数不够 k 个就交出 -1。按询问的顺序交出一串答案。
+参数：grid、queries
+「面试时这样说」写的复杂度：时间 O(N² log N + q) · 空间 O(N²)
+「面试时这样说」原文：对每个询问单独做一遍太慢。原题的堆拿出格子的水位本来就是从小到大的，所以只要跑一遍，把拿出的水位依次记进列表 `times`，每个询问直接查第 k 个。每个格子进堆一次，时间 O(N² log N + q)，空间 O(N²)。
+答案代码：
+```python
+class Solution:
+    def swimLevels(self, grid: List[List[int]], queries: List[int]) -> List[int]:
+        N = len(grid)
+        visit = set()
+        minH = [[grid[0][0], 0, 0]]
+        directions = [[0, 1], [0, -1], [1, 0], [-1, 0]]
+        times = []
+
+        visit.add((0, 0))
+        while minH:
+            t, r, c = heapq.heappop(minH)
+            times.append(t)
+            for dr, dc in directions:
+                neiR, neiC = r + dr, c + dc
+                if (neiR < 0 or neiC < 0 or
+                    neiR == N or neiC == N or
+                    (neiR, neiC) in visit
+                ):
+                    continue
+                visit.add((neiR, neiC))
+                heapq.heappush(minH, [max(t, grid[neiR][neiC]), neiR, neiC])
+        return [times[k - 1] if k <= len(times) else -1 for k in queries]
+```
+--- 卡 u0：⬆️ 升级追问 1「最早时刻里的最短路」
+原题 只问最早几点能游到右下角，路怎么走不用管 → 改成 游法改成八个方向，先要最早的时刻，再在这个时刻里找经过格子最少的路，交出两个数
+面试官问：刚才最早时刻游到右下角的路有好多条，面试官接着问：在最早的那个时刻里，哪条路经过的格子最少，你怎么改？
+题目：`grid` 是 N×N 的地图，每格写着高度，0 到 N×N-1 各出现一次。时刻 t 时水深是 t，只能游进高度不超过 t 的格子，可以往上下左右和四个斜角共八个方向游。从左上角出发游到右下角：先要求时刻最早；在这个最早的时刻 `t` 里，再要求路上经过的格子最少（起点和终点也算）。交出 [最早时刻, 最少格子数]。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(N² log N) · 空间 O(N²)
+「面试时这样说」原文：堆里的代价是「路上最高的格子」，再往里加「格子数」做不成同一个排序（先比高度、再比格子数并不能一路保持），所以我分两步：第一步用堆求最早时刻 t，O(N² log N)；第二步水位固定在 t，只在高度不超过 t 的格子里做 BFS（一层一层往外走），先到右下角的就是格子最少的，O(N²)。总时间 O(N² log N)，空间 O(N²)。
+答案代码：
+```python
+class Solution:
+    def swimSteps(self, grid: List[List[int]]) -> List[int]:
+        N = len(grid)
+        visit = set()
+        minH = [[grid[0][0], 0, 0]]
+        directions = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]
+
+        visit.add((0, 0))
+        while minH:
+            t, r, c = heapq.heappop(minH)
+            if r == N - 1 and c == N - 1:
+                break
+            for dr, dc in directions:
+                neiR, neiC = r + dr, c + dc
+                if (neiR < 0 or neiC < 0 or
+                    neiR == N or neiC == N or
+                    (neiR, neiC) in visit
+                ):
+                    continue
+                visit.add((neiR, neiC))
+                heapq.heappush(minH, [max(t, grid[neiR][neiC]), neiR, neiC])
+
+        queue = deque([(0, 0, 1)])
+        seen = {(0, 0)}
+        while queue:
+            r, c, steps = queue.popleft()
+            if r == N - 1 and c == N - 1:
+                return [t, steps]
+            for dr, dc in directions:
+                neiR, neiC = r + dr, c + dc
+                if (neiR < 0 or neiC < 0 or
+                    neiR == N or neiC == N or
+                    grid[neiR][neiC] > t or
+                    (neiR, neiC) in seen
+                ):
+                    continue
+                seen.add((neiR, neiC))
+                queue.append((neiR, neiC, steps + 1))
+```
+--- 卡 u1：⬆️ 升级追问 2「最多拆 k 根柱子」
+原题 有的格子是柱子，永远游不进去，一根也不能动 → 改成 柱子最多可以拆掉 `k` 根，拆掉的柱子就当作随时能游进的格子，交出最早的时刻
+面试官问：如果柱子不是永远游不进去，而是最多可以拆掉 k 根，你怎么改，才能求出最早几秒能游到右下角？
+题目：`grid` 是 N×N 的泳池，每格有一个数，表示水位升到这个数时才能游进这一格；水位从 0 开始每秒升 1，只能上下左右游，游的过程不花时间。有的格子是柱子（写着 -1），本来游不进去；现在最多可以拆掉 `k` 根柱子，拆掉的就当作随时能游进的格子。起点左上角和终点右下角保证不是柱子。交出最早要等到几秒才能游到右下角；怎么拆都游不到就交出 -1。
+参数：grid、k
+「面试时这样说」写的复杂度：时间 O(k·N² log(k·N²)) · 空间 O(k·N²)
+「面试时这样说」原文：拆柱子让「走到同一格」有了不同的情况：拆了 0 根和拆了 1 根的后面能走的路不一样，所以状态变成（行，列，已拆根数），仍用堆做「路上最高格子尽量低」，同一个状态第一次拿出来就是最早的。状态有 N²·(k+1) 个，每个最多四个方向，时间 O(k·N² log(k·N²))，空间 O(k·N²)。
+答案代码：
+```python
+class Solution:
+    def swimBreakPillars(self, grid: List[List[int]], k: int) -> int:
+        N = len(grid)
+        visit = set()
+        minH = [[grid[0][0], 0, 0, 0]]
+        directions = [[0, 1], [0, -1], [1, 0], [-1, 0]]
+
+        visit.add((0, 0, 0))
+        while minH:
+            t, r, c, used = heapq.heappop(minH)
+            if r == N - 1 and c == N - 1:
+                return t
+            for dr, dc in directions:
+                neiR, neiC = r + dr, c + dc
+                if (neiR < 0 or neiC < 0 or
+                    neiR == N or neiC == N
+                ):
+                    continue
+                nused = used + (1 if grid[neiR][neiC] == -1 else 0)
+                if nused > k or (neiR, neiC, nused) in visit:
+                    continue
+                visit.add((neiR, neiC, nused))
+                heapq.heappush(minH, [max(t, grid[neiR][neiC]), neiR, neiC, nused])
+        return -1
+```
+
+=== ID: foreign-dictionary
+原题：269. Alien Dictionary（火星词典）
+--- 卡 v2：🏢 大厂面试追问「顺序只有一种吗」
+原题 交出一种字母顺序（排不出来就交出空字符串） → 改成 不交出顺序，只判断符合单词表的字母顺序是不是正好只有一种
+面试官问：排出来的字母顺序是不是只有一种？你能判断一下吗？
+题目：外星语言也用英文字母，但先后顺序不一样。`words` 是按外星字母顺序从小到大排好的单词表（也可能写错了、自相矛盾）。出现过的每个字母都要排进字母顺序。如果符合这个单词表的字母顺序正好只有一种，交出 True；有好几种，或者一种都没有，交出 False。
+参数：words
+「面试时这样说」写的复杂度：时间 O(C) · 空间 O(C)
+「面试时这样说」原文：可以这样说：拓扑顺序只有一种，等于排好后每两个挨着的字母之间都有一条直接的边。先用 DFS 拓扑排序，再检查挨着的边就行。设所有单词加起来有 C 个字母，时间 O(C)，空间 O(C)。也可以用入度做：每一步只能有一个入度为 0 的字母。
+答案代码：
+```python
+class Solution:
+    def uniqueOrder(self, words: List[str]) -> bool:
+        adj = {c: set() for w in words for c in w}
+
+        for i in range(len(words) - 1):
+            w1, w2 = words[i], words[i + 1]
+            minLen = min(len(w1), len(w2))
+            if len(w1) > len(w2) and w1[:minLen] == w2[:minLen]:
+                return False
+            for j in range(minLen):
+                if w1[j] != w2[j]:
+                    adj[w1[j]].add(w2[j])
+                    break
+
+        visited = {}
+        res = []
+
+        def dfs(char):
+            if char in visited:
+                return visited[char]
+
+            visited[char] = True
+
+            for neighChar in adj[char]:
+                if dfs(neighChar):
+                    return True
+
+            visited[char] = False
+            res.append(char)
+
+        for char in adj:
+            if dfs(char):
+                return False
+
+        res.reverse()
+        for i in range(len(res) - 1):
+            if res[i + 1] not in adj[res[i]]:
+                return False
+        return True
+```
+--- 卡 v5：🏢 大厂面试追问 3「字典序最小的外星字母表」
+原题 交出一种符合单词表的字母顺序（有好几种时，哪一种都行） → 改成 有好几种字母顺序时，交出按普通字母表（a 最小）比较最小的那一种
+面试官问：如果符合单词表的字母顺序有好几种，要你交出按普通字母表比较最小的那一种呢？
+题目：和原题一样：`words` 是按外星字母顺序从小到大排好的单词，要交出外星字母的先后顺序；排不出来就交出空字符串。不同的是符合单词表的顺序可能不止一种，这时交出按普通字母表（a 最小、z 最大）比较最小的那一种。
+参数：words
+「面试时这样说」写的复杂度：时间 O(L + V log V) · 空间 O(V + E)
+「面试时这样说」原文：原来的深搜只保证顺序合法，有好几种时是哪一种取决于遍历的顺序。要最小的，就用拓扑排序：数每个字母前面还有几个没排，用最小堆每次取出没有前辈的最小字母。设单词总字母数 L，不同字母 V 个，时间 O(L + V log V)，空间 O(V + E)，E 是先后关系的条数。
+答案代码：
+```python
+class Solution:
+    def foreignDictionary(self, words: List[str]) -> str:
+        adj = {c: set() for w in words for c in w}
+        indegree = {c: 0 for c in adj}
+
+        for i in range(len(words) - 1):
+            w1, w2 = words[i], words[i + 1]
+            minLen = min(len(w1), len(w2))
+            if len(w1) > len(w2) and w1[:minLen] == w2[:minLen]:
+                return ""
+            for j in range(minLen):
+                if w1[j] != w2[j]:
+                    if w2[j] not in adj[w1[j]]:
+                        adj[w1[j]].add(w2[j])
+                        indegree[w2[j]] += 1
+                    break
+
+        minH = [c for c in indegree if indegree[c] == 0]
+        heapq.heapify(minH)
+        res = []
+
+        while minH:
+            char = heapq.heappop(minH)
+            res.append(char)
+            for neighChar in adj[char]:
+                indegree[neighChar] -= 1
+                if indegree[neighChar] == 0:
+                    heapq.heappush(minH, neighChar)
+
+        return "".join(res) if len(res) == len(adj) else ""
+```
+--- 卡 v6：🧭 方向练习 1「找出第一个排错的词」
+原题 字母的先后顺序不知道，要从单词表里推出来 → 改成 字母顺序 `order` 直接给了，要在单词表里找出第一个排错的单词
+面试官问：如果外星字母的顺序已经直接给你了，只需要检查单词表是不是按它排好的，并找出第一个排错的单词，你怎么做？
+题目：给你一个字母顺序 `order`（越靠前的字母越小）和一张单词表 `words`。两个单词按这个顺序比大小：从左到右找第一个不同的字母，谁的字母靠前谁小；如果一个单词是另一个的开头，短的更小。单词表本应从小到大排好，请交出第一个比它后面那个单词大的单词；都排对了就交出空字符串。
+参数：words、order
+「面试时这样说」写的复杂度：时间 O(总字母数) · 空间 O(字母表大小)
+「面试时这样说」原文：原题要先从相邻的词推出字母的先后，再做拓扑排序。现在顺序已经给了：用字典 `rank` 记下每个字母排第几，只比较相邻的两个词，找第一个不同的字母比名次。前缀的情况单独处理。每个字母最多看一次，时间 O(总字母数)，空间 O(字母表大小)。
+答案代码：
+```python
+class Solution:
+    def firstBadWord(self, words: List[str], order: str) -> str:
+        rank = {c: i for i, c in enumerate(order)}
+
+        for i in range(len(words) - 1):
+            w1, w2 = words[i], words[i + 1]
+            minLen = min(len(w1), len(w2))
+            if len(w1) > len(w2) and w1[:minLen] == w2[:minLen]:
+                return w1
+            for j in range(minLen):
+                if w1[j] != w2[j]:
+                    if rank[w1[j]] > rank[w2[j]]:
+                        return w1
+                    break
+
+        return ""
+```
+--- 卡 v7：🧭 方向练习 2「先后规则排字母」
+原题 先后关系要从相邻的两个单词里一对一对推出来 → 改成 不给单词表了，直接给一串「甲要排在乙前面」的规则 `rules`，每条规则是两个字母
+面试官问：如果不给单词表，而是直接给一堆「甲要排在乙前面」的规则（比如课程要先修哪几门），问能排出什么顺序，排不出来就说没有，你怎么做？
+题目：`rules` 是一串由两个字母组成的字符串，比如「ca」表示字母 c 一定要排在字母 a 前面。出现过的字母都要排进顺序里。请交出一个满足全部规则的字母顺序（拼成一个字符串）；规则自相矛盾、排不出来就交出空字符串。保证：只要排得出来，排法就只有一种。
+参数：rules
+「面试时这样说」写的复杂度：时间 O(字母数 + 规则数) · 空间 O(字母数 + 规则数)
+「面试时这样说」原文：原题要比较相邻的单词才能得到先后关系，这里关系是现成的，直接读一遍规则就建好图，O(规则数)。后面还是深搜加「正在路上」标记找圈，每个字母和每条规则各处理一次。时间 O(字母数 + 规则数)，空间 O(字母数 + 规则数)；递归深度最多是字母数。
+答案代码：
+```python
+class Solution:
+    def ruleOrder(self, rules: List[str]) -> str:
+        adj = {c: set() for w in rules for c in w}
+
+        for w in rules:
+            adj[w[0]].add(w[1])
+
+        visited = {}
+        res = []
+
+        def dfs(char):
+            if char in visited:
+                return visited[char]
+
+            visited[char] = True
+
+            for neighChar in adj[char]:
+                if dfs(neighChar):
+                    return True
+
+            visited[char] = False
+            res.append(char)
+
+        for char in adj:
+            if dfs(char):
+                return ""
+
+        res.reverse()
+        return "".join(res)
+```
+--- 卡 v8：🧭 方向练习 3「符合的字母顺序有几种」
+原题 交出一种符合单词表的字母顺序（排不出来就交出空字符串） → 改成 不交出顺序，数一数所有符合单词表的字母顺序一共有几种，表自相矛盾就是 0 种
+面试官问：如果不是交出一种字母顺序，而是要数一数有多少种字母顺序都符合这张单词表，你怎么做？
+题目：`words` 是一张单词表，字母都是小写英文，出现过的字母最多 8 种。把出现过的字母排成一行（越靠前越小）当作字母顺序。数一数：有几种字母顺序，能让 `words` 正好是从小到大排好的？单词表自相矛盾（比如 "abc" 排在 "ab" 前面）就交出 0。
+参数：words
+「面试时这样说」写的复杂度：时间 O(2^m × m) · 空间 O(2^m)
+「面试时这样说」原文：建图和原题一样。数顺序用回溯加记忆：每一步从「前面的字母都已放好」的字母里选一个放下，再数后面的放法；已放好的字母集合一样，后面的放法数就一样，用 `visited` 记下。字母有 m 种，状态最多 2^m 个，每个状态试 m 个字母，时间 O(2^m × m)，空间 O(2^m)。
+答案代码：
+```python
+class Solution:
+    def countOrders(self, words: List[str]) -> int:
+        adj = {c: set() for w in words for c in w}
+
+        for i in range(len(words) - 1):
+            w1, w2 = words[i], words[i + 1]
+            minLen = min(len(w1), len(w2))
+            if len(w1) > len(w2) and w1[:minLen] == w2[:minLen]:
+                return 0
+            for j in range(minLen):
+                if w1[j] != w2[j]:
+                    adj[w1[j]].add(w2[j])
+                    break
+
+        indeg = {c: 0 for c in adj}
+        for char in adj:
+            for neighChar in adj[char]:
+                indeg[neighChar] += 1
+
+        visited = {}
+
+        def dfs(placed):
+            if len(placed) == len(adj):
+                return 1
+            if placed in visited:
+                return visited[placed]
+
+            total = 0
+            for char in adj:
+                if char in placed or indeg[char] > 0:
+                    continue
+                for neighChar in adj[char]:
+                    indeg[neighChar] -= 1
+                total += dfs(placed | {char})
+                for neighChar in adj[char]:
+                    indeg[neighChar] += 1
+
+            visited[placed] = total
+            return total
+
+        return dfs(frozenset())
+```
+
+=== ID: cheapest-flight-path
+原题：787. Cheapest Flights Within K Stops（K 站中转内最便宜的航班）
+--- 卡 v2：🏢 大厂面试追问「交出最便宜的路线」
+原题 交出最便宜要花多少钱 → 改成 交出最便宜的那条路线按顺序经过的城市（保证最便宜的路线最多只有一条）
+面试官问：如果不光要最低的价格，还要交出具体坐哪几趟、经过哪些城市呢？
+题目：有 `n` 个城市，`flights` 里每项 [出发, 到达, 票价] 是一趟航班，票价都大于 0。从 `src` 飞到 `dst`，最多中转 `k` 次。保证最便宜的路线最多只有一条。交出这条路线按顺序经过的城市（包括起点和终点）；飞不到就交出空列表 []。
+参数：n、flights、src、dst、k
+「面试时这样说」写的复杂度：时间 O(k×(n+k×E)) · 空间 O(n×k)
+「面试时这样说」原文：可以这样说：在贝尔曼-福特的每一轮里，价格和路线一起更新、一起复印，路线就和价格对得上，也不会超过 k+1 趟。时间 O(k×(n+k×E))，因为每次要抄一条最长 k+2 的路线，空间 O(n×k)。也可以只记上一站，但要每一轮分开记，不然会串到别的轮。
+答案代码：
+```python
+class Solution:
+    def findCheapestRoute(self, n: int, flights: List[List[int]], src: int, dst: int, k: int) -> List[int]:
+        prices = [float("inf")] * n
+        prices[src] = 0
+        routes = [[] for _ in range(n)]
+        routes[src] = [src]
+
+        for i in range(k + 1):
+            tmpPrices = prices.copy()
+            tmpRoutes = routes.copy()
+
+            for s, d, p in flights:
+                if prices[s] == float("inf"):
+                    continue
+                if prices[s] + p < tmpPrices[d]:
+                    tmpPrices[d] = prices[s] + p
+                    tmpRoutes[d] = routes[s] + [d]
+            prices = tmpPrices
+            routes = tmpRoutes
+        return routes[dst]
+```
+--- 卡 v3：🏢 大厂面试追问 2「到每个城市最便宜」
+原题 只问从 `src` 飞到一个终点 `dst` 最便宜的价钱 → 改成 不给终点了：交出从 `src` 到每个城市（最多中转 `k` 次）最便宜的价钱
+面试官问：如果不是只问一个终点，而是想知道从起点飞到每个城市最便宜要多少钱呢？
+题目：有 n 个城市（编号 0 到 n-1），`flights` 里每条 [s, d, p] 表示有一趟从 s 飞到 d、票价 p 的航班。你从 `src` 出发，最多中转 `k` 次（最多坐 k + 1 趟飞机）。对每个城市，交出从 `src` 飞过去最便宜的票价，飞不到就写 -1。交出一个长度为 n 的列表，第 0 个是城市 0 的价钱。
+参数：n、flights、src、k
+「面试时这样说」写的复杂度：时间 O(k × E) · 空间 O(n)
+「面试时这样说」原文：还是 Bellman-Ford：`prices` 记每个城市现在最便宜的价钱，跑 k + 1 轮，每轮都用上一轮的复印件 `tmpPrices` 来更新，保证每轮最多多坐一趟。原来就算出了所有城市的价钱，这次交出整张表。时间 O(k × E)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def findCheapestPrices(self, n: int, flights: List[List[int]], src: int, k: int) -> List[int]:
+        prices = [float("inf")] * n
+        prices[src] = 0
+
+        for i in range(k + 1):
+            tmpPrices = prices.copy()
+
+            for s, d, p in flights:
+                if prices[s] == float("inf"):
+                    continue
+                if prices[s] + p < tmpPrices[d]:
+                    tmpPrices[d] = prices[s] + p
+            prices = tmpPrices
+        return [-1 if p == float("inf") else p for p in prices]
+```
+--- 卡 v5：🏢 大厂面试追问 3「必须路过某个城市」
+原题 最多中转 k 次，求最便宜的价格，路上经过哪些城市都行 → 改成 路上必须经过城市 via（起点和终点也算经过），最多中转 k 次，求最便宜的价格
+面试官问：如果路线上还必须经过某一个指定的城市，最低价格怎么算？
+题目：在原题的基础上多给一个城市编号 `via`：飞行路线必须经过它（起点和终点也算经过）。最多中转 `k` 次，问从 `src` 到 `dst` 最便宜要花多少钱，做不到就交出 -1。路线里的城市可以重复经过。
+参数：n、flights、src、dst、k、via
+「面试时这样说」写的复杂度：时间 O(k·E) · 空间 O(n)
+「面试时这样说」原文：原题的价格表每个城市只有一个数。现在必须经过 via，状态变成（城市，是否已经经过 via）两种，价格表每个城市记两个数，其余还是一轮一轮松弛，每轮最多多坐一趟。共 k+1 轮，每轮看每趟航班的 2 种状态，时间 O(k·E)，空间 O(n)，E 是航班数。
+答案代码：
+```python
+class Solution:
+    def findCheapestPrice(self, n: int, flights: List[List[int]], src: int, dst: int, k: int, via: int) -> int:
+        prices = [[float("inf")] * 2 for _ in range(n)]
+        prices[src][1 if src == via else 0] = 0
+
+        for i in range(k + 1):
+            tmpPrices = [row.copy() for row in prices]
+
+            for s, d, p in flights:
+                for seen in range(2):
+                    if prices[s][seen] == float("inf"):
+                        continue
+                    got = 1 if seen or d == via else 0
+                    if prices[s][seen] + p < tmpPrices[d][got]:
+                        tmpPrices[d][got] = prices[s][seen] + p
+            prices = tmpPrices
+        return -1 if prices[dst][1] == float("inf") else prices[dst][1]
+```
+--- 卡 v6：🧭 方向练习 1「最低价里最少趟」
+原题 最多中转 k 次，只问最便宜的价格 → 改成 不限中转次数；最便宜的路线有好几条时，还要交出其中最少的趟数
+面试官问：如果不限制中转次数了，而且最便宜的路线可能有好几条，要你交出最低价格，以及在最低价的路线里最少要坐几趟飞机，你怎么做？
+题目：有 `n` 个城市（编号 0 到 n - 1），`flights` 里每项 [出发, 到达, 票价] 是一趟单向航班，票价是正整数。不限制中转次数，从 `src` 飞到 `dst`（两个城市不同）。交出 [最低总票价, 在所有最低价的路线里最少要坐几趟飞机]；飞不到就交出 [-1, -1]。
+参数：n、flights、src、dst
+「面试时这样说」写的复杂度：时间 O(E log V) · 空间 O(V + E)
+「面试时这样说」原文：限制次数时要一轮一轮扫所有航班，O(k × E)。不限次数后，状态只剩城市，改用 Dijkstra：堆每次拿出目前最便宜的城市往外飞，每趟航班最多让堆多一项，比较 [价格, 趟数] 这一对，价格一样趟数更少也算更好。时间 O(E log V)，空间 O(V + E)。
+答案代码：
+```python
+class Solution:
+    def cheapestFewest(self, n: int, flights: List[List[int]], src: int, dst: int) -> List[int]:
+        prices = [float("inf")] * n
+        prices[src] = 0
+        trips = [0] * n
+
+        adj = {i: [] for i in range(n)}
+        for s, d, p in flights:
+            adj[s].append([p, d])
+
+        minH = [[0, 0, src]]
+        while minH:
+            price, cnt, city = heapq.heappop(minH)
+            if [price, cnt] > [prices[city], trips[city]]:
+                continue
+            for p, d in adj[city]:
+                if [price + p, cnt + 1] < [prices[d], trips[d]]:
+                    prices[d] = price + p
+                    trips[d] = cnt + 1
+                    heapq.heappush(minH, [prices[d], trips[d], d])
+        return [-1, -1] if prices[dst] == float("inf") else [prices[dst], trips[dst]]
+```
+--- 卡 v7：🧭 方向练习 2「最便宜的路线有几条」
+原题 最多中转 k 次，只问最少要花多少钱 → 改成 不只问最低价，还要数：总票价正好是最低价的路线一共有几条
+面试官问：如果不只要最便宜的价钱，还要数一数总票价正好是最低价的路线一共有几条，同时仍然最多中转 k 次，你怎么做？
+题目：有 `n` 个城市，`flights` 里每项 [出发, 到达, 票价] 是一趟单向航班，票价是正整数（同样的出发、到达可以有好几趟航班，坐不同的航班算不同的路线）。最多中转 `k` 次，从 `src` 飞到 `dst`（两个城市不同）。先找出符合要求的路线里最低的总票价，再数一数总票价正好是它的路线有几条；一条路线也没有就交出 0。
+参数：n、flights、src、dst、k
+「面试时这样说」写的复杂度：时间 O(k × E) · 空间 O(n)
+「面试时这样说」原文：沿用原题的 Bellman-Ford，一共 k + 1 轮。关键是每轮只记「正好坐 i 趟」的价格和走法数，别把不同趟数的路线混在一起。更便宜就换成出发地的走法数，一样便宜就加起来，每轮末尾再汇总终点。时间 O(k × E)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def countCheapest(self, n: int, flights: List[List[int]], src: int, dst: int, k: int) -> int:
+        prices = [float("inf")] * n
+        prices[src] = 0
+        ways = [0] * n
+        ways[src] = 1
+        best = float("inf")
+        total = 0
+
+        for i in range(k + 1):
+            tmpPrices = [float("inf")] * n
+            tmpWays = [0] * n
+
+            for s, d, p in flights:
+                if prices[s] == float("inf"):
+                    continue
+                if prices[s] + p < tmpPrices[d]:
+                    tmpPrices[d] = prices[s] + p
+                    tmpWays[d] = ways[s]
+                elif prices[s] + p == tmpPrices[d]:
+                    tmpWays[d] += ways[s]
+            prices, ways = tmpPrices, tmpWays
+
+            if prices[dst] < best:
+                best = prices[dst]
+                total = ways[dst]
+            elif prices[dst] == best:
+                total += ways[dst]
+        return total
+```
+
+=== ID: climbing-stairs
+原题：70. Climbing Stairs（爬楼梯）
+--- 卡 v2：🏢 大厂面试追问「每次最多爬 k 级」
+原题 每次只能爬 1 级或 2 级 → 改成 每次可以爬 1 级、2 级……一直到 `k` 级
+面试官问：如果每次不是只能爬 1 级或 2 级，而是 1 到 k 级都可以，一共有几种爬法？
+题目：楼梯有 `n` 级（n ≥ 1），每次可以爬 1 级、2 级……最多 `k` 级（k ≥ 1）。交出从地面爬到第 `n` 级一共有几种不同的爬法（每一步跨几级，只要先后顺序不一样，就算不同的爬法）。
+参数：n、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：还是动态规划，dp[i] 等于前 k 项之和。直接加是 O(n×k)；用滑动窗口记住前 k 项的和，每次加进新的一项、减掉最老的一项，时间就是 O(n)，空间 O(n)，只留最近 k 个数时空间是 O(k)。
+答案代码：
+```python
+class Solution:
+    def climbStairs(self, n: int, k: int) -> int:
+        if n <= 1:
+            return n
+
+        dp = [0] * (n + 1)
+        dp[0] = 1
+        dp[1] = 1
+
+        for i in range(2, n + 1):
+            dp[i] = sum(dp[max(0, i - k):i])
+
+        return dp[n]
+```
+--- 卡 v3：🏢 大厂面试追问 2「不能连爬两次两级」
+原题 随便怎么爬都行，1 级和 2 级可以任意搭配 → 改成 不能连着爬两次 2 级
+面试官问：如果不能连着爬两次 2 级（腿会累），一共有几种爬法呢？
+题目：楼梯有 n 级（n 不小于 1），每次可以爬 1 级或 2 级，但不能连着爬两次 2 级。交出爬到第 n 级一共有几种不同的爬法。
+参数：n
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：还是爬楼梯的动态规划：多开一张表 `two`，记「最后一步爬了 2 级」的爬法数，它等于爬到第 i - 2 级、且最后一步不是 2 级的爬法数，也就是 `dp[i - 2] - two[i - 2]`。每级算一次，时间 O(n)，空间 O(n)（也能压成 O(1)）。
+答案代码：
+```python
+class Solution:
+    def climbStairsNoDouble(self, n: int) -> int:
+        if n <= 1:
+            return n
+
+        dp = [0] * (n + 1)
+        two = [0] * (n + 1)
+        dp[0] = 1
+        dp[1] = 1
+
+        for i in range(2, n + 1):
+            two[i] = dp[i - 2] - two[i - 2]
+            dp[i] = dp[i - 1] + two[i]
+
+        return dp[n]
+```
+--- 卡 v5：🏢 大厂面试追问 3「十的十八次方级台阶」
+原题 楼梯最多 45 级，一级一级往上填表，时间和台阶数 n 成正比 → 改成 楼梯高达 10^18 级，填表来不及：答案除以 1000000007 取余数，时间只能和 log n 成正比
+面试官问：如果楼梯高到 10 的 18 次方级，一级一级填表来不及，你能在 O(log n) 的时间里算出爬法种数吗？
+题目：每次爬 1 级或 2 级，楼梯有 `n` 级，`n` 最大可以到 10^18。问一共有多少种爬法？答案会非常大，交出它除以 1000000007 的余数。
+参数：n
+「面试时这样说」写的复杂度：时间 O(log n) · 空间 O(1)
+「面试时这样说」原文：原来的表要一级一级填，n 到 10^18 就不可能了。加法规律可以写成 2×2 小表的乘法，爬 n 级就是小表的 n 次方。用快速幂（平方再平方）：看 n 的二进制的每一位，只乘大约 60 次，每次取余防止数太大。时间 O(log n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def climbStairs(self, n: int) -> int:
+        if n <= 1:
+            return n
+
+        MOD = 10 ** 9 + 7
+        a, b, c, d = 1, 0, 0, 1
+        x, y, z, w = 1, 1, 1, 0
+
+        while n:
+            if n & 1:
+                a, b, c, d = (a * x + b * z) % MOD, (a * y + b * w) % MOD, (c * x + d * z) % MOD, (c * y + d * w) % MOD
+            x, y, z, w = (x * x + y * z) % MOD, (x * y + y * w) % MOD, (z * x + w * z) % MOD, (z * y + w * w) % MOD
+            n >>= 1
+
+        return a
+```
+--- 卡 v6：🧭 方向练习 1「斜着走的方格图」
+原题 只有一排台阶，一次爬 1 级或 2 级，数爬到第 n 级有几种爬法 → 改成 走在一张方格图里，每步可以往右、往下或往右下斜着走一格，有的格子是障碍，数从左上角到右下角有几种走法
+面试官问：如果不是爬楼梯，而是在带障碍的方格里从左上角走到右下角，还能往右下斜着走一格，你怎么数走法？
+题目：给你一张方格图 `grid`，0 是空地，1 是障碍。你从左上角出发，要走到右下角，每一步可以往右走一格、往下走一格，或者往右下斜着走一格，不能踩进障碍。问一共有多少种不同的走法？起点或终点是障碍时交出 0。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(行 × 列) · 空间 O(列)
+「面试时这样说」原文：爬楼梯的表只有一排，每格靠前两格。方格图里每一格靠上面、左边、左上三格，障碍格直接写 0。每一行只用到上一行，不用存整张表，一排 `dp` 滚动着更新就够了，用 `prev` 记着左上角被覆盖前的值。每个格子算一次，时间 O(行 × 列)，空间 O(列)。
+答案代码：
+```python
+class Solution:
+    def countPaths(self, grid: List[List[int]]) -> int:
+        n = len(grid[0])
+        dp = [0] * (n + 1)
+        dp[0] = 1
+
+        for row in grid:
+            prev = 0
+            for j in range(1, n + 1):
+                up = dp[j]
+                if row[j - 1] == 1:
+                    dp[j] = 0
+                else:
+                    dp[j] = dp[j] + dp[j - 1] + prev
+                prev = up
+            dp[0] = 0
+
+        return dp[n]
+```
+--- 卡 v7：🧭 方向练习 2「步子越来越大」
+原题 每一次都只能爬 1 级或 2 级，步子的大小一直不变 → 改成 步子越来越大：第 1 次最多爬 1 级，第 2 次最多爬 2 级，第 3 次最多爬 4 级……每次至少爬 1 级
+面试官问：如果每一次爬的步子越来越大（第 t 次最多爬 2 的 t - 1 次方级），你还能算出正好爬到第 n 级有几种爬法吗？
+题目：楼梯有 `n` 级（`n` 至少是 1）。第 1 次最多爬 1 级，第 2 次最多爬 2 级，第 3 次最多爬 4 级，第 t 次最多爬 2 的 t - 1 次方级，每次至少爬 1 级，爬几次不限。问正好爬到第 `n` 级有几种爬法？只要某一次爬的级数不同，就算不同的爬法。
+参数：n
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n)
+「面试时这样说」原文：原来的表每一格只看前两格，因为步子固定。步子越来越大以后，要多记「这是第几次」，一层一层算：每一层里新的一格是前面 `step` 格的和，用滑动窗口加加减减，每格只算 O(1)。最多 n 层，每层 O(n)，所以时间 O(n²)，空间 O(n)（只留当前一层和新一层）。
+答案代码：
+```python
+class Solution:
+    def climbStairs(self, n: int) -> int:
+        if n <= 1:
+            return n
+
+        dp = [0] * (n + 1)
+        dp[0] = 1
+        total = 0
+        step = 1
+
+        for t in range(n):
+            new = [0] * (n + 1)
+            window = 0
+            for i in range(1, n + 1):
+                window += dp[i - 1]
+                if i - 1 - step >= 0:
+                    window -= dp[i - 1 - step]
+                new[i] = window
+            total += new[n]
+            dp = new
+            step *= 2
+
+        return total
+```
+
+=== ID: min-cost-climbing-stairs
+原题：746. Min Cost Climbing Stairs（使用最小花费爬楼梯）
+--- 卡 v2：🏢 大厂面试追问「要踩哪几级台阶」
+原题 交出爬到楼顶最少要花多少钱 → 改成 交出最省钱的走法踩了哪几级台阶（从小到大；保证最省钱的走法只有一种）
+面试官问：能不能把最省钱的走法也交出来：具体要踩哪几级台阶？
+题目：`cost` 里第 i 个数是踩第 i 级台阶要付的钱，付了钱就能往上爬 1 级或 2 级。可以从第 0 级或第 1 级出发，楼顶在最后一级台阶的上面一级。保证最省钱的走法只有一种。交出这种走法踩过的台阶编号（包括出发的那一级），从小到大排好。
+参数：cost
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：先照常做动态规划，再从终点倒着回溯：看 dp[i] 是由哪一个前一项算出来的，就退回到那里。填表和回溯都是 O(n)，时间 O(n)，空间 O(n)。如果有好几种一样省钱的走法，要先和面试官说好挑哪一种，比如一样时优先退 1 级。
+答案代码：
+```python
+class Solution:
+    def minCostSteps(self, cost: List[int]) -> List[int]:
+        n = len(cost)
+        dp = [0] * (n + 1)
+
+        for i in range(2, n + 1):
+            dp[i] = min(dp[i - 1] + cost[i - 1],
+                        dp[i - 2] + cost[i - 2])
+
+        steps = []
+        i = n
+        while i > 1:
+            if dp[i] == dp[i - 1] + cost[i - 1]:
+                i -= 1
+            else:
+                i -= 2
+            steps.append(i)
+        return steps[::-1]
+```
+--- 卡 v3：🏢 大厂面试追问 2「最省钱的走法有几种」
+原题 只问最少要花多少钱 → 改成 最省钱的走法可能有好几种，交出一共有几种（踩的台阶不一样就算不同）
+面试官问：如果最省钱的走法有好几种，要你数一数一共有几种呢？
+题目：`cost` 是楼梯每级台阶的过路费，都是正整数，台阶至少有 2 级。你可以从第 0 级或第 1 级开始，每次付当前这级的过路费，然后往上爬 1 级或 2 级，爬到楼顶（第 n 级位置，n 是台阶数）就结束。最省钱的走法可能不止一种，交出一共有几种（踩的台阶不一样就算不同的走法）。
+参数：cost
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：还是爬楼梯的动态规划：`dp[i]` 记到第 i 级最少花多少钱，再开一张 `ways` 记最省钱的走法有几种。哪条来路的花费正好等于最小值，就把那条来路的走法数加进来。每级算一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def countCheapestWays(self, cost: List[int]) -> int:
+        n = len(cost)
+        dp = [0] * (n + 1)
+        ways = [0] * (n + 1)
+        ways[0] = 1
+        ways[1] = 1
+
+        for i in range(2, n + 1):
+            dp[i] = min(dp[i - 1] + cost[i - 1],
+                        dp[i - 2] + cost[i - 2])
+            if dp[i - 1] + cost[i - 1] == dp[i]:
+                ways[i] += ways[i - 1]
+            if dp[i - 2] + cost[i - 2] == dp[i]:
+                ways[i] += ways[i - 2]
+
+        return ways[n]
+```
+--- 卡 v5：🏢 大厂面试追问 3「最多爬 m 次的最省钱」
+原题 爬几次都行，只要爬到楼顶的总花费最少 → 改成 最多只能爬 `m` 次（每次付钱后爬 1 或 2 级），在这个限制下总花费最少；爬不到就交出 -1
+面试官问：如果最多只能爬 m 次，爬到楼顶最少要花多少钱，你怎么在原来的表上改？
+题目：和原题一样：`cost` 里第 i 个数是踩第 i 级要付的钱，付钱后能往上爬 1 级或 2 级，可以从第 0 级或第 1 级免费出发，楼顶在第 n 级（n 是台阶数）。不同的是最多只能爬 `m` 次。交出爬到楼顶最少要花多少钱；`m` 次爬不到就交出 -1。
+参数：cost、m
+「面试时这样说」写的复杂度：时间 O(m·n) · 空间 O(n)
+「面试时这样说」原文：原题的表只记花费，不管爬了几次。加了次数限制，状态就变成（第几级，爬了几次）：我做 m 轮，第 r 轮的表表示最多爬 r 次的最少花费，每一轮都用上一轮的表去算，这样一轮不会多爬两次。每轮扫一遍 n 级，时间 O(m·n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def minCostClimbingStairs(self, cost: List[int], m: int) -> int:
+        n = len(cost)
+        dp = [float("inf")] * (n + 1)
+        dp[0] = 0
+        dp[1] = 0
+
+        for _ in range(m):
+            tmp = dp.copy()
+            for i in range(2, n + 1):
+                tmp[i] = min(dp[i],
+                             dp[i - 1] + cost[i - 1],
+                             dp[i - 2] + cost[i - 2])
+            dp = tmp
+
+        return dp[n] if dp[n] < float("inf") else -1
+```
+--- 卡 v6：🧭 方向练习 1「不踩相邻的台阶」
+原题 每次付钱后可以爬 1 级或 2 级，相邻的两级台阶都可以踩 → 改成 相邻的两级台阶不能都踩（踩了一级，就要跳过下一级），所以每次付钱后只能爬 2 级或 3 级
+面试官问：如果规定相邻的两级台阶不能都踩（踩了一级就要跳过下一级），每次只能爬 2 级或 3 级，最少要花多少钱？
+题目：每级台阶有过路费，`cost` 里第 i 个数是在第 i 级台阶上起跳要付的钱（`cost` 至少有 2 个数）。为了安全，相邻的两级台阶不能都踩，所以每次付钱后只能往上爬 2 级或 3 级。你可以从第 0 级或第 1 级出发，楼顶是第 `n` 级（`n` 是台阶数），要正好爬到楼顶，保证爬得到。交出最少要花多少钱。
+参数：cost
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题 `dp[i]` 从前一级和前两级来。相邻两级不能都踩，一次至少爬 2 级，所以改成从第 i - 2 级和第 i - 3 级来，取便宜的，第 2 级单独写。每一级只比较两个数，时间 O(n)，空间 O(n)；因为只看前三格，也可以只留三个数，空间降到 O(1)。
+答案代码：
+```python
+class Solution:
+    def minCostNoAdjacent(self, cost: List[int]) -> int:
+        n = len(cost)
+        dp = [0] * (n + 1)
+        dp[2] = cost[0]
+
+        for i in range(3, n + 1):
+            dp[i] = min(dp[i - 2] + cost[i - 2],
+                        dp[i - 3] + cost[i - 3])
+
+        return dp[n]
+```
+--- 卡 v7：🧭 方向练习 2「按天买通票」
+原题 一级一级往上爬，每次往前 1 级或 2 级，付的是台阶上的过路费 → 改成 不是台阶，而是旅行日，有几种通票，第 k 种能用 `lens[k]` 天、价钱 `prices[k]`，求盖住所有旅行日最少花多少钱
+面试官问：如果不是台阶，而是一年里的旅行日，有几种天数不同、价钱不同的通票，怎么算盖住所有旅行日的最少花费？
+题目：一年里有几天你要出门旅行，日期（第几天）从小到大写在 `days` 里。有几种通票，第 k 种买一张能连着用 `lens[k]` 天（从买的那天算起），价钱是 `prices[k]`。通票可以随便买，买多张也行。交出让所有旅行日都被盖住的最少花费。
+参数：days、lens、prices
+「面试时这样说」写的复杂度：时间 O(n × m × log n) · 空间 O(n)
+「面试时这样说」原文：把旅行日当成台阶，`dp[i]` 是盖住前 i 个旅行日的最少花费。每种通票往回看它盖得住几个旅行日，用二分（`bisect.bisect_right`）找到盖不住的位置，接在那里的 `dp` 后面再加票价，取最小。旅行日有 n 天、票有 m 种，每次二分 O(log n)，时间 O(n × m × log n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def minCostTickets(self, days: List[int], lens: List[int], prices: List[int]) -> int:
+        n = len(days)
+        dp = [0] * (n + 1)
+
+        for i in range(1, n + 1):
+            today = days[i - 1]
+            dp[i] = min(dp[bisect.bisect_right(days, today - lens[k])] + prices[k]
+                        for k in range(len(lens)))
+
+        return dp[n]
+```
+--- 卡 u0：⬆️ 升级追问 1「最省钱的走法字典序最小」
+原题 交出的是最省钱的走法，不要求写出踩了哪几级；也不用管几种走法一样省钱 → 改成 交出最省钱的走法起跳的台阶编号（从小到大）；一样省钱的有好几种时，交出编号列表字典序最小的
+面试官问：如果最省钱的走法不止一种，要交出具体是哪几级起跳，还要字典序最小的那一种，你怎么改？
+题目：每级台阶有过路费，`cost` 里第 i 个数是在第 i 级台阶上起跳要付的钱（`cost` 至少有 2 个数，每个数都大于 0）。相邻的两级台阶不能都踩，所以每次付钱后只能往上爬 2 级或 3 级。可以从第 0 级或第 1 级出发，楼顶是第 `n` 级（`n` 是台阶数），要正好爬到楼顶，保证爬得到。交出最省钱的走法起跳的台阶编号（从小到大）；最省钱的走法有好几种时，交出字典序最小的那个列表。
+参数：cost
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：原题的表只记最少花费。要交出走法，就让每一格同时记（最少花费，走到这里的走法）。到第 i 级的两种来路各做成一对，用 min 比：花费小的赢，花费一样就比走法列表，字典序小的赢。过路费都大于 0，所以不会出现一条走法是另一条前半截的情况。填 n 格，每格拼列表最多 O(n)，时间 O(n²)，空间 O(n²)。
+答案代码：
+```python
+class Solution:
+    def minCostPath(self, cost: List[int]) -> List[int]:
+        n = len(cost)
+        dp = [0] * (n + 1)
+        path = [[]] * (n + 1)
+        dp[2] = cost[0]
+        path[2] = [0]
+
+        for i in range(3, n + 1):
+            options = [(dp[i - 2] + cost[i - 2], path[i - 2] + [i - 2]),
+                       (dp[i - 3] + cost[i - 3], path[i - 3] + [i - 3])]
+            dp[i], path[i] = min(options)
+
+        return path[n]
+```
+
+=== ID: house-robber
+原题：198. House Robber（打家劫舍）
+--- 卡 v2：🏢 大厂面试追问「房子里有欠条」
+原题 每间房子里的钱都不是负数 → 改成 有的房子里是欠条：钱数可能是负数，偷了反而亏钱；一家都不偷算 0 元
+面试官问：如果有的房子里不是钱而是欠条（数是负数），你的代码还对吗？
+题目：沿街一排房子，`nums` 里是每间房子里的钱，有的是负数（那是欠条，偷了反而要倒贴钱）。不能偷挨着的两家，也可以一家都不偷（算 0 元）。交出最多能拿到多少钱。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：状态转移不用变，因为「不拿」这一项一直在里面；只有初始值要改成 max(0, nums[0])，表示可以一间都不拿。时间 O(n)，空间 O(n)，只留两个变量可以做到 O(1)。写完要拿全是负数的例子再检查一遍。
+答案代码：
+```python
+class Solution:
+    def rob(self, nums: List[int]) -> int:
+        n = len(nums)
+        if n == 0:
+            return 0
+        dp = [0] * (n + 1)
+        dp[0] = 0
+        dp[1] = max(0, nums[0])
+        for i in range(2, n + 1):
+            dp[i] = max(dp[i - 1], dp[i - 2] + nums[i - 1])
+        return dp[n]
+```
+--- 卡 v3：🏢 大厂面试追问 2「最好的偷法有几种」
+原题 只要交出最多能偷多少钱 → 改成 最多的钱可能有好几种偷法都拿得到，交出一共有几种（偷的房子不同就算不同的偷法）
+面试官问：如果拿到最多钱的偷法不止一种，你能数出一共有几种吗？
+题目：沿街一排房子，第 i 间房子里的钱写在 `nums` 里（每间至少 1 块）。不能偷挨着的两间。先想：一晚上最多能拿多少钱？拿到这么多钱的偷法可能不止一种（偷的房子不同就算不同的偷法），交出一共有几种。一间房子都没有时，什么都不偷也算 1 种，交出 1。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：还是原题的动态规划（一格一格往后填表）：再加一张表 `ways`，记拿到最多钱的偷法有几种。不偷能拿到最多就加上前一格的种数，偷能拿到最多就加上前两格的种数，两个都行就都加。只扫一遍，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def robWays(self, nums: List[int]) -> int:
+        n = len(nums)
+        if n == 0:
+            return 1
+        dp = [0] * (n + 1)
+        ways = [1] * (n + 1)
+        dp[0] = 0
+        dp[1] = nums[0]
+        for i in range(2, n + 1):
+            skip = dp[i - 1]
+            take = dp[i - 2] + nums[i - 1]
+            dp[i] = max(skip, take)
+            ways[i] = 0
+            if skip == dp[i]:
+                ways[i] += ways[i - 1]
+            if take == dp[i]:
+                ways[i] += ways[i - 2]
+        return ways[n]
+```
+--- 卡 v5：🏢 大厂面试追问 3「最多偷 k 家」
+原题 偷几家不限，只要不偷挨着的两家就行 → 改成 最多只能偷 `k` 家（偷得比 `k` 家少也行），还是不能偷挨着的两家
+面试官问：如果小偷最多只能偷 k 家，而且不能偷挨着的两家，最多能拿多少钱？
+题目：给你一排房子里的钱 `nums`（都不是负数）和一个整数 `k`。小偷不能偷挨着的两家，而且最多只能偷 `k` 家（偷得比 `k` 家少也行，一家都不偷就是 0 元）。交出他最多能偷到多少钱。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n*k) · 空间 O(n*k)
+「面试时这样说」原文：原来的一排表记不住用了几个名额。关键一招是多开一维：dp[i][j] 记前 i 间最多偷 j 家的最多钱数，偷第 i 间就从 dp[i-2][j-1] 加上它的钱，不偷就沿用 dp[i-1][j]。时间 O(n*k)，空间 O(n*k)，只用最近三行还能压到 O(k)。
+答案代码：
+```python
+class Solution:
+    def rob(self, nums: List[int], k: int) -> int:
+        n = len(nums)
+        if n == 0:
+            return 0
+        dp = [[0] * (k + 1) for _ in range(n + 1)]
+        for j in range(1, k + 1):
+            dp[1][j] = nums[0]
+        for i in range(2, n + 1):
+            for j in range(1, k + 1):
+                dp[i][j] = max(dp[i - 1][j], dp[i - 2][j - 1] + nums[i - 1])
+        return dp[n][k]
+```
+--- 卡 v6：🧭 方向练习 1「一圈带欠条的街」
+原题 房子排成一排，第一家和最后一家不是邻居，钱数都不是负数 → 改成 房子围成一圈，第一家和最后一家也是邻居；有的房子里是欠条（负数），偷了反而亏钱
+面试官问：如果房子围成一圈，第一家和最后一家也算邻居，而且有的房子里是欠条，最多能拿多少钱？
+题目：给你一圈房子里的钱 `nums`，第一家和最后一家也是邻居，不能偷挨着的两家。有的房子里是欠条（钱数是负数），偷了反而亏钱。可以一家都不偷，那就是 0 元。交出最多能拿到多少钱。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：围成圈以后，第一家和最后一家不能同时偷，所以分两种情况：不偷第一家、不偷最后一家，各把剩下的当一排，用原题的递推算一次，再取大的。欠条只要在 `dp[1]` 那里和 0 比一下，`max` 自然会跳过它。算两遍，每遍 O(n)，时间 O(n)，空间 O(n)；也可以只留两个数，空间降到 O(1)。
+答案代码：
+```python
+class Solution:
+    def rob(self, nums: List[int]) -> int:
+        n = len(nums)
+        if n == 0:
+            return 0
+        if n == 1:
+            return max(nums[0], 0)
+        return max(self.robLine(nums[1:]), self.robLine(nums[:-1]))
+
+    def robLine(self, nums: List[int]) -> int:
+        n = len(nums)
+        dp = [0] * (n + 1)
+        dp[0] = 0
+        dp[1] = max(nums[0], 0)
+        for i in range(2, n + 1):
+            dp[i] = max(dp[i - 1], dp[i - 2] + nums[i - 1])
+        return dp[n]
+```
+--- 卡 v7：🧭 方向练习 2「树上的房子和兄弟」
+原题 房子排成一排，只有左右挨着的两家不能同时偷 → 改成 房子长在一棵树上（`parent[i]` 是第 i 家的父亲），父子两家不能同时偷，同一个父亲的亲兄弟也不能同时偷
+面试官问：如果房子不排成一排，而是长在一棵树上，父子不能同时偷，连亲兄弟也不能同时偷，最多能拿多少钱？
+题目：有一些房子长在一棵树上，第 0 家是树根。`nums` 里第 i 个数是第 i 家的钱，`parent[i]` 是它的父亲（树根写 -1，其余每家的父亲编号都比自己小）。父子两家不能同时偷，同一个父亲的亲兄弟也不能同时偷，可以一家都不偷。交出最多能偷多少钱。
+参数：nums、parent
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：一排房子靠前两格就够了，树上要让每家记两个数：偷它 `take`、不偷它 `skip`。孩子编号比父亲大，倒着走一遍，把结果交给父亲：偷父亲，孩子只能不偷；不偷父亲，亲兄弟里最多改偷一个，用 `best` 记最多多赚多少。每家只处理一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def rob(self, nums: List[int], parent: List[int]) -> int:
+        n = len(nums)
+        if n == 0:
+            return 0
+        take = nums[:]
+        skip = [0] * n
+        best = [0] * n
+        for i in range(n - 1, -1, -1):
+            skip[i] += best[i]
+            if i > 0:
+                p = parent[i]
+                take[p] += skip[i]
+                skip[p] += skip[i]
+                best[p] = max(best[p], take[i] - skip[i])
+        return max(take[0], skip[0])
+```
+--- 卡 v8：🧭 方向练习 3「数值隔开拿分」
+原题 房子排成一排，看位置：不能偷挨着的两家 → 改成 没有位置，只看数值：拿了数值 x，数值 x - d 到 x + d 的别的数值都不能再拿；拿一个数得 x 分
+面试官问：如果不是看位置挨不挨着，而是拿了数值 x，数值在 x 左右各 d 以内的都不能再拿，怎么拿到最多的分？
+题目：给你一些正整数 `nums`（可以是空的）和一个整数 `d`。每次可以选一个数值 x，把 `nums` 里所有等于 x 的数都拿走，得到 x 乘个数的分。但是拿过数值 x 以后，数值在 x - d 到 x + d 之间的别的数值就都不能再拿了。交出最多能得多少分。
+参数：nums、d
+「面试时这样说」写的复杂度：时间 O(n + M) · 空间 O(M)
+「面试时这样说」原文：先把每个数值的总分加起来排成一排，就变回「一排房子」：拿了一个数值，前面要隔开 `d` 个数值才能接着拿，递推里的 `dp[i - 2]` 换成隔开 `d` 个以前的格子就行。统计一遍 O(n)，递推一遍 O(M)（M 是最大的数），所以时间 O(n + M)，空间 O(M)。
+答案代码：
+```python
+class Solution:
+    def deleteAndEarn(self, nums: List[int], d: int) -> int:
+        n = len(nums)
+        if n == 0:
+            return 0
+        points = [0] * (max(nums) + 1)
+        for x in nums:
+            points[x] += x
+        n = len(points)
+        dp = [0] * (n + 1)
+        dp[0] = 0
+        dp[1] = points[0]
+        for i in range(2, n + 1):
+            dp[i] = max(dp[i - 1], dp[max(i - d - 1, 0)] + points[i - 1])
+        return dp[n]
+```
+--- 卡 v9：🧭 方向练习 4「让最大一笔最小」
+原题 房子里的钱越多越好，要的是偷到的钱加起来最多 → 改成 规定至少偷 `k` 家，偷的两家之间至少隔 `g` 家，要偷到的单笔钱里最大的那一笔尽量小
+面试官问：如果规定至少要偷 k 家（两家之间至少隔 g 家），问偷到的单笔钱里，最大的那一笔最小能是多少？
+题目：给你每家房子里的钱 `nums`、至少要偷的家数 `k` 和间隔 `g`。偷的任意两家之间至少隔 `g` 家（`g` 是 1 时就是不能偷挨着的两家）。在所有至少偷 `k` 家的偷法里，每种偷法都有「单笔最大」的一笔，交出这些数里最小的那个。保证一定偷得够 `k` 家。
+参数：nums、k、g
+「面试时这样说」写的复杂度：时间 O(n log 值域) · 空间 O(n)
+「面试时这样说」原文：单笔上限越大越容易偷够，所以可以对答案二分。每次猜一个上限 `mid`，用原题的递推数「不超过它的房子最多能偷几家」，够 `k` 家就往小猜。递推一遍 O(n)，猜 log(最大的钱 - 最小的钱) 次，时间 O(n log 值域)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def minCapability(self, nums: List[int], k: int, g: int) -> int:
+        low, high = min(nums), max(nums)
+        while low < high:
+            mid = (low + high) // 2
+            if self.mostHouses(nums, mid, g) >= k:
+                high = mid
+            else:
+                low = mid + 1
+        return low
+
+    def mostHouses(self, nums: List[int], x: int, g: int) -> int:
+        n = len(nums)
+        dp = [0] * (n + 1)
+        dp[0] = 0
+        dp[1] = 1 if nums[0] <= x else 0
+        for i in range(2, n + 1):
+            dp[i] = max(dp[i - 1], dp[max(i - g - 1, 0)] + (1 if nums[i - 1] <= x else 0))
+        return dp[n]
+```
+--- 卡 u0：⬆️ 升级追问 1「一圈欠条街恰好偷 k 家」
+原题 房子围成一圈，钱数可以是欠条，偷几家不限，可以一家都不偷 → 改成 房子围成一圈，钱数可以是欠条，但规定要恰好偷 `k` 家，不多不少，哪怕亏钱
+面试官问：如果要求恰好偷 k 家，不多不少，哪怕有欠条也得凑够，一圈房子你怎么改？
+题目：给你一圈房子里的钱 `nums`（第一家和最后一家也是邻居，有的是欠条，钱数是负数），不能偷挨着的两家。这次规定恰好偷 `k` 家，不多不少，哪怕会亏钱。保证偷得出来：有房子时 `k` 至少是 1，最多是房子数的一半（向下取整），只有 1 间房子时 `k` 是 1；没有房子时 `k` 是 0。交出恰好偷 `k` 家最多能拿到多少钱。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n·k) · 空间 O(n·k)
+「面试时这样说」原文：圈还是拆成两条线取大的。要恰好 k 家，单个数记不住偷了几家，所以表多一个维度：dp[i][j] 是前 i 家恰好偷 j 家的最大钱数，不偷看 dp[i-1][j]，偷看 dp[i-2][j-1] 加这家的钱；凑不出来的填负无穷大。每条线 n 行 k 列，时间 O(n·k)，空间 O(n·k)。
+答案代码：
+```python
+class Solution:
+    def rob(self, nums: List[int], k: int) -> int:
+        n = len(nums)
+        if n == 0:
+            return 0
+        if n == 1:
+            return nums[0]
+        return max(self.robLine(nums[1:], k), self.robLine(nums[:-1], k))
+
+    def robLine(self, nums: List[int], k: int) -> int:
+        n = len(nums)
+        dp = [[float("-inf")] * (k + 1) for _ in range(n + 1)]
+        dp[0][0] = 0
+        dp[1][0] = 0
+        dp[1][1] = nums[0]
+        for i in range(2, n + 1):
+            dp[i][0] = 0
+            for j in range(1, k + 1):
+                dp[i][j] = max(dp[i - 1][j], dp[i - 2][j - 1] + nums[i - 1])
+        return dp[n][k]
+```
+
+=== ID: house-robber-ii
+原题：213. House Robber II（打家劫舍 II）
+--- 卡 v2：🏢 大厂面试追问「说出偷了哪几家」
+原题 只要交出最多能偷多少钱 → 改成 要交出钱最多的那种偷法：偷了哪几家（编号从小到大排好）
+面试官问：如果不光要最多能偷多少钱，还要你说出具体偷了哪几家，怎么写？
+题目：房子围成一圈，`nums` 里是每家有多少钱，挨着的两家不能都偷（第一家和最后一家也挨着）。这次不光要钱最多，还要说出偷了哪几家：把这些房子的编号（从 0 开始数）从小到大排好交出来。保证至少有 1 家，而且钱最多的偷法只有一种。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：还是拆成两条直线各做一遍打家劫舍。表填好以后从后往前倒推：`dp[i]` 和 `dp[i - 1]` 一样就说明第 i 家没偷，否则偷了它再跳过前一家。时间 O(n)，空间 O(n)。要倒推名单就得留着整张表，不能只用两个滚动变量。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def robPlan(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+        if n == 0:
+            return []
+        if n == 1:
+            return [0]
+        return max(self._robLinear(nums[:-1], 0), self._robLinear(nums[1:], 1))[1]
+
+    def _robLinear(self, nums: List[int], start: int):
+
+        if not nums:
+            return (0, [])
+        if len(nums) == 1:
+            return (nums[0], [start])
+
+        dp = [0] * (len(nums) + 1)
+        dp[0] = 0
+        dp[1] = nums[0]
+
+        for i in range(2, len(nums) + 1):
+            dp[i] = max(dp[i - 2] + nums[i - 1], dp[i - 1])
+
+        plan = []
+        i = len(nums)
+        while i >= 1:
+            if dp[i] == dp[i - 1]:
+                i -= 1
+            else:
+                plan.append(start + i - 1)
+                i -= 2
+        return (dp[len(nums)], plan[::-1])
+```
+--- 卡 v3：🏢 大厂面试追问 2「一圈房子最多偷 k 家」
+原题 最多能偷几家不限，只要不偷挨着的两家 → 改成 最多只能偷 `k` 家（可以偷得比 `k` 家少），房子还是围成一圈，交出最多能偷多少钱
+面试官问：如果小偷最多只能偷 k 家，围成一圈的房子最多能偷多少钱？
+题目：房子围成一圈，`nums` 里是每间房子的钱（第一间和最后一间挨着）。不能偷挨着的两间，而且最多只能偷 `k` 家（`k` 至少是 1）。交出一晚上最多能偷多少钱。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n×k) · 空间 O(n×k)
+「面试时这样说」原文：还是原题：圈拆成「不要最后一间」和「不要第一间」两排，各做一次动态规划，取大的。每排的表多一维 `j`，记最多偷 j 家，偷一间就从 `dp[i - 2][j - 1]` 接过来。时间 O(n×k)，空间 O(n×k)。想省空间，可以只留最近三行。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def robAtMost(self, nums: List[int], k: int) -> int:
+        n = len(nums)
+        if n == 0:
+            return 0
+        if n == 1:
+            return nums[0]
+        return max(self._robLinear(nums[:-1], k), self._robLinear(nums[1:], k))
+
+    def _robLinear(self, nums: List[int], k: int) -> int:
+
+        if not nums:
+            return 0
+        if len(nums) == 1:
+            return nums[0]
+
+        dp = [[0] * (k + 1) for _ in range(len(nums) + 1)]
+        for j in range(1, k + 1):
+            dp[1][j] = nums[0]
+
+        for i in range(2, len(nums) + 1):
+            for j in range(1, k + 1):
+                dp[i][j] = max(dp[i - 2][j - 1] + nums[i - 1], dp[i - 1][j])
+
+        return dp[len(nums)][k]
+```
+--- 卡 v5：🏢 大厂面试追问 3「一圈最佳偷法数」
+原题 只要交出最多能偷多少钱，不管有几种偷法 → 改成 钱最多的偷法可能不止一种，要数一共有几种（偷的房子不同就算不同）
+面试官问：如果钱最多的偷法不止一种，围成一圈的房子里你能数出一共有几种吗？
+题目：房子围成一圈（最后一家和第一家挨着），`nums` 是每家的钱，至少 1 家，每家至少 1 块。不能偷挨着的两家。拿到最多钱的偷法可能不止一种（偷的房子不同就算不同的偷法），交出一共有几种。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：拆成两排后，每排除了最多的钱，还要用 ways 数偷法：偷这间更多就沿用 ways[i-2]，一样多就相加，更少就沿用 ways[i-1]。整圈里两排都拿到最多时偷法相加，但首尾都没偷的偷法被数了两遍，再算一排去掉首尾的，把它减掉。时间 O(n)，空间 O(n)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def countBestPlans(self, nums: List[int]) -> int:
+        n = len(nums)
+        if n == 1:
+            return 1
+        a = self._robLinear(nums[:-1])
+        b = self._robLinear(nums[1:])
+        c = self._robLinear(nums[1:-1])
+        best = max(a[0], b[0])
+        count = 0
+        if a[0] == best:
+            count += a[1]
+        if b[0] == best:
+            count += b[1]
+        if c[0] == best:
+            count -= c[1]
+        return count
+
+    def _robLinear(self, nums: List[int]) -> tuple:
+        if not nums:
+            return 0, 1
+        dp = [0] * (len(nums) + 1)
+        ways = [1] * (len(nums) + 1)
+        dp[0] = 0
+        dp[1] = nums[0]
+
+        for i in range(2, len(nums) + 1):
+            take = dp[i - 2] + nums[i - 1]
+            if take > dp[i - 1]:
+                dp[i] = take
+                ways[i] = ways[i - 2]
+            elif take == dp[i - 1]:
+                dp[i] = take
+                ways[i] = ways[i - 1] + ways[i - 2]
+            else:
+                dp[i] = dp[i - 1]
+                ways[i] = ways[i - 1]
+
+        return dp[len(nums)], ways[len(nums)]
+```
+--- 卡 v6：🧭 方向练习 1「直线街隔几家偷」
+原题 房子围成一圈，第一家和最后一家也挨着，所以要拆成两排来算 → 改成 房子排成一条直线，不围圈了；偷了一家以后，后面连着的 `gap` 家都不能偷
+面试官问：如果房子不围成一圈了，改成排成一条直线，而且偷了一家后面连着几家都不能偷，怎么做？
+题目：有一条直线街，`nums` 里每个数是这一家的钱（都不小于 0）。小偷偷了某一家以后，它后面连着的 `gap` 家都不能偷（`gap` 是 1 就只是不能偷挨着的那一家）。问最多能偷多少钱。比如 `nums` 是 [3, 4, 5, 6]、`gap` 是 2，偷第 0 家和第 3 家，交出 9。
+参数：nums、gap
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题的圈要拆成两排各算一次，直线上不用拆，一遍递推就够：`dp[i]` 记前 i 间最多偷多少，偷第 i 间就接在 `dp[i - gap - 1]` 后面，不偷就是 `dp[i - 1]`，挑大的。每间只算一次，时间 O(n)，空间 O(n)；因为只会回头看 gap + 1 格，只留最近几格还能压到 O(gap)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def rob(self, nums: List[int], gap: int) -> int:
+        n = len(nums)
+        if n == 0:
+            return 0
+        if n == 1:
+            return nums[0]
+
+        dp = [0] * (len(nums) + 1)
+        dp[0] = 0
+        dp[1] = nums[0]
+
+        for i in range(2, len(nums) + 1):
+            before = dp[i - gap - 1] if i > gap else 0
+            dp[i] = max(before + nums[i - 1], dp[i - 1])
+
+        return dp[len(nums)]
+```
+--- 卡 v7：🧭 方向练习 2「有欠条的一圈房子」
+原题 房子里的钱都不小于 0，多偷一家总不会亏 → 改成 有的房子里是欠条，钱数是负数，偷了反而亏；一家都不偷算 0 元
+面试官问：如果有的房子里是欠条（钱数是负数），一家都不偷算 0 元，房子还是一圈，原来的做法要怎么改？
+题目：房子围成一圈（第一家和最后一家也挨着），不能偷挨着的两家。有的房子里放的是欠条，`nums` 里这一格就是负数，偷了反而亏钱。一家都不偷算 0 元。问最多能赚多少。比如 `nums` 是 [-2, 5, -1, 4]，偷第 1 家和第 3 家，交出 9。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题的递推里「偷或不偷挑大的」本来就会躲开亏钱的家，所以拆圈和递推都不用动，只要保证「一家都不偷是 0」：只有一间或前一间时，起始值用 `max(0, nums[0])`。两排各走一遍，时间 O(n)，空间 O(n)；只留最近两格可以压到 O(1)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def rob(self, nums: List[int]) -> int:
+        n = len(nums)
+        if n == 0:
+            return 0
+        if n == 1:
+            return max(0, nums[0])
+        return max(self._robLinear(nums[:-1]), self._robLinear(nums[1:]))
+
+    def _robLinear(self, nums: List[int]) -> int:
+
+        if len(nums) == 1:
+            return max(0, nums[0])
+
+        dp = [0] * (len(nums) + 1)
+        dp[0] = 0
+        dp[1] = max(0, nums[0])
+
+        for i in range(2, len(nums) + 1):
+            dp[i] = max(dp[i - 2] + nums[i - 1], dp[i - 1])
+
+        return dp[len(nums)]
+```
+--- 卡 v8：🧭 方向练习 3「二叉树上的房子」
+原题 房子围成一圈，第一家和最后一家挨着，圈要拆成两排 → 改成 房子长在一棵二叉树上（按层写成 `nums`），父子两家算挨着，没有圈了
+面试官问：如果房子不围成一圈，而是长在一棵二叉树上，父子两家算挨着，怎么做？
+题目：房子长在一棵二叉树上，按从上到下、从左到右的顺序写进 `nums`（钱都不小于 0）：第 i 家的两个孩子是第 `2 * i + 1`、`2 * i + 2` 家（有的话），第 0 家是树根。父子两家算挨着，不能一起偷，树根没有特殊地位。问最多偷多少。比如 `nums` 是 [3, 4, 5, 1, 3]，交出 9。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：树上没有圈，不用拆成两排，改成从叶子往上合并：每家算两个数，「偷它」和「不偷它」。偷它就加上孩子「不偷」的结果，不偷它就把孩子两种结果里大的加起来。每家只算一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def rob(self, nums: List[int]) -> int:
+        n = len(nums)
+        if n == 0:
+            return 0
+        if n == 1:
+            return nums[0]
+
+        take = [0] * n
+        skip = [0] * n
+
+        for i in range(n - 1, -1, -1):
+            take[i] = nums[i]
+            for child in (2 * i + 1, 2 * i + 2):
+                if child < n:
+                    take[i] += skip[child]
+                    skip[i] += max(take[child], skip[child])
+
+        return max(take[0], skip[0])
+```
+--- 卡 v9：🧭 方向练习 4「最大一笔尽量小」
+原题 只问最多能偷多少钱，偷几家不限 → 改成 要偷够 `k` 家，问偷到的单笔钱里，最大的一笔最小能是多少
+面试官问：如果规定要偷够 k 家，让偷到的最大一笔尽量小，房子还是一圈，怎么做？
+题目：房子围成一圈（第一家和最后一家也挨着），不能偷挨着的两家。小偷要偷够 `k` 家（保证偷得到，`k` 至少是 1），他想让偷到的钱里最大的一笔尽量小。问这个最大的一笔最小能是多少。比如 `nums` 是 [2, 7, 9, 3, 1]、`k` 是 2，偷第 0 家和第 3 家，最大一笔是 3，交出 3。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n log 值域) · 空间 O(n)
+「面试时这样说」原文：把所有「偷够 k 家」的偷法都试一遍太慢。改成猜答案：猜一个单笔上限，用原题的递推（圈拆成两排）数最多能偷几家，够 k 家就往小猜，不够就往大猜。每次检查 O(n)，要猜 O(log 值域) 次，所以时间 O(n log 值域)，空间 O(n)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def rob(self, nums: List[int], k: int) -> int:
+        n = len(nums)
+        if n == 1:
+            return nums[0]
+
+        low, high = min(nums), max(nums)
+        while low < high:
+            mid = (low + high) // 2
+            if max(self._robLinear(nums[:-1], mid), self._robLinear(nums[1:], mid)) >= k:
+                high = mid
+            else:
+                low = mid + 1
+        return low
+
+    def _robLinear(self, nums: List[int], cap: int) -> int:
+
+        dp = [0] * (len(nums) + 1)
+        dp[0] = 0
+        dp[1] = 1 if nums[0] <= cap else 0
+
+        for i in range(2, len(nums) + 1):
+            dp[i] = max(dp[i - 2] + (nums[i - 1] <= cap), dp[i - 1])
+
+        return dp[len(nums)]
+```
+--- 卡 u0：⬆️ 升级追问 1「一圈房子必偷好几家」
+原题 只规定第 0 家一定要偷，其他家偷不偷由你挑 → 改成 必须偷的房子有好几家（`must` 没排序、可能有重复），偷成了就交出最多的钱，必偷的两家挨着就交出 -1
+面试官问：如果必须偷的不是第 0 家一家，而是好几家（编号没排序、还有重复），圈上的房子你怎么办？
+题目：房子围成一圈，`nums` 里是每家有多少钱（都不小于 0），挨着的两家不能都偷（第一家和最后一家也挨着）。`must` 是必须偷的房子的编号（至少有 1 个，没排序，可能有重复）。交出在必须偷的房子都偷上的前提下最多能偷多少钱；如果必须偷的房子里有挨着的两家，怎么也偷不成，就交出 -1。保证至少有 1 家。
+参数：nums、must
+「面试时这样说」写的复杂度：时间 O(n + m log m) · 空间 O(n)
+「面试时这样说」原文：必偷的房子把圈切成几段，每段只剩没被必偷房子紧挨着的房子，是一条直线，可以用原来的直线打家劫舍。我先用 set 去重、sorted 排序，沿着圈一段一段算，最后一段绕回第一个必偷的房子；两个必偷的房子挨着就是 -1。排序 O(m log m)，每个房子最多算一次，总时间 O(n + m log m)，空间 O(n)。
+答案代码：
+```python
+from typing import List
+
+class Solution:
+    def rob(self, nums: List[int], must: List[int]) -> int:
+        n = len(nums)
+        if n == 1:
+            return nums[0]
+        must = sorted(set(must))
+        stops = must + [must[0] + n]
+        total = 0
+        for a, b in zip(stops, stops[1:]):
+            if b - a == 1:
+                return -1
+            total += nums[a] + self._robLinear([nums[x % n] for x in range(a + 2, b - 1)])
+        return total
+
+    def _robLinear(self, nums: List[int]) -> int:
+
+        if not nums:
+            return 0
+        if len(nums) == 1:
+            return nums[0]
+
+        dp = [0] * (len(nums) + 1)
+        dp[0] = 0
+        dp[1] = nums[0]
+
+        for i in range(2, len(nums) + 1):
+            dp[i] = max(dp[i - 2] + nums[i - 1], dp[i - 1])
+
+        return dp[len(nums)]
+```
+
+=== ID: longest-palindromic-substring
+原题：5. Longest Palindromic Substring（最长回文子串）
+--- 卡 v2：🏢 大厂面试追问「跳着挑的最长回文」
+原题 回文要是连在一起的一段，交出这一段 → 改成 回文可以跳着挑字母（不用连在一起），交出最长能挑几个字母
+面试官问：如果回文不用连在一起，可以跳着挑字母，最长能挑出几个？
+题目：给你一串字母 `s`（至少 1 个字母）。按原来的顺序跳着挑一些字母（不用连在一起），挑出来的字母要是回文（正着读、倒着读都一样）。交出最长能挑出几个字母。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：可以这样说：子序列不要求连着，所以两头不一样时不作废，而是去掉一头取大的；两头一样就是中间的加 2。还是按长度从短到长填 n×n 的表，时间 O(n²)，空间 O(n²)。再追问要交出回文本身，就从整串那格倒着推回去。
+答案代码：
+```python
+class Solution:
+    def longestPalindromeSubseq(self, s: str) -> int:
+        n = len(s)
+        dp = [[0] * n for _ in range(n)]
+
+        res = 1
+
+        for i in range(n):
+            dp[i][i] = 1
+
+        for length in range(2, n + 1):
+            for i in range(n - length + 1):
+                j = i + length - 1
+
+                if s[i] == s[j]:
+                    dp[i][j] = dp[i + 1][j - 1] + 2
+                else:
+                    dp[i][j] = max(dp[i + 1][j], dp[i][j - 1])
+                res = max(res, dp[i][j])
+
+        return res
+```
+--- 卡 v3：🏢 大厂面试追问 2「最长的回文有几段」
+原题 找出最长的回文子串，交出这一段 → 改成 最长的回文子串可能不止一段，交出一共有几段（位置不同就算不同的段）
+面试官问：如果最长的回文子串不止一个，你能数出一共有几个吗？
+题目：给你一个字符串 `s`（至少有 1 个字母）。回文子串是连在一起的一段，正着读、倒着读都一样。最长的回文子串可能不止一段（位置不同就算不同的段，哪怕长得一样），交出一共有几段。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：还是原题的动态规划：表 `dp` 判断每一段是不是回文，不过这次不留下那一段，只记最长长度 `best` 和段数 `count`，更长就清零重数，一样长就加 1。时间 O(n²)，空间 O(n²)。再追问省空间，可以改成从中间往两边扩，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def countLongest(self, s: str) -> int:
+        n = len(s)
+        dp = [[False] * n for _ in range(n)]
+
+        best = 1
+        count = n
+
+        for i in range(n):
+            dp[i][i] = True
+
+        for length in range(2, n + 1):
+            for i in range(n - length + 1):
+                j = i + length - 1
+
+                if s[i] == s[j]:
+                    if length <= 3 or dp[i + 1][j - 1]:
+                        dp[i][j] = True
+                        if length > best:
+                            best = length
+                            count = 1
+                        elif length == best:
+                            count += 1
+
+        return count
+```
+--- 卡 v5：🏢 大厂面试追问 3「环形字符串的回文」
+原题 字符串是一条直线，回文子串不能绕过末尾 → 改成 字符串首尾相连成一个圈，回文可以从末尾绕回开头（最长不超过一圈），交出最长有多长
+面试官问：如果字符串首尾相连成一个圈，回文可以从末尾绕回开头，最长的回文有多长？
+题目：给你一串字母 `s`（至少 1 个字母），把它的最后一个字母和第一个字母接在一起，围成一个圈。在圈上连着取一段（可以从末尾绕回开头，最长取一圈），正着读、倒着读一样的就是回文。交出最长的回文有几个字母。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：圈上绕过末尾的回文，在原字符串里是断开的。关键一招是把 s 抄两遍成 t，圈上每一段都变成 t 里连着的一段，长度只查到 n（不超过一圈），其余照旧用区间表格。表有 (2n)² 格，时间 O(n²)，空间 O(n²)。
+答案代码：
+```python
+class Solution:
+    def longestRingPalindrome(self, s: str) -> int:
+        n = len(s)
+        t = s + s
+        m = len(t)
+        dp = [[False] * m for _ in range(m)]
+
+        res = s[0]
+
+        for i in range(m):
+            dp[i][i] = True
+
+        for length in range(2, n + 1):
+            for i in range(m - length + 1):
+                j = i + length - 1
+
+                if t[i] == t[j]:
+                    if length <= 3 or dp[i + 1][j - 1]:
+                        dp[i][j] = True
+                        if length > len(res):
+                            res = t[i:j + 1]
+
+        return len(res)
+```
+--- 卡 v6：🧭 方向练习 1「数至少两字的回文」
+原题 一个字母也算回文，找的是其中最长的那一段 → 改成 不找最长的了，改成数有多少个至少 2 个字母的回文子串（位置不同算不同）
+面试官问：如果不找最长的回文，而是数字符串里一共有多少个回文子串（至少 2 个字母），怎么做？
+题目：给你一个只有小写字母的字符串 `s`（至少 1 个字母）。数一数它里面一共有多少个回文子串（连在一起的一段，正着读、倒着读一样），但只有 1 个字母的不算，至少要 2 个字母。位置不同就算不同的，哪怕字母一样。比如 `s` 是 「aaa」，交出 3。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：原题的判断表 `dp` 已经能回答「每一段是不是回文」，不用再找最长的，每找到一段至少 2 个字母的回文就让 `res` 加 1。表有 n×n 格，每格只看两头和里面一格，时间 O(n²)，空间 O(n²)；改成从每个中心往两边扩，空间能降到 O(1)。
+答案代码：
+```python
+class Solution:
+    def countPalindromes(self, s: str) -> int:
+        n = len(s)
+        dp = [[False] * n for _ in range(n)]
+
+        res = 0
+
+        for i in range(n):
+            dp[i][i] = True
+
+        for length in range(2, n + 1):
+            for i in range(n - length + 1):
+                j = i + length - 1
+
+                if s[i] == s[j]:
+                    if length <= 3 or dp[i + 1][j - 1]:
+                        dp[i][j] = True
+                        res += 1
+
+        return res
+```
+--- 卡 v7：🧭 方向练习 2「两个串拼出的回文」
+原题 只有一个字符串，回文子串从它的任何地方取一段 → 改成 有 `s`、`t` 两个字符串，各取一段拼起来（`s` 的在前），问最长能拼出的回文有多长
+面试官问：给你两个字符串，从 s 和 t 里各取一段拼起来（s 的在前），最长能拼出多长的回文？
+题目：给你两个只有小写字母的字符串 `s` 和 `t`。从 `s` 里取一段连在一起的（至少 1 个字母），再从 `t` 里取一段连在一起的（至少 1 个字母），把 `s` 的那段放前面、`t` 的那段接在后面，拼成一串。问能拼成的回文最长有多长，拼不出回文就交出 0。比如 `s` 是 「ab」、`t` 是 「ba」，拼出 abba，交出 4。
+参数：s、t
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：拼起来的回文像洋葱：最外一层是 s 那段的第一个字和 t 那段的最后一个字，要一样，剥掉以后里面是同样的问题，状态是 (i, j)，每个 O(1)。某一边取空时，用原题的回文表预先算好每个起点最长的回文。时间 O(n²)，空间 O(n²)。
+答案代码：
+```python
+class Solution:
+    def longestPalindromeLength(self, s: str, t: str) -> int:
+        m, n = len(s), len(t)
+        starts = self._starts(s)
+        ends = self._starts(t[::-1])
+
+        hh = [[0] * (n + 1) for _ in range(m + 1)]
+
+        res = 0
+
+        for i in range(m, -1, -1):
+            for j in range(n + 1):
+                hh[i][j] = max(starts[i], ends[n - j])
+
+                if i < m and j > 0 and s[i] == t[j - 1]:
+                    hh[i][j] = max(hh[i][j], 2 + hh[i + 1][j - 1])
+                    res = max(res, 2 + hh[i + 1][j - 1])
+
+        return res
+
+    def _starts(self, s: str):
+        n = len(s)
+        dp = [[False] * n for _ in range(n)]
+
+        best = [0] * (n + 1)
+
+        for i in range(n):
+            dp[i][i] = True
+            best[i] = 1
+
+        for length in range(2, n + 1):
+            for i in range(n - length + 1):
+                j = i + length - 1
+
+                if s[i] == s[j]:
+                    if length <= 3 or dp[i + 1][j - 1]:
+                        dp[i][j] = True
+                        best[i] = length
+
+        return best
+```
+--- 卡 u0：⬆️ 升级追问 1「最多删 k 个字母的回文段」
+原题 最多改掉 1 个字母，就能变成回文 → 改成 改成最多删掉 `k` 个字母（剩下的顺序不变），就能变成回文
+面试官问：如果不是最多改 1 个字母，而是最多删掉 k 个字母（剩下的顺序不变）就能变成回文，最长的那一段怎么找？
+题目：给你一串字母 `s`（至少 1 个字母）和一个数 `k`。一段连在一起的字母，如果删掉其中最多 `k` 个字母（删哪些随便挑，剩下的顺序不变），剩下的能读成回文，就叫它「删得掉的回文」，比如 abxcba 删掉 x 剩 abcba。交出最长的「删得掉的回文」这一整段（不是删完的样子）；一样长的交出最左边那段。
+参数：s、k
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：改字母时两头不一样就算一次修改，里面那段直接接上；删字母时两头不一样要么删左边、要么删右边，删完还要看剩下的那段，所以改成 dp[i][j] 记这一段最少要删几个字母才成回文：两头一样看里面，不一样就是 1 加上删左或删右里小的。所有段从短到长算一遍，最少删除数不超过 k 的里取最长。时间 O(n²)，空间 O(n²)。
+答案代码：
+```python
+class Solution:
+    def longestDeletePalindrome(self, s: str, k: int) -> str:
+        n = len(s)
+        dp = [[0] * n for _ in range(n)]
+
+        res = s[0]
+
+        for length in range(2, n + 1):
+            for i in range(n - length + 1):
+                j = i + length - 1
+
+                if s[i] == s[j]:
+                    dp[i][j] = dp[i + 1][j - 1]
+                else:
+                    dp[i][j] = 1 + min(dp[i + 1][j], dp[i][j - 1])
+                if dp[i][j] <= k:
+                    if length > len(res):
+                        res = s[i:j + 1]
+
+        return res
+```
+
+=== ID: palindromic-substrings
+原题：647. Palindromic Substrings（回文子串）
+--- 卡 v2：🏢 大厂面试追问「最少切成几段回文」
+原题 数一数一共有几段回文 → 改成 把整串切成连着的几段、每段都是回文，交出最少切成几段
+面试官问：如果要把整串切成几段，每段都是回文，最少能切成几段？
+题目：给你一串字母 `s`。把它切成连在一起的几段，要求每一段都是回文（正着读、倒着读都一样，一个字母也算）。最少能切成几段？`s` 是空的就交出 0。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：可以这样说：先用原来的区间表花 O(n²) 算好每一段是不是回文，再做一维的 `parts`：每个结尾试所有开头，最后一段是回文就用 `parts[b] + 1`，取最小。总共时间 O(n²)，空间 O(n²)。面试官问「最少切几刀」时，刀数就是段数减 1。
+答案代码：
+```python
+class Solution:
+    def minPalindromePieces(self, s: str) -> int:
+        n = len(s)
+        if n == 0:
+            return 0
+
+        dp = [[False] * n for _ in range(n)]
+        parts = [0] * (n + 1)
+
+
+        for i in range(n):
+            dp[i][i] = True
+
+
+        for length in range(2, n + 1):
+            for i in range(n - length + 1):
+                j = i + length - 1
+                if length == 2:
+                    dp[i][j] = (s[i] == s[j])
+                else:
+                    dp[i][j] = (s[i] == s[j]) and dp[i + 1][j - 1]
+
+        for e in range(1, n + 1):
+            parts[e] = e
+            for b in range(e):
+                if dp[b][e - 1]:
+                    parts[e] = min(parts[e], parts[b] + 1)
+
+        return parts[n]
+```
+--- 卡 v3：🏢 大厂面试追问 2「跳着挑的回文有几种」
+原题 回文子串要连在一起（一段），数有几段 → 改成 回文可以不连在一起，从字符串里跳着挑字母（顺序不变），数有几种挑法（挑的位置不同就算不同）
+面试官问：如果回文不用连在一起，可以从字符串里跳着挑字母，一共有多少种挑法？
+题目：给你一个字符串 `s`。从里面挑出一些字母（至少 1 个，不用连在一起，顺序保持不变），如果挑出来的字母正着读、倒着读都一样，就是一个回文。挑的位置不同就算不同的挑法，哪怕挑出来的字母一样。交出一共有几种挑法。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：还是原题的区间动态规划：表 `dp[i][j]` 从短到长一段一段填，不过每格改成记个数。不挑左头加不挑右头，减去两个都不挑的（数重了），两头字母一样时再加上里面的挑法加 1。时间 O(n²)，空间 O(n²)。
+答案代码：
+```python
+class Solution:
+    def countPalSubseq(self, s: str) -> int:
+        n = len(s)
+        if n == 0:
+            return 0
+
+        dp = [[0] * n for _ in range(n)]
+
+
+        for i in range(n):
+            dp[i][i] = 1
+
+
+        for length in range(2, n + 1):
+            for i in range(n - length + 1):
+                j = i + length - 1
+                if length == 2:
+                    dp[i][j] = 3 if s[i] == s[j] else 2
+                else:
+                    dp[i][j] = dp[i + 1][j] + dp[i][j - 1] - dp[i + 1][j - 1]
+                    if s[i] == s[j]:
+                        dp[i][j] += dp[i + 1][j - 1] + 1
+
+        return dp[0][n - 1]
+```
+--- 卡 v5：🏢 大厂面试追问 3「范围里的回文有几段」
+原题 只数整个字符串里一共有多少个回文子串，只问一次 → 改成 有很多个询问，每个询问给一个范围 [l, r]，数这个范围之内有多少个回文子串
+面试官问：如果有很多个询问，每次问某一段范围里有多少个回文子串，怎么让每个询问都很快？
+题目：给你一串字母 `s`（至少 1 个字母）和很多询问 `queries`，每个询问是 [left, right]（位置从 0 开始，left <= right）。对每个询问，数一数 `s` 里第 left 到第 right 个字母这一范围之内，一共有多少个回文子串（位置不同就算不同的）。按询问的顺序交出每次的答案。
+参数：s、queries
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n²)
+「面试时这样说」原文：每个询问都重新数一遍，要 O(n²) 甚至更多，询问一多就太慢。关键一招是像二维前缀和那样用容斥，把每个范围的回文数提前算进 cnt 表：去掉左端 + 去掉右端 - 两端都去掉 + 自己。预处理时间 O(n²)、空间 O(n²)，之后每个询问 O(1)。
+答案代码：
+```python
+class Solution:
+    def countSubstrings(self, s: str, queries: List[List[int]]) -> List[int]:
+        n = len(s)
+        dp = [[False] * n for _ in range(n)]
+        cnt = [[0] * n for _ in range(n)]
+
+        for i in range(n):
+            dp[i][i] = True
+            cnt[i][i] = 1
+
+        for length in range(2, n + 1):
+            for i in range(n - length + 1):
+                j = i + length - 1
+                if length == 2:
+                    dp[i][j] = (s[i] == s[j])
+                else:
+                    dp[i][j] = (s[i] == s[j]) and dp[i + 1][j - 1]
+
+                cnt[i][j] = cnt[i + 1][j] + cnt[i][j - 1] - cnt[i + 1][j - 1]
+                if dp[i][j]:
+                    cnt[i][j] += 1
+
+        return [cnt[left][right] for left, right in queries]
+```
+--- 卡 v6：🧭 方向练习 1「最长回文取字典序小」
+原题 只数一共有几段回文，不管它们是哪几段 → 改成 不数个数了，交出最长的那一段回文本身；一样长的有好几段时，交字典序最小的
+面试官问：如果不数有几段回文，而是要交出最长的那一段（一样长就交字典序最小的），怎么做？
+题目：给你一个只有小写字母的字符串 `s`（可能是空串）。找出里面最长的回文子串（连在一起的一段，正着读、倒着读一样）。如果有好几段一样长，交出字典序最小的那一段（排在字典最前面的）。空串交出空串。比如 `s` 是 「babad」，bab 和 aba 一样长，交出 aba。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n³) · 空间 O(n²)
+「面试时这样说」原文：原题的判断表 `dp` 已经知道每一段是不是回文，数个数的加 1 换成「剪下这段，和目前最好的比」就行：更长的换掉，一样长就留字典序小的。判断是 O(n²)，比较字符串最坏再乘 n，所以时间最坏 O(n³)，空间 O(n²)；只想要 O(n²) 的话，改成记起点和长度，长度一样才比较。
+答案代码：
+```python
+class Solution:
+    def longestPalindrome(self, s: str) -> str:
+        n = len(s)
+        if n == 0:
+            return ""
+
+        dp = [[False] * n for _ in range(n)]
+        result = min(s)
+
+        for i in range(n):
+            dp[i][i] = True
+
+        for length in range(2, n + 1):
+            for i in range(n - length + 1):
+                j = i + length - 1
+                if length == 2:
+                    dp[i][j] = (s[i] == s[j])
+                else:
+                    dp[i][j] = (s[i] == s[j]) and dp[i + 1][j - 1]
+
+                if dp[i][j]:
+                    seg = s[i:j + 1]
+                    if length > len(result) or (length == len(result) and seg < result):
+                        result = seg
+
+        return result
+```
+--- 卡 v7：🧭 方向练习 2「马拉车数回文」
+原题 用 n×n 的判断表，每一段都查一次是不是回文，要 O(n²) → 改成 字符串长到 10 万个字母，要用马拉车算法在 O(n) 时间里数完
+面试官问：字符串长到 10 万个字母，O(n²) 的表格会超时，怎么在 O(n) 时间里数出回文子串的个数？
+题目：给你一个只有小写字母的字符串 `s`，数一数里面一共有多少个回文子串（连在一起的一段，正着读、倒着读一样，位置不同就算不同的）。`s` 可能长到 10 万个字母，两层循环会超时，要在 O(n) 时间里做完。比如 `s` 是 「aba」，回文有 a、b、a、aba，交出 4。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题的判断表要 n² 个格子，字符串一长就超时。马拉车的关键一招：字符之间插 #，用 p 记每个中心能扩多远；已经知道一个大回文，它里面的小回文照着镜像抄，只扩新的部分，右边界只会往右走，所以整串只比较 O(n) 次。时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def countSubstrings(self, s: str) -> int:
+        n = len(s)
+        if n == 0:
+            return 0
+
+        t = "#" + "#".join(s) + "#"
+        p = [0] * len(t)
+        result = 0
+
+        center = right = 0
+        for i in range(len(t)):
+            if i < right:
+                p[i] = min(right - i, p[2 * center - i])
+            while i - p[i] - 1 >= 0 and i + p[i] + 1 < len(t) and t[i - p[i] - 1] == t[i + p[i] + 1]:
+                p[i] += 1
+            if i + p[i] > right:
+                center, right = i, i + p[i]
+            result += (p[i] + 1) // 2
+
+        return result
+```
+--- 卡 u0：⬆️ 升级追问 1「很多个 k 的回文段数」
+原题 只数长度至少是一个固定的 `k` 的回文段，只问一次 → 改成 有一长串询问 `queries`，每个 `k` 问一次：长度至少是 `k` 的回文段有几段，每个询问交出一个答案
+面试官问：如果询问很多，每个 k 都问一遍长度至少是 k 的回文段有几段，你不想每次都重算，怎么改？
+题目：给你一串字母 `s`（可以是空的）和一个询问列表 `queries`，里面每个数 `k` 都至少是 1。对每个 `k`，数一数 `s` 里有几段回文（连在一起的一段，正着读、倒着读都一样），只数长度至少是 `k` 的，位置不同的段分开数。交出一个列表，第 i 个数是第 i 个询问的答案。
+参数：s、queries
+「面试时这样说」写的复杂度：时间 O(n² + q) · 空间 O(n²)
+「面试时这样说」原文：每个询问都重算一遍回文表，要 O(q·n²)。回文表和 k 其实没关系，我只算一次：dp 表里每找到一段回文，就在 cnt[它的长度] 上加 1；再从最长往短累加，cnt[L] 就是长度至少为 L 的段数，每个询问 O(1) 查表。总时间 O(n² + q)，空间 O(n²)。
+答案代码：
+```python
+class Solution:
+    def countSubstrings(self, s: str, queries: List[int]) -> List[int]:
+        n = len(s)
+        if n == 0:
+            return [0] * len(queries)
+
+        dp = [[False] * n for _ in range(n)]
+        cnt = [0] * (n + 2)
+
+        for i in range(n):
+            dp[i][i] = True
+        cnt[1] += n
+
+        for length in range(2, n + 1):
+            for i in range(n - length + 1):
+                j = i + length - 1
+                if length == 2:
+                    dp[i][j] = (s[i] == s[j])
+                else:
+                    dp[i][j] = (s[i] == s[j]) and dp[i + 1][j - 1]
+
+                if dp[i][j]:
+                    cnt[length] += 1
+
+        for length in range(n, 0, -1):
+            cnt[length] += cnt[length + 1]
+
+        return [cnt[min(k, n + 1)] for k in queries]
+```
+
+=== ID: decode-ways
+原题：91. Decode Ways（解码方法）
+--- 卡 v3：🏢 大厂面试追问 2「只用两个格子翻暗号」
+原题 解法用一整张表 `dp` 记下每个位置的翻法数，要 O(n) 的空间 → 改成 题目不变，但内存很小：不能用整张表，只能用固定的几个记事本，空间要降到 O(1)（字符串 `s` 至少有 1 个数字）
+面试官问：如果字符串特别长，内存很小，你能把额外空间降到 O(1) 吗？
+题目：一串数字 `s`（至少有 1 个数字）是用 1→A、2→B……26→Z 编出来的暗号，数一数有几种不同的方法把它翻译回字母。（06 这样 0 开头的不能翻，`0` 也不能单独翻。）内存很小：不能开一整张表，只能用固定的几个变量，所以要只用 O(1) 的额外空间。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：算第 i 位只用到前两位的结果，所以把整张表换成两个变量 `prev1`、`prev2`，每算完一位就往前挪一格。时间还是 O(n)，额外空间从 O(n) 降到 O(1)。这是动态规划里常见的滚动变量写法。
+答案代码：
+```python
+class Solution:
+    def numDecodingsLite(self, s: str) -> int:
+        n = len(s)
+        prev2 = 1
+        prev1 = 0
+
+
+        if n >= 1:
+            prev1 = 1 if s[0] != '0' else 0
+
+
+        for i in range(2, n + 1):
+            cur = 0
+
+            if s[i-1] != '0':
+                cur += prev1
+
+
+            num = int(s[i-2:i])
+            if 10 <= num <= 26:
+                cur += prev2
+
+            prev2, prev1 = prev1, cur
+
+        return prev1
+```
+--- 卡 v5：🏢 大厂面试追问 3「越读越大的暗号」
+原题 数一数一共有几种翻法，翻出来的字母之间没有任何要求 → 改成 只数翻出来的字母「越读越大」（每个字母都不比前一个字母小）的翻法
+面试官问：如果翻出来的字母还要求越读越大，你怎么在原来的表上多记一点东西来数？
+题目：一串数字 `s` 是用 1→A、2→B……26→Z 编出来的暗号，`0` 不能单独翻。一种翻法翻出来的字母，如果每个字母都不比它前面那个字母小（相等也行），就叫递增翻法。数一数一共有几种递增翻法，没有就交出 0。
+参数：s
+「面试时这样说」写的复杂度：时间 O(26n) · 空间 O(27n)
+「面试时这样说」原文：原来的表只记前 i 个数字有几种翻法，不知道最后一个字母是谁，没法检查越读越大。多记一维：dp[i][c] 是最后一个字母是第 c 个的方法数；新字母是第 d 个，就把前面 0 到 d 号格子加起来。字母只有 26 个，每个位置做 O(26) 次加法，时间 O(26n)，也就是 O(n)；表有 27 列，空间 O(27n)，也就是 O(n)。
+答案代码：
+```python
+class Solution:
+    def countRising(self, s: str) -> int:
+        n = len(s)
+        dp = [[0] * 27 for _ in range(n + 1)]
+        dp[0][0] = 1
+
+        if n >= 1:
+            if s[0] != '0':
+                dp[1][int(s[0])] = 1
+
+        for i in range(2, n + 1):
+            if s[i-1] != '0':
+                d = int(s[i-1])
+                dp[i][d] += sum(dp[i-1][:d+1])
+
+            num = int(s[i-2:i])
+            if 10 <= num <= 26:
+                dp[i][num] += sum(dp[i-2][:num+1])
+
+        return sum(dp[n])
+```
+--- 卡 v6：🧭 方向练习 1「答案太大要取余」
+原题 算出准确的翻法数，不用担心数会不会太大 → 改成 字符串可以很长，翻法数大到装不下，要把结果对 `MOD` 取余数后交出
+面试官问：如果字符串长到 10 万位，翻法数大得装不下，而题目只要它对 10^9+7 取余数，你怎么改？
+题目：一串数字 `s` 是用 1→A、2→B……26→Z 编出来的暗号，`0` 不能单独翻。字符串可能很长，翻法数会大到装不下，所以请把总共的翻法数对 1000000007（也就是 10^9+7）取余数后交出。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题的递推没问题，但翻法数像斐波那契数一样增长，10 万位的字符串会得到几万位的大数，又慢又占内存。加法可以先取余数再加，结果不变，所以每算完一格就取一次余数，数永远小于 10^9+7。时间 O(n)，空间 O(n)（只留前两格可以降到 O(1)）。
+答案代码：
+```python
+class Solution:
+    def numDecodingsMod(self, s: str) -> int:
+        MOD = 10**9 + 7
+        n = len(s)
+        dp = [0] * (n + 1)
+        dp[0] = 1
+
+        if n >= 1:
+            dp[1] = 1 if s[0] != '0' else 0
+
+        for i in range(2, n + 1):
+            if s[i-1] != '0':
+                dp[i] += dp[i-1]
+
+            num = int(s[i-2:i])
+            if 10 <= num <= 26:
+                dp[i] += dp[i-2]
+
+            dp[i] %= MOD
+
+        return dp[n]
+```
+--- 卡 v7：🧭 方向练习 2「带通配符的暗号」
+原题 字符串里每个字符都是确定的数字，每一位只有一种可能 → 改成 字符串里可以有 `*`，它能代表 `allowed` 里列出的任何一个数字，换成不同的数字要分开算
+面试官问：如果暗号里夹着 `*`，它可以代表几个数字中的任何一个，你怎么数翻法？
+题目：一串字符 `s` 是用 1→A、2→B……26→Z 编出来的暗号，里面的 `*` 可以代表 `allowed`（几个不同的数字写在一起，可能含 0）里的任何一个数字，换成不同的数字要分开算。`0` 不能单独翻。数一数总共有几种翻法。
+参数：s、allowed
+「面试时这样说」写的复杂度：时间 O(n·m²) · 空间 O(n)
+「面试时这样说」原文：原来每一步固定加 1 种选法，有了通配符，一个字符可能有好几种取值，就要「乘」选法数：单个字符数不是 0 的取值，相邻两个字符把每一对取值试一遍，数 10 到 26 之间的对数，再乘上前面的翻法数。设 `allowed` 有 m 个数字，时间 O(n·m²)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def numDecodingsStar(self, s: str, allowed: str) -> int:
+        n = len(s)
+        dp = [0] * (n + 1)
+        dp[0] = 1
+
+        if n >= 1:
+            now = allowed if s[0] == '*' else s[0]
+            dp[1] = len([d for d in now if d != '0'])
+
+        for i in range(2, n + 1):
+            now = allowed if s[i-1] == '*' else s[i-1]
+            dp[i] += dp[i-1] * len([d for d in now if d != '0'])
+
+            before = allowed if s[i-2] == '*' else s[i-2]
+            pairs = 0
+            for a in before:
+                for b in now:
+                    if 10 <= int(a + b) <= 26:
+                        pairs += 1
+            dp[i] += dp[i-2] * pairs
+
+        return dp[n]
+```
+--- 卡 v8：🧭 方向练习 3「切成越来越大的数」
+原题 把数字串翻成字母，一段一段只要能翻成字母就行，段与段之间没有大小要求 → 改成 把数字串切成若干个数（长度不限，不能以 `0` 开头），要求每个数都比前一个数严格大
+面试官问：如果要把数字串切成若干个数，并且每个数都要比前一个数大，一共有几种切法，你怎么算？
+题目：一串数字 `s`，把它切成若干段，每段是一个数（长度不限，不能以 `0` 开头）。要求从左到右每个数都比前一个数严格大（相等不行）。数一数一共有几种切法，不切也算一种（整串当一个数）。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n⁴) · 空间 O(n²)
+「面试时这样说」原文：原来只要知道前 i 个数字有几种翻法，现在新一段要和前一段比大小，就得多记「最后一段从哪里开始」，开一张二维表。枚举终点、起点和前一段的起点，每次比较还要看一遍数字，直接写时间 O(n⁴)，空间 O(n²)。想更快，可以用前缀和累加，再用最长公共前缀比大小，压到 O(n²)。
+答案代码：
+```python
+class Solution:
+    def countIncreasingCuts(self, s: str) -> int:
+        n = len(s)
+        dp = [0] * (n + 1)
+        last = [[0] * (n + 1) for _ in range(n + 1)]
+        dp[0] = 1
+
+        if n >= 1:
+            last[1][0] = 1 if s[0] != '0' else 0
+            dp[1] = last[1][0]
+
+        for i in range(2, n + 1):
+            for k in range(i):
+                if s[k] == '0':
+                    continue
+                if k == 0:
+                    last[i][0] = dp[0]
+                for p in range(k):
+                    if int(s[p:k]) < int(s[k:i]):
+                        last[i][k] += last[k][p]
+
+            dp[i] = sum(last[i])
+
+        return dp[n]
+```
+
+=== ID: coin-change
+原题：322. Coin Change（零钱兑换）
+--- 卡 v2：🏢 大厂面试追问「交出用了哪几枚」
+原题 只要交出最少要几枚硬币 → 改成 要交出枚数最少的凑法里，具体是哪几枚硬币（面值从小到大）
+面试官问：如果不光要最少几枚，还要交出具体用了哪几枚硬币呢？
+题目：给你几种面值的硬币 `coins`（面值都不一样，每种想用几枚都行）和要凑的钱数 `amount`（至少 1 元）。用最少枚数的硬币正好凑出 `amount` 元，把用到的每一枚硬币的面值从小到大排好交出来；凑不出来就交出 []。保证能凑出来时，枚数最少的凑法只有一种。
+参数：coins、amount
+「面试时这样说」写的复杂度：时间 O(amount × 硬币种数) · 空间 O(amount)
+「面试时这样说」原文：可以这样说：在原来的完全背包上多开一个数组，记「凑这么多钱时最后一枚是谁」，只在枚数变少时更新；最后从 amount 一路往回减，就拼出方案。时间 O(amount × 硬币种数)，空间 O(amount)。这种「记下从哪来，再倒着走回去」的办法，要交出方案的动态规划都能用。
+答案代码：
+```python
+class Solution:
+    def coinChangePlan(self, coins: list[int], amount: int) -> list[int]:
+        dp = [float('inf')] * (amount + 1)
+        dp[0] = 0
+        last = [0] * (amount + 1)
+
+
+        if amount >= 1:
+            for coin in coins:
+                if 1 - coin >= 0:
+                    dp[1] = min(dp[1], dp[1 - coin] + 1)
+                    last[1] = coin
+
+
+        for i in range(2, amount + 1):
+            for coin in coins:
+                if i >= coin:
+                    if dp[i - coin] + 1 < dp[i]:
+                        last[i] = coin
+                    dp[i] = min(dp[i], dp[i - coin] + 1)
+
+        if dp[amount] == float('inf'):
+            return []
+        plan = []
+        while amount > 0:
+            plan.append(last[amount])
+            amount -= last[amount]
+        return sorted(plan)
+```
+--- 卡 v3：🏢 大厂面试追问 2「按顺序凑钱有几种」
+原题 只问最少要几枚硬币，凑出 `amount` 元 → 改成 数一数一共有几种凑法，先放哪枚硬币、后放哪枚也分开算（顺序不同就算不同的凑法）
+面试官问：如果不问最少几枚，而是问一共有多少种凑法呢？
+题目：给你几种不同面值的硬币 `coins`（每种面值的硬币都有无数枚）和一个金额 `amount`。把硬币一枚一枚往桌上放，正好凑出 `amount` 元。放的顺序不同就算不同的凑法（比如先放 1 元再放 2 元，和先放 2 元再放 1 元，是两种）。交出一共有几种凑法，凑不出来就交出 0。
+参数：coins、amount
+「面试时这样说」写的复杂度：时间 O(amount×k) · 空间 O(amount)
+「面试时这样说」原文：还是原题的动态规划：`dp[i]` 看最后一枚放哪种硬币。不过这次不取最小，而是把 `dp[i - coin]` 全部加起来，起点是 `dp[0] = 1`。这里放的先后顺序算不同的凑法；顺序不算的话，要把两层循环换个位置。时间 O(amount×k)，空间 O(amount)，k 是硬币种数。
+答案代码：
+```python
+class Solution:
+    def coinWays(self, coins: list[int], amount: int) -> int:
+        dp = [0] * (amount + 1)
+        dp[0] = 1
+
+
+        if amount >= 1:
+            for coin in coins:
+                if 1 - coin >= 0:
+                    dp[1] += dp[1 - coin]
+
+
+        for i in range(2, amount + 1):
+            for coin in coins:
+                if i >= coin:
+                    dp[i] += dp[i - coin]
+
+        return dp[amount]
+```
+--- 卡 v5：🏢 大厂面试追问 3「硬币数量有限」
+原题 每种面值的硬币想用多少枚都行，用不完 → 改成 每种面值的硬币只有有限的几枚（`counts` 里写着），用光就没有了
+面试官问：如果每种面值的硬币只有有限的几枚，凑出 amount 元最少要几枚？
+题目：`coins` 是有哪些面值的硬币（面值各不相同），`counts` 是每种面值各有几枚（和 `coins` 一一对应，有的可能是 0 枚），用光就没了。要凑出正好 `amount` 元，最少要几枚硬币？凑不出来就交出 -1。
+参数：coins、counts、amount
+「面试时这样说」写的复杂度：时间 O(amount × 硬币总枚数) · 空间 O(amount)
+「面试时这样说」原文：原题默认每种硬币用不完，顺着填 dp。有数量限制后，同一种硬币放几次要管住。关键一招是把每种硬币的「放一次」重复 cnt 遍，每遍倒着填 dp，保证这一遍里它最多放一枚，这就是 0/1 背包。时间 O(amount × 硬币总枚数)，空间 O(amount)。
+答案代码：
+```python
+class Solution:
+    def coinChange(self, coins: list[int], counts: list[int], amount: int) -> int:
+        dp = [float('inf')] * (amount + 1)
+        dp[0] = 0
+
+        for coin, cnt in zip(coins, counts):
+            for _ in range(cnt):
+                for i in range(amount, coin - 1, -1):
+                    dp[i] = min(dp[i], dp[i - coin] + 1)
+
+        return -1 if dp[amount] == float('inf') else dp[amount]
+```
+--- 卡 v6：🧭 方向练习 1「三角形数硬币」
+原题 硬币的面值是题目直接给的一个列表 `coins` → 改成 不给硬币列表，硬币面值是按规则生成的：1、3、6、10、15……（第 k 个是 1 加到 k）
+面试官问：如果硬币不是给你的，而是按规则生成（比如 1、3、6、10 这样的三角形数），你怎么改？
+题目：有无限多枚硬币，面值是所有三角形数：1、3、6、10、15……（第 k 个面值是 1+2+…+k）。凑出正好 `amount` 元，最少要几枚硬币？
+参数：amount
+「面试时这样说」写的复杂度：时间 O(amount·√amount) · 空间 O(amount)
+「面试时这样说」原文：三角形数第 k 个约是 k²/2，所以不超过 amount 的面值只有 O(√amount) 个，生成它们也只要这么多步。然后套原来的递推：每一格试每种硬币，时间 O(amount·√amount)，表占空间 O(amount)。
+答案代码：
+```python
+class Solution:
+    def minTriangleCoins(self, amount: int) -> int:
+        coins = []
+        k = 1
+        while k * (k + 1) // 2 <= amount:
+            coins.append(k * (k + 1) // 2)
+            k += 1
+
+        dp = [float('inf')] * (amount + 1)
+        dp[0] = 0
+
+        if amount >= 1:
+            for coin in coins:
+                if 1 - coin >= 0:
+                    dp[1] = min(dp[1], dp[1 - coin] + 1)
+
+        for i in range(2, amount + 1):
+            for coin in coins:
+                if i >= coin:
+                    dp[i] = min(dp[i], dp[i - coin] + 1)
+
+        return -1 if dp[amount] == float('inf') else dp[amount]
+```
+--- 卡 v8：🧭 方向练习 3「金额特别大」
+原题 `amount` 不大，开得下一张 `amount` 那么长的表 → 改成 `amount` 大到 10^9，硬币面值却都很小（最大面值 `big`），整张表开不下
+面试官问：如果金额大到 10^9，而硬币面值都很小，整张表开不下，你怎么办？
+题目：有几种面值的硬币 `coins`（每种想用几枚都行，面值都不超过 100）。要凑出正好 `amount` 元，`amount` 可以大到 10^9，最少要几枚硬币？凑不出来就交出 -1。
+参数：coins、amount
+「面试时这样说」写的复杂度：时间 O(big²·硬币种数) · 空间 O(big²)
+「面试时这样说」原文：表有 amount 格，amount 到 10^9 就开不下也算不完。最大面值 big 最划算：最优凑法里其他硬币不到 big 枚，加起来不到 big²，其余全是最大面值。先扣掉大部分最大面值，只对不到 big² + big 元的一小段做递推，时间 O(big²·硬币种数)，空间 O(big²)，和 amount 无关。
+答案代码：
+```python
+class Solution:
+    def coinChange(self, coins: list[int], amount: int) -> int:
+        big = max(coins)
+        limit = big * big
+        saved = 0
+        if amount > limit + big:
+            saved = (amount - limit) // big
+            amount -= saved * big
+
+        dp = [float('inf')] * (amount + 1)
+        dp[0] = 0
+
+        if amount >= 1:
+            for coin in coins:
+                if 1 - coin >= 0:
+                    dp[1] = min(dp[1], dp[1 - coin] + 1)
+
+        for i in range(2, amount + 1):
+            for coin in coins:
+                if i >= coin:
+                    dp[i] = min(dp[i], dp[i - coin] + 1)
+
+        return -1 if dp[amount] == float('inf') else dp[amount] + saved
+```
+
+=== ID: maximum-product-subarray
+原题：152. Maximum Product Subarray（乘积最大子数组）
+--- 卡 v2：🏢 大厂面试追问「乘积为正的最长一段」
+原题 找乘积最大的一段，交出这个乘积 → 改成 找乘积是正数（大于 0）的一段，交出它最长有几个数
+面试官问：如果不问乘积多大，而是问乘积是正数的一段最长有几个数呢？
+题目：给你一排整数 `nums`（至少 1 个数，可能有负数和 0）。找一段连在一起的数，让它们乘起来是正数（大于 0），交出这样的一段最长有几个数；一段也找不到就交出 0。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：还是原题同时记最大和最小的思路，只是改记两个长度：以当前数结尾、乘积为正和为负的最长长度。正数时两个都加 1，负数时两个对调再加 1，0 就清零。一遍扫完，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def getMaxLen(self, nums: list[int]) -> int:
+        if not nums:
+            return 0
+
+        max_res = 1 if nums[0] > 0 else 0
+        cur_max = 1 if nums[0] > 0 else 0
+        cur_min = 1 if nums[0] < 0 else 0
+
+        for i in range(2, len(nums) + 1):
+            num = nums[i - 1]
+            prev_max = cur_max
+
+            if num > 0:
+                cur_max = prev_max + 1
+                cur_min = cur_min + 1 if cur_min > 0 else 0
+            elif num < 0:
+                cur_max = cur_min + 1 if cur_min > 0 else 0
+                cur_min = prev_max + 1
+            else:
+                cur_max, cur_min = 0, 0
+
+            max_res = max(max_res, cur_max)
+
+        return max_res
+```
+--- 卡 v3：🏢 大厂面试追问 2「数流进来每步最大乘积」
+原题 整排数都给你了，只交出最后的一个最大乘积 → 改成 数是一个一个流进来的，每进来一个数就要说出「到现在为止」乘积最大的一段的乘积，交出这一排答案
+面试官问：如果数是一个一个流进来的，每来一个数你都要说出当前最大乘积，怎么办？
+题目：一排整数 `nums` 是一个一个流进来的。每进来一个数，都要说出「到现在为止收到的数里，连在一起的一段（至少 1 个数）乘起来最大是多少」。把每一步说出的答案按顺序排成一排交出。没有数时交出 []。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原来的解法只用 `cur_max`、`cur_min`、`max_res` 三个变量，本来就是一个数一个数往后看的，所以天然适合数据流。每来一个数更新这三个变量，当前的 `max_res` 就是答案。每个数 O(1) 时间，整体 O(n)，不算存答案的话空间是 O(1)。
+答案代码：
+```python
+class Solution:
+    def maxProductStream(self, nums: list[int]) -> list[int]:
+        if not nums:
+            return []
+
+        max_res = nums[0]
+        cur_max = nums[0]
+        cur_min = nums[0]
+        answers = [max_res]
+
+        for i in range(2, len(nums) + 1):
+            num = nums[i - 1]
+            prev_max = cur_max
+
+            cur_max = max(prev_max * num, cur_min * num, num)
+            cur_min = min(prev_max * num, cur_min * num, num)
+
+            max_res = max(max_res, cur_max)
+            answers.append(max_res)
+
+        return answers
+```
+--- 卡 v5：🏢 大厂面试追问 3「乘积最大的是哪一段」
+原题 只要交出最大的乘积是多少 → 改成 要交出乘积最大的那一段在哪里：起点和终点的位置（保证只有一段）
+面试官问：如果不光要最大的乘积，还要说出是哪一段（起点和终点），怎么一遍扫描就记下来？
+题目：给你一排整数 `nums`（至少 1 个）。找连在一起的一段，让它们乘起来最大。交出这一段的位置 [起点, 终点]（位置从 0 开始数，两头都算）。保证乘积最大的那一段只有一段。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原做法只记最大、最小乘积的数值，不知道它们从哪里开始。关键一招是让最大、最小乘积各带上自己的起点：新乘积从旧最大乘新数、旧最小乘新数、新数自己三个里挑，起点跟着胜出的那个走；总记录刷新时同时记下起点和终点。一遍扫描，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maxProduct(self, nums: list[int]) -> list[int]:
+        if not nums:
+            return []
+
+        max_res = nums[0]
+        res_l = 0
+        res_r = 0
+        cur_max = nums[0]
+        cur_min = nums[0]
+        max_l = 0
+        min_l = 0
+
+        for i in range(2, len(nums) + 1):
+            num = nums[i - 1]
+            a = (cur_max * num, max_l)
+            b = (cur_min * num, min_l)
+            c = (num, i - 1)
+
+            cur_max, max_l = max(a, b, c)
+            cur_min, min_l = min(a, b, c)
+
+            if cur_max > max_res:
+                max_res = cur_max
+                res_l, res_r = max_l, i - 1
+
+        return [res_l, res_r]
+```
+--- 卡 v6：🧭 方向练习 1「两段连续和最大」
+原题 找一段连在一起的数，让它们乘起来最大 → 改成 不求乘积，求两段互不重叠的连续一段，让两段的和加起来最大（数里正负都有）
+面试官问：如果不求乘积，改成求连续一段的和，并且要两段互不重叠、加起来最大，你怎么做？
+题目：给你一排整数 `nums`（有正有负）。找两段互不重叠的连续的数（每段至少 1 个数），让两段的和加起来最大，交出这个最大的和。不到 2 个数时交出 0。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：乘积要同时记最大和最小，加法没有负负得正，只记「以当前位置结尾的最大和」就行：接着前面或自己重新开始。两段不重叠，就枚举中间的分界线：从左往右扫一遍存下每个位置左边最好的一段，再从右往左扫一遍，加上右边最好的一段，取最大。时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def maxTwoRuns(self, nums: list[int]) -> int:
+        if len(nums) < 2:
+            return 0
+
+        n = len(nums)
+        left = [0] * n
+        max_res = nums[0]
+        cur_max = nums[0]
+        left[0] = nums[0]
+
+        for i in range(2, len(nums) + 1):
+            num = nums[i - 1]
+            cur_max = max(cur_max + num, num)
+            max_res = max(max_res, cur_max)
+            left[i - 1] = max_res
+
+        max_res = nums[n - 1]
+        cur_max = nums[n - 1]
+        best = float('-inf')
+
+        for i in range(n - 1, 0, -1):
+            best = max(best, left[i - 1] + max_res)
+            num = nums[i - 1]
+            cur_max = max(cur_max + num, num)
+            max_res = max(max_res, cur_max)
+
+        return best
+```
+--- 卡 v7：🧭 方向练习 2「小于 k 的最大乘积」
+原题 数里正负都有，找的是乘积最大的一段，没有任何上限 → 改成 数都是正整数，每个都比 `k` 小；在乘积严格小于 `k` 的连续段里，找乘积最大的那一段
+面试官问：如果要在乘积小于 `k` 的连续段里找乘积最大的，而且数都是正整数，你怎么找？
+题目：给你一排正整数 `nums`，每个数都比 `k` 小。在所有乘积严格小于 `k` 的连续一段（至少 1 个数）里，找乘积最大的那一段，交出这个乘积。没有数时交出 0。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：正整数的乘积随着窗口变长只会变大，所以用滑动窗口：右边进一个数就乘上去，乘积不小于 k 就从左边除掉数。左右两个位置各只往右走，最多走 n 步。时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maxProductBelow(self, nums: list[int], k: int) -> int:
+        if not nums:
+            return 0
+
+        max_res = nums[0]
+        cur_max = nums[0]
+        left = 0
+
+        for i in range(2, len(nums) + 1):
+            num = nums[i - 1]
+            cur_max *= num
+
+            while cur_max >= k:
+                cur_max //= nums[left]
+                left += 1
+
+            max_res = max(max_res, cur_max)
+
+        return max_res
+```
+--- 卡 v8：🧭 方向练习 3「圈上的最大乘积」
+原题 数组是一条直线，连续的一段不能绕过末尾回到开头 → 改成 数组首尾相连成圈，连续一段可以绕过末尾接到开头（每个数最多用一次）
+面试官问：如果数组首尾相连成圈，连续的一段可以绕过末尾接到开头，最大乘积怎么算？
+题目：一排整数 `nums`（可以有负数和 0）首尾相连围成一圈。从圈上任意位置开始，往后连续取一段（至少 1 个数，可以绕过末尾接到开头，每个数最多取一次），让它们乘起来最大，交出这个乘积。没有数时交出 0。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：圈上的一段要么不绕过末尾，要么绕过末尾。不绕的就是原题的做法。绕过去的一段是「末尾一截 × 开头一截」，枚举分界位置，开头一截用前缀乘积的最大和最小去乘后缀乘积（有负数，所以两个都要试）。一遍扫描加一遍后缀，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def maxProductCircular(self, nums: list[int]) -> int:
+        if not nums:
+            return 0
+
+        max_res = nums[0]
+        cur_max = nums[0]
+        cur_min = nums[0]
+
+        for i in range(2, len(nums) + 1):
+            num = nums[i - 1]
+            prev_max = cur_max
+
+            cur_max = max(prev_max * num, cur_min * num, num)
+            cur_min = min(prev_max * num, cur_min * num, num)
+
+            max_res = max(max_res, cur_max)
+
+        suf = [1] * (len(nums) + 1)
+        for j in range(len(nums) - 1, 0, -1):
+            suf[j] = suf[j + 1] * nums[j]
+
+        pre = nums[0]
+        pre_hi = nums[0]
+        pre_lo = nums[0]
+        for j in range(1, len(nums)):
+            max_res = max(max_res, pre_hi * suf[j], pre_lo * suf[j])
+            pre *= nums[j]
+            pre_hi = max(pre_hi, pre)
+            pre_lo = min(pre_lo, pre)
+
+        return max_res
+```
+

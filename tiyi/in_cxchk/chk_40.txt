@@ -1,0 +1,2554 @@
+=== ID: ext-minimum-number-of-visited-cells-in-a-grid
+原题：2617. Minimum Number of Visited Cells in a Grid（网格图中最少访问的格子数）
+--- 卡 v2：🏢 大厂面试追问「每一格的最少格数」
+原题 只交出走到右下角最少经过几格 → 改成 交出一整张表：每一格写走到那里最少经过几格，走不到的写 -1
+面试官问：如果要你把走到每一格最少经过几格都算出来，交出一整张表呢？
+题目：网格 `grid` 里每格的数，是从这里最多能往右或往下跳几格（至少跳 1 格）。从左上角出发，交出一张和网格一样大的表：每一格写上走到这一格最少要经过几个格子（起点和这一格都算），走不到的写 -1。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n×log(m+n)) · 空间 O(m×n)
+「面试时这样说」原文：可以这样说：这个动态规划本来就按顺序算出了每一格的答案，只是原来只交出右下角。开一张表把每格的结果存下来就行，走不到的留 -1。时间还是 O(m×n×log(m+n))，空间 O(m×n)。表建好以后，问任何一格都能 O(1) 回答。
+答案代码：
+```python
+class Solution:
+    def minimumVisitedTable(self, grid: List[List[int]]) -> List[List[int]]:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        row_heaps = []
+        for i in range(rows):
+            row_heaps.append([])
+        col_heaps = []
+        for j in range(cols):
+            col_heaps.append([])
+        table = [[-1] * cols for _ in range(rows)]
+
+        for i in range(rows):
+            for j in range(cols):
+                if i == 0 and j == 0:
+                    steps = 1
+                else:
+                    steps = float('inf')
+
+                    row_heap = row_heaps[i]
+                    while row_heap and row_heap[0][1] < j:
+                        heapq.heappop(row_heap)
+                    if row_heap:
+                        steps = row_heap[0][0] + 1
+
+                    col_heap = col_heaps[j]
+                    while col_heap and col_heap[0][1] < i:
+                        heapq.heappop(col_heap)
+                    if col_heap:
+                        steps = min(steps, col_heap[0][0] + 1)
+                if steps < float('inf'):
+                    heapq.heappush(row_heaps[i], (steps, j + grid[i][j]))
+                    heapq.heappush(col_heaps[j], (steps, i + grid[i][j]))
+                    table[i][j] = steps
+
+        return table
+```
+--- 卡 v3：🏢 大厂面试追问 2「k 格以内能走到几个」
+原题 只交出走到右下角最少要经过几格（一个数） → 改成 数一数：有几个格子能在经过不超过 `k` 格的情况下走到（一个数）
+面试官问：如果不是问走到右下角要几格，而是问经过不超过 k 格能走到多少个格子，怎么改？
+题目：给你一个网格 `grid` 和一个数 `k`。从左上角出发，站在格子 (i, j) 时，可以往右或往下跳，最多跳 `grid[i][j]` 格（至少 1 格）。走到一个格子要经过的格子数，起点和它自己都算。问有几个格子能在经过不超过 `k` 格的情况下走到（起点算，走不到的不算）。
+参数：grid、k
+「面试时这样说」写的复杂度：时间 O(mn log(mn)) · 空间 O(mn)
+「面试时这样说」原文：还是原题的「每行每列一个堆」：每个格子的最少格数 `steps` 照旧算，算好以后只多一句，不超过 `k` 就把计数加 1。每个格子最多进出两个堆各一次，时间 O(mn log(mn))，空间 O(mn)。
+答案代码：
+```python
+class Solution:
+    def countWithinK(self, grid: List[List[int]], k: int) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        row_heaps = []
+        for i in range(rows):
+            row_heaps.append([])
+        col_heaps = []
+        for j in range(cols):
+            col_heaps.append([])
+
+        total = 0
+        for i in range(rows):
+            for j in range(cols):
+                if i == 0 and j == 0:
+                    steps = 1
+                else:
+                    steps = float('inf')
+
+                    row_heap = row_heaps[i]
+                    while row_heap and row_heap[0][1] < j:
+                        heapq.heappop(row_heap)
+                    if row_heap:
+                        steps = row_heap[0][0] + 1
+
+                    col_heap = col_heaps[j]
+                    while col_heap and col_heap[0][1] < i:
+                        heapq.heappop(col_heap)
+                    if col_heap:
+                        steps = min(steps, col_heap[0][0] + 1)
+                if steps < float('inf'):
+                    heapq.heappush(row_heaps[i], (steps, j + grid[i][j]))
+                    heapq.heappush(col_heaps[j], (steps, i + grid[i][j]))
+                if steps <= k:
+                    total += 1
+
+
+        return total
+```
+--- 卡 v7：🧭 方向练习 2「翻墙迷宫」
+原题 有些格子是墙，墙就是过不去，只能绕开 → 改成 每次紧挨着是墙时，可以翻过去落到墙另一边的空格，整趟最多翻 `k` 次
+面试官问：如果有些格子是墙，但整趟最多能翻过 k 堵墙，怎么在广度优先里把「翻了几次」也管起来？
+题目：给你一张方格图 `grid`，0 是空地，1 是墙。从左上角走到右下角，每一步有两种走法：走到上下左右紧挨着的空格；或者紧挨着是一堵墙时，沿同一个方向翻过去，落到墙另一边紧挨着的空格上（只翻一堵墙，算走一步，墙那格不算经过）。整趟最多翻 `k` 次。问最少经过几个格子（起点终点都算）？走不到交出 -1。保证两个角都是空地。
+参数：grid、k
+「面试时这样说」写的复杂度：时间 O(mnk) · 空间 O(mnk)
+「面试时这样说」原文：广度优先的状态从「在哪个格子」扩成「在哪个格子、已翻了几次墙」，同一个格子翻的次数不同要分开记。状态一共 m×n×(k+1) 个，每个只进队一次、每个试四个方向，时间 O(mnk)，`dist` 表和队列的空间也是 O(mnk)。
+答案代码：
+```python
+class Solution:
+    def minimumVisitedCells(self, grid: List[List[int]], k: int) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        dist = []
+        for i in range(rows):
+            dist.append([])
+            for j in range(cols):
+                if i == 0 and j == 0:
+                    steps = 1
+                else:
+                    steps = float('inf')
+                dist[i].append([steps] + [float('inf')] * k)
+
+        queue = deque([(0, 0, 0)])
+        while queue:
+            i, j, t = queue.popleft()
+            for di, dj in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                ni = i + di
+                nj = j + dj
+                nt = t
+                if 0 <= ni < rows and 0 <= nj < cols and grid[ni][nj] == 1:
+                    ni += di
+                    nj += dj
+                    nt += 1
+                if 0 <= ni < rows and 0 <= nj < cols and grid[ni][nj] == 0 and nt <= k:
+                    if dist[ni][nj][nt] == float('inf'):
+                        dist[ni][nj][nt] = dist[i][j][t] + 1
+                        queue.append((ni, nj, nt))
+
+        steps = min(dist[rows - 1][cols - 1])
+        if steps == float('inf'):
+            return -1
+        return steps
+```
+
+=== ID: ext-largest-element-in-an-array-after-merge-operations
+原题：2789. Largest Element in an Array after Merge Operations（合并后数组中的最大元素）
+--- 卡 v2：🏢 大厂面试追问「每一段后缀的答案」
+原题 只问整串数合并以后，最大的数最大是多少 → 改成 对每个位置 i 都问：只拿从 i 到最后这一段来玩，最大的数最大是多少；交出一排答案
+面试官问：如果要问很多次：从第 i 个数开始到最后的这一段单独拿出来，最大能并出几？
+题目：给你一串正整数 `nums`。合并规则和原题一样：一个数不比右边紧挨着的数大，就能把它加进右边那个数，想并几次都行。对每个位置 i（从 0 开始数），只拿从 i 到最后这一段来玩，最后最大的数最大是多少？按位置顺序交出这一排答案。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：贪心是从右往左做的，滚到第 i 个数时，`best` 恰好就是从 i 开始那段后缀的答案，所以一边滚一边存下来，最后翻转。一遍扫完，时间 O(n)，空间 O(n) 存答案，之后每次询问都是 O(1)。
+答案代码：
+```python
+class Solution:
+    def maxArrayValueSuffixes(self, nums: List[int]) -> List[int]:
+        current = nums[-1]
+        best = current
+        answers = [best]
+        for i in range(len(nums) - 2, -1, -1):
+            if nums[i] <= current:
+                current = current + nums[i]
+            else:
+                current = nums[i]
+            best = max(best, current)
+            answers.append(best)
+        answers.reverse()
+        return answers
+```
+--- 卡 v3：🏢 大厂面试追问 2「最少还剩几个数」
+原题 问合并以后，最大的数最大能是多少 → 改成 问一直并到不能再并为止，最少还剩下几个数
+面试官问：如果不问最大的数，而是问一直并到不能再并时，最少还剩几个数，怎么改？
+题目：给你一串正整数 `nums`。可以做任意多次这样的操作：选一个不是最后一个的位置，如果这个数不比它右边紧挨着的数大，就把它加到右边那个数上，再把它删掉。一直并到不能再并为止，问最少还能剩下几个数。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：还是原题的「从右往左滚雪球」：能并进雪球的就并，并不进去的数只能自己留下来，再开一个新雪球。所以每换一次雪球，剩下的数就多一个，数一数换了几次就行。只扫一遍，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def minPieces(self, nums: List[int]) -> int:
+        current = nums[-1]
+        pieces = 1
+        for i in range(len(nums) - 2, -1, -1):
+            if nums[i] <= current:
+                current = current + nums[i]
+            else:
+                current = nums[i]
+                pieces += 1
+        return pieces
+```
+--- 卡 v5：🏢 大厂面试追问 3「最多合并 k 次」
+原题 合并的次数没有限制，想并几次都行 → 改成 最多只能合并 `k` 次（也可以一次都不并）
+面试官问：如果最多只能合并 k 次，一个雪球一路滚到底就会超次数，怎么改才能得到最大的数？
+题目：给你一串正整数 `nums` 和一个整数 `k`。每次合并可以挑一个位置 i，要求 `nums[i]` 不比 nums[i + 1] 大，把 `nums[i]` 加到 nums[i + 1] 上，再把 `nums[i]` 删掉。最多合并 `k` 次（可以不并）。交出最后数组里最大的数最大能是多少。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n·k) · 空间 O(1)
+「面试时这样说」原文：原题的雪球一路滚到底，合并次数可能超过 k。关键一招：让每个位置轮流当雪球的终点，从它往左最多并 k 个数，碰到并不进来的数就停；并进一个数就是一次合并，所以最多合并 k 次。每个终点最多看 k 个数，时间 O(n·k)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maxArrayValueWithin(self, nums: List[int], k: int) -> int:
+        best = 0
+        for end in range(len(nums)):
+            current = nums[end]
+            for i in range(end - 1, max(end - k, 0) - 1, -1):
+                if nums[i] <= current:
+                    current = current + nums[i]
+                else:
+                    break
+            best = max(best, current)
+        return best
+```
+--- 卡 v6：🧭 方向练习 1「合成一堆的最小代价」
+原题 一个数只要不比右边的大就能并进去，合并不用付任何代价 → 改成 每次合并相邻两堆要付这两堆之和，左堆不比右堆大才能合，求合成一堆的最小总代价
+面试官问：如果每次合并相邻两堆都要付出两堆之和的代价，求合成一堆的最小总代价，原来从右往左的贪心还行吗？
+题目：有一排石堆，大小是 `nums`（都是正整数）。每次可以把相邻的两堆合成一堆，并付出这两堆大小之和作为代价；规矩和原题一样：只有左边那堆不比右边那堆大时才能合。要把整排合成一堆，一共最少要付出多少代价？合不成一堆交出 -1。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n³) · 空间 O(n²)
+「面试时这样说」原文：贪心只看眼前，先并哪两堆会影响后面付的代价，所以改成区间动态规划：cost[i][j] 是把第 i 到 j 堆合成一堆的最小代价，枚举最后一次合并的切口，用前缀和 O(1) 算两块的和并检查左不比右大。一共 O(n²) 个状态，每个枚举 O(n) 个切口，时间 O(n³)，空间 O(n²)。
+答案代码：
+```python
+class Solution:
+    def minMergeCost(self, nums: List[int]) -> int:
+        n = len(nums)
+        prefix = [0]
+        for number in nums:
+            prefix.append(prefix[-1] + number)
+
+        cost = []
+        for i in range(n):
+            cost.append([float('inf')] * n)
+            cost[i][i] = 0
+
+        for i in range(len(nums) - 2, -1, -1):
+            for j in range(i + 1, n):
+                for m in range(i, j):
+                    left = prefix[m + 1] - prefix[i]
+                    right = prefix[j + 1] - prefix[m + 1]
+                    if left <= right:
+                        current = cost[i][m] + cost[m + 1][j] + left + right
+                        cost[i][j] = min(cost[i][j], current)
+
+        best = cost[0][n - 1]
+        if best == float('inf'):
+            return -1
+        else:
+            return best
+```
+--- 卡 v7：🧭 方向练习 2「分成k段最大段最小」
+原题 合并的次数不限，目标是让合并后最大的那个数尽量大 → 改成 把相邻的数合并成正好 k 段，让和最大的那一段尽量小
+面试官问：如果要把这排数合并成正好 k 段，并且让和最大的那一段尽量小，不再是求一个最大的数，该怎么想？
+题目：`nums` 是一排正整数。把它切成正好 `k` 段，每段是连续的几个数，每个数只属于一段，每段合并成它们的和。要让这 `k` 个和里最大的那个尽量小，问最小是多少？保证 `k` 不超过 `nums` 的长度。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n log(总和)) · 空间 O(1)
+「面试时这样说」原文：直接试所有分法太慢。答案（最大段和）越大越容易分成不超过 k 段，有这种单调性，就对答案二分：猜一个上限，从左往右贪心地装，数段数。每次检查 O(n)，二分 O(log(总和)) 次，时间 O(n log(总和))，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def minLargest(self, nums: List[int], k: int) -> int:
+        low = max(nums)
+        high = sum(nums)
+        best = high
+        while low <= high:
+            mid = (low + high) // 2
+            segments = 1
+            current = nums[0]
+            for i in range(1, len(nums)):
+                if current + nums[i] <= mid:
+                    current = current + nums[i]
+                else:
+                    current = nums[i]
+                    segments = segments + 1
+            if segments <= k:
+                best = mid
+                high = mid - 1
+            else:
+                low = mid + 1
+        return best
+```
+--- 卡 u0：⬆️ 升级追问 1「交出具体的切法」
+原题 切成正好 `k` 段，只交出最大那一段的和最小是多少（一个数） → 改成 还要交出一种具体的切法：按顺序的 `k` 个段和，有好几种时选前面的段尽量长的
+面试官问：刚才只问最大段和最小是多少，如果还要你交出具体切成哪几段，怎么做？
+题目：`nums` 是一排正整数，把它切成正好 `k` 段，每段是连着的几个数，每段合并成它们的和，要让最大的那个和尽量小。请交出切法：`k` 个段和按顺序排成的列表。有好几种切法时，选第一段最长的；第一段一样长，就选第二段最长的，依此类推。保证 `k` 不超过 `nums` 的长度。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n log(总和)) · 空间 O(k)
+「面试时这样说」原文：只交出一个数还不够，要给具体方案。先二分猜最大段和：每猜一次，从左到右贪心数最少要切几段，不超过 k 段就能更小，得到最小上限 best。有了它，再从左往右切一遍，每段尽量长，同时给后面每段至少留一个数，就切出唯一的方案。二分约 log(总和) 轮，每轮 O(n)，总时间 O(n log(总和))，空间 O(k)。
+答案代码：
+```python
+class Solution:
+    def splitLargest(self, nums: List[int], k: int) -> List[int]:
+        low = max(nums)
+        high = sum(nums)
+        best = high
+        while low <= high:
+            mid = (low + high) // 2
+            segments = 1
+            current = nums[0]
+            for i in range(1, len(nums)):
+                if current + nums[i] <= mid:
+                    current = current + nums[i]
+                else:
+                    current = nums[i]
+                    segments = segments + 1
+            if segments <= k:
+                best = mid
+                high = mid - 1
+            else:
+                low = mid + 1
+
+        sums = []
+        start = 0
+        for part in range(k):
+            current = 0
+            end = start
+            while end < len(nums) - (k - part - 1) and current + nums[end] <= best:
+                current = current + nums[end]
+                end = end + 1
+            sums.append(current)
+            start = end
+        return sums
+```
+
+=== ID: ext-maximum-number-of-jumps-to-reach-the-last-index
+原题：2770. Maximum Number of Jumps to Reach the Last Index（达到末尾下标所需的最大跳跃次数）
+--- 卡 v2：🏢 大厂面试追问「跳得最多的路线」
+原题 交出跳到最后一格最多能跳几次（一个数） → 改成 交出跳得最多的那条路线：依次落脚的位置；跳不到就交出 []
+面试官问：如果不光要次数，还要你交出具体怎么跳，落在哪些格子上呢？
+题目：从第 0 格出发只能往右跳，两格上的数相差不超过 `target` 才能跳。找一条跳到最后一格、跳的次数最多的路线，交出依次落脚的位置（包括 0 和最后一格）。有好几条一样多时：从最后一格倒着往回看，每一步都选最靠左的那一格。跳不到就交出 []。
+参数：nums、target
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n)
+「面试时这样说」原文：可以这样说：还是 O(n²) 的动态规划，多开一个 `came_from` 数组，记每格最优的前一格；算完从终点往回走、再翻转，就得到路线。时间 O(n²)，空间 O(n)。这是动态规划要「交出方案」时最常用的办法。
+答案代码：
+```python
+class Solution:
+    def maximumJumpsPath(self, nums: List[int], target: int) -> List[int]:
+        n = len(nums)
+
+        jumps = [-1] * n
+        jumps[0] = 0
+        came_from = [-1] * n
+        for j in range(1, n):
+            for i in range(j):
+                if jumps[i] == -1:
+                    continue
+                if abs(nums[j] - nums[i]) <= target:
+                    if jumps[i] + 1 > jumps[j]:
+                        jumps[j] = jumps[i] + 1
+                        came_from[j] = i
+        if jumps[n - 1] == -1:
+            return []
+        path = []
+        j = n - 1
+        while j != -1:
+            path.append(j)
+            j = came_from[j]
+        return path[::-1]
+```
+--- 卡 v3：🏢 大厂面试追问 2「最远能跳到哪」
+原题 交出跳到最后一格最多能跳几次，到不了是 -1 → 改成 不管最后一格到不到得了，交出最远能跳到的那一格的位置
+面试官问：如果最后一格根本跳不到，我想知道最远能跳到哪一格，你怎么改？
+题目：给你一排整数 `nums` 和一个数 `target`。你从第 0 格出发，只能往右跳：从左边一格跳到右边一格，要求两格上的数相差不超过 `target`。问最远能跳到第几格（位置从 0 开始数）？交出这个位置；一步也跳不动就交出 0。
+参数：nums、target
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n)
+「面试时这样说」原文：还是原来的算法：`jumps` 记每一格最多跳几次，到不了是 -1。算完再扫一遍，次数不是 -1 的格子里最右边的就是最远的。两层循环，时间 O(n²)，空间 O(n)。如果只问能不能到，就不用记次数，记「能到」就行。
+答案代码：
+```python
+class Solution:
+    def farthestReach(self, nums: List[int], target: int) -> int:
+        n = len(nums)
+
+        jumps = [-1] * n
+        jumps[0] = 0
+        for j in range(1, n):
+            for i in range(j):
+                if jumps[i] == -1:
+                    continue
+                if abs(nums[j] - nums[i]) <= target:
+                    jumps[j] = max(jumps[j], jumps[i] + 1)
+        far = 0
+        for j in range(n):
+            if jumps[j] != -1:
+                far = j
+        return far
+```
+--- 卡 v5：🏢 大厂面试追问 3「能跳几次全列出」
+原题 交出跳到最后一格最多能跳几次（只交出一个数） → 改成 不只问最多，要把所有可能的跳跃次数都交出来（从小到大，不重复）
+面试官问：如果不只问最多能跳几次，而是想知道所有能跳到最后一格的次数都有哪些，怎么改？
+题目：给你一排数 `nums` 和一个数 `target`。从第 0 格出发，每次只能往右跳到某一格，并且两格上的数相差不超过 `target`。跳到最后一格，可能有好几种不同的跳法次数，请把所有可能的次数从小到大、不重复地交出来。跳不到最后一格就交出 []；只有一格时不用跳，交出 [0]。
+参数：nums、target
+「面试时这样说」写的复杂度：时间 O(n³) · 空间 O(n²)
+「面试时这样说」原文：原题每格只留一个最大次数，别的次数就丢了。关键一招是每格记一整袋次数（集合）：从 i 跳到 j，就把 i 袋子里每个次数加 1，并进 j 的袋子。两层循环里每次并袋最多 n 个数，时间最坏 O(n³)，空间 O(n²)。次数还可以用一个整数的每一位来记，并袋会快很多。
+答案代码：
+```python
+class Solution:
+    def possibleJumpCounts(self, nums: List[int], target: int) -> List[int]:
+        n = len(nums)
+
+        reach = [set() for _ in range(n)]
+        reach[0].add(0)
+        for j in range(1, n):
+            for i in range(j):
+                if not reach[i]:
+                    continue
+                if abs(nums[j] - nums[i]) <= target:
+                    reach[j] |= {c + 1 for c in reach[i]}
+        return sorted(reach[n - 1])
+```
+--- 卡 v6：🧭 方向练习 1「只往更大的数跳」
+原题 两格上的数相差不超过 `target` 就能跳，数变大变小都行 → 改成 只能跳到右边比当前至少大 `target` 的数，数一路变大
+面试官问：如果只能跳到右边更大的数（要大出至少 target），原来的两层循环太慢，怎么变成 O(n log n)？
+题目：`nums` 是一排数，`target` 是正整数。从第 0 格出发，只能往右跳（可以跳过中间的格子）；从某一格跳到它右边的某一格，要求右边那格的数比这格的数至少大 `target`。问跳到最后一格最多能跳几次？到不了交出 -1。
+参数：nums、target
+「面试时这样说」写的复杂度：时间 O(n log n) · 空间 O(n)
+「面试时这样说」原文：每一格都去试前面所有格子是 O(n²)。换成最长递增子序列的做法：tails[t] 记恰好跳 t 次能落到的最小的数，它从小到大排，用二分查找找出「最多是跳了几次的格子能跳过来」，再更新 tails。每格一次二分 O(log n)，总时间 O(n log n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def maximumJumps(self, nums: List[int], target: int) -> int:
+        n = len(nums)
+
+        tails = [nums[0]]
+        spot = 0
+        for j in range(1, n):
+            spot = bisect.bisect_right(tails, nums[j] - target)
+            if spot == 0:
+                continue
+            if spot == len(tails):
+                tails.append(nums[j])
+            else:
+                tails[spot] = min(tails[spot], nums[j])
+        if n > 1 and spot == 0:
+            return -1
+        return spot
+```
+--- 卡 v7：🧭 方向练习 2「十万格最多跳几次」
+原题 格子最多一千个，两层循环 O(n²) 就够用 → 改成 `n` 变成 10^5，`nums[i]` 仍然可以很大，还是求最多跳几次
+面试官问：如果格子数 n 变成十万，原来的两层循环 O(n²) 太慢了，怎么在每一格上快速知道前面能跳过来的最大次数？
+题目：`nums` 有 n 个数，n 最大到 10^5，每个数可以大到 10^9。从第 0 格出发只能往右跳，两格上的数相差不超过 `target`（`target` 不小于 0）才能跳。问跳到最后一格最多能跳几次？到不了交出 -1。要比两层循环快。
+参数：nums、target
+「面试时这样说」写的复杂度：时间 O(n log n) · 空间 O(n)
+「面试时这样说」原文：两层循环是 O(n²)，十万格撑不住。把数值排名次压缩，用线段树记每个名次上最大的 jumps；对每一格查名次在 nums[j]-target 到 nums[j]+target 之间的最大值，加 1 就是它的 jumps，再把它放进树里。每格查一次、改一次，都是 O(log n)，总时间 O(n log n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def maximumJumps(self, nums: List[int], target: int) -> int:
+        n = len(nums)
+
+        values = sorted(set(nums))
+        size = len(values)
+        tree = [-1] * (2 * size)
+        def query(left, right):
+            best = -1
+            left += size
+            right += size
+            while left < right:
+                if left % 2 == 1:
+                    best = max(best, tree[left])
+                    left += 1
+                if right % 2 == 1:
+                    right -= 1
+                    best = max(best, tree[right])
+                left //= 2
+                right //= 2
+            return best
+
+        jumps = [-1] * n
+        jumps[0] = 0
+        for j in range(n):
+            if j > 0:
+                low = bisect.bisect_left(values, nums[j] - target)
+                high = bisect.bisect_right(values, nums[j] + target)
+                best = query(low, high)
+                if best != -1:
+                    jumps[j] = best + 1
+            if jumps[j] != -1:
+                pos = bisect.bisect_left(values, nums[j]) + size
+                tree[pos] = max(tree[pos], jumps[j])
+                while pos > 1:
+                    pos //= 2
+                    tree[pos] = max(tree[2 * pos], tree[2 * pos + 1])
+        return jumps[n - 1]
+```
+--- 卡 u0：⬆️ 升级追问 1「十万格数跳法」
+原题 数有几种跳法，格子最多一千个，每格都回头看左边所有格（两层循环） → 改成 格子多到十万个，数可以是负数、很大，两层循环太慢；方案数对 1000000007 取余
+面试官问：如果有十万个格子，两层循环太慢，数还可能是负数、很大，怎么数跳法？
+题目：给你一排数 `nums`（长度可达 10^5，数可以很大，也可以是负数）和一个数 `target`。从第 0 格出发，只能往右跳（一次跳几格都行），两格上的数相差不超过 `target` 才能跳。一共有几种不同的跳法能跳到最后一格？踩过的格子不完全一样，就算不同。方案数可能很大，交出它除以 1000000007 的余数；跳不到交出 0。
+参数：nums、target
+「面试时这样说」写的复杂度：时间 O(n log n) · 空间 O(n)
+「面试时这样说」原文：两层循环是 O(n²)，十万个格子会超时。能跳到 j 的格子，数一定落在 nums[j] - target 到 nums[j] + target 之间，所以把数排好序编号，用树状数组（按数的大小排的账本）：查这一段方案数的和，再把新算出的方案数记进去，每步 O(log n)。总时间 O(n log n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def countJumpWays(self, nums: List[int], target: int) -> int:
+        n = len(nums)
+        MOD = 1000000007
+        values = sorted(set(nums))
+        tree = [0] * (len(values) + 1)
+
+        def add(pos, amount):
+            pos += 1
+            while pos <= len(values):
+                tree[pos] = (tree[pos] + amount) % MOD
+                pos += pos & -pos
+
+        def total(pos):
+            result = 0
+            while pos > 0:
+                result += tree[pos]
+                pos -= pos & -pos
+            return result % MOD
+
+        jumps = [0] * n
+        jumps[0] = 1
+        add(bisect.bisect_left(values, nums[0]), 1)
+        for j in range(1, n):
+            low = bisect.bisect_left(values, nums[j] - target)
+            high = bisect.bisect_right(values, nums[j] + target)
+            jumps[j] = (total(high) - total(low)) % MOD
+            add(bisect.bisect_left(values, nums[j]), jumps[j])
+        return jumps[n - 1]
+```
+
+=== ID: ext-visit-array-positions-to-maximize-score
+原题：2786. Visit Array Positions to Maximize Score（访问数组中的位置使分数最大）
+--- 卡 v2：🏢 大厂面试追问「不能挨着停」
+原题 往右走停在哪都行，挨着的两个位置也能连着停 → 改成 停的两个位置不能挨着：从 i 出发，下一站至少要到 i+2
+面试官问：如果规定不能停在相邻的两个位置，中间至少要隔一个呢？
+题目：从位置 0 出发（一定要拿 `nums[0]`），只能往右走，停在哪就拿那里的分；前后两站一单一双要扣 `x` 分。新规定：相邻的两个位置不能都停，下一站至少要隔一格。`nums` 里都是正整数，交出最多能拿多少分。
+参数：nums、x
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：还是单双两个状态的动态规划，但转移要从 i-2 来，所以多存一份慢一步的状态，滚动着往前挪；现在不是每个数都值得停，要和不停取大的。时间 O(n)，空间 O(1)。如果规定至少隔 d 格，就保留最近 d 步的状态。
+答案代码：
+```python
+class Solution:
+    def maxScoreNoNeighbor(self, nums: List[int], x: int) -> int:
+        best_even = float('-inf')
+        best_odd = float('-inf')
+        if nums[0] % 2 == 0:
+            best_even = nums[0]
+        else:
+            best_odd = nums[0]
+        far_even = float('-inf')
+        far_odd = float('-inf')
+        for i in range(1, len(nums)):
+            number = nums[i]
+            last_even, last_odd = best_even, best_odd
+            if number % 2 == 0:
+                best_even = max(best_even, max(far_even, far_odd - x) + number)
+            else:
+                best_odd = max(best_odd, max(far_odd, far_even - x) + number)
+            far_even, far_odd = last_even, last_odd
+        return max(best_even, best_odd)
+```
+--- 卡 v3：🏢 大厂面试追问 2「必须走到终点」
+原题 最后一站停在哪里都行，交出两本账里大的那个 → 改成 最后一个位置一定要停（必须走到终点），交出停在最后一格的最高分
+面试官问：如果规定最后一个位置也必须停，才算走到终点，你怎么改？
+题目：给你一排正整数 `nums` 和一个数 `x`。你从位置 0 出发，只能往右走，停在哪个位置就拿那里的分，第一个数一定要拿。前后两站如果一个是单数、一个是双数，要扣 `x` 分。最后一个位置一定要停（走到终点）。问最多能拿多少分？
+参数：nums、x
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：还是原题的两本账：停在双数的最高分、停在单数的最高分。最后一格必须停，它刚好被加进和它单双一样的那一本账，所以看最后一个数是单是双，交出对应那一本就行。只扫一遍，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maxScoreEndLast(self, nums: List[int], x: int) -> int:
+        best_even = float('-inf')
+        best_odd = float('-inf')
+        if nums[0] % 2 == 0:
+            best_even = nums[0]
+        else:
+            best_odd = nums[0]
+        for i in range(1, len(nums)):
+            number = nums[i]
+            if number % 2 == 0:
+                best_even = max(best_even, best_odd - x) + number
+            else:
+                best_odd = max(best_odd, best_even - x) + number
+        if nums[-1] % 2 == 0:
+            return best_even
+        return best_odd
+```
+--- 卡 v5：🏢 大厂面试追问 3「有免扣券的换档」
+原题 单双换一次就扣 `x` 分，每次换都要扣，没有办法免掉 → 改成 手里有 `coupons` 张免扣券，每张券可以让一次单双互换不扣分，用完就恢复原样扣 `x`
+面试官问：如果手里有几张免扣券，每张可以让一次单双互换不扣分，该怎么改？
+题目：给你一排正整数 `nums`、扣分 `x` 和免扣券张数 `coupons`。从第 0 个位置出发，只能往右走，停在哪个位置就拿那里的分，第 0 个位置一定要拿。前后两站如果一单一双，要扣 `x` 分，但每用一张券就能免掉一次扣分。最多能拿多少分？
+参数：nums、x、coupons
+「面试时这样说」写的复杂度：时间 O(n × coupons) · 空间 O(coupons)
+「面试时这样说」原文：原题每本账只有一个数，现在要记住「已经用了几张券」，所以每本账多开一维：t 张券的最高分。换奇偶时有两条路：扣 x 分，或者从少用一张券的格子免费来。每个数更新 coupons + 1 格，时间 O(n × coupons)，空间 O(coupons)。
+答案代码：
+```python
+class Solution:
+    def maxScoreWithCoupons(self, nums: List[int], x: int, coupons: int) -> int:
+        best_even = [float('-inf')] * (coupons + 1)
+        best_odd = [float('-inf')] * (coupons + 1)
+        if nums[0] % 2 == 0:
+            best_even[0] = nums[0]
+        else:
+            best_odd[0] = nums[0]
+        for i in range(1, len(nums)):
+            number = nums[i]
+            for t in range(coupons + 1):
+                free = float('-inf')
+                if number % 2 == 0:
+                    if t > 0:
+                        free = best_odd[t - 1]
+                    best_even[t] = max(best_even[t], best_odd[t] - x, free) + number
+                else:
+                    if t > 0:
+                        free = best_even[t - 1]
+                    best_odd[t] = max(best_odd[t], best_even[t] - x, free) + number
+        return max(max(best_even), max(best_odd))
+```
+--- 卡 v7：🧭 方向练习 2「按余数分三种」
+原题 数只分单数和双数两种，换一次扣 `x` 分 → 改成 数按除以 3 的余数分成三种，换种类扣 `x` 分，同一种不扣
+面试官问：如果数不是分单数和双数，而是按除以 3 的余数分成三种，换种类就扣 x 分，只用两个变量记账还行吗？
+题目：`nums` 里每个数是一个位置的分数，都是正整数。从位置 0 出发，只能往右走，每次可以跳到右边任意一个位置，停在哪里就拿哪里的分，位置 0 一定要拿。数按除以 3 的余数分成三种：前后两站如果不是同一种，要扣 `x` 分，同一种不扣。最多能拿多少分？
+参数：nums、x
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：种类变多后，每种各记一本账，用字典保存；再多记一个全体最高分 top。停在某一种时，要么接同种的账（不扣分），要么接别的种类，最好的那个就是 top 减 x。每一站只查和改常数次，扫一遍时间 O(n)，字典里最多三种，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maxScore(self, nums: List[int], x: int) -> int:
+        best = {}
+        best[nums[0] % 3] = nums[0]
+        top = nums[0]
+        for i in range(1, len(nums)):
+            number = nums[i]
+            kind = number % 3
+            if kind in best:
+                best[kind] = max(best[kind], top - x) + number
+            else:
+                best[kind] = top - x + number
+            top = max(top, best[kind])
+        return top
+```
+--- 卡 u0：⬆️ 升级追问 1「有几条最高分路线」
+原题 从哪个位置出发都行，只问最高能拿多少分（交出一个数） → 改成 不问最高分，问有几条不同的路线（停过的位置不完全一样就算不同）能拿到最高分
+面试官问：刚才问的是最高能拿多少分，如果改成问「有几条不同的路线能拿到这个最高分」，怎么数？
+题目：一排正整数 `nums`。你可以从任何一个位置出发，只能往右走，停在哪就拿那里的分；前后两站一个单数一个双数，要扣 `x` 分。一条路线至少停一站，停过的位置不完全一样就算不同的路线。先想最高能拿多少分，然后交出：有几条路线正好能拿到这个最高分。
+参数：nums、x
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：只记最高分不够：不同的路线可能分数一样高，要数清楚。每本账多记一个路线数：每一站从同奇偶、换档、重新出发三种来路里选分数最高的，分数一样高的来路，路线数加在一起；分数更低的来路再延长也追不上，可以丢掉。扫一遍数组，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def countBestRoutes(self, nums: List[int], x: int) -> int:
+        best_even = float('-inf')
+        best_odd = float('-inf')
+        ways_even = 0
+        ways_odd = 0
+        for i in range(len(nums)):
+            number = nums[i]
+            if number % 2 == 0:
+                same, same_ways = best_even, ways_even
+                other, other_ways = best_odd - x, ways_odd
+            else:
+                same, same_ways = best_odd, ways_odd
+                other, other_ways = best_even - x, ways_even
+            top = max(same, other, 0)
+            ways = 0
+            if same == top:
+                ways += same_ways
+            if other == top:
+                ways += other_ways
+            if top == 0:
+                ways += 1
+            if number % 2 == 0:
+                best_even, ways_even = top + number, ways
+            else:
+                best_odd, ways_odd = top + number, ways
+        top = max(best_even, best_odd)
+        total = 0
+        if best_even == top:
+            total += ways_even
+        if best_odd == top:
+            total += ways_odd
+        return total
+```
+
+=== ID: ext-maximize-the-topmost-element-after-k-moves
+原题：2202. Maximize the Topmost Element After K Moves（K 次操作后最大化顶端元素）
+--- 卡 v2：🏢 大厂面试追问「很多个 k 一起问」
+原题 只问一个 `k`：正好做 `k` 步以后，最上面的数最大是几 → 改成 一次问很多个步数 `queries`，每个都要回答；先做一张「前面几个里最大的」表，每次直接查
+面试官问：如果有很多个不同的 k 要问，每个都从头数一遍太慢，怎么办？
+题目：一摞数 `nums`（第 0 个在最上面），规则和原题一样：每一步拿走最上面的，或者放回一个拿走过的。现在一次问很多个步数 `queries`：对每个 k，正好做 k 步以后，最上面的数最大是几（摞子一定是空的就算 -1）？按顺序交出每个 k 的答案。
+参数：nums、queries
+「面试时这样说」写的复杂度：时间 O(n + q) · 空间 O(n)
+「面试时这样说」原文：可以这样说：每个询问的答案只取决于前 k-1 个的最大值和 nums[k]。先用 O(n) 预处理出前缀最大值，之后每个询问 O(1) 查表，总时间 O(n + q)，空间 O(n)（q 是询问个数）。这是「询问很多次就先预处理」的常见套路。
+答案代码：
+```python
+class Solution:
+    def maximumTopQueries(self, nums: List[int], queries: List[int]) -> List[int]:
+
+        prefix = [-1]
+        for x in nums:
+            prefix.append(max(prefix[-1], x))
+        return [self.maximumTop(nums, k, prefix) for k in queries]
+
+    def maximumTop(self, nums: List[int], k: int, prefix: List[int]) -> int:
+        n = len(nums)
+
+        if n == 1:
+            if k % 2 == 1:
+                return -1
+            return nums[0]
+        best = -1
+
+        if k >= 2:
+            best = max(best, prefix[min(k - 1, n)])
+
+        if k < n:
+            best = max(best, nums[k])
+        return best
+```
+--- 卡 v3：🏢 大厂面试追问 2「最多做 k 步」
+原题 必须正好做 `k` 步，一步也不能少 → 改成 最多做 `k` 步：可以少做，甚至一步都不做
+面试官问：如果不要求正好做 k 步，最多做 k 步就行，你怎么改？
+题目：一摞数 `nums`，第 0 个在最上面。每一步可以拿走最上面的一个，或者把之前拿走过的某一个放回最上面。最多做 `k` 步（可以少做，也可以一步都不做），做完以后最上面的数最大可以是几？保证 `nums` 里至少有一个数。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：还是原题的思路：拿走前面的数，再放回其中最大的。区别是可以少做几步，所以前 `k` 个数都能当顶端，再加上拿走 `k` 个后露出来的 `nums[k]`，取最大的。只扫一遍，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maximumTopAtMost(self, nums: List[int], k: int) -> int:
+        n = len(nums)
+
+        best = -1
+
+        for i in range(min(k, n)):
+            best = max(best, nums[i])
+
+        if k < n:
+            best = max(best, nums[k])
+        return best
+```
+--- 卡 v5：🏢 大厂面试追问 3「边加边问最大顶端」
+原题 整摞东西一开始就全在，只问做完 k 步以后最上面的数最大是几（一个数） → 改成 摞底下的东西一个一个加进来，每加一个，就要交出「用现有的这些做 k 步」的最大顶端数
+面试官问：如果摞底下的数是一个一个加进来的，每加一个就要说一次现在做 k 步后的最大顶端，怎么避免每次重算？
+题目：给你一排数 `nums` 和步数 `k`。对 t 从 1 到 n，只用前 t 个数摞成一摞（第 0 个在最上面），正好做 `k` 步（每步拿走最上面的，或者放回一个拿走过的），问最上面的数最大是几；摞是空的就说 -1。按 t 从小到大，交出每个 t 的答案。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：每加一个数就把整摞重新算一遍，一次 O(n)，总共 O(n²)。关键一招是：能当顶端的只有前 k - 1 个数和第 k 个数，新数来了，只要它的位置在这个范围内就往 best 里比一比，以前的结论不会变。只有一个数时单独看 k 的奇偶。每个数只看一次，时间 O(n)，除了答案额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maximumTopEachTime(self, nums: List[int], k: int) -> List[int]:
+        n = len(nums)
+        res = []
+        if k % 2 == 1:
+            res.append(-1)
+        else:
+            res.append(nums[0])
+        best = -1
+
+        for i in range(n):
+            if i < k - 1 or i == k:
+                best = max(best, nums[i])
+            if i > 0:
+                res.append(best)
+        return res
+```
+--- 卡 v6：🧭 方向练习 1「让目标数到最上面」
+原题 正好做 `k` 步，问最上面的数最大是几 → 改成 给一个目标数 `target`，问最少做几步，才能让它成为最上面的数
+面试官问：如果给你一个目标数，问最少做几步才能让它出现在最上面，还需要把每个步数都试一遍吗？
+题目：一摞数 `nums`，第 0 个数在最上面。每一步可以做一件事：拿走最上面的一个，或者把拿走过的某一个放回最上面。问最少做几步，才能让 `target` 成为最上面的数？不用做就已经在最上面，交出 0；怎么做都做不到，交出 -1。
+参数：nums、target
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：目标数想到最上面，就必须把压在它上面的数全拿走；放回别的数只会盖住它，不会更快。所以答案就是目标数第一次出现的位置，从上往下扫一遍，找到就停。时间 O(n)，空间 O(1)，不用枚举步数。
+答案代码：
+```python
+class Solution:
+    def minMoves(self, nums: List[int], target: int) -> int:
+        n = len(nums)
+
+        best = -1
+        for i in range(n):
+            if nums[i] == target:
+                best = i
+                break
+        return best
+```
+--- 卡 v7：🧭 方向练习 2「拿走的总和最大」
+原题 问做完 `k` 步以后，最上面的数最大是几 → 改成 问做完 `k` 步以后，被拿走的数（还没放回去的）加起来最多是多少
+面试官问：如果问的不是最上面的数，而是拿走的数加起来最多是多少，k 比数的个数还多时，多出来的步数该怎么处理？
+题目：一摞正整数 `nums`，第 0 个数在最上面。每一步可以拿走最上面的一个，或者把拿走过的某一个放回最上面。正好做 `k` 步，做完后，还在外面的（拿走了没放回的）数加起来最多是多少？
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：数都是正的，能多拿就多拿，最多拿 min(k, n) 个。k 比 n 大时，多出的 k - n 步可以两步一组「放回再拿走」互相抵消，只有 k - n 是奇数时，必须有一个数留在外面，放回最小的，损失最少。累加一遍再减一次最小值，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maximumTaken(self, nums: List[int], k: int) -> int:
+        n = len(nums)
+
+        best = 0
+        for i in range(min(k, n)):
+            best = best + nums[i]
+        if k < n:
+            return best
+        if (k - n) % 2 == 1:
+            best = best - min(nums)
+        return best
+```
+--- 卡 u0：⬆️ 升级追问 1「旁边桌子放不下」
+原题 旁边那摞想放多少放多少，大小没有限制 → 改成 旁边那摞里的数加起来不能超过 `room`，放不下就不能拿；`k` 可以比摞子长很多
+面试官问：旁边那摞的桌子放不下太多东西（数加起来有上限），而且 k 可能非常大，最上面的数最大能是几？
+题目：一摞数 `nums`，`nums[0]` 在最上面，都是不小于 0 的整数。正好做 `k` 次操作，每次可以把最上面的一个拿走，叠到旁边一摞上；或者把旁边那摞最上面的放回来。旁边那摞里的数加起来不能超过 `room`，放不下就不能拿。做完以后最上面的数最大能是几？做不满 `k` 次，或者最后摞子是空的，就交出 -1。`k` 可能比摞子长很多。
+参数：nums、k、room
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：k 很大，不能一步一步模拟。关键：最后最上面的是 nums[i]，i 是净拿走的个数，要和 k 同单双、不超过 k；多出来的步数用「放回、再拿」来消耗。桌子有容量，所以 i 不能超过前缀和不超过 room 的最多个数 limit，limit 至少为 1 才有地方消耗多余的步数。先 O(n) 求出 limit，再扫一遍，总时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def maximumTopWithRoom(self, nums: List[int], k: int, room: int) -> int:
+        n = len(nums)
+
+        used = 0
+        limit = 0
+        while limit < n and used + nums[limit] <= room:
+            used = used + nums[limit]
+            limit = limit + 1
+        if limit == 0:
+            if k > 0:
+                return -1
+            return nums[0]
+        best = -1
+
+        for i in range(k % 2, min(k, limit, n - 1) + 1, 2):
+            best = max(best, nums[i])
+        return best
+```
+
+=== ID: ext-special-binary-string
+原题：761. Special Binary String（特殊的二进制字符串）
+--- 卡 v2：🏢 大厂面试追问「能换出几种串」
+原题 交出能换出来的串里最大的那一个 → 改成 数一数一共能换出多少种不同的串（包括它自己）
+面试官问：如果不问最大的串，而是问一共能换出多少种不同的串呢？
+题目：给你一个特殊的 0/1 串 `s`（1 和 0 一样多，而且从头数起，1 的个数从来不比 0 少）。每次可以把两段紧挨着的特殊小段交换位置，想换几次都行。交出一共能换出多少种不同的串（包括 `s` 自己）。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n²) · 空间 O(n)
+「面试时这样说」原文：可以这样说：还是递归切山。每座山内部的种数递归算好相乘；同一层的 m 座山可以任意排列，排法是 1×2×…×m，再除掉相同的山互换造成的重复。判断两座山是不是同一种，用它们的最大形式（原题的答案）当标准。时间大约 O(n²)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def countSpecial(self, s: str) -> int:
+        return self.largestAndCount(s)[1]
+
+    def largestAndCount(self, s: str):
+        pieces = []
+        height = 0
+        start = 0
+        ways = 1
+        for i in range(len(s)):
+            if s[i] == '1':
+                height += 1
+            else:
+                height -= 1
+            if height == 0:
+                inside = s[start + 1:i]
+                biggest, count = self.largestAndCount(inside)
+                pieces.append('1' + biggest + '0')
+                ways *= count
+                start = i + 1
+        pieces.sort(reverse=True)
+
+        for t in range(1, len(pieces) + 1):
+            ways *= t
+
+        for p in set(pieces):
+            for t in range(1, pieces.count(p) + 1):
+                ways //= t
+        return ''.join(pieces), ways
+```
+--- 卡 v3：🏢 大厂面试追问 2「山最多套几层」
+原题 给一串特殊串，交出能换出来的最大的串 → 改成 不换了，只问这串里山套着山，最多套了几层
+面试官问：如果不问最大的串，只问这串里的山最多套了几层，怎么改？
+题目：有一串只含 1 和 0 的特殊串 `s`：1 和 0 一样多，而且从左往右数，任何位置之前 1 都不比 0 少（1 是上山一步，0 是下山一步，永远不会走到地面以下）。问这串里山套着山，最多套了几层？单独一座 10 算 1 层。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(h)
+「面试时这样说」原文：还是原题的递归：高度回到 0 就切出一座山，山里面交给更小的自己。区别是不拼串也不排序，每座山记里面的层数加 1，并排的山取最大的。每个位置只走一遍，时间 O(n)，空间 O(h)，h 是套得最深的层数。这个数其实就是走的时候最高到过的高度，扫一遍用 O(1) 空间也行。
+答案代码：
+```python
+class Solution:
+    def deepestMountain(self, s: str) -> int:
+        depths = []
+        height = 0
+        start = 0
+        for i in range(len(s)):
+            if s[i] == '1':
+                height += 1
+            else:
+                height -= 1
+            if height == 0:
+                inside = s[start + 1:i]
+                depths.append(1 + self.deepestMountain(inside))
+                start = i + 1
+        return max(depths, default=0)
+```
+--- 卡 v6：🧭 方向练习 1「补成特殊串」
+原题 给的串保证是特殊串，要把它换成能换出的最大的串 → 改成 给的是随便一串 0 和 1，不一定合格，问最少要补几个 1、几个 0 才能让它成为特殊串
+面试官问：如果给你的串不一定是特殊串，而是随便一串 0 和 1，问最少要补几个字符才能让它合格，你怎么做？
+题目：特殊串的规矩：1 和 0 一样多，而且从左往右数到任何一个位置，1 的个数都不少于 0 的个数。给你一个只有 1 和 0 的串 `s`（可以是空的），不一定合格。你可以在任何位置插入新的 1 或 0，问最少要插入几个字符才能让它变成特殊串？交出两个数 [补几个 1, 补几个 0]。
+参数：s
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原题保证串是合格的，才能一座一座切山。普通串不保证，就只用「高度」这一招：1 加 1、0 减 1，掉到 0 以下就补一个 1 并把高度拉回 0，走完剩下的高度就是要补的 0。只扫一遍，时间 O(n)，只用几个变量，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def fillSpecial(self, s: str) -> List[int]:
+        height = 0
+        ones = 0
+        for i in range(len(s)):
+            if s[i] == '1':
+                height += 1
+            else:
+                height -= 1
+            if height < 0:
+                ones += 1
+                height = 0
+        return [ones, height]
+```
+--- 卡 v7：🧭 方向练习 2「列出限高特殊串」
+原题 给的是一个现成的特殊串，要把它换成能换出的最大的串 → 改成 不给串了，只给山的对数 `n` 和最多能套的层数 `h`，把所有这样的特殊串都列出来
+面试官问：如果不是给你一个串，而是给对数 n 和最大层数 h，要你把所有长度为 2n 的特殊串都列出来，你怎么做？
+题目：给你对数 `n` 和最大层数 `h`（都至少是 1）。把所有长度为 2n 的特殊串都列出来：特殊串里 1 和 0 一样多，从左往右数到任何位置，1 都不少于 0；这里还要求，数到任何位置，1 比 0 多的个数都不超过 `h`（山最多套 `h` 层）。交出一个列表，里面的串按字典序从大到小排好。
+参数：n、h
+「面试时这样说」写的复杂度：时间 O(串的个数 × n) · 空间 O(n)
+「面试时这样说」原文：原题是切好山再排队，这里要把串一个一个造出来。用回溯（一个位置一个位置地试，不行就退回）：1 没放够、高度没到 h 就能放 1，高度大于 0 就能放 0，放满 2n 个字就收进答案。先试 1 再试 0，结果自然从大到小。串的个数最多是卡特兰数（指数级），时间 O(串的个数 × n)，空间 O(n)（不算答案）。
+答案代码：
+```python
+class Solution:
+    def listSpecial(self, n: int, h: int) -> List[str]:
+        pieces = []
+        height = 0
+        path = []
+
+        def walk(ones):
+            nonlocal height
+            if len(path) == 2 * n:
+                pieces.append(''.join(path))
+                return
+            if ones < n and height < h:
+                path.append('1')
+                height += 1
+                walk(ones + 1)
+                height -= 1
+                path.pop()
+            if height > 0:
+                path.append('0')
+                height -= 1
+                walk(ones)
+                height += 1
+                path.pop()
+
+        walk(0)
+        return pieces
+```
+--- 卡 u1：⬆️ 升级追问 2「限高特殊串第k个」
+原题 把所有限高的特殊串都列出来，交出整张列表 → 改成 不列表，只要字典序从大到小排好的第 `k` 个，总数多到列不完
+面试官问：如果不是要列出所有限高特殊串，而是只要字典序从大到小的第 k 个，总数多到列不完，怎么办？
+题目：给你对数 `n`、最大层数 `h`（都至少是 1）和一个数 `k`。长度为 2n 的特殊串：1 和 0 一样多，从左往右数到任何位置 1 都不少于 0，而且 1 比 0 多的个数不超过 `h`。把所有这样的串按字典序从大到小排好，交出第 `k` 个（从 1 数）。保证 `k` 不超过串的总数。总数可能非常多，不要把它们全列出来。
+参数：n、h、k
+「面试时这样说」写的复杂度：时间 O(n * h) · 空间 O(n * h)
+「面试时这样说」原文：全部列出来的数量是指数级的，k 大的时候根本列不完。关键一招：先填表 ways[还剩几步][现在多高]，表示有多少种走法；然后一步一步走，走 '1' 的后续走法有 more 种，如果 k 不超过 more 就走 '1'，否则 k 减去 more 走 '0'。填表 O(n * h)，走 2n 步每步 O(1)，总时间 O(n * h)，空间 O(n * h)。
+答案代码：
+```python
+class Solution:
+    def kthSpecial(self, n: int, h: int, k: int) -> str:
+        ways = [[0] * (h + 2) for _ in range(2 * n + 1)]
+        ways[0][0] = 1
+        for rest in range(1, 2 * n + 1):
+            for level in range(h + 1):
+                ways[rest][level] = ways[rest - 1][level + 1]
+                if level > 0:
+                    ways[rest][level] += ways[rest - 1][level - 1]
+
+        pieces = []
+        height = 0
+        for i in range(2 * n):
+            more = 0
+            if height < h:
+                more = ways[2 * n - i - 1][height + 1]
+            if k <= more:
+                pieces.append('1')
+                height += 1
+            else:
+                k -= more
+                pieces.append('0')
+                height -= 1
+        return ''.join(pieces)
+```
+
+=== ID: ext-minimum-number-of-operations-to-satisfy-conditions
+原题：3122. Minimum Number of Operations to Satisfy Conditions（使矩阵满足条件的最少操作次数）
+--- 卡 v2：🏢 大厂面试追问「数可以很大」
+原题 格子里的数只有 0~9，可以开 10 个格子的表，一个一个试 → 改成 格子里可以是任何非负整数（可能非常大），没法把所有的数都试一遍
+面试官问：如果格子里的数不只是 0 到 9，可能非常大呢？
+题目：给你一张数字表格 `grid`，每格是一个非负整数，可能非常大（比如 1000000000）。每次可以把一格改成任何数。要让每一格都和下面一格相等、和右边一格不相等，最少要改几格？
+参数：grid
+「面试时这样说」写的复杂度：时间 O(n×m²) · 空间 O(m)
+「面试时这样说」原文：可以这样说：不能开 10 格的表了，改用哈希表，每列只试出现过的数，再加一个「全新的数」选项（要改整列，但和谁都不冲突），没出现的数不会比它更好。每列最多 m+1 个选择，时间 O(n×m²)，空间 O(m)；只记前一列最小和第二小的花费，还能做到 O(m×n)。
+答案代码：
+```python
+class Solution:
+    def minimumOperations(self, grid: List[List[int]]) -> int:
+        m = len(grid)
+        n = len(grid[0])
+
+        prev = {None: 0}
+        for j in range(n):
+
+            count = {}
+            for i in range(m):
+                count[grid[i][j]] = count.get(grid[i][j], 0) + 1
+            cur = {}
+            for v in list(count) + [None]:
+
+                change = m - count.get(v, 0)
+
+                best_before = float('inf')
+                for u in prev:
+                    if u != v or v is None:
+                        best_before = min(best_before, prev[u])
+                cur[v] = change + best_before
+            prev = cur
+        return min(prev.values())
+```
+--- 卡 v3：🏢 大厂面试追问 2「相邻两列要差得远」
+原题 相邻两列的数只要不一样就行 → 改成 相邻两列的数不但要不一样，还要相差至少 2
+面试官问：如果相邻两列的数不只是不一样，还要相差至少 2，你怎么改？
+题目：给你一张数字表格 `grid`，每个格子是 0 到 9 的数。每次操作可以把一个格子改成 0 到 9 的任何数。想让每一格都和它下面一格相等，并且和右边一格相差至少 2（比如 3 和 5 可以，3 和 4 不行）。最少要改几次？
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(1)
+「面试时这样说」原文：还是原来按列做的动态规划：`prev[u]` 记前一列整列是 u 时最少改几格。只有挑前一列的条件要改，从 `u != v` 变成 `abs(u - v) >= 2`。数字只有 0 到 9，是个常数，所以时间 O(m×n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def minimumOperationsGap(self, grid: List[List[int]]) -> int:
+        m = len(grid)
+        n = len(grid[0])
+
+        prev = [0] * 10
+        for j in range(n):
+
+            count = [0] * 10
+            for i in range(m):
+                count[grid[i][j]] += 1
+            cur = [0] * 10
+            for v in range(10):
+
+                change = m - count[v]
+
+                best_before = float('inf')
+                for u in range(10):
+                    if abs(u - v) >= 2:
+                        best_before = min(best_before, prev[u])
+                cur[v] = change + best_before
+            prev = cur
+        return min(prev)
+```
+--- 卡 v5：🏢 大厂面试追问 3「连着三列都不同」
+原题 每一格只要和右边紧挨着的一格不相等，隔一列的两列可以一样 → 改成 每一格不但要和右边一格不相等，还要和右边隔一列的那一格也不相等（连着三列的数都不一样）
+面试官问：如果不光相邻两列要不一样，连隔一列的两列也要不一样（连着三列都不同），怎么改？
+题目：给你一张 0 到 9 的数字表格 `grid`。每次操作可以把一个格子改成 0 到 9 的任何数。要让表格满足：每一格都和它下面那一格相等；每一格和它右边一格不相等，也和它右边隔一格的那一格不相等。最少要操作几次？
+参数：grid
+「面试时这样说」写的复杂度：时间 O(n × 10³ + m × n) · 空间 O(10²)
+「面试时这样说」原文：原题只要和前一列不同，记前一列选了哪个数就够了。现在还要和前两列不同，状态要变成（前两列选的数，前一列选的数），一共 10 × 10 种。每一列对每个状态试 10 个数，所以每列 O(10³)，时间 O(n × 10³ + m × n)，空间 O(10²)，和表格大小无关的常数。
+答案代码：
+```python
+class Solution:
+    def minimumOperations(self, grid: List[List[int]]) -> int:
+        m = len(grid)
+        n = len(grid[0])
+
+        prev = {(-1, -2): 0}
+        for j in range(n):
+
+            count = [0] * 10
+            for i in range(m):
+                count[grid[i][j]] += 1
+            cur = {}
+            for v in range(10):
+
+                change = m - count[v]
+
+                for (u, w), cost in prev.items():
+                    if v != u and v != w:
+                        cur[(w, v)] = min(cur.get((w, v), float('inf')), cost + change)
+            prev = cur
+        return min(prev.values())
+```
+--- 卡 v6：🧭 方向练习 1「改得越远越贵」
+原题 改一个格子都只算 1 次，不管把它改成了什么数 → 改成 改一个格子的价钱不一样：把 a 改成 b 要花 |a - b|，改得越远越贵
+面试官问：如果改一个格子的价钱不再都是 1，而是把 a 改成 b 要花 |a - b|，改得越远越贵，你怎么做？
+题目：给你一张数字表格 `grid`，每个格子是 0 到 9 的数。你可以把任何一个格子 a 改成别的数 b，要花 |a - b| 的价钱（改得越远越贵）。要让每一格都和它下面那一格相等，并且和它右边那一格不相等。问最少一共要花多少价钱？交出这个总价。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(n × (10 × m + 100)) · 空间 O(10)
+「面试时这样说」原文：原题的转移不用动，只有「这一列整列变成 v 要花多少」要重算：把这一列每一格到 v 的距离加起来，不能再用数个数。每一列 10 个值，每个值扫 m 个格子，再做 10 × 10 的转移，时间 O(n × (10 × m + 100))，空间 O(10)。
+答案代码：
+```python
+class Solution:
+    def minimumCost(self, grid: List[List[int]]) -> int:
+        m = len(grid)
+        n = len(grid[0])
+
+        prev = [0] * 10
+        for j in range(n):
+
+            cur = [0] * 10
+            for v in range(10):
+
+                change = 0
+                for i in range(m):
+                    change += abs(grid[i][j] - v)
+
+                best_before = float('inf')
+                for u in range(10):
+                    if u != v:
+                        best_before = min(best_before, prev[u])
+                cur[v] = change + best_before
+            prev = cur
+        return min(prev)
+```
+--- 卡 v7：🧭 方向练习 2「交出改好的矩阵」
+原题 只问最少要改几格，交出一个数 → 改成 要交出改完以后的那张表格（改得最少的；有好几张同样少时，从最右一列起每一列的数尽量小）
+面试官问：如果不只要知道最少改几格，还要交出改完以后的那张矩阵，你怎么做？
+题目：给你一张数字表格 `grid`，每个格子是 0 到 9 的数。要把它改成：每一格都和它下面那一格相等，并且和它右边那一格不相等，而且改的格子要最少。请交出改好的表格。如果有好几张同样少的，交出「最右一列的数尽量小，再比倒数第二列，再往左……」的那一张。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m × n + n × 100) · 空间 O(n × 10 + m × n)
+「面试时这样说」原文：原题只交出最少的花费。要交出表格，就要知道最优的选法是怎么来的：算每一列每个值时，顺手记下前一列选了谁（`back`），最后从最后一列倒着追回去，每列整列填成追到的数。时间还是 O(m × n + n × 100)，多了一本 n × 10 的账，空间 O(n × 10 + m × n)（交出的表格本身也要 m × n）。
+答案代码：
+```python
+class Solution:
+    def fixedGrid(self, grid: List[List[int]]) -> List[List[int]]:
+        m = len(grid)
+        n = len(grid[0])
+
+        prev = [0] * 10
+        back = []
+        for j in range(n):
+
+            count = [0] * 10
+            for i in range(m):
+                count[grid[i][j]] += 1
+            cur = [0] * 10
+            came = [0] * 10
+            for v in range(10):
+
+                change = m - count[v]
+
+                best_before = float('inf')
+                for u in range(10):
+                    if u != v:
+                        if prev[u] < best_before:
+                            best_before = prev[u]
+                            came[v] = u
+                cur[v] = change + best_before
+            back.append(came)
+            prev = cur
+        v = prev.index(min(prev))
+        picks = [0] * n
+        for j in range(n - 1, -1, -1):
+            picks[j] = v
+            v = back[j][v]
+        return [picks[:] for i in range(m)]
+```
+--- 卡 u0：⬆️ 升级追问 1「最少改法有几种」
+原题 只问最少要改几格，交出一个数 → 改成 再问做到最少改动的办法一共有几种不同的最终表格，交出 [最少改几格, 有几种表格]
+面试官问：如果还要你说出做到最少改动的办法一共有几种不同的最终表格，怎么数？
+题目：一张数字表 `grid`，每格是 0 到 9 的数。每次可以把一格改成 0 到 9 的任意一个数。要让每一格都和下面一格相等，并且不比右边一格大（从左往右不变小）。交出两个数 [最少要改几格, 改成的最终表格一共有几种]：只数改的格子最少的那些办法，最终的表格不同就算不同。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(列数 × 100) · 空间 O(1)
+「面试时这样说」原文：只记最少花费不够，面试官还要数最优方案。每一列选每个数 v 时，除了最少花费，再记有几种选法：从前一列接过来时，花费更小就整个换掉，一样小就把选法数加起来；最后把花费最小的几个 v 的选法数相加。每列 10 × 10 次，时间 O(列数 × 100)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def countBestTables(self, grid: List[List[int]]) -> List[int]:
+        m = len(grid)
+        n = len(grid[0])
+
+        prev = [0] + [float('inf')] * 9
+        prev_ways = [1] + [0] * 9
+        for j in range(n):
+
+            count = [0] * 10
+            for i in range(m):
+                count[grid[i][j]] += 1
+            cur = [0] * 10
+            cur_ways = [0] * 10
+            for v in range(10):
+
+                change = m - count[v]
+
+                best_before = float('inf')
+                ways_before = 0
+                for u in range(10):
+                    if u <= v:
+                        if prev[u] < best_before:
+                            best_before = prev[u]
+                            ways_before = prev_ways[u]
+                        elif prev[u] == best_before:
+                            ways_before += prev_ways[u]
+                cur[v] = change + best_before
+                cur_ways[v] = ways_before
+            prev = cur
+            prev_ways = cur_ways
+        best = min(prev)
+        total = 0
+        for v in range(10):
+            if prev[v] == best:
+                total += prev_ways[v]
+        return [best, total]
+```
+
+=== ID: ext-check-if-grid-satisfies-conditions
+原题：3142. Check if Grid Satisfies Conditions（判断矩阵是否满足条件）
+--- 卡 v2：🏢 大厂面试追问「第一处不合格的格子」
+原题 只问是不是每一格都合格，交出 True 或 False → 改成 要指出第一处不合格的格子：按一行一行、每行从左到右的顺序，交出它的位置 [行, 列]；全都合格交出 [-1, -1]
+面试官问：如果不合格，还要你指出第一处出问题的格子在哪呢？
+题目：给你方格表 `grid`，规则和原题一样：每一格要和下面一格相等、和右边一格不相等（下面或右边没有格子就不用比）。按一行一行、每行从左到右的顺序检查，交出第一个不合格的格子的位置 [行, 列]（从 0 开始数）；每一格都合格就交出 [-1, -1]。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(1)
+「面试时这样说」原文：可以这样说：检查规则不变，还是按行逐格比较下边和右边；只是第一次发现违规时返回坐标而不是 False，全部通过返回 [-1, -1]。最坏每格看一次，时间 O(m×n)，空间 O(1)。如果要找出全部违规的格子，就不提前返回，把坐标都收进列表。
+答案代码：
+```python
+class Solution:
+    def firstBadCell(self, grid: List[List[int]]) -> List[int]:
+        rows = len(grid)
+        cols = len(grid[0])
+        for i in range(rows):
+            for j in range(cols):
+
+                if i + 1 < rows and grid[i][j] != grid[i + 1][j]:
+                    return [i, j]
+
+                if j + 1 < cols and grid[i][j] == grid[i][j + 1]:
+                    return [i, j]
+        return [-1, -1]
+```
+--- 卡 v3：🏢 大厂面试追问 2「上下差一点也行」
+原题 每一格要和它下面那一格一模一样 → 改成 每一格和它下面那一格相差不超过 1 就行，右边还是要不相等
+面试官问：如果上下两个数不用完全相等，差 1 以内也算合格呢？
+题目：给你一张整数方格表 `grid`。检查每一格是不是都满足：和它下面那一格（如果有）相差不超过 1，并且和它右边那一格（如果有）不相等。都满足就交出 `True`，否则交出 `False`。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m×n) · 空间 O(1)
+「面试时这样说」原文：还是原题一格一格检查：下面那格的要求从「相等」放松成「相差不超过 1」，只改一个判断，右边那条不变。每一格最多比两个邻居，时间 O(m×n)，空间 O(1)。如果再追问相差不超过 k，把 1 换成 k 就行。
+答案代码：
+```python
+class Solution:
+    def satisfiesWithinOne(self, grid: List[List[int]]) -> bool:
+        rows = len(grid)
+        cols = len(grid[0])
+        for i in range(rows):
+            for j in range(cols):
+
+                if i + 1 < rows and abs(grid[i][j] - grid[i + 1][j]) > 1:
+                    return False
+
+                if j + 1 < cols and grid[i][j] == grid[i][j + 1]:
+                    return False
+        return True
+```
+--- 卡 v5：🏢 大厂面试追问 3「调换列的顺序」
+原题 表格摆好了不能动，只检查每一格和下面是否相等、和右边是否不相等 → 改成 可以随便调换整列的顺序（整列一起搬），问能不能换出一张满足条件的表格
+面试官问：如果允许把整列随便调换顺序，再判断能不能满足条件，怎么做？
+题目：给你一张数字表格 `grid`。你可以随便调换列的顺序（整列一起搬，列里的数不能动）。问能不能换出一张满足条件的表：每一格都和它下面那一格相等，并且每一格都和它右边那一格不相等。能就交出 True，不能就交出 False。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(rows × cols) · 空间 O(cols)
+「面试时这样说」原文：每一列必须整列一样，这一步还是原题的检查。然后每一列就是一个数，问题变成这些数能不能排成相邻不同的一排。关键结论：出现次数最多的数不超过 (cols + 1) // 2 列就可以，因为让它们隔一个站，最多站这么多。用哈希表数一遍，时间 O(rows × cols)，空间 O(cols)。
+答案代码：
+```python
+class Solution:
+    def canRearrangeColumns(self, grid: List[List[int]]) -> bool:
+        rows = len(grid)
+        cols = len(grid[0])
+        for i in range(rows):
+            for j in range(cols):
+                if i + 1 < rows and grid[i][j] != grid[i + 1][j]:
+                    return False
+        count = {}
+        for j in range(cols):
+            count[grid[0][j]] = count.get(grid[0][j], 0) + 1
+        return max(count.values()) <= (cols + 1) // 2
+```
+--- 卡 v6：🧭 方向练习 1「像棋盘一样的表格」
+原题 每一格只管下面一格要相等、右边一格要不相等 → 改成 每一格要和上、下、左、右四个邻居都不相等，像棋盘一样
+面试官问：如果要求每一格和上、下、左、右四个邻居的数都不相等（像棋盘一样），原来的检查要怎么改？
+题目：给你一张数字表格 `grid`。检查它是不是「棋盘」：每一格和它上、下、左、右（有的话）四个邻居的数都不相等。是就交出 True，不是交出 False。比如 [[1, 2], [2, 1]] 是棋盘，而 [[1, 2], [3, 2]] 的右边一列上下都是 2，不是。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m × n) · 空间 O(1)
+「面试时这样说」原文：原题要求下面相等、右边不相等，每一格只和右边、下面比较。棋盘要求四个邻居都不相等，也不用把上面、左边再比一遍：每一对相邻的格子，一定有一个在左（上），一个在右（下），站在左（上）那格检查就够了。所以只把「下面」的判断改反，扫一遍表格，时间 O(m × n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def isChessboard(self, grid: List[List[int]]) -> bool:
+        rows = len(grid)
+        cols = len(grid[0])
+        for i in range(rows):
+            for j in range(cols):
+
+                if i + 1 < rows and grid[i][j] == grid[i + 1][j]:
+                    return False
+
+                if j + 1 < cols and grid[i][j] == grid[i][j + 1]:
+                    return False
+        return True
+```
+--- 卡 v7：🧭 方向练习 2「一行一行读表格」
+原题 整张表格都放在手里，想看哪一行就看哪一行 → 改成 表格大到放不进内存，只能一行一行读进来，手里每次只留一行
+面试官问：如果表格大到放不进内存，只能一行一行读进来、手里每次只能存一行，怎么检查？
+题目：有一张超大的方格表 `grid`，放不进内存，只能一行一行读进来，手里每次最多留一行。检查是不是每一格都和它下面那一格相等，并且和它右边那一格不相等，交出 True 或 False。这里的 `grid` 用列表代替，但只许用刚读到的 `row` 和留着的 `above`，不许回头翻别的行。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m × n) · 空间 O(n)
+「面试时这样说」原文：原题把整张表放在手里，下面一格想看就看。其实「下面一格」就是「下一行的同一列」：读到一行，只和手里的上一行逐列比，再把它换成上一行。每个格子只比较常数次，时间 O(m × n)，手里只留一行，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def satisfiesByRows(self, grid: List[List[int]]) -> bool:
+        cols = len(grid[0])
+        above = None
+        for row in grid:
+            for j in range(cols):
+
+                if above is not None and row[j] != above[j]:
+                    return False
+
+                if j + 1 < cols and row[j] == row[j + 1]:
+                    return False
+            above = row
+        return True
+```
+--- 卡 v8：🧭 方向练习 3「围成一圈最少改几格」
+原题 表格不合格就交出 False，不用改 → 改成 不合格就要改：每次可以把任一格改成 0 到 9 的任意数，表格还围成一圈（最后一列的右边是第一列），问最少改几格
+面试官问：如果表格不合格就要改，每次可以把任一格改成任意数，而且表格围成一圈，最少要改几格？
+题目：给你一张数字表格 `grid`，每个格子是 0 到 9 的数，至少有 2 列。你可以把任一格改成 0 到 9 的任意数。要让每一格都和它下面那一格相等，并且和它右边那一格不相等；而且表格围成一圈：最后一列的右边又是第一列。问最少要改几个格子？
+参数：grid
+「面试时这样说」写的复杂度：时间 O(m × n + 10 × n × 100) · 空间 O(10 × n)
+「面试时这样说」原文：原题只检查，每格看右边和下面。要改的话，每一列必须整列是同一个数，问题变成给每一列选一个数，相邻两列不同、花费最小，这是逐列的动态规划。围成一圈多了「最后一列不能等于第一列」，所以枚举第一列的数 first（10 种），各做一遍。时间 O(m × n + 10 × n × 100)，空间 O(10 × n)。
+答案代码：
+```python
+class Solution:
+    def minimumRing(self, grid: List[List[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+        count = [[0] * 10 for j in range(cols)]
+        for i in range(rows):
+            for j in range(cols):
+                count[j][grid[i][j]] += 1
+
+        best = float('inf')
+        for first in range(10):
+            prev = [float('inf')] * 10
+            prev[first] = rows - count[0][first]
+            for j in range(1, cols):
+                cur = [float('inf')] * 10
+                for v in range(10):
+                    for u in range(10):
+                        if u != v:
+                            cur[v] = min(cur[v], prev[u] + rows - count[j][v])
+                prev = cur
+            for v in range(10):
+                if v != first:
+                    best = min(best, prev[v])
+        return best
+```
+--- 卡 u0：⬆️ 升级追问 1「最少改几格让行各不同」
+原题 只检查：每一格和下面相等、每一行里的数各不相同，交出 True 或 False → 改成 不合格也不能放过：最少要改几格，才能让它满足这两条（每次可以把一格改成 0 到 9 的任意数）
+面试官问：如果检查没通过，接着问：最少改几格，才能让每一格和下面相等、每一行里的数各不相同？
+题目：给你一张数字表 `grid`，每格是 0 到 9 的数，列数不超过 10。每次可以把一格改成 0 到 9 的任意一个数。要让每一格都和它下面那一格相等，并且每一行里的数各不相同。交出最少要改几格。
+参数：grid
+「面试时这样说」写的复杂度：时间 O(列数 × 2^10 × 10) · 空间 O(2^10)
+「面试时这样说」原文：上下相等意味着每一列整列是同一个数。每一列选一个数，花费是行数减去这列本来有几个这个数，各列选的数还要互不相同，这是一个分配问题。数只有 10 种，用一个 10 位的二进制数记「哪些数已经被用过」，一列一列做动态规划。状态最多 2^10 个，每列试 10 个数，时间 O(列数 × 2^10 × 10)，空间 O(2^10)。
+答案代码：
+```python
+class Solution:
+    def minChangesDistinct(self, grid: List[List[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+        count = [[0] * 10 for _ in range(cols)]
+        for i in range(rows):
+            for j in range(cols):
+                count[j][grid[i][j]] += 1
+
+        best = {0: 0}
+        for j in range(cols):
+            nxt = {}
+            for used, cost in best.items():
+                for v in range(10):
+                    if used >> v & 1:
+                        continue
+                    key = used | (1 << v)
+                    price = cost + rows - count[j][v]
+                    if key not in nxt or price < nxt[key]:
+                        nxt[key] = price
+            best = nxt
+        return min(best.values())
+```
+
+=== ID: ext-reward-top-k-students
+原题：2512. Reward Top K Students（奖励最顶尖的 K 名学生）
+--- 卡 v2：🏢 大厂面试追问「同分的都奖励」
+原题 正好交出 `k` 个学号，同分时按学号小的先进前 k 名 → 改成 和第 k 名同分的人也都要奖励：交出所有分数不低于第 k 名的学生
+面试官问：如果第 k 名有好几个人同分，这些同分的人都要奖励呢？
+题目：打分规则和原题一样：评语里每个表扬词加 3 分、每个批评词减 1 分。先按分数从高到低排好（同分时学号小的在前），看第 `k` 名是几分：所有分数不低于它的学生都要奖励。按排好的顺序交出他们的学号。保证 1 ≤ `k` ≤ 学生人数，学号都不一样。
+参数：positive_feedback、negative_feedback、report、student_id、k
+「面试时这样说」写的复杂度：时间 O(n log n + L) · 空间 O(n)
+「面试时这样说」原文：可以这样说：打分和排序都不变，排好后先取前 k 个，再接着取和第 k 名同分的人，因为同分的人在排好的序列里是挨着的。排序是主要开销，时间 O(n log n + L)（L 是评语总字数），空间 O(n)。如果 n 很大、k 很小，可以先用堆找出第 k 名的分数，再扫一遍。
+答案代码：
+```python
+class Solution:
+    def topStudentsWithTies(self, positive_feedback: list[str], negative_feedback: list[str], report: list[str], student_id: list[int], k: int) -> list[int]:
+        good_words = set(positive_feedback)
+        bad_words = set(negative_feedback)
+        students = []
+        for i in range(len(report)):
+            score = 0
+            for word in report[i].split():
+                if word in good_words:
+                    score += 3
+                elif word in bad_words:
+                    score -= 1
+
+            students.append((-score, student_id[i]))
+        students.sort()
+        answer = []
+        for j in range(len(students)):
+            if j < k or students[j][0] == students[k - 1][0]:
+                answer.append(students[j][1])
+        return answer
+```
+--- 卡 v3：🏢 大厂面试追问 2「同一个词只算一次」
+原题 评语里每个词出现几遍就算几次：表扬词一次加 3 分，批评词一次减 1 分 → 改成 同一条评语里，同一个词说了好几遍，也只算一次
+面试官问：如果一条评语里同一个词说了好几遍，只能算一次呢？
+题目：给你表扬词 `positive_feedback`、批评词 `negative_feedback`、每个学生的评语 `report` 和学号 `student_id`（第 i 条评语是学号 `student_id[i]` 的）。评语里每出现一个不同的表扬词加 3 分，每出现一个不同的批评词减 1 分，同一个词说几遍都只算一次。交出分数最高的前 `k` 名学号，分数一样时学号小的在前。
+参数：positive_feedback、negative_feedback、report、student_id、k
+「面试时这样说」写的复杂度：时间 O(L + n log n) · 空间 O(L)
+「面试时这样说」原文：还是原题：给每个学生算分，排好序，取前 k 名。只改切单词的那一句，在外面套一层 `set` 去重，同一个词只算一次。设评语总共有 L 个单词，学生有 n 个，时间 O(L + n log n)，空间 O(L)。如果再追问只要前 k 名，可以用大小为 k 的堆，不用整个排序。
+答案代码：
+```python
+class Solution:
+    def topStudentsOnce(self, positive_feedback: list[str], negative_feedback: list[str], report: list[str], student_id: list[int], k: int) -> list[int]:
+        good_words = set(positive_feedback)
+        bad_words = set(negative_feedback)
+        students = []
+        for i in range(len(report)):
+            score = 0
+            for word in set(report[i].split()):
+                if word in good_words:
+                    score += 3
+                elif word in bad_words:
+                    score -= 1
+
+            students.append((-score, student_id[i]))
+        students.sort()
+        answer = []
+        for j in range(k):
+            answer.append(students[j][1])
+        return answer
+```
+--- 卡 v5：🏢 大厂面试追问 3「边评边报第一名」
+原题 评语一次全给你，每条评语一个学生，排好名次交出前 `k` 名 → 改成 评语一条一条依次到达，同一个学生可以收到好几条，每到一条就要马上交出当前总分第一名的学号
+面试官问：如果评语是一条一条到的，同一个人可以收到好几条，每到一条就要说现在总分第一的是谁，怎么办？
+题目：表扬词加 3 分，批评词减 1 分。评语一条一条依次到达，`report[i]` 是写给学号 `student_id[i]` 的，同一个学生可以收到好几条，分数加起来。每到一条评语，就交出「到现在为止总分最高」的学号；总分一样时交出学号小的。只算收到过评语的学生。按顺序交出每次的学号。
+参数：positive_feedback、negative_feedback、report、student_id
+「面试时这样说」写的复杂度：时间 O(n log n) · 空间 O(n)
+「面试时这样说」原文：每到一条就重新排一次序，一次 O(n log n)，总共太慢。关键一招是用堆加懒删除：每次总分变了就放一条新记录进堆，堆顶如果和字典里的总分对不上，就是过期的，直接拿掉，不用去堆中间找。每条记录最多放进一次、拿出一次，总共时间 O(n log n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def leaders(self, positive_feedback: list[str], negative_feedback: list[str], report: list[str], student_id: list[int]) -> list[int]:
+        good_words = set(positive_feedback)
+        bad_words = set(negative_feedback)
+        total = {}
+        heap = []
+        answer = []
+        for i in range(len(report)):
+            score = 0
+            for word in report[i].split():
+                if word in good_words:
+                    score += 3
+                elif word in bad_words:
+                    score -= 1
+
+            who = student_id[i]
+            total[who] = total.get(who, 0) + score
+            heapq.heappush(heap, (-total[who], who))
+            while -heap[0][0] != total[heap[0][1]]:
+                heapq.heappop(heap)
+            answer.append(heap[0][1])
+        return answer
+```
+--- 卡 v6：🧭 方向练习 1「只留前 k 名」
+原题 把所有学生都排好队，再取前 k 名 → 改成 学生很多、k 很小：不把所有人排好序，手里只留着目前最好的 k 个
+面试官问：如果学生有上百万个、k 很小，不想把所有人都排好序，只想要分数最高的前 k 名，怎么做？
+题目：学生有很多个，`k` 很小。评语打分和原题一样：表扬词加 3 分，批评词减 1 分。请交出分数最高的前 `k` 名学生的学号，分数一样时学号小的在前。要求手里最多只留 `k` 个学生，不要把所有人排好序。保证 `k` 不超过学生人数。
+参数：positive_feedback、negative_feedback、report、student_id、k
+「面试时这样说」写的复杂度：时间 O(n log k) · 空间 O(k)
+「面试时这样说」原文：原题把所有学生排好序再取前 k 个，要 O(n log n)。学生很多而 k 很小时，可以用堆只留 k 个：堆顶是留着的人里最差的，新来一个就放进去，超过 k 个就弹出堆顶。每个人最多一次放入、一次弹出，堆里只有 k 个，时间 O(n log k)，空间 O(k)。要更快还可以用快速选择，平均 O(n)。
+答案代码：
+```python
+class Solution:
+    def topStudents(self, positive_feedback: list[str], negative_feedback: list[str], report: list[str], student_id: list[int], k: int) -> list[int]:
+        good_words = set(positive_feedback)
+        bad_words = set(negative_feedback)
+        students = []
+        for i in range(len(report)):
+            score = 0
+            for word in report[i].split():
+                if word in good_words:
+                    score += 3
+                elif word in bad_words:
+                    score -= 1
+
+            heapq.heappush(students, (score, -student_id[i]))
+            if len(students) > k:
+                heapq.heappop(students)
+        students.sort(reverse=True)
+        answer = []
+        for j in range(k):
+            answer.append(-students[j][1])
+        return answer
+```
+--- 卡 u0：⬆️ 升级追问 1「每人只算最好的几条」
+原题 同一个学生的所有评语分数全部加起来，再排名 → 改成 同一个学生的评语只算分数最高的 `m` 条，其余的不算进总分
+面试官问：刚才是把一个学生所有的评语分都加起来。如果规定每个学生只算分数最高的 m 条评语，你怎么在一遍扫描里做到？
+题目：给你表扬词 `positive_feedback`、批评词 `negative_feedback`、评语 `report`，`student_id[i]` 是第 i 条评语写给谁（一个学生可能有好几条）。表扬词加 3 分，批评词减 1 分，评语的分数是它里面所有词的分数之和。每个学生只算分数最高的 `m` 条评语，总分是这几条加起来。交出总分最高的 `k` 个学号：分高的在前，一样时学号小的在前。
+参数：positive_feedback、negative_feedback、report、student_id、k、m
+「面试时这样说」写的复杂度：时间 O(R log m + S log S) · 空间 O(S * m)
+「面试时这样说」原文：刚才的做法是把每个学生的评语分全部累加，现在只能算最高的 m 条。关键一招：给每个学生一个小顶堆（最小的在最上面），新分数放进去，超过 m 个就踢掉最小的，最后堆里的和就是他的总分，再排序取前 k 名。时间 O(R log m + S log S)，R 是评语条数，S 是学生数，空间 O(S * m)。
+答案代码：
+```python
+class Solution:
+    def topStudents(self, positive_feedback: list[str], negative_feedback: list[str], report: list[str], student_id: list[int], k: int, m: int) -> list[int]:
+        good_words = set(positive_feedback)
+        bad_words = set(negative_feedback)
+        students = []
+        best = {}
+        for i in range(len(report)):
+            score = 0
+            for word in report[i].split():
+                if word in good_words:
+                    score += 3
+                elif word in bad_words:
+                    score -= 1
+
+            if student_id[i] not in best:
+                best[student_id[i]] = []
+            heapq.heappush(best[student_id[i]], score)
+            if len(best[student_id[i]]) > m:
+                heapq.heappop(best[student_id[i]])
+        for sid in best:
+            students.append((-sum(best[sid]), sid))
+        students.sort()
+        answer = []
+        for j in range(k):
+            answer.append(students[j][1])
+        return answer
+```
+
+=== ID: ext-remove-k-digits
+原题：402. Remove K Digits（移掉 K 位数字）
+--- 卡 v2：🏢 大厂面试追问「第一位不能是 0」
+原题 删完以后开头的 0 可以去掉，剩下的数可以比 n−k 位短 → 改成 删完必须正好剩下 n−k 位（n 是 `num` 的位数），而且第一位不能是 0，不能靠去掉开头的 0 变短
+面试官问：如果删完必须正好剩下 n−k 位，第一位还不能是 0，又该怎么删？
+题目：给你一个写成字符串的数 `num`（第一位不是 0）和 `k`（比 `num` 的位数小）。删掉正好 `k` 位数字，剩下的数字顺序不变、正好剩下 n−k 位（n 是 `num` 的位数），而且第一位不能是 0。交出能得到的最小的数（写成字符串）。
+参数：num、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：可以这样说：还是单调栈贪心，但第一位要从前 k+1 位里挑最小的非 0 数字，所以栈底单独处理：更小的非 0 数字来了、并且剩下的删除次数够清空整个栈，才换栈底；平时栈底不出栈。每个数字最多进出栈一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def removeKdigitsNoZero(self, num: str, k: int) -> str:
+        stack = []
+        for digit in num:
+
+            if digit != '0' and stack and digit < stack[0] and k >= len(stack):
+                k -= len(stack)
+                stack = []
+
+            while k > 0 and len(stack) > 1 and stack[-1] > digit:
+                stack.pop()
+                k -= 1
+            stack.append(digit)
+
+        while k > 0:
+            stack.pop()
+            k -= 1
+        answer = ''.join(stack)
+        return answer
+```
+--- 卡 v3：🏢 大厂面试追问 2「一排数删 k 个」
+原题 给的是一个数字串，删掉 `k` 位，让剩下的数尽量小 → 改成 给的是一排整数（每个数可能不止一位），删掉 `k` 个，让剩下的一排数从左到右比大小尽量小
+面试官问：如果给的是一排整数，删 k 个让剩下的一排数最小呢？
+题目：给你一排整数 `nums` 和一个数 `k`（`k` 不超过 `nums` 的个数）。删掉其中 `k` 个数，剩下的数顺序不变。想让剩下的一排数从左到右比大小时尽量小（先比第一个，一样再比第二个，比的是数的大小）。交出剩下的这一排数。
+参数：nums、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：还是原题那摞盘子：新来的数比最上面的小，就拿走最上面的，直到删够 k 个，没删够再从末尾删。区别是比较的是整数大小，不用管开头的 0，最后直接交出盘子。每个数最多进出一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def removeKnumbers(self, nums: List[int], k: int) -> List[int]:
+        stack = []
+        for digit in nums:
+
+            while k > 0 and stack and stack[-1] > digit:
+                stack.pop()
+                k -= 1
+            stack.append(digit)
+
+        while k > 0:
+            stack.pop()
+            k -= 1
+
+        return stack
+```
+--- 卡 v5：🏢 大厂面试追问 3「连着删 k 位」
+原题 可以随便挑哪 `k` 位删掉（不用挨着），让剩下的数最小 → 改成 删掉的 `k` 位必须是连着的一段（挨在一起），让剩下的数最小
+面试官问：如果规定删掉的 k 位必须挨在一起，是一段连着的数字，怎么删才能让剩下的数最小？
+题目：给你一个用字符串写的非负整数 `num` 和一个整数 `k`（0 ≤ k ≤ 位数）。你要从 `num` 里删掉挨在一起的正好 `k` 位数字，剩下的数字按原来的顺序合起来。交出能得到的最小的数，开头的 0 要去掉；什么都不剩就交出 '0'。
+参数：num、k
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：删一段连着的 k 位，一共 n - k + 1 种删法，每种拼出来比一遍是 O(n²)。关键一招：把删的这一段往右滑一格，新旧结果只有一个位置不同，旧的是 num[cut + k]，新的是 num[cut]，只要 num[cut] 不比它大就不会变差，所以一直滑到第一个 num[cut] 更大的位置，一遍扫完。时间 O(n)，空间 O(n)（拼出的结果）。
+答案代码：
+```python
+class Solution:
+    def removeKdigitsInARow(self, num: str, k: int) -> str:
+        cut = 0
+        while cut < len(num) - k and num[cut] <= num[cut + k]:
+            cut += 1
+        kept = num[:cut] + num[cut + k:]
+
+        start = 0
+        while start < len(kept) and kept[start] == '0':
+            start += 1
+        answer = kept[start:]
+        if answer == '':
+            return '0'
+        return answer
+```
+--- 卡 v6：🧭 方向练习 1「每种数字只留一个」
+原题 删掉 `k` 位，剩下的数字可以重复，大小按 0 到 9 的老规矩比 → 改成 每种数字只留一个，大小不按 0 到 9，而按 `order` 里的先后比（越靠前越小）
+面试官问：如果不是删 k 位，而是要把重复的数字去掉、每种只留一个，还要让结果字典序最小，大小规则还能自己定，怎么做？
+题目：给你一个数字串 `num` 和一个 `order`（0 到 9 这十个数字排成的一串，排得越靠前的数字越小）。去掉重复的数字，让每种数字只留一个，剩下的数字保持原来的先后顺序。在所有这样的结果里，交出按 `order` 比大小最小的那个（先比第一位，一样再比第二位）。
+参数：num、order
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原来的栈只管「删够 k 位」，这里改成「每种只留一个」：新数字比栈顶小才弹，而且栈顶后面必须还会出现（用计数 `left` 判断），已在栈里的数字直接跳过（用 `seen`）。每个数字最多进栈、出栈一次，时间 O(n)，空间 O(1)（数字只有 10 种，栈最多 10 个）。
+答案代码：
+```python
+class Solution:
+    def removeDuplicateDigits(self, num: str, order: str) -> str:
+        rank = {ch: i for i, ch in enumerate(order)}
+        left = Counter(num)
+        seen = set()
+        stack = []
+        for digit in num:
+            left[digit] -= 1
+            if digit in seen:
+                continue
+            while stack and rank[stack[-1]] > rank[digit] and left[stack[-1]] > 0:
+                seen.discard(stack[-1])
+                stack.pop()
+            stack.append(digit)
+            seen.add(digit)
+        answer = ''.join(stack)
+        return answer
+```
+
+=== ID: ext-distribute-coins-in-binary-tree
+原题：979. Distribute Coins in Binary Tree（在二叉树中分配硬币）
+--- 卡 v2：🏢 大厂面试追问「分不成就交出 -1」
+原题 保证硬币总数正好等于点数，一定分得成 → 改成 不保证硬币总数等于点数：硬币太多或太少、分不成时交出 -1，分得成就交出最少挪几次
+面试官问：如果没保证硬币总数等于点数，分不成的时候要交出 -1，该怎么改？
+题目：树 `root` 上每个点放着一些硬币（`node.val` 枚），每次可以把一枚硬币挪到相邻的点。这次不保证硬币总数等于点数：如果没法让每个点正好 1 枚，就交出 -1；分得成的话，交出最少要挪几次。
+参数：root
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(h)
+「面试时这样说」原文：可以这样说：后序遍历里每棵子树返回「硬币数 − 节点数」，树根返回的就是整棵树的差，不为 0 就无解返回 -1；否则答案还是每条边上流量绝对值之和。每个点访问一次，时间 O(n)，空间 O(h)（h 是树高，递归要用）。如果树很深怕栈溢出，可以改成用栈的后序遍历。
+答案代码：
+```python
+
+
+
+
+
+
+class Solution:
+    def distributeCoins(self, root: Optional[TreeNode]) -> int:
+        self.moves = 0
+
+        def extra(node):
+
+            if node is None:
+                return 0
+            left = extra(node.left)
+            right = extra(node.right)
+            self.moves += abs(left) + abs(right)
+            return node.val + left + right - 1
+
+        if extra(root) != 0:
+            return -1
+        return self.moves
+```
+--- 卡 v3：🏢 大厂面试追问 2「最忙的那座桥」
+原题 交出把硬币分匀最少要挪的总次数（每座桥上的次数加起来） → 改成 不要总数，只交出走得最多的那座桥上要走几次
+面试官问：如果不问总共挪几次，只问最忙的那座桥要走几次呢？
+题目：树 `root` 上每个点放着一些硬币（`node.val` 枚），硬币总数正好等于点数。每次可以把一枚硬币挪到相邻的点，要让每个点最后正好 1 枚。父亲和孩子之间连着的每条边是一座桥，按最少的挪法，每座桥上都要走一些次。交出走得最多的那座桥要走几次。
+参数：root
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(h)
+「面试时这样说」原文：还是原题的后序遍历：每一支返回「多几枚硬币」，桥上要走的次数就是这个数的绝对值。区别是不再加起来，只用 `max` 留下最大的。每个点访问一次，时间 O(n)，空间 O(h)，h 是树高（递归要用）。如果再追问不能用递归，就改成用栈的后序遍历。
+答案代码：
+```python
+
+
+
+
+
+
+class Solution:
+    def busiestBridge(self, root: Optional[TreeNode]) -> int:
+        self.busiest = 0
+
+        def extra(node):
+
+            if node is None:
+                return 0
+            left = extra(node.left)
+            right = extra(node.right)
+            self.busiest = max(self.busiest, abs(left), abs(right))
+            return node.val + left + right - 1
+
+        extra(root)
+        return self.busiest
+```
+--- 卡 v5：🏢 大厂面试追问 3「每座桥送几枚硬币」
+原题 交出把硬币分匀最少要挪的总次数（一个数） → 改成 不要总数，要交出具体的分法：每一座桥（每个点和它爸爸之间）上要送过几枚硬币，往上送还是往下送，按层从上到下、从左到右列出来
+面试官问：如果不只问最少挪几次，还要你交出具体的分法：每座桥上要送过几枚硬币、往哪边送，怎么做？
+题目：一棵二叉树，每个点上有一些硬币，硬币总数正好等于点数。一次可以把一枚硬币挪到相邻的点，要让每个点正好一枚。除了树根，每个点和它爸爸之间有一座桥。请按层从上到下、每层从左到右，依次交出每座桥上要送过的硬币数：往上送（孩子送给爸爸）是正数，往下送（爸爸送给孩子）是负数。
+参数：root
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(n)
+「面试时这样说」原文：原题把每座桥上要送的数取绝对值加成总数，其实每座桥的数在递归里已经算出来了：就是子树的硬币数减去子树的点数。把它们记进哈希表，再用队列按层读出来。每个点只算一次、读一次，时间 O(n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def distributeCoinsPlan(self, root: Optional[TreeNode]) -> List[int]:
+        give = {}
+
+        def extra(node):
+
+            if node is None:
+                return 0
+            left = extra(node.left)
+            right = extra(node.right)
+            give[node] = node.val + left + right - 1
+            return give[node]
+
+        extra(root)
+        plan = []
+        queue = deque([root])
+        while queue:
+            node = queue.popleft()
+            for child in (node.left, node.right):
+                if child is not None:
+                    plan.append(give[child])
+                    queue.append(child)
+        return plan
+```
+--- 卡 v6：🧭 方向练习 1「每座桥价钱不同」
+原题 挪一枚硬币走过一座桥（一条边）都只算 1 次，不管是哪座桥 → 改成 每座桥有自己的价钱，挪一枚硬币走过这座桥就付这个价钱，求总价最少
+面试官问：如果每座桥的价钱不一样，挪一枚硬币走过不同的桥要付不同的钱，还是要最少总价，原来的做法要改哪里？
+题目：给你两棵形状完全一样的二叉树：`root` 每个点上放着一些硬币，硬币总数正好等于点数；`fees` 每个点的值，是这个点和它爸爸之间那座桥的价钱（根没有爸爸，写 0）。每次把一枚硬币挪到相邻的点，要付这座桥的价钱。交出让每个点正好有一枚硬币的最少总价。
+参数：root、fees
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(h)
+「面试时这样说」原文：每座桥上要过的硬币数只由它下面那棵子树「多出或缺少几枚」决定，和怎么搬无关，所以最少总价就是每座桥的过桥数乘价钱再相加。后序遍历每个点一次，同时走两棵形状相同的树，时间 O(n)，空间 O(h)（h 是树高，递归栈）。
+答案代码：
+```python
+class Solution:
+    def distributeCoins(self, root: Optional[TreeNode], fees: Optional[TreeNode]) -> int:
+        self.moves = 0
+
+        def extra(node, fee):
+
+            if node is None:
+                return 0
+            left = extra(node.left, fee.left)
+            right = extra(node.right, fee.right)
+            give = node.val + left + right - 1
+            self.moves += abs(give) * fee.val
+            return give
+
+        extra(root, fees)
+        return self.moves
+```
+--- 卡 v7：🧭 方向练习 2「多叉树分硬币」
+原题 树是二叉树，每个点最多只有左、右两个孩子 → 改成 树是多叉树，一个点可以有很多孩子，用 `children` 列出来
+面试官问：如果树不是二叉树，而是一个点可以有很多个孩子，原来的分硬币做法要怎么改？
+题目：有一棵多叉树，点的编号是 0 到 n-1。`coins` 的第 i 个数是点 i 上的硬币数，硬币总数正好等于点数；`children` 的第 i 项是点 i 的所有孩子的编号；`root` 是树根的编号。每次把一枚硬币挪到相邻的点（爸爸或孩子）。交出让每个点正好有一枚硬币，最少要挪几次。
+参数：coins、children、root
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(h)
+「面试时这样说」原文：二叉树里每个点把左右两边的「多出几枚」加起来；多叉树一样，只是孩子有很多个，用 for 逐个处理：先处理所有孩子，每座桥上要过的次数是孩子子树多出或缺少的绝对值，再把它们都加进自己。每个点只处理一次，时间 O(n)，空间 O(h)（递归栈，h 是树高）。
+答案代码：
+```python
+class Solution:
+    def distributeCoins(self, coins: List[int], children: List[List[int]], root: int) -> int:
+        self.moves = 0
+
+        def extra(node):
+
+            total = coins[node] - 1
+            for child in children[node]:
+                got = extra(child)
+                self.moves += abs(got)
+                total += got
+            return total
+
+        extra(root)
+        return self.moves
+```
+
+=== ID: ext-split-strings-by-separator
+原题：2788. Split Strings by Separator（按分隔符拆分字符串）
+--- 卡 v3：🏢 大厂面试追问 2「小段来自哪张纸条」
+原题 只要把剪出来的小段按顺序放进一个列表 → 改成 每个小段还要带上它来自第几个字符串：放进去的是一对 [第几个, 小段]
+面试官问：如果还要知道每个小段是从第几个字符串里剪出来的呢？
+题目：给你一排字符串 `words` 和一个分隔符 `separator`。把每个字符串在分隔符的地方剪开，丢掉空的小段，按顺序交出所有小段，每个小段都配上它来自第几个字符串（从 0 开始数），写成 [第几个, 小段]。
+参数：words、separator
+「面试时这样说」写的复杂度：时间 O(L) · 空间 O(L)
+「面试时这样说」原文：还是原题的做法：每个字符串用 split 剪开，空的丢掉。只改循环和放进答案的那一句：用 enumerate 多拿到字符串的位置，放进答案的是一对 [位置, 小段]。设所有字符一共 L 个，时间 O(L)，空间 O(L)。如果再追问内存很小，可以不用 split，一个字符一个字符扫，一剪就交出。
+答案代码：
+```python
+class Solution:
+    def splitWithSource(self, words: List[str], separator: str) -> List[List]:
+        answer = []
+        for i, word in enumerate(words):
+            pieces = word.split(separator)
+            for piece in pieces:
+                if piece != '':
+                    answer.append([i, piece])
+        return answer
+```
+--- 卡 v5：🏢 大厂面试追问 3「能转义的分隔符」
+原题 碰到分隔符就剪开，用 `split` 一剪就行 → 改成 分隔符前面如果紧挨着一个反斜杠，这个分隔符就不剪（当成普通字符），那个反斜杠也不留下
+面试官问：如果分隔符前面有反斜杠就表示这个分隔符不要剪（转义），split 就不够用了，怎么办？
+题目：给你一排字符串 `words` 和一个分隔符 `separator`（只有一个字符，不是反斜杠）。把每个字符串在分隔符的地方剪开，空的小段丢掉，按原来的顺序放进列表。但是从左往右看，如果反斜杠 \ 紧挨在分隔符前面，这个分隔符就不剪，它算普通字符，那个反斜杠不放进小段；其他的反斜杠原样留下。
+参数：words、separator
+「面试时这样说」写的复杂度：时间 O(总长度) · 空间 O(最长的一个字符串)
+「面试时这样说」原文：split 不知道转义，要自己写一个小扫描器：一个字符一个字符往后看，用 current 攒当前这一段，遇到反斜杠加分隔符就把分隔符放进去并跳两格，遇到没转义的分隔符就剪一刀，最后别忘了收尾的一段。每个字符只看一次，时间 O(总长度)，空间 O(最长的一个字符串)。
+答案代码：
+```python
+class Solution:
+    def splitWordsEscaped(self, words: List[str], separator: str) -> List[str]:
+        answer = []
+        for word in words:
+            pieces = []
+            current = ''
+            i = 0
+            while i < len(word):
+                if word[i] == '\\' and i + 1 < len(word) and word[i + 1] == separator:
+                    current += separator
+                    i += 2
+                elif word[i] == separator:
+                    pieces.append(current)
+                    current = ''
+                    i += 1
+                else:
+                    current += word[i]
+                    i += 1
+            pieces.append(current)
+            for piece in pieces:
+                if piece != '':
+                    answer.append(piece)
+        return answer
+```
+--- 卡 v6：🧭 方向练习 1「分隔符是一个词」
+原题 分隔符只是一个字符，用 `split` 一剪就行 → 改成 分隔符是一个词（比如 'and'），不分大小写，还会连着出现，不能直接用 `split`
+面试官问：如果分隔符不是一个字符而是一个词，比如 and，还要不分大小写，split 就不好用了，怎么切？
+题目：给你一排字符串 `words` 和一个分隔符 `separator`（它是一个词，比如 'and' 或 '::'，不止一个字，匹配时不分大小写）。把每个字符串在分隔符出现的地方切开：从左往右找，找到一个就切一刀，并跳过整个分隔符。丢掉空的小段，其余小段保持原来的大小写，按原来的顺序放进一个列表交出。
+参数：words、separator
+「面试时这样说」写的复杂度：时间 O(总字数 × m) · 空间 O(总字数)
+「面试时这样说」原文：split 办不到「不分大小写」，改成一个字一个字扫：每个位置用 startswith 比一下是不是分隔符，是就剪一刀并跳过整个分隔符的长度，不是就把这个字接到当前小段。每个位置最多比较 m 个字（m 是分隔符的长度），时间最坏 O(总字数 × m)，空间 O(总字数)。
+答案代码：
+```python
+class Solution:
+    def splitWordsBySeparator(self, words: List[str], separator: str) -> List[str]:
+        answer = []
+        size = len(separator)
+        sep = separator.lower()
+        for word in words:
+            lower = word.lower()
+            pieces = []
+            current = ''
+            i = 0
+            while i < len(word):
+                if lower.startswith(sep, i):
+                    pieces.append(current)
+                    current = ''
+                    i += size
+                else:
+                    current += word[i]
+                    i += 1
+            pieces.append(current)
+            for piece in pieces:
+                if piece != '':
+                    answer.append(piece)
+        return answer
+```
+--- 卡 v7：🧭 方向练习 2「按数字和切段」
+原题 按分隔符剪开，分隔符所在的地方就是切点 → 改成 没有分隔符，自己找切点：切成尽量多的段，每段里数字的和都是 3 的倍数
+面试官问：如果没有分隔符，而是要把每个字符串切成尽量多的小段，每段里数字的和都是 3 的倍数，切点要自己找，怎么做？
+题目：给你一排只有数字的字符串 `words`，每个字符串里所有数字加起来都是 3 的倍数。把每个字符串从左到右切成尽量多的小段（每段至少一个数字），要求每一小段里的数字加起来都是 3 的倍数。把所有小段按原来的顺序放进一个列表交出。
+参数：words
+「面试时这样说」写的复杂度：时间 O(总字数) · 空间 O(总字数)
+「面试时这样说」原文：切点不再由分隔符给出，而是由规则给出：数字一个一个往当前小段里接，同时累加和，和一达到 3 的倍数就剪一刀，因为早剪不会比晚剪少，所以段数最多。每个数字只看一次，时间 O(总字数)，空间 O(总字数)（存答案）。
+答案代码：
+```python
+class Solution:
+    def splitWordsByThree(self, words: List[str]) -> List[str]:
+        answer = []
+        for word in words:
+            piece = ''
+            total = 0
+            for digit in word:
+                piece += digit
+                total += int(digit)
+                if total % 3 == 0:
+                    answer.append(piece)
+                    piece = ''
+                    total = 0
+        return answer
+```
+--- 卡 u0：⬆️ 升级追问 1「括号里面不剪」
+原题 分隔符碰到就剪，括号和别的字一样普通 → 改成 括号里面的分隔符不剪：只有在所有括号外面的分隔符才剪，括号可以套括号
+面试官问：刚才的分隔符碰到就剪。如果括号里面的分隔符不能剪，比如 f(a,b),c 只在最外面的逗号剪，括号还能一层套一层，你怎么做？
+题目：给你一排字符串 `words` 和一串分隔符 `separators`（里面每个字都是分隔符，不含括号）。把每个字符串在分隔符的地方剪开，但在括号 ( ) 里面的分隔符不剪，括号可以一层套一层，保证每个字符串里的括号都配对。括号留在小段里，空的小段扔掉，按原来的顺序把所有小段放进一个列表交出。
+参数：words、separators
+「面试时这样说」写的复杂度：时间 O(L) · 空间 O(L)
+「面试时这样说」原文：刚才的做法是 split 或替换，不认识括号，会把括号里的分隔符也剪断。关键一招：自己一个字一个字走，用一个计数 depth 记现在在几层括号里，左括号加一，右括号减一，只有 depth 是 0 而且碰到分隔符才剪。每个字只看一次，时间 O(L)，L 是所有字符串的总长度，空间 O(L)。
+答案代码：
+```python
+class Solution:
+    def splitWordsBySeparators(self, words: List[str], separators: str) -> List[str]:
+        answer = []
+        for word in words:
+            pieces = []
+            piece = ''
+            depth = 0
+            for ch in word:
+                if ch == '(':
+                    depth += 1
+                elif ch == ')':
+                    depth -= 1
+                if depth == 0 and ch in separators:
+                    pieces.append(piece)
+                    piece = ''
+                else:
+                    piece += ch
+            pieces.append(piece)
+            for piece in pieces:
+                if piece != '':
+                    answer.append(piece)
+        return answer
+```
+
+=== ID: ext-count-integers-in-intervals
+原题：2276. Count Integers in Intervals（统计区间中的整数数目）
+--- 卡 v5：🏢 大厂面试追问 3「第 k 小的盖住数」
+原题 只能问一共盖住了几个整数，不能问具体是哪一个 → 改成 再多一个本领 `kth`：问被盖住的整数从小到大排好后，第 k 个是几，不够 k 个就交出 -1
+面试官问：如果还要随时问被盖住的整数里第 k 小的是几，怎么在原来排好序的段上直接找出来？
+题目：做一个盒子：`add` 加入 [left, right] 这一段整数（两头都算），`count` 问被至少一段盖住的整数一共有几个，再多一个 `kth`：把被盖住的整数从小到大排好，交出第 k 个（k 从 1 开始数）；不够 k 个就交出 -1。
+参数：（设计题：一串操作）
+「面试时这样说」写的复杂度：时间 O(m) · 空间 O(1)
+「面试时这样说」原文：把所有盖住的整数一个一个列出来再排序，数很大时根本放不下。关键一招是：段已经按从小到大排好，每段的整数个数是终点减起点加 1，从左往右一段一段数，k 不超过这一段的个数就在这一段里，否则 k 减掉个数继续。一次 kth 最多看完所有 m 段，时间 O(m)，不用额外空间 O(1)。
+答案代码：
+```python
+import bisect
+
+
+class CountIntervals:
+
+    def __init__(self):
+        self.starts = []
+        self.ends = []
+        self.covered = 0
+
+    def add(self, left: int, right: int) -> None:
+
+        i = bisect.bisect_left(self.ends, left)
+        j = i
+        while j < len(self.starts) and self.starts[j] <= right:
+            left = min(left, self.starts[j])
+            right = max(right, self.ends[j])
+            self.covered -= self.ends[j] - self.starts[j] + 1
+            j += 1
+        del self.starts[i:j]
+        del self.ends[i:j]
+        self.starts.insert(i, left)
+        self.ends.insert(i, right)
+        self.covered += right - left + 1
+
+    def count(self) -> int:
+        return self.covered
+
+    def kth(self, k: int) -> int:
+        for i in range(len(self.starts)):
+            size = self.ends[i] - self.starts[i] + 1
+            if k <= size:
+                return self.starts[i] + k - 1
+            k -= size
+        return -1
+```
+
+=== ID: ext-teemo-attacking
+原题：495. Teemo Attacking（提莫攻击）
+--- 卡 v2：🏢 大厂面试追问「毒最少要几秒」
+原题 给你每次中毒几秒 `duration`，算艾希一共中毒几秒 → 改成 反过来：给你想要的总中毒秒数 `need`，问 `duration` 最小是几，才能让艾希一共至少中毒 `need` 秒
+面试官问：如果反过来，告诉你想让艾希一共中毒多少秒，每次的毒最少要持续几秒才够？
+题目：提莫在 `timeSeries` 这些时刻攻击（从小到大排好），每次攻击让艾希中毒 `duration` 秒，毒没结束又被打就重新计时（和原题一样）。现在 `duration` 由你来定：要让艾希一共至少中毒 `need` 秒，`duration` 最少是几？保证 `need` 至少是 1。
+参数：timeSeries、need
+「面试时这样说」写的复杂度：时间 O(n log need) · 空间 O(1)
+「面试时这样说」原文：可以这样说：总中毒时间随 duration 单调不减，所以对答案二分，每次用原题 O(n) 的方法检查够不够 need。答案在 1 到 need 之间，时间 O(n log need)，空间 O(1)。如果攻击时刻没排好序，先排一次序就行。
+答案代码：
+```python
+class Solution:
+    def minDuration(self, timeSeries: list[int], need: int) -> int:
+        low, high = 1, need
+        while low < high:
+            duration = (low + high) // 2
+            total = 0
+            for i in range(len(timeSeries) - 1):
+                gap = timeSeries[i + 1] - timeSeries[i]
+                total += min(gap, duration)
+            total += duration
+            if total >= need:
+                high = duration
+            else:
+                low = duration + 1
+        return low
+```
+--- 卡 v3：🏢 大厂面试追问 2「攻击顺序是乱的」
+原题 攻击的时刻 `timeSeries` 是按从早到晚排好的 → 改成 攻击的时刻没排好序，顺序可能是乱的，同一秒也可能被打好几次
+面试官问：如果攻击的时刻不是按顺序给的，而是乱的呢？
+题目：提莫攻击艾希的时刻放在 `timeSeries` 里，但顺序是乱的（不一定从早到晚），同一秒也可能被打好几次。每次攻击让艾希中毒 `duration` 秒，毒没结束又被打，就从这次攻击重新计时。交出艾希一共中毒几秒。
+参数：timeSeries、duration
+「面试时这样说」写的复杂度：时间 O(n log n) · 空间 O(1)
+「面试时这样说」原文：先把时刻排好序，这样相邻两次攻击才是时间上挨着的，后面和原题一样：看相邻隔了几秒，毒最多算 `duration` 秒，最后一次补满。排序 O(n log n)，扫一遍 O(n)，所以时间 O(n log n)，空间 O(1)（原地排序）。如果已经排好序，就只要 O(n)。
+答案代码：
+```python
+class Solution:
+    def findPoisonedDuration(self, timeSeries: list[int], duration: int) -> int:
+        timeSeries.sort()
+        total = 0
+        for i in range(len(timeSeries) - 1):
+            gap = timeSeries[i + 1] - timeSeries[i]
+            total += min(gap, duration)
+        total += duration
+        return total
+```
+--- 卡 v5：🏢 大厂面试追问 3「艾希死在第几秒」
+原题 只算艾希一共中毒了几秒，不管她的血能撑多久 → 改成 艾希有 `hp` 点血，每中毒一秒掉 1 点血，问她死在第几秒；死不了交出 -1
+面试官问：如果艾希有固定的血量，每中毒一秒掉一点，怎么不用一秒一秒模拟，直接算出她死在第几秒？
+题目：提莫在时刻 `timeSeries` 里攻击艾希（从早到晚排好），每次让她中毒 `duration` 秒：攻击的那一秒起算，毒没结束又被打就重新计时，不叠加。艾希有 `hp` 点血，每个中毒的秒掉 1 点血。交出她血掉到 0 的那一秒（第 `hp` 个中毒的秒）；一直掉不到 0 就交出 -1。
+参数：timeSeries、duration、hp
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：一秒一秒模拟，要跑到最后一次攻击的时刻再加 duration，时间和时刻的大小有关，时刻很大就太慢。关键一招是：相邻两次攻击之间能中毒 min(间隔, duration) 秒，一段一段累加，一旦加上这段够 hp，就在这一段里用攻击时刻加上还差的秒数算出答案。只扫一遍攻击列表，时间 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def poisonedSecond(self, timeSeries: list[int], duration: int, hp: int) -> int:
+        total = 0
+        for i in range(len(timeSeries) - 1):
+            gap = timeSeries[i + 1] - timeSeries[i]
+            seg = min(gap, duration)
+            if total + seg >= hp:
+                return timeSeries[i] + (hp - total) - 1
+            total += seg
+        if total + duration >= hp:
+            return timeSeries[-1] + (hp - total) - 1
+        return -1
+```
+--- 卡 v6：🧭 方向练习 1「交出每一段中毒」
+原题 只问艾希一共中毒了几秒，是一个数 → 改成 要交出每一段连续中毒的 [开始, 结束]，两段中间只要有一秒没中毒就算两段
+面试官问：如果不只问一共中毒几秒，而是要交出每一段连续中毒的开始和结束，你怎么改？
+题目：提莫在 `timeSeries` 里的每个时刻攻击一次（从早到晚排好，至少一次），每次让艾希从那一秒起中毒 `duration` 秒（那一秒和后面共 `duration` 秒），毒没结束又被打，毒的结束时间重新算。请交出每一段连续中毒的 [开始, 结束]（两头的秒都算），从早到晚排好；中间只要有一秒没中毒，就算两段。
+参数：timeSeries、duration
+「面试时这样说」写的复杂度：时间 O(n) · 空间 O(1)
+「面试时这样说」原文：原来只累加总秒数，现在要记下每段的头和尾。相邻两次攻击的间隔不超过 duration，毒就接得上；一旦超过就收尾一段，下一次攻击开新的一段。攻击已经排好序，只扫一遍：时间 O(n)，除了交出的列表，额外空间 O(1)。这其实就是合并区间，每次攻击当成 [t, t + duration - 1]。
+答案代码：
+```python
+class Solution:
+    def poisonedSegments(self, timeSeries: list[int], duration: int) -> list[list[int]]:
+        segments = []
+        start = timeSeries[0]
+        for i in range(len(timeSeries) - 1):
+            gap = timeSeries[i + 1] - timeSeries[i]
+            if gap > duration:
+                segments.append([start, timeSeries[i] + duration - 1])
+                start = timeSeries[i + 1]
+        segments.append([start, timeSeries[-1] + duration - 1])
+        return segments
+```
+
+=== ID: ext-interval-list-intersections
+原题：986. Interval List Intersections（区间列表的交集）
+--- 卡 v2：🏢 大厂面试追问「k 份清单的交集」
+原题 只有两份清单 `firstList` 和 `secondList`，找它们重叠的部分 → 改成 有 k 份清单放在 `lists` 里，要找出被每一份清单都盖住的部分
+面试官问：如果不是两份清单，而是 k 个人各有一份空闲时间表，要找大家都有空的时间呢？
+题目：给你 `lists`，里面有 k 份清单（至少 1 份），每份都是排好序、互不重叠的区间 [开头, 结尾]（两头都算）。找出被每一份清单都盖住的部分，按从小到大交出这些区间；一段也没有就交出 []。
+参数：lists
+「面试时这样说」写的复杂度：时间 O(k×N) · 空间 O(N)
+「面试时这样说」原文：可以这样说：求交集可以一份一份叠着做，所以把 k 份清单依次两两求交，每一轮都用原题的双指针。每轮的时间不超过两份长度之和，总时间 O(k×N)（N 是区间总数），空间 O(N)。也可以把所有端点排序后扫描，找出同时被 k 份盖住的段。
+答案代码：
+```python
+class Solution:
+    def intervalIntersectionAll(self, lists: List[List[List[int]]]) -> List[List[int]]:
+        result = lists[0]
+        for secondList in lists[1:]:
+            firstList = result
+            result = []
+            i = 0
+            j = 0
+            while i < len(firstList) and j < len(secondList):
+                start = max(firstList[i][0], secondList[j][0])
+                end = min(firstList[i][1], secondList[j][1])
+                if start <= end:
+                    result.append([start, end])
+                if firstList[i][1] < secondList[j][1]:
+                    i += 1
+                else:
+                    j += 1
+        return result
+```
+--- 卡 v3：🏢 大厂面试追问 2「重叠的整数点数」
+原题 交出两份清单之间所有重叠的部分 → 改成 不交出重叠的部分，只数两份清单一共有多少个整数点同时被盖住（用一个数记，不再存下每一段）
+面试官问：如果不要交出重叠的每一段，只问重叠的地方一共有多少个整数点呢？
+题目：`firstList` 和 `secondList` 是两份清单，每份里的区间都是 [开头, 结尾]（两头都算，端点是整数），在自己那份里排好序、互不重叠。交出同时被两份清单盖住的整数点一共有几个。
+参数：firstList、secondList
+「面试时这样说」写的复杂度：时间 O(m+n) · 空间 O(1)
+「面试时这样说」原文：还是两根手指同时往前走：每次算重叠的开头和结尾，先结束的那份往后挪。因为只问点数，不用存下每一段，找到重叠就把 end - start + 1 加进一个数里。每根手指最多走一遍，时间 O(m+n)，额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def intersectionSize(self, firstList: List[List[int]], secondList: List[List[int]]) -> int:
+        total = 0
+        i = 0
+        j = 0
+        while i < len(firstList) and j < len(secondList):
+            start = max(firstList[i][0], secondList[j][0])
+            end = min(firstList[i][1], secondList[j][1])
+            if start <= end:
+                total += end - start + 1
+            if firstList[i][1] < secondList[j][1]:
+                i += 1
+            else:
+                j += 1
+        return total
+```
+--- 卡 v6：🧭 方向练习 1「清单没排好序」
+原题 两份清单都排好了序，区间互不重叠 → 改成 两份清单里的区间没排好序，同一份里的区间还可能互相重叠
+面试官问：如果两份清单没有排好序，同一份里的区间还会互相重叠，你怎么办？
+题目：给你两份区间清单 `firstList` 和 `secondList`，每个区间是 [开头, 结尾]（两头都算）。清单里的区间没有排好序，同一份里的区间还可能互相重叠，同一份里有共同整数的区间当成一个大区间，只是首尾挨着（比如 [1, 3] 和 [4, 5]）仍是两个。请交出两份清单之间所有重叠的部分，从小到大排好。
+参数：firstList、secondList
+「面试时这样说」写的复杂度：时间 O(m log m + n log n) · 空间 O(m + n)
+「面试时这样说」原文：原来的双指针靠「每份清单排好序、互不重叠」才能一次扫完，现在这个保证没有了。先把每份清单按开头排序，再把有共同整数的区间连成一个，整理之后就能原样套用双指针。排序是 O(m log m + n log n)，双指针是 O(m + n)，总时间 O(m log m + n log n)，空间 O(m + n)。
+答案代码：
+```python
+class Solution:
+    def intervalIntersection(self, firstList: List[List[int]], secondList: List[List[int]]) -> List[List[int]]:
+        firstList = self.merge(firstList)
+        secondList = self.merge(secondList)
+        result = []
+        i = 0
+        j = 0
+        while i < len(firstList) and j < len(secondList):
+            start = max(firstList[i][0], secondList[j][0])
+            end = min(firstList[i][1], secondList[j][1])
+            if start <= end:
+                result.append([start, end])
+            if firstList[i][1] < secondList[j][1]:
+                i += 1
+            else:
+                j += 1
+        return result
+
+    def merge(self, intervals: List[List[int]]) -> List[List[int]]:
+        merged = []
+        for start, end in sorted(intervals):
+            if merged and start <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], end)
+            else:
+                merged.append([start, end])
+        return merged
+```
+--- 卡 v7：🧭 方向练习 2「两份清单的并集」
+原题 找两份清单里同时盖住的重叠部分 → 改成 把两份清单合起来，交出盖住的所有部分，有共同整数的合成一段
+面试官问：如果不求重叠，而是把两份清单合起来，交出盖住的所有部分（重叠的合成一段），你怎么做？
+题目：给你两份区间清单 `firstList` 和 `secondList`，每份里的区间都排好了序、互不重叠，每个区间是 [开头, 结尾]（两头都算）。请把两份合起来，交出被盖住的所有部分：有共同整数的区间合成一段，只是首尾挨着（比如 [6, 7] 和 [8, 9]）不合，从小到大排好。
+参数：firstList、secondList
+「面试时这样说」写的复杂度：时间 O(m + n) · 空间 O(1)
+「面试时这样说」原文：两份清单各自有序，所以像归并排序那样用两根手指，每次取开头更小的区间，这样取出来的区间开头从小到大。再和结果里最后一段比，开头不超过它的结尾就把结尾延长，否则开新的一段。每个区间只处理一次：时间 O(m + n)，除了交出的结果，额外空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def intervalUnion(self, firstList: List[List[int]], secondList: List[List[int]]) -> List[List[int]]:
+        result = []
+        i = 0
+        j = 0
+        while i < len(firstList) or j < len(secondList):
+            if j == len(secondList) or (i < len(firstList) and firstList[i][0] <= secondList[j][0]):
+                start, end = firstList[i]
+                i += 1
+            else:
+                start, end = secondList[j]
+                j += 1
+            if result and start <= result[-1][1]:
+                result[-1][1] = max(result[-1][1], end)
+            else:
+                result.append([start, end])
+        return result
+```
+--- 卡 u1：⬆️ 升级追问 2「k 份清单的并集」
+原题 只有两份排好序、互不重叠的清单，合起来交出盖住的部分 → 改成 有 k 份这样的清单放在 `lists` 里（k 可能是 0），要把所有清单合起来，而且不能一份一份往上叠
+面试官问：刚才是两份清单的并集。如果有 k 份清单要合起来，怎么避免一份一份往上叠、越叠越慢？
+题目：给你 k 份区间清单放在 `lists` 里（k 可以是 0），每份里的区间都排好了序、互不重叠，每个区间是 [开头, 结尾]（整数，两头都算）。请把所有清单合起来，交出被盖住的所有部分：有共同整数的区间合成一段，只是首尾挨着（比如 [6, 7] 和 [8, 9]）不合，从小到大排好。
+参数：lists
+「面试时这样说」写的复杂度：时间 O(N log k) · 空间 O(N)
+「面试时这样说」原文：一份一份往上叠，叠到后面那份已经很长，每次都要把它重新扫一遍，最坏 O(N * k)。我改成像比赛淘汰：每一轮把相邻两份用原来的双指针合并成一份，落单的直接带走，份数每轮减半，一共 log k 轮，每轮总共扫 N 个区间。时间 O(N log k)，N 是所有区间的个数，空间 O(N)。
+答案代码：
+```python
+class Solution:
+    def intervalUnionK(self, lists: List[List[List[int]]]) -> List[List[int]]:
+        while len(lists) > 1:
+            merged = []
+            for x in range(0, len(lists), 2):
+                if x + 1 < len(lists):
+                    merged.append(self.intervalUnion(lists[x], lists[x + 1]))
+                else:
+                    merged.append(lists[x])
+            lists = merged
+        if lists:
+            return lists[0]
+        return []
+
+    def intervalUnion(self, firstList: List[List[int]], secondList: List[List[int]]) -> List[List[int]]:
+        result = []
+        i = 0
+        j = 0
+        while i < len(firstList) or j < len(secondList):
+            if j == len(secondList) or (i < len(firstList) and firstList[i][0] <= secondList[j][0]):
+                start, end = firstList[i]
+                i += 1
+            else:
+                start, end = secondList[j]
+                j += 1
+            if result and start <= result[-1][1]:
+                result[-1][1] = max(result[-1][1], end)
+            else:
+                result.append([start, end])
+        return result
+```
+
+=== ID: ext-determine-if-two-events-have-conflict
+原题：2446. Determine if Two Events Have Conflict（判断两个事件是否存在冲突）
+--- 卡 v3：🏢 大厂面试追问 2「三件事撞在同一刻」
+原题 问两件事 `event1`、`event2` 有没有重叠 → 改成 有三件事：问有没有某个时刻，三件事都在进行（两两重叠还不够）
+面试官问：如果不是两件事，而是三件事，问有没有一刻三件事都在进行呢？
+题目：同一天有三件事 `event1`、`event2`、`event3`，每件事是 [开始时间, 结束时间]，时间写成 01:15 这样（两头都算）。问有没有某一个时刻，三件事都正在进行。有就交出 `True`，没有就交出 `False`。注意：三件事两两都重叠，也不一定有这样的时刻。
+参数：event1、event2、event3
+「面试时这样说」写的复杂度：时间 O(1) · 空间 O(1)
+「面试时这样说」原文：两件事重叠，要比开始和结束；三件事同时进行，就是最晚的开始不晚于最早的结束，用 max 和 min 一句话就能判断。只扫一遍三个时间，时间 O(1)，空间 O(1)。再追问 k 件事，就是把所有开始取 max、所有结束取 min，时间 O(k)。
+答案代码：
+```python
+class Solution:
+    def haveCommon(self, event1: List[str], event2: List[str], event3: List[str]) -> bool:
+        start1 = event1[0]
+        end1 = event1[1]
+        start2 = event2[0]
+        end2 = event2[1]
+        start3 = event3[0]
+        end3 = event3[1]
+
+        if max(start1, start2, start3) <= min(end1, end2, end3):
+            return True
+        return False
+```
+--- 卡 v5：🏢 大厂面试追问 3「跨午夜的两件事」
+原题 两件事都在同一天里，开始总比结束早，不会跨过午夜 → 改成 事件可以跨过午夜：结束时间比开始时间小，就是第二天的结束；钟表是一圈一圈的，要判断有没有共同的一分钟
+面试官问：如果事件可以跨过午夜，比如从 23:00 开到第二天 01:00，两件事还怎么判断有没有冲突？
+题目：`event1`、`event2` 各是 [开始, 结束]，写成 HH:MM（00:00 到 23:59），两头都算。如果结束比开始早，这件事跨过午夜，在第二天结束（比如 23:00 到 01:00）。一天 24 小时首尾相连，两件事只要有同一分钟都在进行，就是冲突，交出 True 或 False。
+参数：event1、event2
+「面试时这样说」写的复杂度：时间 O(1) · 空间 O(1)
+「面试时这样说」原文：把每一分钟都标出来，用 1440 格的钟表一格一格对，要 O(1440) 的时间和空间，事件很多时太慢。关键一招是：把时间换成分钟数，跨午夜的事件结束时间加 1440，把一圈展开成一条线，再把第二件事平移 -1440、0、1440 各比一次原来的两个比较。每次判断只比三次，时间 O(1)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def haveConflict(self, event1: List[str], event2: List[str]) -> bool:
+        start1 = int(event1[0][:2]) * 60 + int(event1[0][3:])
+        end1 = int(event1[1][:2]) * 60 + int(event1[1][3:])
+        start2 = int(event2[0][:2]) * 60 + int(event2[0][3:])
+        end2 = int(event2[1][:2]) * 60 + int(event2[1][3:])
+        if end1 < start1:
+            end1 += 1440
+        if end2 < start2:
+            end2 += 1440
+        for shift in (-1440, 0, 1440):
+            if start1 <= end2 + shift and start2 + shift <= end1:
+                return True
+        return False
+```
+--- 卡 v6：🧭 方向练习 1「两个长方形冲突吗」
+原题 两个东西是时间段，只看一个方向有没有重叠 → 改成 两个东西是格子纸上的长方形，横着、竖着都要有共同的格子才算重叠
+面试官问：如果两个东西不是时间段，而是屏幕上的两个长方形，怎么判断它们有没有重叠？
+题目：格子纸上有两个长方形 `rect1` 和 `rect2`，每个是 [左, 下, 右, 上] 四个整数，表示它盖住的格子：第 左 到 右 列、第 下 到 上 行，边上的格子也算（左不大于右，下不大于上）。如果两个长方形有至少一个共用的格子，就算重叠。交出 True 或 False。
+参数：rect1、rect2
+「面试时这样说」写的复杂度：时间 O(1) · 空间 O(1)
+「面试时这样说」原文：长方形的重叠可以拆开看：横着是两个区间，竖着也是两个区间，两个方向都有共同部分才重叠。每个方向都套用原题的区间判断，也就是 start1 <= end2 and start2 <= end1。一共比较四次，时间 O(1)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def haveOverlap(self, rect1: List[int], rect2: List[int]) -> bool:
+        start1 = rect1[0]
+        end1 = rect1[2]
+        start2 = rect2[0]
+        end2 = rect2[2]
+        low1 = rect1[1]
+        high1 = rect1[3]
+        low2 = rect2[1]
+        high2 = rect2[3]
+
+        if start1 <= end2 and start2 <= end1:
+            if low1 <= high2 and low2 <= high1:
+                return True
+        return False
+```
+
+=== ID: ext-meeting-rooms-iii
+原题：2402. Meeting Rooms III（会议室 III）
+--- 卡 v2：🏢 大厂面试追问「每场会排进哪间房」
+原题 只交出开会最多的那间房的编号 → 改成 交出具体安排：按开始时间从早到晚，交出每场会议最后用的是哪间房
+面试官问：如果不只要开会最多的房间，还要交出每场会议具体排进了哪间房呢？
+题目：有 `n` 间会议室（编号 0 到 n-1），会议 `meetings` 按原题的规则安排：有空房就用编号最小的，没有就等最早空出来的那间，会议往后推、时长不变。会议的开始时间都不一样。按开始时间从早到晚，交出每场会议用的房间号。
+参数：n、meetings
+「面试时这样说」写的复杂度：时间 O(m log m + m log n) · 空间 O(n + m)
+「面试时这样说」原文：可以这样说：模拟过程完全不变，只是把计数数组换成记录每场会议分到的房间。m 场会议排序 O(m log m)，每场的堆操作 O(log n)，总时间 O(m log m + m log n)，空间 O(n + m)。如果还要交出每场会议实际几点开、几点结束，在同一个地方顺便记下来就行。
+答案代码：
+```python
+class Solution:
+    def roomOfEachMeeting(self, n: int, meetings: List[List[int]]) -> List[int]:
+        meetings.sort()
+        free_rooms = list(range(n))
+        busy_rooms = []
+        used = []
+        for start, end in meetings:
+            while busy_rooms and busy_rooms[0][0] <= start:
+                free_time, room = heapq.heappop(busy_rooms)
+                heapq.heappush(free_rooms, room)
+            if free_rooms:
+                room = heapq.heappop(free_rooms)
+                heapq.heappush(busy_rooms, (end, room))
+            else:
+                free_time, room = heapq.heappop(busy_rooms)
+                new_end = free_time + (end - start)
+                heapq.heappush(busy_rooms, (new_end, room))
+            used.append(room)
+        return used
+```
+--- 卡 v3：🏢 大厂面试追问 2「开会时间最长的房间」
+原题 比哪间房开的会议场数最多 → 改成 不比场数，比每间房开会的总时间（延后的会议，时长不变）最长
+面试官问：如果不比开了几场会，而是比每间房开会的总时间呢？
+题目：`meetings` 里每一项是 [开始, 结束]，开始时间互不相同。有 `n` 间会议室，编号 0 到 n-1。会议按开始时间从早到晚安排：每场会议用编号最小的空房间；一间房在它的会议结束的那一刻就是空的。没有空房间时，会议等到最早空出来的房间（有好几间一起空出来，选编号最小的），时长不变地往后推。不比场数，比每间房开会的总时间（每场会议的时长是 结束 - 开始），交出总时间最长的房间号；一样长交出编号小的。
+参数：n、meetings
+「面试时这样说」写的复杂度：时间 O(m log m + m log n + n) · 空间 O(n)
+「面试时这样说」原文：还是两个堆：空房间堆按编号取最小，忙房间堆按（空出时间，编号）取最早。不同的是统计，原来每场加 1，现在加这场的时长 end - start，延后的会议时长不变。排序 O(m log m)，每场会议堆操作 O(log n)，时间 O(m log m + m log n + n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def mostBookedTime(self, n: int, meetings: List[List[int]]) -> int:
+        meetings.sort()
+        free_rooms = list(range(n))
+        busy_rooms = []
+        count = [0] * n
+        for start, end in meetings:
+            while busy_rooms and busy_rooms[0][0] <= start:
+                free_time, room = heapq.heappop(busy_rooms)
+                heapq.heappush(free_rooms, room)
+            if free_rooms:
+                room = heapq.heappop(free_rooms)
+                heapq.heappush(busy_rooms, (end, room))
+            else:
+                free_time, room = heapq.heappop(busy_rooms)
+                new_end = free_time + (end - start)
+                heapq.heappush(busy_rooms, (new_end, room))
+            count[room] += end - start
+        best_room = 0
+        for room in range(n):
+            if count[room] > count[best_room]:
+                best_room = room
+        return best_room
+```
+--- 卡 v7：🧭 方向练习 2「空出来先开最短的」
+原题 房间空出来，先开开始时间最早的会议 → 改成 房间空出来时，在已经到了开始时间的会议里，先开时长最短的
+面试官问：如果房间空出来时，不是先开开始最早的会议，而是先开时长最短的，会议还怎么分配？
+题目：有 n 间会议室，编号 0 到 n-1，`meetings` 里是会议的 [开始, 结束]，会议一到开始时间，没房间就排队。任何时刻有房间空着、又有会议在排队，就先安排时长（结束减开始）最短的会议，时长一样就开始早的；它用编号最小的空房间，从这一刻开始，开满它的时长。一间房空出来的那一刻马上能给排队的会议用。交出开会场数最多的房间号，一样多交编号小的。
+参数：n、meetings
+「面试时这样说」写的复杂度：时间 O(m log m + m log n) · 空间 O(m + n)
+「面试时这样说」原文：按开始时间排好再一场场分，已经不对了：房间空出来时，要从「已经到了开始时间的会议」里挑最短的。所以让时间往前走：到了开始时间的会议放进按时长排的最小堆，有空房就取堆顶；没有空房，时间直接跳到最早空出房间的时刻。每场会议进出堆各一次，时间 O(m log m + m log n)，空间 O(m + n)。
+答案代码：
+```python
+class Solution:
+    def mostBooked(self, n: int, meetings: List[List[int]]) -> int:
+        meetings.sort()
+        free_rooms = list(range(n))
+        busy_rooms = []
+        waiting = []
+        count = [0] * n
+        i = 0
+        now = 0
+        while i < len(meetings) or waiting:
+            if not waiting and now < meetings[i][0]:
+                now = meetings[i][0]
+            while busy_rooms and busy_rooms[0][0] <= now:
+                free_time, room = heapq.heappop(busy_rooms)
+                heapq.heappush(free_rooms, room)
+            while i < len(meetings) and meetings[i][0] <= now:
+                start, end = meetings[i]
+                heapq.heappush(waiting, (end - start, start))
+                i += 1
+            while free_rooms and waiting:
+                length, start = heapq.heappop(waiting)
+                room = heapq.heappop(free_rooms)
+                heapq.heappush(busy_rooms, (now + length, room))
+                count[room] += 1
+            if waiting:
+                now = busy_rooms[0][0]
+        best_room = 0
+        for room in range(n):
+            if count[room] > count[best_room]:
+                best_room = room
+        return best_room
+```
+
+=== ID: ext-points-that-intersect-with-cars
+原题：2848. Points That Intersect With Cars（与车相交的点）
+--- 卡 v3：🏢 大厂面试追问 2「盖住的点连成几段」
+原题 数被车盖住的整数点一共有几个 → 改成 被盖住的点连在一起会连成一段一段，数一数一共连成了几段
+面试官问：如果不问盖住了几个点，而是问被盖住的点连成了几段，怎么办？
+题目：数轴上停着几辆车，`nums` 里每一项是一辆车的 [起点, 终点]，车盖住从起点到终点的每个整数点（两头都算）。被盖住的点如果是挨着的整数（比如 3 和 4），就连成同一段；中间隔着一个没盖住的点，就分成两段。交出被盖住的点一共连成了几段。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n×m) · 空间 O(m)
+「面试时这样说」原文：还是把每辆车盖住的点都放进集合（不重复的袋子）。一段的开头，就是前一个点不在集合里的点，扫一遍集合数出开头就是段数。装点要一个一个放，设坐标范围为 m，时间 O(n×m)，空间 O(m)。再追问的话，可以把车按起点排序再合并，不用一个点一个点放。
+答案代码：
+```python
+class Solution:
+    def numberOfPieces(self, nums: List[List[int]]) -> int:
+        covered = set()
+        for car in nums:
+            start = car[0]
+            end = car[1]
+            for point in range(start, end + 1):
+                covered.add(point)
+        pieces = 0
+        for point in covered:
+            if point - 1 not in covered:
+                pieces += 1
+        return pieces
+```
+--- 卡 v5：🏢 大厂面试追问 3「最少留几辆车」
+原题 把所有车盖住的点都数一遍，不管有没有车是多余的 → 改成 去掉多余的车，剩下的车盖住的点要和原来完全一样，最少能留几辆
+面试官问：如果可以撤走一些车，但盖住的点必须和原来完全一样，最少能留几辆车？
+题目：数轴上停着几辆车，`nums` 的每一项是一辆车的 [起点, 终点]，盖住从起点到终点的所有整数点（两头都算），起点和终点在 1 到 100 之间。可以撤走一些车，但剩下的车盖住的整数点必须和原来完全一样。交出最少要留下几辆车。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(100·n) · 空间 O(1)
+「面试时这样说」原文：把车的所有子集都试一遍，要 O(2^n)。关键一招是贪心：站在最左边还没盖住的点，在盖得住它的车里选终点最远的那辆，这辆车一定不比别的差，然后跳到它盖不到的下一个点。坐标最多 100，point 最多走 100 步，每步看一遍 n 辆车，时间 O(100·n)，也就是 O(n)，空间 O(1)。
+答案代码：
+```python
+class Solution:
+    def minCarsToKeep(self, nums: List[List[int]]) -> int:
+        count = 0
+        point = 1
+        while point <= 100:
+            reach = point - 1
+            for car in nums:
+                start = car[0]
+                end = car[1]
+                if start <= point and end > reach:
+                    reach = end
+            if reach >= point:
+                count += 1
+                point = reach + 1
+            else:
+                point += 1
+        return count
+```
+--- 卡 v6：🧭 方向练习 1「最挤的点叠几辆」
+原题 数被车盖住的整数点一共有几个（有没有盖住就行） → 改成 不数点了，问叠得最多的那个点上一共叠了几辆车
+面试官问：如果不只问有没有被盖住，而是问哪个点被车盖得最多，最多叠了几辆，你怎么做？
+题目：数轴上停着几辆车，`nums` 里每一项 [起点, 终点] 是一辆车盖住的一段（两头的整数点都盖住），坐标都在 1 到 100 之间。有的点会被好几辆车同时盖住。问被盖得最多的那个点，被几辆车盖住？交出这个数。
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n + R) · 空间 O(R)
+「面试时这样说」原文：原题把每个点放进袋子，车很长时要放很多次。改成差分：每辆车只改两个记号（起点加 1、终点后一格减 1），再从头扫一遍累加，顺手记最大值。车有 n 辆、坐标范围是 R，时间 O(n + R)，空间 O(R)。
+答案代码：
+```python
+class Solution:
+    def maxOverlap(self, nums: List[List[int]]) -> int:
+        diff = [0] * 102
+        for car in nums:
+            start = car[0]
+            end = car[1]
+            diff[start] += 1
+            diff[end + 1] -= 1
+        best = 0
+        on_road = 0
+        for point in range(102):
+            on_road += diff[point]
+            best = max(best, on_road)
+        return best
+```
+--- 卡 v7：🧭 方向练习 2「只被一辆车盖住的面积」
+原题 停在一条线上的车，数被盖住的整数点有几个 → 改成 车变成平面上的长方形，问只被一辆车盖住（没有叠在一起）的面积有多大
+面试官问：如果停的不是一条线上的车，而是平面上的长方形，问只被一辆车盖住的面积有多大，你怎么做？
+题目：平面上停着几辆长方形的车，`nums` 里每一项 [左, 右, 下, 上] 是一辆车盖住的长方形：横着从左到右，竖着从下到上（都是整数，按面积算）。车可以叠在一起。问只被一辆车盖住、没有被叠压的地方，面积一共多大？
+参数：nums
+「面试时这样说」写的复杂度：时间 O(n² log n) · 空间 O(n)
+「面试时这样说」原文：一维数点在平面上不行：坐标一大，格子数不过来。用扫描线：先把所有左右边排成切线，每相邻两条围成一条竖条，竖条里把能盖住它的车的上下边排序、一路加减层数，数恰好 1 层的长度乘以宽。n 辆车约 n 条竖条，每条排序，时间 O(n² log n)，空间 O(n)。
+答案代码：
+```python
+class Solution:
+    def coveredOnce(self, nums: List[List[int]]) -> int:
+        xs = set()
+        for car in nums:
+            start = car[0]
+            end = car[1]
+            xs.add(start)
+            xs.add(end)
+        xs = sorted(xs)
+        area = 0
+        for i in range(len(xs) - 1):
+            left = xs[i]
+            right = xs[i + 1]
+            events = []
+            for car in nums:
+                if car[0] <= left and right <= car[1]:
+                    events.append((car[2], 1))
+                    events.append((car[3], -1))
+            events.sort()
+            height = 0
+            layers = 0
+            for j in range(len(events) - 1):
+                layers += events[j][1]
+                if layers == 1:
+                    height += events[j + 1][0] - events[j][0]
+            area += height * (right - left)
+        return area
+```
+
