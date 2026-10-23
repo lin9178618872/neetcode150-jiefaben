@@ -138,6 +138,10 @@ def run_sol(job):
     for t in job['tests']:
         r = {}
         try:
+            if isinstance(ns.get('Codec'), type) and not isinstance(ns.get('Solution'), type) and 'in' in t:
+                root = harness.build_tree(list(t['in'].values())[0])          # 297 / 449: serialize, then deserialize — the tree must come back
+                c = ns['Codec'](); r['got'] = harness.norm(c.deserialize(c.serialize(root)))
+                r['ok'] = harness.same(r['got'], harness.norm(root)); res['tests'].append(r); continue
             if 'ops' in t:
                 cls = ns.get(t['ops'][0])
                 if not isinstance(cls, type):          # NeetCode names it differently (PrefixTree for Trie, CountSquares …): the class that has the ops
@@ -191,7 +195,7 @@ def run_job(job):
     signal.signal(signal.SIGALRM, _alarm)
     signal.alarm(10)
     try:
-        res = run_sol(job['job']) if job['meta']['what'] == 'sol' else harness.run(job['job'])
+        res = run_sol(job['job']) if job['meta']['what'] in ('sol', 'best') else harness.run(job['job'])
     except Slow as e:
         res = {'fail': {'type': 'Slow', 'msg': str(e)}, 'tests': []}
     except BaseException as e:
@@ -267,7 +271,29 @@ def jobs_for(srcs):
                 tests = [{'in': tr['args'], 'out': None, 'noCheck': True}]           # at least run it on the animation's example
                 meta['traceOnly'] = True
             out.append({'job': {'code': s['c'], 'fn': fn, 'tests': tests, 'kind': 'leet', 'pid': p['id']}, 'meta': meta})
+        # v149: the 🏆 answers — the problem's (tiyi/best, on the statement's examples like its solutions) and each card's
+        # (tiyi/cbest, on the card's own tests through the page's checker, like the card's answer)
+        bf = os.path.join(HERE, 'best', p['id'] + '.json')
+        if os.path.exists(bf) and p['id'] in BEST_ITEMS:
+            b, it = json.load(open(bf, encoding='utf-8')), BEST_ITEMS[p['id']]
+            tests = []
+            for _, i, o in ([] if p['id'] in JUDGE_ONLY else exs):
+                try: tests.append(example_test(i, o, it['design'] or i.lstrip().startswith('["')))
+                except Exception: pass
+            out.append({'job': {'code': b['code'], 'fn': it['fn'], 'tests': tests, 'kind': 'leet', 'pid': p['id']},
+                        'meta': {'what': 'best', 'src': p['src'], 'id': p['id'], 'sol': 'best', 'n': len(tests), 'unparsed': 0}})
+        cf = os.path.join(HERE, 'cbest', p['id'] + '.json')
+        if os.path.exists(cf):
+            for lv, b in (json.load(open(cf, encoding='utf-8')).get('cards') or {}).items():
+                m = card(p, lv)
+                if not m: continue
+                out.append({'job': {'code': b['code'], 'fn': m['fn'], 'tests': m.get('tests') or [], 'kind': 'leet', 'pid': p['id']},
+                            'meta': {'what': 'card', 'src': p['src'] + ' 🏆', 'id': p['id'], 'lv': lv, 'n': len(m.get('tests') or [])}})
     return out
+
+BEST_ITEMS = {}
+for _f in __import__('glob').glob(os.path.join(HERE, 'in_best', '*.json')):
+    for _it in json.load(open(_f, encoding='utf-8')): BEST_ITEMS[_it['id']] = _it
 
 if __name__ == '__main__':
     srcs = sys.argv[1:] or ['nc', 'carl', 'ext', 'zt']
