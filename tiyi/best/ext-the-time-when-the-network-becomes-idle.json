@@ -1,0 +1,51 @@
+{
+ "id": "ext-the-time-when-the-network-becomes-idle",
+ "name": "广度优先加公式",
+ "one": "先广度优先算出每台服务器到主服务器的距离，再用公式算它最后一次回复的时刻",
+ "idea": "先想每台服务器的消息要等多久回来：消息走最短路线到主服务器再原路返回，来回要 2 × 距离 秒。这段时间里服务器每隔 patience 秒重发一次。最后一次重发在「来回时间」之前最后一个 patience 的倍数那一刻，它的回复到达后才安静，再加 1 就是空闲的第一秒。所有服务器取最晚的。距离用 BFS（一圈圈往外走）算。例子 1：服务器 2 距离 2，来回 4 秒，patience = 1，最后一次重发在第 3 秒，回复第 7 秒到，第 8 秒空闲。",
+ "same": true,
+ "why_best": "暴力做法一秒一秒模拟每条消息，要模拟的时间可能很长。这里先 BFS 一次得到所有距离，再用一个公式直接算出每台服务器的最后时刻，总共 O(n + m)；图至少要读一遍，没法更快。网站上的解法也是这样，已经是最优。",
+ "steps": [
+  "给每台服务器建邻居列表，从主服务器 0 做广度优先搜索算出每台的距离",
+  "对每台数据服务器，来回时间 round_trip 是 2 × 距离",
+  "最后一次重发的时刻是回复到达之前最后一个 patience 的倍数",
+  "最后一次回复到达的时刻再加 1，就是这台服务器让网络空闲的时刻",
+  "所有服务器里取最大的"
+ ],
+ "code": "class Solution:\n    def networkBecomesIdle(self, edges: List[List[int]], patience: List[int]) -> int:\n        n = len(patience)\n        neighbors = [[] for _ in range(n)]\n        for a, b in edges:\n            neighbors[a].append(b)\n            neighbors[b].append(a)\n        distance = [-1] * n\n        distance[0] = 0\n        queue = deque([0])\n        while queue:\n            server = queue.popleft()\n            for nxt in neighbors[server]:\n                if distance[nxt] == -1:\n                    distance[nxt] = distance[server] + 1\n                    queue.append(nxt)\n        answer = 0\n        for i in range(1, n):\n            round_trip = 2 * distance[i]\n            last_send = (round_trip - 1) // patience[i] * patience[i]\n            answer = max(answer, last_send + round_trip + 1)\n        return answer",
+ "lines": {
+  "1": "LeetCode 规定答案写在 Solution 这个类（装方法的盒子）里",
+  "2": "定义方法：edges 是线路，patience 是每台重发的间隔，交出网络变空闲的时刻",
+  "3": "patience 的长度就是服务器个数",
+  "4": "给每台服务器一个空列表装邻居；这种写法会造出 n 个互相独立的空列表",
+  "5": "每条线路连着 a 和 b 两台服务器",
+  "6": "b 是 a 的邻居",
+  "7": "线路是双向的，所以 a 也是 b 的邻居",
+  "8": "distance[x] 是 x 到主服务器 0 的最短步数，-1 表示还没算到",
+  "9": "主服务器到自己是 0 步",
+  "10": "deque 是两头都能快速进出的队伍，从主服务器开始往外走",
+  "11": "队伍里还有服务器没处理，就继续",
+  "12": "popleft() 从队头取出一台服务器",
+  "13": "看它的每一个邻居",
+  "14": "这个邻居还没算过距离",
+  "15": "它比 server 远一步，这就是最短距离（一圈圈往外走）",
+  "16": "排进队尾，以后再从它往外走",
+  "17": "answer 记目前最晚的空闲时刻",
+  "18": "从 1 号开始看；0 号是主服务器，不用发消息",
+  "19": "消息去一趟、回复回来一趟，一共 2 × 距离 秒",
+  "20": "// 是整除；这是回复到达之前，最后一个 patience 的倍数，也就是最后一次重发的时刻",
+  "21": "最后一次回复在 last_send + round_trip 到达，再加 1 才空闲；和已有的比，取大的",
+  "22": "交出网络变空闲的时刻"
+ },
+ "t": "O(n + m)",
+ "s": "O(n + m)",
+ "def": "n 是服务器个数，m 是线路条数（edges 的长度）",
+ "why": "BFS 每台服务器、每条线路只走一次，再对每台服务器算一次公式；邻居列表和 distance 都是线性大小",
+ "traps": [
+  "最后一次重发在回复到达之前，所以用 round_trip - 1 去算，刚好到达那一刻不会再发",
+  "答案要在最后一次回复到达的时刻上再加 1，因为从下一秒起才算空闲",
+  "来回要乘 2，距离是到主服务器 0 的最短步数",
+  "循环要从 1 开始，主服务器的 patience 是 0，会除以 0"
+ ],
+ "gen": "def gen(rng):\n    n = rng.randint(2, 8)\n    order = list(range(n))\n    rng.shuffle(order)\n    edges = set()\n    for k in range(1, n):\n        a = order[rng.randrange(k)]\n        b = order[k]\n        edges.add((min(a, b), max(a, b)))\n    for _ in range(rng.randint(0, 3)):\n        a, b = rng.sample(range(n), 2)\n        edges.add((min(a, b), max(a, b)))\n    edges = [list(e) if rng.random() < 0.5 else list(e)[::-1] for e in sorted(edges)]\n    rng.shuffle(edges)\n    return {'edges': edges, 'patience': [0] + [rng.randint(1, 6) for _ in range(n - 1)]}"
+}
