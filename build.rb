@@ -664,13 +664,23 @@ data.each do |p|
   end
 end
 puts "complexity on cards: #{cx_w} written + #{cx_t} read off 面试时这样说"
+# v143 🏆 最优解: tiyi/best/<id>.json (tiyi/make_best_batches.py, checked by verify_best.py), without the checker's gen / nocheck
+best_n = 0
+data.each do |p|
+  next unless %w[nc carl ext].include?(p["src"])
+  f = "tiyi/best/#{p['id']}.json"
+  next unless File.exist?(f)
+  p["best"] = JSON.parse(File.read(f, encoding: "utf-8")).reject { |k, _| %w[id gen nocheck].include?(k) }
+  best_n += 1
+end
+puts "best solutions: #{best_n}"
 # 🏢 大厂真题 problems go into their own files, zt/zt-<batch>.js — each one gzip + base64 string pushed onto window.NC_PARTS;
 # the page loads them with <script src> before its own script and puts them into DATA in this order (`zo`)
 # 📦 patch_lazy.py: each problem's details are packed on their own (raw DEFLATE with the shared dictionary zdict.bin, made once
 # by make_zdict.py), so the page unpacks only the problem being opened; the small rest is the JSON the page reads at once.
 # z = [where in the packed bytes, packed length, unpacked length]; zk = which details the problem / solution has
 LAZY = File.read("template.html", encoding: "utf-8").include?("__HEAVY__")
-HEAVY_P = %w[vary mini ti baby sum exo mid dirs up]
+HEAVY_P = %w[vary mini ti baby sum exo mid dirs up best]
 HEAVY_S = %w[ex tr sk idea kx nick]
 ZDICT = LAZY ? File.binread("zdict.bin") : nil
 def pack_details(ps)

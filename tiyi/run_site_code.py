@@ -15,7 +15,7 @@ LEVEL = {lv: name for lv, name in LV}
 # answers the examples cannot check as plain values: a copied random-pointer list / graph (a node comes back), encode→decode
 # (the example shows the round trip), and problems the statement says accept more than one answer
 SPECIAL = {'copy-linked-list-with-random-pointer', 'clone-graph', 'string-encode-and-decode', 'longest-palindromic-substring'}
-SPECIAL |= {'zt-insert-delete-getrandom-o1', 'zt-insert-delete-getrandom-o1-duplicates-allowed', 'zt-shuffle-an-array', 'zt-random-pick-index', 'zt-random-pick-with-weight', 'zt-linked-list-random-node'}   # random answers
+SPECIAL |= {'zt-implement-rand10-using-rand7', 'zt-insert-delete-getrandom-o1', 'zt-insert-delete-getrandom-o1-duplicates-allowed', 'zt-shuffle-an-array', 'zt-random-pick-index', 'zt-random-pick-with-weight', 'zt-linked-list-random-node'}   # random answers
 # inputs only LeetCode's judge can build (its NestedInteger / Iterator / Master classes, a multi-level list, a node with `next`):
 # the code is compiled and its classes defined, not called
 JUDGE_ONLY = {'zt-flatten-nested-list-iterator', 'zt-mini-parser', 'zt-peeking-iterator', 'zt-guess-the-word',
@@ -44,6 +44,11 @@ def _height(t):
 def _balanced(t):
     return not t or (abs(_height(t.left) - _height(t.right)) <= 1 and _balanced(t.left) and _balanced(t.right))
 
+def _flips(arr, ks):
+    a = list(arr)
+    for k in ks: a[:k] = a[:k][::-1]
+    return a
+
 def _happy(s, a, b, c):
     from collections import Counter
     k = Counter(s)
@@ -55,6 +60,7 @@ VALID = {
     'ext-sort-characters-by-frequency': lambda ret, kw, want: sorted(ret) == sorted(kw['s']) and all(ret.count(ret[i]) >= ret.count(ret[i + 1]) for i in range(len(ret) - 1)) and ''.join(x for i, x in enumerate(ret) if i == 0 or ret[i - 1] != x).__len__() == len(set(ret)),
     'ext-find-unique-binary-string': lambda ret, kw, want: len(ret) == len(kw['nums']) and set(ret) <= {'0', '1'} and ret not in kw['nums'],
     'zt-longest-happy-string': lambda ret, kw, want: len(ret) == len(want) and _happy(ret, kw['a'], kw['b'], kw['c']),
+    'zt-pancake-sorting': lambda ret, kw, want: len(ret) <= 10 * len(kw['arr']) and _flips(kw['arr'], ret) == sorted(kw['arr']),
     'zt-find-n-unique-integers-sum-up-to-zero': lambda ret, kw, want: len(ret) == kw['n'] and len(set(ret)) == kw['n'] and sum(ret) == 0,
     'zt-subarray-with-elements-greater-than-varying-threshold': lambda ret, kw, want: ret == -1 and want == -1 or ret > 0 and any(all(x > kw['threshold'] / ret for x in kw['nums'][i:i + ret]) for i in range(len(kw['nums']) - ret + 1)),
 }
@@ -88,6 +94,8 @@ def judge_helpers(pid, ns, raw):
     raw = dict(raw)
     if pid == 'ext-first-bad-version':
         bad = raw.pop('bad'); ns['isBadVersion'] = lambda v: v >= bad
+    elif pid == 'zt-implement-rand10-using-rand7':
+        import random; ns['rand7'] = lambda: random.randint(1, 7); raw.pop('n', None)
     elif pid == 'zt-guess-number-higher-or-lower':
         pick = raw.pop('pick'); ns['guess'] = lambda x: 0 if x == pick else (-1 if x > pick else 1)
     elif pid == 'zt-find-in-mountain-array':
@@ -216,10 +224,10 @@ def example_test(inp, out, design):
         if not m: raise ValueError('design input')
         return {'ops': lit(m.group(1)), 'args': lit(m.group(2)), 'out': lit(out)}
     kw = {}
-    for part in split_top(inp):
-        if '=' not in part: raise ValueError('no name')
-        k, v = part.split('=', 1)
-        kw[k.strip()] = lit(v)
+    for i, part in enumerate(split_top(inp)):
+        m = re.match(r'\s*([A-Za-z_]\w*)\s*=(?!=)\s*(.*)$', part, re.S)
+        if m: kw[m.group(1)] = lit(m.group(2))
+        else: kw['_%d' % i] = lit(part)          # 「输入: [3,2,1,5,6,4], k = 2」: an unnamed value, matched to the method by order
     return {'in': kw, 'out': lit(out)}
 
 def jobs_for(srcs):
