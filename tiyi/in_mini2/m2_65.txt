@@ -1,0 +1,486 @@
+=== ID: ext-stock-price-fluctuation
+原题：2034. Stock Price Fluctuation （股票价格波动）
+--- 题目原文
+给你一支股票价格的数据流。数据流中每一条记录包含一个 时间戳 和该时间点股票对应的 价格 。
+
+不巧的是，由于股票市场内在的波动性，股票价格记录可能不是按时间顺序到来的。某些情况下，有的记录可能是错的。如果两个有相同时间戳的记录出现在数据流中，前一条记录视为错误记录，后出现的记录 更正 前一条错误的记录。
+
+请你设计一个算法，实现：
+• 更新 股票在某一时间戳的股票价格，如果有之前同一时间戳的价格，这一操作将 更正 之前的错误价格。
+• 找到当前记录里 最新股票价格 。最新股票价格 定义为时间戳最晚的股票价格。
+• 找到当前记录里股票的 最高价格 。
+• 找到当前记录里股票的 最低价格 。
+
+请你实现 StockPrice 类：
+• StockPrice() 初始化对象，当前无股票价格记录。
+• void update(int timestamp, int price) 在时间点 timestamp 更新股票价格为 price 。
+• int current() 返回股票 最新价格 。
+• int maximum() 返回股票 最高价格 。
+• int minimum() 返回股票 最低价格 。
+
+示例 1：
+
+输入：
+["StockPrice", "update", "update", "current", "maximum", "update", "maximum", "update", "minimum"]
+[[], [1, 10], [2, 5], [], [], [1, 3], [], [4, 2], []]
+输出：
+[null, null, null, 5, 10, null, 5, null, 2]
+
+解释：
+StockPrice stockPrice = new StockPrice();
+stockPrice.update(1, 10); // 时间戳为 [1] ，对应的股票价格为 [10] 。
+stockPrice.update(2, 5);  // 时间戳为 [1,2] ，对应的股票价格为 [10,5] 。
+stockPrice.current();     // 返回 5 ，最新时间戳为 2 ，对应价格为 5 。
+stockPrice.maximum();     // 返回 10 ，最高价格的时间戳为 1 ，价格为 10 。
+stockPrice.update(1, 3);  // 之前时间戳为 1 的价格错误，价格更新为 3 。
+                          // 时间戳为 [1,2] ，对应股票价格为 [3,5] 。
+stockPrice.maximum();     // 返回 5 ，更正后最高价格为 5 。
+stockPrice.update(4, 2);  // 时间戳为 [1,2,4] ，对应价格为 [3,5,2] 。
+stockPrice.minimum();     // 返回 2 ，最低价格时间戳为 4 ，价格为 2 。
+
+提示：
+• 1 <= timestamp, price <= 10^9
+• update，current，maximum 和 minimum 总 调用次数不超过 10^5 。
+• current，maximum 和 minimum 被调用时，update 操作 至少 已经被调用过 一次 。
+--- 原题的解法（行号就是 m2s 的 s、evo 的 base / lines 要写的行号；要紧的行有 31 行，热身小题必须比它短）
+ 1 | import heapq
+ 2 | 
+ 3 | class StockPrice:
+ 4 | 
+ 5 |     def __init__(self):
+ 6 | 
+ 7 |         self.price_at = {}
+ 8 |         self.latest = 0
+ 9 | 
+10 |         self.low_heap = []
+11 |         self.high_heap = []
+12 | 
+13 |     def update(self, timestamp: int, price: int) -> None:
+14 |         self.price_at[timestamp] = price
+15 |         if timestamp > self.latest:
+16 |             self.latest = timestamp
+17 |         heapq.heappush(self.low_heap, (price, timestamp))
+18 |         heapq.heappush(self.high_heap, (-price, timestamp))
+19 | 
+20 |     def current(self) -> int:
+21 |         return self.price_at[self.latest]
+22 | 
+23 |     def maximum(self) -> int:
+24 |         while True:
+25 |             top = self.high_heap[0]
+26 |             price = -top[0]
+27 |             timestamp = top[1]
+28 |             if self.price_at[timestamp] == price:
+29 |                 return price
+30 | 
+31 |             heapq.heappop(self.high_heap)
+32 | 
+33 |     def minimum(self) -> int:
+34 |         while True:
+35 |             top = self.low_heap[0]
+36 |             price = top[0]
+37 |             timestamp = top[1]
+38 |             if self.price_at[timestamp] == price:
+39 |                 return price
+40 | 
+41 |             heapq.heappop(self.low_heap)
+这份解法的思路：用一本记事本 `price_at` 记每个时间点现在正确的价格，再记住最晚的时间点 `latest`，问最新价格一翻就有。最高价和最低价各用一个「会自动把最小的放最上面的盒子」（堆），每次更新都把「价格和时间」放进去。问最高价时看最上面那条：价格和记事本对得上，就是答案；对不上说明是被改掉的旧记录，扔掉再看下一条。
+--- 🍼 新宝宝题「这条记录还对吗」（热身小题的上一级；行号就是 b2m 的 b）
+题目：沿用原题的 `timestamp` 和 `price`。`updates` 里每条是 [`timestamp`, `price`]，同一个时间后来的价格会盖掉前面的。现在有人拿一条记录（`timestamp`, `price`）来对账：它是不是这个时间现在正确的价格？是就交出 True，已经被改掉就交出 False。
+答案：
+ 1 | def is_correct(updates: list[list[int]], timestamp: int, price: int) -> bool:
+ 2 |     price_at = {}
+ 3 |     for t, p in updates:
+ 4 |         price_at[t] = p
+ 5 |     return price_at[timestamp] == price
+它连到原题的哪一步：原题第 28 行 `if self.price_at[timestamp] == price:` 就是这一招：拿堆顶那条记录的价格去对记事本，一样才是现在正确的。记事本是第 14 行 `self.price_at[timestamp] = price` 一条条记的，后记的盖掉前面的。原题还多做了：对不上就扔掉堆顶，再看下一条。
+--- 旧的 🧩 热身小题「对账找最高价」（要换掉的）
+题目：updates 里每条是 [时间, 价格]，同一个时间后来的价格会改掉前面的。全部更新完，交出现在真正的最高价。试试：字典当记事本记每个时间的价格，堆里放（负价格, 时间），顶上对不上记事本就扔掉。
+答案：
+```python
+import heapq
+
+def highest(updates: list[list[int]]) -> int:
+    price_at = {}
+    heap = []
+    for t, p in updates:
+        price_at[t] = p
+        heapq.heappush(heap, (-p, t))
+    while -heap[0][0] != price_at[heap[0][1]]:
+        heapq.heappop(heap)
+    return -heap[0][0]
+```
+
+=== ID: ext-first-bad-version
+原题：278. First Bad Version（第一个错误的版本）
+--- 题目原文
+你是产品经理，目前正在带领一个团队开发新的产品。不幸的是，你的产品的最新版本没有通过质量检测。由于每个版本都是基于之前的版本开发的，所以错误的版本之后的所有版本都是错的。
+
+假设你有 n 个版本 [1, 2, ..., n]，你想找出导致之后所有版本出错的第一个错误的版本。
+
+你可以通过调用 bool isBadVersion(version) 接口来判断版本号 version 是否在单元测试中出错。实现一个函数来查找第一个错误的版本。你应该尽量减少对调用 API 的次数。
+
+示例 1：
+
+输入：n = 5, bad = 4
+输出：4
+解释：
+调用 isBadVersion(3) -> false
+调用 isBadVersion(5) -> true
+调用 isBadVersion(4) -> true
+所以，4 是第一个错误的版本。
+
+示例 2：
+
+输入：n = 1, bad = 1
+输出：1
+
+提示：
+• 1 <= bad <= n <= 2^31 - 1
+--- 原题的解法（行号就是 m2s 的 s、evo 的 base / lines 要写的行号；要紧的行有 11 行，热身小题必须比它短）
+ 1 | 
+ 2 | 
+ 3 | 
+ 4 | class Solution:
+ 5 |     def firstBadVersion(self, n: int) -> int:
+ 6 |         left = 1
+ 7 |         right = n
+ 8 |         while left < right:
+ 9 |             middle = (left + right) // 2
+10 |             if isBadVersion(middle):
+11 |                 right = middle
+12 |             else:
+13 |                 left = middle + 1
+14 |         return left
+这份解法的思路：就像猜数字游戏，每次猜正中间：版本排成一排，前面都是好的，从某个版本开始后面全是坏的。每次都问正中间那个版本：坏了，第一个坏的就是它或在它左边；没坏，第一个坏的一定在它右边。每问一次，范围就少一半，很快就缩到只剩一个版本，它就是第一个坏版本。
+--- 🍼 新宝宝题「正中间的版本坏了吗」（热身小题的上一级；行号就是 b2m 的 b）
+题目：沿用原题的 `n`：版本是 1 到 `n`，从第 `bad` 个开始往后全是坏的。原题第一步是问正中间的版本：左边 `left` 是 1，右边 `right` 是 `n`，正中间 `middle = (left + right) // 2`。交出 `middle` 这个版本是不是坏的（True 或 False）。
+答案：
+ 1 | def middle_is_bad(n: int, bad: int) -> bool:
+ 2 |     left = 1
+ 3 |     right = n
+ 4 |     middle = (left + right) // 2
+ 5 |     return middle >= bad
+它连到原题的哪一步：原题第 9 行 `middle = (left + right) // 2` 就是这一招：每次先问正中间那个版本。第 10 行 `if isBadVersion(middle):` 问它坏不坏，宝宝题里坏不坏就看 `middle >= bad`。原题还多做了：坏了就缩右边，没坏就缩左边，一直问到只剩一个版本。
+--- 旧的 🧩 热身小题「第一个坏的在哪」（要换掉的）
+题目：versions 是一排 False（好）和 True（坏），好的都在前面、坏的都在后面，至少有一个坏的。用二分查找（每次问正中间，扔掉一半），交出第一个 True 的位置（从 0 数）。
+答案：
+```python
+def first_bad(versions: list[bool]) -> int:
+    left = 0
+    right = len(versions) - 1
+    while left < right:
+        middle = (left + right) // 2
+        if versions[middle]:
+            right = middle
+        else:
+            left = middle + 1
+    return left
+```
+
+=== ID: ext-plates-between-candles
+原题：2055. Plates Between Candles（蜡烛之间的盘子）
+--- 题目原文
+给你一个长桌子，桌子上盘子和蜡烛排成一列。给你一个下标从 0 开始的字符串 s ，它只包含字符 '*' 和 '|' ，其中 '*' 表示一个 盘子 ，'|' 表示一支 蜡烛 。
+
+同时给你一个下标从 0 开始的二维整数数组 queries ，其中 queries[i] = [lefti, righti] 表示 子字符串 s[lefti...righti] （包含左右端点的字符）。对于每个查询，你需要找到 子字符串中 在 两支蜡烛之间 的盘子的 数目 。如果一个盘子在 子字符串中 左边和右边 都 至少有一支蜡烛，那么这个盘子满足在 两支蜡烛之间 。
+• 比方说，s = "||**||**|*" ，查询 [3, 8] ，表示的是子字符串 "*||**|" 。子字符串中在两支蜡烛之间的盘子数目为 2 ，子字符串中右边两个盘子在它们左边和右边 都 至少有一支蜡烛。
+
+请你返回一个整数数组 answer ，其中 answer[i] 是第 i 个查询的答案。
+
+示例 1:
+
+[图]
+
+输入：s = "**|**|***|", queries = [[2,5],[5,9]]
+输出：[2,3]
+解释：
+- queries[0] 有两个盘子在蜡烛之间。
+- queries[1] 有三个盘子在蜡烛之间。
+
+示例 2:
+
+[图]
+
+输入：s = "***|**|*****|**||**|*", queries = [[1,17],[4,5],[14,17],[5,11],[15,16]]
+输出：[9,0,0,0,0]
+解释：
+- queries[0] 有 9 个盘子在蜡烛之间。
+- 另一个查询没有盘子在蜡烛之间。
+
+提示：
+• 3 <= s.length <= 10^5
+• s 只包含字符 '*' 和 '|' 。
+• 1 <= queries.length <= 10^5
+• queries[i].length == 2
+• 0 <= lefti <= righti < s.length
+--- 原题的解法（行号就是 m2s 的 s、evo 的 base / lines 要写的行号；要紧的行有 29 行，热身小题必须比它短）
+ 1 | class Solution:
+ 2 |     def platesBetweenCandles(self, s: str, queries: List[List[int]]) -> List[int]:
+ 3 |         n = len(s)
+ 4 | 
+ 5 |         plates = [0] * (n + 1)
+ 6 |         for i in range(n):
+ 7 |             plates[i + 1] = plates[i]
+ 8 |             if s[i] == '*':
+ 9 |                 plates[i + 1] += 1
+10 | 
+11 |         left_candle = [-1] * n
+12 |         last = -1
+13 |         for i in range(n):
+14 |             if s[i] == '|':
+15 |                 last = i
+16 |             left_candle[i] = last
+17 | 
+18 |         right_candle = [n] * n
+19 |         last = n
+20 |         for i in range(n - 1, -1, -1):
+21 |             if s[i] == '|':
+22 |                 last = i
+23 |             right_candle[i] = last
+24 |         answer = []
+25 |         for query in queries:
+26 |             start = right_candle[query[0]]
+27 |             end = left_candle[query[1]]
+28 |             if start < end:
+29 |                 answer.append(plates[end] - plates[start])
+30 |             else:
+31 |                 answer.append(0)
+32 |         return answer
+这份解法的思路：每次问一段桌子上「夹在两支蜡烛中间的盘子」有几个。只要找到这段里最左边的蜡烛和最右边的蜡烛，它们中间的盘子就都算数。所以先准备三张表：从头数到每个位置有几个盘子（前缀和）；每个位置往左最近的蜡烛；每个位置往右最近的蜡烛。之后每个问题只要查查表、做一次减法，很快就能回答。
+--- 🍼 新宝宝题「两支蜡烛之间几个盘子」（热身小题的上一级；行号就是 b2m 的 b）
+题目：沿用原题的字符串 `s`：`'*'` 是盘子，`'|'` 是蜡烛。已经找好了两支蜡烛的位置 `start` 和 `end`（从 0 数）。请你一个个数：从第 `start` 个到第 `end - 1` 个（不含第 `end` 个）里有几个盘子 `'*'`，交出这个个数。
+答案：
+ 1 | def plates_between(s: str, start: int, end: int) -> int:
+ 2 |     count = 0
+ 3 |     for i in range(start, end):
+ 4 |         if s[i] == '*':
+ 5 |             count += 1
+ 6 |     return count
+它连到原题的哪一步：原题第 29 行 `answer.append(plates[end] - plates[start])` 就是这一招：算出两支蜡烛 `start` 和 `end` 之间有几个盘子。原题不是一个个数，而是先做好前缀和表 `plates`，一减就出来；还多做了：用另外两张表给每个问题找到 `start` 和 `end`。
+--- 旧的 🧩 热身小题「一减就知道几个盘子」（要换掉的）
+题目：s 是一排盘子 * 和蜡烛 |。queries 里每个问题是 [a, b]：第 a 到第 b 个（含两头，从 0 数）里有几个盘子？先做一张前缀和表 plates，plates[i] 是前 i 个里的盘子数，每个问题一减就出来。
+答案：
+```python
+def count_plates(s: str, queries: list[list[int]]) -> list[int]:
+    plates = [0] * (len(s) + 1)
+    for i in range(len(s)):
+        plates[i + 1] = plates[i]
+        if s[i] == '*':
+            plates[i + 1] += 1
+    answer = []
+    for a, b in queries:
+        answer.append(plates[b + 1] - plates[a])
+    return answer
+```
+
+=== ID: ext-find-target-indices-after-sorting-array
+原题：2089. Find Target Indices After Sorting Array（找出数组排序后的目标下标）
+--- 题目原文
+给你一个下标从 0 开始的整数数组 nums 以及一个目标元素 target 。
+
+目标下标 是一个满足 nums[i] == target 的下标 i 。
+
+将 nums 按 非递减 顺序排序后，返回由 nums 中目标下标组成的列表。如果不存在目标下标，返回一个 空 列表。返回的列表必须按 递增 顺序排列。
+
+示例 1：
+
+输入：nums = [1,2,5,2,3], target = 2
+输出：[1,2]
+解释：排序后，nums 变为 [1,2,2,3,5] 。
+满足 nums[i] == 2 的下标是 1 和 2 。
+
+示例 2：
+
+输入：nums = [1,2,5,2,3], target = 3
+输出：[3]
+解释：排序后，nums 变为 [1,2,2,3,5] 。
+满足 nums[i] == 3 的下标是 3 。
+
+示例 3：
+
+输入：nums = [1,2,5,2,3], target = 5
+输出：[4]
+解释：排序后，nums 变为 [1,2,2,3,5] 。
+满足 nums[i] == 5 的下标是 4 。
+
+示例 4：
+
+输入：nums = [1,2,5,2,3], target = 4
+输出：[]
+解释：nums 中不含值为 4 的元素。
+
+提示：
+• 1 <= nums.length <= 100
+• 1 <= nums[i], target <= 100
+--- 原题的解法（行号就是 m2s 的 s、evo 的 base / lines 要写的行号；要紧的行有 13 行，热身小题必须比它短）
+ 1 | class Solution:
+ 2 |     def targetIndices(self, nums: List[int], target: int) -> List[int]:
+ 3 |         smaller = 0
+ 4 |         same = 0
+ 5 |         for num in nums:
+ 6 |             if num < target:
+ 7 |                 smaller += 1
+ 8 |             elif num == target:
+ 9 |                 same += 1
+10 |         answer = []
+11 |         for i in range(smaller, smaller + same):
+12 |             answer.append(i)
+13 |         return answer
+这份解法的思路：其实不用真的排队。排好以后，比 `target` 小的数都会站在它前面。所以只要数一数：有几个数比 `target` 小（`smaller` 个），有几个数正好等于它（`same` 个）。那这些 target 就站在第 `smaller` 号到第 smaller+same-1 号位置（从 0 开始数）。例子 1 里比 2 小的有 1 个，等于 2 的有 2 个，所以是位置 1 和 2。
+--- 🍼 新宝宝题「数一数有几个 target」（热身小题的上一级；行号就是 b2m 的 b）
+题目：沿用原题的 `nums` 和 `target`。排好队以后，所有等于 `target` 的数会挨在一起站。先不管站哪，只数一数 `nums` 里有几个数正好等于 `target`，交出这个个数。
+答案：
+ 1 | def count_same(nums: list[int], target: int) -> int:
+ 2 |     same = 0
+ 3 |     for num in nums:
+ 4 |         if num == target:
+ 5 |             same += 1
+ 6 |     return same
+它连到原题的哪一步：原题第 8 行 `elif num == target:` 就是这一招：看到正好等于 `target` 的数，第 9 行 `same += 1` 就记一个。原题还多做了：同时数有几个比 `target` 小（`smaller`），最后用 `range(smaller, smaller + same)` 算出它们站的位置。
+--- 旧的 🧩 热身小题「不排序也知道站哪」（要换掉的）
+题目：给你一排不重复的数 nums 和其中的一个数 x。不许排序，算出 nums 从小到大排好以后，x 会站在第几号（从 0 数）。
+答案：
+```python
+def rank_of(nums: list[int], x: int) -> int:
+    smaller = 0
+    for num in nums:
+        if num < x:
+            smaller += 1
+    return smaller
+```
+
+=== ID: ext-minimum-operations-to-exceed-threshold-value-i
+原题：3065. Minimum Operations to Exceed Threshold Value I（超过阈值的最少操作数 I）
+--- 题目原文
+给你一个下标从 0 开始的整数数组 nums 和一个整数 k 。
+
+一次操作中，你可以删除 nums 中的最小元素。
+
+你需要使数组中的所有元素都大于或等于 k ，请你返回需要的 最少 操作次数。
+
+示例 1：
+
+输入：nums = [2,11,10,1,3], k = 10
+输出：3
+解释：第一次操作后，nums 变为 [2, 11, 10, 3] 。
+第二次操作后，nums 变为 [11, 10, 3] 。
+第三次操作后，nums 变为 [11, 10] 。
+此时，数组中的所有元素都大于等于 10 ，所以我们停止操作。
+使数组中所有元素都大于等于 10 需要的最少操作次数为 3 。
+
+示例 2：
+
+输入：nums = [1,1,2,4,9], k = 1
+输出：0
+解释：数组中的所有元素都大于等于 1 ，所以不需要对 nums 做任何操作。
+
+示例 3：
+
+输入：nums = [1,1,2,4,9], k = 9
+输出：4
+解释：nums 中只有一个元素大于等于 9 ，所以需要执行 4 次操作。
+
+提示：
+• 1 <= nums.length <= 50
+• 1 <= nums[i] <= 10^9
+• 1 <= k <= 10^9
+• 输入保证至少有一个满足 nums[i] >= k 的下标 i 存在。
+--- 原题的解法（行号就是 m2s 的 s、evo 的 base / lines 要写的行号；要紧的行有 7 行，热身小题必须比它短）
+ 1 | class Solution:
+ 2 |     def minOperations(self, nums: List[int], k: int) -> int:
+ 3 |         count = 0
+ 4 |         for num in nums:
+ 5 |             if num < k:
+ 6 |                 count += 1
+ 7 |         return count
+这份解法的思路：比 `k` 小的数都必须删掉；而每次删的都是最小的数，所以会先把所有比 `k` 小的数删光。删光的那一刻，剩下的都不小于 `k`，马上就能停，不会多删一个。所以要删几次，就是数一数有几个数比 `k` 小。
+--- 🍼 新宝宝题「这个数要不要删」（热身小题的上一级；行号就是 b2m 的 b）
+题目：沿用原题的 `k`。每次操作删掉最小的数，要让剩下的数都大于或等于 `k`，所以比 `k` 小的数一定要删，不比 `k` 小的不用删。给你一个数 `num`，交出它要不要被删掉（True 或 False）。
+答案：
+ 1 | def must_delete(num: int, k: int) -> bool:
+ 2 |     return num < k
+它连到原题的哪一步：原题第 5 行 `if num < k:` 就是这一招：比 `k` 小的数一定要删。原题还多做了：把每个要删的数用 `count += 1` 数起来，最后交出个数。
+--- 旧的 🧩 热身小题「哪些数会被删掉」（要换掉的）
+题目：每次删掉 nums 里最小的数，删到剩下的都不小于 k 就停。不用真的去删：直接交出会被删掉的那些数，从小到大排好（正好是删掉的先后顺序）。
+答案：
+```python
+def removed(nums: list[int], k: int) -> list[int]:
+    small = []
+    for num in nums:
+        if num < k:
+            small.append(num)
+    return sorted(small)
+```
+
+=== ID: ext-reverse-linked-list-ii
+原题：92. Reverse Linked List II（反转链表 II）
+--- 题目原文
+给你单链表的头指针 head 和两个整数 left 和 right ，其中 left  。请你反转从位置 left 到位置 right 的链表节点，返回 反转后的链表 。
+
+示例 1：
+
+[图]
+
+输入：head = [1,2,3,4,5], left = 2, right = 4
+输出：[1,4,3,2,5]
+
+示例 2：
+
+输入：head = [5], left = 1, right = 1
+输出：[5]
+
+提示：
+• 链表中节点数目为 n
+• 1
+• -500
+• 1
+
+进阶： 你可以使用一趟扫描完成反转吗？
+--- 原题的解法（行号就是 m2s 的 s、evo 的 base / lines 要写的行号；要紧的行有 17 行，热身小题必须比它短）
+ 1 | 
+ 2 | 
+ 3 | 
+ 4 | 
+ 5 | 
+ 6 | class Solution:
+ 7 |     def reverseBetween(self, head: ListNode | None, left: int, right: int) -> ListNode | None:
+ 8 |         dummy = ListNode(0, head)
+ 9 | 
+10 |         before = dummy
+11 |         for _ in range(left - 1):
+12 |             before = before.next
+13 |         first = before.next
+14 | 
+15 |         prev = None
+16 |         current = first
+17 |         for _ in range(right - left + 1):
+18 |             next_node = current.next
+19 |             current.next = prev
+20 |             prev = current
+21 |             current = next_node
+22 | 
+23 |         before.next = prev
+24 |         first.next = current
+25 |         return dummy.next
+这份解法的思路：像给火车的一段车厢调头：先走到要倒的那段前面一节 `before`，记住这段的第一节 `first`。再用第 206 题的办法，把这段车厢的钩子一节一节反过来挂。最后把两头接回去：前面那节接上倒好那段的新头，原来的第一节（现在成了尾巴）接上后面没动的车厢。最前面再放一节假车厢，从第 1 节就开始倒也不用特别处理。
+--- 🍼 新宝宝题「要倒的是哪一段」（热身小题的上一级；行号就是 b2m 的 b）
+题目：沿用原题的 `head`（这里把链表每节的数按顺序写成一排）和 `left`、`right`。要倒的是第 `left` 节到第 `right` 节（从 1 数，两头都算）。先不倒，只把这一段的数按原来的顺序交出来。
+答案：
+ 1 | def to_flip(head: list[int], left: int, right: int) -> list[int]:
+ 2 |     first = left - 1
+ 3 |     return head[first:right]
+它连到原题的哪一步：原题第 13 行 `first = before.next` 找到这一段的第一节，第 17 行 `for _ in range(right - left + 1):` 一共处理 `right - left + 1` 节，到第 `right` 节为止。宝宝题就是把这一段挑出来。原题还多做了：把这几节的挂钩一个个反过来，再接回前后。
+--- 旧的 🧩 热身小题「中间一段倒过来」（要换掉的）
+题目：用列表 nums 当一列火车。把第 left 到第 right 节（从 1 数）倒过来，其他不动。试试分三段：前面不动；中间一节节拿出来，放到「倒好的那串」最前面；后面不动；再拼起来。
+答案：
+```python
+def reverse_middle(nums: list[int], left: int, right: int) -> list[int]:
+    before = nums[:left - 1]
+    after = nums[right:]
+    prev = []
+    for x in nums[left - 1:right]:
+        prev = [x] + prev
+    return before + prev + after
+```
+

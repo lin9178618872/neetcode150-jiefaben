@@ -1,0 +1,587 @@
+=== ID: implement-prefix-tree
+原题：208. Implement Trie (Prefix Tree)（实现 Trie (前缀树)）
+--- 题目原文
+Trie（发音类似 "try"）或者说 前缀树 是一种树形数据结构，用于高效地存储和检索字符串数据集中的键。这一数据结构有相当多的应用情景，例如自动补全和拼写检查。
+
+请你实现 Trie 类：
+• Trie() 初始化前缀树对象。
+• void insert(String word) 向前缀树中插入字符串 word 。
+• boolean search(String word) 如果字符串 word 在前缀树中，返回 true（即，在检索之前已经插入）；否则，返回 false 。
+• boolean startsWith(String prefix) 如果之前已经插入的字符串 word 的前缀之一为 prefix ，返回 true ；否则，返回 false 。
+
+示例：
+
+输入
+["Trie", "insert", "search", "search", "startsWith", "insert", "search"]
+[[], ["apple"], ["apple"], ["app"], ["app"], ["app"], ["app"]]
+输出
+[null, null, true, false, true, null, true]
+
+解释
+Trie trie = new Trie();
+trie.insert("apple");
+trie.search("apple");   // 返回 True
+trie.search("app");     // 返回 False
+trie.startsWith("app"); // 返回 True
+trie.insert("app");
+trie.search("app");     // 返回 True
+
+提示：
+• 1 <= word.length, prefix.length <= 2000
+• word 和 prefix 仅由小写英文字母组成
+• insert、search 和 startsWith 调用次数 总计 不超过 3 * 10^4 次
+--- 原题的解法（行号就是 m2s 的 s、evo 的 base / lines 要写的行号；要紧的行有 28 行，热身小题必须比它短）
+ 1 | class TrieNode:
+ 2 |     def __init__(self):
+ 3 |         self.children = {}
+ 4 |         self.isEnd = False
+ 5 | 
+ 6 | class PrefixTree:
+ 7 |     def __init__(self):
+ 8 |         self.m_root = TrieNode()
+ 9 | 
+10 |     def insert(self, word: str) -> None:
+11 |         cur_node = self.m_root
+12 |         for char in word:
+13 |             if char not in cur_node.children:
+14 |                 cur_node.children[char] = TrieNode()
+15 |             cur_node = cur_node.children[char]
+16 |         cur_node.isEnd = True
+17 | 
+18 |     def search(self, word: str) -> bool:
+19 |         cur_node = self.m_root
+20 |         for char in word:
+21 |             if char not in cur_node.children:
+22 |                 return False
+23 |             cur_node = cur_node.children[char]
+24 |         return cur_node.isEnd
+25 | 
+26 |     def startsWith(self, prefix: str) -> bool:
+27 |         cur_node = self.m_root
+28 |         for char in prefix:
+29 |             if char not in cur_node.children:
+30 |                 return False
+31 |             cur_node = cur_node.children[char]
+32 |         return True
+这份解法的思路：前缀树像一棵「字母树」：从树根出发，每走一步经过一个字母，一路走下去就拼出一个单词。每个路口（节点）有一本记事本 `children`，记着「下一个字母 → 下一个路口」，还有一面小旗 `isEnd`，插上就表示有单词在这里结束。放单词时，没有路就修一条路；查单词要走得通，而且终点插着小旗；查开头只要走得通就行。
+--- 🍼 新宝宝题「没有这条路就修一条」（热身小题的上一级；行号就是 b2m 的 b）
+题目：沿用原题的 `children`（一个路口的记事本：字母 → 下一个路口，下一个路口先用空字典 {} 表示）和 `word`（要放进树的单词）。想走 `word` 的第一个字母 `char`：如果记事本里还没有这条路，就先记上一条 `char` 通往空路口 {}；已经有了就别动它。交出 `children`。
+答案：
+ 1 | def make_road(children: dict, word: str) -> dict:
+ 2 |     char = word[0]
+ 3 |     if char not in children:
+ 4 |         children[char] = {}
+ 5 |     return children
+它连到原题的哪一步：原题第 28 行 `if char not in cur_node.children:` 就是这一招：没有这条路，就修一条（第 30 行 `cur_node.children[char] = TrieNode()`）。原题还多做了：对单词的每个字母都这样做，修好后第 32 行走到下一个路口，最后在终点插上小旗 `isEnd`。
+--- 旧的 🧩 热身小题「把单词种进树」（要换掉的）
+题目：字母树 tree 是字典套字典：每个字母通往下一层字典，单词最后一个字母那层写着 "end": True（小旗）。把 word 种进 tree：缺哪个字母就新建一层 {}，最后插上小旗，交出 tree。
+答案：
+```python
+def insert(tree: dict[str, dict], word: str) -> dict[str, dict]:
+    node = tree
+    for ch in word:
+        if ch not in node:
+            node[ch] = {}
+        node = node[ch]
+    node["end"] = True
+    return tree
+```
+
+=== ID: design-word-search-data-structure
+原题：211. Design Add and Search Word Data Structure（添加与搜索单词 - 数据结构设计）
+--- 题目原文
+请你设计一个数据结构，支持 添加新单词 和 查找字符串是否与任何先前添加的字符串匹配 。
+
+实现词典类 WordDictionary ：
+• WordDictionary() 初始化词典对象
+• void addWord(word) 将 word 添加到数据结构中，之后可以对它进行匹配
+• bool search(word) 如果数据结构中存在字符串与 word 匹配，则返回 true ；否则，返回  false 。word 中可能包含一些 '.' ，每个 . 都可以表示任何一个字母。
+
+示例：
+
+输入：
+["WordDictionary","addWord","addWord","addWord","search","search","search","search"]
+[[],["bad"],["dad"],["mad"],["pad"],["bad"],[".ad"],["b.."]]
+输出：
+[null,null,null,null,false,true,true,true]
+
+解释：
+WordDictionary wordDictionary = new WordDictionary();
+wordDictionary.addWord("bad");
+wordDictionary.addWord("dad");
+wordDictionary.addWord("mad");
+wordDictionary.search("pad"); // 返回 False
+wordDictionary.search("bad"); // 返回 True
+wordDictionary.search(".ad"); // 返回 True
+wordDictionary.search("b.."); // 返回 True
+
+提示：
+• 1 <= word.length <= 25
+• addWord 中的 word 由小写英文字母组成
+• search 中的 word 由 '.' 或小写英文字母组成
+• 最多调用 10^4 次 addWord 和 search
+--- 原题的解法（行号就是 m2s 的 s、evo 的 base / lines 要写的行号；要紧的行有 28 行，热身小题必须比它短）
+ 1 | class TrieNode:
+ 2 |     def __init__(self):
+ 3 |         self.children = {}
+ 4 |         self.isEnd = False
+ 5 | 
+ 6 | class WordDictionary:
+ 7 | 
+ 8 |     def __init__(self):
+ 9 |         self.root = TrieNode()
+10 | 
+11 |     def addWord(self, word: str) -> None:
+12 |         node = self.root
+13 |         for char in word:
+14 |             if char not in node.children:
+15 |                 node.children[char] = TrieNode()
+16 |             node = node.children[char]
+17 |         node.isEnd = True
+18 | 
+19 |     def search(self, word: str) -> bool:
+20 |         def backtrack(i: int, node: TrieNode) -> bool:
+21 |             if i == len(word):
+22 |                 return node.isEnd
+23 | 
+24 |             char = word[i]
+25 | 
+26 |             if char != '.':
+27 |                 if char not in node.children:
+28 |                     return False
+29 |                 return backtrack(i + 1, node.children[char])
+30 | 
+31 |             for next_ch in node.children:
+32 |                 if backtrack(i + 1, node.children[next_ch]):
+33 |                     return True
+34 | 
+35 |             return False
+36 | 
+37 |         return backtrack(0, self.root)
+这份解法的思路：像一棵字母树：每个单词从树根出发，一个字母走一步，走到最后一个字母就插一面小旗「这里是单词结尾」。加单词时，缺哪个字母的路就新修一条。查单词时，请更小的自己帮忙（递归），一个字母一个字母往下走：普通字母只能走那一条路；遇到点 `.` 就把所有路都试一遍，有一条走通就算找到。
+--- 🍼 新宝宝题「这个字母能走哪些路」（热身小题的上一级；行号就是 b2m 的 b）
+题目：沿用原题的 `children`（一个路口的记事本：字母 → 下一个路口）和 `word`（要查的单词）。`index` 是现在查到 `word` 的第几个字母（从 0 数）。普通字母只能走自己那一条路；点 `.` 可以走任何一条路。交出这一步能走的路（字母列表）：有路就交出它们，一条路都没有就交出空列表 []。
+答案：
+ 1 | def roads(children: dict, word: str, index: int) -> list[str]:
+ 2 |     char = word[index]
+ 3 |     if char == '.':
+ 4 |         return list(children)
+ 5 |     if char in children:
+ 6 |         return [char]
+ 7 |     return []
+它连到原题的哪一步：原题第 50 行 `if char == '.':` 就是这一招：点能走每一条路（第 53 行 `for child_node in cur_node.children.values():` 一条条试），普通字母只走自己那条（第 62 行起）。原题还多做了：每走一条路，就请更小的自己（递归 `_search_help`）接着查后面的字母。
+--- 旧的 🧩 热身小题「点能当任何字母」（要换掉的）
+题目：字母树 tree 是字典套字典，单词结尾那层有 "end": True。查 word 在不在树里：普通字母只能走自己那条路，「.」可以走任何一条路；走完了还要有小旗才算在。
+答案：
+```python
+def search(tree: dict[str, dict], word: str) -> bool:
+    if word == "":
+        return tree.get("end", False)
+    ch = word[0]
+    if ch != ".":
+        return ch in tree and search(tree[ch], word[1:])
+    for key in tree:
+        if key != "end" and search(tree[key], word[1:]):
+            return True
+    return False
+```
+
+=== ID: search-for-word-ii
+原题：212. Word Search II（单词搜索 II）
+--- 题目原文
+给定一个 m x n 二维字符网格 board 和一个单词（字符串）列表 words， 返回所有二维网格上的单词 。
+
+单词必须按照字母顺序，通过 相邻的单元格 内的字母构成，其中“相邻”单元格是那些水平相邻或垂直相邻的单元格。同一个单元格内的字母在一个单词中不允许被重复使用。
+
+示例 1：
+
+[图]
+
+输入：board = [["o","a","a","n"],["e","t","a","e"],["i","h","k","r"],["i","f","l","v"]], words = ["oath","pea","eat","rain"]
+输出：["eat","oath"]
+
+示例 2：
+
+[图]
+
+输入：board = [["a","b"],["c","d"]], words = ["abcb"]
+输出：[]
+
+提示：
+• m == board.length
+• n == board[i].length
+• 1 <= m, n <= 12
+• board[i][j] 是一个小写英文字母
+• 1 <= words.length <= 3 * 10^4
+• 1 <= words[i].length <= 10
+• words[i] 由小写英文字母组成
+• words 中的所有字符串互不相同
+--- 原题的解法（行号就是 m2s 的 s、evo 的 base / lines 要写的行号；要紧的行有 37 行，热身小题必须比它短）
+ 1 | from typing import List
+ 2 | 
+ 3 | class TrieNode:
+ 4 |     def __init__(self):
+ 5 |         self.children = {}
+ 6 |         self.word = ""
+ 7 | 
+ 8 | class Solution:
+ 9 |     def findWords(self, board: List[List[str]], words: List[str]) -> List[str]:
+10 |         root = TrieNode()
+11 |         for w in words:
+12 |             node = root
+13 |             for ch in w:
+14 |                 if ch not in node.children:
+15 |                     node.children[ch] = TrieNode()
+16 |                 node = node.children[ch]
+17 |             node.word = w
+18 | 
+19 |         rows, cols = len(board), len(board[0])
+20 |         result = []
+21 | 
+22 |         def backtrack(r: int, c: int, node: TrieNode):
+23 |             ch = board[r][c]
+24 |             if ch not in node.children:
+25 |                 return
+26 | 
+27 |             next_node = node.children[ch]
+28 | 
+29 |             if next_node.word != "":
+30 |                 result.append(next_node.word)
+31 |                 next_node.word = ""
+32 | 
+33 |             board[r][c] = "#"
+34 | 
+35 |             for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+36 |                 nr, nc = r + dr, c + dc
+37 |                 if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] != "#":
+38 |                     backtrack(nr, nc, next_node)
+39 | 
+40 |             board[r][c] = ch
+41 | 
+42 |             if not next_node.children:
+43 |                 del node.children[ch]
+44 | 
+45 |         for i in range(rows):
+46 |             for j in range(cols):
+47 |                 backtrack(i, j, root)
+48 | 
+49 |         return result
+这份解法的思路：像在字母板上玩连字游戏。先把要找的单词种成一棵「字母树」（前缀树）：从树根往下，每走一步是一个字母。再从每个格子出发，上下左右走，只走字母树里有的路；走到记着单词的地方就收下，并擦掉免得重复。走过的格子先画 # 记号，退回时擦掉；某条路下面没单词了就剪掉，不再白跑。
+--- 🍼 新宝宝题「这一格能走吗」（热身小题的上一级；行号就是 b2m 的 b）
+题目：沿用原题的 `board`（字母格子）。你站在第 `row` 行第 `col` 列，`children` 是字母树这一层的记事本（字母 → 下一个路口）。这一格能走的条件：这一格的字母在 `children` 里有路。（原题走过的格子会被改成 '#'，树里没有 '#' 这条路，所以走过的格子也不能走。）能走交出 True，不能走交出 False。
+答案：
+ 1 | def can_go(board: list[list[str]], row: int, col: int, children: dict) -> bool:
+ 2 |     char = board[row][col]
+ 3 |     return char in children
+它连到原题的哪一步：原题第 62 行 `char = board[row][col]` 取出这一格的字母，第 68 行 `if char not in node.children:` 是字母树里没有这条路就不走。第 64 行 `if char == '#':` 单独挡走过的格子，宝宝题里 '#' 不在 `children` 里，已经一起挡掉了。原题还多做了：出了地图也不走，走到有单词的路口就放进 `res_set`，再往上下左右继续走。
+--- 旧的 🧩 热身小题「字母树带路」（要换掉的）
+题目：字母树 tree 是字典套字典，记着单词的那层有 "word": 单词。让 s 的每个位置都当一次起点，往右一个个字母在树里往下走：没路就停；碰到记着单词的层，就收下单词并擦成 ""。交出收到的单词。
+答案：
+```python
+def find_all(tree: dict[str, dict], s: str) -> list[str]:
+    res = []
+    for i in range(len(s)):
+        node = tree
+        for ch in s[i:]:
+            if ch not in node:
+                break
+            node = node[ch]
+            if node.get("word"):
+                res.append(node["word"])
+                node["word"] = ""
+    return res
+```
+--- 🧗 进阶小题「方格里跟着字母树走」（热身小题的下一级，热身小题要比它简单）
+题目：字母树 `tree` 是字典套字典，记着单词的那层有 "word": 单词。字母方格 `board` 里，从第 `i` 行第 `j` 列那格出发，每次走到上下左右的一个邻居格（同一格不能用两次），每走一格就在树里往下一层：没路就退回去；碰到记着单词的层，就收下单词并擦成 ""。交出收到的单词。
+
+=== ID: max-area-of-island
+原题：695. Max Area of Island（岛屿的最大面积）
+--- 题目原文
+给你一个大小为 m x n 的二进制矩阵 grid 。
+
+岛屿 是由一些相邻的 1 (代表土地) 构成的组合，这里的「相邻」要求两个 1 必须在 水平或者竖直的四个方向上 相邻。你可以假设 grid 的四个边缘都被 0（代表水）包围着。
+
+岛屿的面积是岛上值为 1 的单元格的数目。
+
+计算并返回 grid 中最大的岛屿面积。如果没有岛屿，则返回面积为 0 。
+
+示例 1：
+
+[图]
+
+输入：grid = [[0,0,1,0,0,0,0,1,0,0,0,0,0],[0,0,0,0,0,0,0,1,1,1,0,0,0],[0,1,1,0,1,0,0,0,0,0,0,0,0],[0,1,0,0,1,1,0,0,1,0,1,0,0],[0,1,0,0,1,1,0,0,1,1,1,0,0],[0,0,0,0,0,0,0,0,0,0,1,0,0],[0,0,0,0,0,0,0,1,1,1,0,0,0],[0,0,0,0,0,0,0,1,1,0,0,0,0]]
+输出：6
+解释：答案不应该是 11 ，因为岛屿只能包含水平或垂直这四个方向上的 1 。
+
+示例 2：
+
+输入：grid = [[0,0,0,0,0,0,0,0]]
+输出：0
+
+提示：
+• m == grid.length
+• n == grid[i].length
+• 1 <= m, n <= 50
+• grid[i][j] 为 0 或 1
+--- 原题的解法（行号就是 m2s 的 s、evo 的 base / lines 要写的行号；要紧的行有 20 行，热身小题必须比它短）
+ 1 | class Solution:
+ 2 |     def maxAreaOfIsland(self, grid: List[List[int]]) -> int:
+ 3 | 
+ 4 |         res = 0
+ 5 |         m, n = len(grid), len(grid[0])
+ 6 |         for i in range(m):
+ 7 |             for j in range(n):
+ 8 |                 if grid[i][j] == 1:
+ 9 | 
+10 |                     res = max(res, self.dfs(grid, i, j))
+11 |         return res
+12 | 
+13 | 
+14 |     def dfs(self, grid, i, j):
+15 |         m, n = len(grid), len(grid[0])
+16 |         if i < 0  or i >= m or j < 0 or j >= n:
+17 | 
+18 |             return 0
+19 |         if grid[i][j] == 0:
+20 | 
+21 |             return 0
+22 | 
+23 |         grid[i][j] = 0
+24 | 
+25 |         return self.dfs(grid, i - 1, j) \
+26 |              + self.dfs(grid, i + 1, j) \
+27 |              + self.dfs(grid, i, j - 1) \
+28 |              + self.dfs(grid, i, j + 1) + 1
+这份解法的思路：像坐船找岛：一格一格地看地图，看到陆地 1，就说明发现了一座新岛。这时派小帮手 `dfs` 上岛，把踩过的陆地都「淹」成海水 0，并往上下左右一路走下去，数一数一共淹了几格，这就是岛的面积。淹掉是为了不重复数。每数完一座岛，就用 `max` 留下更大的面积。例子最大的岛有 6 格。
+--- 🍼 新宝宝题「这一格算几格陆地」（热身小题的上一级；行号就是 b2m 的 b）
+题目：沿用原题的 `grid`（1 是陆地、0 是水）。看第 `r` 行第 `c` 列这一格能数几格：出了地图或者是水，就算 0 格；是陆地，就算 1 格。交出这一格的格数。
+答案：
+ 1 | def cell_area(grid: list[list[int]], r: int, c: int) -> int:
+ 2 |     if r < 0 or r >= len(grid) or c < 0 or c >= len(grid[0]):
+ 3 |         return 0
+ 4 |     if grid[r][c] == 0:
+ 5 |         return 0
+ 6 |     return 1
+它连到原题的哪一步：原题第 7–8 行（`if (r < 0 or r == ROWS or c < 0 or` … `grid[r][c] == 0`）就是这一招：出界或是水，就 `return 0`（第 11 行）。第 13 行 `return (1 + dfs(r + 1, c) +` 里的 `1` 就是陆地这一格自己。原题还多做了：用 `visit` 记走过的格子，再把上下左右四个方向的格数加起来。
+--- 旧的 🧩 热身小题「这座岛有多大」（要换掉的）
+题目：地图 grid 里 1 是陆地、0 是水，上下左右连着的陆地是同一座岛。交出 (r, c) 所在的那座岛有几格；(r, c) 是水就交出 0。试试递归：自己这 1 格，加上四个邻居那边的格数。
+答案：
+```python
+def area(grid: list[list[int]], r: int, c: int) -> int:
+    if r < 0 or r >= len(grid) or c < 0 or c >= len(grid[0]):
+        return 0
+    if grid[r][c] == 0:
+        return 0
+    grid[r][c] = 0
+    return 1 + area(grid, r + 1, c) + area(grid, r - 1, c) + area(grid, r, c + 1) + area(grid, r, c - 1)
+```
+
+=== ID: clone-graph
+原题：133. Clone Graph（克隆图）
+--- 题目原文
+给你无向 连通 图中一个节点的引用，请你返回该图的 深拷贝（克隆）。
+
+图中的每个节点都包含它的值 val（int） 和其邻居的列表（list[Node]）。
+
+class Node {
+    public int val;
+    public List<Node> neighbors;
+}
+
+测试用例格式：
+
+简单起见，每个节点的值都和它的索引相同。例如，第一个节点值为 1（val = 1），第二个节点值为 2（val = 2），以此类推。该图在测试用例中使用邻接列表表示。
+
+邻接列表 是用于表示有限图的无序列表的集合。每个列表都描述了图中节点的邻居集。
+
+给定节点将始终是图中的第一个节点（值为 1）。你必须将 给定节点的拷贝 作为对克隆图的引用返回。
+
+示例 1：
+
+[图]
+
+输入：adjList = [[2,4],[1,3],[2,4],[1,3]]
+输出：[[2,4],[1,3],[2,4],[1,3]]
+解释：
+图中有 4 个节点。
+节点 1 的值是 1，它有两个邻居：节点 2 和 4 。
+节点 2 的值是 2，它有两个邻居：节点 1 和 3 。
+节点 3 的值是 3，它有两个邻居：节点 2 和 4 。
+节点 4 的值是 4，它有两个邻居：节点 1 和 3 。
+
+示例 2：
+
+[图]
+
+输入：adjList = [[]]
+输出：[[]]
+解释：输入包含一个空列表。该图仅仅只有一个值为 1 的节点，它没有任何邻居。
+
+示例 3：
+
+输入：adjList = []
+输出：[]
+解释：这个图是空的，它不含任何节点。
+
+提示：
+• 这张图中的节点数在 [0, 100] 之间。
+• 1 <= Node.val <= 100
+• 每个节点值 Node.val 都是唯一的，
+• 图中没有重复的边，也没有自环。
+• 图是连通图，你可以从给定节点访问到所有节点。
+--- 原题的解法（行号就是 m2s 的 s、evo 的 base / lines 要写的行号；要紧的行有 14 行，热身小题必须比它短）
+ 1 | class Solution:
+ 2 |     def cloneGraph(self, node):
+ 3 |         if not node:
+ 4 |             return None
+ 5 | 
+ 6 |         memo = {}
+ 7 | 
+ 8 |         def dfs(cur):
+ 9 |             if cur in memo:
+10 |                 return memo[cur]
+11 | 
+12 |             copy = Node(cur.val)
+13 |             memo[cur] = copy
+14 | 
+15 |             for nei in cur.neighbors:
+16 |                 copy.neighbors.append(dfs(nei))
+17 | 
+18 |             return copy
+19 | 
+20 |         return dfs(node)
+这份解法的思路：像照着一张城市地图画一张一模一样的新地图。准备一本记事本 `memo`，记下「旧城市 → 新城市」。从给的城市出发：先翻记事本，画过就直接用；没画过就先画一个新城市并马上记下来，再顺着路去画它的每个邻居，把新邻居连到新城市上。因为先记后走，绕回画过的城市时不会没完没了。
+--- 🍼 新宝宝题「抄一个点和它的邻居」（热身小题的上一级；行号就是 b2m 的 b）
+题目：沿用原题的 `node`（一个点）。这里把一个点写成 `[val, neighbors]`：它的值，和它邻居的值列表。请克隆这个点：新点的值还是 `val`，邻居列表一开始是空的 []；再给 `neighbors` 里的每个邻居新画一个点 `[nei, []]`（只画点，先不连别的路），挂到新点的邻居列表里。交出新点。
+答案：
+ 1 | def clone_node(node: list) -> list:
+ 2 |     val, neighbors = node
+ 3 |     new_node = [val, []]
+ 4 |     for nei in neighbors:
+ 5 |         new_node[1].append([nei, []])
+ 6 |     return new_node
+它连到原题的哪一步：原题第 24 行 `visited[nei] = Node(nei.val)` 就是这一招：给邻居新画一个点（值一样，邻居列表是空的）。第 27 行 `visited[current].neighbors.append(visited[nei])` 再把它挂到新点的邻居列表里。原题还多做了：用记事本 `visited` 记下哪些点画过，用队列一个个处理，没画过的才画。
+--- 旧的 🧩 热身小题「照着抄地图」（要换掉的）
+题目：地图 graph 是字典：城市 → 邻居列表（路会绕成圈）。从 start 出发，把能走到的城市都抄进新字典 memo，每个城市抄一份邻居列表。小心：先在 memo 里登记 cur，再去抄邻居，不然会绕着圈抄不完。
+答案：
+```python
+def copy_from(graph: dict[str, list[str]], start: str) -> dict[str, list[str]]:
+    memo = {}
+    def dfs(cur):
+        if cur in memo:
+            return
+        memo[cur] = []
+        for nei in graph[cur]:
+            dfs(nei)
+            memo[cur].append(nei)
+    dfs(start)
+    return memo
+```
+
+=== ID: islands-and-treasure
+原题：286. Islands and Treasure（墙与门）
+--- 题目原文
+You are given a $m \times n$ 2D `grid` initialized with these three possible values:
+
+1. `-1` - A water cell that *can not* be traversed.
+2. `0` - A treasure chest.
+3. `INF` - A land cell that *can* be traversed. We use the integer `2^31 - 1 = 2147483647` to represent `INF`.
+
+Fill each land cell with the distance to its nearest treasure chest. If a land cell cannot reach a treasure chest then the value should remain `INF`.
+
+Assume the grid can only be traversed up, down, left, or right.
+
+Modify the `grid` **in-place**.
+
+**Example 1:**
+
+```java
+Input: [
+  [2147483647,-1,0,2147483647],
+  [2147483647,2147483647,2147483647,-1],
+  [2147483647,-1,2147483647,-1],
+  [0,-1,2147483647,2147483647]
+]
+
+Output: [
+  [3,-1,0,1],
+  [2,2,1,-1],
+  [1,-1,2,-1],
+  [0,-1,3,4]
+]
+```
+
+**Example 2:**
+
+```java
+Input: [
+  [0,-1],
+  [2147483647,2147483647]
+]
+
+Output: [
+  [0,-1],
+  [1,2]
+]
+```
+
+**Constraints:**
+* `m == grid.length`
+* `n == grid[i].length`
+* `1 <= m, n <= 100`
+* `grid[i][j]` is one of `{-1, 0, 2147483647}`
+--- 原题的解法（行号就是 m2s 的 s、evo 的 base / lines 要写的行号；要紧的行有 23 行，热身小题必须比它短）
+ 1 | from typing import List
+ 2 | from collections import deque
+ 3 | 
+ 4 | class Solution:
+ 5 |     def islandsAndTreasure(self, grid: List[List[int]]) -> None:
+ 6 |         INF=2147483647
+ 7 |         m, n = len(grid), len(grid[0])
+ 8 | 
+ 9 |         q = deque()
+10 | 
+11 |         for r in range(m):
+12 |             for c in range(n):
+13 |                 if grid[r][c] == 0:
+14 |                     q.append((r, c))
+15 | 
+16 |         step = 0
+17 |         dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+18 | 
+19 |         while q:
+20 |             sz = len(q)
+21 |             for _ in range(sz):
+22 |                 r, c = q.popleft()
+23 | 
+24 |                 for dr, dc in dirs:
+25 |                     nr, nc = r + dr, c + dc
+26 |                     if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] == INF:
+27 |                         grid[nr][nc] = step + 1
+28 |                         q.append((nr, nc))
+29 |             step += 1
+这份解法的思路：像往水里丢石子，水波一圈一圈往外扩。所有宝箱（0）先排进队伍，一起出发：第 1 圈碰到的空地离宝箱 1 步，第 2 圈碰到的离 2 步，依次类推。碰到还写着 INF 的空地，就写上步数，再让它排队，下一圈从它接着扩。先碰到的一定最近，墙（-1）永远不改。
+--- 🍼 新宝宝题「给一圈格子写步数」（热身小题的上一级；行号就是 b2m 的 b）
+题目：沿用原题的 `grid`（0 是宝箱，-1 是水，其余是还没算的陆地）。`cells` 是这一圈的格子，每个写成 `[行, 列]`，它们离宝箱都是 `dist` 步。把这些格子都写上 `dist`，交出 `grid`。
+答案：
+ 1 | def write_ring(grid: list[list[int]], cells: list[list[int]], dist: int) -> list[list[int]]:
+ 2 |     for r, c in cells:
+ 3 |         grid[r][c] = dist
+ 4 |     return grid
+它连到原题的哪一步：原题第 25 行 `grid[r][c] = dist` 就是这一招：这一圈的格子写上现在的圈数，也就是离宝箱的步数（第 24 行 `r, c = q.popleft()` 取出格子）。原题还多做了：用队列让所有宝箱同时出发，一圈做完 `dist += 1`，并把上下左右还没来过的陆地排进队伍。
+--- 旧的 🧩 热身小题「一排格子找宝箱」（要换掉的）
+题目：一排格子 row：0 是宝箱，-1 是墙，None 是还没算的空地。把每块空地改成它到最近宝箱要走几步（只能左右走，墙过不去），走不到的留着 None。试试：所有宝箱一起排进队伍，一圈圈往外写。
+答案：
+```python
+from collections import deque
+def fill(row: list[int | None]) -> list[int | None]:
+    q = deque([i for i in range(len(row)) if row[i] == 0])
+    while q:
+        i = q.popleft()
+        for j in (i - 1, i + 1):
+            if 0 <= j < len(row) and row[j] is None:
+                row[j] = row[i] + 1
+                q.append(j)
+    return row
+```
+

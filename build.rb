@@ -759,6 +759,8 @@ data.each do |p|
   j["cx"] = {"t" => j["cx"]["t"], "s" => j["cx"]["s"], "d" => j["cx"]["def"], "w" => j["cx"]["why"]} if j["cx"].is_a?(Hash)
   t = "tiyi/mini2_tr/#{p['id']}.json"
   j["tr"] = JSON.parse(File.read(t, encoding: "utf-8")) if File.exist?(t)
+  # with a 🧗 进阶 card the page draws the warm-up's 🪜 to the 进阶 code (patch_mid evoFrom), but these steps go to the solution
+  j.delete("evo") if p["mid"]
   p["mini"] = j
   p["mid"].delete("m2d") if p["mid"]
   m2_n += 1

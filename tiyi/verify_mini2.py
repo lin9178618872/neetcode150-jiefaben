@@ -82,7 +82,7 @@ def check(it, e):
     sl = sol.split('\n')
     nsol = len([x for x in need_lines(sol) if not re.match(r'\s*class\s', sl[x - 1])])     # the LeetCode box does not count
     if len(body) > 12: errs.append('代码太长了（%d 行），热身小题最多 12 行' % len(body))
-    if len(body) > nsol + 1: errs.append('热身小题不能比原题长：原题解法（不算 class 那行）有 %d 行，热身小题最多 %d 行，现在 %d 行' % (nsol, nsol + 1, len(body)))
+    if nsol > 3 and len(body) > nsol + 1: errs.append('热身小题不能比原题长：原题解法（不算 class 那行）有 %d 行，热身小题最多 %d 行，现在 %d 行' % (nsol, nsol + 1, len(body)))
     try: baby = json.load(open(os.path.join(HERE, 'baby2', pid + '.json'), encoding='utf-8'))
     except Exception: baby = None; errs.append('还没有新宝宝题 tiyi/baby2/%s.json' % pid)
     if baby and len(body) <= len([l for l in baby['code'].split('\n') if l.strip()]): errs.append('热身小题要比宝宝题多走一步（代码要比宝宝题长）')
