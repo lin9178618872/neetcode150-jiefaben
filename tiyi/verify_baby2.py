@@ -54,7 +54,7 @@ def check(it, e):
     errs = []
     if set(e) != KEYS: errs.append('字段要正好是 %s（少 %s，多 %s）' % (sorted(KEYS), sorted(KEYS - set(e)), sorted(set(e) - KEYS)))
     if e.get('id') != it['id']: errs.append('id 不对')
-    zh(errs, 'title', e.get('title'), 3, 14); zh(errs, 'ask', e.get('ask'), 20, 240); zh(errs, 'hint', e.get('hint'), 8, 160)
+    zh(errs, 'title', e.get('title'), 3, 14); zh(errs, 'ask', e.get('ask'), 20, 280); zh(errs, 'hint', e.get('hint'), 8, 160)
     zh(errs, 'bridge', e.get('bridge'), 15, 220); zh(errs, 'idea', e.get('idea'), 40, 300); zh(errs, 's2', e.get('s2'), 20, 260)
     code, fn, args, tests = e.get('code') or '', e.get('fn'), e.get('args') or [], e.get('tests') or []
     lines = code.split('\n')

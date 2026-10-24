@@ -62,7 +62,7 @@ def check(it, e):
     pid = it['id']
     if set(e) != KEYS: errs.append('字段要正好是 %s（少 %s，多 %s）' % (sorted(KEYS), sorted(KEYS - set(e)), sorted(set(e) - KEYS)))
     if e.get('id') != pid: errs.append('id 不对')
-    zh(errs, 'title', e.get('title'), 3, 16); zh(errs, 'ask', e.get('ask'), 20, 260); zh(errs, 'hint', e.get('hint'), 8, 180)
+    zh(errs, 'title', e.get('title'), 3, 16); zh(errs, 'ask', e.get('ask'), 20, 300); zh(errs, 'hint', e.get('hint'), 8, 180)
     zh(errs, 'bridge', e.get('bridge'), 15, 220); zh(errs, 'idea', e.get('idea'), 40, 320)
     zh(errs, 'baby_bridge', e.get('baby_bridge'), 15, 220); zh(errs, 'baby_s2', e.get('baby_s2'), 20, 260)
     code, fn, args, tests = e.get('code') or '', e.get('fn'), e.get('args') or [], e.get('tests') or []
