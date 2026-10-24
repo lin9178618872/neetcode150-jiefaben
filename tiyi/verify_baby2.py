@@ -2,7 +2,7 @@
 checks that it is tied to the original: it uses the original's own names (a parameter of the original's method), `link.lines`
 are lines of the site's solution and `link.text` quotes code that is on those lines; and checks every part the page shows
 (line explanations, 🤔 why, English, nicknames, 大白话, complexity, 总结). Prints 通过 X / X."""
-import json, os, re, subprocess, sys
+import ast, io, json, os, re, subprocess, sys, tokenize
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from verify_baby import RUNNER, same, OK_IMPORT
 from verify_cx import check as cx_check
@@ -14,16 +14,41 @@ def zh(errs, name, v, lo, hi):
     if not isinstance(v, str) or not (lo <= len(v) <= hi): errs.append('%s 长度要 %d–%d（现在 %s）' % (name, lo, hi, len(v) if isinstance(v, str) else '没写'))
     elif not CJK.search(v): errs.append('%s 要用中文写' % name)
 
-def orig_params(code):
-    m = re.search(r'def\s+\w+\s*\(\s*self\s*,?([^)]*)\)', code) or re.search(r'def\s+\w+\s*\(([^)]*)\)', code)
-    if not m: return []
+def split_params(txt):
     out, depth, cur = [], 0, ''
-    for ch in m.group(1):
+    for ch in txt:
         depth += ch in '[('; depth -= ch in '])'
         if ch == ',' and depth == 0: out.append(cur); cur = ''
         else: cur += ch
     out.append(cur)
     return [a.split(':')[0].split('=')[0].strip() for a in out if a.strip()]
+
+def orig_params(code):
+    """parameters of every method / function of the solution; a helper class that only has __init__ (class Interval, ListNode…)
+    does not count, a design class's __init__ (MKAverage(m, k)) does"""
+    try: tree = ast.parse(code)
+    except SyntaxError: tree = None
+    helper = set()
+    if tree:
+        for c in ast.walk(tree):
+            if isinstance(c, ast.ClassDef) and [f.name for f in c.body if isinstance(f, ast.FunctionDef)] == ['__init__']:
+                helper |= {id(f) for f in c.body}
+        return [a.arg for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) and id(f) not in helper
+                for a in f.args.args + f.args.kwonlyargs if a.arg != 'self']
+    ps = []
+    for m in re.finditer(r'def\s+(\w+)\s*\(([^)]*)\)', code):
+        if m.group(1) != '__init__': ps += [a for a in split_params(m.group(2)) if a != 'self']
+    return ps
+
+def orig_vars(code):
+    """names the original solution gives its own data (dp, dist, seen, count…): assigned or looped over; 2+ letters"""
+    try: tree = ast.parse(code)
+    except SyntaxError: return set()
+    out = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and len(n.id) >= 2: out.add(n.id)
+        if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store) and isinstance(n.value, ast.Name) and n.value.id == 'self' and len(n.attr) >= 2: out.add(n.attr)
+    return out
 
 def check(it, e):
     errs = []
@@ -35,16 +60,18 @@ def check(it, e):
     lines = code.split('\n')
     m = re.match(r'def\s+(\w+)\s*\(([^)]*)\)', lines[0] if lines else '')
     if not m or m.group(1) != fn: errs.append('第一行要是 def %s(…)' % fn)
-    elif [a.split(':')[0].strip() for a in m.group(2).split(',') if a.strip()] != args: errs.append('args 要和函数的参数一模一样')
+    elif split_params(m.group(2)) != args: errs.append('args 要和函数的参数一模一样')
     if 'class ' in code: errs.append('宝宝题写成一个普通函数，不要 class')
     body = [l for l in lines if l.strip()]
     if len(body) > 8: errs.append('代码太长了（%d 行），宝宝题 2–7 行' % len(body))
     for l in lines:
         if re.match(r'\s*(import|from)\s', l) and not OK_IMPORT.match(l): errs.append('不能 import 这个：%s' % l.strip())
-    if '#' in code: errs.append('代码里不要写注释（解释放进 ex）')
+    try:
+        if any(t.type == tokenize.COMMENT for t in tokenize.generate_tokens(io.StringIO(code).readline)): errs.append('代码里不要写注释（解释放进 ex）')
+    except (tokenize.TokenError, SyntaxError): pass
     # tied to the original
     op = orig_params(it['sol'])
-    if op and not set(args) & set(op): errs.append('参数里至少要有一个原题的名字（原题的参数是 %s）' % ', '.join(op))
+    if op and not set(args) & (set(op) | orig_vars(it['sol'])): errs.append('参数里至少要有一个原题的名字（原题的参数是 %s，或原题解法里起了名字的变量，比如 dp）' % ', '.join(op))
     lk = e.get('link') or {}
     sol_lines = it['sol'].split('\n')
     ls = lk.get('lines') if isinstance(lk, dict) else None

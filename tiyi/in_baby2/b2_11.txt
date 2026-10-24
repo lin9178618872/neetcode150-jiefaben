@@ -1,0 +1,528 @@
+=== ID: design-twitter-feed
+原题：355. Design Twitter（设计推特）
+--- 题目原文
+设计一个简化版的推特(Twitter)，可以让用户实现发送推文，关注/取消关注其他用户，能够看见关注人（包括自己）的最近 10 条推文。
+
+实现 Twitter 类：
+• Twitter() 初始化简易版推特对象
+• void postTweet(int userId, int tweetId) 根据给定的 tweetId 和 userId 创建一条新推文。每次调用此函数都会使用一个不同的 tweetId 。
+• List<Integer> getNewsFeed(int userId) 检索当前用户新闻推送中最近  10 条推文的 ID 。新闻推送中的每一项都必须是由用户关注的人或者是用户自己发布的推文。推文必须 按照时间顺序由最近到最远排序 。
+• void follow(int followerId, int followeeId) ID 为 followerId 的用户开始关注 ID 为 followeeId 的用户。
+• void unfollow(int followerId, int followeeId) ID 为 followerId 的用户不再关注 ID 为 followeeId 的用户。
+
+示例：
+
+输入
+["Twitter", "postTweet", "getNewsFeed", "follow", "postTweet", "getNewsFeed", "unfollow", "getNewsFeed"]
+[[], [1, 5], [1], [1, 2], [2, 6], [1], [1, 2], [1]]
+输出
+[null, null, [5], null, null, [6, 5], null, [5]]
+
+解释
+Twitter twitter = new Twitter();
+twitter.postTweet(1, 5); // 用户 1 发送了一条新推文 (用户 id = 1, 推文 id = 5)
+twitter.getNewsFeed(1);  // 用户 1 的获取推文应当返回一个列表，其中包含一个 id 为 5 的推文
+twitter.follow(1, 2);    // 用户 1 关注了用户 2
+twitter.postTweet(2, 6); // 用户 2 发送了一个新推文 (推文 id = 6)
+twitter.getNewsFeed(1);  // 用户 1 的获取推文应当返回一个列表，其中包含两个推文，id 分别为 -> [6, 5] 。推文 id 6 应当在推文 id 5 之前，因为它是在 5 之后发送的
+twitter.unfollow(1, 2);  // 用户 1 取消关注了用户 2
+twitter.getNewsFeed(1);  // 用户 1 获取推文应当返回一个列表，其中包含一个 id 为 5 的推文。因为用户 1 已经不再关注用户 2
+
+提示：
+• 1 <= userId, followerId, followeeId <= 500
+• 0 <= tweetId <= 10^4
+• 所有推特的 ID 都互不相同
+• postTweet、getNewsFeed、follow 和 unfollow 方法最多调用 3 * 10^4 次
+• 用户不能关注自己
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | class Twitter:
+ 2 |     def __init__(self):
+ 3 |         self.count = 0
+ 4 |         self.tweetMap = defaultdict(list)
+ 5 |         self.followMap = defaultdict(set)
+ 6 | 
+ 7 |     def postTweet(self, userId: int, tweetId: int) -> None:
+ 8 |         self.tweetMap[userId].append([self.count, tweetId])
+ 9 |         self.count -= 1
+10 | 
+11 |     def getNewsFeed(self, userId: int) -> List[int]:
+12 |         res = []
+13 |         minHeap = []
+14 | 
+15 |         self.followMap[userId].add(userId)
+16 |         for followeeId in self.followMap[userId]:
+17 |             if followeeId in self.tweetMap:
+18 |                 index = len(self.tweetMap[followeeId]) - 1
+19 |                 count, tweetId = self.tweetMap[followeeId][index]
+20 |                 heapq.heappush(minHeap, [count, tweetId, followeeId, index - 1])
+21 | 
+22 |         while minHeap and len(res) < 10:
+23 |             count, tweetId, followeeId, index = heapq.heappop(minHeap)
+24 |             res.append(tweetId)
+25 |             if index >= 0:
+26 |                 count, tweetId = self.tweetMap[followeeId][index]
+27 |                 heapq.heappush(minHeap, [count, tweetId, followeeId, index - 1])
+28 |         return res
+29 | 
+30 |     def follow(self, followerId: int, followeeId: int) -> None:
+31 |         self.followMap[followerId].add(followeeId)
+32 | 
+33 |     def unfollow(self, followerId: int, followeeId: int) -> None:
+34 |         if followeeId in self.followMap[followerId]:
+35 |             self.followMap[followerId].remove(followeeId)
+这份解法的思路：像刷朋友圈：每个人发的推按时间记在自己的清单里，谁关注了谁记在另一本记事本里。每发一条推就发一个越来越小的时间号 `count`，号越小越新。看动态时，先把每个关注的人最新的一条放进堆（会自动把最小的放最上面的盒子），每次拿走最上面那条（最新的），再把这个人更旧的一条补进去，最多拿 10 条。
+--- 🧩 热身小题「要看的人的新推」（宝宝题的下一级）
+题目：本子 `tweets` 记着每个人发的推：`tweets[人]` 是一排 [时间号, 推号]，后发的在后面，时间号越小越新。`people` 是要看的人（不在本子上的人没发过推）。交出这些人最新的 `m` 条推号，从新到旧。用堆：每人先派最新的一条进堆，拿走一条，就补上这人更旧的一条。
+答案：
+```python
+import heapq
+def feed(tweets: dict[str, list[list[int]]], people: list[str], m: int) -> list[int]:
+    result = []
+    heap = []
+    for who in people:
+        if who not in tweets:
+            continue
+        last_index = len(tweets[who]) - 1
+        t, tid = tweets[who][last_index]
+        heapq.heappush(heap, [t, tid, who, last_index - 1])
+    while heap and len(result) < m:
+        t, tid, who, next_index = heapq.heappop(heap)
+        result.append(tid)
+        if next_index >= 0:
+            t2, tid2 = tweets[who][next_index]
+            heapq.heappush(heap, [t2, tid2, who, next_index - 1])
+    return result
+```
+--- 旧的 🍼 宝宝题「某人最新的一条」（要换掉的：它和原题联系不上）
+题目：`feeds` 里每一排是一个人发推的时间，从早到晚排好（数越大越新）。交出第 `who` 个人（从 0 开始数）最新的一条，也就是他那一排的最后一个。
+
+=== ID: find-median-in-a-data-stream
+原题：295. Find Median From Data Stream（数据流的中位数）
+--- 题目原文
+中位数是有序整数列表中的中间值。如果列表的大小是偶数，则没有中间值，中位数是两个中间值的平均值。
+• 例如 arr = [2,3,4] 的中位数是 3 。
+• 例如 arr = [2,3] 的中位数是 (2 + 3) / 2 = 2.5 。
+
+实现 MedianFinder 类:
+•
+	MedianFinder() 初始化 MedianFinder 对象。
+•
+	void addNum(int num) 将数据流中的整数 num 添加到数据结构中。
+•
+	double findMedian() 返回到目前为止所有元素的中位数。与实际答案相差 10^-5 以内的答案将被接受。
+
+示例 1：
+
+输入
+["MedianFinder", "addNum", "addNum", "findMedian", "addNum", "findMedian"]
+[[], [1], [2], [], [3], []]
+输出
+[null, null, null, 1.5, null, 2.0]
+
+解释
+MedianFinder medianFinder = new MedianFinder();
+medianFinder.addNum(1);    // arr = [1]
+medianFinder.addNum(2);    // arr = [1, 2]
+medianFinder.findMedian(); // 返回 1.5 ((1 + 2) / 2)
+medianFinder.addNum(3);    // arr[1, 2, 3]
+medianFinder.findMedian(); // return 2.0
+
+提示:
+• -10^5 <= num <= 10^5
+• 在调用 findMedian 之前，数据结构中至少有一个元素
+• 最多 5 * 10^4 次调用 addNum 和 findMedian
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | import heapq
+ 2 | 
+ 3 | class MedianFinder:
+ 4 |     """
+ 5 |     数据流的中位数
+ 6 |     使用两个堆：
+ 7 |     1. m_small: 大根堆（存储数据流中较小的或等于中位数的一半元素），Python中通过存储负数模拟大根堆。
+ 8 |        堆顶是这部分元素的最大值（即负数的最小值，实际数值的最大值）。
+ 9 |     2. m_large: 小根堆（存储数据流中较大的或等于中位数的一半元素）。
+10 |        堆顶是这部分元素的最小值。
+11 |     始终保持 m_small.size() >= m_large.size() 或 m_small.size() == m_large.size() + 1。
+12 |     这样，中位数要么是 m_small 的堆顶，要么是 (m_small.top() + m_large.top()) / 2.0。
+13 |     """
+14 |     def __init__(self):
+15 | 
+16 |         self.m_small = []
+17 | 
+18 |         self.m_large = []
+19 | 
+20 |     def addNum(self, num: int) -> None:
+21 | 
+22 | 
+23 |         heapq.heappush(self.m_small, -num)
+24 | 
+25 | 
+26 | 
+27 | 
+28 |         if self.m_large and -self.m_small[0] > self.m_large[0]:
+29 | 
+30 |             max_small = -heapq.heappop(self.m_small)
+31 |             heapq.heappush(self.m_large, max_small)
+32 | 
+33 | 
+34 | 
+35 |         if len(self.m_small) > len(self.m_large) + 1:
+36 | 
+37 | 
+38 |             max_small = -heapq.heappop(self.m_small)
+39 |             heapq.heappush(self.m_large, max_small)
+40 | 
+41 | 
+42 | 
+43 |         if len(self.m_large) > len(self.m_small):
+44 | 
+45 |             min_large = heapq.heappop(self.m_large)
+46 | 
+47 |             heapq.heappush(self.m_small, -min_large)
+48 | 
+49 |     def findMedian(self) -> float:
+50 |         total_size = len(self.m_small) + len(self.m_large)
+51 | 
+52 |         if total_size == 0:
+53 |             return 0.0
+54 | 
+55 | 
+56 | 
+57 |         if len(self.m_small) > len(self.m_large):
+58 | 
+59 |             return float(-self.m_small[0])
+60 | 
+61 | 
+62 |         else:
+63 | 
+64 | 
+65 |             median_sum = -self.m_small[0] + self.m_large[0]
+66 |             return median_sum / 2.0
+这份解法的思路：把收到的数字分成两组：左边 `m_small` 放比较小的一半，右边 `m_large` 放比较大的一半。两组都用堆（会自动把最小的放最上面的盒子）来装，左边存成负数，这样左边最大的数就跑到最上面。每来一个新数：先放左边，再保证左边最大的不比右边最小的大，最后让两边一样多或左边多 1 个。中位数（排好队后正中间的数）就看两个盒子最上面：单数个取左边的，双数个取两个的平均。
+--- 🧩 热身小题「两个盒子找中间」（宝宝题的下一级）
+题目：数一个个加进来（按 nums 的顺序），每加一个就报一次中位数（排好后正中间的数，有两个就取平均）。用两个堆：左盒装小的一半（存负数），右盒装大的一半，左盒可以多一个。
+答案：
+```python
+import heapq
+def medians(nums: list[int]) -> list[float]:
+    small, large, res = [], [], []
+    for x in nums:
+        heapq.heappush(small, -x)
+        heapq.heappush(large, -heapq.heappop(small))
+        if len(large) > len(small):
+            heapq.heappush(small, -heapq.heappop(large))
+        if len(small) > len(large):
+            res.append(float(-small[0]))
+        else:
+            res.append((-small[0] + large[0]) / 2)
+    return res
+```
+--- 旧的 🍼 宝宝题「负数盒子找最大」（要换掉的：它和原题联系不上）
+题目：最小堆（总能最快拿出最小数的盒子）总把最小的放最前面。想让最大的跑到最前面？小窍门：每个数都存成负数。把 `nums` 一个个存成负数放进 `small`，再交出里面真正最大的数。
+
+=== ID: subsets
+原题：78. Subsets（子集）
+--- 题目原文
+给你一个整数数组 nums ，数组中的元素 互不相同 。返回该数组所有可能的子集（幂集）。
+
+解集 不能 包含重复的子集。你可以按 任意顺序 返回解集。
+
+示例 1：
+
+输入：nums = [1,2,3]
+输出：[[],[1],[2],[1,2],[3],[1,3],[2,3],[1,2,3]]
+
+示例 2：
+
+输入：nums = [0]
+输出：[[],[0]]
+
+提示：
+• 1 <= nums.length <= 10
+• -10 <= nums[i] <= 10
+• nums 中的所有元素 互不相同
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | class Solution:
+ 2 |     def subsets(self, nums: List[int]) -> List[List[int]]:
+ 3 |         res = []
+ 4 |         subset = []
+ 5 | 
+ 6 |         def dfs(i):
+ 7 |             if i >= len(nums):
+ 8 |                 res.append(subset.copy())
+ 9 |                 return
+10 |             subset.append(nums[i])
+11 |             dfs(i + 1)
+12 |             subset.pop()
+13 |             dfs(i + 1)
+14 | 
+15 |         dfs(0)
+16 |         return res
+这份解法的思路：要找出从一排数字里挑数的所有挑法（一个都不挑也算）。像走迷宫：每个数字都是一个路口，有两条路：放进篮子 `subset`，或者不放。先走「放」那条路一直走到底，把篮子拍照存下来；再退回来把它拿出来，走「不放」那条路。每个数字两种选法，例子 [1,2,3] 一共得到 8 种挑法。
+--- 🧩 热身小题「零食怎么拿」（宝宝题的下一级）
+题目：桌上一排零食 s，每个字母是一种，每种最多拿一个。列出所有拿法，什么都不拿（""）也算一种。只往后拿："ab" 和 "ba" 算同一种，只写 "ab"。
+答案：
+```python
+def all_picks(s: str) -> list[str]:
+    res = []
+    def go(path, start):
+        res.append(path)
+        for i in range(start, len(s)):
+            go(path + s[i], i + 1)
+    go("", 0)
+    return res
+```
+--- 旧的 🍼 宝宝题「篮子里再加一样」（要换掉的：它和原题联系不上）
+题目：桌上一排零食 `s`，每个字母是一种。篮子里已经装着 `path`，现在只能从第 `start` 个零食往后挑一样放进篮子。列出所有挑法，交出放好后的篮子们。
+
+=== ID: combination-target-sum
+原题：39. Combination Sum（组合总和）
+--- 题目原文
+给你一个 无重复元素 的整数数组 candidates 和一个目标整数 target ，找出 candidates 中可以使数字和为目标数 target 的 所有 不同组合 ，并以列表形式返回。你可以按 任意顺序 返回这些组合。
+
+candidates 中的 同一个 数字可以 无限制重复被选取 。如果至少一个数字的被选数量不同，则两种组合是不同的。
+
+对于给定的输入，保证和为 target 的不同组合数少于 150 个。
+
+示例 1：
+
+输入：candidates = [2,3,6,7], target = 7
+输出：[[2,2,3],[7]]
+解释：
+2 和 3 可以形成一组候选，2 + 2 + 3 = 7 。注意 2 可以使用多次。
+7 也是一个候选， 7 = 7 。
+仅有这两种组合。
+
+示例 2：
+
+输入: candidates = [2,3,5], target = 8
+输出: [[2,2,2,2],[2,3,3],[3,5]]
+
+示例 3：
+
+输入: candidates = [2], target = 1
+输出: []
+
+提示：
+• 1 <= candidates.length <= 30
+• 2 <= candidates[i] <= 40
+• candidates 的所有元素 互不相同
+• 1 <= target <= 40
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | class Solution:
+ 2 |     """
+ 3 |     组合总和问题 (Combination Sum)
+ 4 |     使用回溯法，允许candidates中的数字重复使用。
+ 5 |     """
+ 6 |     def combinationSum(self, candidates: list[int], target: int) -> list[list[int]]:
+ 7 | 
+ 8 |         res = []
+ 9 | 
+10 |         temp = []
+11 | 
+12 | 
+13 | 
+14 |         self._help(candidates, target, 0, res, temp)
+15 | 
+16 |         return res
+17 | 
+18 |     def _help(self, candidates: list[int], target: int, start: int, res: list[list[int]], temp: list[int]):
+19 |         """
+20 |         回溯辅助函数
+21 | 
+22 |         :param candidates: 候选数字列表
+23 |         :param target: 剩余的目标值
+24 |         :param start: 当前遍历的起始索引，用于避免重复组合
+25 |         :param res: 存储所有符合条件组合的列表
+26 |         :param temp: 存储当前路径上的组合
+27 |         """
+28 | 
+29 |         if target == 0:
+30 | 
+31 | 
+32 |             res.append(list(temp))
+33 | 
+34 |             return
+35 | 
+36 | 
+37 | 
+38 |         if target < 0:
+39 | 
+40 |             return
+41 | 
+42 |         candidates_len = len(candidates)
+43 | 
+44 | 
+45 | 
+46 |         for i in range(start, candidates_len):
+47 |             current_candidate = candidates[i]
+48 | 
+49 | 
+50 | 
+51 | 
+52 | 
+53 |             temp.append(current_candidate)
+54 | 
+55 | 
+56 | 
+57 |             self._help(candidates, target - current_candidate, i, res, temp)
+58 | 
+59 | 
+60 | 
+61 |             temp.pop()
+这份解法的思路：像用硬币凑钱：有 2、5、6、9 这几种，每种想用几次都行，要凑出正好 9。我们一个一个地试着拿（这叫回溯，像走迷宫，走不通就退回上一个路口换条路），`target` 记着「还差多少」：差 0 就记下这一组，差成负数（拿多了）就退回去。为了不出现 [2,5] 和 [5,2] 这种重复，规定只能拿当前这个或它后面的数，不回头拿前面的。
+--- 🧩 热身小题「硬币凑钱有几种」（宝宝题的下一级）
+题目：有几种硬币，面值写在 nums 里，每种都能用很多个。凑出正好 target 元，有几种凑法？2+3 和 3+2 算同一种。试试小帮手 go(start, total)：只从第 start 种硬币开始往后挑。
+答案：
+```python
+def count_ways(nums: list[int], target: int) -> int:
+    def go(start, total):
+        if total == target:
+            return 1
+        if total > target:
+            return 0
+        ways = 0
+        for i in range(start, len(nums)):
+            ways += go(i, total + nums[i])
+        return ways
+    return go(0, 0)
+```
+--- 旧的 🍼 宝宝题「凑够了没有」（要换掉的：它和原题联系不上）
+题目：往存钱罐里投硬币，已经投了 `total` 元，目标是 `target` 元。正好凑够交出 "正好"，投多了交出 "超了"，还不够就交出 "还差"。
+
+=== ID: combination-target-sum-ii
+原题：40. Combination Sum II（组合总和 II）
+--- 题目原文
+给定一个候选人编号的集合 candidates 和一个目标数 target ，找出 candidates 中所有可以使数字和为 target 的组合。
+
+candidates 中的每个数字在每个组合中只能使用 一次 。
+
+注意：解集不能包含重复的组合。
+
+示例 1:
+
+输入: candidates = [10,1,2,7,6,1,5], target = 8,
+输出:
+[
+[1,1,6],
+[1,2,5],
+[1,7],
+[2,6]
+]
+
+示例 2:
+
+输入: candidates = [2,5,2,1,2], target = 5,
+输出:
+[
+[1,2,2],
+[5]
+]
+
+提示:
+• 1 <= candidates.length <= 100
+• 1 <= candidates[i] <= 50
+• 1 <= target <= 30
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | class Solution:
+ 2 |     def combinationSum2(self, candidates: List[int], target: int) -> List[List[int]]:
+ 3 |         res = []
+ 4 |         candidates.sort()
+ 5 | 
+ 6 |         def dfs(i, cur, total):
+ 7 |             if total == target:
+ 8 |                 res.append(cur.copy())
+ 9 |                 return
+10 |             if total > target or i == len(candidates):
+11 |                 return
+12 | 
+13 |             cur.append(candidates[i])
+14 |             dfs(i + 1, cur, total + candidates[i])
+15 |             cur.pop()
+16 | 
+17 |             while i + 1 < len(candidates) and candidates[i] == candidates[i+1]:
+18 |                 i += 1
+19 |             dfs(i + 1, cur, total)
+20 | 
+21 |         dfs(0, [], 0)
+22 |         return res
+这份解法的思路：像走迷宫挑数字。先把数从小到大排好，一样的数就挨在一起。从左往右看每个数，每到一个数都有两条路：选它放进篮子，或者不选它。选了就去看下一个数（每个数只能用一次）；不选时，要把后面和它一样的数也都跳过，免得挑出重复的组合。篮子里的和正好等于 `target` 就记下来，超过了或数看完了就退回。例子能凑出 [1,2,5]、[2,2,4]、[2,6]。
+--- 🧩 热身小题「挑两张卡凑数」（宝宝题的下一级）
+题目：一排数字卡 nums 里可能有一样的数。挑两张卡，加起来正好等于 target，列出所有不同的挑法，一样的挑法只写一次。试试先排好序，再跳过「和前一张一样」的卡。
+答案：
+```python
+def two_cards(nums: list[int], target: int) -> list[list[int]]:
+    nums.sort()
+    res = []
+    for i in range(len(nums)):
+        if i > 0 and nums[i] == nums[i - 1]:
+            continue
+        for j in range(i + 1, len(nums)):
+            if j > i + 1 and nums[j] == nums[j - 1]:
+                continue
+            if nums[i] + nums[j] == target:
+                res.append([nums[i], nums[j]])
+    return res
+```
+--- 旧的 🍼 宝宝题「一样的卡只留一张」（要换掉的：它和原题联系不上）
+题目：一排数字卡 `nums` 已经从小到大排好，一样的卡挨在一起。从左往右看，和前一张一样的就跳过，每种只留一张，交出留下的卡。
+
+=== ID: permutations
+原题：46. Permutations（全排列）
+--- 题目原文
+给定一个不含重复数字的数组 nums ，返回其 所有可能的全排列 。你可以 按任意顺序 返回答案。
+
+示例 1：
+
+输入：nums = [1,2,3]
+输出：[[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]
+
+示例 2：
+
+输入：nums = [0,1]
+输出：[[0,1],[1,0]]
+
+示例 3：
+
+输入：nums = [1]
+输出：[[1]]
+
+提示：
+• 1 <= nums.length <= 6
+• -10 <= nums[i] <= 10
+• nums 中的所有整数 互不相同
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | class Solution:
+ 2 |     def permute(self, nums: List[int]) -> List[List[int]]:
+ 3 |         self.res = []
+ 4 |         self.backtrack([], nums, [False] * len(nums))
+ 5 |         return self.res
+ 6 | 
+ 7 |     def backtrack(self, perm: List[int], nums: List[int], pick: List[bool]):
+ 8 |         if len(perm) == len(nums):
+ 9 |             self.res.append(perm[:])
+10 |             return
+11 |         for i in range(len(nums)):
+12 |             if not pick[i]:
+13 |                 perm.append(nums[i])
+14 |                 pick[i] = True
+15 |                 self.backtrack(perm, nums, pick)
+16 |                 perm.pop()
+17 |                 pick[i] = False
+这份解法的思路：像给 3 个小朋友排座位，要列出所有排法。手里有座位表 `perm`，还有一排小牌子 `pick`，记着谁已经坐下了。每次从头看一遍所有人，挑一个还没坐下的坐到下一个位子，翻起他的牌子，再请下一轮接着排（自己叫自己帮忙，叫递归）。座位坐满就抄下这种排法；然后请刚坐下的人站起来、放下牌子，换下一个人坐（这叫回溯）。例子 [1,2,3] 一共有 6 种排法。
+--- 🧩 热身小题「排两个座位」（宝宝题的下一级）
+题目：几个不同的数 nums 要坐进 2 个座位。先给第 1 个座位挑一个数 a，再从剩下的数里给第 2 个座位挑 b，列出所有坐法 [a, b]。试试：挑好 a 后，把 nums 复印一份，再把 a 删掉。
+答案：
+```python
+def two_seats(nums: list[int]) -> list[list[int]]:
+    res = []
+    for a in nums:
+        rest = nums.copy()
+        rest.remove(a)
+        for b in rest:
+            res.append([a, b])
+    return res
+```
+--- 旧的 🍼 宝宝题「复印名单再划掉」（要换掉的：它和原题联系不上）
+题目：小朋友的号码写在名单 `nums` 里，号码都不一样。号码是 `a` 的小朋友已经坐好了。把名单复印一份，在复印件上划掉 `a`，交出还没坐的小朋友。原来的名单不能动。
+

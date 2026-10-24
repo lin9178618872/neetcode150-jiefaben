@@ -26,15 +26,17 @@ def kind(row, ml, sl):
     if len(row['m']) == 1 and len(row['s']) == 1 and ml[row['m'][0] - 1].strip() == sl[row['s'][0] - 1].strip(): return 'same'
     return 'chg'
 
-def check(pid):
+def check(pid, j=None, m=None):
+    """j, m: the table and the 热身小题 given directly (verify_mini2.py) instead of read from tiyi/m2s, tiyi/mini"""
     bad = []
-    try:
-        j = json.load(open(os.path.join(HERE, 'm2s', pid + '.json'), encoding='utf-8'))
-    except FileNotFoundError:
-        return ['缺少 tiyi/m2s/%s.json' % pid]
-    except Exception as e:
-        return ['JSON 读不出来 %s' % e]
-    m = json.load(open(os.path.join(HERE, 'mini', pid + '.json'), encoding='utf-8'))
+    if j is None:
+        try:
+            j = json.load(open(os.path.join(HERE, 'm2s', pid + '.json'), encoding='utf-8'))
+        except FileNotFoundError:
+            return ['缺少 tiyi/m2s/%s.json' % pid]
+        except Exception as e:
+            return ['JSON 读不出来 %s' % e]
+    if m is None: m = json.load(open(os.path.join(HERE, 'mini', pid + '.json'), encoding='utf-8'))
     s = sol_of(pid)
     ml, sl = m['code'].split('\n'), s['c'].split('\n')
     mnon = [i + 1 for i, l in enumerate(ml) if l.strip()]

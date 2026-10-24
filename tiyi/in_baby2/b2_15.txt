@@ -1,0 +1,498 @@
+=== ID: count-connected-components
+原题：323. Number of Connected Components in an Undirected Graph（无向图中连通分量的数目）
+--- 题目原文
+You have an undirected graph of `n` nodes labeled from `0` to `n - 1`. You are given an integer `n` and an array `edges` where `edges[i] = [aᵢ, bᵢ]` indicates that there is an edge between `aᵢ` and `bᵢ` in the graph.
+
+Return the number of connected components in the graph.
+
+**Example 1:**
+
+[图]
+
+```java
+Input:
+n = 5, edges = [[0,1],[1,2],[3,4]]
+
+Output: 2
+```
+
+**Example 2:**
+
+[图]
+
+```java
+Input:
+n = 5, edges = [[0,1],[1,2],[2,3],[3,4]]
+
+Output: 1
+```
+
+**Constraints:**
+* `1 <= n <= 2000`
+* `1 <= edges.length <= 5000`
+* `edges[i].length == 2`
+* `0 <= aᵢ < n`
+* `0 <= bᵢ < n`
+* `aᵢ != bᵢ`
+* There are no repeated edges.
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | class DSU:
+ 2 |     def __init__(self, n):
+ 3 |         self.parent = list(range(n))
+ 4 |         self.rank = [1] * n
+ 5 | 
+ 6 |     def find(self, node):
+ 7 |         cur = node
+ 8 |         while cur != self.parent[cur]:
+ 9 |             self.parent[cur] = self.parent[self.parent[cur]]
+10 |             cur = self.parent[cur]
+11 |         return cur
+12 | 
+13 |     def union(self, u, v):
+14 |         pu = self.find(u)
+15 |         pv = self.find(v)
+16 |         if pu == pv:
+17 |             return False
+18 |         if self.rank[pv] > self.rank[pu]:
+19 |             pu, pv = pv, pu
+20 |         self.parent[pv] = pu
+21 |         self.rank[pu] += self.rank[pv]
+22 |         return True
+23 | 
+24 | class Solution:
+25 |     def countComponents(self, n: int, edges: List[List[int]]) -> int:
+26 |         dsu = DSU(n)
+27 |         res = n
+28 |         for u, v in edges:
+29 |             if dsu.union(u, v):
+30 |                 res -= 1
+31 |         return res
+这份解法的思路：把 0 到 n-1 想成城市，`edges` 是连着两座城市的路，能互相走到的城市算一伙。一开始每座城市自己一伙，一共 n 伙，每伙有个老大。每拿到一条路，就找出两头城市的老大：老大不同，说明两伙还没连上，就让人少那伙跟着人多那伙，伙数减 1；老大相同就不用管。例子里 {0,1,2} 和 {3,4} 是两伙，答案是 2。
+--- 🧩 热身小题「能走到哪些点」（宝宝题的下一级）
+题目：有 n 个点（0 到 n - 1），edges 里每条 [u, v] 是一条双向的路。从 start 出发，交出能走到的所有点（从小到大排好）。试试先写邻居名单 adj，再用队伍一圈圈往外找。
+答案：
+```python
+from collections import deque
+def reach(n: int, edges: list[list[int]], start: int) -> list[int]:
+    adj = [[] for _ in range(n)]
+    for u, v in edges:
+        adj[u].append(v)
+        adj[v].append(u)
+    seen = {start}
+    q = deque([start])
+    while q:
+        cur = q.popleft()
+        for nei in adj[cur]:
+            if nei not in seen:
+                seen.add(nei)
+                q.append(nei)
+    return sorted(seen)
+```
+--- 旧的 🍼 宝宝题「写好朋友名单」（要换掉的：它和原题联系不上）
+题目：有 `n` 个小朋友，编号 0 到 n - 1。`edges` 里每一对 [u, v] 是好朋友（互相都是朋友）。给每个小朋友写一张好朋友名单，按编号交出所有名单。
+
+=== ID: redundant-connection
+原题：684. Redundant Connection（冗余连接）
+--- 题目原文
+树可以看成是一个连通且 无环 的 无向 图。
+
+给定一个图，该图从一棵 n 个节点 (节点值 1～n) 的树中添加一条边后获得。添加的边的两个不同顶点编号在 1 到 n 中间，且这条附加的边不属于树中已存在的边。图的信息记录于长度为 n 的二维数组 edges ，edges[i] = [ai, bi] 表示图中在 ai 和 bi 之间存在一条边。
+
+请找出一条可以删去的边，删除后可使得剩余部分是一个有着 n 个节点的树。如果有多个答案，则返回数组 edges 中最后出现的那个。
+
+示例 1：
+
+[图]
+
+输入: edges = [[1,2], [1,3], [2,3]]
+输出: [2,3]
+
+示例 2：
+
+[图]
+
+输入: edges = [[1,2], [2,3], [3,4], [1,4], [1,5]]
+输出: [1,4]
+
+提示:
+• n == edges.length
+• 3 <= n <= 1000
+• edges[i].length == 2
+• 1 <= ai < bi <= edges.length
+• ai != bi
+• edges 中无重复元素
+• 给定的图是连通的
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | class Solution:
+ 2 |     def findRedundantConnection(self, edges: List[List[int]]) -> List[int]:
+ 3 |         par = [i for i in range(len(edges) + 1)]
+ 4 |         rank = [1] * (len(edges) + 1)
+ 5 | 
+ 6 |         def find(n):
+ 7 |             p = par[n]
+ 8 |             while p != par[p]:
+ 9 |                 par[p] = par[par[p]]
+10 |                 p = par[p]
+11 |             return p
+12 | 
+13 |         def union(n1, n2):
+14 |             p1, p2 = find(n1), find(n2)
+15 | 
+16 |             if p1 == p2:
+17 |                 return False
+18 |             if rank[p1] > rank[p2]:
+19 |                 par[p2] = p1
+20 |                 rank[p1] += rank[p2]
+21 |             else:
+22 |                 par[p1] = p2
+23 |                 rank[p2] += rank[p1]
+24 |             return True
+25 | 
+26 |         for n1, n2 in edges:
+27 |             if not union(n1, n2):
+28 |                 return [n1, n2]
+这份解法的思路：像拉帮结派：一开始每个点自己是一伙，自己当老大。`par` 记每个点的上级，顺着上级一直往上找，就能找到这一伙的老大（这种办法叫并查集）。按顺序看每条路：两头的老大已经是同一个，说明它们早就连在一起，再修这条路就会绕成圈，它就是多余的；老大不同，就让人少那伙的老大认人多那伙的老大当上级，合成一伙。例子里 [2,4] 是多余的。
+--- 🧩 热身小题「剪叶子剩下圈」（宝宝题的下一级）
+题目：adj[i] 是点 i 的邻居（路是双向的），这些路里正好有一个圈。像剪树枝：只连着 1 条路的点（叶子）剪掉，剪完会冒出新叶子，接着剪。交出剪不掉、留在圈上的点（从小到大）。
+答案：
+```python
+from collections import deque
+def on_cycle(adj: list[list[int]]) -> list[int]:
+    deg = [len(a) for a in adj]
+    q = deque([i for i in range(len(adj)) if deg[i] == 1])
+    while q:
+        node = q.popleft()
+        deg[node] -= 1
+        for nei in adj[node]:
+            deg[nei] -= 1
+            if deg[nei] == 1:
+                q.append(nei)
+    return [i for i in range(len(adj)) if deg[i] >= 2]
+```
+--- 旧的 🍼 宝宝题「找出叶子车站」（要换掉的：它和原题联系不上）
+题目：`adj[i]` 是车站 `i` 能直接去的车站名单（路都是双向的）。只连着 1 条路的车站，就像树枝尖上的叶子。按编号从小到大，交出所有叶子车站。
+
+=== ID: word-ladder
+原题：127. Word Ladder（单词接龙）
+--- 题目原文
+字典 wordList 中从单词 beginWord 到 endWord 的 转换序列 是一个按下述规格形成的序列 beginWord -> s1 -> s2 -> ... -> sk：
+• 每一对相邻的单词只差一个字母。
+•  对于 1 <= i <= k 时，每个 si 都在 wordList 中。注意， beginWord 不需要在 wordList 中。
+• sk == endWord
+
+给你两个单词 beginWord 和 endWord 和一个字典 wordList ，返回 从 beginWord 到 endWord 的 最短转换序列 中的 单词数目 。如果不存在这样的转换序列，返回 0 。
+
+示例 1：
+
+输入：beginWord = "hit", endWord = "cog", wordList = ["hot","dot","dog","lot","log","cog"]
+输出：5
+解释：一个最短转换序列是 "hit" -> "hot" -> "dot" -> "dog" -> "cog", 返回它的长度 5。
+
+示例 2：
+
+输入：beginWord = "hit", endWord = "cog", wordList = ["hot","dot","dog","lot","log"]
+输出：0
+解释：endWord "cog" 不在字典中，所以无法进行转换。
+
+提示：
+• 1 <= beginWord.length <= 10
+• endWord.length == beginWord.length
+• 1 <= wordList.length <= 5000
+• wordList[i].length == beginWord.length
+• beginWord、endWord 和 wordList[i] 由小写英文字母组成
+• beginWord != endWord
+• wordList 中的所有字符串 互不相同
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | class Solution:
+ 2 |     def ladderLength(self, beginWord: str, endWord: str, wordList: List[str]) -> int:
+ 3 |         if endWord not in wordList:
+ 4 |             return 0
+ 5 | 
+ 6 |         nei = collections.defaultdict(list)
+ 7 |         wordList.append(beginWord)
+ 8 |         for word in wordList:
+ 9 |             for j in range(len(word)):
+10 |                 pattern = word[:j] + "*" + word[j + 1 :]
+11 |                 nei[pattern].append(word)
+12 | 
+13 |         visit = set([beginWord])
+14 |         q = deque([beginWord])
+15 |         res = 1
+16 |         while q:
+17 |             for i in range(len(q)):
+18 |                 word = q.popleft()
+19 |                 if word == endWord:
+20 |                     return res
+21 |                 for j in range(len(word)):
+22 |                     pattern = word[:j] + "*" + word[j + 1 :]
+23 |                     for neiWord in nei[pattern]:
+24 |                         if neiWord not in visit:
+25 |                             visit.add(neiWord)
+26 |                             q.append(neiWord)
+27 |             res += 1
+28 |         return 0
+这份解法的思路：像玩「改字母接龙」：每一步只能改一个字母，改出来的词必须在词表里。先给每个词做「挖空卡」：把某一个字母换成 `*`，比如 cat 做出 *at、c*t、ca*。挖空卡一样的词只差一个字母，就是邻居。然后让词排队，一层一层往外找，谁先排到终点词，那一层的层数就是最短答案；袋子 `visit` 记住排过队的词。例子里 cat→bat→bag→sag，答案是 4。
+--- 🧩 热身小题「只差一个字母」（宝宝题的下一级）
+题目：给你一个词 word 和词表 words，找出词表里所有只和 word 差一个字母的词（顺序不限）。试试：把 word 的每一位都换成 a 到 z 里别的字母，换出来的词在词表里就收下。
+答案：
+```python
+def neighbors(word: str, words: list[str]) -> list[str]:
+    word_set = set(words)
+    res = []
+    for i in range(len(word)):
+        for c in "abcdefghijklmnopqrstuvwxyz":
+            if c == word[i]:
+                continue
+            nxt = word[:i] + c + word[i + 1:]
+            if nxt in word_set:
+                res.append(nxt)
+    return res
+```
+--- 旧的 🍼 宝宝题「换掉一个字母」（要换掉的：它和原题联系不上）
+题目：印章上刻着一个词 `word`。把第 `i` 个字母（从 0 开始数）换成字母 `c`，别的字母都不动，交出新词。
+
+=== ID: network-delay-time
+原题：743. Network Delay Time（网络延迟时间）
+--- 题目原文
+有 n 个网络节点，标记为 1 到 n。
+
+给你一个列表 times，表示信号经过 有向 边的传递时间。 times[i] = (ui, vi, wi)，其中 ui 是源节点，vi 是目标节点， wi 是一个信号从源节点传递到目标节点的时间。
+
+现在，从某个节点 K 发出一个信号。需要多久才能使所有节点都收到信号？如果不能使所有节点收到信号，返回 -1 。
+
+示例 1：
+
+[图]
+
+输入：times = [[2,1,1],[2,3,1],[3,4,1]], n = 4, k = 2
+输出：2
+
+示例 2：
+
+输入：times = [[1,2,1]], n = 2, k = 1
+输出：1
+
+示例 3：
+
+输入：times = [[1,2,1]], n = 2, k = 2
+输出：-1
+
+提示：
+• 1 <= k <= n <= 100
+• 1 <= times.length <= 6000
+• times[i].length == 3
+• 1 <= ui, vi <= n
+• ui != vi
+• 0 <= wi <= 100
+• 所有 (ui, vi) 对都 互不相同（即，不含重复边）
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | class Solution:
+ 2 |     def networkDelayTime(self, times: List[List[int]], n: int, k: int) -> int:
+ 3 |         edges = collections.defaultdict(list)
+ 4 |         for u, v, w in times:
+ 5 |             edges[u].append((v, w))
+ 6 | 
+ 7 |         minHeap = [(0, k)]
+ 8 |         visit = set()
+ 9 |         t = 0
+10 |         while minHeap:
+11 |             w1, n1 = heapq.heappop(minHeap)
+12 |             if n1 in visit:
+13 |                 continue
+14 |             visit.add(n1)
+15 |             t = w1
+16 | 
+17 |             for n2, w2 in edges[n1]:
+18 |                 if n2 not in visit:
+19 |                     heapq.heappush(minHeap, (w1 + w2, n2))
+20 |         return t if len(visit) == n else -1
+这份解法的思路：像从 `k` 号站发消息，消息沿着单向的路传，每条路要花一些时间。准备一个会自动把最小的放最上面的盒子（堆），里面放「几点能到、到哪一站」。每次拿出最早能到的那站：第一次拿到它时，这个时间就是最快的；再从它出发，把邻居的到达时间放进盒子。最后确定的那站的时间就是答案，有站到不了就答 -1。例子答案是 3。
+--- 🧩 热身小题「先拿最早的纸条」（宝宝题的下一级）
+题目：纸条 `notes` 每张写着 [时间, 站名]，同一站可能有好几张。先用 `heapq.heappush` 把纸条一张张放进空盒子 `minHeap`，再每次 `heappop` 拿出时间最小的一张：这站第一次拿到就记下 [站名, 时间]，以后再拿到就跳过。按拿出的顺序交出记录。
+答案：
+```python
+import heapq
+def first_times(notes: list[list[int | str]]) -> list[list[int | str]]:
+    minHeap = []
+    for note in notes:
+        heapq.heappush(minHeap, note)
+    seen = set()
+    res = []
+    while minHeap:
+        t, name = heapq.heappop(minHeap)
+        if name in seen:
+            continue
+        seen.add(name)
+        res.append([name, t])
+    return res
+```
+--- 旧的 🍼 宝宝题「放进盒子再拿出来」（要换掉的：它和原题联系不上）
+题目：一叠纸条上各写着一个时间，都在 `times` 里。准备一个空盒子 `minHeap`，用 `heapq.heappush` 把纸条一张张放进去（盒子会把最小的放在最上面），再用 `heapq.heappop` 拿两次，每次拿出最早（最小）的那张。交出 [第一次拿的, 第二次拿的]。
+
+=== ID: reconstruct-flight-path
+原题：332. Reconstruct Flight Path（重新安排行程）
+--- 题目原文
+给你一份航线列表 tickets ，其中 tickets[i] = [fromi, toi] 表示飞机出发和降落的机场地点。请你对该行程进行重新规划排序。
+
+所有这些机票都属于一个从 JFK（肯尼迪国际机场）出发的先生，所以该行程必须从 JFK 开始。如果存在多种有效的行程，请你按字典排序返回最小的行程组合。
+• 例如，行程 ["JFK", "LGA"] 与 ["JFK", "LGB"] 相比就更小，排序更靠前。
+
+假定所有机票至少存在一种合理的行程。且所有的机票 必须都用一次 且 只能用一次。
+
+示例 1：
+
+[图]
+
+输入：tickets = [["MUC","LHR"],["JFK","MUC"],["SFO","SJC"],["LHR","SFO"]]
+输出：["JFK","MUC","LHR","SFO","SJC"]
+
+示例 2：
+
+[图]
+
+输入：tickets = [["JFK","SFO"],["JFK","ATL"],["SFO","ATL"],["ATL","JFK"],["ATL","SFO"]]
+输出：["JFK","ATL","JFK","SFO","ATL","SFO"]
+解释：另一种有效的行程是 ["JFK","SFO","ATL","JFK","ATL","SFO"] ，但是它字典排序更大更靠后。
+
+提示：
+• 1
+• tickets[i].length == 2
+• fromi.length == 3
+• toi.length == 3
+• fromi 和 toi 由大写英文字母组成
+• fromi != toi
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | class Solution:
+ 2 |     def findItinerary(self, tickets: List[List[str]]) -> List[str]:
+ 3 |         adj = {src: [] for src, dst in tickets}
+ 4 |         tickets.sort()
+ 5 |         for src, dst in tickets:
+ 6 |             adj[src].append(dst)
+ 7 | 
+ 8 |         res = ["JFK"]
+ 9 |         def dfs(src):
+10 |             if len(res) == len(tickets) + 1:
+11 |                 return True
+12 |             if src not in adj:
+13 |                 return False
+14 | 
+15 |             temp = list(adj[src])
+16 |             for i, v in enumerate(temp):
+17 |                 adj[src].pop(i)
+18 |                 res.append(v)
+19 |                 if dfs(v): return True
+20 |                 adj[src].insert(i, v)
+21 |                 res.pop()
+22 |             return False
+23 | 
+24 |         dfs("JFK")
+25 |         return res
+这份解法的思路：像拿着一叠机票规划旅行：每张票都要用一次，从 JFK 出发。先把票按字母顺序排好，这样总是先试字母最小的目的地，第一条走通的路线就是字母顺序最靠前的，正是题目要的。然后像走迷宫：用掉一张票往前飞，飞不下去就退回来，把票放回去换一张。所有票都用完，就找到答案了。
+--- 🧩 热身小题「先飞字母小的」（宝宝题的下一级）
+题目：机票 tickets 每张是 [出发地, 目的地]。从 JFK 出发，每次都飞去字母最小的目的地，用掉那张票；当前机场没票了就停。交出一路飞过的机场。试试先把票排好序，给每个出发地记一页目的地。
+答案：
+```python
+def greedy_trip(tickets: list[list[str]]) -> list[str]:
+    adj = {src: [] for src, dst in tickets}
+    for src, dst in sorted(tickets):
+        adj[src].append(dst)
+    res = ["JFK"]
+    cur = "JFK"
+    while cur in adj and adj[cur]:
+        cur = adj[cur].pop(0)
+        res.append(cur)
+    return res
+```
+--- 旧的 🍼 宝宝题「拿走最前面的票」（要换掉的：它和原题联系不上）
+题目：给你机票本 `adj`（字典：机场 → 从这里出发的票，目的地已经从小到大排好）。你在机场 `cur`，拿走这一页最前面的票飞过去。交出 [飞去哪, 这一页还剩的票]。
+
+=== ID: min-cost-to-connect-points
+原题：1584. Min Cost to Connect Points（连接所有点的最小费用）
+--- 题目原文
+给你一个points 数组，表示 2D 平面上的一些点，其中 points[i] = [xi, yi] 。
+
+连接点 [xi, yi] 和点 [xj, yj] 的费用为它们之间的 曼哈顿距离 ：|xi - xj| + |yi - yj| ，其中 |val| 表示 val 的绝对值。
+
+请你返回将所有点连接的最小总费用。只有任意两点之间 有且仅有 一条简单路径时，才认为所有点都已连接。
+
+示例 1：
+
+[图]
+
+输入：points = [[0,0],[2,2],[3,10],[5,2],[7,0]]
+输出：20
+解释：
+[图]
+我们可以按照上图所示连接所有点得到最小总费用，总费用为 20 。
+注意到任意两个点之间只有唯一一条路径互相到达。
+
+示例 2：
+
+输入：points = [[3,12],[-2,5],[-4,1]]
+输出：18
+
+示例 3：
+
+输入：points = [[0,0],[1,1],[1,0],[-1,1]]
+输出：4
+
+示例 4：
+
+输入：points = [[-1000000,-1000000],[1000000,1000000]]
+输出：4000000
+
+示例 5：
+
+输入：points = [[0,0]]
+输出：0
+
+提示：
+• 1 <= points.length <= 1000
+• -10^6 <= xi, yi <= 10^6
+• 所有点 (xi, yi) 两两不同。
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | class Solution:
+ 2 |     def minCostConnectPoints(self, points: List[List[int]]) -> int:
+ 3 |         N = len(points)
+ 4 |         adj = {i: [] for i in range(N)}
+ 5 |         for i in range(N):
+ 6 |             x1, y1 = points[i]
+ 7 |             for j in range(i + 1, N):
+ 8 |                 x2, y2 = points[j]
+ 9 |                 dist = abs(x1 - x2) + abs(y1 - y2)
+10 |                 adj[i].append([dist, j])
+11 |                 adj[j].append([dist, i])
+12 | 
+13 |         res = 0
+14 |         visit = set()
+15 |         minH = [[0, 0]]
+16 |         while len(visit) < N:
+17 |             cost, i = heapq.heappop(minH)
+18 |             if i in visit:
+19 |                 continue
+20 |             res += cost
+21 |             visit.add(i)
+22 |             for neiCost, nei in adj[i]:
+23 |                 if nei not in visit:
+24 |                     heapq.heappush(minH, [neiCost, nei])
+25 |         return res
+这份解法的思路：像修路把几个村子全连起来，想花最少的钱。两点间的路费 = 横着差几格 + 竖着差几格。先把每两点之间的路费记进记事本。然后从点 0 出发，把能修的路都放进一个会把最便宜的放最上面的盒子（堆），每次拿最便宜的那条：点已连上就跳过；没连上就修路、付钱，再把它通往别处的路放进盒子。全部连上后，付的钱就是答案。
+--- 🧩 热身小题「最便宜连一个新点」（宝宝题的下一级）
+题目：平面上有几个点 `points`，下标在 `joined` 里的点已经连好了。两点连线的费用是横着差几格加竖着差几格。交出：从一个连好的点连到一个还没连的点，最便宜要多少钱。先把 `joined` 倒进袋子 `visit`（集合），查起来快。
+答案：
+```python
+def cheapest_step(points: list[list[int]], joined: list[int]) -> int:
+    visit = set(joined)
+    best = None
+    for i in visit:
+        for j in range(len(points)):
+            if j in visit:
+                continue
+            d = abs(points[i][0] - points[j][0]) + abs(points[i][1] - points[j][1])
+            if best is None or d < best:
+                best = d
+    return best
+```
+--- 旧的 🍼 宝宝题「横平竖直走几格」（要换掉的：它和原题联系不上）
+题目：城里的路都是横平竖直的格子。你在点 `p`，要去点 `q`（每个点写成 [横, 竖]）。只能横着走或竖着走，一共要走几格？就是横着差几格加竖着差几格。
+

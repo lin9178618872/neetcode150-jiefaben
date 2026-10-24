@@ -9,6 +9,6 @@ for p in patch_vivid patch_vivid_play patch_videos patch_tiyi patch_say patch_li
   "$PY" $p.py > /dev/null || { echo "FAIL: $p.py — nothing built"; exit 1; }
 done
 "$PY" tiyi/exo_build.py || exit 1
-ruby -Eutf-8 -rjson build.rb | grep -iE "baby|variant|english|knowledge|frequency|company problems|大厂真题|原题的例子|comments taken|nicknames|ladder fixes|more variants|summaries|plain-words|similar problems|variation directions|interview stars|complexity on cards|best solutions|best answers|new baby questions|upgraded follow-ups|direction cards|usage|招式|compress|packed|warn|error" || exit 1
+ruby -Eutf-8 -rjson build.rb | grep -iE "baby|variant|english|knowledge|frequency|company problems|大厂真题|原题的例子|comments taken|nicknames|ladder fixes|more variants|summaries|plain-words|similar problems|variation directions|interview stars|complexity on cards|best solutions|best answers|new baby questions|new warm-ups|upgraded follow-ups|direction cards|usage|招式|compress|packed|warn|error" || exit 1
 "$PY" testkit/appjs.py neetcode150.html && osascript -l JavaScript testkit/check.js /tmp/claude-501/app.js || exit 1
 ls -la neetcode150.html | awk '{print "page:", $5, "bytes"}'

@@ -18,16 +18,18 @@ def kind(row, bl, ml):
     if len(row['b']) == 1 and len(row['m']) == 1 and bl[row['b'][0] - 1].strip() == ml[row['m'][0] - 1].strip(): return 'same'
     return 'chg'
 
-def check(pid):
+def check(pid, j=None, b=None, m=None):
+    """j, b, m: the table, the 宝宝题 and the 热身小题 given directly (verify_mini2.py) instead of read from tiyi/b2m, baby, mini"""
     bad = []
-    try:
-        j = json.load(open(os.path.join(HERE, 'b2m', pid + '.json'), encoding='utf-8'))
-    except FileNotFoundError:
-        return ['缺少 tiyi/b2m/%s.json' % pid]
-    except Exception as e:
-        return ['JSON 读不出来 %s' % e]
-    b = json.load(open(os.path.join(HERE, 'baby', pid + '.json'), encoding='utf-8'))
-    m = json.load(open(os.path.join(HERE, 'mini', pid + '.json'), encoding='utf-8'))
+    if j is None:
+        try:
+            j = json.load(open(os.path.join(HERE, 'b2m', pid + '.json'), encoding='utf-8'))
+        except FileNotFoundError:
+            return ['缺少 tiyi/b2m/%s.json' % pid]
+        except Exception as e:
+            return ['JSON 读不出来 %s' % e]
+    if b is None: b = json.load(open(os.path.join(HERE, 'baby', pid + '.json'), encoding='utf-8'))
+    if m is None: m = json.load(open(os.path.join(HERE, 'mini', pid + '.json'), encoding='utf-8'))
     bl, ml = b['code'].split('\n'), m['code'].split('\n')
     bnon = [i + 1 for i, l in enumerate(bl) if l.strip()]
     mnon = [i + 1 for i, l in enumerate(ml) if l.strip()]

@@ -742,6 +742,28 @@ data.each do |p|
   b2_n += 1
 end
 puts "new baby questions (缩小版原题): #{b2_n}"
+# v150 🧩 新热身小题 = one step up from the new 🍼 baby, a shrunken original no longer than the solution (tiyi/mini2/<id>.json,
+# agents, checked by tiyi/verify_mini2.py; recorded by tiyi/trace_mini.py mini2 → tiyi/mini2_tr): the whole card in place of the
+# old one, with its own 🔍 宝宝题 ↔ 热身小题 table (b2m, so the 🪜 steps from the baby come back), 🔍 热身小题 ↔ 原题 table (m2s,
+# against the solution marked `m`) and 🪜 steps (evo); it also rewrites the baby's 「怎么用到热身小题」 (bridge) and 📝 总结 (s2).
+# A 🧗 进阶 card's 热身小题 ↔ 进阶小题 table (mid.m2d) was made for the old warm-up, so it goes
+m2_n = 0
+data.each do |p|
+  f = "tiyi/mini2/#{p['id']}.json"
+  next unless p["mini"] && p["baby"] && File.exist?(f)
+  j = JSON.parse(File.read(f, encoding: "utf-8")).reject { |k, _| k == "id" }
+  main = p["sols"].find { |s| s["tr"] } || p["sols"].find { |s| s["l"] == "py" } || p["sols"][0]
+  main["m"] = 1
+  p["baby"]["bridge"] = j.delete("baby_bridge")
+  p["baby"]["s2"] = j.delete("baby_s2")
+  j["cx"] = {"t" => j["cx"]["t"], "s" => j["cx"]["s"], "d" => j["cx"]["def"], "w" => j["cx"]["why"]} if j["cx"].is_a?(Hash)
+  t = "tiyi/mini2_tr/#{p['id']}.json"
+  j["tr"] = JSON.parse(File.read(t, encoding: "utf-8")) if File.exist?(t)
+  p["mini"] = j
+  p["mid"].delete("m2d") if p["mid"]
+  m2_n += 1
+end
+puts "new warm-ups (宝宝题长出来的缩小版原题): #{m2_n}"
 zt_batch = File.exist?("zt/picked.json") ? JSON.parse(File.read("zt/picked.json", encoding: "utf-8")).to_h { |x| [x["slug"], x["batch"]] } : {}
 # v123: 📗 接着刷 also goes into its own file, zt/zt-0.js (with two more 🔀 cards per problem the page alone would pass 16 MB);
 # its zo numbers are below 大厂真题's, so the page (and tiyi/common.page_data) still put it before them, in its own order
