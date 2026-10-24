@@ -702,7 +702,7 @@ puts "best solutions on cards: #{cbest_n}"
 # by make_zdict.py), so the page unpacks only the problem being opened; the small rest is the JSON the page reads at once.
 # z = [where in the packed bytes, packed length, unpacked length]; zk = which details the problem / solution has
 LAZY = File.read("template.html", encoding: "utf-8").include?("__HEAVY__")
-HEAVY_P = %w[vary mini ti baby sum exo mid dirs up best]
+HEAVY_P = %w[vary mini ti baby sum exo mid dirs up best stmt]
 HEAVY_S = %w[ex tr sk idea kx nick]
 ZDICT = LAZY ? File.binread("zdict.bin") : nil
 def pack_details(ps)
@@ -766,6 +766,11 @@ data.each do |p|
   m2_n += 1
 end
 puts "new warm-ups (宝宝题长出来的缩小版原题): #{m2_n}"
+# v152 📄 原题题目 中文 / English before 「我的解法」 (tiyi/stmt_pack.py → tiyi/stmt_all.json: leetcode.cn's / NeetCode's text and its
+# checked translation, tiyi/verify_stmt.py)
+st = File.exist?("tiyi/stmt_all.json") ? JSON.parse(File.read("tiyi/stmt_all.json", encoding: "utf-8")) : {}
+data.each { |p| p["stmt"] = st[p["id"]] if st[p["id"]] && !st[p["id"]].empty? }
+puts "statements (原题题目): #{data.count { |p| p["stmt"] }} (both languages: #{data.count { |p| p["stmt"] && p["stmt"].size == 2 }})"
 zt_batch = File.exist?("zt/picked.json") ? JSON.parse(File.read("zt/picked.json", encoding: "utf-8")).to_h { |x| [x["slug"], x["batch"]] } : {}
 # v123: 📗 接着刷 also goes into its own file, zt/zt-0.js (with two more 🔀 cards per problem the page alone would pass 16 MB);
 # its zo numbers are below 大厂真题's, so the page (and tiyi/common.page_data) still put it before them, in its own order
