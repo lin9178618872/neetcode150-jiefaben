@@ -725,6 +725,23 @@ def pack_details(ps)
   end
   [light, bin]
 end
+# v149 🍼 新宝宝题 = 缩小版的原题 (tiyi/baby2/<id>.json, agents, checked by tiyi/verify_baby2.py; recorded by tiyi/trace_mini.py
+# baby2 → tiyi/baby2_tr): the whole card — question, answer, link to the solution's line, explanations, why, English, nicknames,
+# 大白话, complexity, 总结 — in place of the old one; the old 宝宝题 ↔ 热身小题 table (mini.b2m, and its 🪜 steps) was made for the old
+# card, so it goes
+b2_n = 0
+data.each do |p|
+  f = "tiyi/baby2/#{p['id']}.json"
+  next unless p["mini"] && File.exist?(f)
+  b = JSON.parse(File.read(f, encoding: "utf-8")).reject { |k, _| k == "id" }
+  b["cx"] = {"t" => b["cx"]["t"], "s" => b["cx"]["s"], "d" => b["cx"]["def"], "w" => b["cx"]["why"]} if b["cx"].is_a?(Hash)
+  t = "tiyi/baby2_tr/#{p['id']}.json"
+  b["tr"] = JSON.parse(File.read(t, encoding: "utf-8")) if File.exist?(t)
+  p["baby"] = b
+  p["mini"].delete("b2m")
+  b2_n += 1
+end
+puts "new baby questions (缩小版原题): #{b2_n}"
 zt_batch = File.exist?("zt/picked.json") ? JSON.parse(File.read("zt/picked.json", encoding: "utf-8")).to_h { |x| [x["slug"], x["batch"]] } : {}
 # v123: 📗 接着刷 also goes into its own file, zt/zt-0.js (with two more 🔀 cards per problem the page alone would pass 16 MB);
 # its zo numbers are below 大厂真题's, so the page (and tiyi/common.page_data) still put it before them, in its own order
