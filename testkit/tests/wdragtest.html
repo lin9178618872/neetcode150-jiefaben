@@ -1,0 +1,55 @@
+<script>
+/* v157 ↔ draggable edges: on a problem (list put away and list shown) and on 入门基础 / 大厂真题 / 问答本, the two grips sit on the
+   column's edges; dragging the right grip 100px out makes the column 200px wider (both sides), dragging the left grip in makes it
+   narrower, the width is kept across pages, a double-click puts it back. ?shot=1 (&side=1): leave a widened problem for a screenshot */
+(async function(){
+  const wait = ms => new Promise(r => setTimeout(r, ms)), T = window.__T, q = new URLSearchParams(location.search);
+  const out = {errs: [], steps: [], bad: []};
+  window.addEventListener('error', e => out.errs.push(String(e.message)));
+  for (let k = 0; k < 300 && !(T && T.curP); k++) await wait(10);
+  if (T.nbSet) T.nbSet(false);
+  const go = async h => { location.hash = h; await wait(400); };
+  const box = () => ({detail: '#detail .sheet', basics: '#bs .bs-wrap', zhenti: '#zt .zt-wrap', notebook: '#nb .nb-wrap'})[document.querySelector('#app').dataset.view];
+  const W = () => Math.round(document.querySelector(box()).getBoundingClientRect().width);
+  const hs = () => [...document.querySelectorAll('.wdrag')];
+  const drag = async (h, dx) => {
+    const r = h.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, o = {bubbles: true, pointerId: 1, button: 0, clientY: y};
+    h.dispatchEvent(new PointerEvent('pointerdown', {...o, clientX: x}));
+    for (let i = 1; i <= 5; i++) h.dispatchEvent(new PointerEvent('pointermove', {...o, clientX: x + dx * i / 5}));
+    h.dispatchEvent(new PointerEvent('pointerup', {...o, clientX: x + dx})); await wait(60);
+  };
+  const near = (a, b, d = 3) => Math.abs(a - b) <= d;
+  try {
+  if (q.get('shot')) {
+    T.S && (document.querySelector('#sideBtn') && 0);
+    await go('#/two-integer-sum');
+    if (!q.get('side') && !T.S.sideOff) document.querySelector('#sideBtn').click();
+    await wait(200); await drag(hs()[1], q.get('dx') ? +q.get('dx') : 150);
+    out.w = W();
+  } else {
+    for (const [name, h, side] of [['problem, list put away', '#/two-integer-sum', 'off'], ['problem, list shown', '#/two-integer-sum', 'on'], ['入门基础', '#/basics'], ['大厂真题', '#/zhenti'], ['问答本', '#/notebook']]) {
+      await go(h);
+      if (side === 'off' && !T.S.sideOff) { document.querySelector('#sideBtn').click(); await wait(200); }
+      if (side === 'on' && T.S.sideOff) { document.querySelector('#sideBtn').click(); await wait(200); }
+      const [l, r] = hs(), b = document.querySelector(box()).getBoundingClientRect(), w0 = W();
+      const st = {name, w0, shown: !l.hidden && !r.hidden, lAt: Math.round(l.getBoundingClientRect().left + 8 - b.left), rAt: Math.round(r.getBoundingClientRect().left + 8 - b.right)};
+      await drag(r, -60); st.wIn = W();
+      await drag(l, -40); st.wOut = W();
+      st.saved = localStorage.getItem('nc150.sheetW');
+      r.dispatchEvent(new MouseEvent('dblclick', {bubbles: true})); await wait(60); st.wBack = W();
+      out.steps.push(st);
+      if (!st.shown || !near(st.lAt, 0) || !near(st.rAt, 0)) out.bad.push(name + ' grips not on the edges');
+      if (!near(st.wIn, w0 - 120, 4)) out.bad.push(name + ' right grip in: ' + w0 + ' → ' + st.wIn);
+      if (!near(st.wOut, st.wIn + 80, 4)) out.bad.push(name + ' left grip out: ' + st.wIn + ' → ' + st.wOut);
+      if (!near(st.wBack, w0)) out.bad.push(name + ' double-click: ' + st.wBack + ' not ' + w0);
+    }
+    // kept across pages: widen on a problem, then 入门基础 is as wide (when the window has room)
+    await go('#/two-integer-sum'); await drag(hs()[1], -100); const keep = W();
+    await go('#/basics'); out.keep = [keep, W()];
+    if (!near(keep, W(), 4)) out.bad.push('width not kept across pages ' + keep + ' / ' + W());
+    hs()[0].dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
+  }
+  } catch (x) { out.errs.push('test: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); }
+  const pre = document.createElement('pre'); pre.id = 'testout'; pre.style.display = 'none'; pre.textContent = 'TESTOUT' + JSON.stringify(out) + 'TESTEND'; document.body.appendChild(pre);
+})();
+</script>
