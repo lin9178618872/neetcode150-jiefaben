@@ -1,5 +1,6 @@
 """v155 🤔 代码为什么这样写 on the cards (the user: 「你把里面前三个主题的宝宝题，热身小题还有高频的变形题都写成为什么代码这样写吧」):
-every 🍼 baby, 🧩 mini and ⭐ variant / ⬆️ card (m.star) of nc / carl / ext. Batches for the agents —
+every 🍼 baby, 🧩 mini and ⭐ variant / ⬆️ card (m.star) of nc / carl / ext; v156 also the 🔹 中频 cards (m.midf, the user:
+「把中频变形题也都加上为什么代码这样写吧」). Batches for the agents —
   tiyi/in_cwhy/<name>.txt   per card: its task and its answer code with line numbers (as the page shows it: comments out)
   tiyi/in_cwhy/<name>.json  [{id, lvs}] for tiyi/verify_cwhy.py
 usage: LINES=700 make_cwhy_batches.py   (every card not yet in tiyi/cwhy/ → c_N, whole problems, about LINES code lines each)"""
@@ -14,7 +15,7 @@ KINDS = {'baby': (2, 5), 'mini': (3, 6)}    # how many points a card gets; the �
 def cards(p):
     """[(lv, name, m)] — the cards of p that get a 🤔"""
     return [(lv, nm, card(p, lv)) for lv, nm in LV if card(p, lv) and card(p, lv).get('code') and
-            (lv in KINDS or (lv[0] in 'vu' and card(p, lv).get('star')))]
+            (lv in KINDS or (lv[0] in 'vu' and (card(p, lv).get('star') or card(p, lv).get('midf'))))]
 
 def done(pid):
     f = os.path.join(HERE, 'cwhy', pid + '.json')

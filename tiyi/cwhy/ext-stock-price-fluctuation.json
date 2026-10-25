@@ -338,6 +338,150 @@
     }
    ],
    "end": "合起来：用不下降的 `best` 记录到每个时间为止的最高价，再二分找第一个不低于 `target` 的位置，换回时间。"
+  },
+  "v5": {
+   "intro": "这张卡创建时给一个窗口 `window`，最高价和最低价只看最近 `window` 个时间点里现在的价格；时间点可能乱序送来。",
+   "points": [
+    {
+     "need": "把窗口大小存下来",
+     "code": "`self.window = window`",
+     "lines": [
+      7
+     ],
+     "why": "之后每次问最高价、最低价都要用它算窗口的左边界 `self.latest - self.window`，所以创建时就存下。"
+    },
+    {
+     "need": "同一个时间点只留现在的价格",
+     "code": "`self.price_at = {}` `self.price_at[timestamp] = price`",
+     "lines": [
+      8,
+      15
+     ],
+     "why": "字典一个时间点只存一个价格，同一个时间点再来就覆盖，字典里永远是「现在的价格」，堆里的旧记录靠它来核对是否过期。"
+    },
+    {
+     "need": "时间点乱序，要自己比出最晚的",
+     "code": "`self.latest = 0` `if timestamp > self.latest:` `self.latest = timestamp`",
+     "lines": [
+      9,
+      16,
+      17
+     ],
+     "why": "后送来的不一定更晚，所以要比大小。窗口和「现在的价格」都以最晚时间点 `latest` 为准。"
+    },
+    {
+     "need": "堆里先全放进去，不当场删",
+     "code": "`self.low_heap = []` `self.high_heap = []` `heapq.heappush(self.low_heap, (price, timestamp))` `heapq.heappush(self.high_heap, (-price, timestamp))`",
+     "lines": [
+      11,
+      12,
+      18,
+      19
+     ],
+     "why": "堆不方便删中间的记录，所以被改正或滑出窗口的旧记录先留着。`-price` 让最小堆当最大堆用，带上 `timestamp` 好回头核对。"
+    },
+    {
+     "need": "堆顶没过期才是答案",
+     "code": "`if self.price_at[timestamp] == price and timestamp > self.latest - self.window:` `return price`",
+     "lines": [
+      29,
+      30
+     ],
+     "why": "堆顶有两种过期：价格已被改正（和 `price_at` 对不上），或时间点滑出了窗口（不大于 `latest - window`）。两种都不是才是真正的最高价。"
+    },
+    {
+     "need": "过期的直接弹掉",
+     "code": "`heapq.heappop(self.high_heap)`",
+     "lines": [
+      32
+     ],
+     "why": "过期的不可能再回到窗口：被改正的价格不会变回来，`latest` 只增不减，窗口只会往后挪。所以可以放心弹出。"
+    },
+    {
+     "need": "最低价同样检查",
+     "code": "`if self.price_at[timestamp] == price and timestamp > self.latest - self.window:` `heapq.heappop(self.low_heap)`",
+     "lines": [
+      39,
+      42
+     ],
+     "why": "做法一样，只是 `low_heap` 里放的是原价格，堆顶就是最小的。"
+    }
+   ],
+   "end": "合起来：堆里什么都先存，问的时候才检查堆顶是否被改正或滑出窗口，过期的弹掉，剩下的堆顶就是窗口里的最高价或最低价。"
+  },
+  "v7": {
+   "intro": "这张卡新增 `kthLargest(k)`：把现在所有时间点的价格从大到小排，交出第 `k` 个；两个堆回答不了，要另有一排排好的价格。",
+   "points": [
+    {
+     "need": "另备一排始终排好的价格",
+     "code": "`self.sorted_prices = []`",
+     "lines": [
+      10
+     ],
+     "why": "堆只能快速拿到最大和最小，拿不到第 `k` 个。所以另存一排从小到大的价格，第 `k` 大就是倒数第 `k` 个。"
+    },
+    {
+     "need": "新价格放进去仍然有序",
+     "code": "`bisect.insort(self.sorted_prices, price)`",
+     "lines": [
+      20
+     ],
+     "why": "`insort` 会找到合适的位置插进去，这一排一直是排好的，不用每次重新排序。"
+    },
+    {
+     "need": "改正价格时先拿掉旧价格",
+     "code": "`if timestamp in self.price_at:` `old = self.price_at[timestamp]` `self.sorted_prices.pop(bisect.bisect_left(self.sorted_prices, old))`",
+     "lines": [
+      16,
+      17,
+      18
+     ],
+     "why": "同一个时间点只能算一个价格。改正后旧价格必须从排好的那一排里去掉，否则这个时间点被算了两次。要在覆盖 `price_at` 之前把旧价格读出来。"
+    },
+    {
+     "need": "第 k 大是倒数第 k 个",
+     "code": "`return self.sorted_prices[-k]`",
+     "lines": [
+      30
+     ],
+     "why": "这一排是从小到大，倒数第 1 个最大，倒数第 `k` 个就是第 `k` 大。一样大的各占一个位置，名次正好对上。"
+    },
+    {
+     "need": "最高价最低价还是堆，改正过的记录要弹掉",
+     "code": "`top = self.high_heap[0]` `price = -top[0]` `if self.price_at[timestamp] == price:` `heapq.heappop(self.high_heap)` `heapq.heappop(self.low_heap)`",
+     "lines": [
+      34,
+      35,
+      37,
+      40,
+      50
+     ],
+     "why": "这里没有窗口，堆顶只可能因为被改正而过期。和 `price_at` 对不上就弹掉；最低价的堆同样处理，只是不取负号。"
+    },
+    {
+     "need": "每次更新也要放进两个堆",
+     "code": "`self.price_at = {}` `self.latest = 0` `self.low_heap = []` `self.high_heap = []` `heapq.heappush(self.low_heap, (price, timestamp))` `heapq.heappush(self.high_heap, (-price, timestamp))`",
+     "lines": [
+      8,
+      9,
+      12,
+      13,
+      23,
+      24
+     ],
+     "why": "新增的排好的一排只管第 `k` 大，最高价和最低价仍由两个堆负责，所以每次 `update` 也要把新价格推进两个堆。"
+    },
+    {
+     "need": "时间点乱序时的最晚价格",
+     "code": "`if timestamp > self.latest:` `return self.price_at[self.latest]`",
+     "lines": [
+      21,
+      27
+     ],
+     "why": "时间点乱序，要比大小记下最晚的 `latest`，再用它去字典里取现在的价格。"
+    }
+   ],
+   "end": "合起来：两个堆继续管最高价和最低价，再加一排始终排好的价格管第 `k` 大，改正价格时两处都同步更新。"
   }
  }
 }

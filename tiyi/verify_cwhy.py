@@ -5,7 +5,7 @@ import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from verify_why import prob, text
 from make_plain_batches import card
-from make_cwhy_batches import KINDS
+from make_cwhy_batches import KINDS, cards
 from evo_common import need_lines
 
 def check(pid, lv, e):
@@ -51,6 +51,6 @@ if __name__ == '__main__':
             errs = check(it['id'], lv, j['cards'][lv])
             if errs: print('✗', it['id'], lv, '；'.join(errs[:6]))
             else: ok += 1
-        extra = set(j['cards']) - set(it['lvs'])
+        extra = set(j['cards']) - {c[0] for c in cards(prob(it['id']))}
         if extra: print('✗', it['id'], '多了不要的卡', sorted(extra)); ok -= len(extra)
     print('通过 %d / %d' % (ok, tot))

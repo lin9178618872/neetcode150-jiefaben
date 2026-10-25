@@ -1,0 +1,1026 @@
+=== ID: ext-range-module（原题 715. Range 模块）
+--- 卡 v3：🏢 大厂面试追问 2「往右第一个记着的数」（points 3–7 条）
+原题 `queryRange` 问 [left, right) 是不是整段都被记着 → 改成 把 `queryRange` 换成 `nextTracked`：给一个数 `left`，交出从它开始往右数，第一个被记着的整数；一个也没有就交出 -1
+面试官问：如果要问从某个数开始往右数，第一个被记着的数是几呢？
+题目：做一个和原题一样的记数字范围的盒子 `RangeModule`：`addRange` 记下 [left, right) 这一段（包括 left，不包括 right），`removeRange` 删掉这一段。原题问「整段记着没有」的本领换成 `nextTracked`：给一个整数 `left`，交出从 `left` 开始往右数（包括它自己），第一个被记着的整数；往右一个也没有，就交出 -1。
+答案代码（行号就是 lines 要写的）：
+ 1 | import bisect
+ 2 | 
+ 3 | 
+ 4 | class RangeModule:
+ 5 | 
+ 6 |     def __init__(self):
+ 7 | 
+ 8 |         self.starts = []
+ 9 |         self.ends = []
+10 | 
+11 |     def addRange(self, left: int, right: int) -> None:
+12 | 
+13 |         i = bisect.bisect_left(self.ends, left)
+14 |         j = bisect.bisect_right(self.starts, right)
+15 |         if i < j:
+16 |             left = min(left, self.starts[i])
+17 |             right = max(right, self.ends[j - 1])
+18 | 
+19 |         self.starts[i:j] = [left]
+20 |         self.ends[i:j] = [right]
+21 | 
+22 |     def nextTracked(self, left: int) -> int:
+23 | 
+24 |         i = bisect.bisect_right(self.starts, left) - 1
+25 |         if i >= 0 and self.ends[i] > left:
+26 |             return left
+27 |         if i + 1 < len(self.starts):
+28 |             return self.starts[i + 1]
+29 |         return -1
+30 | 
+31 |     def removeRange(self, left: int, right: int) -> None:
+32 | 
+33 |         i = bisect.bisect_right(self.ends, left)
+34 |         j = bisect.bisect_left(self.starts, right)
+35 |         if i >= j:
+36 |             return
+37 |         new_starts = []
+38 |         new_ends = []
+39 | 
+40 |         if self.starts[i] < left:
+41 |             new_starts.append(self.starts[i])
+42 |             new_ends.append(left)
+43 | 
+44 |         if self.ends[j - 1] > right:
+45 |             new_starts.append(right)
+46 |             new_ends.append(self.ends[j - 1])
+47 |         self.starts[i:j] = new_starts
+48 |         self.ends[i:j] = new_ends
+
+=== ID: ext-count-integers-in-intervals（原题 2276. 统计区间中的整数数目）
+--- 卡 v0：🔀 变式 1「会议室订了几小时」（points 3–7 条）
+原题 加进来的一段两头都算：从 `left` 到 `right` 一共有 `right - left + 1` 个整数 → 改成 右边那头不算：像订会议室，从 `left` 点订到 `right` 点，一共是 `right - left` 个小时
+题目：做一个记会议室预订的盒子 `CountIntervals`：add(left, right) 是从 left 点订到 right 点（保证 left 比 right 小），一共 right - left 个小时，right 点一到就不算了。count() 交出一共有几个小时被订了，同一个小时被订好几次也只算一次。
+答案代码（行号就是 lines 要写的）：
+ 1 | import bisect
+ 2 | 
+ 3 | 
+ 4 | class CountIntervals:
+ 5 | 
+ 6 |     def __init__(self):
+ 7 |         self.starts = []
+ 8 |         self.ends = []
+ 9 |         self.covered = 0
+10 | 
+11 |     def add(self, left: int, right: int) -> None:
+12 | 
+13 |         i = bisect.bisect_left(self.ends, left)
+14 |         j = i
+15 |         while j < len(self.starts) and self.starts[j] <= right:
+16 |             left = min(left, self.starts[j])
+17 |             right = max(right, self.ends[j])
+18 |             self.covered -= self.ends[j] - self.starts[j]
+19 |             j += 1
+20 |         del self.starts[i:j]
+21 |         del self.ends[i:j]
+22 |         self.starts.insert(i, left)
+23 |         self.ends.insert(i, right)
+24 |         self.covered += right - left
+25 | 
+26 |     def count(self) -> int:
+27 |         return self.covered
+
+--- 卡 v1：🔀 变式 2「最长的一段胶带」（points 3–7 条）
+原题 `count` 问被胶带盖住的整数一共有几个 → 改成 改成 `longest`：问最长的那一段胶带盖住几个整数（碰到的胶带会合成一段）
+题目：盒子 `CountIntervals` 记尺子上贴的胶带：add(left, right) 盖住从 left 到 right 的整数，两头都算。有共同整数的胶带合成一段；像 [2, 3] 和 [4, 5] 没有共同的整数，还是两段。longest() 交出最长的一段盖住几个整数，还没贴就交出 0。
+答案代码（行号就是 lines 要写的）：
+ 1 | import bisect
+ 2 | 
+ 3 | 
+ 4 | class CountIntervals:
+ 5 | 
+ 6 |     def __init__(self):
+ 7 |         self.starts = []
+ 8 |         self.ends = []
+ 9 |         self.best = 0
+10 | 
+11 |     def add(self, left: int, right: int) -> None:
+12 | 
+13 |         i = bisect.bisect_left(self.ends, left)
+14 |         j = i
+15 |         while j < len(self.starts) and self.starts[j] <= right:
+16 |             left = min(left, self.starts[j])
+17 |             right = max(right, self.ends[j])
+18 |             j += 1
+19 |         del self.starts[i:j]
+20 |         del self.ends[i:j]
+21 |         self.starts.insert(i, left)
+22 |         self.ends.insert(i, right)
+23 |         self.best = max(self.best, right - left + 1)
+24 | 
+25 |     def longest(self) -> int:
+26 |         return self.best
+
+--- 卡 v4：🔀 变式 3「这次新盖住几个」（points 3–7 条）
+原题 `add` 加完区间不交出东西 → 改成 `add` 加完区间，要交出这次新盖住了几个原来没被盖住的整数
+题目：做一个盒子 `CountIntervals`：`add` 加入一个区间 [left, right]（两头都算），并交出这一次新盖住了几个原来没被盖住的整数；`count` 交出一共盖住了几个整数。
+答案代码（行号就是 lines 要写的）：
+ 1 | import bisect
+ 2 | 
+ 3 | 
+ 4 | class CountIntervals:
+ 5 | 
+ 6 |     def __init__(self):
+ 7 |         self.starts = []
+ 8 |         self.ends = []
+ 9 |         self.covered = 0
+10 | 
+11 |     def add(self, left: int, right: int) -> int:
+12 | 
+13 |         before = self.covered
+14 |         i = bisect.bisect_left(self.ends, left)
+15 |         j = i
+16 |         while j < len(self.starts) and self.starts[j] <= right:
+17 |             left = min(left, self.starts[j])
+18 |             right = max(right, self.ends[j])
+19 |             self.covered -= self.ends[j] - self.starts[j] + 1
+20 |             j += 1
+21 |         del self.starts[i:j]
+22 |         del self.ends[i:j]
+23 |         self.starts.insert(i, left)
+24 |         self.ends.insert(i, right)
+25 |         self.covered += right - left + 1
+26 |         return self.covered - before
+27 | 
+28 |     def count(self) -> int:
+29 |         return self.covered
+
+=== ID: ext-teemo-attacking（原题 495. 提莫攻击）
+--- 卡 v2：🏢 大厂面试追问「毒最少要几秒」（points 3–7 条）
+原题 给你每次中毒几秒 `duration`，算艾希一共中毒几秒 → 改成 反过来：给你想要的总中毒秒数 `need`，问 `duration` 最小是几，才能让艾希一共至少中毒 `need` 秒
+面试官问：如果反过来，告诉你想让艾希一共中毒多少秒，每次的毒最少要持续几秒才够？
+题目：提莫在 `timeSeries` 这些时刻攻击（从小到大排好），每次攻击让艾希中毒 `duration` 秒，毒没结束又被打就重新计时（和原题一样）。现在 `duration` 由你来定：要让艾希一共至少中毒 `need` 秒，`duration` 最少是几？保证 `need` 至少是 1。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def minDuration(self, timeSeries: list[int], need: int) -> int:
+ 3 |         low, high = 1, need
+ 4 |         while low < high:
+ 5 |             duration = (low + high) // 2
+ 6 |             total = 0
+ 7 |             for i in range(len(timeSeries) - 1):
+ 8 |                 gap = timeSeries[i + 1] - timeSeries[i]
+ 9 |                 total += min(gap, duration)
+10 |             total += duration
+11 |             if total >= need:
+12 |                 high = duration
+13 |             else:
+14 |                 low = duration + 1
+15 |         return low
+
+--- 卡 v0：🔀 变式 1「每次的毒不一样长」（points 3–7 条）
+原题 每次攻击都让艾希中毒一样长：都是 `duration` 秒 → 改成 每次攻击的毒不一样长：第 i 次攻击让艾希中毒 `durations[i]` 秒
+题目：提莫在 `timeSeries` 这些秒攻击艾希（从小到大排好，至少一次），第 i 次攻击让艾希中毒 durations[i] 秒。毒没结束又被打，就按新的这次重新计时，原来剩下的不算了。交出艾希一共中毒几秒。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def findPoisonedDuration(self, timeSeries: list[int], durations: list[int]) -> int:
+ 3 |         total = 0
+ 4 |         for i in range(len(timeSeries) - 1):
+ 5 |             gap = timeSeries[i + 1] - timeSeries[i]
+ 6 |             total += min(gap, durations[i])
+ 7 |         total += durations[-1]
+ 8 |         return total
+
+--- 卡 v1：🔀 变式 2「最长的一次中毒」（points 3–7 条）
+原题 交出艾希一共中毒几秒 → 改成 交出最长的一次连续中毒有几秒（中间有一秒没中毒就算断开）
+题目：提莫在 `timeSeries` 这些秒攻击艾希（从小到大排好，至少一次）。第 t 秒被打，第 t 秒到第 t + duration - 1 秒都中毒；毒没结束又被打，就重新计时。中间只要有一秒没中毒，就算断开了。交出最长的一次连续中毒有几秒。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def longestPoison(self, timeSeries: list[int], duration: int) -> int:
+ 3 |         total = 0
+ 4 |         best = 0
+ 5 |         for i in range(len(timeSeries) - 1):
+ 6 |             gap = timeSeries[i + 1] - timeSeries[i]
+ 7 |             total += min(gap, duration)
+ 8 |             if gap > duration:
+ 9 |                 best = max(best, total)
+10 |                 total = 0
+11 |         total += duration
+12 |         return max(best, total)
+
+--- 卡 v4：🔀 变式 3「中间歇了几秒」（points 3–7 条）
+原题 把毒的秒数加起来：每次攻击最多算 `duration` 秒 → 改成 反过来数歇了几秒：相邻两次攻击之间，毒结束以后到下一次攻击之前，艾希没中毒的秒数
+题目：提莫按时间顺序攻击艾希，每次攻击的时刻放在 `timeSeries` 里（已经排好序）。每次攻击让艾希中毒 `duration` 秒，毒没结束又被打，就从这次攻击重新计时。只看第一次攻击到最后一次攻击之间：交出艾希没中毒的秒数一共有几秒。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def findRestSeconds(self, timeSeries: list[int], duration: int) -> int:
+ 3 |         total = 0
+ 4 |         for i in range(len(timeSeries) - 1):
+ 5 |             gap = timeSeries[i + 1] - timeSeries[i]
+ 6 |             total += max(0, gap - duration)
+ 7 |         return total
+
+--- 卡 v6：🧭 方向练习 1「交出每一段中毒」（points 3–7 条）
+原题 只问艾希一共中毒了几秒，是一个数 → 改成 要交出每一段连续中毒的 [开始, 结束]，两段中间只要有一秒没中毒就算两段
+面试官问：如果不只问一共中毒几秒，而是要交出每一段连续中毒的开始和结束，你怎么改？
+题目：提莫在 `timeSeries` 里的每个时刻攻击一次（从早到晚排好，至少一次），每次让艾希从那一秒起中毒 `duration` 秒（那一秒和后面共 `duration` 秒），毒没结束又被打，毒的结束时间重新算。请交出每一段连续中毒的 [开始, 结束]（两头的秒都算），从早到晚排好；中间只要有一秒没中毒，就算两段。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def poisonedSegments(self, timeSeries: list[int], duration: int) -> list[list[int]]:
+ 3 |         segments = []
+ 4 |         start = timeSeries[0]
+ 5 |         for i in range(len(timeSeries) - 1):
+ 6 |             gap = timeSeries[i + 1] - timeSeries[i]
+ 7 |             if gap > duration:
+ 8 |                 segments.append([start, timeSeries[i] + duration - 1])
+ 9 |                 start = timeSeries[i + 1]
+10 |         segments.append([start, timeSeries[-1] + duration - 1])
+11 |         return segments
+
+--- 卡 v7：🧭 方向练习 2「毒叠层掉多少血」（points 3–7 条）
+原题 毒只分「有毒」和「没毒」，再被打只是重新计时 → 改成 毒会叠层：再被打就多一层，每秒掉的血等于层数，但最多按 `cap` 层算，问一共掉多少血
+面试官问：如果毒可以叠层，再被打就多一层，每秒掉的血等于层数（但有上限），一共掉多少血怎么算？
+题目：提莫在 `timeSeries` 里的每个时刻攻击一次（从早到晚排好），每次攻击让艾希从那一秒起中毒 `duration` 秒，毒会叠层：同一秒里有几次攻击的毒还没结束，就是几层。每秒掉的血等于当时的层数，但层数最多按 `cap` 层算（比如有 3 层、`cap` 是 2，那一秒掉 2 点）。请交出艾希一共掉了多少血。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def poisonDamage(self, timeSeries: list[int], duration: int, cap: int) -> int:
+ 3 |         total = 0
+ 4 |         events = []
+ 5 |         for t in timeSeries:
+ 6 |             events.append((t, 1))
+ 7 |             events.append((t + duration, -1))
+ 8 |         events.sort()
+ 9 |         layers = 0
+10 |         for i in range(len(events) - 1):
+11 |             layers += events[i][1]
+12 |             gap = events[i + 1][0] - events[i][0]
+13 |             total += min(layers, cap) * gap
+14 |         return total
+
+=== ID: ext-interval-list-intersections（原题 986. 区间列表的交集）
+--- 卡 v2：🏢 大厂面试追问「k 份清单的交集」（points 3–7 条）
+原题 只有两份清单 `firstList` 和 `secondList`，找它们重叠的部分 → 改成 有 k 份清单放在 `lists` 里，要找出被每一份清单都盖住的部分
+面试官问：如果不是两份清单，而是 k 个人各有一份空闲时间表，要找大家都有空的时间呢？
+题目：给你 `lists`，里面有 k 份清单（至少 1 份），每份都是排好序、互不重叠的区间 [开头, 结尾]（两头都算）。找出被每一份清单都盖住的部分，按从小到大交出这些区间；一段也没有就交出 []。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def intervalIntersectionAll(self, lists: List[List[List[int]]]) -> List[List[int]]:
+ 3 |         result = lists[0]
+ 4 |         for secondList in lists[1:]:
+ 5 |             firstList = result
+ 6 |             result = []
+ 7 |             i = 0
+ 8 |             j = 0
+ 9 |             while i < len(firstList) and j < len(secondList):
+10 |                 start = max(firstList[i][0], secondList[j][0])
+11 |                 end = min(firstList[i][1], secondList[j][1])
+12 |                 if start <= end:
+13 |                     result.append([start, end])
+14 |                 if firstList[i][1] < secondList[j][1]:
+15 |                     i += 1
+16 |                 else:
+17 |                     j += 1
+18 |         return result
+
+--- 卡 v5：🏢 大厂面试追问 3「第一份减去第二份」（points 3–7 条）
+原题 找两份清单的重叠部分，只留下被两份同时盖住的 → 改成 反过来：留下第一份盖住、第二份没盖住的整数，交出剩下的每一块
+面试官问：如果不是找两份清单重叠的部分，而是要交出第一份盖住、第二份没盖住的部分，怎么只扫一遍？
+题目：`firstList` 和 `secondList` 各是一份排好序、自己内部互不重叠的整数区间清单，每个区间 [开头, 结尾] 两头都算。交出被第一份盖住、但没被第二份盖住的整数，写成一块一块 [开头, 结尾]。每一块都从第一份的某个区间里切出来，不同区间切出的块不合并，按从小到大排。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def intervalDifference(self, firstList: List[List[int]], secondList: List[List[int]]) -> List[List[int]]:
+ 3 |         result = []
+ 4 |         i = 0
+ 5 |         j = 0
+ 6 |         while i < len(firstList):
+ 7 |             start, end = firstList[i]
+ 8 |             while j < len(secondList) and secondList[j][1] < start:
+ 9 |                 j += 1
+10 |             k = j
+11 |             while k < len(secondList) and secondList[k][0] <= end:
+12 |                 if secondList[k][0] > start:
+13 |                     result.append([start, secondList[k][0] - 1])
+14 |                 start = secondList[k][1] + 1
+15 |                 k += 1
+16 |             if start <= end:
+17 |                 result.append([start, end])
+18 |             i += 1
+19 |         return result
+
+=== ID: ext-determine-if-two-events-have-conflict（原题 2446. 判断两个事件是否存在冲突）
+--- 卡 v1：🔀 变式 2「重叠的那段时间」（points 3–7 条）
+原题 只问两件事有没有冲突，交出 True 或 False → 改成 交出两件事重叠的那段时间 [开始, 结束]，没有重叠就交出 []
+题目：同一天的两件事 `event1`、`event2` 各有 [开始, 结束] 时间，写成「两位:两位」像 01:15，两头都算。交出两件事都在进行的那段时间 [开始, 结束]，也写成「两位:两位」；正好碰上一刻，就交出 [那一刻, 那一刻]；没有重叠就交出 []。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def overlapTime(self, event1: List[str], event2: List[str]) -> List[str]:
+ 3 |         start1 = event1[0]
+ 4 |         end1 = event1[1]
+ 5 |         start2 = event2[0]
+ 6 |         end2 = event2[1]
+ 7 | 
+ 8 |         if start1 <= end2 and start2 <= end1:
+ 9 |             return [max(start1, start2), min(end1, end2)]
+10 |         return []
+
+=== ID: ext-meeting-rooms-iii（原题 2402. 会议室 III）
+--- 卡 v4：🔀 变式 3「没房就取消」（points 3–7 条）
+原题 没有空房间时，会议往后推，等房间空出来再开 → 改成 没有空房间时，这场会议直接取消，不开了
+题目：`meetings` 里每一项是 [开始, 结束]，开始时间互不相同。有 `n` 间会议室，编号 0 到 n-1。会议按开始时间从早到晚安排：每场会议用编号最小的空房间；一间房在它的会议结束的那一刻就是空的。没有空房间时，这场会议直接取消，不开了，也不占用任何房间。交出开会场数最多的房间号；有几间一样多，交出编号小的。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def mostBookedCancel(self, n: int, meetings: List[List[int]]) -> int:
+ 3 |         meetings.sort()
+ 4 |         free_rooms = list(range(n))
+ 5 |         busy_rooms = []
+ 6 |         count = [0] * n
+ 7 |         for start, end in meetings:
+ 8 |             while busy_rooms and busy_rooms[0][0] <= start:
+ 9 |                 free_time, room = heapq.heappop(busy_rooms)
+10 |                 heapq.heappush(free_rooms, room)
+11 |             if free_rooms:
+12 |                 room = heapq.heappop(free_rooms)
+13 |                 heapq.heappush(busy_rooms, (end, room))
+14 |             else:
+15 |                 continue
+16 |             count[room] += 1
+17 |         best_room = 0
+18 |         for room in range(n):
+19 |             if count[room] > count[best_room]:
+20 |                 best_room = room
+21 |         return best_room
+
+=== ID: ext-points-that-intersect-with-cars（原题 2848. 与车相交的点）
+--- 卡 v5：🏢 大厂面试追问 3「最少留几辆车」（points 3–7 条）
+原题 把所有车盖住的点都数一遍，不管有没有车是多余的 → 改成 去掉多余的车，剩下的车盖住的点要和原来完全一样，最少能留几辆
+面试官问：如果可以撤走一些车，但盖住的点必须和原来完全一样，最少能留几辆车？
+题目：数轴上停着几辆车，`nums` 的每一项是一辆车的 [起点, 终点]，盖住从起点到终点的所有整数点（两头都算），起点和终点在 1 到 100 之间。可以撤走一些车，但剩下的车盖住的整数点必须和原来完全一样。交出最少要留下几辆车。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def minCarsToKeep(self, nums: List[List[int]]) -> int:
+ 3 |         count = 0
+ 4 |         point = 1
+ 5 |         while point <= 100:
+ 6 |             reach = point - 1
+ 7 |             for car in nums:
+ 8 |                 start = car[0]
+ 9 |                 end = car[1]
+10 |                 if start <= point and end > reach:
+11 |                     reach = end
+12 |             if reach >= point:
+13 |                 count += 1
+14 |                 point = reach + 1
+15 |             else:
+16 |                 point += 1
+17 |         return count
+
+--- 卡 v4：🔀 变式 3「第 k 小的盖住点」（points 3–7 条）
+原题 数被车盖住的整数点一共有几个 → 改成 被盖住的点从小到大排好，交出第 k 个；不够 k 个就交出 -1
+题目：数轴上停着几辆车，`nums` 里每一项是一辆车的 [起点, 终点]，车盖住从起点到终点的每个整数点（两头都算）。把所有被盖住的点（重复的只算一次）从小到大排好，交出第 `k` 个（从 1 开始数）。一共不够 `k` 个，就交出 -1。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def kthPoint(self, nums: List[List[int]], k: int) -> int:
+ 3 |         covered = set()
+ 4 |         for car in nums:
+ 5 |             start = car[0]
+ 6 |             end = car[1]
+ 7 |             for point in range(start, end + 1):
+ 8 |                 covered.add(point)
+ 9 |         points = sorted(covered)
+10 |         if k > len(points):
+11 |             return -1
+12 |         return points[k - 1]
+
+--- 卡 v6：🧭 方向练习 1「最挤的点叠几辆」（points 3–7 条）
+原题 数被车盖住的整数点一共有几个（有没有盖住就行） → 改成 不数点了，问叠得最多的那个点上一共叠了几辆车
+面试官问：如果不只问有没有被盖住，而是问哪个点被车盖得最多，最多叠了几辆，你怎么做？
+题目：数轴上停着几辆车，`nums` 里每一项 [起点, 终点] 是一辆车盖住的一段（两头的整数点都盖住），坐标都在 1 到 100 之间。有的点会被好几辆车同时盖住。问被盖得最多的那个点，被几辆车盖住？交出这个数。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def maxOverlap(self, nums: List[List[int]]) -> int:
+ 3 |         diff = [0] * 102
+ 4 |         for car in nums:
+ 5 |             start = car[0]
+ 6 |             end = car[1]
+ 7 |             diff[start] += 1
+ 8 |             diff[end + 1] -= 1
+ 9 |         best = 0
+10 |         on_road = 0
+11 |         for point in range(102):
+12 |             on_road += diff[point]
+13 |             best = max(best, on_road)
+14 |         return best
+
+=== ID: ext-car-pooling（原题 1094. 拼车）
+--- 卡 v0：🔀 变式 1「哪里第一次坐不下」（points 3–7 条）
+原题 问能不能把所有人都接送完，交出 True 或 False → 改成 交出第一个坐不下的地点；一路都坐得下，就交出 -1
+题目：一辆车只往东开，`trips` 里每趟是 [人数, 上车地点, 下车地点]，到了下车地点就下车。车有 `capacity` 个座位，地点从 0 到 1000。交出第一个「车上人数比座位还多」的地点；一路都坐得下，就交出 -1。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def firstOverload(self, trips: list[list[int]], capacity: int) -> int:
+ 3 |         change = [0] * 1001
+ 4 |         for people, start, end in trips:
+ 5 |             change[start] += people
+ 6 |             change[end] -= people
+ 7 |         in_car = 0
+ 8 |         for spot in range(1001):
+ 9 |             in_car += change[spot]
+10 |             if in_car > capacity:
+11 |                 return spot
+12 |         return -1
+
+--- 卡 v1：🔀 变式 2「最少要几个座位」（points 3–7 条）
+原题 车有 `capacity` 个座位，问坐不坐得下 → 改成 不给座位数，问这辆车最少要几个座位，才能把所有人都接送完
+题目：一辆车只往东开，`trips` 里每趟是 [人数, 上车地点, 下车地点]（地点在 0 到 1000 之间），到了下车地点就下车。这辆车最少要有几个座位，才能把所有人都接送完？也就是车上最多同时有几个人。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def minSeats(self, trips: list[list[int]]) -> int:
+ 3 |         change = [0] * 1001
+ 4 |         for people, start, end in trips:
+ 5 |             change[start] += people
+ 6 |             change[end] -= people
+ 7 |         in_car = 0
+ 8 |         most = 0
+ 9 |         for spot in range(1001):
+10 |             in_car += change[spot]
+11 |             most = max(most, in_car)
+12 |         return most
+
+--- 卡 v4：🔀 变式 3「有的路段限载」（points 3–7 条）
+原题 整条路上，车都最多坐 `capacity` 个人 → 改成 每个地点的限载不一样：`capacity` 是一排数，到地点 spot 时车上人数不能超过 `capacity[spot]`
+题目：一辆车只往东开，路上有 `len(capacity)` 个地点（编号 0 起），到地点 `spot` 时车上最多坐 `capacity[spot]` 个人。`trips` 里每一项是 [人数, 上车地点, 下车地点]，保证上、下车地点都在 `capacity` 的范围里。同一个地点先下后上。问能不能把所有人都接送完，交出 `True` 或 `False`。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def carPoolingLimits(self, trips: list[list[int]], capacity: list[int]) -> bool:
+ 3 |         change = [0] * 1001
+ 4 |         for people, start, end in trips:
+ 5 |             change[start] += people
+ 6 |             change[end] -= people
+ 7 |         in_car = 0
+ 8 |         for spot in range(len(capacity)):
+ 9 |             in_car += change[spot]
+10 |             if in_car > capacity[spot]:
+11 |                 return False
+12 |         return True
+
+--- 卡 v7：🧭 方向练习 2「挑着接最多赚多少」（points 3–7 条）
+原题 只检查：所有行程都接，座位够不够 → 改成 出租车一次只载一趟，车费 = 人数 × 路程，可以挑着接，问最多赚多少钱
+面试官问：如果每个行程都有车费，不一定全接，问怎么挑才能赚最多钱，你怎么做？
+题目：一辆出租车只往东开，一次只能载一趟行程的客人。`trips` 里每一项 [人数, 上车地点, 下车地点]，每位乘客每走一站付 1 元，所以这趟的车费是 人数 × (下车 - 上车)。下车后可以马上接下一趟（下车地点等于下一趟的上车地点也行）。可以只挑一部分行程，问最多能赚多少元？地点编号不超过 1000。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def maxEarnings(self, trips: list[list[int]]) -> int:
+ 3 |         change = [0] * 1001
+ 4 |         arrive = [[] for _ in range(1001)]
+ 5 |         for people, start, end in trips:
+ 6 |             arrive[end].append((start, people * (end - start)))
+ 7 |         for spot in range(1001):
+ 8 |             if spot > 0:
+ 9 |                 change[spot] = change[spot - 1]
+10 |             for start, fare in arrive[spot]:
+11 |                 change[spot] = max(change[spot], change[start] + fare)
+12 |         return change[1000]
+
+=== ID: ext-determine-whether-matrix-can-be-obtained-by-rotation（原题 1886. 判断矩阵经轮转后是否一致）
+--- 卡 v2：🏢 大厂面试追问「长方形也能转」（points 3–7 条）
+原题 `mat` 和 `target` 都是 n×n 的正方形 → 改成 `mat` 和 `target` 可以是长方形（行数和列数不一样），转一次行数和列数会对调
+面试官问：如果方格表不是正方形，而是长方形（行数和列数不一样）呢？
+题目：给你两个方格表 `mat` 和 `target`，它们可以是长方形（行数和列数不一样，两个表的大小也可以不一样）。每次把 `mat` 顺时针转 90 度，转几次都行，能不能变得和 `target` 一模一样？能就交出 True，不能就交出 False。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def findRotation(self, mat: List[List[int]], target: List[List[int]]) -> bool:
+ 3 |         for times in range(4):
+ 4 |             if mat == target:
+ 5 |                 return True
+ 6 | 
+ 7 |             n = len(mat)
+ 8 |             m = len(mat[0])
+ 9 |             turned = []
+10 |             for r in range(m):
+11 |                 new_row = []
+12 |                 for c in range(n):
+13 |                     new_row.append(mat[n - 1 - c][r])
+14 |                 turned.append(new_row)
+15 |             mat = turned
+16 |         return False
+
+--- 卡 v5：🏢 大厂面试追问 3「大图里找转过的小图」（points 3–7 条）
+原题 只比一次：转 0 到 3 次的 `mat` 里有没有一个和 `target` 一样大、一模一样 → 改成 `mat` 是大表格，`target` 是小方阵：数一数 `mat` 里有多少个同样大小的小块，能由 `target` 转 0 到 3 次得到
+面试官问：如果 `mat` 是一张大图，要数出里面有多少块和 `target` 转过某个角度后一模一样，该怎么做才不重复转很多次？
+题目：给你一个大表格 `mat`（行数、列数随便）和一个小方阵 `target`（n 行 n 列，n 不超过 `mat` 的行数和列数）。在 `mat` 里剪一个 n×n 的小块，如果它等于 `target` 顺时针转 0、1、2 或 3 次中的任何一种样子，就算对上。数一数有几个左上角位置能对上，每个位置只算一次。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def countRotatedWindows(self, mat: List[List[int]], target: List[List[int]]) -> int:
+ 3 |         n = len(target)
+ 4 |         shapes = []
+ 5 |         for times in range(4):
+ 6 |             shapes.append(target)
+ 7 | 
+ 8 |             turned = []
+ 9 |             for r in range(n):
+10 |                 new_row = []
+11 |                 for c in range(n):
+12 |                     new_row.append(target[n - 1 - c][r])
+13 |                 turned.append(new_row)
+14 |             target = turned
+15 |         count = 0
+16 |         for top in range(len(mat) - n + 1):
+17 |             for left in range(len(mat[0]) - n + 1):
+18 |                 window = []
+19 |                 for row in mat[top:top + n]:
+20 |                     window.append(row[left:left + n])
+21 |                 if window in shapes:
+22 |                     count += 1
+23 |         return count
+
+--- 卡 v0：🔀 变式 1「最少转几次」（points 3–7 条）
+原题 问能不能转成 `target`，交出 True 或 False → 改成 交出最少要顺时针转几次才能变成 `target`，怎么转都不行就交出 -1
+题目：给你两个 n 行 n 列的方格表 `mat` 和 `target`。每次可以把 `mat` 顺时针转 90 度。最少转几次，能变得和 `target` 一模一样？一开始就一样，交出 0；怎么转都不行，交出 -1。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def minRotations(self, mat: List[List[int]], target: List[List[int]]) -> int:
+ 3 |         n = len(mat)
+ 4 |         for times in range(4):
+ 5 |             if mat == target:
+ 6 |                 return times
+ 7 | 
+ 8 |             turned = []
+ 9 |             for r in range(n):
+10 |                 new_row = []
+11 |                 for c in range(n):
+12 |                     new_row.append(mat[n - 1 - c][r])
+13 |                 turned.append(new_row)
+14 |             mat = turned
+15 |         return -1
+
+--- 卡 v1：🔀 变式 2「照镜子能变成吗」（points 3–7 条）
+原题 每次把 `mat` 顺时针转 90 度，转几次都行 → 改成 每次把 `mat` 左右翻过来（像照镜子），翻几次都行
+题目：给你两个 n 行 n 列的方格表 `mat` 和 `target`。每次可以把 `mat` 左右翻过来，像照镜子：每一行都倒过来，最左边一列和最右边一列换位置。翻几次都行，能不能变得和 `target` 一模一样？能交出 True，不能交出 False。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def canMirror(self, mat: List[List[int]], target: List[List[int]]) -> bool:
+ 3 |         n = len(mat)
+ 4 |         for times in range(2):
+ 5 |             if mat == target:
+ 6 |                 return True
+ 7 | 
+ 8 |             turned = []
+ 9 |             for r in range(n):
+10 |                 new_row = []
+11 |                 for c in range(n):
+12 |                     new_row.append(mat[r][n - 1 - c])
+13 |                 turned.append(new_row)
+14 |             mat = turned
+15 |         return False
+
+--- 卡 v4：🔀 变式 3「最像的一次」（points 3–7 条）
+原题 只问 `mat` 能不能转成和 `target` 一模一样，交出 `True` 或 `False` → 改成 不要求一模一样，交出转 0 到 3 次的 4 种样子里，最多有几个格子和 `target` 相同
+题目：给你两个 n×n 的方阵 `mat` 和 `target`。把 `mat` 顺时针转 0 次、1 次、2 次、3 次，每种样子都和 `target` 比一比，数数有几个格子上的数相同。交出这 4 种样子里最大的那个相同格子数。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def bestMatch(self, mat: List[List[int]], target: List[List[int]]) -> int:
+ 3 |         n = len(mat)
+ 4 |         best = 0
+ 5 |         for times in range(4):
+ 6 |             same = 0
+ 7 |             for r in range(n):
+ 8 |                 for c in range(n):
+ 9 |                     if mat[r][c] == target[r][c]:
+10 |                         same += 1
+11 |             best = max(best, same)
+12 | 
+13 |             turned = []
+14 |             for r in range(n):
+15 |                 new_row = []
+16 |                 for c in range(n):
+17 |                     new_row.append(mat[n - 1 - c][r])
+18 |                 turned.append(new_row)
+19 |             mat = turned
+20 |         return best
+
+--- 卡 v7：🧭 方向练习 2「一排数最少轮转几次」（points 3–7 条）
+原题 把方阵顺时针转 90 度，转几次都行，问能不能变成 target → 改成 方阵变成一排数：每次向右轮转 1 位，问最少轮转几次能变成 target
+面试官问：如果不是方阵，而是一排数每次向右轮转 1 位，问最少轮转几次能变成另一排，你怎么做？
+题目：`mat` 和 `target` 是两排整数。每一次把 `mat` 向右轮转 1 位（最后一个数跑到最前面），轮转几次都行。交出最少要轮转几次才能让 `mat` 和 `target` 一模一样（不用轮转就一样，交出 0）；怎么轮转都不行，交出 -1。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def minRotation(self, mat: List[int], target: List[int]) -> int:
+ 3 |         n = len(mat)
+ 4 |         for times in range(n):
+ 5 |             if mat == target:
+ 6 |                 return times
+ 7 | 
+ 8 |             turned = []
+ 9 |             for c in range(n):
+10 |                 turned.append(mat[c - 1])
+11 |             mat = turned
+12 |         return -1
+
+=== ID: ext-spiral-matrix-iii（原题 885. 螺旋矩阵 III）
+--- 卡 v5：🏢 大厂面试追问 3「这一格是第几个」（points 3–7 条）
+原题 按走到的先后，交出方格里每一格的坐标 → 改成 不要整条路线，只给你几个要查的格子，交出每个格子是第几个被走到的（起点是第 1 个）
+面试官问：如果方格特别大，只想知道几个格子各是第几个被走到的，该怎么做才不用把整条路线存下来？
+题目：还是从第 `rStart` 行、第 `cStart` 列出发，面朝东顺时针一圈圈往外绕着走。再给你一串方格里的格子 `cells`（可能有重复），请按 `cells` 的顺序，交出每个格子是第几个被走到的（走到外面的不算，起点是第 1 个）。要求不能把走过的格子都存下来。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def spiralRanks(self, rows: int, cols: int, rStart: int, cStart: int, cells: list[list[int]]) -> list[int]:
+ 3 | 
+ 4 |         directions = [[0, 1], [1, 0], [0, -1], [-1, 0]]
+ 5 |         ranks = {}
+ 6 |         for r, c in cells:
+ 7 |             ranks[(r, c)] = 0
+ 8 |         seen = 1
+ 9 |         if (rStart, cStart) in ranks:
+10 |             ranks[(rStart, cStart)] = 1
+11 |         row = rStart
+12 |         col = cStart
+13 |         steps = 1
+14 |         facing = 0
+15 |         while seen < rows * cols:
+16 | 
+17 |             for _ in range(2):
+18 |                 row_step = directions[facing][0]
+19 |                 col_step = directions[facing][1]
+20 |                 for _ in range(steps):
+21 |                     row += row_step
+22 |                     col += col_step
+23 |                     if 0 <= row < rows and 0 <= col < cols:
+24 |                         seen += 1
+25 |                         if (row, col) in ranks:
+26 |                             ranks[(row, col)] = seen
+27 |                 facing = (facing + 1) % 4
+28 |             steps += 1
+29 |         answer = []
+30 |         for r, c in cells:
+31 |             answer.append(ranks[(r, c)])
+32 |         return answer
+
+--- 卡 v0：🔀 变式 1「逆时针绕圈」（points 3–7 条）
+原题 面朝东出发，往右转着绕（顺时针）：东、南、西、北 → 改成 面朝东出发，往左转着绕（逆时针）：东、北、西、南
+题目：方格有 `rows` 行、`cols` 列，从第 `rStart` 行、第 `cStart` 列出发，面朝东。这次往左转着绕（逆时针）：东、北、西、南轮流换，步数还是 1、1、2、2、3、3……走到方格外面也照样走。按走到的先后，交出方格里每一格的坐标。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def spiralMatrixIII(self, rows: int, cols: int, rStart: int, cStart: int) -> list[list[int]]:
+ 3 | 
+ 4 |         directions = [[0, 1], [-1, 0], [0, -1], [1, 0]]
+ 5 |         answer = [[rStart, cStart]]
+ 6 |         row = rStart
+ 7 |         col = cStart
+ 8 |         steps = 1
+ 9 |         facing = 0
+10 |         while len(answer) < rows * cols:
+11 | 
+12 |             for _ in range(2):
+13 |                 row_step = directions[facing][0]
+14 |                 col_step = directions[facing][1]
+15 |                 for _ in range(steps):
+16 |                     row += row_step
+17 |                     col += col_step
+18 |                     if 0 <= row < rows and 0 <= col < cols:
+19 |                         answer.append([row, col])
+20 |                 facing = (facing + 1) % 4
+21 |             steps += 1
+22 |         return answer
+
+--- 卡 v4：🔀 变式 3「绕过石头」（points 3–7 条）
+原题 方格里的每个格子走到了都要记下来 → 改成 方格里有一些放着石头的格子，走到石头的格子不记（但照样走过去）
+题目：方格有 `rows` 行 `cols` 列，从第 `rStart` 行、第 `cStart` 列出发，面朝东，顺时针一圈圈往外绕着走。方格里有些格子放着石头，`walls` 是它们的坐标 [行, 列]；走到石头的格子不记，但照样往前走。保证石头都在方格里、不重复，起点不是石头。按走到的先后，交出所有没有石头的格子的坐标。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def spiralWithWalls(self, rows: int, cols: int, rStart: int, cStart: int, walls: list[list[int]]) -> list[list[int]]:
+ 3 | 
+ 4 |         directions = [[0, 1], [1, 0], [0, -1], [-1, 0]]
+ 5 |         answer = [[rStart, cStart]]
+ 6 |         row = rStart
+ 7 |         col = cStart
+ 8 |         steps = 1
+ 9 |         facing = 0
+10 |         while len(answer) < rows * cols - len(walls):
+11 | 
+12 |             for _ in range(2):
+13 |                 row_step = directions[facing][0]
+14 |                 col_step = directions[facing][1]
+15 |                 for _ in range(steps):
+16 |                     row += row_step
+17 |                     col += col_step
+18 |                     if 0 <= row < rows and 0 <= col < cols and [row, col] not in walls:
+19 |                         answer.append([row, col])
+20 |                 facing = (facing + 1) % 4
+21 |             steps += 1
+22 |         return answer
+
+--- 卡 v6：🧭 方向练习 1「从角上往里读」（points 3–7 条）
+原题 从中间的一格出发，一圈比一圈大地往外绕，交出走到的每一格的坐标 → 改成 给你一张写满数字的方格表，从一个角出发，顺时针一圈圈往里绕，把走到的数按顺序读出来
+面试官问：如果不是从中间往外绕，而是给你一张写满数字的方格表，要从某个角出发顺时针一圈圈往里读出来，你怎么改？
+题目：给你一张 `matrix`（每格有一个数）和一个角 `corner`：0 是左上角，1 是右上角，2 是右下角，3 是左下角。从这个角出发，沿着边顺时针一圈圈往里走（左上角先往右，右上角先往下，右下角先往左，左下角先往上），把走到的数按顺序读出来，交出一个列表。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def spiralFromCorner(self, matrix: list[list[int]], corner: int) -> list[int]:
+ 3 | 
+ 4 |         directions = [[0, 1], [1, 0], [0, -1], [-1, 0]]
+ 5 |         rows = len(matrix)
+ 6 |         cols = len(matrix[0])
+ 7 |         row = 0 if corner in [0, 1] else rows - 1
+ 8 |         col = 0 if corner in [0, 3] else cols - 1
+ 9 |         facing = corner
+10 |         answer = []
+11 |         seen = set()
+12 |         while len(answer) < rows * cols:
+13 |             answer.append(matrix[row][col])
+14 |             seen.add((row, col))
+15 |             nr = row + directions[facing][0]
+16 |             nc = col + directions[facing][1]
+17 |             if not (0 <= nr < rows and 0 <= nc < cols) or (nr, nc) in seen:
+18 |                 facing = (facing + 1) % 4
+19 |             row_step = directions[facing][0]
+20 |             col_step = directions[facing][1]
+21 |             row += row_step
+22 |             col += col_step
+23 |         return answer
+
+=== ID: ext-spiral-matrix-iv（原题 2326. 螺旋矩阵 IV）
+--- 卡 v5：🏢 大厂面试追问 3「从中心往外填」（points 3–7 条）
+原题 车厢从左上角起，顺时针一圈圈往里填，第 1 个数在左上角 → 改成 车厢从最中心的格子起，倒着往外填：第 1 个数放在往里爬时最后到的那格，一圈圈往外，用完为止
+面试官问：如果数要从最中心开始，倒着一圈圈往外填，而链表只能从头读，该怎么确定哪个数放哪一格？
+题目：给你 `m`、`n` 和一条链表 `head`（节点数不超过 m×n）。想象蜗牛从左上角顺时针一圈圈往里爬，最后一个到的格子叫中心。现在把链表的数从中心开始、沿着这条路线倒着往外填：第 1 个数放中心，第 2 个数放倒数第 2 个到的格子……链表用完就停，没填的格子写 -1。交出方格纸。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def spiralMatrix(self, m: int, n: int, head: ListNode | None) -> list[list[int]]:
+ 3 |         grid = []
+ 4 |         for r in range(m):
+ 5 |             grid.append([-1] * n)
+ 6 | 
+ 7 |         moves = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+ 8 |         turn = 0
+ 9 |         row = 0
+10 |         col = 0
+11 |         for step in range(m * n):
+12 |             grid[row][col] = step
+13 |             next_row = row + moves[turn][0]
+14 |             next_col = col + moves[turn][1]
+15 |             outside = next_row < 0 or next_row >= m or next_col < 0 or next_col >= n
+16 |             if outside or grid[next_row][next_col] != -1:
+17 |                 turn = (turn + 1) % 4
+18 |                 next_row = row + moves[turn][0]
+19 |                 next_col = col + moves[turn][1]
+20 |             row = next_row
+21 |             col = next_col
+22 | 
+23 |         values = []
+24 |         node = head
+25 |         while node is not None:
+26 |             values.append(node.val)
+27 |             node = node.next
+28 |         for r in range(m):
+29 |             for c in range(n):
+30 |                 index = m * n - 1 - grid[r][c]
+31 |                 if index < len(values):
+32 |                     grid[r][c] = values[index]
+33 |                 else:
+34 |                     grid[r][c] = -1
+35 |         return grid
+
+--- 卡 v1：🔀 变式 2「车厢循环填满」（points 3–7 条）
+原题 车厢用完就停下，没填到的格子写 -1 → 改成 车厢用完了就回到第一节接着用，一直填到表格每一格都写满
+题目：给你 `m`、`n` 和一串链表车厢 `head`（至少一节）。还是从左上角开始按顺时针一圈圈往里绕，把车厢里的数填进 m 行 n 列的表格。车厢用完了，就回到第一节接着用，一直填到每一格都写满；表格先满了，多的车厢就不用了。交出表格。
+答案代码（行号就是 lines 要写的）：
+ 1 | 
+ 2 | 
+ 3 | 
+ 4 | 
+ 5 | 
+ 6 | class Solution:
+ 7 |     def spiralMatrixRepeat(self, m: int, n: int, head: ListNode | None) -> list[list[int]]:
+ 8 |         grid = []
+ 9 |         for r in range(m):
+10 |             grid.append([-1] * n)
+11 | 
+12 |         moves = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+13 |         turn = 0
+14 |         row = 0
+15 |         col = 0
+16 |         node = head
+17 |         for step in range(m * n):
+18 |             grid[row][col] = node.val
+19 |             node = node.next
+20 |             if node is None:
+21 |                 node = head
+22 |             next_row = row + moves[turn][0]
+23 |             next_col = col + moves[turn][1]
+24 |             outside = next_row < 0 or next_row >= m or next_col < 0 or next_col >= n
+25 |             if outside or grid[next_row][next_col] != -1:
+26 |                 turn = (turn + 1) % 4
+27 |                 next_row = row + moves[turn][0]
+28 |                 next_col = col + moves[turn][1]
+29 |             row = next_row
+30 |             col = next_col
+31 |         return grid
+
+--- 卡 v4：🔀 变式 3「每一圈的和」（points 3–7 条）
+原题 交出填好数字的方格纸 → 改成 不交出方格纸，交出每一圈（最外圈、往里一圈……）的数加起来各是多少
+题目：把链表 `head` 里的数（每个数在 0 到 1000 之间，链表不会比格子多）从左上角开始，按顺时针一圈圈往里绕的顺序填进 `m` 行 `n` 列的表格。表格最外面一圈是第 0 圈，往里一圈是第 1 圈，依此类推。交出一排数：第 0 圈的数加起来，第 1 圈的数加起来……
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def spiralRingSums(self, m: int, n: int, head: ListNode | None) -> list[int]:
+ 3 |         grid = []
+ 4 |         for r in range(m):
+ 5 |             grid.append([-1] * n)
+ 6 |         ring_sums = [0] * ((min(m, n) + 1) // 2)
+ 7 | 
+ 8 |         moves = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+ 9 |         turn = 0
+10 |         row = 0
+11 |         col = 0
+12 |         node = head
+13 |         while node is not None:
+14 |             grid[row][col] = node.val
+15 |             ring = min(row, col, m - 1 - row, n - 1 - col)
+16 |             ring_sums[ring] += node.val
+17 |             node = node.next
+18 |             next_row = row + moves[turn][0]
+19 |             next_col = col + moves[turn][1]
+20 |             outside = next_row < 0 or next_row >= m or next_col < 0 or next_col >= n
+21 |             if outside or grid[next_row][next_col] != -1:
+22 |                 turn = (turn + 1) % 4
+23 |                 next_row = row + moves[turn][0]
+24 |                 next_col = col + moves[turn][1]
+25 |             row = next_row
+26 |             col = next_col
+27 |         return ring_sums
+
+--- 卡 v6：🧭 方向练习 1「螺旋着把数读出来」（points 3–7 条）
+原题 是把链表里的数一个个填进方格纸，并且用「格子是 -1」当作还没写过的记号 → 改成 反过来：给你一张写好数的方格纸，顺时针一圈圈往里读成一个列表；-1 是空格不读，走过的格子另外用 `visited` 表记
+面试官问：如果反过来，给你一张写好数的方格纸，要把里面的数按螺旋的顺序读成一个列表，而且 -1 是空格不能读，你怎么做？
+题目：给你一张 `grid`，有 m 行 n 列，格子里是整数，其中 -1 表示空格子。从左上角出发，先往右走，碰到边或者走过的格子就右转，一圈圈往里走遍所有格子。把走到的、不是空格子的数按顺序读成一个列表交出。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def spiralRead(self, grid: list[list[int]]) -> list[int]:
+ 3 |         m = len(grid)
+ 4 |         n = len(grid[0])
+ 5 |         visited = []
+ 6 |         for r in range(m):
+ 7 |             visited.append([False] * n)
+ 8 | 
+ 9 |         moves = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+10 |         turn = 0
+11 |         row = 0
+12 |         col = 0
+13 |         result = []
+14 |         for _ in range(m * n):
+15 |             visited[row][col] = True
+16 |             if grid[row][col] != -1:
+17 |                 result.append(grid[row][col])
+18 |             next_row = row + moves[turn][0]
+19 |             next_col = col + moves[turn][1]
+20 |             outside = next_row < 0 or next_row >= m or next_col < 0 or next_col >= n
+21 |             if outside or visited[next_row][next_col]:
+22 |                 turn = (turn + 1) % 4
+23 |                 next_row = row + moves[turn][0]
+24 |                 next_col = col + moves[turn][1]
+25 |             row = next_row
+26 |             col = next_col
+27 |         return result
+
+=== ID: ext-add-digits（原题 258. 各位相加）
+--- 卡 v5：🏢 大厂面试追问 3「一位一位到的各位相加」（points 3–7 条）
+原题 数是一个整数 `num`，一次给全，只交出最后各位相加加到只剩一位的结果 → 改成 数特别长，只给你一串数字字符，一位一位地到，每到一位就说出「到现在为止这个数」各位相加到只剩一位的结果
+面试官问：如果这个数特别长，数字一位一位地到，每到一位就要说出现在的结果，怎么不用每次从头加一遍？
+题目：有一个特别长的非负整数（最多 10 万位），写成数字字符串 `digits`，数字一位一位依次到达。每到一位，就要说出「到现在为止收到的这个数」不停各位相加、直到只剩一位数的结果（前面的 0 照样算数，全是 0 时结果是 0）。按顺序交出每次说出的结果。不能每次都把整个数重新加一遍。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def rootAfterEach(self, digits: str) -> list[int]:
+ 3 |         answer = []
+ 4 |         root = 0
+ 5 |         for ch in digits:
+ 6 |             num = root * 10 + int(ch)
+ 7 |             while num >= 10:
+ 8 | 
+ 9 |                 total = 0
+10 |                 while num > 0:
+11 |                     total += num % 10
+12 |                     num = num // 10
+13 |                 num = total
+14 |             root = num
+15 |             answer.append(root)
+16 |         return answer
+
+--- 卡 v0：🔀 变式 1「各位相乘」（points 3–7 条）
+原题 把各位上的数字加起来，一直加到只剩一位数 → 改成 把各位上的数字乘起来，一直乘到只剩一位数
+题目：给你一个不小于 0 的整数 `num`。把它各位上的数字乘起来，得到一个新数；新数要是不止一位，就接着把它的各位乘起来，直到只剩一位数，交出这个一位数。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def multiplyDigits(self, num: int) -> int:
+ 3 |         while num >= 10:
+ 4 | 
+ 5 |             total = 1
+ 6 |             while num > 0:
+ 7 |                 total *= num % 10
+ 8 |                 num = num // 10
+ 9 |             num = total
+10 |         return num
+
+--- 卡 v1：🔀 变式 2「要加几轮」（points 3–7 条）
+原题 交出最后剩下的那个一位数 → 改成 交出一共要加几轮，才能变成一位数
+题目：给你一个不小于 0 的整数 `num`。把它各位上的数字加起来算一轮；结果不止一位，就再加一轮，直到只剩一位数。这次不交出那个一位数，而是交出一共加了几轮（本来就是一位数，就是 0 轮）。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def addDigitsRounds(self, num: int) -> int:
+ 3 |         rounds = 0
+ 4 |         while num >= 10:
+ 5 | 
+ 6 |             total = 0
+ 7 |             while num > 0:
+ 8 |                 total += num % 10
+ 9 |                 num = num // 10
+10 |             num = total
+11 |             rounds += 1
+12 |         return rounds
+
+--- 卡 v6：🧭 方向练习 1「只加固定的 k 轮」（points 3–7 条）
+原题 一直加到只剩一位数才停，要加几轮由这个数自己决定 → 改成 不看还剩几位：规定好只加 `k` 轮，把第 `k` 轮加完以后的数交出来
+面试官问：如果不要一直加到只剩一位数，而是只做固定的 k 轮「各位相加」，然后交出结果，你怎么改？
+题目：给你一个不小于 0 的整数 `num` 和一个整数 `k`（0 到 20）。把 `num` 各位上的数字加起来得到一个新数，这算一轮；新数接着做下一轮，一共只做 `k` 轮，交出 `k` 轮之后的数。比如 38 做 1 轮是 11，做 2 轮是 2。`k` 是 0 就一轮也不做，交出 `num` 本身。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def addDigitsK(self, num: int, k: int) -> int:
+ 3 |         for _ in range(k):
+ 4 |             total = 0
+ 5 |             while num > 0:
+ 6 |                 total += num % 10
+ 7 |                 num = num // 10
+ 8 |             num = total
+ 9 |         return num
+
+=== ID: ext-ugly-number（原题 263. 丑数）
+--- 卡 v6：🧭 方向练习 1「只含一种质因数」（points 3–7 条）
+原题 判断 `n` 是不是只用 2、3、5 相乘得到的丑数，交出 True 或 False → 改成 看 `n` 是不是只含一种质因数（8、9、49 都是，12 不是）：是就交出这个质数，不是就交出 -1
+面试官问：如果不只是判断丑数，而是问：一个数是不是只含一种质因数？是的话它含的是哪个质数？
+题目：给你一个正整数 `n`。如果 `n` 大于 1，并且它只含一种质因数（也就是它是某个质数的若干次方，比如 8 = 2×2×2、49 = 7×7，质数 97 也算），就交出这个质数；否则（比如 12 = 2×2×3 含两种质因数，或者 `n` 是 1）交出 -1。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def onlyPrime(self, n: int) -> int:
+ 3 |         if n <= 1:
+ 4 |             return -1
+ 5 |         factor = 2
+ 6 |         while factor * factor <= n and n % factor != 0:
+ 7 |             factor += 1
+ 8 |         if n % factor != 0:
+ 9 |             factor = n
+10 |         while n % factor == 0:
+11 |             n = n // factor
+12 |         if n == 1:
+13 |             return factor
+14 |         return -1
+
+=== ID: ext-sum-of-digits-of-string-after-convert（原题 1945. 字符串转化后的各位数字之和）
+--- 卡 v2：🏢 大厂面试追问「特别长的字母串」（points 3–7 条）
+原题 `s` 不长（最多 100 个字母），拼出来的数可以直接用 `int(digits)` 变成整数来算 → 改成 `s` 可能特别长（10 万个字母），拼出来的数有 20 万位，不能再把它变成整数来算
+面试官问：如果 `s` 特别长，有 10 万个字母，拼出来的数有 20 万位，还能这样算吗？
+题目：给你一串小写字母 `s`（可能特别长，比如 10 万个字母）和一个数 `k`（至少是 1）。规则和原题一样：字母换成号码（a 是 1，z 是 26）按顺序拼起来，把各位数字加起来换成这个和，一共做 `k` 次，交出结果。拼出来的数太长，不能真的把它变成一个整数来算。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def getLucky(self, s: str, k: int) -> int:
+ 3 |         number = 0
+ 4 |         for letter in s:
+ 5 |             position = ord(letter) - ord('a') + 1
+ 6 |             number += position // 10 + position % 10
+ 7 |         for step in range(k - 1):
+ 8 |             total = 0
+ 9 |             for d in str(number):
+10 |                 total += int(d)
+11 |             number = total
+12 |         return number
+
+--- 卡 v6：🧭 方向练习 1「26 进制再各位相加」（points 3–7 条）
+原题 字母换成号码后一个一个拼在一起（ab 拼成 12） → 改成 字母串当成 26 进制数来读（a 是 1，z 是 26，左边是高位），读出的整数再各位相加 `k` 次
+面试官问：如果字母不是各自换成号码再拼起来，而是把整串字母当成 26 进制的数来读，你怎么改？
+题目：给你一个小写字母串 `s` 和一个整数 `k`。先把 `s` 当成 26 进制的数读成一个整数：a 是 1，b 是 2……z 是 26，左边的字母是高位，比如 ab 就是 1×26+2=28。然后把这个整数的各位数字加起来，正好加 `k` 次，交出最后的结果。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def getLucky(self, s: str, k: int) -> int:
+ 3 |         number = 0
+ 4 |         for letter in s:
+ 5 |             position = ord(letter) - ord('a') + 1
+ 6 |             number = number * 26 + position
+ 7 |         for step in range(k):
+ 8 |             total = 0
+ 9 |             for d in str(number):
+10 |                 total += int(d)
+11 |             number = total
+12 |         return number
+
+--- 卡 v8：🧭 方向练习 3「同一串数字有几种拼法」（points 3–7 条）
+原题 字母串顺着换成数字串，只有一种换法（ab 换成 12） → 改成 反过来问：同样的数字串（12）能由多少个不同的字母串拼出来（ab 和 l 都行）
+面试官问：如果反过来：给你的字母串换成数字串以后，问有多少个不同的字母串能换成同样的数字串？
+题目：把小写字母串换成数字串的规则是：a 是 1，b 是 2……z 是 26，号码拼在一起，比如 ab 变成 12。但反过来，12 既可能来自 ab，也可能来自 l。给你一个字母串 `s`，交出一共有多少个不同的字母串，换成的数字串和 `s` 换成的一样（`s` 自己也算一个）。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def sameDigits(self, s: str) -> int:
+ 3 |         digits = ''
+ 4 |         for letter in s:
+ 5 |             position = ord(letter) - ord('a') + 1
+ 6 |             digits += str(position)
+ 7 |         ways = [0] * (len(digits) + 1)
+ 8 |         ways[0] = 1
+ 9 |         for i in range(1, len(digits) + 1):
+10 |             if digits[i - 1] != '0':
+11 |                 ways[i] += ways[i - 1]
+12 |             if i >= 2 and 10 <= int(digits[i - 2:i]) <= 26:
+13 |                 ways[i] += ways[i - 2]
+14 |         return ways[len(digits)]
+

@@ -1,0 +1,985 @@
+=== ID: copy-linked-list-with-random-pointer（原题 138. 随机链表的复制）
+--- 卡 v6：🧭 方向练习 1「把火车当成图来复制」（points 3–7 条）
+原题 旧火车只有一条线，顺着 `next` 一节一节走，两遍就能复制完 → 改成 没有一条线可走了：每节的 `next` 和 `random` 指着的车厢都是它的邻居，是一张图
+面试官问：如果每个节点不再只有两根固定的绳，而是一张图里的任意多个邻居，你还能复制整张图吗？
+题目：把旧火车看成一张图：每节车厢的 `next` 和 `random` 指着的车厢，都是它的邻居（两根绳指着同一节，只算一个邻居）。请复制整张图：每个节点造一个新节点，新节点的 `neighbors` 里放邻居的复制品。复制完后交出新图的邻接表：每节写成 [数字, 邻居们的数字（从小到大）]，整张表按数字从小到大排。保证车厢里的数字各不相同。例子里 `head` 每节写成 [数字, 随便绳指向第几节]，没有绳写 None。
+答案代码（行号就是 lines 要写的）：
+ 1 | """
+ 2 | 
+ 3 | class Node:
+ 4 |     def __init__(self, x: int, next: 'Node' = None, random: 'Node' = None):
+ 5 |         self.val = int(x)
+ 6 |         self.next = next
+ 7 |         self.random = random
+ 8 |         self.neighbors = []
+ 9 | """
+10 | 
+11 | class Solution:
+12 |     def copyGraph(self, head: 'Optional[Node]') -> List[List]:
+13 |         oldToCopy = {None: None}
+14 | 
+15 |         stack = [head]
+16 |         while stack:
+17 |             cur = stack.pop()
+18 |             if cur in oldToCopy:
+19 |                 continue
+20 |             copy = Node(cur.val)
+21 |             oldToCopy[cur] = copy
+22 |             stack.append(cur.next)
+23 |             stack.append(cur.random)
+24 | 
+25 |         for cur, copy in oldToCopy.items():
+26 |             if cur:
+27 |                 for nb in {cur.next, cur.random}:
+28 |                     if nb:
+29 |                         copy.neighbors.append(oldToCopy[nb])
+30 | 
+31 |         table = []
+32 |         for copy in oldToCopy.values():
+33 |             if copy:
+34 |                 table.append([copy.val, sorted(nb.val for nb in copy.neighbors)])
+35 |         return sorted(table)
+
+--- 卡 v7：🧭 方向练习 2「先岔路后主线地展开」（points 3–7 条）
+原题 照着旧火车造新火车，新车厢的连法和旧的一模一样（`next` 连 `next`，`random` 连 `random`） → 改成 把 `random` 当成通往「子车厢」的岔路：新火车是一条线，按「先走完岔路，再回来接着走」的顺序排
+面试官问：如果每个节点除了 next 还有一个 child 指向另一条子链表，要把它们展开成一条新链表，你怎么做？
+题目：每节车厢除了 `next`，还有一根 `random`。把 `random` 看成通向「子车厢」的岔路。请从 `head` 出发，按这个规矩走遍所有车厢：到一节车厢先记下它，然后先走完它的 `random` 那条岔路，再回来走它的 `next`；走过的车厢不再重复记。把每节车厢复制一份，按这个顺序排成一条新火车，交出新火车里的数字。例子里每节写成 [数字, 随便绳指向第几节]，没有绳写 None。
+答案代码（行号就是 lines 要写的）：
+ 1 | """
+ 2 | 
+ 3 | class Node:
+ 4 |     def __init__(self, x: int, next: 'Node' = None, random: 'Node' = None):
+ 5 |         self.val = int(x)
+ 6 |         self.next = next
+ 7 |         self.random = random
+ 8 |         self.neighbors = []
+ 9 | """
+10 | 
+11 | class Solution:
+12 |     def flattenCopy(self, head: 'Optional[Node]') -> List[int]:
+13 |         oldToCopy = {None: None}
+14 | 
+15 |         cur = head
+16 |         while cur:
+17 |             copy = Node(cur.val)
+18 |             oldToCopy[cur] = copy
+19 |             cur = cur.next
+20 | 
+21 |         dummy = Node(0)
+22 |         tail = dummy
+23 |         seen = {None}
+24 |         stack = [head]
+25 |         while stack:
+26 |             cur = stack.pop()
+27 |             if cur in seen:
+28 |                 continue
+29 |             seen.add(cur)
+30 |             tail.next = oldToCopy[cur]
+31 |             tail = tail.next
+32 |             stack.append(cur.next)
+33 |             stack.append(cur.random)
+34 | 
+35 |         res = []
+36 |         cur = dummy.next
+37 |         while cur:
+38 |             res.append(cur.val)
+39 |             cur = cur.next
+40 |         return res
+
+=== ID: add-two-numbers（原题 2. 两数相加）
+--- 卡 v3：🏢 大厂面试追问 2「三个数相加」（points 3–7 条）
+原题 只有两个数相加，每一位最多加两个数字和进位 → 改成 三个数相加（三条链表，数字都是倒着存的），进位最大会变成 2
+面试官问：如果一次要把三个数加起来，进位会不会变成 2？代码要怎么改？
+题目：给你三条链表 `l1`、`l2`、`l3`，每条链表倒着存一个数（个位在最前面，每节一个 0 到 9 的数字，除了 0 本身，最高位不是 0）。把这三个数加起来，和也倒着存成链表，交出它的车头。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def addThreeNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode], l3: Optional[ListNode]) -> Optional[ListNode]:
+ 3 |         dummy = ListNode(0)
+ 4 |         cur = dummy
+ 5 | 
+ 6 |         carry = 0
+ 7 |         while l1 or l2 or l3 or carry:
+ 8 |             if l1:
+ 9 |                 v1=l1.val
+10 |             else:
+11 |                 v1=0
+12 |             if l2:
+13 |                 v2=l2.val
+14 |             else:
+15 |                 v2=0
+16 |             if l3:
+17 |                 v3=l3.val
+18 |             else:
+19 |                 v3=0
+20 | 
+21 |             val = v1 + v2 + v3 + carry
+22 |             carry = val // 10
+23 |             val = val % 10
+24 |             cur.next = ListNode(val)
+25 | 
+26 |             cur = cur.next
+27 |             if l1:
+28 |                 l1=l1.next
+29 |             else:
+30 |                 l1=None
+31 |             if l2:
+32 |                 l2=l2.next
+33 |             else:
+34 |                 l2=None
+35 |             if l3:
+36 |                 l3=l3.next
+37 |             else:
+38 |                 l3=None
+39 | 
+40 |         return dummy.next
+
+--- 卡 v0：🔀 变式 1「二进制相加」（points 3–7 条）
+原题 两个数是平常的十进制数，每一位是 0 到 9，满十进一 → 改成 两个数是二进制数，每一位只有 0 或 1，满二进一
+题目：两个二进制数（每一位只有 0 或 1，满 2 就进 1）各自倒着存在链表 `l1`、`l2` 里，最低位在最前面。把它们加起来，和也写成二进制、倒着存成链表交出来。比如 [1, 1] 是二进制的 11，也就是 3。
+答案代码（行号就是 lines 要写的）：
+ 1 | 
+ 2 | 
+ 3 | 
+ 4 | 
+ 5 | 
+ 6 | 
+ 7 | class Solution:
+ 8 |     def addBinary(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:
+ 9 |         dummy = ListNode(0)
+10 |         cur = dummy
+11 | 
+12 |         carry = 0
+13 |         while l1 or l2 or carry:
+14 |             if l1:
+15 |                 v1=l1.val
+16 |             else:
+17 |                 v1=0
+18 |             if l2:
+19 |                 v2=l2.val
+20 |             else:
+21 |                 v2=0
+22 | 
+23 | 
+24 |             val = v1 + v2 + carry
+25 |             carry = val // 2
+26 |             val = val % 2
+27 |             cur.next = ListNode(val)
+28 | 
+29 | 
+30 |             cur = cur.next
+31 |             if l1:
+32 |                 l1=l1.next
+33 |             else:
+34 |                 l1=None
+35 |             if l2:
+36 |                 l2=l2.next
+37 |             else:
+38 |                 l2=None
+39 | 
+40 |         return dummy.next
+
+--- 卡 v4：🔀 变式 3「链表数加整数」（points 3–7 条）
+原题 两个数都存在链表里，一位一位相加 → 改成 一个数存在链表里，另一个是普通整数 `k`，一位一位加上去
+题目：给你一条链表的车头 `l1`，它倒着存一个数（个位在最前面，每节一个 0 到 9 的数字，除了 0 本身，最高位不是 0），还有一个普通整数 `k`（不小于 0）。把这个数加上 `k`，和也倒着存成链表，交出它的车头。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def addToNumber(self, l1: Optional[ListNode], k: int) -> Optional[ListNode]:
+ 3 |         dummy = ListNode(0)
+ 4 |         cur = dummy
+ 5 | 
+ 6 |         carry = 0
+ 7 |         while l1 or k or carry:
+ 8 |             if l1:
+ 9 |                 v1=l1.val
+10 |             else:
+11 |                 v1=0
+12 |             v2 = k % 10
+13 |             k = k // 10
+14 | 
+15 |             val = v1 + v2 + carry
+16 |             carry = val // 10
+17 |             val = val % 10
+18 |             cur.next = ListNode(val)
+19 | 
+20 |             cur = cur.next
+21 |             if l1:
+22 |                 l1=l1.next
+23 |             else:
+24 |                 l1=None
+25 | 
+26 |         return dummy.next
+
+--- 卡 v6：🧭 方向练习 1「数加上倒过来的自己」（points 3–7 条）
+原题 两个数各自存在一条链表里，一位一位相加 → 改成 只有一个数 `l1`，把它和「各位倒过来的自己」相加
+面试官问：如果链表里只有一个数，要把它加上各位倒过来的自己，不能转成整数，怎么做？
+题目：一个数倒着存在链表 `l1` 里（个位在最前面）。请把它和「各位数字倒过来的自己」相加，和也倒着存成链表。比如 [2, 4, 3] 表示 342，各位倒过来是 243，342 + 243 = 585，交出 [5, 8, 5]。保证 `l1` 没有多余的高位 0（数 0 本身除外）。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def addWithReverse(self, l1: Optional[ListNode]) -> Optional[ListNode]:
+ 3 |         l2 = None
+ 4 |         walk = l1
+ 5 |         while walk:
+ 6 |             l2 = ListNode(walk.val, l2)
+ 7 |             walk = walk.next
+ 8 | 
+ 9 |         dummy = ListNode(0)
+10 |         cur = dummy
+11 | 
+12 |         carry = 0
+13 |         while l1 or l2 or carry:
+14 |             if l1:
+15 |                 v1=l1.val
+16 |             else:
+17 |                 v1=0
+18 |             if l2:
+19 |                 v2=l2.val
+20 |             else:
+21 |                 v2=0
+22 | 
+23 | 
+24 |             val = v1 + v2 + carry
+25 |             carry = val // 10
+26 |             val = val % 10
+27 |             cur.next = ListNode(val)
+28 | 
+29 | 
+30 |             cur = cur.next
+31 |             if l1:
+32 |                 l1=l1.next
+33 |             else:
+34 |                 l1=None
+35 |             if l2:
+36 |                 l2=l2.next
+37 |             else:
+38 |                 l2=None
+39 | 
+40 |         return dummy.next
+
+--- 卡 v7：🧭 方向练习 2「两个链表数相减」（points 3–7 条）
+原题 两个数相加，这一位满十就进 1 → 改成 两个数相减（大的减小的），这一位不够减就向高位借 1，把借来的 10 加回这一位
+面试官问：如果不是两数相加，而是两个链表里的数相减（大的减小的），并且不能转成整数，你怎么做？
+题目：两个非负整数各自倒着存在链表 `l1`、`l2` 里（个位在最前面），没有多余的高位 0（数 0 本身除外），并且 `l1` 表示的数不比 `l2` 小。请算出 `l1` 减 `l2`，差也倒着存成链表，高位不要有多余的 0（差是 0 就交出 [0]）。不能把链表转成整数。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def subtractTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:
+ 3 |         dummy = ListNode(0)
+ 4 |         cur = dummy
+ 5 |         last = dummy
+ 6 | 
+ 7 |         borrow = 0
+ 8 |         while l1 or l2 or borrow:
+ 9 |             if l1:
+10 |                 v1=l1.val
+11 |             else:
+12 |                 v1=0
+13 |             if l2:
+14 |                 v2=l2.val
+15 |             else:
+16 |                 v2=0
+17 | 
+18 | 
+19 |             val = v1 - v2 - borrow
+20 |             if val < 0:
+21 |                 val += 10
+22 |                 borrow = 1
+23 |             else:
+24 |                 borrow = 0
+25 |             cur.next = ListNode(val)
+26 | 
+27 | 
+28 |             cur = cur.next
+29 |             if val:
+30 |                 last = cur
+31 |             if l1:
+32 |                 l1=l1.next
+33 |             else:
+34 |                 l1=None
+35 |             if l2:
+36 |                 l2=l2.next
+37 |             else:
+38 |                 l2=None
+39 | 
+40 |         if last == dummy:
+41 |             return ListNode(0)
+42 |         last.next = None
+43 |         return dummy.next
+
+=== ID: find-duplicate-integer（原题 287. 寻找重复数）
+--- 卡 v2：🏢 大厂面试追问「重复了几次」（points 3–7 条）
+原题 只要交出重复的那个数 → 改成 重复的数可能出现好几次；交出 [重复的数, 它一共出现了几次]
+面试官问：如果重复的数可能出现好几次，你的方法还对吗，能顺便数出它一共出现了几次吗？
+题目：给你 n + 1 个数 `nums`，每个数都在 1 到 n 之间，只有一个数重复了，但它可能出现两次以上。不准改 `nums`，额外空间只能是 O(1)。交出 [重复的数, 它出现的次数]。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def findDuplicateCount(self, nums: List[int]) -> List[int]:
+ 3 |         slow = 0
+ 4 |         fast = 0
+ 5 |         while True:
+ 6 |             slow = nums[slow]
+ 7 |             fast = nums[nums[fast]]
+ 8 |             if slow == fast:
+ 9 |                 break
+10 | 
+11 |         slow2 = 0
+12 |         while True:
+13 |             slow = nums[slow]
+14 |             slow2 = nums[slow2]
+15 |             if slow == slow2:
+16 |                 count = 0
+17 |                 for x in nums:
+18 |                     if x == slow:
+19 |                         count += 1
+20 |                 return [slow, count]
+
+--- 卡 v3：🏢 大厂面试追问 2「圈里一共有几站」（points 3–7 条）
+原题 只要交出圈的入口，也就是重复的那个数 → 改成 不找入口了，改成数一数走进的那个圈里一共有几个站
+面试官问：快慢指针在圈里碰面以后，你能顺便算出这个圈一共有几个站吗？
+题目：给你一排数 `nums`，一共有 n + 1 个数，每个数都在 1 到 n 之间。把它当成站牌：每个站上写着一个数，就是下一站要去的站号。从 0 号站出发一直往下走，最后一定会绕进一个圈，再也出不来。交出这个圈里一共有几个站。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def cycleLength(self, nums: List[int]) -> int:
+ 3 |         slow = 0
+ 4 |         fast = 0
+ 5 |         while True:
+ 6 |             slow = nums[slow]
+ 7 |             fast = nums[nums[fast]]
+ 8 |             if slow == fast:
+ 9 |                 break
+10 | 
+11 |         length = 1
+12 |         slow = nums[slow]
+13 |         while slow != fast:
+14 |             slow = nums[slow]
+15 |             length += 1
+16 |         return length
+
+--- 卡 v5：🏢 大厂面试追问 3「走很多步停在哪」（points 3–7 条）
+原题 找圈的入口，交出重复的那个数 → 改成 走很多步（可以大到 10 亿），交出最后停在几号站
+面试官问：如果要走的步数特别大，比如 10 亿步，不能一步一步走，你怎么算出最后停在哪一站？
+题目：给你 n + 1 个数 `nums`，每个数都在 1 到 n 之间，只有一个数重复（可能重复好几次）。第 i 个数是几，从 i 号站就走到几号站。从 0 号站出发，走 `steps` 步（`steps` 可以大到 10 亿），问最后停在几号站？
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def stationAfter(self, nums: List[int], steps: int) -> int:
+ 3 |         slow = 0
+ 4 |         fast = 0
+ 5 |         while True:
+ 6 |             slow = nums[slow]
+ 7 |             fast = nums[nums[fast]]
+ 8 |             if slow == fast:
+ 9 |                 break
+10 | 
+11 |         slow2 = 0
+12 |         walked = 0
+13 |         while True:
+14 |             slow = nums[slow]
+15 |             slow2 = nums[slow2]
+16 |             walked += 1
+17 |             if slow == slow2:
+18 |                 break
+19 | 
+20 |         size = 1
+21 |         cur = nums[slow]
+22 |         while cur != slow:
+23 |             cur = nums[cur]
+24 |             size += 1
+25 | 
+26 |         if steps >= walked:
+27 |             steps = walked + (steps - walked) % size
+28 |         pos = 0
+29 |         for t in range(steps):
+30 |             pos = nums[pos]
+31 |         return pos
+
+--- 卡 v0：🔀 变式 1「数字从 0 开始」（points 3–7 条）
+原题 n + 1 个数，每个数都在 1 到 n 之间 → 改成 n + 1 个数，每个数都在 0 到 n - 1 之间
+题目：一排 n + 1 个数 `nums`（位置是 0 到 n），每个数都在 0 到 n - 1 之间。只有一个数重复出现了（可能出现好几次），别的数最多出现一次。找出这个重复的数。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def findDuplicate(self, nums: List[int]) -> int:
+ 3 |         slow = len(nums) - 1
+ 4 |         fast = len(nums) - 1
+ 5 |         while True:
+ 6 |             slow = nums[slow]
+ 7 |             fast = nums[nums[fast]]
+ 8 |             if slow == fast:
+ 9 |                 break
+10 | 
+11 |         slow2 = len(nums) - 1
+12 |         while True:
+13 |             slow = nums[slow]
+14 |             slow2 = nums[slow2]
+15 |             if slow == slow2:
+16 |                 return slow
+
+--- 卡 v4：🔀 变式 3「走几步进圈」（points 3–7 条）
+原题 找出圈的入口，交出它的站号（重复的那个数） → 改成 还是找圈的入口，但交出从 0 号站走到入口要走几步
+题目：给你一排数 `nums`，一共有 n + 1 个数，每个数都在 1 到 n 之间。把它当成站牌：每个站上写着一个数，就是下一站要去的站号。从 0 号站出发一直往下走，会走进一个圈。交出要走几步才第一次走到圈的入口（圈里第一个走到的站）。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def stepsToCycle(self, nums: List[int]) -> int:
+ 3 |         slow = 0
+ 4 |         fast = 0
+ 5 |         while True:
+ 6 |             slow = nums[slow]
+ 7 |             fast = nums[nums[fast]]
+ 8 |             if slow == fast:
+ 9 |                 break
+10 | 
+11 |         slow2 = 0
+12 |         steps = 0
+13 |         while True:
+14 |             slow = nums[slow]
+15 |             slow2 = nums[slow2]
+16 |             steps += 1
+17 |             if slow == slow2:
+18 |                 return steps
+
+--- 卡 v8：🧭 方向练习 3「找出两个重复数」（points 3–7 条）
+原题 只有一个数重复，找到圈的入口就是答案 → 改成 有两个不同的数各出现两次，要把这两个重复数都交出来，小的在前
+面试官问：如果有两个不同的数各重复了一次，快慢指针只能找到一个，另一个怎么办？
+题目：给你 n + 2 个数 `nums`，每个数都在 1 到 n 之间，恰好有两个不同的数各出现两次，其余的数各出现一次。第 i 个数是几，从 i 号站就走到几号站。交出这两个重复的数，小的在前、大的在后，写成 [小, 大] 的样子。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def findTwoDuplicates(self, nums: List[int]) -> List[int]:
+ 3 |         slow = 0
+ 4 |         fast = 0
+ 5 |         while True:
+ 6 |             slow = nums[slow]
+ 7 |             fast = nums[nums[fast]]
+ 8 |             if slow == fast:
+ 9 |                 break
+10 | 
+11 |         slow2 = 0
+12 |         while True:
+13 |             slow = nums[slow]
+14 |             slow2 = nums[slow2]
+15 |             if slow == slow2:
+16 |                 break
+17 | 
+18 |         n = len(nums) - 2
+19 |         both = 0
+20 |         for i in range(1, n + 1):
+21 |             both ^= i
+22 |         for x in nums:
+23 |             both ^= x
+24 |         other = both ^ slow
+25 |         return [min(slow, other), max(slow, other)]
+
+--- 卡 v9：🧭 方向练习 4「重复的和缺的」（points 3–7 条）
+原题 只有一个数重复，只要交出这个重复的数 → 改成 一个数出现了三次，另一个数一次也没出现，要交出 [重复的数, 缺的数]
+面试官问：如果数组里一个数出现了三次、另一个数一次也没出现，怎么把重复的和缺的都找出来？
+题目：给你 n + 1 个数 `nums`，每个数都在 1 到 n 之间。其中一个数出现了三次，另一个数一次也没出现，其余的数各出现一次。第 i 个数是几，从 i 号站就走到几号站。交出 [重复的数, 缺的数]。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def findMissing(self, nums: List[int]) -> List[int]:
+ 3 |         slow = 0
+ 4 |         fast = 0
+ 5 |         while True:
+ 6 |             slow = nums[slow]
+ 7 |             fast = nums[nums[fast]]
+ 8 |             if slow == fast:
+ 9 |                 break
+10 | 
+11 |         slow2 = 0
+12 |         while True:
+13 |             slow = nums[slow]
+14 |             slow2 = nums[slow2]
+15 |             if slow == slow2:
+16 |                 break
+17 | 
+18 |         n = len(nums) - 1
+19 |         missing = n * (n + 1) // 2 + 2 * slow - sum(nums)
+20 |         return [slow, missing]
+
+=== ID: lru-cache（原题 146. LRU 缓存）
+--- 卡 v2：🏢 大厂面试追问「柜子容量能改」（points 3–7 条）
+原题 柜子的容量 `capacity` 造好以后就不变 → 改成 多一个操作 `resize`：随时改柜子的容量；变小了装不下，就扔掉最久没用的，直到装得下
+面试官问：如果柜子的容量可以随时改小（或改大），你的代码要怎么改？
+题目：照原题做一个最久没用先扔的柜子 `LRUCache`（`get`、`put` 和原题一样），再加一个操作 `resize`：把容量改成新的数（至少是 1）。改小以后东西太多，就从最久没用的开始扔，直到不超过新容量；改大就什么都不扔。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Node:
+ 2 |     def __init__(self, key, val):
+ 3 |         self.key = key
+ 4 |         self.val = val
+ 5 |         self.prev = None
+ 6 |         self.next = None
+ 7 | 
+ 8 | class LRUCache:
+ 9 |     def __init__(self, capacity: int):
+10 |         self.cap = capacity
+11 |         self.cache = {}
+12 |         self.left = Node(0, 0)
+13 |         self.right = Node(0, 0)
+14 |         self.left.next = self.right
+15 |         self.right.prev = self.left
+16 | 
+17 |     def remove(self, node):
+18 |         prev_node = node.prev
+19 |         next_node = node.next
+20 |         prev_node.next = next_node
+21 |         next_node.prev = prev_node
+22 | 
+23 |     def insert(self, node):
+24 |         prev_node = self.right.prev
+25 |         next_node = self.right
+26 |         prev_node.next = node
+27 |         node.prev = prev_node
+28 |         node.next = next_node
+29 |         next_node.prev = node
+30 | 
+31 |     def get(self, key: int) -> int:
+32 |         if key in self.cache:
+33 |             node = self.cache[key]
+34 |             self.remove(node)
+35 |             self.insert(node)
+36 |             return node.val
+37 |         return -1
+38 | 
+39 |     def put(self, key: int, value: int) -> None:
+40 |         if key in self.cache:
+41 |             old_node = self.cache[key]
+42 |             self.remove(old_node)
+43 | 
+44 |         new_node = Node(key, value)
+45 |         self.cache[key] = new_node
+46 |         self.insert(new_node)
+47 | 
+48 |         if len(self.cache) > self.cap:
+49 |             lru_node = self.left.next
+50 |             self.remove(lru_node)
+51 |             del self.cache[lru_node.key]
+52 | 
+53 |     def resize(self, capacity: int) -> None:
+54 |         self.cap = capacity
+55 |         while len(self.cache) > self.cap:
+56 |             lru_node = self.left.next
+57 |             self.remove(lru_node)
+58 |             del self.cache[lru_node.key]
+
+--- 卡 v3：🏢 大厂面试追问 2「放进去时扔了谁」（points 3–7 条）
+原题 `put` 只管放进去，什么都不交出（`None`） → 改成 `put` 要交出这次被扔掉的那样东西的编号，没扔东西就交出 -1
+面试官问：如果每次 put 都要告诉我，这次扔掉了谁，你的代码要怎么改？
+题目：设计小柜子 `LRUCache`，最多放 `capacity` 样东西。get(key) 和原题一样：查到交出值并算用过，查不到交出 -1。put(key, value) 放进去或者改值，放不下时扔掉最久没用过的那样，并且交出被扔掉的那样的编号；没有扔东西就交出 -1。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Node:
+ 2 |     def __init__(self, key, val):
+ 3 |         self.key = key
+ 4 |         self.val = val
+ 5 |         self.prev = None
+ 6 |         self.next = None
+ 7 | 
+ 8 | class LRUCache:
+ 9 |     def __init__(self, capacity: int):
+10 |         self.cap = capacity
+11 |         self.cache = {}
+12 |         self.left = Node(0, 0)
+13 |         self.right = Node(0, 0)
+14 |         self.left.next = self.right
+15 |         self.right.prev = self.left
+16 | 
+17 |     def remove(self, node):
+18 |         prev_node = node.prev
+19 |         next_node = node.next
+20 |         prev_node.next = next_node
+21 |         next_node.prev = prev_node
+22 | 
+23 |     def insert(self, node):
+24 |         prev_node = self.right.prev
+25 |         next_node = self.right
+26 |         prev_node.next = node
+27 |         node.prev = prev_node
+28 |         node.next = next_node
+29 |         next_node.prev = node
+30 | 
+31 |     def get(self, key: int) -> int:
+32 |         if key in self.cache:
+33 |             node = self.cache[key]
+34 |             self.remove(node)
+35 |             self.insert(node)
+36 |             return node.val
+37 |         return -1
+38 | 
+39 |     def put(self, key: int, value: int) -> int:
+40 |         if key in self.cache:
+41 |             old_node = self.cache[key]
+42 |             self.remove(old_node)
+43 | 
+44 |         new_node = Node(key, value)
+45 |         self.cache[key] = new_node
+46 |         self.insert(new_node)
+47 | 
+48 |         if len(self.cache) > self.cap:
+49 |             lru_node = self.left.next
+50 |             self.remove(lru_node)
+51 |             del self.cache[lru_node.key]
+52 |             return lru_node.key
+53 |         return -1
+
+--- 卡 v1：🔀 变式 2「扔掉刚用过的」（points 3–7 条）
+原题 放不下时，扔掉最久没用过的那样 → 改成 放不下时，扔掉最近刚用过的那样（不算正在放进来的新东西）
+题目：设计小柜子 `MRUCache`，最多放 `capacity` 样东西。get(key) 查到就交出值，查不到交出 -1；put(key, value) 放进去或者改值，查和放都算用过。放不下时，扔掉新东西放进来之前、最近刚用过的那一样。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Node:
+ 2 |     def __init__(self, key, val):
+ 3 |         self.key = key
+ 4 |         self.val = val
+ 5 |         self.prev = None
+ 6 |         self.next = None
+ 7 | 
+ 8 | class MRUCache:
+ 9 |     def __init__(self, capacity: int):
+10 |         self.cap = capacity
+11 |         self.cache = {}
+12 |         self.left = Node(0, 0)
+13 |         self.right = Node(0, 0)
+14 |         self.left.next = self.right
+15 |         self.right.prev = self.left
+16 | 
+17 |     def remove(self, node):
+18 |         prev_node = node.prev
+19 |         next_node = node.next
+20 |         prev_node.next = next_node
+21 |         next_node.prev = prev_node
+22 | 
+23 |     def insert(self, node):
+24 |         prev_node = self.right.prev
+25 |         next_node = self.right
+26 |         prev_node.next = node
+27 |         node.prev = prev_node
+28 |         node.next = next_node
+29 |         next_node.prev = node
+30 | 
+31 |     def get(self, key: int) -> int:
+32 |         if key in self.cache:
+33 |             node = self.cache[key]
+34 |             self.remove(node)
+35 |             self.insert(node)
+36 |             return node.val
+37 |         return -1
+38 | 
+39 |     def put(self, key: int, value: int) -> None:
+40 |         if key in self.cache:
+41 |             old_node = self.cache[key]
+42 |             self.remove(old_node)
+43 | 
+44 |         new_node = Node(key, value)
+45 |         self.cache[key] = new_node
+46 |         self.insert(new_node)
+47 | 
+48 |         if len(self.cache) > self.cap:
+49 |             mru_node = self.right.prev.prev
+50 |             self.remove(mru_node)
+51 |             del self.cache[mru_node.key]
+
+--- 卡 v4：🔀 变式 3「查看不算用过」（points 3–7 条）
+原题 `get` 查到东西，算它刚刚被用过（挪到最右边） → 改成 `get` 只是看一眼，不算用过；只有 put 才算用过
+题目：设计小柜子 `LRUCache`，最多放 `capacity` 样东西。put(key, value) 放进去或者改值，都算「刚刚用过」；放不下时扔掉最久没用过的那样。get(key) 只是看一眼：查到交出值，但不算用过，顺序不变；查不到交出 -1。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Node:
+ 2 |     def __init__(self, key, val):
+ 3 |         self.key = key
+ 4 |         self.val = val
+ 5 |         self.prev = None
+ 6 |         self.next = None
+ 7 | 
+ 8 | class LRUCache:
+ 9 |     def __init__(self, capacity: int):
+10 |         self.cap = capacity
+11 |         self.cache = {}
+12 |         self.left = Node(0, 0)
+13 |         self.right = Node(0, 0)
+14 |         self.left.next = self.right
+15 |         self.right.prev = self.left
+16 | 
+17 |     def remove(self, node):
+18 |         prev_node = node.prev
+19 |         next_node = node.next
+20 |         prev_node.next = next_node
+21 |         next_node.prev = prev_node
+22 | 
+23 |     def insert(self, node):
+24 |         prev_node = self.right.prev
+25 |         next_node = self.right
+26 |         prev_node.next = node
+27 |         node.prev = prev_node
+28 |         node.next = next_node
+29 |         next_node.prev = node
+30 | 
+31 |     def get(self, key: int) -> int:
+32 |         if key in self.cache:
+33 |             node = self.cache[key]
+34 |             return node.val
+35 |         return -1
+36 | 
+37 |     def put(self, key: int, value: int) -> None:
+38 |         if key in self.cache:
+39 |             old_node = self.cache[key]
+40 |             self.remove(old_node)
+41 | 
+42 |         new_node = Node(key, value)
+43 |         self.cache[key] = new_node
+44 |         self.insert(new_node)
+45 | 
+46 |         if len(self.cache) > self.cap:
+47 |             lru_node = self.left.next
+48 |             self.remove(lru_node)
+49 |             del self.cache[lru_node.key]
+
+--- 卡 v6：🧭 方向练习 1「会过期的柜子」（points 3–7 条）
+原题 东西放进去以后一直有效，只会因为被挤出去才没有 → 改成 每样东西放进去时带一个寿命 `ttl`，过了时间再 `get` 就当它不存在，同时还要限制容量
+面试官问：如果每样东西放进去时带一个寿命，过了时间再 `get` 就当它不存在，同时还要限制容量，怎么改？
+题目：设计一个会过期的小柜子 `LRUCache`，`capacity` 是最多放几样。`put` 要多给两样：现在的时刻 `now` 和寿命 `ttl`，放进的东西到 `now + ttl` 这一刻就过期；同一个 `key` 再放就换成新的。`get` 也要多给 `now`，没有或已过期就交出 -1，取到算刚用过。过期的不占地方；放不下时扔最久没用的。`now` 不会变小。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Node:
+ 2 |     def __init__(self, key, val, expire):
+ 3 |         self.key = key
+ 4 |         self.val = val
+ 5 |         self.expire = expire
+ 6 |         self.prev = None
+ 7 |         self.next = None
+ 8 | 
+ 9 | class LRUCache:
+10 |     def __init__(self, capacity: int):
+11 |         self.cap = capacity
+12 |         self.cache = {}
+13 |         self.heap = []
+14 |         self.left = Node(0, 0, 0)
+15 |         self.right = Node(0, 0, 0)
+16 |         self.left.next = self.right
+17 |         self.right.prev = self.left
+18 | 
+19 |     def remove(self, node):
+20 |         prev_node = node.prev
+21 |         next_node = node.next
+22 |         prev_node.next = next_node
+23 |         next_node.prev = prev_node
+24 | 
+25 |     def insert(self, node):
+26 |         prev_node = self.right.prev
+27 |         next_node = self.right
+28 |         prev_node.next = node
+29 |         node.prev = prev_node
+30 |         node.next = next_node
+31 |         next_node.prev = node
+32 | 
+33 |     def clean(self, now):
+34 |         while self.heap and self.heap[0][0] <= now:
+35 |             expire, key = heapq.heappop(self.heap)
+36 |             if key in self.cache and self.cache[key].expire == expire:
+37 |                 self.remove(self.cache[key])
+38 |                 del self.cache[key]
+39 | 
+40 |     def get(self, key: int, now: int) -> int:
+41 |         self.clean(now)
+42 |         if key in self.cache:
+43 |             node = self.cache[key]
+44 |             self.remove(node)
+45 |             self.insert(node)
+46 |             return node.val
+47 |         return -1
+48 | 
+49 |     def put(self, key: int, value: int, now: int, ttl: int) -> None:
+50 |         self.clean(now)
+51 |         if key in self.cache:
+52 |             old_node = self.cache[key]
+53 |             self.remove(old_node)
+54 | 
+55 |         new_node = Node(key, value, now + ttl)
+56 |         self.cache[key] = new_node
+57 |         self.insert(new_node)
+58 |         heapq.heappush(self.heap, (now + ttl, key))
+59 | 
+60 |         if len(self.cache) > self.cap:
+61 |             lru_node = self.left.next
+62 |             self.remove(lru_node)
+63 |             del self.cache[lru_node.key]
+
+--- 卡 v8：🧭 方向练习 3「分块的柜子」（points 3–7 条）
+原题 只有一个柜子，所有人都用同一个，不管有没有人同时在用 → 改成 为了让很多人同时用，把柜子分成 `shards` 个小柜子，编号 `key` 决定去哪个，各管各的
+面试官问：很多人会同时调用 `get` 和 `put`，怎么让缓存不被改乱，还要尽量快？
+题目：很多人同时用一个柜子，大家抢同一把锁会很慢。办法是分块：分成 `shards` 个小柜子，编号 `key` 放进第 key % shards 号小柜子，每个小柜子都是原题的 `LRUCache`，容量都是 `capacity`，各扔各的，各配一把锁。实现 ShardedCache(capacity, shards)：`get`、`put` 的规矩和原题一样，只是只在这个小柜子里找、扔。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Node:
+ 2 |     def __init__(self, key, val):
+ 3 |         self.key = key
+ 4 |         self.val = val
+ 5 |         self.prev = None
+ 6 |         self.next = None
+ 7 | 
+ 8 | class LRUCache:
+ 9 |     def __init__(self, capacity: int):
+10 |         self.cap = capacity
+11 |         self.cache = {}
+12 |         self.left = Node(0, 0)
+13 |         self.right = Node(0, 0)
+14 |         self.left.next = self.right
+15 |         self.right.prev = self.left
+16 | 
+17 |     def remove(self, node):
+18 |         prev_node = node.prev
+19 |         next_node = node.next
+20 |         prev_node.next = next_node
+21 |         next_node.prev = prev_node
+22 | 
+23 |     def insert(self, node):
+24 |         prev_node = self.right.prev
+25 |         next_node = self.right
+26 |         prev_node.next = node
+27 |         node.prev = prev_node
+28 |         node.next = next_node
+29 |         next_node.prev = node
+30 | 
+31 |     def get(self, key: int) -> int:
+32 |         if key in self.cache:
+33 |             node = self.cache[key]
+34 |             self.remove(node)
+35 |             self.insert(node)
+36 |             return node.val
+37 |         return -1
+38 | 
+39 |     def put(self, key: int, value: int) -> None:
+40 |         if key in self.cache:
+41 |             old_node = self.cache[key]
+42 |             self.remove(old_node)
+43 | 
+44 |         new_node = Node(key, value)
+45 |         self.cache[key] = new_node
+46 |         self.insert(new_node)
+47 | 
+48 |         if len(self.cache) > self.cap:
+49 |             lru_node = self.left.next
+50 |             self.remove(lru_node)
+51 |             del self.cache[lru_node.key]
+52 | 
+53 | class ShardedCache:
+54 |     def __init__(self, capacity: int, shards: int):
+55 |         self.shards = shards
+56 |         self.parts = [LRUCache(capacity) for _ in range(shards)]
+57 | 
+58 |     def get(self, key: int) -> int:
+59 |         return self.parts[key % self.shards].get(key)
+60 | 
+61 |     def put(self, key: int, value: int) -> None:
+62 |         self.parts[key % self.shards].put(key, value)
+
+=== ID: merge-k-sorted-linked-lists（原题 23. 合并 K 个升序链表）
+--- 卡 v3：🏢 大厂面试追问 2「每个数来自哪条」（points 3–7 条）
+原题 把所有的数接成一条链表，只管数，不管它来自哪条 → 改成 不接链表了，交出一排 [数, 第几条链表]，每个数都写上它原来在第几条
+面试官问：如果合并以后，我还想知道每个数原来是在第几条链表里，你的代码怎么改？
+题目：给你好几条从小到大排好的链表 `lists`（从 0 开始编号）。把所有的数合在一起从小到大排好；数一样大时，编号小的链表排前面。交出一排 [数, 它来自第几条链表]。一个数都没有就交出 []。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def mergeWithSource(self, lists: List[Optional[ListNode]]) -> List[List[int]]:
+ 3 |         if not lists: return []
+ 4 | 
+ 5 |         res = []
+ 6 | 
+ 7 |         pq = []
+ 8 | 
+ 9 |         for i, head in enumerate(lists):
+10 |             if head is not None:
+11 |                 heapq.heappush(pq, (head.val, i, head))
+12 | 
+13 |         while pq:
+14 | 
+15 |             val, i, node = heapq.heappop(pq)
+16 |             res.append([val, i])
+17 |             if node.next is not None:
+18 |                 heapq.heappush(pq, (node.next.val, i, node.next))
+19 | 
+20 |         return res
+
+--- 卡 v1：🔀 变式 2「合并后不重复」（points 3–7 条）
+原题 合成一条链表，所有的数都留着，一样的数会出现好几次 → 改成 合成一条从小到大的链表，一样的数只留一个
+题目：给你好几条从小到大排好的链表 `lists`。把它们合成一条从小到大的链表，但一样的数只留一个（不管它在一条里出现几次、在几条里出现），交出新链表的第一节。一个数都没有就交出 None。
+答案代码（行号就是 lines 要写的）：
+ 1 | 
+ 2 | 
+ 3 | 
+ 4 | 
+ 5 | 
+ 6 | 
+ 7 | class Solution:
+ 8 |     def mergeKListsUnique(self, lists: List[Optional[ListNode]]) -> Optional[ListNode]:
+ 9 |         if not lists: return None
+10 | 
+11 |         dummy = ListNode(-1)
+12 |         p = dummy
+13 | 
+14 |         pq = []
+15 | 
+16 |         for i, head in enumerate(lists):
+17 |             if head is not None:
+18 |                 heapq.heappush(pq, (head.val, i, head))
+19 | 
+20 |         while pq:
+21 | 
+22 |             val, i, node = heapq.heappop(pq)
+23 |             if p == dummy or p.val != node.val:
+24 |                 p.next = node
+25 | 
+26 |                 p = p.next
+27 |             if node.next is not None:
+28 |                 heapq.heappush(pq, (node.next.val, i, node.next))
+29 |         p.next = None
+30 |         return dummy.next
+
+--- 卡 v4：🔀 变式 3「从大到小合并链表」（points 3–7 条）
+原题 每条链表都是从小到大排好的，合成一条也是从小到大 → 改成 每条链表都是从大到小排好的，合成一条也是从大到小
+题目：给你好几条从大到小排好的链表 `lists`（保证至少有一个数）。把它们合成一条，合完还是从大到小，交出这条链表。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def mergeDescLists(self, lists: List[Optional[ListNode]]) -> Optional[ListNode]:
+ 3 |         if not lists: return None
+ 4 | 
+ 5 |         dummy = ListNode(-1)
+ 6 |         p = dummy
+ 7 | 
+ 8 |         pq = []
+ 9 | 
+10 |         for i, head in enumerate(lists):
+11 |             if head is not None:
+12 |                 heapq.heappush(pq, (-head.val, i, head))
+13 | 
+14 |         while pq:
+15 | 
+16 |             val, i, node = heapq.heappop(pq)
+17 |             p.next = node
+18 |             if node.next is not None:
+19 |                 heapq.heappush(pq, (-node.next.val, i, node.next))
+20 | 
+21 |             p = p.next
+22 |         return dummy.next
+
+--- 卡 v7：🧭 方向练习 2「不用堆两两合并」（points 3–7 条）
+原题 k 条链表一起用最小堆合并，每次从 k 个排头里挑最小的 → 改成 不用堆了：把 k 条链表两两配对合并，再把结果继续两两配对，直到只剩一条
+面试官问：面试官说：不准用堆，还有别的办法合并 K 条链表吗？
+题目：给你 k 条都从小到大排好的链表 `lists`（有的可能是空的），把它们合并成一条从小到大的链表，交出火车头。不许用堆（heapq），要用「两两配对合并」的办法：每一轮把相邻的两条合成一条，直到只剩一条。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def mergeKLists(self, lists: List[Optional[ListNode]]) -> Optional[ListNode]:
+ 3 |         if not lists: return None
+ 4 | 
+ 5 |         while len(lists) > 1:
+ 6 |             merged = []
+ 7 |             for i in range(0, len(lists), 2):
+ 8 |                 a = lists[i]
+ 9 |                 b = lists[i + 1] if i + 1 < len(lists) else None
+10 |                 merged.append(self.mergeTwo(a, b))
+11 |             lists = merged
+12 |         return lists[0]
+13 | 
+14 |     def mergeTwo(self, a, b):
+15 |         dummy = ListNode(-1)
+16 |         p = dummy
+17 |         while a is not None and b is not None:
+18 |             if a.val <= b.val:
+19 |                 p.next = a
+20 |                 a = a.next
+21 |             else:
+22 |                 p.next = b
+23 |                 b = b.next
+24 |             p = p.next
+25 |         p.next = a if a is not None else b
+26 |         return dummy.next
+
