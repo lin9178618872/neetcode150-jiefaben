@@ -11,9 +11,11 @@ import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from common import page_data, statement
 
+from evo_common import shown_sol
+
 def main_sol(p):
-    pys = [s for s in p['sols'] if s.get('l') == 'py']
-    return pys[0] if pys else p['sols'][0]
+    """the solution 「我的解法」 opens on (the newest; the page sorts by date) — the one 「原题解法第 N 行」 means"""
+    return shown_sol(p)
 
 def numbered(code):
     return '\n'.join('%2d | %s' % (i + 1, l) for i, l in enumerate(code.split('\n')))

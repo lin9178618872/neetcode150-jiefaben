@@ -73,7 +73,12 @@ def check(it, e):
     op = orig_params(it['sol'])
     if op and not set(args) & (set(op) | orig_vars(it['sol'])): errs.append('参数里至少要有一个原题的名字（原题的参数是 %s，或原题解法里起了名字的变量，比如 dp）' % ', '.join(op))
     lk = e.get('link') or {}
-    sol_lines = it['sol'].split('\n')
+    from evo_common import shown_sol
+    from common import page_data
+    global _SHOWN
+    try: _SHOWN
+    except NameError: _SHOWN = {q['id']: shown_sol(q)['c'] for q in page_data()}
+    sol_lines = _SHOWN.get(it['id'], it['sol']).split('\n')
     ls = lk.get('lines') if isinstance(lk, dict) else None
     if not isinstance(ls, list) or not ls or not all(isinstance(x, int) and 1 <= x <= len(sol_lines) and sol_lines[x - 1].strip() for x in ls):
         errs.append('link.lines 要是原题解法里有代码的行号（1–%d）' % len(sol_lines))

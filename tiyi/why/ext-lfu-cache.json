@@ -1,0 +1,72 @@
+{
+ "id": "ext-lfu-cache",
+ "intro": "题目要的是：设计一个缓存，满了以后踢掉「使用次数最少」的键，次数一样就踢「最久没用」的，而且 `get` 和 `put` 都要 O(1)。",
+ "points": [
+  {
+   "need": "要同时记着每个键的值和使用次数",
+   "code": "`self.values = {}` `self.counts = {}`",
+   "lines": [
+    7,
+    8
+   ],
+   "why": "两个字典：`values` 按键查值，`counts` 按键查使用次数，都是一下就查到。"
+  },
+  {
+   "need": "要快速找到「次数最少、最久没用」的键",
+   "code": "`self.groups = defaultdict(OrderedDict)` `self.min_count = 0`",
+   "lines": [
+    9,
+    10
+   ],
+   "why": "按使用次数分组，每组是一个 `OrderedDict`，键按使用先后排队，最前面的就是最久没用的。再单独记下最小次数 `min_count`，踢人时直接拿那一组的最前面，不用到处找，O(1)。"
+  },
+  {
+   "need": "每次 get 或 put 已有的键，次数都加 1",
+   "code": "`del self.groups[count][key]` `self.counts[key] = count + 1` `self.groups[count + 1][key] = True`",
+   "lines": [
+    15,
+    18,
+    19
+   ],
+   "why": "从旧次数的组里拿掉，放进新次数的组末尾（最近用的排最后），同时更新 `counts`。"
+  },
+  {
+   "need": "最小次数那一组被拿空了，最小次数要加 1",
+   "code": "`if count == self.min_count and len(self.groups[count]) == 0:` `self.min_count = count + 1`",
+   "lines": [
+    16,
+    17
+   ],
+   "why": "原来最小的那一组空了，而这个键刚好升到下一级，所以最小次数就是 `count + 1`；如果这一组还有别人，最小次数不变。"
+  },
+  {
+   "need": "get：没有返回 -1，有就算一次使用",
+   "code": "`if key not in self.values:` `return -1` `self.add_use(key)`",
+   "lines": [
+    22,
+    23,
+    24
+   ],
+   "why": "不在就直接 -1，在的话要先记一次使用，再返回值。"
+  },
+  {
+   "need": "缓存满了要先踢人再放新的",
+   "code": "`if len(self.values) == self.capacity:` `old_key, _ = self.groups[self.min_count].popitem(last=False)`",
+   "lines": [
+    32,
+    34
+   ],
+   "why": "`popitem(last=False)` 弹出最前面的，也就是次数最少里最久没用的；然后把它在 `values` 和 `counts` 里也删掉。"
+  },
+  {
+   "need": "新键的次数是 1，最小次数也就变成 1",
+   "code": "`self.groups[1][key] = True` `self.min_count = 1`",
+   "lines": [
+    39,
+    40
+   ],
+   "why": "刚放进去的键次数是 1，这一定是最小的，所以最小次数重置为 1；这样下次踢人时不会找错组。"
+  }
+ ],
+ "end": "合起来：用三张表分别管值、次数、同次数的先后顺序，加上一个最小次数，查、改、踢人都只要几次字典操作，所以是 O(1)。"
+}

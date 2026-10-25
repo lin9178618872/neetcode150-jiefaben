@@ -23,3 +23,7 @@ def need_lines(code):
             continue
         out.append(i + 1)
     return out
+
+def shown_sol(p):
+    """the solution 「我的解法」 opens on: the page sorts p.sols by (d2 + d), newest first (a stable sort)"""
+    return sorted(p['sols'], key=lambda s: (s.get('d2') or '') + (s.get('d') or ''), reverse=True)[0]
