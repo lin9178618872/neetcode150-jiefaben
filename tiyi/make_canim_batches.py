@@ -1,6 +1,6 @@
 """v162 🎬 题目动画 on the cards (the user: 「你把前三个主题的宝宝题，热身小题，原题跟高频率变形题的题目全部加上动画」; the 原题 already had
 theirs, tiyi/anim): every 🍼 baby, 🧩 mini and ⭐ card (m.star) of nc / carl / ext gets a 题意动画 — the card's own example acted out,
-in the same format as the problem's (README_anim.md). Batches for the agents —
+in the same format as the problem's (README_anim.md); v163 also the 🔹 中频 cards (m.midf, the user: 「把中频变形题也都加上题目动画吧」). Batches for the agents —
   tiyi/in_canim/<name>.txt   per card: its task, its 📖 大白话 and the example to act out (input → output)
   tiyi/in_canim/<name>.json  [{id, lv, ex_in, ex_out, text}] for tiyi/verify_canim.py
 usage: PER=50 make_canim_batches.py   (every card not yet in tiyi/canim/ → a_N, whole problems)"""
@@ -12,7 +12,7 @@ from make_plain_batches import LV, card
 def cards(p):
     """[(lv, name, m)] — the cards of p that get a 🎬"""
     return [(lv, nm, card(p, lv)) for lv, nm in LV if card(p, lv) and card(p, lv).get('code') and
-            (lv in ('baby', 'mini') or (lv[0] in 'vu' and card(p, lv).get('star')))]
+            (lv in ('baby', 'mini') or (lv[0] in 'vu' and (card(p, lv).get('star') or card(p, lv).get('midf'))))]
 
 def done(pid):
     f = os.path.join(HERE, 'canim', pid + '.json')
