@@ -792,6 +792,21 @@ data.each do |p|
   end
 end
 puts "why the code is written so, on cards (卡片的代码为什么这样写): #{cwhy_n}"
+# v162 🎬 题目动画 on the 🍼 / 🧩 / ⭐ cards (tiyi/canim/<id>.json {id, cards: {lv: [step, …]}}, agents, tiyi/make_canim_batches.py,
+# checked by tiyi/verify_canim.py like the problems' tiyi/anim): m["tanim"], moved to their own data file zt/canim.js below
+canim_n = 0
+data.each do |p|
+  f = "tiyi/canim/#{p['id']}.json"
+  next unless File.exist?(f)
+  j = (JSON.parse(File.read(f, encoding: "utf-8")) rescue (puts "warn: #{f} is not JSON (being written?), skipped"; next))
+  (j["cards"] || {}).each do |lv, steps|
+    m = lv[0] == "u" ? (p["up"] || [])[lv[1..].to_i] : lv[0] == "v" ? (p["vary"] || [])[lv[1..].to_i] : p[lv]
+    next unless m.is_a?(Hash) && m["code"] && steps.is_a?(Array)
+    m["tanim"] = steps
+    canim_n += 1
+  end
+end
+puts "card animations (题目动画 on cards): #{canim_n}"
 zt_batch = File.exist?("zt/picked.json") ? JSON.parse(File.read("zt/picked.json", encoding: "utf-8")).to_h { |x| [x["slug"], x["batch"]] } : {}
 # v123: 📗 接着刷 also goes into its own file, zt/zt-0.js (with two more 🔀 cards per problem the page alone would pass 16 MB);
 # its zo numbers are below 大厂真题's, so the page (and tiyi/common.page_data) still put it before them, in its own order
@@ -862,6 +877,36 @@ unless best_pack.empty?
   File.rename("zt/best.js.tmp", "zt/best.js")
   zt_tags << '<script src="zt/best.js"></script>'
   puts "best answers data file ./zt/best.js: #{best_pack.size} problems, #{(File.size("zt/best.js") / 1e6).round(2)} MB"
+end
+# v162: the cards' 🎬 题目动画 (m["tanim"]) go to their own data file zt/canim.js, packed one problem at a time like zt/best.js:
+# the page was at 14.7 of its 16 MB. The page puts them back on the cards when it opens the problem (ncCanimMerge, patch_canim.py)
+canim_pack = {}
+if LAZY
+  data.each do |p|
+    cards = {}
+    %w[baby mini].each { |lv| cards[lv] = p[lv].delete("tanim") if p[lv].is_a?(Hash) && p[lv]["tanim"] }
+    (p["vary"] || []).each_with_index { |m, k| cards["v#{k}"] = m.delete("tanim") if m.is_a?(Hash) && m["tanim"] }
+    (p["up"] || []).each_with_index { |m, k| cards["u#{k}"] = m.delete("tanim") if m.is_a?(Hash) && m["tanim"] }
+    canim_pack[p["id"]] = cards unless cards.empty?
+  end
+end
+File.delete("zt/canim.js") if File.exist?("zt/canim.js")
+unless canim_pack.empty?
+  cbin = "".b
+  cidx = {}
+  canim_pack.each do |id, cards|
+    raw = JSON.generate(cards)
+    z = Zlib::Deflate.new(9, -15, 9, Zlib::DEFAULT_STRATEGY)
+    z.set_dictionary(ZDICT)
+    c = z.deflate(raw, Zlib::FINISH)
+    z.close
+    cidx[id] = [cbin.bytesize, c.bytesize, raw.bytesize]
+    cbin << c
+  end
+  File.write("zt/canim.js.tmp", "window.NC_CANIM = {i: " + JSON.generate(cidx) + ", h: \"" + [cbin].pack("m0") + "\"};\n")
+  File.rename("zt/canim.js.tmp", "zt/canim.js")
+  zt_tags << '<script src="zt/canim.js"></script>'
+  puts "card animations data file ./zt/canim.js: #{canim_pack.size} problems, #{(File.size("zt/canim.js") / 1e6).round(2)} MB"
 end
 json = JSON.generate(data).gsub("</", "<\\/")
 # patch_zip.py: the page keeps the problems gzip-compressed in base64 and unpacks them itself

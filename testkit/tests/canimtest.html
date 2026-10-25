@@ -1,0 +1,62 @@
+<script>
+/* v162 🎬 题目动画 on the cards: ?all=1 (&only=ids): every card with m.tanim has 「🎬 看题目动画」; a click opens the stage in that
+   card on step 1 of its own steps (共 N 步), 下一步 moves on, the last step shows the card's answer; opening the problem's own
+   🎬 看动画 closes the card's stage and the other way round. ?id=&lv=&step=k: leave that card's stage open on step k (screenshot) */
+(async function(){
+  const wait = ms => new Promise(r => setTimeout(r, ms)), T = window.__T, q = new URLSearchParams(location.search);
+  const out = {errs: [], n: 0, cards: 0, bad: []};
+  window.addEventListener('error', e => out.errs.push(String(e.message)));
+  for (let k = 0; k < 300 && !(T && T.curP); k++) await wait(10);
+  if (T.nbSet) T.nbSet(false);
+  const go = async id => { for (let r = 0; r < 3 && T.curP().id !== id; r++) { location.hash = '#/' + id; for (let k = 0; k < 150 && T.curP().id !== id; k++) await wait(5); } await wait(40); return T.curP().id === id; };
+  const lvs = p => { const w = []; ['baby', 'mini'].forEach(lv => p[lv] && p[lv].tanim && w.push(lv));
+    (p.vary || []).forEach((v, k) => v && v.tanim && w.push('v' + k)); (p.up || []).forEach((v, k) => v && v.tanim && w.push('u' + k)); return w; };
+  const pos = () => (document.querySelector('#taPos') || {}).textContent || '';
+  try {
+  if (q.get('all')) {
+    const ids = q.get('only') ? q.get('only').split(',') : T.DATA.filter(p => ['nc', 'carl', 'ext'].includes(p.src)).map(p => p.id);
+    for (const id of ids) {
+      if (!(await go(id))) { out.bad.push(id + ' not opened'); continue; }
+      const p = T.curP(), want = lvs(p);
+      if (!want.length) continue;
+      out.n++;
+      for (const lv of want) {
+        const sec = document.querySelector('#detail section.mini.lv-' + lv), b = sec && sec.querySelector('.cta-btn');
+        if (!b) { out.bad.push(id + ':' + lv + ' no button'); continue; }
+        out.cards++;
+        const n = T.miniOf(p, lv).tanim.length;
+        b.click(); await wait(40);
+        const box = sec.querySelector('.cta-host #taBox');
+        if (!box || pos() !== '第 1 步 / 共 ' + n + ' 步') { out.bad.push(id + ':' + lv + ' stage ' + (!!box) + ' ' + pos()); continue; }
+        box.querySelector('[data-ta="next"]').click(); await wait(30);
+        if (pos() !== '第 2 步 / 共 ' + n + ' 步') out.bad.push(id + ':' + lv + ' next → ' + pos());
+        for (let k = 2; k < n; k++) { box.querySelector('[data-ta="next"]').click(); await wait(10); }
+        const ans = (box.querySelector('#taAns code') || {}).textContent, last = T.miniOf(p, lv).tanim[n - 1].ans;
+        if (ans !== String(last)) out.bad.push(id + ':' + lv + ' answer ' + ans + ' not ' + last);
+        if (document.querySelectorAll('#taBox').length !== 1) out.bad.push(id + ':' + lv + ' two stages');
+      }
+      // the problem's own stage and a card's stage: one at a time
+      const pa = document.querySelector('#detail .tiyi .ty-anim');
+      if (pa) {
+        pa.click(); await wait(40);
+        const inCard = document.querySelector('#detail .cta-host #taBox'), inProb = document.querySelector('#detail .tiyi #taBox');
+        if (inCard || !inProb || !pos().endsWith('共 ' + p.ti.anim.length + ' 步')) out.bad.push(id + ' problem stage did not take over');
+        document.querySelector('#detail section.mini.lv-' + want[0] + ' .cta-btn').click(); await wait(40);
+        if (document.querySelector('#detail .tiyi #taBox') || !document.querySelector('#detail .cta-host #taBox')) out.bad.push(id + ' card stage did not take over');
+        document.querySelector('#detail section.mini.lv-' + want[0] + ' .cta-btn').click(); await wait(30);
+        if (document.querySelector('#taBox')) out.bad.push(id + ' card stage did not close');
+      }
+    }
+  } else {
+    await go(q.get('id'));
+    const sec = document.querySelector('#detail section.mini.lv-' + q.get('lv'));
+    sec.classList.remove('v2-fold');
+    sec.querySelector('.cta-btn').click(); await wait(80);
+    for (let k = 1; k < +(q.get('step') || 1); k++) { sec.querySelector('[data-ta="next"]').click(); await wait(60); }
+    await wait(1500);
+    sec.querySelector('.cta').scrollIntoView({block: 'start'}); window.scrollBy(0, -20);
+  }
+  } catch (x) { out.errs.push('test: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); }
+  const pre = document.createElement('pre'); pre.id = 'testout'; pre.style.display = 'none'; pre.textContent = 'TESTOUT' + JSON.stringify(out) + 'TESTEND'; document.body.appendChild(pre);
+})();
+</script>

@@ -116,23 +116,8 @@ def shown_strings(items):
         if isinstance(v, dict): out |= {str(x) for x in (v.get('nodes') or [])}
     return out
 
-batch = json.load(open(sys.argv[1], encoding='utf-8'))
-ok = 0
-for b in batch:
-    pid = b['id']
-    f = os.path.join(HERE, 'anim', pid + '.json')
-    bad = []
-    try:
-        j = json.load(open(f, encoding='utf-8'))
-    except FileNotFoundError:
-        print('✗ %s: 缺少 tiyi/anim/%s.json' % (pid, pid)); continue
-    except Exception as e:
-        print('✗ %s: JSON 读不出来 %s' % (pid, e)); continue
-    if not isinstance(j, dict) or set(j) != {'id', 'steps'}: bad.append('文件要正好是 {"id", "steps"}')
-    if j.get('id') != pid: bad.append('id 应该是 %s' % pid)
-    steps = j.get('steps') if isinstance(j, dict) else None
-    if not isinstance(steps, list) or not (3 <= len(steps) <= 10):
-        print('✗ %s: steps 要是 3–10 步的列表' % pid); continue
+def check_steps(steps, b, bad):
+    """the checks of one animation (3–10 steps already known) against its card b = {ex_in, ex_out, text}; appends to bad"""
     types, all_items, says = {}, [], []
     for si, st in enumerate(steps, 1):
         w = '第 %d 步' % si
@@ -179,7 +164,27 @@ for b in batch:
         if w in text: bad.append('旁白里不要写「%s」' % w)
     for w in SPOIL:
         if w in text and w not in b['text']: bad.append('「%s」是做法，会剧透' % w)
-    if bad: print('✗ %s: %s' % (pid, '；'.join(dict.fromkeys(bad))))
-    else: ok += 1
-print('通过 %d / %d' % (ok, len(batch)))
-sys.exit(0 if ok == len(batch) else 1)
+
+if __name__ == '__main__':
+    batch = json.load(open(sys.argv[1], encoding='utf-8'))
+    ok = 0
+    for b in batch:
+        pid = b['id']
+        f = os.path.join(HERE, 'anim', pid + '.json')
+        bad = []
+        try:
+            j = json.load(open(f, encoding='utf-8'))
+        except FileNotFoundError:
+            print('✗ %s: 缺少 tiyi/anim/%s.json' % (pid, pid)); continue
+        except Exception as e:
+            print('✗ %s: JSON 读不出来 %s' % (pid, e)); continue
+        if not isinstance(j, dict) or set(j) != {'id', 'steps'}: bad.append('文件要正好是 {"id", "steps"}')
+        if j.get('id') != pid: bad.append('id 应该是 %s' % pid)
+        steps = j.get('steps') if isinstance(j, dict) else None
+        if not isinstance(steps, list) or not (3 <= len(steps) <= 10):
+            print('✗ %s: steps 要是 3–10 步的列表' % pid); continue
+        check_steps(steps, b, bad)
+        if bad: print('✗ %s: %s' % (pid, '；'.join(dict.fromkeys(bad))))
+        else: ok += 1
+    print('通过 %d / %d' % (ok, len(batch)))
+    sys.exit(0 if ok == len(batch) else 1)
