@@ -777,6 +777,21 @@ data.each do |p|
   p["why"] = JSON.parse(File.read(f, encoding: "utf-8")).reject { |k, _| k == "id" } if File.exist?(f)
 end
 puts "why the code is written so (代码为什么这样写): #{data.count { |p| p["why"] }}"
+# v155 🤔 the same on the 🍼 / 🧩 / ⭐ cards (tiyi/cwhy/<id>.json {id, cards: {lv: {intro, points, end}}}, agents,
+# tiyi/make_cwhy_batches.py, checked by tiyi/verify_cwhy.py against the card's answer as the page has it)
+cwhy_n = 0
+data.each do |p|
+  f = "tiyi/cwhy/#{p['id']}.json"
+  next unless File.exist?(f)
+  j = (JSON.parse(File.read(f, encoding: "utf-8")) rescue (puts "warn: #{f} is not JSON (being written?), skipped"; next))
+  (j["cards"] || {}).each do |lv, w|
+    m = lv[0] == "u" ? (p["up"] || [])[lv[1..].to_i] : lv[0] == "v" ? (p["vary"] || [])[lv[1..].to_i] : p[lv]
+    next unless m.is_a?(Hash) && m["code"]
+    m["cwhy"] = w
+    cwhy_n += 1
+  end
+end
+puts "why the code is written so, on cards (卡片的代码为什么这样写): #{cwhy_n}"
 zt_batch = File.exist?("zt/picked.json") ? JSON.parse(File.read("zt/picked.json", encoding: "utf-8")).to_h { |x| [x["slug"], x["batch"]] } : {}
 # v123: 📗 接着刷 also goes into its own file, zt/zt-0.js (with two more 🔀 cards per problem the page alone would pass 16 MB);
 # its zo numbers are below 大厂真题's, so the page (and tiyi/common.page_data) still put it before them, in its own order

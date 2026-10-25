@@ -1,7 +1,7 @@
 """v154 🤔 代码为什么这样写 (the user: 「给我前面三个主题的所有题目都加上一个原因为什么这些代码要这样写来对应解决这道题目」): a card
 between 📄 原题题目 and 「我的解法」 — p.why = {intro, points: [{need, code, lines, why}], end} (tiyi/why, tiyi/verify_why.py), about
 the first solution of 我的解法: each requirement of the problem → the lines that meet it (「第 N 行」 chips: a click opens 我的解法's
-first tab and lights those lines) → why that way works. Open or folded remembered (ls 'whyOpen'). A 「原因」 chip. Packed (NCZ_P)."""
+first tab and lights those lines) → why that way works. Folded unless opened before (ls 'whyOpen2'; v155: the user wants it hidden at first). A 「原因」 chip. Packed (NCZ_P)."""
 t = open('template.html', encoding='utf-8').read()
 
 def sub(a, b, n=1):
@@ -17,16 +17,19 @@ function whyHTML(p){
   const w = p.why;
   if (!w || !(w.points || []).length) return '';
   const name = p.src === 'nc' ? '「我的解法」第一份' : '下面的参考解法';
+  return '<details class="whyc"' + (ls.get('whyOpen2', false) === true ? ' open' : '') + '><summary><span class="tag">🤔 代码为什么这样写</span>' +
+    '<span class="why-sub">题目的每条要求 → 负责它的代码 → 为什么这样写（对着' + name + '）</span></summary>' + whyBody(w) + '</details>';
+}
+/** v155: the inside of a 🤔 box (the problem's, and each card's: patch_cwhy.py) */
+function whyBody(w){
   const pts = w.points.map((x, i) => '<li class="why-pt"><div class="why-need"><b>' + (i + 1) + '</b>📌 题目要：' + fmtEx(x.need) + '</div>' +
     '<div class="why-code"><button type="button" class="why-ln" data-ln="' + esc((x.lines || []).join(',')) + '" title="在下面的解法里把这几行标出来">第 ' + esc((x.lines || []).join('、')) + ' 行</button>' +
     '<span>' + fmtEx(x.code) + '</span></div><div class="why-why">💡 ' + fmtEx(x.why) + '</div></li>').join('');
-  return '<details class="whyc"' + (ls.get('whyOpen', true) !== false ? ' open' : '') + '><summary><span class="tag">🤔 代码为什么这样写</span>' +
-    '<span class="why-sub">题目的每条要求 → 负责它的代码 → 为什么这样写（对着' + name + '）</span></summary>' +
-    '<p class="why-intro">' + fmtEx(w.intro) + '</p><ol class="why-list">' + pts + '</ol><p class="why-end">✅ ' + fmtEx(w.end) + '</p></details>';
+  return '<p class="why-intro">' + fmtEx(w.intro) + '</p><ol class="why-list">' + pts + '</ol><p class="why-end">✅ ' + fmtEx(w.end) + '</p>';
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('.whyc .why-ln');
+    const b = e.target.closest && e.target.closest('.whyc:not(.cwhy) .why-ln');
     if (!b) return;
     const sec = document.querySelector('#detail .sols');
     if (!sec) return;
@@ -40,10 +43,10 @@ if (typeof document !== 'undefined') {
       r.classList.toggle('why-lit', on);
       if (on && !first) first = r;
     });
-    (first || sec).scrollIntoView({block: 'center', behavior: 'smooth'});
+    (first || sec).scrollIntoView({block: 'center'});
     setTimeout(() => rows.forEach(r => r.classList.remove('why-lit')), 4000);
   });
-  document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('whyc')) ls.set('whyOpen', e.target.open); }, true);
+  document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('whyc') && !e.target.classList.contains('cwhy')) ls.set('whyOpen2', e.target.open); }, true);
 }
 function stmtLines(text){""")
 css = (".whyc{margin:14px 0;padding:10px 16px 14px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;background:var(--surface)}"
@@ -59,7 +62,7 @@ css = (".whyc{margin:14px 0;padding:10px 16px 14px;border:1px solid var(--line);
        ".why-ln{flex:none;padding:1px 9px;border:1px solid var(--accent);border-radius:99px;background:var(--surface);color:var(--accent);font:600 12px/1.6 var(--sans);cursor:pointer}"
        ".why-why{font-size:14px;line-height:1.75;color:var(--ink)}"
        ".whyc code{font:500 12.5px/1.4 var(--mono);background:var(--code-line);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}"
-       ".why-lit{background:color-mix(in srgb,var(--hl) 55%,transparent)!important;transition:background .3s}html.m .why-ln{min-height:32px}")
+       ".why-lit{background:color-mix(in srgb,var(--hl) 55%,transparent)!important}html.m .why-ln{min-height:32px}")
 sub(".ostmt{", css + ".ostmt{")
 open('template.html', 'w', encoding='utf-8').write(t)
 print('patched template.html (🤔 代码为什么这样写)')

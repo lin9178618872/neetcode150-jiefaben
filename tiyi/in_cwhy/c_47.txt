@@ -1,0 +1,984 @@
+=== ID: ext-build-a-matrix-with-conditions（原题 2392. 给定条件下构造矩阵）
+--- 卡 baby：🍼 宝宝题「每个数排第几」（points 2–5 条）
+题目：给你数字的个数 `k`（数字是 1 到 `k`）和排好的行队伍 `row_order`：第 0 个数放第 0 行，第 1 个数放第 1 行……做一张表 `row_of`（`k + 1` 个 0，`row_of[数字]` 就是这个数字所在的行），交出 `row_of`。
+答案代码（行号就是 lines 要写的）：
+ 1 | def make_row_of(k: int, row_order: list[int]) -> list[int]:
+ 2 |     row_of = [0] * (k + 1)
+ 3 |     for i in range(k):
+ 4 |         row_of[row_order[i]] = i
+ 5 |     return row_of
+
+--- 卡 mini：🧩 热身小题「把数字摆进方格」（points 3–6 条）
+题目：给你数字的个数 `k`（数字是 1 到 `k`），排好的行队伍 `row_order`（第 0 个数放第 0 行……）和排好的列队伍 `col_order`（第 0 个数放第 0 列……）。给行、列各做一张表 `row_of`、`col_of`（`row_of[数字]` 是这个数字的行，`col_of` 同理），再做一个 `k x k` 全是 0 的 `matrix`，把数字 1 到 `k` 各放到自己的行和列上，交出 `matrix`。
+答案代码（行号就是 lines 要写的）：
+ 1 | def place_numbers(k: int, row_order: list[int], col_order: list[int]) -> list[list[int]]:
+ 2 |     row_of = [0] * (k + 1)
+ 3 |     col_of = [0] * (k + 1)
+ 4 |     for i in range(k):
+ 5 |         row_of[row_order[i]] = i
+ 6 |         col_of[col_order[i]] = i
+ 7 |     matrix = []
+ 8 |     for i in range(k):
+ 9 |         matrix.append([0] * k)
+10 |     for number in range(1, k + 1):
+11 |         matrix[row_of[number]][col_of[number]] = number
+12 |     return matrix
+
+--- 卡 v2：🏢 大厂面试追问「最少要几行」（points 3–7 条）
+原题 交出摆好的 k×k 方格，每个数单独占一行、一列 → 改成 同一行可以放好几个数（每个数还是单独占一列），交出最少要几行
+面试官问：如果同一行可以放好几个数，满足所有要求的方格最少要几行？
+题目：要把 1 到 `k` 摆进方格：`rowConditions` 里 [a, b] 要 a 在 b 上面的行，`colConditions` 里 [a, b] 要 a 在 b 左边的列。每个数还是单独占一列，但同一行可以放好几个数。要满足所有要求，最少要几行？做不到就交出 -1。
+答案代码（行号就是 lines 要写的）：
+ 1 | from collections import deque
+ 2 | 
+ 3 | class Solution:
+ 4 |     def fewestRows(self, k: int, rowConditions: List[List[int]], colConditions: List[List[int]]) -> int:
+ 5 |         row_order = self.line_up(k, rowConditions)
+ 6 |         col_order = self.line_up(k, colConditions)
+ 7 |         if len(row_order) < k or len(col_order) < k:
+ 8 |             return -1
+ 9 |         row_of = [0] * (k + 1)
+10 |         for number in row_order:
+11 |             for first, second in rowConditions:
+12 |                 if first == number:
+13 |                     row_of[second] = max(row_of[second], row_of[number] + 1)
+14 |         return max(row_of) + 1
+15 | 
+16 |     def line_up(self, k: int, conditions: List[List[int]]) -> List[int]:
+17 |         after = []
+18 |         for i in range(k + 1):
+19 |             after.append([])
+20 |         waiting = [0] * (k + 1)
+21 |         for first, second in conditions:
+22 |             after[first].append(second)
+23 |             waiting[second] += 1
+24 |         queue = deque()
+25 |         for number in range(1, k + 1):
+26 |             if waiting[number] == 0:
+27 |                 queue.append(number)
+28 |         order = []
+29 |         while queue:
+30 |             number = queue.popleft()
+31 |             order.append(number)
+32 |             for later in after[number]:
+33 |                 waiting[later] -= 1
+34 |                 if waiting[later] == 0:
+35 |                     queue.append(later)
+36 |         return order
+
+--- 卡 v3：🏢 大厂面试追问 2「哪些数被卡住了」（points 3–7 条）
+原题 摆得出来就交出方格，摆不出来交出空的 `[]` → 改成 交出所有排不进队伍的数（行或列的要求里卡住的），从小到大排好
+面试官问：如果摆不出方格，你能告诉我是哪些数出了问题吗？
+题目：数字是 1 到 `k`。`rowConditions` 里的 [a, b] 表示 a 要排在 b 前面（上下方向），`colConditions` 里的 [a, b] 也是 a 要排在 b 前面（左右方向）。两个方向分开排队：一个数要等它前面的数都排好才能排，绕成圈的数永远排不上，被它们卡住的数也排不上。交出在行方向或列方向排不上的所有数，从小到大排好；都排得上就交出空的 `[]`。
+答案代码（行号就是 lines 要写的）：
+ 1 | from collections import deque
+ 2 | 
+ 3 | class Solution:
+ 4 |     def findStuckNumbers(self, k: int, rowConditions: List[List[int]], colConditions: List[List[int]]) -> List[int]:
+ 5 |         row_order = self.line_up(k, rowConditions)
+ 6 |         col_order = self.line_up(k, colConditions)
+ 7 |         stuck = []
+ 8 |         for number in range(1, k + 1):
+ 9 |             if number not in row_order or number not in col_order:
+10 |                 stuck.append(number)
+11 |         return stuck
+12 | 
+13 |     def line_up(self, k: int, conditions: List[List[int]]) -> List[int]:
+14 |         after = []
+15 |         for i in range(k + 1):
+16 |             after.append([])
+17 |         waiting = [0] * (k + 1)
+18 |         for first, second in conditions:
+19 |             after[first].append(second)
+20 |             waiting[second] += 1
+21 |         queue = deque()
+22 |         for number in range(1, k + 1):
+23 |             if waiting[number] == 0:
+24 |                 queue.append(number)
+25 |         order = []
+26 |         while queue:
+27 |             number = queue.popleft()
+28 |             order.append(number)
+29 |             for later in after[number]:
+30 |                 waiting[later] -= 1
+31 |                 if waiting[later] == 0:
+32 |                     queue.append(later)
+33 |         return order
+
+=== ID: ext-find-all-possible-recipes-from-given-supplies（原题 2115. 从给定原材料中找到所有可以做出的菜）
+--- 卡 baby：🍼 宝宝题「这道菜缺几样」（points 2–5 条）
+题目：给你每道菜要用的材料 `ingredients`（`ingredients[i]` 是一个列表），手上有的材料 `supplies`，还有问的是第几道菜 `i`（从 0 数）。第 `i` 道菜要用 `ingredients[i]` 里的每样材料。`missing` 一开始是它要的材料数；`supplies` 里每有一样是它要用的，`missing` 就少 1。最后 `missing` 是 0，这道菜就能做，交出 True，否则交出 False。
+答案代码（行号就是 lines 要写的）：
+ 1 | def can_make(ingredients: list[list[str]], supplies: list[str], i: int) -> bool:
+ 2 |     missing = len(ingredients[i])
+ 3 |     for item in supplies:
+ 4 |         if item in ingredients[i]:
+ 5 |             missing -= 1
+ 6 |     return missing == 0
+
+--- 卡 mini：🧩 热身小题「做成的菜也当材料」（points 3–6 条）
+题目：给你菜名 `recipes`、每道菜要用的材料 `ingredients`（和菜名一一对应）、手上现有的材料 `supplies`。这次不只问一道菜，而是每道菜都记一个 `missing`（还缺几样）。把手上的材料排成队 `queue`，一样样拿出来：要用它的菜就少缺一样，缺的变成 0 就做成了，交进 `made`，而且做成的菜也要排进 `queue`，因为它能当别的菜的材料。最后交出 `made`（按做成的先后）。
+答案代码（行号就是 lines 要写的）：
+ 1 | def all_recipes(recipes: list[str], ingredients: list[list[str]], supplies: list[str]) -> list[str]:
+ 2 |     missing = [len(need) for need in ingredients]
+ 3 |     queue = list(supplies)
+ 4 |     made = []
+ 5 |     for item in queue:
+ 6 |         for i in range(len(recipes)):
+ 7 |             if item in ingredients[i]:
+ 8 |                 missing[i] -= 1
+ 9 |                 if missing[i] == 0:
+10 |                     made.append(recipes[i])
+11 |                     queue.append(recipes[i])
+12 |     return made
+
+--- 卡 v2：🏢 大厂面试追问「原料一样样送来」（points 3–7 条）
+原题 手上的原料一开始就全都有，最后一次交出所有能做出来的菜 → 改成 原料一样一样送来，每送来一样，都要马上交出这时新做出来的菜
+面试官问：如果原料是一样一样送来的，每送来一样，都要马上说出又能新做出哪些菜呢？
+题目：`recipes` 是菜名，`ingredients[i]` 是第 i 道菜要的原料（全都要有才能做），做好的菜也能当原料。原料是一样一样送来的，`supplies` 是送来的顺序。每送来一样，都要马上说出这时又能新做出哪些菜（按字母排好）。交出一个列表，第 i 项是送来第 i 样以后新做出的菜。
+答案代码（行号就是 lines 要写的）：
+ 1 | from collections import deque, defaultdict
+ 2 | 
+ 3 | 
+ 4 | class Solution:
+ 5 |     def recipesAfterEach(self, recipes: List[str], ingredients: List[List[str]], supplies: List[str]) -> List[List[str]]:
+ 6 |         missing = {}
+ 7 |         used_by = defaultdict(list)
+ 8 |         for i in range(len(recipes)):
+ 9 |             dish = recipes[i]
+10 |             missing[dish] = len(ingredients[i])
+11 |             for item in ingredients[i]:
+12 |                 used_by[item].append(dish)
+13 |         answer = []
+14 |         for supply in supplies:
+15 |             queue = deque([supply])
+16 |             made = []
+17 |             while queue:
+18 |                 item = queue.popleft()
+19 |                 for dish in used_by[item]:
+20 |                     missing[dish] -= 1
+21 |                     if missing[dish] == 0:
+22 |                         made.append(dish)
+23 |                         queue.append(dish)
+24 |             answer.append(sorted(made))
+25 |         return answer
+
+--- 卡 v0：🔀 变式 1「有一样原料就能做」（points 3–7 条）
+原题 做一道菜，要它的全部原料都有 → 改成 只要有它的原料里任何一样，就能做这道菜
+题目：`recipes` 是菜名，`ingredients` 里是每道菜要的原料，`supplies` 是手上的原料（用不完）。这次做一道菜，只要有它的原料里任何一样就行。做好的菜也能当别的菜的原料。交出所有能做出来的菜（顺序不重要）。
+答案代码（行号就是 lines 要写的）：
+ 1 | from collections import deque, defaultdict
+ 2 | 
+ 3 | 
+ 4 | class Solution:
+ 5 |     def findAllRecipes(self, recipes: List[str], ingredients: List[List[str]], supplies: List[str]) -> List[str]:
+ 6 |         missing = {}
+ 7 |         used_by = defaultdict(list)
+ 8 |         for i in range(len(recipes)):
+ 9 |             dish = recipes[i]
+10 |             missing[dish] = 1
+11 |             for item in ingredients[i]:
+12 |                 used_by[item].append(dish)
+13 |         queue = deque(supplies)
+14 |         made = []
+15 |         while queue:
+16 |             item = queue.popleft()
+17 |             for dish in used_by[item]:
+18 |                 missing[dish] -= 1
+19 |                 if missing[dish] == 0:
+20 |                     made.append(dish)
+21 |                     queue.append(dish)
+22 |         return made
+
+--- 卡 u0：⬆️ 升级追问 1「一道菜好几种做法」（points 3–7 条）
+原题 每道菜只有一种做法，菜名不重复，要这种做法的全部原料才能做 → 改成 同一道菜可以有好几种做法（菜名会重复出现），每种做法要它自己的全部原料，任何一种做得成这道菜就算做成
+面试官问：刚才每道菜只有一种做法。如果同一道菜有好几种做法（菜名会重复出现），任何一种做得成就算做成，怎么改？
+题目：`recipes[i]` 是菜名，`ingredients[i]` 是这一种做法要的全部原料（都有才能做）。同一个菜名可以出现好几次，表示这道菜有好几种做法，任何一种做得成，这道菜就算做成。`supplies` 是手上的原料（用不完，互不相同，菜名不在里面）。做好的菜也能当别的原料。交出所有能做出来的菜，每道只写一次（顺序不重要）。
+答案代码（行号就是 lines 要写的）：
+ 1 | from collections import deque, defaultdict
+ 2 | 
+ 3 | 
+ 4 | class Solution:
+ 5 |     def findAllRecipes(self, recipes: List[str], ingredients: List[List[str]], supplies: List[str]) -> List[str]:
+ 6 |         missing = {}
+ 7 |         used_by = defaultdict(list)
+ 8 |         for i in range(len(recipes)):
+ 9 |             missing[i] = len(ingredients[i])
+10 |             for item in ingredients[i]:
+11 |                 used_by[item].append(i)
+12 |         queue = deque(supplies)
+13 |         made = []
+14 |         done = set()
+15 |         while queue:
+16 |             item = queue.popleft()
+17 |             for i in used_by[item]:
+18 |                 missing[i] -= 1
+19 |                 dish = recipes[i]
+20 |                 if missing[i] == 0 and dish not in done:
+21 |                     done.add(dish)
+22 |                     made.append(dish)
+23 |                     queue.append(dish)
+24 |         return made
+
+=== ID: ext-number-of-provinces（原题 547. 省份数量）
+--- 卡 baby：🍼 宝宝题「还没去过的邻居」（points 2–5 条）
+题目：给你一张相连表 `isConnected`、每座城去过没有的表 `visited`、站着的城 `current`。`isConnected[current][other]` 是 1，城市 `current` 和 `other` 直接相连；`visited[other]` 是 True，表示已经去过。从城市 `current` 出发，按号码从小到大交出所有直接相连、而且还没去过的城市。
+答案代码（行号就是 lines 要写的）：
+ 1 | def next_to_visit(isConnected: list[list[int]], visited: list[bool], current: int) -> list[int]:
+ 2 |     to_visit = []
+ 3 |     for other in range(len(isConnected)):
+ 4 |         if isConnected[current][other] == 1 and not visited[other]:
+ 5 |             to_visit.append(other)
+ 6 |     return to_visit
+
+--- 卡 mini：🧩 热身小题「一座城能走到几座」（points 3–6 条）
+题目：给你一张相连表 `isConnected`（`isConnected[current][other]` 是 1 表示城 `current` 和城 `other` 直接相连）和出发的城市 `city`。先把它涂成去过（用表 `visited` 记），放进待走清单 `to_visit`；然后一直从清单里拿出一座城 `current`，把没去过的邻居涂成去过、放进清单，直到清单空了。交出一共去过几座城（算上 `city` 自己）。
+答案代码（行号就是 lines 要写的）：
+ 1 | def reach_count(isConnected: list[list[int]], city: int) -> int:
+ 2 |     n = len(isConnected)
+ 3 |     visited = [False] * n
+ 4 |     visited[city] = True
+ 5 |     to_visit = [city]
+ 6 |     while to_visit:
+ 7 |         current = to_visit.pop()
+ 8 |         for other in range(n):
+ 9 |             if isConnected[current][other] == 1 and not visited[other]:
+10 |                 visited[other] = True
+11 |                 to_visit.append(other)
+12 |     return visited.count(True)
+
+--- 卡 v4：🔀 变式 3「封城以后的省份」（points 3–7 条）
+原题 所有的城市都能去，也能经过 → 改成 有一座城市 `closed` 被封了，不能去也不能经过
+题目：有 n 座城市，`isConnected` 是一张 n×n 的表，第 i 行第 j 个是 1，就表示城市 i 和 j 直接相连。现在 `closed` 号城市被封了：不能去，也不能经过它。数一数剩下的城市分成几个省（被封的城市本身不算）。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def provincesAfterClosing(self, isConnected: List[List[int]], closed: int) -> int:
+ 3 |         n = len(isConnected)
+ 4 |         visited = [False] * n
+ 5 |         visited[closed] = True
+ 6 |         provinces = 0
+ 7 |         for city in range(n):
+ 8 |             if visited[city]:
+ 9 |                 continue
+10 | 
+11 |             provinces += 1
+12 |             visited[city] = True
+13 |             to_visit = [city]
+14 |             while to_visit:
+15 |                 current = to_visit.pop()
+16 |                 for other in range(n):
+17 |                     if isConnected[current][other] == 1 and not visited[other]:
+18 |                         visited[other] = True
+19 |                         to_visit.append(other)
+20 |         return provinces
+
+--- 卡 v6：🧭 方向练习 1「同数字的地块有几片」（points 3–7 条）
+原题 城市之间有没有路，表里写着；相连的城市算一个省 → 改成 城市变成网格里的格子，上下左右紧挨着、数字相同的格子连成一片，数有几片
+面试官问：如果城市换成网格里的格子，上下左右紧挨着且数字相同的算一片，数有几片，你怎么在这个找省份的写法上改？
+题目：给你一张网格 `grid`，每个格子里写着一个数字。上下左右紧挨着、而且数字相同的格子，连成一片。数一数一共有几片，交出这个数。比如全是同一个数字，就只有 1 片；数字一样但没有挨着的，算不同的片。网格至少有 1 行 1 列。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def countRegions(self, grid: List[List[int]]) -> int:
+ 3 |         rows, cols = len(grid), len(grid[0])
+ 4 |         n = rows * cols
+ 5 |         visited = [False] * n
+ 6 |         provinces = 0
+ 7 |         for city in range(n):
+ 8 |             if visited[city]:
+ 9 |                 continue
+10 | 
+11 |             provinces += 1
+12 |             visited[city] = True
+13 |             to_visit = [city]
+14 |             while to_visit:
+15 |                 current = to_visit.pop()
+16 |                 r, c = divmod(current, cols)
+17 |                 for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+18 |                     nr, nc = r + dr, c + dc
+19 |                     if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == grid[r][c]:
+20 |                         other = nr * cols + nc
+21 |                         if not visited[other]:
+22 |                             visited[other] = True
+23 |                             to_visit.append(other)
+24 |         return provinces
+
+--- 卡 u1：⬆️ 升级追问 2「改一个格子拼大片」（points 3–7 条）
+原题 格子里的数字一个也不能改，只数有几片 → 改成 可以把一个格子（或者一个也不改）改成任意数字，交出改完以后最大的一片最多有几个格子
+面试官问：刚才是数有几片。如果允许你把一个格子的数字改成任何数字，问改完以后最大的一片最多有几格，怎么做？
+题目：给你一张网格 `grid`，每个格子里写着一个数字。上下左右紧挨着、而且数字相同的格子，连成一片。你可以挑一个格子，把它的数字改成任何数字（也可以一个都不改）。改完以后，最大的一片最多有几个格子？交出这个数。网格至少有 1 行 1 列。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def bestAfterOneChange(self, grid: List[List[int]]) -> int:
+ 3 |         rows, cols = len(grid), len(grid[0])
+ 4 |         n = rows * cols
+ 5 |         visited = [False] * n
+ 6 |         region = [0] * n
+ 7 |         size = [0]
+ 8 |         provinces = 0
+ 9 |         for city in range(n):
+10 |             if visited[city]:
+11 |                 continue
+12 | 
+13 |             provinces += 1
+14 |             size.append(0)
+15 |             visited[city] = True
+16 |             to_visit = [city]
+17 |             while to_visit:
+18 |                 current = to_visit.pop()
+19 |                 region[current] = provinces
+20 |                 size[provinces] += 1
+21 |                 r, c = divmod(current, cols)
+22 |                 for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+23 |                     nr, nc = r + dr, c + dc
+24 |                     if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == grid[r][c]:
+25 |                         other = nr * cols + nc
+26 |                         if not visited[other]:
+27 |                             visited[other] = True
+28 |                             to_visit.append(other)
+29 |         best = max(size)
+30 |         for city in range(n):
+31 |             r, c = divmod(city, cols)
+32 |             seen = {}
+33 |             for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+34 |                 nr, nc = r + dr, c + dc
+35 |                 if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] != grid[r][c]:
+36 |                     seen[region[nr * cols + nc]] = grid[nr][nc]
+37 |             total = defaultdict(lambda: 1)
+38 |             for region_id, value in seen.items():
+39 |                 total[value] += size[region_id]
+40 |             for value in total:
+41 |                 best = max(best, total[value])
+42 |         return best
+
+=== ID: ext-count-the-number-of-complete-components（原题 2685. 统计完全连通分量的数量）
+--- 卡 baby：🍼 宝宝题「他认识圈里所有人吗」（points 2–5 条）
+题目：给你所有的边 `edges`（每条 `[a, b]` 表示 `a` 和 `b` 是好朋友）、要问的人 `person`，还有他所在的朋友圈一共有几个人 `size`。数一数 `person` 有几个好朋友；如果他正好认识圈里除了自己的所有人（也就是 `size - 1` 个），交出 True，否则交出 False。
+答案代码（行号就是 lines 要写的）：
+ 1 | def knows_all(edges: list[list[int]], person: int, size: int) -> bool:
+ 2 |     count = 0
+ 3 |     for a, b in edges:
+ 4 |         if a == person or b == person:
+ 5 |             count += 1
+ 6 |     return count == size - 1
+
+--- 卡 mini：🧩 热身小题「这个圈人人都认识吗」（points 3–6 条）
+题目：给你所有的边 `edges`（每条 `[a, b]` 表示 `a` 和 `b` 是好朋友）和一个已经找好的朋友圈 `group`（圈里的所有人；圈里的人不和圈外的人连线）。圈里的每个 `person` 都数一数有几个好朋友；只要有一个人的朋友数不是圈里人数减 1，就交出 False，每个人都正好认识圈里其他所有人，交出 True。
+答案代码（行号就是 lines 要写的）：
+ 1 | def is_complete(edges: list[list[int]], group: list[int]) -> bool:
+ 2 |     for person in group:
+ 3 |         friend_count = 0
+ 4 |         for a, b in edges:
+ 5 |             if a == person or b == person:
+ 6 |                 friend_count += 1
+ 7 |         if friend_count != len(group) - 1:
+ 8 |             return False
+ 9 |     return True
+
+--- 卡 v6：🧭 方向练习 1「够深的线分几群」（points 3–7 条）
+原题 线只有「有」和「没有」，数一数有几群点是两两都直接有线的 → 改成 线带深度，只有深度不小于 `limit` 的线才算数；只数点分成几群，不要求两两有线
+面试官问：如果每条线有深浅，只有够深的线才算数，也不要求群里两两有线，只问分成几群，你怎么改这个完全群的写法？
+题目：有 n 个点，编号 0 到 n-1。`edges` 里每一项 [a, b, w] 表示点 a 和点 b 之间有一条深度为 w 的线。只有深度 w 大于等于 `limit` 的线才算数。顺着算数的线能走到的点算同一群（不要求群里两两都有线），孤零零的点自己也算一群。交出一共有几群。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def countComponents(self, n: int, edges: List[List[int]], limit: int) -> int:
+ 3 |         friends = []
+ 4 |         for i in range(n):
+ 5 |             friends.append([])
+ 6 |         for a, b, w in edges:
+ 7 |             if w >= limit:
+ 8 |                 friends[a].append(b)
+ 9 |                 friends[b].append(a)
+10 |         visited = [False] * n
+11 |         count = 0
+12 |         for start in range(n):
+13 |             if visited[start]:
+14 |                 continue
+15 | 
+16 |             count += 1
+17 |             stack = [start]
+18 |             visited[start] = True
+19 |             while stack:
+20 |                 person = stack.pop()
+21 |                 for friend in friends[person]:
+22 |                     if not visited[friend]:
+23 |                         visited[friend] = True
+24 |                         stack.append(friend)
+25 |         return count
+
+--- 卡 v8：🧭 方向练习 3「有向线下的完全群」（points 3–7 条）
+原题 线没有方向，数一数有几群点是两两都直接有线的 → 改成 线有方向（a 指向 b），数一数有几群点互相都走得到，而且群里每对点两个方向都有线
+面试官问：如果线有方向，只数互相都走得到、而且每对点两个方向都有线的完全群，你怎么改这个找群的写法？
+题目：有 n 个点，`edges` 里每一对 [a, b] 表示一条从 a 指向 b 的单向线，没有重复的线，也没有自己指向自己的线。如果点 x 能走到 y、y 也能走回 x，它们就在同一群里。这一群里任意两个不同的点 x 和 y，都要有 x 到 y 和 y 到 x 两条线，才算完全群。交出完全群的数量（单独一个点也算）。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def countCompleteComponents(self, n: int, edges: List[List[int]]) -> int:
+ 3 |         friends = []
+ 4 |         back = []
+ 5 |         for i in range(n):
+ 6 |             friends.append([])
+ 7 |             back.append([])
+ 8 |         for a, b in edges:
+ 9 |             friends[a].append(b)
+10 |             back[b].append(a)
+11 |         visited = [False] * n
+12 |         order = []
+13 |         pos = [0] * n
+14 |         for start in range(n):
+15 |             if visited[start]:
+16 |                 continue
+17 | 
+18 |             stack = [start]
+19 |             visited[start] = True
+20 |             while stack:
+21 |                 person = stack[-1]
+22 |                 if pos[person] < len(friends[person]):
+23 |                     friend = friends[person][pos[person]]
+24 |                     pos[person] += 1
+25 |                     if not visited[friend]:
+26 |                         visited[friend] = True
+27 |                         stack.append(friend)
+28 |                 else:
+29 |                     order.append(stack.pop())
+30 |         visited = [False] * n
+31 |         count = 0
+32 |         for start in reversed(order):
+33 |             if visited[start]:
+34 |                 continue
+35 | 
+36 |             group = []
+37 |             stack = [start]
+38 |             visited[start] = True
+39 |             while stack:
+40 |                 person = stack.pop()
+41 |                 group.append(person)
+42 |                 for friend in back[person]:
+43 |                     if not visited[friend]:
+44 |                         visited[friend] = True
+45 |                         stack.append(friend)
+46 | 
+47 |             inside = set(group)
+48 |             complete = True
+49 |             for person in group:
+50 |                 links = 0
+51 |                 for friend in friends[person]:
+52 |                     if friend in inside:
+53 |                         links += 1
+54 |                 if links != len(group) - 1:
+55 |                     complete = False
+56 |             if complete:
+57 |                 count += 1
+58 |         return count
+
+--- 卡 u0：⬆️ 升级追问 1「最大的深度门槛」（points 3–7 条）
+原题 线只有「有」和「没有」，数一数有几群点是两两都直接有线的 → 改成 线带深度，要自己挑门槛 `limit`：挑最大的门槛，让点分成的群数不超过 `k`，不要求两两有线
+面试官问：刚才那题的门槛 `limit` 是给定的。要是让你自己挑最大的门槛，使点分成的群数不超过 `k`，怎么做才不用把每个门槛都试一遍？
+题目：有 n 个点，编号 0 到 n-1。`edges` 里每一项 [a, b, w] 表示点 a 和点 b 之间有一条深度为 w 的线（同样的线可能写好几次）。选一个门槛 `limit`：只有深度大于等于 `limit` 的线才算数，顺着算数的线能走到的点算同一群，孤零零的点自己也算一群。`limit` 只能选 `edges` 里出现过的某个深度，要让点分成的群数不超过 `k`。交出能选的最大的 `limit`，一个都选不出来就交出 -1。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def bestLimit(self, n: int, edges: List[List[int]], k: int) -> int:
+ 3 |         weights = sorted(set(w for a, b, w in edges))
+ 4 |         low, high = 0, len(weights) - 1
+ 5 |         answer = -1
+ 6 |         while low <= high:
+ 7 |             middle = (low + high) // 2
+ 8 |             limit = weights[middle]
+ 9 |             friends = []
+10 |             for i in range(n):
+11 |                 friends.append([])
+12 |             for a, b, w in edges:
+13 |                 if w >= limit:
+14 |                     friends[a].append(b)
+15 |                     friends[b].append(a)
+16 |             visited = [False] * n
+17 |             count = 0
+18 |             for start in range(n):
+19 |                 if visited[start]:
+20 |                     continue
+21 | 
+22 |                 count += 1
+23 |                 stack = [start]
+24 |                 visited[start] = True
+25 |                 while stack:
+26 |                     person = stack.pop()
+27 |                     for friend in friends[person]:
+28 |                         if not visited[friend]:
+29 |                             visited[friend] = True
+30 |                             stack.append(friend)
+31 |             if count <= k:
+32 |                 answer = limit
+33 |                 low = middle + 1
+34 |             else:
+35 |                 high = middle - 1
+36 |         return answer
+
+=== ID: ext-accounts-merge（原题 721. 账户合并）
+--- 卡 baby：🍼 宝宝题「顺着老大找总老大」（points 2–5 条）
+题目：给你一本邮箱老大的字典 `boss`：`boss[email]` 是这个邮箱的老大，总老大的老大是他自己。再给你一个邮箱 `email`，顺着老大一级一级往上找，交出总老大（老大是自己的那个邮箱）。
+答案代码（行号就是 lines 要写的）：
+ 1 | def find(boss: dict[str, str], email: str) -> str:
+ 2 |     while boss[email] != email:
+ 3 |         email = boss[email]
+ 4 |     return email
+
+--- 卡 mini：🧩 热身小题「合并以后剩几个人」（points 3–6 条）
+题目：给你所有账户 `accounts`（每个账户第一个是名字，后面是邮箱）。用一本字典 `boss` 记每个邮箱的老大（`boss[email]` 是这个邮箱的老大，总老大的老大是他自己），顺着老大往上找总老大的办法叫 `find`。先让每个邮箱自己当自己的老大；同一个账户里的邮箱是一伙的，就让它们的总老大归到同一个人手下。全部处理完，交出一共有几个不同的总老大，也就是合并后剩几个人。
+答案代码（行号就是 lines 要写的）：
+ 1 | def count_people(accounts: list[list[str]]) -> int:
+ 2 |     boss = {}
+ 3 |     def find(email):
+ 4 |         while boss[email] != email:
+ 5 |             email = boss[email]
+ 6 |         return email
+ 7 |     for account in accounts:
+ 8 |         for email in account[1:]:
+ 9 |             if email not in boss:
+10 |                 boss[email] = email
+11 |             boss[find(email)] = find(account[1])
+12 |     return len({find(email) for email in boss})
+
+--- 卡 v2：🏢 大厂面试追问「是不是同一个人」（points 3–7 条）
+原题 合并好以后，交出每个人的账户（名字加上排好序的邮箱） → 改成 合并好以后不用交出账户，而是回答一串提问：这两个邮箱是不是同一个人的
+面试官问：如果合并完以后要回答很多次：这两个邮箱是不是同一个人的，怎么最快？
+题目：`accounts` 里每个账户第一个是名字，后面是邮箱；有共同邮箱的账户属于同一个人。`queries` 里每一项是两个邮箱 [a, b]（都在账户里出现过），问 a 和 b 是不是同一个人的。按顺序交出每个问题的答案 True 或 False。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def areSamePerson(self, accounts: list[list[str]], queries: list[list[str]]) -> list[bool]:
+ 3 |         boss = {}
+ 4 | 
+ 5 |         def find(email):
+ 6 |             while boss[email] != email:
+ 7 |                 boss[email] = boss[boss[email]]
+ 8 |                 email = boss[email]
+ 9 |             return email
+10 | 
+11 |         for account in accounts:
+12 |             first_email = account[1]
+13 |             for email in account[1:]:
+14 |                 if email not in boss:
+15 |                     boss[email] = email
+16 |                 boss[find(email)] = find(first_email)
+17 |         answer = []
+18 |         for a, b in queries:
+19 |             answer.append(find(a) == find(b))
+20 |         return answer
+
+--- 卡 v6：🧭 方向练习 1「至少共享k个邮箱」（points 3–7 条）
+原题 有一个共同的邮箱，两个账户就属于同一个人 → 改成 两个账户至少要有 `k` 个共同的邮箱才算同一个人，只有一个共同邮箱不够
+面试官问：如果两个账户要至少有 k 个相同的邮箱才算同一个人，只靠一个共同邮箱就把人连起来的办法还行吗？
+题目：每个账户是一个列表：第一个是名字，后面是这个账户的邮箱（同一个账户里的邮箱各不相同）。两个账户如果至少有 `k` 个相同的邮箱，就是同一个人；这个关系可以接力：A 和 B 是同一个人，B 和 C 是同一个人，那 A、B、C 都是同一个人。保证同一个人的账户名字一样。把同一个人的账户合并：名字在最前面，后面是他所有账户里的邮箱（相同的只留一个，按字符顺序排好）。账户谁先谁后都可以。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def accountsMerge(self, accounts: list[list[str]], k: int) -> list[list[str]]:
+ 3 |         boss = {}
+ 4 |         name_of = {}
+ 5 | 
+ 6 |         def find(i):
+ 7 |             while boss[i] != i:
+ 8 |                 boss[i] = boss[boss[i]]
+ 9 |                 i = boss[i]
+10 |             return i
+11 | 
+12 |         owners = {}
+13 |         shared = {}
+14 |         for i in range(len(accounts)):
+15 |             boss[i] = i
+16 |             name_of[i] = accounts[i][0]
+17 |             for email in accounts[i][1:]:
+18 |                 if email not in owners:
+19 |                     owners[email] = []
+20 |                 for j in owners[email]:
+21 |                     shared[(j, i)] = shared.get((j, i), 0) + 1
+22 |                     if shared[(j, i)] == k:
+23 |                         boss[find(i)] = find(j)
+24 |                 owners[email].append(i)
+25 |         groups = {}
+26 |         for i in range(len(accounts)):
+27 |             leader = find(i)
+28 |             if leader not in groups:
+29 |                 groups[leader] = []
+30 |             for email in accounts[i][1:]:
+31 |                 if email not in groups[leader]:
+32 |                     groups[leader].append(email)
+33 |         answer = []
+34 |         for leader in groups:
+35 |             answer.append([name_of[leader]] + sorted(groups[leader]))
+36 |         return answer
+
+=== ID: ext-maximum-employees-to-be-invited-to-a-meeting（原题 2127. 参加会议的最多员工数）
+--- 卡 baby：🍼 宝宝题「剥掉一个人以后」（points 2–5 条）
+题目：给你每个人喜欢谁的表 `favorite`（第 `p` 个人喜欢 `favorite[p]`）、每个人现在被几个人喜欢的表 `liked_by`，还有要剥掉的人 `p`。现在把没人喜欢的 `p` 剥掉：他喜欢的人 `friend` 少了一个人喜欢，`liked_by[friend]` 要减 1。减完以后 `friend` 也没人喜欢了就交出 True，否则交出 False。
+答案代码（行号就是 lines 要写的）：
+ 1 | def peel_next(favorite: list[int], liked_by: list[int], p: int) -> bool:
+ 2 |     friend = favorite[p]
+ 3 |     liked_by[friend] -= 1
+ 4 |     return liked_by[friend] == 0
+
+--- 卡 mini：🧩 热身小题「一路剥下去」（points 3–6 条）
+题目：给你每个人喜欢谁的表 `favorite`（第 `p` 个人喜欢 `favorite[p]`）、每个人现在被几个人喜欢的表 `liked_by`，还有从哪个人开始剥 `p`。从 `p` 开始剥：如果没人喜欢 `p`，就把他剥掉，他喜欢的 `friend` 少一个人喜欢；要是 `friend` 也没人喜欢了，就接着剥 `friend`，一路剥下去。交出一共剥掉几个人（`p` 一开始就有人喜欢，就是 0）。
+答案代码（行号就是 lines 要写的）：
+ 1 | def peel_chain(favorite: list[int], liked_by: list[int], p: int) -> int:
+ 2 |     peeled = 0
+ 3 |     while liked_by[p] == 0:
+ 4 |         peeled += 1
+ 5 |         friend = favorite[p]
+ 6 |         liked_by[friend] -= 1
+ 7 |         p = friend
+ 8 |     return peeled
+
+--- 卡 v3：🏢 大厂面试追问 2「最大的圈有几个人」（points 3–7 条）
+原题 要请最多的人：圈上的人，加上排在圈外的队伍 → 改成 只请一整圈：圈上每个人都喜欢下一个人，交出最大的圈有几个人
+面试官问：如果不能带圈外排队的人，只能请一整圈（每人都喜欢下一个人）的人，最多请几个呢？
+题目：有 n 个人，`favorite` 里第 i 个数是第 i 个人最喜欢的人（不是自己）。「圈」是这样一群人：a1→a2→…→ak→a1，每个人最喜欢的都是后面那个人（两个人互相喜欢也是一个圈）。交出最大的圈有几个人。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def longestCircle(self, favorite: List[int]) -> int:
+ 3 |         n = len(favorite)
+ 4 | 
+ 5 |         liked_by = [0] * n
+ 6 |         for p in range(n):
+ 7 |             liked_by[favorite[p]] += 1
+ 8 | 
+ 9 |         queue = deque()
+10 |         for p in range(n):
+11 |             if liked_by[p] == 0:
+12 |                 queue.append(p)
+13 |         while queue:
+14 |             p = queue.popleft()
+15 |             friend = favorite[p]
+16 |             liked_by[friend] -= 1
+17 |             if liked_by[friend] == 0:
+18 |                 queue.append(friend)
+19 | 
+20 |         biggest_circle = 0
+21 |         for p in range(n):
+22 |             if liked_by[p] == 0:
+23 |                 continue
+24 | 
+25 |             size = 0
+26 |             current = p
+27 |             while liked_by[current] > 0:
+28 |                 liked_by[current] = 0
+29 |                 size += 1
+30 |                 current = favorite[current]
+31 |             biggest_circle = max(biggest_circle, size)
+32 |         return biggest_circle
+
+--- 卡 v4：🔀 变式 3「一共有几个圈」（points 3–7 条）
+原题 请最多的人，要看圈有多大、圈外队伍有多长 → 改成 只数一数，一共有几个圈
+题目：有 n 个人，`favorite` 里第 i 个数是第 i 个人最喜欢的人（不是自己）。「圈」是这样一群人：a1→a2→…→ak→a1，每个人最喜欢的都是后面那个人（两个人互相喜欢也是一个圈）。数一数一共有几个圈。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def countCircles(self, favorite: List[int]) -> int:
+ 3 |         n = len(favorite)
+ 4 | 
+ 5 |         liked_by = [0] * n
+ 6 |         for p in range(n):
+ 7 |             liked_by[favorite[p]] += 1
+ 8 | 
+ 9 |         queue = deque()
+10 |         for p in range(n):
+11 |             if liked_by[p] == 0:
+12 |                 queue.append(p)
+13 |         while queue:
+14 |             p = queue.popleft()
+15 |             friend = favorite[p]
+16 |             liked_by[friend] -= 1
+17 |             if liked_by[friend] == 0:
+18 |                 queue.append(friend)
+19 | 
+20 |         circles = 0
+21 |         for p in range(n):
+22 |             if liked_by[p] == 0:
+23 |                 continue
+24 | 
+25 |             current = p
+26 |             while liked_by[current] > 0:
+27 |                 liked_by[current] = 0
+28 |                 current = favorite[current]
+29 |             circles += 1
+30 |         return circles
+
+=== ID: ext-shortest-cycle-in-a-graph（原题 2608. 图中的最短环）
+--- 卡 baby：🍼 宝宝题「两股波纹撞上了」（points 2–5 条）
+题目：给你所有的路 `edges`（每条路 `edges[i]` 是 `[city, nxt]`，连着两座城市）、每座城市离起点几步的表 `dist`，还有第几条路 `i`（从 0 数）。已经从起点往外走过一遍。两股波纹在第 `i` 条路上撞上了，绕出来的圈就是：一头的步数 + 另一头的步数 + 这条路的 1 步。交出圈长。
+答案代码（行号就是 lines 要写的）：
+ 1 | def ripple_cycle(edges: list[list[int]], dist: list[int], i: int) -> int:
+ 2 |     city, nxt = edges[i]
+ 3 |     return dist[city] + dist[nxt] + 1
+
+--- 卡 mini：🧩 热身小题「一个起点的波纹」（points 3–6 条）
+题目：给你每座城市连着哪些城市的邻居表 `roads`（`roads[x]` 是和城市 `x` 有路相连的城市，路是双向的）和起点城市 `start`。只让 `start` 当起点，一圈圈往外走，`dist` 记每座城市离 `start` 几步。走到一条路 `city -> nxt` 时，如果 `nxt` 早就到过、又不是刚来的地方 `came_from`，两股波纹就撞上了，圈长是 `dist[city] + dist[nxt] + 1`。交出撞上的圈里最短的，一个圈也没撞上就交出 -1。
+答案代码（行号就是 lines 要写的）：
+ 1 | def cycle_from(roads: list[list[int]], start: int) -> int:
+ 2 |     dist = {start: 0}
+ 3 |     cycles = []
+ 4 |     queue = [(start, -1)]
+ 5 |     for city, came_from in queue:
+ 6 |         for nxt in roads[city]:
+ 7 |             if nxt not in dist:
+ 8 |                 dist[nxt] = dist[city] + 1
+ 9 |                 queue.append((nxt, city))
+10 |             elif nxt != came_from:
+11 |                 cycles.append(dist[city] + dist[nxt] + 1)
+12 |     return min(cycles, default=-1)
+
+--- 卡 v1：🔀 变式 2「单行道上的最短圈」（points 3–7 条）
+原题 路是双向的，两头都能走 → 改成 路是单行道：每条 [a, b] 只能从 a 走到 b，不能倒着走
+题目：有 `n` 座城市（编号 0 到 n-1），`edges` 里每一对 [a, b] 是一条单行道，只能从 a 走到 b。没有重复的路，也没有自己连自己的路。顺着单行道走，最后回到出发的城市，就是一个圈。最短的圈有几条路？没有圈就交出 -1。
+答案代码（行号就是 lines 要写的）：
+ 1 | from collections import deque
+ 2 | 
+ 3 | 
+ 4 | class Solution:
+ 5 |     def findShortestCycle(self, n: int, edges: List[List[int]]) -> int:
+ 6 |         roads = []
+ 7 |         for i in range(n):
+ 8 |             roads.append([])
+ 9 |         for a, b in edges:
+10 |             roads[a].append(b)
+11 |         shortest = float('inf')
+12 |         for start in range(n):
+13 |             dist = [-1] * n
+14 |             dist[start] = 0
+15 |             queue = deque([start])
+16 |             while queue:
+17 |                 city = queue.popleft()
+18 |                 for nxt in roads[city]:
+19 |                     if dist[nxt] == -1:
+20 |                         dist[nxt] = dist[city] + 1
+21 |                         queue.append(nxt)
+22 |                     elif nxt == start:
+23 |                         shortest = min(shortest, dist[city] + 1)
+24 |         if shortest == float('inf'):
+25 |             return -1
+26 |         return shortest
+
+--- 卡 v6：🧭 方向练习 1「总长最短的环」（points 3–7 条）
+原题 每条路都算一步，要找边数最少的环 → 改成 每条路有自己的长度 `w`，要找总长度最短的环，而不是边数最少的环
+面试官问：如果每条路有自己的长度，要找的是总长度最短的环，而不是边数最少的环，广度优先搜索还管用吗？
+题目：有 n 座城市（编号 0 到 n-1）和一些双向的路。`edges` 里每条路是 [a, b, w]：连着城市 a 和城市 b，长度是 w（一个正整数）。保证没有重复的路，也没有自己连回自己的路。一个环是绕一圈回到起点、中间城市不重复的一串路，它的长度是这些路的长度加起来。交出总长度最短的环有多长，没有环就交出 -1。
+答案代码（行号就是 lines 要写的）：
+ 1 | import heapq
+ 2 | 
+ 3 | 
+ 4 | class Solution:
+ 5 |     def findShortestCycle(self, n: int, edges: List[List[int]]) -> int:
+ 6 |         roads = []
+ 7 |         for i in range(n):
+ 8 |             roads.append([])
+ 9 |         for a, b, w in edges:
+10 |             roads[a].append((b, w))
+11 |             roads[b].append((a, w))
+12 |         shortest = float('inf')
+13 |         for a, b, w in edges:
+14 |             dist = [-1] * n
+15 |             queue = [(0, a)]
+16 |             while queue:
+17 |                 d, city = heapq.heappop(queue)
+18 |                 if dist[city] != -1:
+19 |                     continue
+20 |                 dist[city] = d
+21 |                 for nxt, length in roads[city]:
+22 |                     if (city, nxt) in ((a, b), (b, a)):
+23 |                         continue
+24 |                     if dist[nxt] == -1:
+25 |                         heapq.heappush(queue, (d + length, nxt))
+26 |             if dist[b] != -1:
+27 |                 shortest = min(shortest, dist[b] + w)
+28 |         if shortest == float('inf'):
+29 |             return -1
+30 |         return shortest
+
+--- 卡 u0：⬆️ 升级追问 1「说出最短的那个圈」（points 3–7 条）
+原题 只问最短的圈有几条路，路是双向的，没有圈就交出 -1 → 改成 路是单行道，要交出具体的最短圈：城市按走的顺序写，从最小的城市写起，并列时交字典序最小的
+面试官问：刚才只问了最短的圈有几条路。要是要你把这个圈具体是哪几座城市交出来，并列时交字典序最小的，怎么改？
+题目：有 `n` 座城市（编号 0 到 n-1），`edges` 里每一对 [a, b] 是一条单行道，只能从 a 走到 b。没有重复的路，也没有自己连自己的路。顺着单行道走回出发的城市、中间城市不重复，就是一个圈。交出最短的圈：圈里的城市按走的顺序写，从圈里最小的城市写起。最短的圈有好几个时，交出写出来的列表字典序最小的（先比第一个城市，再比第二个……）。没有圈就交出 []。
+答案代码（行号就是 lines 要写的）：
+ 1 | from collections import deque
+ 2 | 
+ 3 | 
+ 4 | class Solution:
+ 5 |     def findShortestCycle(self, n: int, edges: List[List[int]]) -> List[int]:
+ 6 |         roads = []
+ 7 |         for i in range(n):
+ 8 |             roads.append([])
+ 9 |         for a, b in sorted(edges):
+10 |             roads[a].append(b)
+11 |         shortest = []
+12 |         for start in range(n):
+13 |             dist = [-1] * n
+14 |             came_from = [-1] * n
+15 |             dist[start] = 0
+16 |             queue = deque([start])
+17 |             while queue:
+18 |                 city = queue.popleft()
+19 |                 for nxt in roads[city]:
+20 |                     if dist[nxt] == -1:
+21 |                         dist[nxt] = dist[city] + 1
+22 |                         came_from[nxt] = city
+23 |                         queue.append(nxt)
+24 |                     elif nxt == start:
+25 |                         cycle = []
+26 |                         walk = city
+27 |                         while walk != -1:
+28 |                             cycle.append(walk)
+29 |                             walk = came_from[walk]
+30 |                         cycle.reverse()
+31 |                         at = cycle.index(min(cycle))
+32 |                         cycle = cycle[at:] + cycle[:at]
+33 |                         if not shortest or (len(cycle), cycle) < (len(shortest), shortest):
+34 |                             shortest = cycle
+35 |         return shortest
+
+--- 卡 u1：⬆️ 升级追问 2「最多k条路的最短环」（points 3–7 条）
+原题 每条路都算一步，要找路条数最少的环 → 改成 每条路有长度 `w`，环最多只能有 `k` 条路，在这个限制下找总长度最短的环
+面试官问：刚才的环可以有任意多条路。要是限制环最多只能有 `k` 条路，总长度还要最短，一座城市只记一个最短距离就不够了，怎么改？
+题目：有 n 座城市（编号 0 到 n-1）和一些双向的路。`edges` 里每条路是 [a, b, w]：连着城市 a 和城市 b，长度是 w（一个正整数）。保证没有重复的路，也没有自己连回自己的路。环是绕一圈回到起点、中间城市不重复的一串路，长度是这些路的长度加起来。要求环最多有 `k` 条路，交出总长度最短的环有多长，没有符合的环就交出 -1。
+答案代码（行号就是 lines 要写的）：
+ 1 | import heapq
+ 2 | 
+ 3 | 
+ 4 | class Solution:
+ 5 |     def findShortestCycle(self, n: int, edges: List[List[int]], k: int) -> int:
+ 6 |         roads = []
+ 7 |         for i in range(n):
+ 8 |             roads.append([])
+ 9 |         for a, b, w in edges:
+10 |             roads[a].append((b, w))
+11 |             roads[b].append((a, w))
+12 |         shortest = float('inf')
+13 |         for a, b, w in edges:
+14 |             seen = set()
+15 |             queue = [(0, a, 0)]
+16 |             while queue:
+17 |                 d, city, used = heapq.heappop(queue)
+18 |                 if (city, used) in seen:
+19 |                     continue
+20 |                 seen.add((city, used))
+21 |                 if city == b:
+22 |                     shortest = min(shortest, d + w)
+23 |                     break
+24 |                 if used == k - 1:
+25 |                     continue
+26 |                 for nxt, length in roads[city]:
+27 |                     if (city, nxt) in ((a, b), (b, a)):
+28 |                         continue
+29 |                     heapq.heappush(queue, (d + length, nxt, used + 1))
+30 |         if shortest == float('inf'):
+31 |             return -1
+32 |         return shortest
+
+=== ID: ext-word-ladder-ii（原题 126. 单词接龙 II）
+--- 卡 baby：🍼 宝宝题「改一个字母能接上吗」（points 2–5 条）
+题目：给你现在的词 `word`、要换第几个字母 `i`（从 0 数）、换成的字母 `letter`，还有单词表 `wordList`。把 `word` 的第 `i` 个字母换成 `letter`，别的字母不动，得到 `new_word`。如果 `new_word` 在 `wordList` 里，就交出这一步接龙 `[word, new_word]`；不在就交出空列表 `[]`。
+答案代码（行号就是 lines 要写的）：
+ 1 | def make_step(word: str, i: int, letter: str, wordList: list[str]) -> list[str]:
+ 2 |     new_word = word[:i] + letter + word[i + 1:]
+ 3 |     if new_word in wordList:
+ 4 |         return [word, new_word]
+ 5 |     return []
+
+--- 卡 mini：🧩 热身小题「一步能接到谁」（points 3–6 条）
+题目：给你现在手里的词 `word` 和单词表 `wordList`。站在 `word` 这个词上，把第 `i` 个字母（从 0 数）依次换成 a 到 z，换出的 `new_word` 如果在单词表里、又没走过（`visited` 里只有 `word` 自己），这一步就能接上。把每个能接上的一步写成 `[word, new_word]`，先试前面的位置、再试后面的，同一个位置按字母顺序，全部交出；一步也接不上就交出 `[]`。
+答案代码（行号就是 lines 要写的）：
+ 1 | def next_steps(word: str, wordList: list[str]) -> list[list[str]]:
+ 2 |     words = set(wordList)
+ 3 |     visited = {word}
+ 4 |     steps = []
+ 5 |     for i in range(len(word)):
+ 6 |         for letter in 'abcdefghijklmnopqrstuvwxyz':
+ 7 |             new_word = word[:i] + letter + word[i + 1:]
+ 8 |             if new_word in words and new_word not in visited:
+ 9 |                 steps.append([word, new_word])
+10 |     return steps
+
+--- 卡 v2：🏢 大厂面试追问「好几个起点」（points 3–7 条）
+原题 只有一个起点 `beginWord` → 改成 有好几个起点 `beginWords`，从哪一个出发都行，交出所有起点里步数最少的变法
+面试官问：如果起点不止一个，从哪个起点出发都行，要交出所有最短的变法呢？
+题目：给你好几个起点词 `beginWords`（长度都一样，都不是 `endWord`）。从任何一个起点出发，每次只改一个字母，变出的词必须在单词表 `wordList` 里，一直变到 `endWord`。交出所有步数最少的变法（每条从它的起点写到 `endWord`，谁先谁后都可以）；变不到就交出空列表。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def findLaddersMulti(self, beginWords: list[str], endWord: str, wordList: list[str]) -> list[list[str]]:
+ 3 |         words = set(wordList)
+ 4 |         if endWord not in words:
+ 5 |             return []
+ 6 | 
+ 7 |         parents = defaultdict(list)
+ 8 |         visited = set(beginWords)
+ 9 |         level = set(beginWords)
+10 |         found = False
+11 |         while level and not found:
+12 |             next_level = set()
+13 |             for word in level:
+14 |                 for i in range(len(word)):
+15 |                     for letter in 'abcdefghijklmnopqrstuvwxyz':
+16 |                         new_word = word[:i] + letter + word[i + 1:]
+17 |                         if new_word in words and new_word not in visited:
+18 |                             parents[new_word].append(word)
+19 |                             next_level.add(new_word)
+20 |             if endWord in next_level:
+21 |                 found = True
+22 |             visited.update(next_level)
+23 |             level = next_level
+24 |         if not found:
+25 |             return []
+26 |         answer = []
+27 |         path = [endWord]
+28 | 
+29 |         def walk_back(word):
+30 |             if word in beginWords:
+31 |                 answer.append(path[::-1])
+32 |                 return
+33 |             for parent in parents[word]:
+34 |                 path.append(parent)
+35 |                 walk_back(parent)
+36 |                 path.pop()
+37 | 
+38 |         walk_back(endWord)
+39 |         return answer
+
+--- 卡 v3：🏢 大厂面试追问 2「字典序最小的变法」（points 3–7 条）
+原题 交出所有最短的变法，每一条都写出来 → 改成 最短的变法有好几条时，只交出字典序最小的那一条
+面试官问：如果最短的变法有很多条，我只想要字典序最小的那一条呢？
+题目：从 `beginWord` 出发，每次只能把一个字母换成别的字母，换出来的词必须在单词表 `wordList` 里，一直变到 `endWord`。最短的变法可能有好几条，请只交出字典序最小的那一条（像查字典一样，从第一个词开始比，谁排前面谁小），到不了就交出 `[]`。
+答案代码（行号就是 lines 要写的）：
+ 1 | class Solution:
+ 2 |     def firstLadder(self, beginWord: str, endWord: str, wordList: list[str]) -> list[str]:
+ 3 |         words = set(wordList)
+ 4 |         if endWord not in words:
+ 5 |             return []
+ 6 | 
+ 7 |         parents = defaultdict(list)
+ 8 |         visited = {beginWord}
+ 9 |         level = {beginWord}
+10 |         found = False
+11 |         while level and not found:
+12 |             next_level = set()
+13 |             for word in level:
+14 |                 for i in range(len(word)):
+15 |                     for letter in 'abcdefghijklmnopqrstuvwxyz':
+16 |                         new_word = word[:i] + letter + word[i + 1:]
+17 |                         if new_word in words and new_word not in visited:
+18 |                             parents[new_word].append(word)
+19 |                             next_level.add(new_word)
+20 |             if endWord in next_level:
+21 |                 found = True
+22 |             visited.update(next_level)
+23 |             level = next_level
+24 |         if not found:
+25 |             return []
+26 |         answer = []
+27 |         path = [endWord]
+28 | 
+29 |         def walk_back(word):
+30 |             if word == beginWord:
+31 |                 answer.append(path[::-1])
+32 |                 return
+33 |             for parent in parents[word]:
+34 |                 path.append(parent)
+35 |                 walk_back(parent)
+36 |                 path.pop()
+37 | 
+38 |         walk_back(endWord)
+39 |         return min(answer)
+
