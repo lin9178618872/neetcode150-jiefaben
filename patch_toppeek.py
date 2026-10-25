@@ -1,5 +1,5 @@
 """v159 顶部栏 hidden too (the user, on the header: 「把这里也改」, right after the list was hidden until pointed at): on a wide screen the
-header (title, progress, the buttons) is put away by default (ls 'topOff', default on); a 「☰ 菜单 · 进度」 tab at the top right
+header (title, progress, the buttons) is put away by default (ls 'topOff', default on); a 「☰ 菜单 · 进度 · 字体大小」 tab at the top left (v161: at the top right it was cut off in the viewer)
 brings it down over the page while the mouse is on the tab or the header. It goes away when the mouse leaves, a click lands
 outside, or Esc. 「📌 固定顶部栏」 in the header keeps it in place for good. The page gets the header's height back."""
 t = open('template.html', encoding='utf-8').read()
@@ -11,12 +11,12 @@ def sub(a, b, n=1):
 
 sub("window.addEventListener('resize', spPlace);\nspPlace();\n", r"""window.addEventListener('resize', spPlace);
 spPlace();
-/* v159 the header put away as well: a 「☰ 菜单 · 进度」 tab at the top right; pointing at it brings the header down over the page */
+/* v159 the header put away as well: a 「☰ 菜单 · 进度 · 字体大小」 tab at the top left (v161: at the top right it was cut off in the viewer); pointing at it brings the header down over the page */
 const TP = {timer: 0, off: true};
 const topEl = document.querySelector('#app > header.top');
 const tpTab = document.createElement('button');
 tpTab.type = 'button'; tpTab.className = 'tp-tab'; tpTab.id = 'tpTab';
-tpTab.textContent = '☰ 菜单 · 进度';
+tpTab.textContent = '☰ 菜单 · 进度 · 字体大小';
 tpTab.title = '鼠标指着这里，顶部栏（进度和各个按钮）就出来；移开就收回去';
 $('#app').appendChild(tpTab);
 const tpPin = document.createElement('button');
@@ -34,7 +34,7 @@ function topSet(off, save){
   document.documentElement.classList.toggle('top-off', TP.off);
   tpHide();
   tpPin.textContent = TP.off ? '📌 固定顶部栏' : '▲ 隐藏顶部栏';
-  tpPin.title = TP.off ? '让顶部栏一直显示' : '把顶部栏藏起来：鼠标指着右上角的「☰ 菜单 · 进度」才出来';
+  tpPin.title = TP.off ? '让顶部栏一直显示' : '把顶部栏藏起来：鼠标指着左上角的「☰ 菜单 · 进度 · 字体大小」才出来';
   if (save) { ls.set('topOff', TP.off); window.dispatchEvent(new Event('resize')); }   // the page's height changed
   requestAnimationFrame(spPlace);
 }
@@ -51,9 +51,10 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && tpOpen()) 
 css = (".tp-tab{display:none}"
        "@media (min-width:861px){"
        "html:not(.m).top-off #app>header.top{display:none}"
-       "html:not(.m).top-off .tp-tab{display:block;position:fixed;top:0;right:28px;z-index:48;padding:5px 16px 7px;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;"
+       "html:not(.m).top-off .tp-tab{display:block;position:fixed;top:0;left:0;z-index:48;padding:6px 16px 8px;border:1px solid var(--line);border-top:0;border-left:0;border-radius:0 0 12px 0;"
        "background:var(--surface);color:var(--accent);font:600 12.5px/1.2 var(--sans);cursor:pointer;box-shadow:var(--shadow)}"
        ".tp-tab:hover,html.top-peek .tp-tab{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}"
+       "html:not(.m).top-off .app:is([data-view=\"detail\"],[data-view=\"list\"]) .sp-btn{top:calc(var(--sp-top,110px) + 48px)}"
        "html:not(.m).top-off.top-peek #app>header.top{display:flex;position:fixed;top:0;left:0;right:0;z-index:49;box-shadow:0 14px 40px rgba(0,0,0,.2)}"
        "}")
 sub(".side-btn{height:30px;", css + ".side-btn{height:30px;")
