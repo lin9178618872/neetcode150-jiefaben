@@ -702,7 +702,7 @@ puts "best solutions on cards: #{cbest_n}"
 # by make_zdict.py), so the page unpacks only the problem being opened; the small rest is the JSON the page reads at once.
 # z = [where in the packed bytes, packed length, unpacked length]; zk = which details the problem / solution has
 LAZY = File.read("template.html", encoding: "utf-8").include?("__HEAVY__")
-HEAVY_P = %w[vary mini ti baby sum exo mid dirs up best stmt why]
+HEAVY_P = %w[vary mini ti baby sum exo mid dirs up best stmt why bb2 brg]
 HEAVY_S = %w[ex tr sk idea kx nick]
 ZDICT = LAZY ? File.binread("zdict.bin") : nil
 def pack_details(ps)
@@ -766,6 +766,27 @@ data.each do |p|
   m2_n += 1
 end
 puts "new warm-ups (宝宝题长出来的缩小版原题): #{m2_n}"
+# v165 two new steps between 🍼 宝宝题 and 🧩 热身小题 on NeetCode 150 (the user: 「宝宝题跟热身小题跨度太大了」, the outline's two steps):
+# 🍼 宝宝题 2 (tiyi/bb2/<id>.json, a basic skill the original needs) and 🌉 过渡题 (tiyi/brg/<id>.json, the original's 重点句 — a ★
+# key line the baby did not cover); agents, tiyi/make_step2_batches.py, checked by tiyi/verify_step2.py; recorded by
+# tiyi/trace_mini.py bb2 / brg. 宝宝题 2's baby_bridge replaces the baby's 「🔗 怎么用到…」 (the next step is now 宝宝题 2)
+st2_n = 0
+data.each do |p|
+  next unless p["src"] == "nc"
+  %w[bb2 brg].each do |kind|
+    f = "tiyi/#{kind}/#{p['id']}.json"
+    next unless File.exist?(f)
+    c = (JSON.parse(File.read(f, encoding: "utf-8")) rescue (puts "warn: #{f} is not JSON (being written?), skipped"; next)).reject { |k, _| k == "id" }
+    c["cx"] = {"t" => c["cx"]["t"], "s" => c["cx"]["s"], "d" => c["cx"]["def"], "w" => c["cx"]["why"]} if c["cx"].is_a?(Hash)
+    t = "tiyi/#{kind}_tr/#{p['id']}.json"
+    c["tr"] = JSON.parse(File.read(t, encoding: "utf-8")) if File.exist?(t)
+    bb = c.delete("baby_bridge")
+    p["baby"]["bridge"] = bb if bb && p["baby"].is_a?(Hash)
+    p[kind] = c
+    st2_n += 1
+  end
+end
+puts "baby 2 + bridge steps (宝宝题 2 / 过渡题): #{st2_n}"
 # v152 📄 原题题目 中文 / English before 「我的解法」 (tiyi/stmt_pack.py → tiyi/stmt_all.json: leetcode.cn's / NeetCode's text and its
 # checked translation, tiyi/verify_stmt.py)
 st = File.exist?("tiyi/stmt_all.json") ? JSON.parse(File.read("tiyi/stmt_all.json", encoding: "utf-8")) : {}
