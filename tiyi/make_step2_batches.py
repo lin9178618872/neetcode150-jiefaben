@@ -3,7 +3,7 @@
                              the 🍼 baby (and the lines it already covers), the 🧩 warm-up
   tiyi/in_step2/<name>.json  [{id, sol, star, baby_lines, baby_code, mini_code}] for verify_step2.py
 usage: make_step2_batches.py NAME id …    (one batch of these ids)
-       PER=5 make_step2_batches.py         (every NeetCode 150 problem not yet in tiyi/bb2 + tiyi/brg → s2_N)"""
+       [SRC=carl] [NAME=c2] PER=5 make_step2_batches.py   (every NeetCode 150 / 代码随想录 problem not yet in tiyi/bb2 + tiyi/brg → s2_N)"""
 import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from common import page_data, statement
@@ -39,13 +39,13 @@ def block(p):
     return ''.join(out) + '\n', {'id': p['id'], 'sol': s, 'star': sorted(st), 'baby_lines': bl, 'baby_code': b.get('code', ''), 'mini_code': m.get('code', '')}
 
 if __name__ == '__main__':
-    ps = {p['id']: p for p in page_data() if p['src'] == 'nc'}
+    ps = {p['id']: p for p in page_data() if p['src'] == os.environ.get('SRC', 'nc')}   # v167: SRC=carl for 代码随想录
     out = os.path.join(HERE, 'in_step2'); os.makedirs(out, exist_ok=True)
     if len(sys.argv) > 2: groups = [(sys.argv[1], [ps[i] for i in sys.argv[2:]])]
     else:
         todo = [p for p in ps.values() if not (os.path.exists(os.path.join(HERE, 'bb2', p['id'] + '.json')) and os.path.exists(os.path.join(HERE, 'brg', p['id'] + '.json')))]
         per = int(os.environ.get('PER', 5))
-        groups = [('s2_%d' % (k + 1), todo[i:i + per]) for k, i in enumerate(range(0, len(todo), per))]
+        groups = [(os.environ.get('NAME', 's2') + '_%d' % (k + 1), todo[i:i + per]) for k, i in enumerate(range(0, len(todo), per))]
     for name, part in groups:
         bs = [block(p) for p in part]
         open(os.path.join(out, name + '.txt'), 'w', encoding='utf-8').write(''.join(x[0] for x in bs))

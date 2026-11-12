@@ -772,7 +772,7 @@ puts "new warm-ups (宝宝题长出来的缩小版原题): #{m2_n}"
 # tiyi/trace_mini.py bb2 / brg. 宝宝题 2's baby_bridge replaces the baby's 「🔗 怎么用到…」 (the next step is now 宝宝题 2)
 st2_n = 0
 data.each do |p|
-  next unless p["src"] == "nc"
+  next unless %w[nc carl].include?(p["src"])   # v167: 代码随想录 too
   %w[bb2 brg].each do |kind|
     f = "tiyi/#{kind}/#{p['id']}.json"
     next unless File.exist?(f)
@@ -928,6 +928,35 @@ unless canim_pack.empty?
   File.rename("zt/canim.js.tmp", "zt/canim.js")
   zt_tags << '<script src="zt/canim.js"></script>'
   puts "card animations data file ./zt/canim.js: #{canim_pack.size} problems, #{(File.size("zt/canim.js") / 1e6).round(2)} MB"
+end
+# v167: 🍼 宝宝题 2 + 🌉 过渡题 (p["bb2"], p["brg"]) of the problems in the page go to their own data file zt/step2.js, packed one
+# problem at a time like zt/best.js / zt/canim.js (the page was at 15.2 of 16 MB); the page puts them back when it opens the problem
+# (ncStep2Merge, patch_step2.py)
+st2_pack = {}
+if LAZY
+  data.each do |p|
+    c = {}
+    %w[bb2 brg].each { |k| (c[k] = p[k]; p[k] = nil) if p[k] }   # left as null so the page keeps a getter for it (like best)
+    st2_pack[p["id"]] = c unless c.empty?
+  end
+end
+File.delete("zt/step2.js") if File.exist?("zt/step2.js")
+unless st2_pack.empty?
+  sbin = "".b
+  sidx = {}
+  st2_pack.each do |id, c|
+    raw = JSON.generate(c)
+    z = Zlib::Deflate.new(9, -15, 9, Zlib::DEFAULT_STRATEGY)
+    z.set_dictionary(ZDICT)
+    cz = z.deflate(raw, Zlib::FINISH)
+    z.close
+    sidx[id] = [sbin.bytesize, cz.bytesize, raw.bytesize]
+    sbin << cz
+  end
+  File.write("zt/step2.js.tmp", "window.NC_STEP2 = {i: " + JSON.generate(sidx) + ", h: \"" + [sbin].pack("m0") + "\"};\n")
+  File.rename("zt/step2.js.tmp", "zt/step2.js")
+  zt_tags << '<script src="zt/step2.js"></script>'
+  puts "baby 2 + bridge steps data file ./zt/step2.js: #{st2_pack.size} problems, #{(File.size("zt/step2.js") / 1e6).round(2)} MB"
 end
 json = JSON.generate(data).gsub("</", "<\\/")
 # patch_zip.py: the page keeps the problems gzip-compressed in base64 and unpacks them itself

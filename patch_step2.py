@@ -50,5 +50,19 @@ t = t[:i] + r"""function miniLadder(p){
 sub("  const el = k === 'baby' ? $('#detail .mini.lv-baby') :", "  const el = k === 'bb2' || k === 'brg' ? $('#detail .mini.lv-' + k) : k === 'baby' ? $('#detail .mini.lv-baby') :")
 sub("($('#detail .tiyi') || $('#detail .sols'));\n  if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'});",
     "($('#detail .tiyi') || $('#detail .sols'));\n  if (el) el.scrollIntoView({block: 'start'});            // v165: straight there (smooth ones fall short over a long way)")
+# v167: the cards live in zt/step2.js (build.rb); put back on a problem's details when it is unpacked
+sub("  ncBestMerge(p, h);\n", "  ncBestMerge(p, h);\n  ncStep2Merge(p, h);\n")
+sub("/** one problem's details, unpacked", r"""/** 🍼🌉 v167: 宝宝题 2 + 过渡题 of a problem, from zt/step2.js */
+function ncStep2Merge(p, h){
+  const B = window.NC_STEP2, z = B && B.i && B.i[p.id];
+  if (!z) return;
+  try {
+    if (!B.bin) B.bin = ncB64(B.h);
+    const c = JSON.parse(NCZ_TD.decode(nczInflate(B.bin.subarray(z[0], z[0] + z[1]), NCZ.dict, z[2])));
+    if (c.bb2) h.bb2 = c.bb2;
+    if (c.brg) h.brg = c.brg;
+  } catch (e) { console.warn('宝宝题 2 / 过渡题的数据没能读出来', e); }
+}
+/** one problem's details, unpacked""")
 open('template.html', 'w', encoding='utf-8').write(t)
 print('patched template.html (🍼 宝宝题 2 + 🌉 过渡题)')
