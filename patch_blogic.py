@@ -12,6 +12,9 @@ def sub(a, b, n=1):
     assert t.count(a) == n, (t.count(a), a[:90])
     t = t.replace(a, b)
 
+# v173 a button in the top bar too (the user couldn't find the list: 「把卡片逻辑清单的内容全部加回去我的这个neetcode 150解法本里面去」)
+sub('<a class="bs-link" href="#/basics" id="bsLink">入门基础</a>',
+    '<a class="bs-link" href="#/basics" id="bsLink">入门基础</a>\n      <a class="bs-link lg-link" href="#/logic" id="lgLink" title="宝宝题、宝宝题 2、过渡题、热身小题、原题、高频变形题各用了什么逻辑">🧠 逻辑清单</a>')
 sub('<main class="bs" id="bs" aria-label="入门基础"></main>',
     '<main class="bs" id="bs" aria-label="入门基础"></main>\n  <main class="lg" id="lg" aria-label="逻辑清单"></main>')
 sub("    '<a class=\"mm-row\" href=\"#/basics\">📚 入门基础</a>' +",
@@ -25,6 +28,7 @@ CSS = r"""/* ---------- v169 🧠 宝宝题 2 逻辑清单 ---------- */
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--lo-hash:#A78BFA;--lo-twoptr:#22D3EE;--lo-window:#2DD4BF;--lo-prefix:#818CF8;--lo-stack:#F472B6;--lo-bsearch:#60A5FA;--lo-linked:#38BDF8;--lo-tree:#4ADE80;--lo-graph:#FACC15;--lo-graph2:#FB923C;--lo-heap:#A3E635;--lo-back:#C084FC;--lo-trie:#C4B5FD;--lo-dp:#5EEAD4;--lo-greedy:#FBBF24;--lo-sort:#FDBA74;--lo-math:#CBD5E1;--lo-bit:#F87171}}
 :root[data-theme="dark"]{--lo-hash:#A78BFA;--lo-twoptr:#22D3EE;--lo-window:#2DD4BF;--lo-prefix:#818CF8;--lo-stack:#F472B6;--lo-bsearch:#60A5FA;--lo-linked:#38BDF8;--lo-tree:#4ADE80;--lo-graph:#FACC15;--lo-graph2:#FB923C;--lo-heap:#A3E635;--lo-back:#C084FC;--lo-trie:#C4B5FD;--lo-dp:#5EEAD4;--lo-greedy:#FBBF24;--lo-sort:#FDBA74;--lo-math:#CBD5E1;--lo-bit:#F87171}
 .lg{display:none;overflow:auto;min-height:0}
+.app[data-view="logic"] .lg-link{border-color:var(--accent);background:var(--accent-soft)}
 .app[data-view="logic"] .main{display:none}
 .app[data-view="logic"] .lg{display:block}
 .lg-wrap{max-width:1080px;margin:0 auto;padding:24px 20px 64px;display:grid;gap:28px}
