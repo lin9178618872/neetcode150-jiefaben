@@ -1,9 +1,10 @@
-"""v169 🧠 宝宝题 2 逻辑清单 inside the site (the user: 「把逻辑清单融进去 neetcode 150，代码随想录，接着刷，然后加一个新的小标题出来吧。
-保留逻辑清单不要删」 — the standalone page docs/bb2_logic.html stays). Data: tiyi/blogic.json {id: [tag, how, title, one]} from
-tiyi/make_bb2_logic_page.py, put into the page by build.rb (__BLOGIC__).
-  · the problem list of NeetCode 150 / 代码随想录 / 接着刷 gets a new section heading 「🧠 宝宝题 2 逻辑清单」 on top, its row opens #/logic
-  · #/logic: the list for the current 题单 (tabs for the three), 13 logic cards that filter, search, one row per problem → opens it
-  · every 🍼 宝宝题 2 card's answer says 「🧠 用了什么逻辑」 with its tag and sentence"""
+"""v169/v170 🧠 逻辑清单 inside the site (the user: 「把逻辑清单融进去 neetcode 150，代码随想录，接着刷，然后加一个新的小标题出来吧。
+保留逻辑清单不要删」, then 「把…其他宝宝题1，过渡题，热身小题都加了吧」 — the standalone page docs/bb2_logic.html stays). Data: zt/logic.js
+window.NC_LOGIC = {id: {baby|bb2|brg|mini: [tag, how, title, one]}} (tiyi/make_bb2_logic_page.py → tiyi/clogic.json → build.rb).
+  · the problem list of NeetCode 150 / 代码随想录 / 接着刷 gets a section heading 「🧠 逻辑清单」 on top, its row opens #/logic
+  · #/logic (or #/logic/<lv>): the list for the current 题单 (tabs for the three) and step (① 宝宝题 ② 宝宝题 2 ③ 过渡题 ④ 热身小题),
+    13 logic cards that filter, search, one row per problem → opens it
+  · every 🍼 宝宝题 / 🍼 宝宝题 2 / 🌉 过渡题 / 🧩 热身小题 card's answer says 「🧠 用了什么逻辑」 with its tag and sentence"""
 t = open('template.html', encoding='utf-8').read()
 
 def sub(a, b, n=1):
@@ -11,12 +12,10 @@ def sub(a, b, n=1):
     assert t.count(a) == n, (t.count(a), a[:90])
     t = t.replace(a, b)
 
-sub('<script type="application/json" id="nc-basics">__BASICS__</script>',
-    '<script type="application/json" id="nc-basics">__BASICS__</script>\n<script type="application/json" id="nc-blogic">__BLOGIC__</script>')
 sub('<main class="bs" id="bs" aria-label="入门基础"></main>',
-    '<main class="bs" id="bs" aria-label="入门基础"></main>\n  <main class="lg" id="lg" aria-label="宝宝题 2 逻辑清单"></main>')
+    '<main class="bs" id="bs" aria-label="入门基础"></main>\n  <main class="lg" id="lg" aria-label="逻辑清单"></main>')
 sub("    '<a class=\"mm-row\" href=\"#/basics\">📚 入门基础</a>' +",
-    "    '<a class=\"mm-row\" href=\"#/basics\">📚 入门基础</a>' +\n    '<a class=\"mm-row\" href=\"#/logic\">🧠 宝宝题 2 逻辑清单</a>' +")
+    "    '<a class=\"mm-row\" href=\"#/basics\">📚 入门基础</a>' +\n    '<a class=\"mm-row\" href=\"#/logic\">🧠 逻辑清单</a>' +")
 
 CSS = r"""/* ---------- v169 🧠 宝宝题 2 逻辑清单 ---------- */
 :root{--lg-count:#C2410C;--lg-loop:#2563EB;--lg-dict:#7C3AED;--lg-best:#B45309;--lg-table:#0F766E;--lg-stack:#BE185D;--lg-heap:#4D7C0F;--lg-split:#0369A1;--lg-back:#9333EA;--lg-case:#B91C1C;--lg-ptr:#0891B2;--lg-rec:#A16207;--lg-find:#15803D}
@@ -35,6 +34,11 @@ CSS = r"""/* ---------- v169 🧠 宝宝题 2 逻辑清单 ---------- */
 .lg-tabs button span{font:400 12.5px/1 var(--mono)}
 .lg-tabs button:hover{color:var(--ink);border-color:var(--accent)}
 .lg-tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.lg-lvs{display:flex;flex-wrap:wrap;gap:6px}
+.lg-lvs button{padding:4px 13px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--muted);font:600 13.5px/1.5 var(--sans);cursor:pointer}
+.lg-lvs button:hover{color:var(--ink);border-color:var(--accent)}
+.lg-lvs button[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.lg-lvs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .lg-sec{display:grid;gap:12px}
 .lg-sec h3,.lg-topic h3{margin:0;font-size:19px;line-height:1.4}
 .lg-sec h3 small,.lg-topic h3 small{margin-left:10px;font-size:13px;font-weight:400;color:var(--muted)}
@@ -82,7 +86,8 @@ CSS = r"""/* ---------- v169 🧠 宝宝题 2 逻辑清单 ---------- */
 sub('/* ---------- 入门基础 ---------- */\n.bs{display:none;', CSS + '/* ---------- 入门基础 ---------- */\n.bs{display:none;')
 
 JS = r"""/* ---------- v169 🧠 宝宝题 2 逻辑清单 (patch_blogic.py) ---------- */
-var LG_DATA = null, LG = {src: null, pick: null, q: ''};
+var LG = {src: null, lv: 'baby', pick: null, q: ''};
+var LG_LVS = {baby: ['① 🍼 宝宝题', '🍼', '宝宝题'], bb2: ['② 🍼 宝宝题 2', '🍼', '宝宝题 2'], brg: ['③ 🌉 过渡题', '🌉', '过渡题'], mini: ['④ 🧩 热身小题', '🧩', '热身小题']};
 var LG_SRCS = {nc: 'NeetCode 150', carl: '代码随想录', ext: '接着刷'};
 var LG_TAGS = {
   count: ['数个数 / 累加', '碰到符合条件的就加 1，或者一路把数加起来。', '`count += 1`'],
@@ -99,39 +104,40 @@ var LG_TAGS = {
   rec: ['请更小的自己（递归）', '函数自己调用自己，先写好「空了就停」。', '`1 + f(左) + f(右)`'],
   find: ['找到就马上交出', '一个个看，找到就 `return`，看完都没有才交出「没有」。', '`return True`']
 };
-function lgData(){
-  if (!LG_DATA) { try { LG_DATA = JSON.parse(document.getElementById('nc-blogic').textContent); } catch (e) { LG_DATA = {}; } }
-  return LG_DATA;
-}
+function lgData(){ return window.NC_LOGIC || {}; }
 function lgMd(s){ return esc(s).replace(/`([^`]+)`/g, '<code>$1</code>'); }
-function lgCount(s){ const d = lgData(); return LISTS[s] ? LISTS[s].items.filter(p => d[p.id]).length : 0; }
+function lgCount(s, lv){ const d = lgData(); return LISTS[s] ? LISTS[s].items.filter(p => d[p.id] && (!lv || d[p.id][lv])).length : 0; }
 /** the new heading on top of the problem list of NeetCode 150 / 代码随想录 / 接着刷 */
 function lgSideHTML(){
   if (!LG_SRCS[S.list]) return '';
   const n = lgCount(S.list); if (!n) return '';
-  return '<section class="cat lg-side"><div class="cat-h"><h2>🧠 宝宝题 2 逻辑清单</h2><span class="cnt">13 种逻辑</span></div><ol>' +
-    '<li><a class="row" href="#/logic"><span class="nm">每道宝宝题 2 用了什么逻辑<span class="cn">' + n + ' 题 · 一题一句大白话，按 13 种逻辑分好</span></span></a></li></ol></section>';
+  return '<section class="cat lg-side"><div class="cat-h"><h2>🧠 逻辑清单</h2><span class="cnt">13 种逻辑</span></div><ol>' +
+    '<li><a class="row" href="#/logic"><span class="nm">宝宝题、宝宝题 2、过渡题、热身小题各用了什么逻辑<span class="cn">' + n + ' 题 · 每张卡一句大白话，按 13 种逻辑分好</span></span></a></li></ol></section>';
 }
-/** on a 🍼 宝宝题 2 card's answer */
-function blogicCardHTML(p){
-  const v = lgData()[p.id]; if (!v || !LG_TAGS[v[0]]) return '';
+/** on a 🍼 宝宝题 / 🍼 宝宝题 2 / 🌉 过渡题 / 🧩 热身小题 card's answer */
+function blogicCardHTML(p, lv){
+  const v = (lgData()[p.id] || {})[lv]; if (!v || !LG_TAGS[v[0]]) return '';
   return '<div class="blg" style="--tc:var(--lg-' + v[0] + ')"><p class="blg-h"><b>🧠 用了什么逻辑</b><span class="lg-tag"><i class="lg-dot"></i>' + esc(LG_TAGS[v[0]][0]) + '</span></p>' +
-    '<p class="blg-how">' + lgMd(v[1]) + '</p><a class="blg-more" href="#/logic">看这个题单的整张逻辑清单 →</a></div>';
+    '<p class="blg-how">' + lgMd(v[1]) + '</p><a class="blg-more" href="#/logic/' + lv + '">看这个题单所有' + LG_LVS[lv][2] + '的逻辑清单 →</a></div>';
 }
 function renderLogic(){
   const el = document.getElementById('lg'); if (!el) return;
   if (!LG_SRCS[LG.src] || !lgCount(LG.src)) LG.src = LG_SRCS[S.list] && lgCount(S.list) ? S.list : 'nc';
-  const d = lgData(), src = LG.src;
+  if (!LG_LVS[LG.lv] || !lgCount(LG.src, LG.lv)) LG.lv = 'baby';
+  const D = lgData(), src = LG.src, lv = LG.lv, d = {};
+  Object.keys(D).forEach(id => { if (D[id][lv]) d[id] = D[id][lv]; });
   const cats = (ALL_CATS[src] || []).map(c => ({name: c.name, items: c.items.filter(p => d[p.id])})).filter(c => c.items.length);
   const all = [].concat(...cats.map(c => c.items)), counts = {};
   all.forEach(p => { const t = d[p.id][0]; counts[t] = (counts[t] || 0) + 1; });
   const order = Object.keys(LG_TAGS).sort((a, b) => (counts[b] || 0) - (counts[a] || 0));
   const top = order.slice(0, 4).map(t => LG_TAGS[t][0].split(/[ /（]/)[0]).join('、');
   el.innerHTML = '<div class="lg-wrap">' +
-    '<header class="lg-head"><h2>🧠 宝宝题 2 逻辑清单</h2>' +
-      '<p>每道原题的 🍼 宝宝题 2，练的都是<b>原题要用、但宝宝题没练过的一个基础本事</b>。这里一题一句大白话，写出它用了什么逻辑，再归成 13 种常见逻辑。点一行就打开那道题。</p>' +
+    '<header class="lg-head"><h2>🧠 逻辑清单</h2>' +
+      '<p>每道原题前面有四级练习卡：🍼 宝宝题 → 🍼 宝宝题 2 → 🌉 过渡题 → 🧩 热身小题。这里把<b>每张卡的答案用了什么逻辑</b>，一张一句大白话写出来，再归成 13 种常见逻辑。先选题单，再选第几级；点一行就打开那道题。</p>' +
       '<div class="lg-tabs" role="tablist" aria-label="选题单">' + Object.keys(LG_SRCS).filter(s => lgCount(s)).map(s =>
         '<button type="button" role="tab" data-lgsrc="' + s + '" aria-selected="' + (s === src) + '">' + esc(LG_SRCS[s]) + '<span>' + lgCount(s) + '</span></button>').join('') + '</div>' +
+      '<div class="lg-lvs" role="tablist" aria-label="选第几级">' + Object.keys(LG_LVS).filter(k => lgCount(src, k)).map(k =>
+        '<button type="button" role="tab" data-lglv="' + k + '" aria-selected="' + (k === lv) + '">' + LG_LVS[k][0] + '</button>').join('') + '</div>' +
     '</header>' +
     '<section class="lg-sec"><h3>13 种逻辑<small>点一张卡，下面只看用这种逻辑的题</small></h3><div class="lg-cards">' +
       '<button type="button" class="lg-c all" data-lgtag="all" aria-pressed="true"><span class="lg-ct"><i class="lg-dot"></i><b>全部逻辑</b><em>' + all.length + ' 题</em></span>' +
@@ -145,7 +151,7 @@ function renderLogic(){
     '<div class="lg-topics" id="lgTopics">' + cats.map(c => '<section class="lg-topic"><h3>' + esc(c.name) + '<small><span class="lg-cnt">' + c.items.length + '</span> 题</small></h3><div class="lg-list">' +
       c.items.map(p => { const v = d[p.id]; return '<a class="lg-row" href="#/' + p.id + '" data-tag="' + v[0] + '" data-key="' + esc(((p.n || '') + ' ' + (p.cn || '') + ' ' + p.name + ' ' + v[2]).toLowerCase()) + '">' +
         '<span class="lg-o"><span class="lg-no">' + (p.n ? '#' + esc(String(p.n)) : '') + '</span><b>' + esc(p.cn || p.name) + '</b></span>' +
-        '<span class="lg-t"><b>🍼 ' + esc(v[2]) + '</b><span>' + esc(v[3]) + '</span></span>' +
+        '<span class="lg-t"><b>' + LG_LVS[lv][1] + ' ' + esc(v[2]) + '</b><span>' + esc(v[3]) + '</span></span>' +
         '<span class="lg-h" style="--tc:var(--lg-' + v[0] + ')"><span class="lg-tag"><i class="lg-dot"></i>' + esc(LG_TAGS[v[0]] ? LG_TAGS[v[0]][0] : v[0]) + '</span><span>' + lgMd(v[1]) + '</span></span></a>'; }).join('') +
       '</div></section>').join('') + '<p class="lg-empty" id="lgEmpty" hidden>没有找到这样的题，换个词试试。</p></div>' +
   '</div>';
@@ -162,7 +168,7 @@ function lgApply(){
   });
   document.getElementById('lgEmpty').hidden = shown > 0;
   el.querySelectorAll('.lg-c').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lgtag === (LG.pick || 'all'))));
-  const filtered = LG.pick || words, total = lgCount(LG.src);
+  const filtered = LG.pick || words, total = lgCount(LG.src, LG.lv);
   document.getElementById('lgClear').hidden = !filtered;
   document.getElementById('lgClear').textContent = '看全部 ' + total + ' 题';
   document.getElementById('lgSt').textContent = filtered ? '找到 ' + shown + ' 题' + (LG.pick ? '（' + LG_TAGS[LG.pick][0] + '）' : '') : '共 ' + total + ' 题';
@@ -171,6 +177,8 @@ document.addEventListener('click', e => {
   const lg = e.target.closest && e.target.closest('#lg'); if (!lg) return;
   const tab = e.target.closest('[data-lgsrc]');
   if (tab) { LG.src = tab.dataset.lgsrc; LG.pick = null; LG.q = ''; renderLogic(); return; }
+  const lvb = e.target.closest('[data-lglv]');
+  if (lvb) { LG.lv = lvb.dataset.lglv; LG.pick = null; LG.q = ''; renderLogic(); return; }
   const c = e.target.closest('.lg-c');
   if (c && !c.disabled) {
     LG.pick = (c.dataset.lgtag === 'all' || LG.pick === c.dataset.lgtag) ? null : c.dataset.lgtag;
@@ -185,8 +193,9 @@ if (window.ncReady && window.ncReady.then) window.ncReady.then(() => { if (docum
 """
 sub('function route(){', JS + 'function route(){')
 sub("  if (id === 'notebook') {\n",
-    "  if (id === 'logic') {\n"
+    "  if (id === 'logic' || id.startsWith('logic/')) {\n"
     "    app.dataset.view = 'logic';\n"
+    "    LG.lv = LG_LVS[id.split('/')[1]] ? id.split('/')[1] : 'baby';\n"
     "    if (!S.cur) { const last = ls.get('last', null); S.cur = byId.has(last) ? last : DATA[0].id; }\n"
     "    LG.src = LG_SRCS[S.list] ? S.list : (LG.src || 'nc'); LG.pick = null; LG.q = '';\n"
     "    renderLogic();\n"
@@ -200,6 +209,6 @@ sub("$('#list').innerHTML = html || emptyHTML();",
     "$('#list').innerHTML = (typeof lgSideHTML === 'function' ? lgSideHTML() : '') + (html || emptyHTML());")
 # on the 🍼 宝宝题 2 card's answer, after its 🎯 line
 sub("(/^(baby|bb2|brg)$/.test(lv) && m.link && m.link.text ? '<p class=\"mini-bridge baby-link-a\"><span>🎯 原题里的这一步</span>' + fmtEx(m.link.text) + '</p>' : '') +",
-    "(/^(baby|bb2|brg)$/.test(lv) && m.link && m.link.text ? '<p class=\"mini-bridge baby-link-a\"><span>🎯 原题里的这一步</span>' + fmtEx(m.link.text) + '</p>' : '') +\n      (lv === 'bb2' ? blogicCardHTML(p) : '') +")
+    "(/^(baby|bb2|brg)$/.test(lv) && m.link && m.link.text ? '<p class=\"mini-bridge baby-link-a\"><span>🎯 原题里的这一步</span>' + fmtEx(m.link.text) + '</p>' : '') +\n      (/^(baby|bb2|brg|mini)$/.test(lv) ? blogicCardHTML(p, lv) : '') +")
 open('template.html', 'w', encoding='utf-8').write(t)
-print('patch_blogic: 🧠 宝宝题 2 逻辑清单 (list heading, #/logic, card line)')
+print('patch_blogic: 🧠 逻辑清单 (list heading, #/logic with 4 steps, card line on 宝宝题 / 宝宝题 2 / 过渡题 / 热身小题)')

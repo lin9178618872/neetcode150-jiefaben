@@ -1,35 +1,53 @@
-"""宝宝题 2 逻辑清单 (NeetCode 150): one page listing every 🍼 宝宝题 2 card, the logic it uses (bb2_logic_how.HOW), grouped by topic,
-filterable by logic type → docs/bb2_logic.html (published as its own artifact)"""
+"""逻辑清单 of the practice cards (NeetCode 150 / 代码随想录 / 接着刷): for every 🍼 宝宝题, 🍼 宝宝题 2, 🌉 过渡题 and 🧩 热身小题, the logic its answer
+code uses (one of 13 types) and one plain sentence.
+  宝宝题 2: NeetCode hand-written in bb2_logic_how.HOW, 代码随想录 + 接着刷 by agents in bb2_logic/<batch>.json {id: [tag, how]} (verify_bl.py)
+  宝宝题 / 过渡题 / 热身小题: agents in card_logic/<batch>.json {id: {baby|brg|mini: [tag, how]}} (verify_cl.py)
+→ docs/bb2_logic.html (the standalone page, tabs for the 题单 and the 4 steps) and tiyi/clogic.json {id: {lv: [tag, how, title, one]}}, which
+  build.rb writes into zt/logic.js for the site (patch_blogic.py)"""
 import json, os, sys
+from collections import Counter
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-from common import page_data
 from bb2_logic_how import HOW
 
 CAT = {'Arrays & Hashing': '数组与哈希', 'Two Pointers': '双指针', 'Sliding Window': '滑动窗口', 'Stack': '栈', 'Binary Search': '二分查找',
        'Linked List': '链表', 'Trees': '树', 'Heap / Priority Queue': '堆', 'Backtracking': '回溯', 'Tries': '字典树', 'Graphs': '图',
        'Advanced Graphs': '高级图论', '1-D Dynamic Programming': '一维动态规划', '2-D Dynamic Programming': '二维动态规划', 'Greedy': '贪心',
        'Intervals': '区间', 'Math & Geometry': '数学与几何', 'Bit Manipulation': '位运算'}
-# 代码随想录 + 接着刷: agents' answers in bb2_logic/<batch>.json {id: [tag, how]} (verify_bl.py)
-OTHER = {}
-d = os.path.join(HERE, 'bb2_logic')
-for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-    if f.endswith('.json'): OTHER.update(json.load(open(os.path.join(d, f), encoding='utf-8')))
-rows, missing = [], []
-for p in page_data():
-    if p['src'] not in ('nc', 'carl', 'ext'): continue
-    if p['src'] == 'nc': tag, how = HOW[int(p['n'])]
-    elif p['id'] in OTHER: tag, how = OTHER[p['id']]
-    else: missing.append(p['id']); continue
-    b = json.load(open(os.path.join(HERE, 'bb2', p['id'] + '.json'), encoding='utf-8'))
-    rows.append({'id': p['id'], 'src': p['src'], 'n': p['n'], 'cn': p.get('cn') or p['name'], 'en': p['name'], 'cat': p['cat'], 'zh': CAT.get(p['cat'], p['cat']),
-                 'title': b['title'], 'one': (b.get('plain') or {}).get('one', ''), 'how': how, 'tag': tag})
-if missing: print('not written yet:', len(missing))
-tpl = open(os.path.join(HERE, 'bb2_logic_tpl.html'), encoding='utf-8').read()
-out = os.path.join(os.path.dirname(HERE), 'docs', 'bb2_logic.html'); os.makedirs(os.path.dirname(out), exist_ok=True)
-open(out, 'w', encoding='utf-8').write(tpl.replace('/*DATA*/[]', json.dumps(rows, ensure_ascii=False)))
-from collections import Counter
-print('wrote', out, dict(Counter(r['src'] for r in rows)))
-# v169: the same list goes into the site (patch_blogic.py, build.rb __BLOGIC__): {id: [tag, how, title, one]}
-site = {r['id']: [r['tag'], r['how'], r['title'], r['one']] for r in rows}
-json.dump(site, open(os.path.join(HERE, 'blogic.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-print('site data tiyi/blogic.json:', len(site))
+LVS = ['baby', 'bb2', 'brg', 'mini']
+
+def load_dir(name):
+    out, d = {}, os.path.join(HERE, name)
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if f.endswith('.json'): out.update(json.load(open(os.path.join(d, f), encoding='utf-8')))
+    return out
+
+def card(p, lv):
+    if lv in ('bb2', 'brg'):
+        f = os.path.join(HERE, lv, p['id'] + '.json')
+        return json.load(open(f, encoding='utf-8')) if os.path.exists(f) else None
+    return p.get(lv) if isinstance(p.get(lv), dict) else None
+
+if __name__ == '__main__':
+    from common import page_data
+    BB2, CL = load_dir('bb2_logic'), load_dir('card_logic')
+    rows, site, missing = [], {}, Counter()
+    for p in page_data():
+        if p['src'] not in ('nc', 'carl', 'ext'): continue
+        for lv in LVS:
+            if lv == 'bb2': v = HOW.get(int(p['n'])) if p['src'] == 'nc' else BB2.get(p['id'])
+            else: v = (CL.get(p['id']) or {}).get(lv)
+            m = card(p, lv)
+            if not m: continue
+            if not v: missing[lv] += 1; continue
+            tag, how = v
+            one = (m.get('plain') or {}).get('one', '')
+            rows.append({'id': p['id'], 'src': p['src'], 'lv': lv, 'n': p['n'], 'cn': p.get('cn') or p['name'], 'en': p['name'], 'cat': p['cat'],
+                         'zh': CAT.get(p['cat'], p['cat']), 'title': m.get('title', ''), 'one': one, 'how': how, 'tag': tag})
+            site.setdefault(p['id'], {})[lv] = [tag, how, m.get('title', ''), one]
+    if missing: print('not written yet:', dict(missing))
+    tpl = open(os.path.join(HERE, 'bb2_logic_tpl.html'), encoding='utf-8').read()
+    out = os.path.join(os.path.dirname(HERE), 'docs', 'bb2_logic.html'); os.makedirs(os.path.dirname(out), exist_ok=True)
+    open(out, 'w', encoding='utf-8').write(tpl.replace('/*DATA*/[]', json.dumps(rows, ensure_ascii=False)))
+    print('wrote', out, dict(Counter((r['src'], r['lv']) for r in rows)))
+    json.dump(site, open(os.path.join(HERE, 'clogic.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    print('site data tiyi/clogic.json:', len(site), 'problems,', sum(len(v) for v in site.values()), 'cards')
