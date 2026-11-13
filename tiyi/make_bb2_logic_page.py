@@ -37,7 +37,8 @@ if __name__ == '__main__':
     for p in page_data():
         if p['src'] not in ('nc', 'carl', 'ext'): continue
         for lv in LVS:
-            if lv == 'bb2': v = HOW.get(int(p['n'])) if p['src'] == 'nc' else BB2.get(p['id'])
+            # v175: the rewritten 宝宝题 2 (bb2_logic/redo_rd_N.json, loaded last) win over HOW / the first batches
+            if lv == 'bb2': v = BB2.get(p['id']) or (HOW.get(int(p['n'])) if p['src'] == 'nc' else None)
             else: v = (CL.get(p['id']) or {}).get(lv)
             m = card(p, lv)
             if not m: continue
