@@ -21,7 +21,7 @@ for p in page_data():
     elif p['id'] in OTHER: tag, how = OTHER[p['id']]
     else: missing.append(p['id']); continue
     b = json.load(open(os.path.join(HERE, 'bb2', p['id'] + '.json'), encoding='utf-8'))
-    rows.append({'src': p['src'], 'n': p['n'], 'cn': p.get('cn') or p['name'], 'en': p['name'], 'cat': p['cat'], 'zh': CAT.get(p['cat'], p['cat']),
+    rows.append({'id': p['id'], 'src': p['src'], 'n': p['n'], 'cn': p.get('cn') or p['name'], 'en': p['name'], 'cat': p['cat'], 'zh': CAT.get(p['cat'], p['cat']),
                  'title': b['title'], 'one': (b.get('plain') or {}).get('one', ''), 'how': how, 'tag': tag})
 if missing: print('not written yet:', len(missing))
 tpl = open(os.path.join(HERE, 'bb2_logic_tpl.html'), encoding='utf-8').read()
@@ -29,3 +29,7 @@ out = os.path.join(os.path.dirname(HERE), 'docs', 'bb2_logic.html'); os.makedirs
 open(out, 'w', encoding='utf-8').write(tpl.replace('/*DATA*/[]', json.dumps(rows, ensure_ascii=False)))
 from collections import Counter
 print('wrote', out, dict(Counter(r['src'] for r in rows)))
+# v169: the same list goes into the site (patch_blogic.py, build.rb __BLOGIC__): {id: [tag, how, title, one]}
+site = {r['id']: [r['tag'], r['how'], r['title'], r['one']] for r in rows}
+json.dump(site, open(os.path.join(HERE, 'blogic.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+print('site data tiyi/blogic.json:', len(site))

@@ -983,7 +983,10 @@ zt_json = if File.exist?("freq/zhenti.json")
   [Zlib.gzip(File.read("freq/zhenti.json", encoding: "utf-8"), level: 9)].pack("m0")
 else "" end
 puts "company problems (大厂真题): #{(zt_json.bytesize / 1e3).round} kB compressed"
-page_with = lambda { |tags| File.read("template.html", encoding: "utf-8").sub("__DATA__") { json }.sub("__BASICS__") { basics_json }.sub("__BTRACES__") { btraces_json }.sub("__PATS__") { pats_json }.sub("__VIDEOS__") { videos_json }.sub("__KP__") { kp_json }.sub("__ZT__") { zt_json }.sub("__ZTPARTS__") { tags.join("\n") }.sub("__HEAVY__") { heavy_b64 || "" }.sub("__ZDICT__") { LAZY ? [ZDICT].pack("m0") : "" } }
+# v169 🧠 宝宝题 2 逻辑清单 (tiyi/make_bb2_logic_page.py → tiyi/blogic.json {id: [tag, how, title, one]}), read by patch_blogic.py
+blogic_json = File.exist?("tiyi/blogic.json") ? File.read("tiyi/blogic.json", encoding: "utf-8").gsub("</", "<\\/") : "{}"
+puts "baby 2 logic list (宝宝题 2 逻辑清单): #{JSON.parse(blogic_json).size} problems"
+page_with = lambda { |tags| File.read("template.html", encoding: "utf-8").sub("__DATA__") { json }.sub("__BLOGIC__") { blogic_json }.sub("__BASICS__") { basics_json }.sub("__BTRACES__") { btraces_json }.sub("__PATS__") { pats_json }.sub("__VIDEOS__") { videos_json }.sub("__KP__") { kp_json }.sub("__ZT__") { zt_json }.sub("__ZTPARTS__") { tags.join("\n") }.sub("__HEAVY__") { heavy_b64 || "" }.sub("__ZDICT__") { LAZY ? [ZDICT].pack("m0") : "" } }
 html = page_with.call(zt_tags)
 if RELEASE
   File.write("#{RELEASE}/neetcode150.html", page_with.call(zt_tags_rel))
