@@ -90,7 +90,7 @@ sub('/* ---------- 入门基础 ---------- */\n.bs{display:none;', CSS + '/* ---
 
 JS = r"""/* ---------- v169 🧠 宝宝题 2 逻辑清单 (patch_blogic.py) ---------- */
 var LG = {src: null, lv: 'baby', pick: null, q: ''};
-var LG_LVS = {baby: ['① 🍼 宝宝题', '🍼', '宝宝题'], bb2: ['② 🍼 宝宝题 2', '🍼', '宝宝题 2'], brg: ['③ 🌉 过渡题', '🌉', '过渡题'], mini: ['④ 🧩 热身小题', '🧩', '热身小题'], star: ['⑤ ⭐ 高频变形题', '⭐', '高频变形题']};
+var LG_LVS = {baby: ['① 🍼 宝宝题', '🍼', '宝宝题'], bb2: ['② 🍼 宝宝题 2', '🍼', '宝宝题 2'], brg: ['③ 🌉 过渡题', '🌉', '过渡题'], mini: ['④ 🧩 热身小题', '🧩', '热身小题'], orig: ['⑤ 📌 原题', '⭐', '原题'], star: ['⑥ ⭐ 高频变形题', '⭐', '高频变形题']};
 var LG_SRCS = {nc: 'NeetCode 150', carl: '代码随想录', ext: '接着刷'};
 var LG_TAGS = {
   count: ['数个数 / 累加', '碰到符合条件的就加 1，或者一路把数加起来。', '`count += 1`'],
@@ -131,8 +131,8 @@ var LG_TAGS_O = {
 };
 /** v171 ⭐ 高频变形题 cards (keys v0…, u0…) use the 18 types of the 原题逻辑清单; the other steps the 13 card types */
 function lgStarKey(k){ return /^[vu]\d+$/.test(k); }
-function lgTags(lv){ return lv === 'star' || lgStarKey(lv) ? LG_TAGS_O : LG_TAGS; }
-function lgCol(lv, t){ return 'var(' + (lv === 'star' || lgStarKey(lv) ? '--lo-' : '--lg-') + t + ')'; }
+function lgTags(lv){ return lv === 'star' || lv === 'orig' || lgStarKey(lv) ? LG_TAGS_O : LG_TAGS; }
+function lgCol(lv, t){ return 'var(' + (lv === 'star' || lv === 'orig' || lgStarKey(lv) ? '--lo-' : '--lg-') + t + ')'; }
 /** the [tag, how, title, one] entries of one problem for one step (⭐: one per card) */
 function lgEntries(e, lv){ if (!e) return []; return lv === 'star' ? Object.keys(e).filter(lgStarKey).map(k => e[k]) : (e[lv] ? [e[lv]] : []); }
 function lgCount(s, lv){ const d = lgData(); return LISTS[s] ? LISTS[s].items.filter(p => d[p.id] && (!lv || lgEntries(d[p.id], lv).length)).length : 0; }
@@ -141,7 +141,7 @@ function lgSideHTML(){
   if (!LG_SRCS[S.list]) return '';
   const n = lgCount(S.list); if (!n) return '';
   return '<section class="cat lg-side"><div class="cat-h"><h2>🧠 逻辑清单</h2><span class="cnt">13 种逻辑</span></div><ol>' +
-    '<li><a class="row" href="#/logic"><span class="nm">宝宝题、宝宝题 2、过渡题、热身小题、高频变形题各用了什么逻辑<span class="cn">' + n + ' 题 · 每张卡一句大白话，按种类分好</span></span></a></li></ol></section>';
+    '<li><a class="row" href="#/logic"><span class="nm">宝宝题、宝宝题 2、过渡题、热身小题、原题、高频变形题各用了什么逻辑<span class="cn">' + n + ' 题 · 每张卡一句大白话，按种类分好</span></span></a></li></ol></section>';
 }
 /** on a 🍼 宝宝题 / 🍼 宝宝题 2 / 🌉 过渡题 / 🧩 热身小题 / ⭐ 高频变形题 card's answer */
 function blogicCardHTML(p, lv){
@@ -166,7 +166,7 @@ function renderLogic(){
     '<span class="lg-h" style="--tc:' + lgCol(lv, v[0]) + '"><span class="lg-tag"><i class="lg-dot"></i>' + esc(T[v[0]] ? T[v[0]][0] : v[0]) + '</span><span>' + lgMd(v[1]) + '</span></span></a>';
   el.innerHTML = '<div class="lg-wrap">' +
     '<header class="lg-head"><h2>🧠 逻辑清单</h2>' +
-      '<p>每道原题前面有四级练习卡：🍼 宝宝题 → 🍼 宝宝题 2 → 🌉 过渡题 → 🧩 热身小题，原题后面还有 ⭐ 高频变形题。这里把<b>每张卡的答案用了什么逻辑</b>，一张一句大白话写出来，再分好类（练习卡 13 种，高频变形题用原题的 18 种）。先选题单，再选哪一级；点一行就打开那道题。</p>' +
+      '<p>每道原题前面有四级练习卡：🍼 宝宝题 → 🍼 宝宝题 2 → 🌉 过渡题 → 🧩 热身小题，接着是 📌 原题，后面还有 ⭐ 高频变形题。这里把<b>每张卡的答案用了什么逻辑</b>，一张一句大白话写出来，再分好类（练习卡 13 种，原题和高频变形题 18 种；原题那一级配上它的 ⭐ 口诀）。先选题单，再选哪一级；点一行就打开那道题。</p>' +
       '<div class="lg-tabs" role="tablist" aria-label="选题单">' + Object.keys(LG_SRCS).filter(s => lgCount(s)).map(s =>
         '<button type="button" role="tab" data-lgsrc="' + s + '" aria-selected="' + (s === src) + '">' + esc(LG_SRCS[s]) + '<span>' + lgCount(s) + '</span></button>').join('') + '</div>' +
       '<div class="lg-lvs" role="tablist" aria-label="选哪一级">' + Object.keys(LG_LVS).filter(k => lgCount(src, k)).map(k =>

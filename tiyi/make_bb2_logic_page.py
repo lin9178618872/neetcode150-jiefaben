@@ -2,6 +2,7 @@
 code uses (one of 13 types) and one plain sentence.
   宝宝题 2: NeetCode hand-written in bb2_logic_how.HOW, 代码随想录 + 接着刷 by agents in bb2_logic/<batch>.json {id: [tag, how]} (verify_bl.py)
   宝宝题 / 过渡题 / 热身小题: agents in card_logic/<batch>.json {id: {baby|brg|mini: [tag, how]}} (verify_cl.py)
+  原题 (v172): the 原题逻辑清单's type (orig_logic/<batch>.json {id: type}, verify_ol.py), 口诀 p.sum.rhyme, sentence p.sum.sum; rows lv 'orig'
   ⭐ 高频变形题 (v171): agents in star_logic/<batch>.json {id: {v2|u0|…: [type, how]}} with the 18 原题 types (verify_sv.py); rows lv 'star'
 → docs/bb2_logic.html (the standalone page, tabs for the 题单 and the 4 steps) and tiyi/clogic.json {id: {lv: [tag, how, title, one]}}, which
   build.rb writes into zt/logic.js for the site (patch_blogic.py)"""
@@ -31,7 +32,7 @@ def card(p, lv):
 if __name__ == '__main__':
     from common import page_data
     from make_sv_batches import stars
-    BB2, CL, SV = load_dir('bb2_logic'), load_dir('card_logic'), load_dir('star_logic')
+    BB2, CL, SV, OL = load_dir('bb2_logic'), load_dir('card_logic'), load_dir('star_logic'), load_dir('orig_logic')
     rows, site, missing = [], {}, Counter()
     for p in page_data():
         if p['src'] not in ('nc', 'carl', 'ext'): continue
@@ -46,6 +47,12 @@ if __name__ == '__main__':
             rows.append({'id': p['id'], 'src': p['src'], 'lv': lv, 'n': p['n'], 'cn': p.get('cn') or p['name'], 'en': p['name'], 'cat': p['cat'],
                          'zh': CAT.get(p['cat'], p['cat']), 'title': m.get('title', ''), 'one': one, 'how': how, 'tag': tag})
             site.setdefault(p['id'], {})[lv] = [tag, how, m.get('title', ''), one]
+        sm = p.get('sum') or {}
+        if OL.get(p['id']) and sm.get('sum'):
+            rows.append({'id': p['id'], 'src': p['src'], 'lv': 'orig', 'n': p['n'], 'cn': p.get('cn') or p['name'], 'en': p['name'], 'cat': p['cat'],
+                         'zh': CAT.get(p['cat'], p['cat']), 'title': sm.get('rhyme', ''), 'one': '', 'how': sm['sum'], 'tag': OL[p['id']]})
+            site.setdefault(p['id'], {})['orig'] = [OL[p['id']], sm['sum'], sm.get('rhyme', ''), '']
+        else: missing['orig'] += 1
         for clv, nm, m in stars(p):
             v = (SV.get(p['id']) or {}).get(clv)
             if not v: missing['star'] += 1; continue
