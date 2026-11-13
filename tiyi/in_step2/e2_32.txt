@@ -1,0 +1,449 @@
+=== ID: ext-lfu-cache
+原题：460. LFU Cache（LFU 缓存）
+--- 题目原文
+请你为 最不经常使用（LFU）缓存算法设计并实现数据结构。
+
+实现 LFUCache 类：
+• LFUCache(int capacity) - 用数据结构的容量 capacity 初始化对象
+• int get(int key) - 如果键 key 存在于缓存中，则获取键的值，否则返回 -1 。
+• void put(int key, int value) - 如果键 key 已存在，则变更其值；如果键不存在，请插入键值对。当缓存达到其容量 capacity 时，则应该在插入新项之前，移除最不经常使用的项。在此问题中，当存在平局（即两个或更多个键具有相同使用频率）时，应该去除 最久未使用 的键。
+
+为了确定最不常使用的键，可以为缓存中的每个键维护一个 使用计数器 。使用计数最小的键是最久未使用的键。
+
+当一个键首次插入到缓存中时，它的使用计数器被设置为 1 (由于 put 操作)。对缓存中的键执行 get 或 put 操作，使用计数器的值将会递增。
+
+函数 get 和 put 必须以 O(1) 的平均时间复杂度运行。
+
+示例：
+
+输入：
+["LFUCache", "put", "put", "get", "put", "get", "get", "put", "get", "get", "get"]
+[[2], [1, 1], [2, 2], [1], [3, 3], [2], [3], [4, 4], [1], [3], [4]]
+输出：
+[null, null, null, 1, null, -1, 3, null, -1, 3, 4]
+
+解释：
+// cnt(x) = 键 x 的使用计数
+// cache=[] 将显示最后一次使用的顺序（最左边的元素是最近的）
+LFUCache lfu = new LFUCache(2);
+lfu.put(1, 1);   // cache=[1,_], cnt(1)=1
+lfu.put(2, 2);   // cache=[2,1], cnt(2)=1, cnt(1)=1
+lfu.get(1);      // 返回 1
+                 // cache=[1,2], cnt(2)=1, cnt(1)=2
+lfu.put(3, 3);   // 去除键 2 ，因为 cnt(2)=1 ，使用计数最小
+                 // cache=[3,1], cnt(3)=1, cnt(1)=2
+lfu.get(2);      // 返回 -1（未找到）
+lfu.get(3);      // 返回 3
+                 // cache=[3,1], cnt(3)=2, cnt(1)=2
+lfu.put(4, 4);   // 去除键 1 ，1 和 3 的 cnt 相同，但 1 最久未使用
+                 // cache=[4,3], cnt(4)=1, cnt(3)=2
+lfu.get(1);      // 返回 -1（未找到）
+lfu.get(3);      // 返回 3
+                 // cache=[3,4], cnt(4)=1, cnt(3)=3
+lfu.get(4);      // 返回 4
+                 // cache=[3,4], cnt(4)=2, cnt(3)=3
+
+提示：
+• 1 <= capacity <= 10^4
+• 0 <= key <= 10^5
+• 0 <= value <= 10^9
+• 最多调用 2 * 10^5 次 get 和 put 方法
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | from collections import defaultdict, OrderedDict
+  2 | 
+  3 | class LFUCache:
+  4 | 
+  5 |     def __init__(self, capacity: int):
+  6 |         self.capacity = capacity
+  7 |         self.values = {}
+  8 |         self.counts = {}
+  9 |         self.groups = defaultdict(OrderedDict)
+ 10 |         self.min_count = 0
+ 11 | 
+ 12 |     def add_use(self, key):
+ 13 | 
+ 14 |         count = self.counts[key]
+ 15 |         del self.groups[count][key]
+★16 |         if count == self.min_count and len(self.groups[count]) == 0:
+ 17 |             self.min_count = count + 1
+ 18 |         self.counts[key] = count + 1
+★19 |         self.groups[count + 1][key] = True
+ 20 | 
+ 21 |     def get(self, key: int) -> int:
+ 22 |         if key not in self.values:
+ 23 |             return -1
+ 24 |         self.add_use(key)
+ 25 |         return self.values[key]
+ 26 | 
+ 27 |     def put(self, key: int, value: int) -> None:
+ 28 |         if key in self.values:
+ 29 |             self.values[key] = value
+ 30 |             self.add_use(key)
+ 31 |             return
+ 32 |         if len(self.values) == self.capacity:
+ 33 | 
+★34 |             old_key, _ = self.groups[self.min_count].popitem(last=False)
+ 35 |             del self.values[old_key]
+ 36 |             del self.counts[old_key]
+ 37 |         self.values[key] = value
+ 38 |         self.counts[key] = 1
+ 39 |         self.groups[1][key] = True
+ 40 |         self.min_count = 1
+★ 关键行为什么关键：
+  第 16 行：搬走后如果次数最少的那组空了，最少次数就要变成 count+1
+  第 19 行：东西每用一次就搬进「多用一次」那组，排在队尾表示刚刚用过
+  第 34 行：柜子满了，就去用得最少的那组，赶走排在最前面、最久没用的那个
+--- 🍼 宝宝题「搬到多用一次的那组」（第 ① 级；它练的是原题第 15、19 行）
+题目：给你一张分组表 `groups`、一个东西的编号 `key` 和它已经用过的次数 `count`。表 `groups` 的第 `c` 格里，按先后排队放着用过 `c` 次的东西（第 0 格不用），最后总留着空格。东西 `key` 已经用过 `count` 次，现在又被用了一次：把它从第 `count` 格拿出来，放到第 `count + 1` 格的队尾。交出换完的 `groups`。
+答案：
+```python
+def add_use(groups: list[list[int]], key: int, count: int) -> list[list[int]]:
+    groups[count].remove(key)
+    groups[count + 1].append(key)
+    return groups
+```
+--- 🧩 热身小题「用了一次，下一个赶谁」（你的两张新卡之后的下一级）
+题目：给你一个分好组的柜子 `groups`：第 `c` 格里按先后排队放着用过 `c` 次的东西（第 0 格不用，最后总留着空格）。再给你刚被用了一次的东西的编号 `key` 和它之前用过的次数 `count`。把 `key` 搬到第 `count + 1` 格的队尾。搬完以后柜子满了，要放新东西：交出该被赶走的那个，就是次数最少那一组里排在最前面的。
+答案：
+```python
+def evict(groups: list[list[int]], key: int, count: int) -> int:
+    groups[count].remove(key)
+    groups[count + 1].append(key)
+    for group in groups:
+        if group:
+            return group[0]
+```
+→ 过渡题要练的重点句：宝宝题没练过的 ★ 行 第 16 行、第 34 行
+
+=== ID: ext-ugly-number-ii
+原题：264. Ugly Number II（丑数 II）
+--- 题目原文
+给你一个整数 n ，请你找出并返回第 n 个 丑数 。
+
+丑数 就是质因子只包含 2、3 和 5 的正整数。
+
+示例 1：
+
+输入：n = 10
+输出：12
+解释：[1, 2, 3, 4, 5, 6, 8, 9, 10, 12] 是由前 10 个丑数组成的序列。
+
+示例 2：
+
+输入：n = 1
+输出：1
+解释：1 通常被视为丑数。
+
+提示：
+• 1 <= n <= 1690
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | class Solution:
+  2 |     def nthUglyNumber(self, n: int) -> int:
+  3 |         ugly = [1]
+  4 |         i2 = 0
+  5 |         i3 = 0
+  6 |         i5 = 0
+  7 |         while len(ugly) < n:
+★ 8 |             next2 = ugly[i2] * 2
+  9 |             next3 = ugly[i3] * 3
+ 10 |             next5 = ugly[i5] * 5
+★11 |             smallest = min(next2, next3, next5)
+ 12 |             ugly.append(smallest)
+★13 |             if smallest == next2:
+ 14 |                 i2 += 1
+ 15 |             if smallest == next3:
+ 16 |                 i3 += 1
+ 17 |             if smallest == next5:
+ 18 |                 i5 += 1
+ 19 |         return ugly[n - 1]
+★ 关键行为什么关键：
+  第 8 行：×2 机拿手指指着的丑数乘 2，就是它的候选
+  第 11 行：三台机器的候选里挑最小的，它就是下一个丑数
+  第 13 行：是 ×2 机算出来的，它的手指就往后挪；几台算出同一个数就一起挪
+--- 🍼 宝宝题「三个候选里挑最小」（第 ① 级；它练的是原题第 8、9、10、11 行）
+题目：给你一排已经排好的丑数 `ugly`，和三根手指 `i2`、`i3`、`i5`，分别指着下一个要乘 2、乘 3、乘 5 的丑数（在 `ugly` 里的位置，从 0 数）。三台机器各算出一个候选，交出其中最小的那个。
+答案：
+```python
+def pick_smallest(ugly: list[int], i2: int, i3: int, i5: int) -> int:
+    next2 = ugly[i2] * 2
+    next3 = ugly[i3] * 3
+    next5 = ugly[i5] * 5
+    smallest = min(next2, next3, next5)
+    return smallest
+```
+--- 🧩 热身小题「挑最小再挪手指」（你的两张新卡之后的下一级）
+题目：给你一排已经排好的丑数 `ugly`，和三根手指 `i2`、`i3`、`i5`，分别指着下一个要乘 2、乘 3、乘 5 的丑数（在 `ugly` 里的位置，从 0 数）。三台机器各算出一个候选，挑出最小的 `smallest`；是谁算出来的，谁的手指就往后挪一格（几台算出同一个数就一起挪）。交出 `[smallest, i2, i3, i5]`。
+答案：
+```python
+def next_ugly(ugly: list[int], i2: int, i3: int, i5: int) -> list[int]:
+    next2 = ugly[i2] * 2
+    next3 = ugly[i3] * 3
+    next5 = ugly[i5] * 5
+    smallest = min(next2, next3, next5)
+    if smallest == next2:
+        i2 += 1
+    if smallest == next3:
+        i3 += 1
+    if smallest == next5:
+        i5 += 1
+    return [smallest, i2, i3, i5]
+```
+→ 过渡题要练的重点句：宝宝题没练过的 ★ 行 第 13 行
+
+=== ID: ext-smallest-subarrays-with-maximum-bitwise-or
+原题：2411. Smallest Subarrays With Maximum Bitwise OR（按位或最大的最小子数组长度）
+--- 题目原文
+给你一个长度为 n 下标从 0 开始的数组 nums ，数组中所有数字均为非负整数。对于 0 到 n - 1 之间的每一个下标 i ，你需要找出 nums 中一个 最小 非空子数组，它的起始位置为 i （包含这个位置），同时有 最大 的 按位或运算值 。
+• 换言之，令 Bij 表示子数组 nums[i...j] 的按位或运算的结果，你需要找到一个起始位置为 i 的最小子数组，这个子数组的按位或运算的结果等于 max(Bik) ，其中 i <= k <= n - 1 。
+
+一个数组的按位或运算值是这个数组里所有数字按位或运算的结果。
+
+请你返回一个大小为 n 的整数数组 answer，其中 answer[i]是开始位置为 i ，按位或运算结果最大，且 最短 子数组的长度。
+
+子数组 是数组里一段连续非空元素组成的序列。
+
+示例 1：
+
+输入：nums = [1,0,2,1,3]
+输出：[3,3,2,2,1]
+解释：
+任何位置开始，最大按位或运算的结果都是 3 。
+- 下标 0 处，能得到结果 3 的最短子数组是 [1,0,2] 。
+- 下标 1 处，能得到结果 3 的最短子数组是 [0,2,1] 。
+- 下标 2 处，能得到结果 3 的最短子数组是 [2,1] 。
+- 下标 3 处，能得到结果 3 的最短子数组是 [1,3] 。
+- 下标 4 处，能得到结果 3 的最短子数组是 [3] 。
+所以我们返回 [3,3,2,2,1] 。
+
+示例 2：
+
+输入：nums = [1,2]
+输出：[2,1]
+解释：
+下标 0 处，能得到最大按位或运算值的最短子数组长度为 2 。
+下标 1 处，能得到最大按位或运算值的最短子数组长度为 1 。
+所以我们返回 [2,1] 。
+
+提示：
+• n == nums.length
+• 1 <= n <= 10^5
+• 0 <= nums[i] <= 10^9
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | class Solution:
+  2 |     def smallestSubarrays(self, nums: list[int]) -> list[int]:
+  3 |         n = len(nums)
+  4 | 
+  5 |         nearest = [-1] * 30
+  6 |         answer = [0] * n
+★ 7 |         for i in range(n - 1, -1, -1):
+  8 |             farthest = i
+  9 |             for b in range(30):
+ 10 |                 if (nums[i] >> b) & 1 == 1:
+★11 |                     nearest[b] = i
+★12 |                 if nearest[b] > farthest:
+ 13 |                     farthest = nearest[b]
+ 14 |             answer[i] = farthest - i + 1
+ 15 |         return answer
+★ 关键行为什么关键：
+  第 7 行：从右往左走，记下的才是 i 和它右边最近的位置
+  第 11 行：这个数第 b 位是 1，它就是从 i 往右看这一位最近的 1
+  第 12 行：每一位最近的 1 里挑最远的那个，这一段至少要伸到那里
+--- 🍼 宝宝题「这一位最近的1」（第 ① 级；它练的是原题第 10、11 行）
+题目：给你一排数 `nums`、一个位置 `i`（从 0 数）、二进制的第几位 `b`（从右往左数，最右边那位是第 0 位），还有之前记下的这一位上最近的 1 的位置 `nearest`（没有就是 -1）。看第 `i` 个数的第 `b` 位。如果 `nums[i]` 的第 `b` 位是 1，最近的 1 就变成 `i`，交出 `i`；不然交出原来的 `nearest`。
+答案：
+```python
+def update_nearest(nums: list[int], i: int, b: int, nearest: int) -> int:
+    if (nums[i] >> b) & 1 == 1:
+        return i
+    return nearest
+```
+--- 🧩 热身小题「一个位置的最短长度」（你的两张新卡之后的下一级）
+题目：给你一排数 `nums`、现在看的位置 `i`（从 0 数）和一个 30 个位置的列表 `nearest`：`nearest[b]` 是 `i` 右边的数里，第 `b` 位上最近的 1 的位置（没有就是 -1）。现在轮到第 `i` 个数：它的 30 位一位位看，是 1 就把 `nearest[b]` 改成 `i`。再在这 30 个位置和 `i` 里找最远的那个 `farthest`，交出从 `i` 到它一共几个数。
+答案：
+```python
+def shortest_from(nums: list[int], i: int, nearest: list[int]) -> int:
+    farthest = i
+    for b in range(30):
+        if (nums[i] >> b) & 1 == 1:
+            nearest[b] = i
+        if nearest[b] > farthest:
+            farthest = nearest[b]
+    return farthest - i + 1
+```
+→ 过渡题要练的重点句：宝宝题没练过的 ★ 行 第 7 行、第 12 行
+
+=== ID: ext-delete-node-in-a-linked-list
+原题：237. Delete Node in a Linked List（删除链表中的节点）
+--- 题目原文
+有一个单链表的 head，我们想删除它其中的一个节点 node。
+
+给你一个需要删除的节点 node 。你将 无法访问 第一个节点  head。
+
+链表的所有值都是 唯一的，并且保证给定的节点 node 不是链表中的最后一个节点。
+
+删除给定的节点。注意，删除节点并不是指从内存中删除它。这里的意思是：
+• 给定节点的值不应该存在于链表中。
+• 链表中的节点数应该减少 1。
+• node 前面的所有值顺序相同。
+• node 后面的所有值顺序相同。
+
+自定义测试：
+• 对于输入，你应该提供整个链表 head 和要给出的节点 node。node 不应该是链表的最后一个节点，而应该是链表中的一个实际节点。
+• 我们将构建链表，并将节点传递给你的函数。
+• 输出将是调用你函数后的整个链表。
+
+示例 1：
+
+[图]
+
+输入：head = [4,5,1,9], node = 5
+输出：[4,1,9]
+解释：指定链表中值为 5 的第二个节点，那么在调用了你的函数之后，该链表应变为 4 -> 1 -> 9
+
+示例 2：
+
+[图]
+
+输入：head = [4,5,1,9], node = 1
+输出：[4,5,9]
+解释：指定链表中值为 1 的第三个节点，那么在调用了你的函数之后，该链表应变为 4 -> 5 -> 9
+
+提示：
+• 链表中节点的数目范围是 [2, 1000]
+• -1000 <= Node.val <= 1000
+• 链表中每个节点的值都是 唯一 的
+• 需要删除的节点 node 是 链表中的节点 ，且 不是末尾节点
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | 
+  2 | 
+  3 | 
+  4 | 
+  5 | 
+  6 | 
+  7 | class Solution:
+  8 |     def deleteNode(self, node):
+  9 |         """
+ 10 |         :type node: ListNode
+ 11 |         :rtype: void Do not return anything, modify node in-place instead.
+ 12 |         """
+ 13 | 
+★14 |         node.val = node.next.val
+ 15 | 
+★16 |         node.next = node.next.next
+★ 关键行为什么关键：
+  第 14 行：摸不到前一节车厢，就把后一节的数字抄到自己身上，冒名顶替
+  第 16 行：再把后一节车厢摘掉，自己直接挂到后后面那节上
+--- 🍼 宝宝题「抄下后一节的数」（第 ① 级；它练的是原题第 14 行）
+题目：给你一串数 `node`：第一个是要删的这一节自己的值，后面依次是它后面每一节的值（它不是最后一节）。让第一个数变成后一节的值，其他不动，交出变完的这串数。
+答案：
+```python
+def copy_next(node: list[int]) -> list[int]:
+    node[0] = node[1]
+    return node
+```
+--- 🧩 热身小题「抄下来再摘掉」（你的两张新卡之后的下一级）
+题目：给你一串数 `node`：第一个是要删的这一节自己的值，后面依次是它后面每一节的值（它不是最后一节）。我们只摸得到这一节，没法让前一节跳过它，所以这样删：先把后一节的值抄到自己身上，再把后一节拿掉。交出删完以后的这串数。
+答案：
+```python
+def delete_node(node: list[int]) -> list[int]:
+    node[0] = node[1]
+    node.pop(1)
+    return node
+```
+→ 过渡题要练的重点句：宝宝题没练过的 ★ 行 第 16 行
+
+=== ID: ext-delete-nodes-from-linked-list-present-in-array
+原题：3217. Delete Nodes From Linked List Present in Array（从链表中移除在数组中存在的节点）
+--- 题目原文
+给你一个整数数组 nums 和一个链表的头节点 head。从链表中移除所有存在于 nums 中的节点后，返回修改后的链表的头节点。
+
+示例 1：
+
+输入： nums = [1,2,3], head = [1,2,3,4,5]
+
+输出： [4,5]
+
+解释：
+
+[图]
+
+移除数值为 1, 2 和 3 的节点。
+
+示例 2：
+
+输入： nums = [1], head = [1,2,1,2,1,2]
+
+输出： [2,2,2]
+
+解释：
+
+[图]
+
+移除数值为 1 的节点。
+
+示例 3：
+
+输入： nums = [5], head = [1,2,3,4]
+
+输出： [1,2,3,4]
+
+解释：
+
+[图]
+
+链表中不存在值为 5 的节点。
+
+提示：
+• 1 <= nums.length <= 10^5
+• 1 <= nums[i] <= 10^5
+• nums 中的所有元素都是唯一的。
+• 链表中的节点数在 [1, 10^5] 的范围内。
+• 1 <= Node.val <= 10^5
+• 输入保证链表中至少有一个值没有在 nums 中出现过。
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | 
+  2 | 
+  3 | 
+  4 | 
+  5 | 
+  6 | class Solution:
+  7 |     def modifiedList(self, nums: List[int], head: Optional[ListNode]) -> Optional[ListNode]:
+  8 | 
+★ 9 |         remove = set(nums)
+ 10 | 
+★11 |         dummy = ListNode(0, head)
+ 12 |         current = dummy
+ 13 |         while current.next is not None:
+ 14 |             if current.next.val in remove:
+★15 |                 current.next = current.next.next
+ 16 |             else:
+ 17 |                 current = current.next
+ 18 |         return dummy.next
+★ 关键行为什么关键：
+  第 9 行：要删的数字装进集合，问在不在里面一下就知道
+  第 11 行：火车头前加一节假车厢，第一节车厢也能用同样的办法拆
+  第 15 行：下一节要删，就把挂钩挂到再下一节把它拆掉，手指先不动
+--- 🍼 宝宝题「这一节要删吗」（第 ① 级；它练的是原题第 9、14 行）
+题目：给你要删的数 `nums`，和一串数 `head`（链表从头往后每一节的值）。先把 `nums` 装进袋子 `remove`（集合），再看 `head` 的第一节 `head[0]`：它在袋子里就要删，交出 True；不在就留下，交出 False。
+答案：
+```python
+def should_remove(nums: list[int], head: list[int]) -> bool:
+    remove = set(nums)
+    return head[0] in remove
+```
+--- 🧩 热身小题「删了手指不动」（你的两张新卡之后的下一级）
+题目：给你要删的数 `nums`，和一串数 `head`（链表从头往后每一节的值）。先把 `nums` 装进袋子 `remove`，再用手指 `current` 从左往右看：这一节的值在袋子里就删掉它（手指不动），不在才往右走一节。交出剩下的 `head`。
+答案：
+```python
+def modified_list(nums: list[int], head: list[int]) -> list[int]:
+    remove = set(nums)
+    current = 0
+    while current < len(head):
+        if head[current] in remove:
+            head.pop(current)
+        else:
+            current += 1
+    return head
+```
+→ 过渡题要练的重点句：宝宝题没练过的 ★ 行 第 11 行、第 15 行
+

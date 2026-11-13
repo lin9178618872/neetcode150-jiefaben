@@ -772,7 +772,7 @@ puts "new warm-ups (宝宝题长出来的缩小版原题): #{m2_n}"
 # tiyi/trace_mini.py bb2 / brg. 宝宝题 2's baby_bridge replaces the baby's 「🔗 怎么用到…」 (the next step is now 宝宝题 2)
 st2_n = 0
 data.each do |p|
-  next unless %w[nc carl].include?(p["src"])   # v167: 代码随想录 too
+  next unless %w[nc carl ext].include?(p["src"])   # v167: 代码随想录 too; v168: 接着刷 (its cards stay in zt-0 / zt-0b with the rest of its details)
   %w[bb2 brg].each do |kind|
     f = "tiyi/#{kind}/#{p['id']}.json"
     next unless File.exist?(f)

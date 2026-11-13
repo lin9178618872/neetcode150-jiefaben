@@ -1,0 +1,535 @@
+=== ID: ext-finding-mk-average
+原题：1825. Finding MK Average（求出 MK 平均值）
+--- 题目原文
+给你两个整数 m 和 k ，以及数据流形式的若干整数。你需要实现一个数据结构，计算这个数据流的 MK 平均值 。
+
+MK 平均值 按照如下步骤计算：
+• 如果数据流中的整数少于 m 个，MK 平均值 为 -1 ，否则将数据流中最后 m 个元素拷贝到一个独立的容器中。
+• 从这个容器中删除最小的 k 个数和最大的 k 个数。
+• 计算剩余元素的平均值，并 向下取整到最近的整数 。
+
+请你实现 MKAverage 类：
+• MKAverage(int m, int k) 用一个空的数据流和两个整数 m 和 k 初始化 MKAverage 对象。
+• void addElement(int num) 往数据流中插入一个新的元素 num 。
+• int calculateMKAverage() 对当前的数据流计算并返回 MK 平均数 ，结果需 向下取整到最近的整数 。
+
+示例 1：
+
+输入：
+["MKAverage", "addElement", "addElement", "calculateMKAverage", "addElement", "calculateMKAverage", "addElement", "addElement", "addElement", "calculateMKAverage"]
+[[3, 1], [3], [1], [], [10], [], [5], [5], [5], []]
+输出：
+[null, null, null, -1, null, 3, null, null, null, 5]
+
+解释：
+MKAverage obj = new MKAverage(3, 1);
+obj.addElement(3);        // 当前元素为 [3]
+obj.addElement(1);        // 当前元素为 [3,1]
+obj.calculateMKAverage(); // 返回 -1 ，因为 m = 3 ，但数据流中只有 2 个元素
+obj.addElement(10);       // 当前元素为 [3,1,10]
+obj.calculateMKAverage(); // 最后 3 个元素为 [3,1,10]
+                          // 删除最小以及最大的 1 个元素后，容器为 [3]
+                          // [3] 的平均值等于 3/1 = 3 ，故返回 3
+obj.addElement(5);        // 当前元素为 [3,1,10,5]
+obj.addElement(5);        // 当前元素为 [3,1,10,5,5]
+obj.addElement(5);        // 当前元素为 [3,1,10,5,5,5]
+obj.calculateMKAverage(); // 最后 3 个元素为 [5,5,5]
+                          // 删除最小以及最大的 1 个元素后，容器为 [5]
+                          // [5] 的平均值等于 5/1 = 5 ，故返回 5
+
+提示：
+• 3 <= m <= 10^5
+• 1 <= k*2 < m
+• 1 <= num <= 10^5
+• addElement 与 calculateMKAverage 总操作次数不超过 10^5 次。
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | from collections import deque
+  2 | 
+  3 | 
+  4 | class MKAverage:
+  5 | 
+  6 |     def __init__(self, m: int, k: int):
+  7 |         self.m = m
+  8 |         self.k = k
+  9 |         self.window = deque()
+ 10 |         self.top = 100000
+ 11 | 
+ 12 |         self.count = [0] * (4 * self.top)
+ 13 |         self.total = [0] * (4 * self.top)
+ 14 | 
+ 15 |     def change(self, num, amount):
+ 16 |         box = 1
+ 17 |         lo = 1
+ 18 |         hi = self.top
+ 19 |         while True:
+ 20 |             self.count[box] += amount
+ 21 |             self.total[box] += amount * num
+ 22 |             if lo == hi:
+ 23 |                 break
+ 24 |             mid = (lo + hi) // 2
+ 25 |             if num <= mid:
+ 26 |                 box = box * 2
+ 27 |                 hi = mid
+ 28 |             else:
+ 29 |                 box = box * 2 + 1
+ 30 |                 lo = mid + 1
+ 31 | 
+ 32 |     def smallest_sum(self, need):
+ 33 | 
+ 34 |         box = 1
+ 35 |         lo = 1
+ 36 |         hi = self.top
+ 37 |         result = 0
+ 38 |         while lo < hi:
+ 39 |             mid = (lo + hi) // 2
+ 40 |             left_box = box * 2
+★41 |             if self.count[left_box] >= need:
+ 42 |                 box = left_box
+ 43 |                 hi = mid
+ 44 |             else:
+ 45 |                 result += self.total[left_box]
+ 46 |                 need -= self.count[left_box]
+ 47 |                 box = left_box + 1
+ 48 |                 lo = mid + 1
+ 49 |         result += need * lo
+ 50 |         return result
+ 51 | 
+ 52 |     def addElement(self, num: int) -> None:
+ 53 |         self.window.append(num)
+ 54 |         self.change(num, 1)
+ 55 |         if len(self.window) > self.m:
+ 56 |             oldest = self.window.popleft()
+★57 |             self.change(oldest, -1)
+ 58 | 
+ 59 |     def calculateMKAverage(self) -> int:
+ 60 |         if len(self.window) < self.m:
+ 61 |             return -1
+★62 |         middle = self.smallest_sum(self.m - self.k) - self.smallest_sum(self.k)
+ 63 |         return middle // (self.m - 2 * self.k)
+★ 关键行为什么关键：
+  第 41 行：左箱（小的那半）的数够了就只进左箱；不够就把左箱全拿走，再进右箱
+  第 57 行：队伍超过 m 个时，最老的那个数离开，也要从箱子里减掉
+  第 62 行：最小的 m-k 个数之和，减去最小的 k 个数之和，剩下的就是中间那些数的和
+--- 🍼 宝宝题「左边的箱子够不够」（第 ① 级；它练的是原题第 41、42、45、46 行）
+题目：数按大小分在左（小的一半）、右两个箱子里。给你要找最小的几个数 `need`、左箱里有几个数 `left_count`，和左箱里的数加起来是多少 `left_total`。要找最小的 `need` 个数的和。左箱够数（`left_count >= need`）：这一步不拿，还差 `need` 个，留在左箱里找；不够：把左箱全拿走，还差 `need - left_count` 个，去右箱找。交出 [这一步拿走的和, 还差几个]。
+答案：
+```python
+def split_step(need: int, left_count: int, left_total: int) -> list[int]:
+    if left_count >= need:
+        return [0, need]
+    return [left_total, need - left_count]
+```
+--- 🧩 热身小题「一层层找最小几个」（你的两张新卡之后的下一级）
+题目：数按大小放进一棵箱子树，根箱子是 1，管 1 到 `top`；`box` 的左半（小的那半）是 `box * 2`，右半是 `box * 2 + 1`。给你每个箱子里有几个数 `count`（`count[box]`）、每个箱子里的数加起来是多少 `total`（`total[box]`）、数最大是几 `top`，和要最小的几个 `need`。从根箱子一层层往下走：左半的数够 `need` 个就走进左半；不够就把左半全拿走，再走进右半。直到只剩一个数值，交出最小的 `need` 个数的和。
+答案：
+```python
+def smallest_sum(count: list[int], total: list[int], top: int, need: int) -> int:
+    box, lo, hi, result = 1, 1, top, 0
+    while lo < hi:
+        mid = (lo + hi) // 2
+        left_box = box * 2
+        if count[left_box] >= need:
+            box, hi = left_box, mid
+        else:
+            result += total[left_box]
+            need -= count[left_box]
+            box, lo = left_box + 1, mid + 1
+    return result + need * lo
+```
+→ 过渡题要练的重点句：宝宝题没练过的 ★ 行 第 57 行、第 62 行
+
+=== ID: ext-sequentially-ordinal-rank-tracker
+原题：2102. Sequentially Ordinal Rank Tracker（序列顺序查询）
+--- 题目原文
+一个观光景点由它的名字 name 和景点评分 score 组成，其中 name 是所有观光景点中 唯一 的字符串，score 是一个整数。景点按照最好到最坏排序。景点评分 越高 ，这个景点越好。如果有两个景点的评分一样，那么 字典序较小 的景点更好。
+
+你需要搭建一个系统，查询景点的排名。初始时系统里没有任何景点。这个系统支持：
+• 添加 景点，每次添加 一个 景点。
+• 查询 已经添加景点中第 i 好 的景点，其中 i 是系统目前位置查询的次数（包括当前这一次）。
+
+		• 比方说，如果系统正在进行第 4 次查询，那么需要返回所有已经添加景点中第 4 好的。
+
+注意，测试数据保证 任意查询时刻 ，查询次数都 不超过 系统中景点的数目。
+
+请你实现 SORTracker 类：
+• SORTracker() 初始化系统。
+• void add(string name, int score) 向系统中添加一个名为 name 评分为 score 的景点。
+• string get() 查询第 i 好的景点，其中 i 是目前系统查询的次数（包括当前这次查询）。
+
+示例：
+
+输入：
+["SORTracker", "add", "add", "get", "add", "get", "add", "get", "add", "get", "add", "get", "get"]
+[[], ["bradford", 2], ["branford", 3], [], ["alps", 2], [], ["orland", 2], [], ["orlando", 3], [], ["alpine", 2], [], []]
+输出：
+[null, null, null, "branford", null, "alps", null, "bradford", null, "bradford", null, "bradford", "orland"]
+
+解释：
+SORTracker tracker = new SORTracker(); // 初始化系统
+tracker.add("bradford", 2); // 添加 name="bradford" 且 score=2 的景点。
+tracker.add("branford", 3); // 添加 name="branford" 且 score=3 的景点。
+tracker.get();              // 从好到坏的景点为：branford ，bradford 。
+                            // 注意到 branford 比 bradford 好，因为它的 评分更高 (3 > 2) 。
+                            // 这是第 1 次调用 get() ，所以返回最好的景点："branford" 。
+tracker.add("alps", 2);     // 添加 name="alps" 且 score=2 的景点。
+tracker.get();              // 从好到坏的景点为：branford, alps, bradford 。
+                            // 注意 alps 比 bradford 好，虽然它们评分相同，都为 2 。
+                            // 这是因为 "alps" 字典序 比 "bradford" 小。
+                            // 返回第 2 好的地点 "alps" ，因为当前为第 2 次调用 get() 。
+tracker.add("orland", 2);   // 添加 name="orland" 且 score=2 的景点。
+tracker.get();              // 从好到坏的景点为：branford, alps, bradford, orland 。
+                            // 返回 "bradford" ，因为当前为第 3 次调用 get() 。
+tracker.add("orlando", 3);  // 添加 name="orlando" 且 score=3 的景点。
+tracker.get();              // 从好到坏的景点为：branford, orlando, alps, bradford, orland 。
+                            // 返回 "bradford".
+tracker.add("alpine", 2);   // 添加 name="alpine" 且 score=2 的景点。
+tracker.get();              // 从好到坏的景点为：branford, orlando, alpine, alps, bradford, orland 。
+                            // 返回 "bradford" 。
+tracker.get();              // 从好到坏的景点为：branford, orlando, alpine, alps, bradford, orland 。
+                            // 返回 "orland" 。
+
+提示：
+• name 只包含小写英文字母，且每个景点名字互不相同。
+• 1 <= name.length <= 10
+• 1 <= score <= 10^5
+• 任意时刻，调用 get 的次数都不超过调用 add 的次数。
+• 总共 调用 add 和 get 不超过 4 * 10^4
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | class Place:
+  2 | 
+  3 |     def __init__(self, score, name):
+  4 |         self.score = score
+  5 |         self.name = name
+  6 | 
+  7 |     def __lt__(self, other):
+  8 |         if self.score != other.score:
+  9 |             return self.score < other.score
+ 10 |         return self.name > other.name
+ 11 | 
+ 12 | 
+ 13 | class SORTracker:
+ 14 | 
+ 15 |     def __init__(self):
+ 16 |         self.front = []
+ 17 |         self.back = []
+ 18 | 
+ 19 |     def add(self, name: str, score: int) -> None:
+ 20 |         heapq.heappush(self.front, Place(score, name))
+★21 |         worst = heapq.heappop(self.front)
+ 22 |         heapq.heappush(self.back, (-worst.score, worst.name))
+ 23 | 
+ 24 |     def get(self) -> str:
+★25 |         negative_score, name = heapq.heappop(self.back)
+★26 |         heapq.heappush(self.front, Place(-negative_score, name))
+ 27 |         return name
+★ 关键行为什么关键：
+  第 21 行：前排挤进一个就踢出最差的一个，前排人数一直等于查询次数
+  第 25 行：前排坐着前 i-1 名，所以后排最好的就是第 i 好的
+  第 26 行：交出的景点坐进前排，前排多一人，下次正好找第 i+1 好的
+--- 🍼 宝宝题「把最差的请去后排」（第 ① 级；它练的是原题第 20、21 行）
+题目：给你前排 `front`（一个堆，最差的在最上面，里面放的是景点的评分）和新景点的评分 `score`。先把 `score` 放进 `front`，再从 `front` 里拿出最差的（评分最小的）那个，交出它的评分。
+答案：
+```python
+def kick_worst(front: list[int], score: int) -> int:
+    import heapq
+    heapq.heappush(front, score)
+    worst = heapq.heappop(front)
+    return worst
+```
+--- 🧩 热身小题「前排后排换着坐」（你的两张新卡之后的下一级）
+题目：给你依次来的操作 `ops`（数字是新景点的评分，"get" 表示查询一次）、前排 `front` 和后排 `back`（两个堆，一开始都是空的；后排存的是评分的相反数，这样最好的在最上面）。来一个新景点：先放进 `front`、请出最差的，再请去 `back`。每查询一次，就把 `back` 里最好的请进 `front`，它就是第几次查询对应的第几好。依次交出每次查询的评分。
+答案：
+```python
+def tracker(ops: list[int | str], front: list[int], back: list[int]) -> list[int]:
+    import heapq
+    answers = []
+    for op in ops:
+        if op != "get":
+            heapq.heappush(front, op)
+            worst = heapq.heappop(front)
+            heapq.heappush(back, -worst)
+        else:
+            heapq.heappush(front, -heapq.heappop(back))
+            answers.append(front[0])
+    return answers
+```
+→ 过渡题要练的重点句：宝宝题没练过的 ★ 行 第 25 行、第 26 行
+
+=== ID: ext-find-nearest-point-that-has-the-same-x-or-y-coordinate
+原题：1779. Find Nearest Point That Has the Same X or Y Coordinate（找到最近的有相同 X 或 Y 坐标的点）
+--- 题目原文
+给你两个整数 x 和 y ，表示你在一个笛卡尔坐标系下的 (x, y) 处。同时，在同一个坐标系下给你一个数组 points ，其中 points[i] = [ai, bi] 表示在 (ai, bi) 处有一个点。当一个点与你所在的位置有相同的 x 坐标或者相同的 y 坐标时，我们称这个点是 有效的 。
+
+请返回距离你当前位置 曼哈顿距离 最近的 有效 点的下标（下标从 0 开始）。如果有多个最近的有效点，请返回下标 最小 的一个。如果没有有效点，请返回 -1 。
+
+两个点 (x1, y1) 和 (x2, y2) 之间的 曼哈顿距离 为 abs(x1 - x2) + abs(y1 - y2) 。
+
+示例 1：
+
+输入：x = 3, y = 4, points = [[1,2],[3,1],[2,4],[2,3],[4,4]]
+输出：2
+解释：所有点中，[3,1]，[2,4] 和 [4,4] 是有效点。有效点中，[2,4] 和 [4,4] 距离你当前位置的曼哈顿距离最小，都为 1 。[2,4] 的下标最小，所以返回 2 。
+
+示例 2：
+
+输入：x = 3, y = 4, points = [[3,4]]
+输出：0
+提示：答案可以与你当前所在位置坐标相同。
+
+示例 3：
+
+输入：x = 3, y = 4, points = [[2,3]]
+输出：-1
+解释：没有 有效点。
+
+提示：
+• 1 <= points.length <= 10^4
+• points[i].length == 2
+• 1 <= x, y, ai, bi <= 10^4
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | class Solution:
+  2 |     def nearestValidPoint(self, x: int, y: int, points: List[List[int]]) -> int:
+  3 |         best_index = -1
+  4 |         best_distance = float('inf')
+  5 |         for i in range(len(points)):
+  6 |             a = points[i][0]
+  7 |             b = points[i][1]
+★ 8 |             if a == x or b == y:
+  9 |                 distance = abs(a - x) + abs(b - y)
+★10 |                 if distance < best_distance:
+ 11 |                     best_distance = distance
+ 12 |                     best_index = i
+ 13 |         return best_index
+★ 关键行为什么关键：
+  第 8 行：横坐标或纵坐标和我一样，才是有效点，才能上擂台
+  第 10 行：比冠军更近才换人；一样近不换，冠军就是编号小的
+--- 🍼 宝宝题「这个点有效吗」（第 ① 级；它练的是原题第 8、9 行）
+题目：给你你的位置：横坐标 `x`、纵坐标 `y`，和一个点的位置：横坐标 `a`、纵坐标 `b`。如果点的横坐标 `a` 和 `x` 一样，或者纵坐标 `b` 和 `y` 一样，它就是有效点，交出它到你的距离（横着差几格加上竖着差几格）；不是有效点就交出 -1。
+答案：
+```python
+def point_distance(x: int, y: int, a: int, b: int) -> int:
+    if a == x or b == y:
+        return abs(a - x) + abs(b - y)
+    return -1
+```
+--- 🧩 热身小题「最近的有效点多远」（你的两张新卡之后的下一级）
+题目：给你你的位置：横坐标 `x`、纵坐标 `y`，和一排点 `points`（每个点是 `[a, b]`，横坐标 `a`、纵坐标 `b`）。判断每个点有没有效：横坐标或纵坐标和你一样。把所有有效点都看一遍，交出最近的那个有效点离你多远（横着差几格加竖着差几格）；一个有效点也没有就交出 -1。
+答案：
+```python
+def nearest_distance(x: int, y: int, points: list[list[int]]) -> int:
+    best_distance = float('inf')
+    for a, b in points:
+        if a == x or b == y:
+            distance = abs(a - x) + abs(b - y)
+            if distance < best_distance:
+                best_distance = distance
+    if best_distance == float('inf'):
+        return -1
+    return best_distance
+```
+→ 过渡题要练的重点句：宝宝题没练过的 ★ 行 第 10 行
+
+=== ID: ext-minimum-rectangles-to-cover-points
+原题：3111. Minimum Rectangles to Cover Points（覆盖所有点的最少矩形数目）
+--- 题目原文
+给你一个二维整数数组 point ，其中 points[i] = [xi, yi] 表示二维平面内的一个点。同时给你一个整数 w 。你需要用矩形 覆盖所有 点。
+
+每个矩形的左下角在某个点 (x1, 0) 处，且右上角在某个点 (x2, y2) 处，其中 x1 <= x2 且 y2 >= 0 ，同时对于每个矩形都 必须 满足 x2 - x1 <= w 。
+
+如果一个点在矩形内或者在边上，我们说这个点被矩形覆盖了。
+
+请你在确保每个点都 至少 被一个矩形覆盖的前提下，最少 需要多少个矩形。
+
+注意：一个点可以被多个矩形覆盖。
+
+示例 1：
+
+[图]
+
+输入：points = [[2,1],[1,0],[1,4],[1,8],[3,5],[4,6]], w = 1
+
+输出：2
+
+解释：
+
+上图展示了一种可行的矩形放置方案：
+• 一个矩形的左下角在 (1, 0) ，右上角在 (2, 8) 。
+• 一个矩形的左下角在 (3, 0) ，右上角在 (4, 8) 。
+
+示例 2：
+
+[图]
+
+输入：points = [[0,0],[1,1],[2,2],[3,3],[4,4],[5,5],[6,6]], w = 2
+
+输出：3
+
+解释：
+
+上图展示了一种可行的矩形放置方案：
+• 一个矩形的左下角在 (0, 0) ，右上角在 (2, 2) 。
+• 一个矩形的左下角在 (3, 0) ，右上角在 (5, 5) 。
+• 一个矩形的左下角在 (6, 0) ，右上角在 (6, 6) 。
+
+示例 3：
+
+[图]
+
+输入：points = [[2,3],[1,2]], w = 0
+
+输出：2
+
+解释：
+
+上图展示了一种可行的矩形放置方案：
+• 一个矩形的左下角在 (1, 0) ，右上角在 (1, 2) 。
+• 一个矩形的左下角在 (2, 0) ，右上角在 (2, 3) 。
+
+提示：
+• 1 <= points.length <= 10^5
+• points[i].length == 2
+• 0 <= xi == points[i][0] <= 10^9
+• 0 <= yi == points[i][1] <= 10^9
+• 0 <= w <= 10^9
+• 所有点坐标 (xi, yi) 互不相同。
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | class Solution:
+  2 |     def minRectanglesToCoverPoints(self, points: List[List[int]], w: int) -> int:
+  3 | 
+  4 |         xs = []
+  5 |         for point in points:
+  6 |             xs.append(point[0])
+★ 7 |         xs.sort()
+  8 |         count = 0
+  9 |         covered_until = -1
+ 10 |         for x in xs:
+★11 |             if x > covered_until:
+ 12 |                 count += 1
+★13 |                 covered_until = x + w
+ 14 |         return count
+★ 关键行为什么关键：
+  第 7 行：横坐标从小到大排好，才能从左往右一个个盖过去
+  第 11 行：这个点在上一个矩形的右边外面，没被盖住，就得再放一个
+  第 13 行：新矩形的左边贴着这个点放，往右尽量多盖，一直盖到 x + w
+--- 🍼 宝宝题「一个矩形盖几个点」（第 ① 级；它练的是原题第 11、13 行）
+题目：给你所有点的横坐标 `xs`（已经从小到大排好，点的高低不用管）和矩形的宽 `w`。第一个矩形的左边贴着最左边的点 `xs[0]`，往右盖 `w` 宽。数一数这个矩形盖住了 `xs` 里的几个点（贴着边也算）。
+答案：
+```python
+def first_cover(xs: list[int], w: int) -> int:
+    covered_until = xs[0] + w
+    count = 0
+    for x in xs:
+        if x <= covered_until:
+            count += 1
+    return count
+```
+--- 🧩 热身小题「一个接一个放矩形」（你的两张新卡之后的下一级）
+题目：给你所有点的横坐标 `xs`（已经从小到大排好，点的高低不用管）和每个矩形的宽 `w`。第一个矩形贴着最左边的点，往右盖 `w` 宽；碰到盖不住的点，就在那个点上放一个新矩形，继续往右盖。交出最少要几个矩形。
+答案：
+```python
+def rectangles(xs: list[int], w: int) -> int:
+    covered_until = xs[0] + w
+    count = 1
+    for x in xs:
+        if x > covered_until:
+            count += 1
+            covered_until = x + w
+    return count
+```
+→ 过渡题要练的重点句：宝宝题没练过的 ★ 行 第 7 行
+
+=== ID: ext-k-th-nearest-obstacle-queries
+原题：3275. K-th Nearest Obstacle Queries（第 K 近障碍物查询）
+--- 题目原文
+有一个无限大的二维平面。
+
+给你一个正整数 k ，同时给你一个二维数组 queries ，包含一系列查询：
+• queries[i] = [x, y] ：在平面上坐标 (x, y) 处建一个障碍物，数据保证之前的查询 不会 在这个坐标处建立任何障碍物。
+
+每次查询后，你需要找到离原点第 k 近 障碍物到原点的 距离 。
+
+请你返回一个整数数组 results ，其中 results[i] 表示建立第 i 个障碍物以后，离原地第 k 近障碍物距离原点的距离。如果少于 k 个障碍物，results[i] == -1 。
+
+注意，一开始 没有 任何障碍物。
+
+坐标在 (x, y) 处的点距离原点的距离定义为 |x| + |y| 。
+
+示例 1：
+
+输入：queries = [[1,2],[3,4],[2,3],[-3,0]], k = 2
+
+输出：[-1,7,5,3]
+
+解释：
+
+最初，不存在障碍物。
+• queries[0] 之后，少于 2 个障碍物。
+• queries[1] 之后， 两个障碍物距离原点的距离分别为 3 和 7 。
+• queries[2] 之后，障碍物距离原点的距离分别为 3 ，5 和 7 。
+• queries[3] 之后，障碍物距离原点的距离分别为 3，3，5 和 7 。
+
+示例 2：
+
+输入：queries = [[5,5],[4,4],[3,3]], k = 1
+
+输出：[10,8,6]
+
+解释：
+• queries[0] 之后，只有一个障碍物，距离原点距离为 10 。
+• queries[1] 之后，障碍物距离原点距离分别为 8 和 10 。
+• queries[2] 之后，障碍物距离原点的距离分别为 6， 8 和10 。
+
+提示：
+• 1 <= queries.length <= 2 * 10^5
+• 所有 queries[i] 互不相同。
+• -10^9 <= queries[i][0], queries[i][1] <= 10^9
+• 1 <= k <= 10^5
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | import heapq
+  2 | 
+  3 | 
+  4 | class Solution:
+  5 |     def resultsArray(self, queries: List[List[int]], k: int) -> List[int]:
+  6 |         heap = []
+  7 |         results = []
+  8 |         for x, y in queries:
+  9 |             dist = abs(x) + abs(y)
+★10 |             heapq.heappush(heap, -dist)
+ 11 |             if len(heap) > k:
+★12 |                 heapq.heappop(heap)
+ 13 |             if len(heap) == k:
+★14 |                 results.append(-heap[0])
+ 15 |             else:
+ 16 |                 results.append(-1)
+ 17 |         return results
+★ 关键行为什么关键：
+  第 10 行：放进距离的相反数，这样最远的反而跑到最上面
+  第 12 行：超过 k 个就扔掉最上面最远的那个，盒子里只留最近的 k 个
+  第 14 行：正好 k 个时，最上面那个（最远的）就是第 k 近的距离
+--- 🍼 宝宝题「障碍物离原点多远」（第 ① 级；它练的是原题第 8、9 行）
+题目：给你所有障碍物的位置 `queries`（每个 `[x, y]` 是一个障碍物的位置）和要看第几个障碍物 `i`（从 0 数起）。看第 `i` 个障碍物：它离原点的距离是 `|x| + |y|`，也就是横着走的格数加竖着走的格数。交出这个距离。
+答案：
+```python
+def obstacle_dist(queries: list[list[int]], i: int) -> int:
+    x, y = queries[i]
+    dist = abs(x) + abs(y)
+    return dist
+```
+--- 🧩 热身小题「只留最近的 k 个」（你的两张新卡之后的下一级）
+题目：给你所有障碍物的位置 `queries`（每个 `[x, y]` 是一个障碍物）和要第几近 `k`。算出每个障碍物离原点的距离 `dist`（`|x| + |y|`），把所有障碍物都放完，交出离原点第 `k` 近的距离；不到 `k` 个障碍物就交出 -1。试试用堆：放进去 `-dist`，超过 `k` 个就扔掉最上面的（最远的）。
+答案：
+```python
+def kth_nearest(queries: list[list[int]], k: int) -> int:
+    import heapq
+    heap = []
+    for x, y in queries:
+        dist = abs(x) + abs(y)
+        heapq.heappush(heap, -dist)
+        if len(heap) > k:
+            heapq.heappop(heap)
+    if len(heap) == k:
+        return -heap[0]
+    return -1
+```
+→ 过渡题要练的重点句：宝宝题没练过的 ★ 行 第 10 行、第 12 行、第 14 行
+
