@@ -2,6 +2,7 @@
 code uses (one of 13 types) and one plain sentence.
   宝宝题 2: NeetCode hand-written in bb2_logic_how.HOW, 代码随想录 + 接着刷 by agents in bb2_logic/<batch>.json {id: [tag, how]} (verify_bl.py)
   宝宝题 / 过渡题 / 热身小题: agents in card_logic/<batch>.json {id: {baby|brg|mini: [tag, how]}} (verify_cl.py)
+  ⭐ 高频变形题 (v171): agents in star_logic/<batch>.json {id: {v2|u0|…: [type, how]}} with the 18 原题 types (verify_sv.py); rows lv 'star'
 → docs/bb2_logic.html (the standalone page, tabs for the 题单 and the 4 steps) and tiyi/clogic.json {id: {lv: [tag, how, title, one]}}, which
   build.rb writes into zt/logic.js for the site (patch_blogic.py)"""
 import json, os, sys
@@ -29,7 +30,8 @@ def card(p, lv):
 
 if __name__ == '__main__':
     from common import page_data
-    BB2, CL = load_dir('bb2_logic'), load_dir('card_logic')
+    from make_sv_batches import stars
+    BB2, CL, SV = load_dir('bb2_logic'), load_dir('card_logic'), load_dir('star_logic')
     rows, site, missing = [], {}, Counter()
     for p in page_data():
         if p['src'] not in ('nc', 'carl', 'ext'): continue
@@ -44,6 +46,13 @@ if __name__ == '__main__':
             rows.append({'id': p['id'], 'src': p['src'], 'lv': lv, 'n': p['n'], 'cn': p.get('cn') or p['name'], 'en': p['name'], 'cat': p['cat'],
                          'zh': CAT.get(p['cat'], p['cat']), 'title': m.get('title', ''), 'one': one, 'how': how, 'tag': tag})
             site.setdefault(p['id'], {})[lv] = [tag, how, m.get('title', ''), one]
+        for clv, nm, m in stars(p):
+            v = (SV.get(p['id']) or {}).get(clv)
+            if not v: missing['star'] += 1; continue
+            one = (m.get('plain') or {}).get('one', '')
+            rows.append({'id': p['id'], 'src': p['src'], 'lv': 'star', 'card': clv, 'n': p['n'], 'cn': p.get('cn') or p['name'], 'en': p['name'], 'cat': p['cat'],
+                         'zh': CAT.get(p['cat'], p['cat']), 'title': m.get('title', ''), 'one': one, 'how': v[1], 'tag': v[0]})
+            site.setdefault(p['id'], {})[clv] = [v[0], v[1], m.get('title', ''), one]
     if missing: print('not written yet:', dict(missing))
     tpl = open(os.path.join(HERE, 'bb2_logic_tpl.html'), encoding='utf-8').read()
     out = os.path.join(os.path.dirname(HERE), 'docs', 'bb2_logic.html'); os.makedirs(os.path.dirname(out), exist_ok=True)

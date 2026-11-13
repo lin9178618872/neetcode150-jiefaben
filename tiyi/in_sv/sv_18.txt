@@ -1,0 +1,2097 @@
+=== ext-implement-magic-dictionary
+原题：676 实现一个魔法字典（字典树）
+--- 卡 v2：🏢 大厂面试追问「多一个少一个也算」  原题 只能把一个字母换成别的字母，所以两个单词要一样长 → 改成 改一步有三种：换掉一个字母、多插一个字母、删掉一个字母，做到哪一种都算
+题目：做一个魔法字典：`buildDict` 收下一串不重复的单词。`search` 问 `searchWord` 能不能只改一步就变成字典里的某个单词。改一步可以是：把一个字母换成别的字母、在任意位置多插一个字母、或者删掉一个字母。能就交出 `True`，不能就交出 `False`（一模一样不算，因为一步都没改）。
+答案代码：
+class MagicDictionary:
+
+    def __init__(self):
+        self.words = []
+
+    def buildDict(self, dictionary: list[str]) -> None:
+        self.words = dictionary
+
+    def search(self, searchWord: str) -> bool:
+        for word in self.words:
+            if abs(len(word) - len(searchWord)) == 1:
+
+                longer, shorter = word, searchWord
+                if len(longer) < len(shorter):
+                    longer, shorter = shorter, longer
+                for i in range(len(longer)):
+                    if longer[:i] + longer[i + 1:] == shorter:
+                        return True
+            if len(word) != len(searchWord):
+                continue
+
+            differences = 0
+            for i in range(len(word)):
+                if word[i] != searchWord[i]:
+                    differences += 1
+            if differences == 1:
+                return True
+        return False
+--- 卡 v7：🧭 方向练习 2「字典会不断加新词」  原题 `buildDict` 只调一次，字典以后不会再变 → 改成 字典会不断加新词：随时可以 `addWord`，加完以后 `search` 马上要把它算上
+题目：做一个魔法字典：`buildDict` 一开始收到一串单词放进字典（也可以一次都不调），以后随时可以用 `addWord` 再加一个单词。`search` 问一个单词 `searchWord` 能不能正好换掉一个字母（换成别的字母），变成字典里的某个单词，交出 True 或 False。每次 `search` 都要把到现在为止加进来的所有单词算上。
+答案代码：
+class MagicDictionary:
+
+    def __init__(self):
+        self.words = []
+
+    def buildDict(self, dictionary: list[str]) -> None:
+        self.words = list(dictionary)
+
+    def addWord(self, word: str) -> None:
+        self.words.append(word)
+
+    def search(self, searchWord: str) -> bool:
+        for word in self.words:
+            if len(word) != len(searchWord):
+                continue
+
+            differences = 0
+            for i in range(len(word)):
+                if word[i] != searchWord[i]:
+                    differences += 1
+            if differences == 1:
+                return True
+        return False
+--- 卡 u0：⬆️ 升级追问 1「能加能删的魔法字典」  原题 字典只会加词（`addWord`），`search` 每次把字典里的词一个一个比 → 改成 字典又大又会变：能 `addWord` 加词，也能 `removeWord` 删词，每次 `search` 要快，不能把所有词再比一遍
+题目：做一个魔法字典：`buildDict` 一开始收到一串单词（也可以一次都不调），`addWord` 随时加一个单词（已有就不变），`removeWord` 随时删一个单词（没有就不变）。`search` 问单词 `searchWord` 能不能正好换掉一个字母（换成别的字母），变成字典里现在有的某个单词，交出 True 或 False。字典很大，`search` 不能把所有词都比一遍。
+答案代码：
+class MagicDictionary:
+
+    def __init__(self):
+        self.words = set()
+        self.buckets = defaultdict(set)
+
+    def buildDict(self, dictionary: list[str]) -> None:
+        for word in dictionary:
+            self.addWord(word)
+
+    def addWord(self, word: str) -> None:
+        if word in self.words:
+            return
+        self.words.add(word)
+        for i in range(len(word)):
+            self.buckets[word[:i] + '*' + word[i + 1:]].add(word)
+
+    def removeWord(self, word: str) -> None:
+        if word not in self.words:
+            return
+        self.words.remove(word)
+        for i in range(len(word)):
+            self.buckets[word[:i] + '*' + word[i + 1:]].discard(word)
+
+    def search(self, searchWord: str) -> bool:
+        for i in range(len(searchWord)):
+            bucket = self.buckets.get(searchWord[:i] + '*' + searchWord[i + 1:], set())
+            others = len(bucket) - (1 if searchWord in bucket else 0)
+            if others > 0:
+                return True
+        return False
+
+=== ext-encrypt-and-decrypt-strings
+原题：2227 加密解密字符串（字典树）
+--- 卡 v2：🏢 大厂面试追问「交出能解出的词」  原题 `decrypt` 只交出能解出几个字典里的词（一个数） → 改成 `decryptWords` 要把能解出的字典里的词都交出来，按它们在字典里的顺序排好
+题目：做一个加密器：造的时候给你字母 `keys`、每个字母换成的两个字母 `values`，和允许的原词 `dictionary`（每个词都不一样）。`encrypt` 和原题一样把词加密（有字母查不到就交出空的）。`decryptWords` 给你一串密文 `word2`，把字典里加密后正好是 `word2` 的词都找出来，按在字典里的顺序排成列表交出，一个都没有就交出 []。
+答案代码：
+class Encrypter:
+
+    def __init__(self, keys: list[str], values: list[str], dictionary: list[str]):
+
+        self.code_of = {}
+        for i in range(len(keys)):
+            self.code_of[keys[i]] = values[i]
+
+        self.words_of = {}
+        for word in dictionary:
+            secret = self.encrypt(word)
+            if secret != '':
+                if secret not in self.words_of:
+                    self.words_of[secret] = []
+                self.words_of[secret].append(word)
+
+    def encrypt(self, word1: str) -> str:
+        pieces = []
+        for ch in word1:
+            if ch not in self.code_of:
+                return ''
+            pieces.append(self.code_of[ch])
+        return ''.join(pieces)
+
+    def decryptWords(self, word2: str) -> list[str]:
+        return self.words_of.get(word2, [])
+--- 卡 v4：🔀 变式 3「解出最小的那个词」  原题 `decrypt` 数有几个字典里的词，加密后正好是 `word2` → 改成 `decrypt` 交出字典里字母顺序最小的那个词（加密后正好是 `word2`），没有就交出空的 ''
+题目：做一个加密器 `Encrypter`：造的时候给 `keys`（字母）、`values`（每个字母换成的两个字母）和 `dictionary`（允许的原词）。`encrypt` 把词加密，有字母不在 `keys` 里就交出空的 ''。`decrypt` 在字典里找出加密后正好是 `word2` 的词，交出按字母顺序最小的那个；一个也没有就交出 ''。
+答案代码：
+class Encrypter:
+
+    def __init__(self, keys: list[str], values: list[str], dictionary: list[str]):
+
+        self.code_of = {}
+        for i in range(len(keys)):
+            self.code_of[keys[i]] = values[i]
+
+        self.smallest = {}
+        for word in dictionary:
+            secret = self.encrypt(word)
+            if secret != '':
+                if secret not in self.smallest or word < self.smallest[secret]:
+                    self.smallest[secret] = word
+
+    def encrypt(self, word1: str) -> str:
+        pieces = []
+        for ch in word1:
+            if ch not in self.code_of:
+                return ''
+            pieces.append(self.code_of[ch])
+        return ''.join(pieces)
+
+    def decrypt(self, word2: str) -> str:
+        return self.smallest.get(word2, '')
+
+=== ext-count-prefix-and-suffix-pairs-ii
+原题：3045 统计前后缀下标对 II（字典树）
+--- 卡 v2：🏢 大厂面试追问「每来一个报一次」  原题 单词一次全给你，最后只交出一共有几对 → 改成 单词一个一个进来，每进来一个都要说出：前面有几个单词既是它的开头又是它的结尾，交出这一串数
+题目：单词 `words` 一个一个进来。每进来一个单词，都要马上说出：在它前面进来的单词里，有几个既是它的开头、又是它的结尾。把每次说的数按顺序排成列表交出。
+答案代码：
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.count = 0
+
+
+class Solution:
+    def countPairsStream(self, words: List[str]) -> List[int]:
+        root = TrieNode()
+        answer = []
+        for word in words:
+            node = root
+            n = len(word)
+            found = 0
+            for i in range(n):
+
+                pair = (word[i], word[n - 1 - i])
+                if pair not in node.children:
+                    node.children[pair] = TrieNode()
+                node = node.children[pair]
+                found += node.count
+            node.count += 1
+            answer.append(found)
+        return answer
+--- 卡 v0：🔀 变式 1「只看开头的对数」  原题 前面的单词既要是后面单词的开头，又要是它的结尾 → 改成 前面的单词只要是后面单词的开头就行，结尾不用管
+题目：给你一排单词 `words`。数一数有几对 i < j，前面的单词 words[i] 是后面的单词 words[j] 的开头（也就是 words[j] 用 words[i] 开头，一模一样也算）。交出一共有几对。
+答案代码：
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.count = 0
+
+
+class Solution:
+    def countPrefixPairs(self, words: List[str]) -> int:
+        root = TrieNode()
+        answer = 0
+        for word in words:
+            node = root
+            n = len(word)
+            for i in range(n):
+
+                pair = word[i]
+                if pair not in node.children:
+                    node.children[pair] = TrieNode()
+                node = node.children[pair]
+                answer += node.count
+            node.count += 1
+        return answer
+--- 卡 u0：⬆️ 升级追问 1「窗口里的开头对」  原题 前面的单词只要是后面单词的开头就算一对，位置隔多远都行 → 改成 只数位置相隔不超过 `w` 的单词对：前面的单词是后面单词的开头，并且 j - i 不超过 `w`
+题目：给你一排非空单词 `words` 和一个不小于 0 的数 `w`。数一数有几对 i < j，要求 j - i 不超过 `w`，并且前面的单词 words[i] 是后面的单词 words[j] 的开头（一模一样也算）。交出一共有几对。
+答案代码：
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.count = 0
+
+
+class Solution:
+    def countPrefixPairsNear(self, words: List[str], w: int) -> int:
+        root = TrieNode()
+        answer = 0
+        for j in range(len(words)):
+            word = words[j]
+            if j > w:
+                node = root
+                for letter in words[j - w - 1]:
+                    node = node.children[letter]
+                node.count -= 1
+            node = root
+            n = len(word)
+            for i in range(n):
+                letter = word[i]
+                if letter not in node.children:
+                    node.children[letter] = TrieNode()
+                node = node.children[letter]
+                answer += node.count
+            node.count += 1
+        return answer
+
+=== ext-count-prefix-and-suffix-pairs-i
+原题：3042 统计前后缀下标对 I（字典树）
+--- 卡 v8：🧭 方向练习 3「海量单词配对数」  原题 两层循环把每一对单词都比一遍，单词不多也不长 → 改成 单词多到 10 的 5 次方、总长度 5×10 的 5 次方，改用字典树数有几对，而且不分先后
+题目：给你一排非空单词 `words`，最多 10 的 5 次方个，总长度不超过 5×10 的 5 次方。数一数有多少对下标 (i, j)（i < j），只要其中一个单词既是另一个的开头又是另一个的结尾，就算一对，不分先后（两个一模一样的单词也算一对）。交出对数。
+答案代码：
+class Solution:
+    def countPrefixSuffixPairs(self, words: List[str]) -> int:
+        count = 0
+        trie = {}
+        for second in sorted(words, key=len):
+            node = trie
+            for k in range(len(second)):
+                key = (second[k], second[len(second) - 1 - k])
+                if key not in node:
+                    node[key] = {}
+                node = node[key]
+                count += node.get('end', 0)
+            node['end'] = node.get('end', 0) + 1
+        return count
+--- 卡 u0：⬆️ 升级追问 1「每个单词的最长伙伴」  原题 数一数一共有几对：一个单词既是另一个的开头又是结尾，交出一个数，单词不多 → 改成 单词很多：对每个单词，交出别的单词里既是它的开头又是它的结尾的最长的那个有几个字母，没有就是 0
+题目：给你一排非空单词 `words`，最多十万个，总长度不超过五十万。对每个单词，在别的位置上的单词里，找既是它的开头又是它的结尾的，交出其中最长的那个有几个字母，没有就交出 0（两个一模一样的单词，也算伙伴）。按顺序交出每个单词的答案。
+答案代码：
+class Solution:
+    def longestPartners(self, words: List[str]) -> List[int]:
+        n = len(words)
+        trie = {}
+        for i in range(n):
+            first = words[i]
+            node = trie
+            for k in range(len(first)):
+                key = (first[k], first[len(first) - 1 - k])
+                if key not in node:
+                    node[key] = {}
+                node = node[key]
+            node['end'] = node.get('end', 0) + 1
+
+        answer = []
+        for second in words:
+            node = trie
+            best = 0
+            for k in range(len(second)):
+                key = (second[k], second[len(second) - 1 - k])
+                node = node[key]
+                size = k + 1
+                if node.get('end', 0) > (1 if size == len(second) else 0):
+                    best = size
+            answer.append(best)
+        return answer
+
+=== ext-prefix-and-suffix-search
+原题：745 前缀和后缀搜索（字典树）
+--- 卡 v2：🏢 大厂面试追问「两本记事本省内存」  原题 把每个单词所有「开头#结尾」的暗号都记进一本记事本 `book`，一个单词要记「长度 × 长度」个暗号 → 改成 内存不够记那么多暗号：开头、结尾分开记成两本，各记下有它的单词编号，查的时候再找两边都有的最大编号
+题目：做一个小词典：造的时候给你一串单词 `words`（编号从 0 开始）。`f` 给你开头 `pref` 和结尾 `suff`，交出既用 `pref` 开头、又用 `suff` 结尾的单词里编号最大的那个，没有就交出 -1。这次单词很长，不许把开头和结尾两两配对全记下来，只能开头、结尾各记一份。
+答案代码：
+class WordFilter:
+
+    def __init__(self, words: list[str]):
+
+        self.starts = {}
+        self.ends = {}
+        for index, word in enumerate(words):
+            size = len(word)
+            for a in range(1, size + 1):
+                prefix = word[:a]
+                if prefix not in self.starts:
+                    self.starts[prefix] = []
+                self.starts[prefix].append(index)
+            for b in range(1, size + 1):
+                suffix = word[size - b:]
+                if suffix not in self.ends:
+                    self.ends[suffix] = []
+                self.ends[suffix].append(index)
+
+    def f(self, pref: str, suff: str) -> int:
+        first = self.starts.get(pref, [])
+        second = self.ends.get(suff, [])
+        i = len(first) - 1
+        j = len(second) - 1
+        while i >= 0 and j >= 0:
+            if first[i] == second[j]:
+                return first[i]
+            if first[i] > second[j]:
+                i -= 1
+            else:
+                j -= 1
+        return -1
+--- 卡 v5：🏢 大厂面试追问 3「可以删单词的词典」  原题 单词是固定的，查询交出符合的单词里编号最大的那个 → 改成 多一个 `remove` 操作：可以把某个单词删掉，之后的查询不再考虑它，仍然交出没被删的符合单词里编号最大的
+题目：做一个小词典 `WordFilter`，用一排单词 `words` 造出来。`f` 收到开头 `pref` 和结尾 `suff`，交出开头是 `pref`、结尾是 `suff` 的单词里编号最大的那个，没有就交出 -1。新增 `remove`：把第 `index` 个单词删掉，以后的 `f` 不再考虑它（保证编号有效，每个只删一次）。
+答案代码：
+class WordFilter:
+
+    def __init__(self, words: list[str]):
+
+        self.book = {}
+        self.removed = set()
+        for index, word in enumerate(words):
+            size = len(word)
+            for a in range(1, size + 1):
+                prefix = word[:a]
+                for b in range(1, size + 1):
+                    suffix = word[size - b:]
+                    key = prefix + '#' + suffix
+                    if key not in self.book:
+                        self.book[key] = []
+                    self.book[key].append(index)
+
+    def remove(self, index: int) -> None:
+        self.removed.add(index)
+
+    def f(self, pref: str, suff: str) -> int:
+        key = pref + '#' + suff
+        if key in self.book:
+            indexes = self.book[key]
+            while indexes and indexes[-1] in self.removed:
+                indexes.pop()
+            if indexes:
+                return indexes[-1]
+        return -1
+
+=== ext-match-substring-after-replacement
+原题：2301 替换字符后匹配（字典树）
+--- 卡 v2：🏢 大厂面试追问「最多换 k 个字母」  原题 `sub` 里要换几个字母都行，只要每个都是规则允许的 → 改成 `sub` 里一共最多只能换 `k` 个字母（每个还是要规则允许），换得太多就不算对上
+题目：给你长纸条 `s`、小卡片 `sub`、换字母的规则 `mappings`（[旧, 新] 表示 `sub` 里的旧字母可以换成新字母）和一个数 `k`。`sub` 里每个字母最多换一次，而且一共最多换 `k` 个字母。换完以后，`sub` 能不能变成 `s` 里连着的一段？能就交出 `True`，不能就交出 `False`。
+答案代码：
+class Solution:
+    def matchReplacementK(self, s: str, sub: str, mappings: list[list[str]], k: int) -> bool:
+        allowed = set()
+        for old, new in mappings:
+            allowed.add((old, new))
+        n = len(s)
+        m = len(sub)
+        for start in range(n - m + 1):
+            ok = True
+            changes = 0
+            for j in range(m):
+                sub_char = sub[j]
+                s_char = s[start + j]
+                if sub_char != s_char and (sub_char, s_char) not in allowed:
+                    ok = False
+                    break
+                if sub_char != s_char:
+                    changes += 1
+            if ok and changes <= k:
+                return True
+        return False
+--- 卡 v3：🏢 大厂面试追问 2「所有能对上的起点」  原题 只问能不能对上，找到一个位置就交出 `True` → 改成 找出所有能对上的起点位置，从小到大交出一排数
+题目：给你长纸条 `s`、小卡片 `sub` 和替换规则 `mappings`（每条是 [旧字母, 新字母]，只能把 `sub` 里的旧字母换成新字母）。`sub` 里的字母可以换（每个字母最多换一次），问 `sub` 放在 `s` 的哪些起点位置能对上。从小到大交出所有起点，一个都没有就交出 []。
+答案代码：
+class Solution:
+    def matchAllStarts(self, s: str, sub: str, mappings: list[list[str]]) -> list[int]:
+        allowed = set()
+        for old, new in mappings:
+            allowed.add((old, new))
+        n = len(s)
+        m = len(sub)
+        starts = []
+        for start in range(n - m + 1):
+            ok = True
+            for j in range(m):
+                sub_char = sub[j]
+                s_char = s[start + j]
+                if sub_char != s_char and (sub_char, s_char) not in allowed:
+                    ok = False
+                    break
+            if ok:
+                starts.append(start)
+        return starts
+
+=== ext-sum-of-prefix-scores-of-strings
+原题：2416 字符串的前缀分数和（字典树）
+--- 卡 v5：🏢 大厂面试追问 3「至少 k 个共用的开头」  原题 每个单词算分，加起来；不用管有多少个单词共用这个开头才够格 → 改成 改成对每个单词找出它最长的一个开头：至少有 `k` 个单词（算上它自己）都以这个开头，交出这个开头本身
+题目：给你一堆单词 `words` 和一个整数 `k`。对每个单词，找出它最长的一个开头，要求 `words` 里至少有 `k` 个单词（算上它自己）都以这个开头；交出这个开头本身，一个都找不到就交出空文字 ""。按 `words` 的顺序交出一排结果。
+答案代码：
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.count = 0
+
+
+class Solution:
+    def sharedPrefixes(self, words: list[str], k: int) -> list[str]:
+        root = TrieNode()
+        for word in words:
+            node = root
+            for letter in word:
+                if letter not in node.children:
+                    node.children[letter] = TrieNode()
+                node = node.children[letter]
+                node.count += 1
+        answer = []
+        for word in words:
+            node = root
+            length = 0
+            for letter in word:
+                node = node.children[letter]
+                if node.count < k:
+                    break
+                length += 1
+            answer.append(word[:length])
+        return answer
+--- 卡 v1：🔀 变式 2「最长的共同开头」  原题 得分是把每个开头的分数（有几个单词用它开头）全加起来 → 改成 交出每个单词和别的单词最长能共用多长的开头
+题目：给你一排单词 `words`。对每个单词，在别的单词里找一个，让它们开头一样的部分尽量长，交出这个长度（有几个字母）。和谁的开头都不一样就交出 0。一样的单词出现两次，也算别的单词。按顺序交出每个单词的答案。
+答案代码：
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.count = 0
+
+
+class Solution:
+    def longestSharedPrefix(self, words: list[str]) -> list[int]:
+        root = TrieNode()
+        for word in words:
+            node = root
+            for letter in word:
+                if letter not in node.children:
+                    node.children[letter] = TrieNode()
+                node = node.children[letter]
+                node.count += 1
+        answer = []
+        for word in words:
+            node = root
+            total = 0
+            for letter in word:
+                node = node.children[letter]
+                if node.count >= 2:
+                    total += 1
+            answer.append(total)
+        return answer
+--- 卡 u0：⬆️ 升级追问 1「最长共同开头是谁」  原题 每个单词交出和别的单词最长能共用多长的开头，只要一个长度 → 改成 每个单词交出一对数：[最长共用开头的长度, 共用的那个别的单词的编号]，有好几个时交出编号最小的，没有就是 [0, -1]
+题目：给你一排单词 `words`，编号从 0 开始。对每个单词，在别的单词里找一个，让它们开头一样的部分尽量长，交出 [这个长度, 那个单词的编号]；有好几个单词都一样长时，交出编号最小的；和谁的开头都不一样就交出 [0, -1]。一样的单词出现两次，也算别的单词。按顺序交出每个单词的答案。
+答案代码：
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.count = 0
+        self.first = -1
+        self.second = -1
+
+
+class Solution:
+    def longestSharedWith(self, words: list[str]) -> list[list[int]]:
+        root = TrieNode()
+        for i, word in enumerate(words):
+            node = root
+            for letter in word:
+                if letter not in node.children:
+                    node.children[letter] = TrieNode()
+                node = node.children[letter]
+                node.count += 1
+                if node.first == -1:
+                    node.first = i
+                elif node.second == -1:
+                    node.second = i
+        answer = []
+        for i, word in enumerate(words):
+            node = root
+            length = 0
+            other = -1
+            for letter in word:
+                node = node.children[letter]
+                if node.count >= 2:
+                    length += 1
+                    other = node.first if node.first != i else node.second
+            answer.append([length, other])
+        return answer
+
+=== ext-unique-paths-iii
+原题：980 不同路径 III（字典树）
+--- 卡 v3：🏢 大厂面试追问 2「不用踩遍的走法」  原题 每个不是障碍的格子都要正好踩一次，才算一条合格的路 → 改成 不用踩遍所有格子，只要从起点走到终点，每格最多踩一次，数一共有几条路线
+题目：给你格子地图 `grid`：1 是起点，2 是终点，0 是空地，-1 是障碍。每一步可以走到上、下、左、右相邻的格子，不能走障碍，同一个格子不能踩两次。不用踩遍所有格子，从起点走到终点就算一条路线，问一共有几条不同的路线。
+答案代码：
+class Solution:
+    def countAllPaths(self, grid: List[List[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        start_row = 0
+        start_col = 0
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] == 1:
+                    start_row = r
+                    start_col = c
+
+        def walk(r, c):
+
+            if grid[r][c] == 2:
+                return 1
+            saved = grid[r][c]
+            grid[r][c] = -1
+            paths = 0
+            for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                nr = r + dr
+                nc = c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] != -1:
+                    paths += walk(nr, nc)
+            grid[r][c] = saved
+            return paths
+
+        return walk(start_row, start_col)
+--- 卡 v6：🧭 方向练习 1「只能右下走的路线数」  原题 机器人上下左右都能走，每个能走的格子都要正好踩一次，要用回溯一条条试 → 改成 起点 `1`、终点 `2` 在地图的任何位置，机器人只能往右和往下走，不用踩遍所有格子，数有几条路线
+题目：给你一张地图 `grid`：`1` 是起点，`2` 是终点（各一个，可以在任何位置），`-1` 是障碍，`0` 是空格。机器人每一步只能往右或往下走一格，不能踩障碍。数一数从起点走到终点一共有几条不同的路线（走不到交出 0）。
+答案代码：
+class Solution:
+    def countRightDownPaths(self, grid: List[List[int]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        start_row = 0
+        start_col = 0
+        end_row = 0
+        end_col = 0
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] == 1:
+                    start_row = r
+                    start_col = c
+                if grid[r][c] == 2:
+                    end_row = r
+                    end_col = c
+
+        paths = [[0] * cols for _ in range(rows)]
+        paths[start_row][start_col] = 1
+        for r in range(start_row, end_row + 1):
+            for c in range(start_col, end_col + 1):
+                if grid[r][c] == -1:
+                    paths[r][c] = 0
+                    continue
+                if r > start_row:
+                    paths[r][c] += paths[r - 1][c]
+                if c > start_col:
+                    paths[r][c] += paths[r][c - 1]
+
+        return paths[end_row][end_col]
+--- 卡 u0：⬆️ 升级追问 1「字母顺序第 k 条路线」  原题 机器人只能往右和往下走，数一数从起点到终点一共有几条路线（一个数） → 改成 路线多得没法全写出来：把所有路线按字母顺序排好（D 在 R 前面），只交出第 `k` 条，用 D、R 一步一步写出来
+题目：地图 `grid`：`1` 是起点，`2` 是终点（各一个），`-1` 是障碍，`0` 是空格。机器人每步只能往下（写 D）或往右（写 R）走一格，不能踩障碍。把所有路线写成 D、R 的字符串，按字母顺序排好（D 排在 R 前面），交出第 `k` 条（`k` 从 1 数起）；路线不够 `k` 条就交出空字符串。
+答案代码：
+class Solution:
+    def kthRightDownPath(self, grid: List[List[int]], k: int) -> str:
+        rows = len(grid)
+        cols = len(grid[0])
+
+        start_row = 0
+        start_col = 0
+        end_row = 0
+        end_col = 0
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] == 1:
+                    start_row = r
+                    start_col = c
+                if grid[r][c] == 2:
+                    end_row = r
+                    end_col = c
+
+        ways = [[0] * (cols + 1) for _ in range(rows + 1)]
+        for r in range(end_row, start_row - 1, -1):
+            for c in range(end_col, start_col - 1, -1):
+                if grid[r][c] == -1:
+                    continue
+                if r == end_row and c == end_col:
+                    ways[r][c] = 1
+                else:
+                    ways[r][c] = ways[r + 1][c] + ways[r][c + 1]
+
+        if ways[start_row][start_col] < k:
+            return ""
+        path = ""
+        r = start_row
+        c = start_col
+        while r != end_row or c != end_col:
+            if ways[r + 1][c] >= k:
+                path += "D"
+                r += 1
+            else:
+                k -= ways[r + 1][c]
+                path += "R"
+                c += 1
+        return path
+
+=== ext-finding-mk-average
+原题：1825 求出 MK 平均值（堆）
+--- 卡 v3：🏢 大厂面试追问 2「全部数的 MK 平均值」  原题 只看最近加进来的 m 个数，去掉最小的 k 个和最大的 k 个再求平均 → 改成 不再只看最近 m 个，从开头到现在加进来的所有数都算，去掉最小 k 个和最大 k 个
+题目：做一个盒子 `MKAverage`，造的时候给一个数 `k`；`addElement` 往里加一个数 `num`；`calculateMKAverage` 要把从开头到现在加进来的所有数，去掉最小的 `k` 个和最大的 `k` 个，求剩下数的平均值（小数部分去掉）。如果去掉以后一个数都不剩，就交出 -1。每个数都在 1 到 100000 之间。
+答案代码：
+class MKAverage:
+
+    def __init__(self, k: int):
+        self.k = k
+        self.top = 100000
+
+        self.count = [0] * (4 * self.top)
+        self.total = [0] * (4 * self.top)
+
+    def change(self, num, amount):
+        box = 1
+        lo = 1
+        hi = self.top
+        while True:
+            self.count[box] += amount
+            self.total[box] += amount * num
+            if lo == hi:
+                break
+            mid = (lo + hi) // 2
+            if num <= mid:
+                box = box * 2
+                hi = mid
+            else:
+                box = box * 2 + 1
+                lo = mid + 1
+
+    def smallest_sum(self, need):
+
+        box = 1
+        lo = 1
+        hi = self.top
+        result = 0
+        while lo < hi:
+            mid = (lo + hi) // 2
+            left_box = box * 2
+            if self.count[left_box] >= need:
+                box = left_box
+                hi = mid
+            else:
+                result += self.total[left_box]
+                need -= self.count[left_box]
+                box = left_box + 1
+                lo = mid + 1
+        result += need * lo
+        return result
+
+    def addElement(self, num: int) -> None:
+        self.change(num, 1)
+
+    def calculateMKAverage(self) -> int:
+        size = self.count[1]
+        if size <= 2 * self.k:
+            return -1
+        middle = self.smallest_sum(size - self.k) - self.smallest_sum(self.k)
+        return middle // (size - 2 * self.k)
+--- 卡 v7：🧭 方向练习 2「窗口最大值和次数」  原题 窗口里的数要去掉最小的和最大的，再求平均 → 改成 不求平均，改成每次问窗口里最大的数，以及这个最大的数在窗口里出现了几次
+题目：做一个 `MKMax`，造的时候给一个数 `m`。`addElement` 加一个数（1 到 100000）；`calculateMax` 看最近 m 个数，交出 [最大的数, 它出现了几次]；数不到 m 个就交出 [-1, 0]。
+答案代码：
+from collections import deque
+
+
+class MKMax:
+
+    def __init__(self, m: int):
+        self.m = m
+        self.window = deque()
+        self.top = 100000
+
+        self.count = [0] * (4 * self.top)
+
+    def change(self, num, amount):
+        box = 1
+        lo = 1
+        hi = self.top
+        while True:
+            self.count[box] += amount
+            if lo == hi:
+                break
+            mid = (lo + hi) // 2
+            if num <= mid:
+                box = box * 2
+                hi = mid
+            else:
+                box = box * 2 + 1
+                lo = mid + 1
+
+    def largest(self):
+        box = 1
+        lo = 1
+        hi = self.top
+        while lo < hi:
+            mid = (lo + hi) // 2
+            right_box = box * 2 + 1
+            if self.count[right_box] > 0:
+                box = right_box
+                lo = mid + 1
+            else:
+                box = box * 2
+                hi = mid
+        return [lo, self.count[box]]
+
+    def addElement(self, num: int) -> None:
+        self.window.append(num)
+        self.change(num, 1)
+        if len(self.window) > self.m:
+            oldest = self.window.popleft()
+            self.change(oldest, -1)
+
+    def calculateMax(self) -> list:
+        if len(self.window) < self.m:
+            return [-1, 0]
+        return self.largest()
+--- 卡 u0：⬆️ 升级追问 1「最大的 t 个不同数」  原题 窗口里只问最大的那一个数，以及它出现了几次 → 改成 不止问最大的：每次问最近 `m` 个数里最大的 `t` 个「不一样的数」，每个都带上出现次数，从大到小交出
+题目：做一个 `MKMax`，造的时候给一个数 `m`。`addElement` 加一个数（1 到 100000）。`calculateTop` 给一个 `t`：看最近 `m` 个数，把其中最大的 `t` 个不一样的数各写成 [数, 出现几次]，从大到小交出；不一样的数不到 `t` 个就全交出；数还不到 `m` 个交出 []。
+答案代码：
+from collections import deque
+
+
+class MKMax:
+
+    def __init__(self, m: int):
+        self.m = m
+        self.window = deque()
+        self.top = 100000
+
+        self.count = [0] * (4 * self.top)
+
+    def change(self, num, amount):
+        box = 1
+        lo = 1
+        hi = self.top
+        while True:
+            self.count[box] += amount
+            if lo == hi:
+                break
+            mid = (lo + hi) // 2
+            if num <= mid:
+                box = box * 2
+                hi = mid
+            else:
+                box = box * 2 + 1
+                lo = mid + 1
+
+    def collect(self, box, lo, hi, t, found):
+        if self.count[box] == 0 or len(found) == t:
+            return
+        if lo == hi:
+            found.append([lo, self.count[box]])
+            return
+        mid = (lo + hi) // 2
+        self.collect(box * 2 + 1, mid + 1, hi, t, found)
+        self.collect(box * 2, lo, mid, t, found)
+
+    def addElement(self, num: int) -> None:
+        self.window.append(num)
+        self.change(num, 1)
+        if len(self.window) > self.m:
+            oldest = self.window.popleft()
+            self.change(oldest, -1)
+
+    def calculateTop(self, t: int) -> list:
+        if len(self.window) < self.m:
+            return []
+        found = []
+        self.collect(1, 1, self.top, t, found)
+        return found
+
+=== ext-sequentially-ordinal-rank-tracker
+原题：2102 序列顺序查询（堆）
+--- 卡 v2：🏢 大厂面试追问「还能往回翻一名」  原题 只能用 `get` 一名一名往后查：第 i 次查询交出第 i 好的景点 → 改成 多一个 `prev`：往回翻一名，名次 i 减 1，交出现在排第 i 好的景点
+题目：设计 `SORTracker`：`add` 加入一个景点，名字是 `name`、分数是 `score`（分高的更好；同分时名字按字母顺序靠前的更好；名字都不一样）。查询有一个名次 i，一开始是 0：`get` 让 i 加 1，交出现在排第 i 好的名字；新加的 `prev` 让 i 减 1，也交出现在排第 i 好的名字。保证 `get` 时景点够多，`prev` 时 i 至少是 2。
+答案代码：
+class Place:
+
+    def __init__(self, score, name):
+        self.score = score
+        self.name = name
+
+    def __lt__(self, other):
+        if self.score != other.score:
+            return self.score < other.score
+        return self.name > other.name
+
+
+class SORTracker:
+
+    def __init__(self):
+        self.front = []
+        self.back = []
+
+    def add(self, name: str, score: int) -> None:
+        heapq.heappush(self.front, Place(score, name))
+        worst = heapq.heappop(self.front)
+        heapq.heappush(self.back, (-worst.score, worst.name))
+
+    def get(self) -> str:
+        negative_score, name = heapq.heappop(self.back)
+        heapq.heappush(self.front, Place(-negative_score, name))
+        return name
+
+    def prev(self) -> str:
+
+        worst = heapq.heappop(self.front)
+        heapq.heappush(self.back, (-worst.score, worst.name))
+        return self.front[0].name
+--- 卡 v3：🏢 大厂面试追问 2「回到第一名重新查」  原题 只能用 `get` 一名一名往后查，查到哪一名就一直往后 → 改成 多一个 `reset`：让名次回到开头，下一次 `get` 又交出第 1 好的景点
+题目：做一个排行榜 `SORTracker`：`add` 加入一个景点（名字 `name`、分数 `score`，分数高的更好，分数一样时名字字母顺序靠前的更好）；第 i 次 `get` 交出现在排第 i 好的景点名字；`reset` 让名次回到开头，之后的 `get` 又从第 1 好开始。保证 `get` 时景点够多。
+答案代码：
+class Place:
+
+    def __init__(self, score, name):
+        self.score = score
+        self.name = name
+
+    def __lt__(self, other):
+        if self.score != other.score:
+            return self.score < other.score
+        return self.name > other.name
+
+
+class SORTracker:
+
+    def __init__(self):
+        self.front = []
+        self.back = []
+
+    def add(self, name: str, score: int) -> None:
+        heapq.heappush(self.front, Place(score, name))
+        worst = heapq.heappop(self.front)
+        heapq.heappush(self.back, (-worst.score, worst.name))
+
+    def get(self) -> str:
+        negative_score, name = heapq.heappop(self.back)
+        heapq.heappush(self.front, Place(-negative_score, name))
+        return name
+
+    def reset(self) -> None:
+        while self.front:
+            worst = heapq.heappop(self.front)
+            heapq.heappush(self.back, (-worst.score, worst.name))
+
+=== ext-find-nearest-point-that-has-the-same-x-or-y-coordinate
+原题：1779 找到最近的有相同 X 或 Y 坐标的点（堆）
+--- 卡 v3：🏢 大厂面试追问 2「差一点也算有效」  原题 有效的点：横坐标和你一样，或者纵坐标和你一样 → 改成 有效的点：横坐标或纵坐标和你相差不超过 `d`（`d` 是 0 就是原题）
+题目：你站在 (x, y)，`points` 是一堆点，每个写成 [横坐标, 纵坐标]。如果一个点的横坐标和你相差不超过 `d`，或者纵坐标和你相差不超过 `d`，它就是有效的点。在有效的点里，交出离你最近的那个点的位置（编号，从 0 开始数）。距离是横着差几格加竖着差几格，一样近就交出位置小的，一个有效点都没有就交出 -1。
+答案代码：
+class Solution:
+    def nearestClosePoint(self, x: int, y: int, points: List[List[int]], d: int) -> int:
+        best_index = -1
+        best_distance = float('inf')
+        for i in range(len(points)):
+            a = points[i][0]
+            b = points[i][1]
+            if abs(a - x) <= d or abs(b - y) <= d:
+                distance = abs(a - x) + abs(b - y)
+                if distance < best_distance:
+                    best_distance = distance
+                    best_index = i
+        return best_index
+--- 卡 v7：🧭 方向练习 2「绕墙找最近目标」  原题 用横差加竖差量远近，不管中间有没有东西挡着 → 改成 点是地图上的格子，中间有墙，只能上下左右一步一步走，要数真正要走几步
+题目：`grid` 是一张地图，每行是一串文字，`'.'` 是空地，别的字符是墙。你站在空地 (`x`, `y`)（行, 列），每步只能走到上下左右的空地。`points` 是一些目标的位置 [行, 列]（都在空地上）。交出 [走得最少的目标的下标, 要走几步]；一样近的交下标小的；一个都走不到交出 [-1, -1]。
+答案代码：
+class Solution:
+    def nearestTarget(self, x: int, y: int, grid: List[str], points: List[List[int]]) -> List[int]:
+        steps = [[float('inf')] * len(grid[0]) for _ in range(len(grid))]
+        steps[x][y] = 0
+        queue = deque([(x, y)])
+        while queue:
+            r, c = queue.popleft()
+            for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                nr = r + dr
+                nc = c + dc
+                if 0 <= nr < len(grid) and 0 <= nc < len(grid[0]) and grid[nr][nc] == '.' and steps[nr][nc] == float('inf'):
+                    steps[nr][nc] = steps[r][c] + 1
+                    queue.append((nr, nc))
+        best_index = -1
+        best_distance = float('inf')
+        for i in range(len(points)):
+            a = points[i][0]
+            b = points[i][1]
+            distance = steps[a][b]
+            if distance < best_distance:
+                best_distance = distance
+                best_index = i
+        if best_index == -1:
+            return [-1, -1]
+        return [best_index, best_distance]
+--- 卡 u0：⬆️ 升级追问 1「很多人绕墙找目标」  原题 只有一个人站在 (x, y) 问路，从他出发走一遍（广度优先搜索），再看每个目标要走几步 → 改成 有很多个人同时问路：每个人站在 `queries` 里的一格，各自问最近的目标是谁；不能每个人都重新走一遍
+题目：`grid` 是一张地图，每行是一串文字，`'.'` 是空地，别的字符是墙。`points` 是一些目标的位置 [行, 列]（各不相同，都在空地上）。`queries` 是一些人站的位置（都在空地上）。每个人只能上下左右走到空地。对每个人交出 [走得最少的目标的下标, 要走几步]，一样近的交下标小的，走不到交出 [-1, -1]。
+答案代码：
+class Solution:
+    def nearestTargets(self, grid: List[str], points: List[List[int]], queries: List[List[int]]) -> List[List[int]]:
+        steps = [[float('inf')] * len(grid[0]) for _ in range(len(grid))]
+        owner = [[-1] * len(grid[0]) for _ in range(len(grid))]
+        queue = deque()
+        for i in range(len(points)):
+            a = points[i][0]
+            b = points[i][1]
+            steps[a][b] = 0
+            owner[a][b] = i
+            queue.append((a, b))
+        while queue:
+            r, c = queue.popleft()
+            for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                nr = r + dr
+                nc = c + dc
+                if 0 <= nr < len(grid) and 0 <= nc < len(grid[0]) and grid[nr][nc] == '.' and steps[nr][nc] == float('inf'):
+                    steps[nr][nc] = steps[r][c] + 1
+                    owner[nr][nc] = owner[r][c]
+                    queue.append((nr, nc))
+        answers = []
+        for x, y in queries:
+            best_index = owner[x][y]
+            best_distance = steps[x][y]
+            if best_index == -1:
+                answers.append([-1, -1])
+            else:
+                answers.append([best_index, best_distance])
+        return answers
+
+=== ext-minimum-rectangles-to-cover-points
+原题：3111 覆盖所有点的最少矩形数目（堆）
+--- 卡 v2：🏢 大厂面试追问「最多 r 个矩形」  原题 宽度 `w` 已经给定，问最少要几个矩形才能盖住所有的点 → 改成 反过来：最多只能用 `r` 个矩形，问宽度 `w` 最小要多少
+题目：平面上有一些点 `points`（横坐标都不小于 0），每个写成 [x, y]。你最多只能放 `r` 个长方形，它们一样宽，宽度都是 `w`：下边贴着 x 轴，可以一直往上拉高，能盖住横坐标从它的左边到左边加 `w` 的点（两头都算）。要盖住所有的点，`w` 最小是多少？保证至少有一个点，`r` 至少是 1。
+答案代码：
+class Solution:
+    def minRectangleWidth(self, points: List[List[int]], r: int) -> int:
+
+        xs = []
+        for point in points:
+            xs.append(point[0])
+        xs.sort()
+        lo, hi = 0, xs[-1] - xs[0]
+        while lo < hi:
+            w = (lo + hi) // 2
+            count = 0
+            covered_until = -1
+            for x in xs:
+                if x > covered_until:
+                    count += 1
+                    covered_until = x + w
+            if count <= r:
+                hi = w
+            else:
+                lo = w + 1
+        return lo
+
+=== ext-k-th-nearest-obstacle-queries
+原题：3275 第 K 近障碍物查询（堆）
+--- 卡 v2：🏢 大厂面试追问「一样远只算一个」  原题 一样远的障碍物各算一个，比如两个距离 3 占两个名次 → 改成 一样远的障碍物只算一个：每次说出所有不一样的距离里，第 `k` 小的是几
+题目：在平面上一个个放障碍物，`queries` 按顺序给出每个障碍物的位置 [x, y]，离原点的距离是 |x| + |y|。一样的距离只算一个。每放一个，就说出到目前为止所有不一样的距离里，第 `k` 小的是几；不一样的距离还不到 `k` 个就说 -1。按顺序交出这些答案。
+答案代码：
+import heapq
+
+
+class Solution:
+    def resultsArrayDistinct(self, queries: List[List[int]], k: int) -> List[int]:
+        heap = []
+        seen = set()
+        results = []
+        for x, y in queries:
+            dist = abs(x) + abs(y)
+            if dist not in seen:
+                seen.add(dist)
+                heapq.heappush(heap, -dist)
+            if len(heap) > k:
+                heapq.heappop(heap)
+            if len(heap) == k:
+                results.append(-heap[0])
+            else:
+                results.append(-1)
+        return results
+--- 卡 v0：🔀 变式 1「第 k 远的障碍物」  原题 每放一个障碍物，说出离原点第 k 近的那个有多远 → 改成 每放一个障碍物，说出离原点第 k 远的那个有多远
+题目：在平面上一个个放障碍物，`queries` 里每个是一个位置 [x, y]，它离原点的距离是 |x| + |y|。每放一个，就说出目前离原点第 k 远的障碍物有多远（一样远的各算一个）；障碍物还不到 k 个就说 -1。把每次说的数排成一排交出。
+答案代码：
+import heapq
+
+
+class Solution:
+    def resultsArray(self, queries: List[List[int]], k: int) -> List[int]:
+        heap = []
+        results = []
+        for x, y in queries:
+            dist = abs(x) + abs(y)
+            heapq.heappush(heap, dist)
+            if len(heap) > k:
+                heapq.heappop(heap)
+            if len(heap) == k:
+                results.append(heap[0])
+            else:
+                results.append(-1)
+        return results
+--- 卡 u0：⬆️ 升级追问 1「名次跟着变的第几远」  原题 每放一个障碍物，说出第 `k` 远的距离，`k` 是一个固定的数 → 改成 名次不再固定：放了 n 个障碍物以后，要说出第 `n // d` 远的距离，障碍物越多名次越靠后；`n // d` 是 0 就说 -1
+题目：在平面上一个个放障碍物，`queries` 里每个是一个位置 [x, y]，离原点的距离是 |x| + |y|。每放一个，设现在一共有 n 个，就说出离原点第 `n // d` 远的障碍物有多远（一样远的各算一个）；`n // d` 是 0 就说 -1。把每次说的数排成一排交出。
+答案代码：
+import heapq
+
+
+class Solution:
+    def resultsArray(self, queries: List[List[int]], d: int) -> List[int]:
+        heap = []
+        rest = []
+        results = []
+        for x, y in queries:
+            dist = abs(x) + abs(y)
+            heapq.heappush(heap, dist)
+            heapq.heappush(rest, -heapq.heappop(heap))
+            n = len(heap) + len(rest)
+            if len(heap) < n // d:
+                heapq.heappush(heap, -heapq.heappop(rest))
+            if len(heap) > 0:
+                results.append(heap[0])
+            else:
+                results.append(-1)
+        return results
+
+=== ext-wiggle-sort-ii
+原题：324 摆动排序 II（堆）
+--- 卡 v2：🏢 大厂面试追问「不排序的摆动排序」  原题 先用 `sorted` 把数排好，要 O(n log n) 的时间 → 改成 数都在 0 到 5000 之间：不用 `sorted`，先数每个数出现几次，再按大小摆出来，时间 O(n)
+题目：和原题一样把 `nums` 排成「小、大、小、大……」（保证一定能排成）。排法也照原题：从小到大排好，矮的一半从大到小放进 0、2、4……号位置，高的一半从大到小放进 1、3、5……号位置。这次保证每个数都在 0 到 5000 之间，要求不用排序，时间 O(n)。最后把排好的 `nums` 交出来。
+答案代码：
+class Solution:
+    def wiggleSort(self, nums: list[int]) -> list[int]:
+
+        count = [0] * 5001
+        for v in nums:
+            count[v] += 1
+        sorted_nums = []
+        for v in range(5001):
+            sorted_nums += [v] * count[v]
+        n = len(nums)
+
+        half = (n + 1) // 2
+
+        index = half - 1
+        for i in range(0, n, 2):
+            nums[i] = sorted_nums[index]
+            index -= 1
+
+        index = n - 1
+        for i in range(1, n, 2):
+            nums[i] = sorted_nums[index]
+            index -= 1
+        return nums
+--- 卡 v0：🔀 变式 1「能排成小大小大吗」  原题 保证一定能排成「小、大、小、大……」，直接把 `nums` 排好 → 改成 不一定能排成：只问能不能排成，能就交出 True，不能就交出 False
+题目：给你一排数 `nums`（至少 1 个）。能不能把它们重新排一排，排成 nums[0] < nums[1] > nums[2] < nums[3]……（小、大、小、大，挨着的两个数不能一样大）？这次不保证一定能排成：能就交出 True，不能就交出 False。
+答案代码：
+class Solution:
+    def canWiggle(self, nums: list[int]) -> bool:
+
+        sorted_nums = sorted(nums)
+        n = len(nums)
+
+        half = (n + 1) // 2
+
+        index = half - 1
+        for i in range(0, n, 2):
+            nums[i] = sorted_nums[index]
+            index -= 1
+
+        index = n - 1
+        for i in range(1, n, 2):
+            nums[i] = sorted_nums[index]
+            index -= 1
+
+        for i in range(1, n, 2):
+            if nums[i] <= nums[i - 1]:
+                return False
+            if i + 1 < n and nums[i] <= nums[i + 1]:
+                return False
+        return True
+
+=== ext-third-maximum-number
+原题：414 第三大的数（堆）
+--- 卡 v0：🔀 变式 1「第三小的数」  原题 找第三大的数；不一样的数不到三个，就交出最大的 → 改成 找第三小的数；不一样的数不到三个，就交出最小的
+题目：给你一排整数 `nums`（至少 1 个）。一样的数只算一次，找出第三小的数。要是不一样的数不到 3 个，就交出最小的那个数。
+答案代码：
+class Solution:
+    def thirdMin(self, nums: List[int]) -> int:
+
+        different = sorted(set(nums))
+        if len(different) >= 3:
+            return different[2]
+        return different[0]
+--- 卡 v1：🔀 变式 2「第 k 大的数」  原题 找第三大的数（一样的数只算一次） → 改成 找第 `k` 大的数（一样的数只算一次），不够 `k` 个就交出最大的
+题目：给你一排整数 `nums`（至少 1 个）和一个正整数 `k`。一样的数只算一次，找出第 `k` 大的数。要是不一样的数不到 `k` 个，就交出最大的那个数。
+答案代码：
+class Solution:
+    def kthMax(self, nums: List[int], k: int) -> int:
+
+        different = sorted(set(nums), reverse=True)
+        if len(different) >= k:
+            return different[k - 1]
+        return different[0]
+--- 卡 u0：⬆️ 升级追问 1「窗口里的第三小」  原题 整排数只问一次：一样的数只算一次，找出第三小的数（不够三个交出最小的） → 改成 滑动窗口：每个长度为 `w` 的连续一段都要问一次，窗口一格一格往右滑，每个窗口交出第三小的不同的数
+题目：给你一排整数 `nums` 和窗口长度 `w`（1 到 `nums` 的个数）。窗口从最左边开始，每次往右滑一格。对每个窗口，一样的数只算一次，找出第三小的数；窗口里不一样的数不到 3 个，就交出最小的那个。把每个窗口的答案按顺序排成一排交出。
+答案代码：
+class Solution:
+    def third(self, different):
+        if len(different) >= 3:
+            return different[2]
+        return different[0]
+
+    def thirdMinWindows(self, nums: List[int], w: int) -> List[int]:
+        different = []
+        count = {}
+        results = []
+        for i in range(len(nums)):
+            num = nums[i]
+            count[num] = count.get(num, 0) + 1
+            if count[num] == 1:
+                bisect.insort(different, num)
+            if i >= w:
+                old = nums[i - w]
+                count[old] -= 1
+                if count[old] == 0:
+                    different.pop(bisect.bisect_left(different, old))
+            if i >= w - 1:
+                results.append(self.third(different))
+        return results
+--- 卡 u1：⬆️ 升级追问 2「只留 k 个的第 k 大」  原题 先把所有数去重再排好序，从中取第 `k` 大：要存下所有不一样的数，排序 O(n log n) → 改成 数特别多，只走一遍，手边最多留 `k` 个不一样的数：用一个堆只记最大的 `k` 个，不能把所有数排好
+题目：给你一排整数 `nums`（至少 1 个）和一个正整数 `k`。一样的数只算一次，找出第 `k` 大的数；不一样的数不到 `k` 个，就交出最大的数。数据太多：要一个一个看，手边（堆和记录）最多只留 `k` 个不一样的数，不许把所有数排好序。
+答案代码：
+class Solution:
+    def kthMax(self, nums: List[int], k: int) -> int:
+
+        different = []
+        seen = set()
+        for num in nums:
+            if num in seen:
+                continue
+            if len(different) < k:
+                seen.add(num)
+                heapq.heappush(different, num)
+            elif num > different[0]:
+                seen.discard(different[0])
+                seen.add(num)
+                heapq.heapreplace(different, num)
+        if len(different) == k:
+            return different[0]
+        return max(different)
+
+=== ext-find-the-kth-largest-integer-in-the-array
+原题：1985 找出数组中的第 K 大整数（堆）
+--- 卡 v3：🏢 大厂面试追问 2「最大的 k 个数」  原题 只找第 `k` 大的整数，交出这一个 → 改成 交出最大的 `k` 个整数，从大到小排，每个都用文字写
+题目：`nums` 是一排用文字写的整数（比如 "10"），`k` 是个数。把这些文字当整数比大小，交出最大的 `k` 个数，从大到小排，每个数还是用文字写。一样大的数各占一个位置，保证 `k` 不超过 `nums` 的个数。
+答案代码：
+class Solution:
+    def topKNumbers(self, nums: List[str], k: int) -> List[str]:
+        numbers = []
+        for text in nums:
+            numbers.append(int(text))
+        numbers.sort(reverse=True)
+        top = []
+        for number in numbers[:k]:
+            top.append(str(number))
+        return top
+--- 卡 v0：🔀 变式 1「第 k 小的数」  原题 找第 `k` 大的整数（一样大的数各占一个位置） → 改成 找第 `k` 小的整数（一样大的数还是各占一个位置）
+题目：给你一排用文字写的整数 `nums`（像 "10"、"9"，前面没有多余的 0），和一个数 `k`（不超过 `nums` 的个数）。找出第 `k` 小的整数，还是用文字交出。一样大的数各占一个位置。
+答案代码：
+class Solution:
+    def kthSmallestNumber(self, nums: List[str], k: int) -> str:
+        numbers = []
+        for text in nums:
+            numbers.append(int(text))
+        numbers.sort()
+        return str(numbers[k - 1])
+--- 卡 u0：⬆️ 升级追问 1「能加能拿的第 k 小」  原题 数一次给齐，只问一次：第 `k` 小的整数是多少 → 改成 数会变：中间可以再加一个数、拿走一个数，还要随时问「现在第几小是多少」，每次操作后不能重新排一遍
+题目：给你一排用文字写的整数 `nums`，再给一排操作 `ops`，每个操作是 [名字, 内容]：["add", 数] 加进一个数；["remove", 数] 拿走一个这样的数（保证有）；["kth", k] 问现在第 k 小的整数（一样大的数各占一个位置，保证不超过现在的个数）。把每个 kth 的答案用文字按顺序交出。
+答案代码：
+class Solution:
+    def kthAfterOps(self, nums: List[str], ops: List[List[str]]) -> List[str]:
+        numbers = []
+        for text in nums:
+            numbers.append(int(text))
+        numbers.sort()
+        answers = []
+        for kind, value in ops:
+            if kind == "add":
+                bisect.insort(numbers, int(value))
+            elif kind == "remove":
+                numbers.pop(bisect.bisect_left(numbers, int(value)))
+            else:
+                answers.append(str(numbers[int(value) - 1]))
+        return answers
+
+=== ext-find-subsequence-of-length-k-with-the-largest-sum
+原题：2099 找到和最大的长度为 K 的子序列（堆）
+--- 卡 v3：🏢 大厂面试追问 2「最多挑 k 个」  原题 一定要挑 `k` 个数，让它们的和最大 → 改成 最多挑 `k` 个数，可以少挑：只挑大于 0 的数，让和最大
+题目：从 `nums` 里最多挑 `k` 个数（可以少挑，也可以一个都不挑），保持原来的前后顺序，让它们加起来最大，交出挑出的这串数。只有大于 0 的数才值得挑。挑法照原题：先按「数从大到小，一样大的位置靠后的排前面」排好，取前 `k` 个里大于 0 的。
+答案代码：
+class Solution:
+    def maxSubsequenceAtMost(self, nums: List[int], k: int) -> List[int]:
+        pairs = []
+        for i in range(len(nums)):
+            pairs.append((nums[i], i))
+        pairs.sort(reverse=True)
+        positions = []
+        for value, i in pairs[:k]:
+            if value > 0:
+                positions.append(i)
+        positions.sort()
+        result = []
+        for i in positions:
+            result.append(nums[i])
+        return result
+--- 卡 v0：🔀 变式 1「和最小的 k 个数」  原题 挑出 `k` 个数，让它们加起来最大 → 改成 挑出 `k` 个数，让它们加起来最小
+题目：给你一排各不相同的整数 `nums` 和一个数 `k`（1 到 `nums` 的个数）。从里面挑出 `k` 个数，保持它们原来的前后顺序，让它们加起来最小。交出挑出来的这串数。
+答案代码：
+class Solution:
+    def minSubsequence(self, nums: List[int], k: int) -> List[int]:
+        pairs = []
+        for i in range(len(nums)):
+            pairs.append((nums[i], i))
+        pairs.sort()
+        positions = []
+        for value, i in pairs[:k]:
+            positions.append(i)
+        positions.sort()
+        result = []
+        for i in positions:
+            result.append(nums[i])
+        return result
+--- 卡 u0：⬆️ 升级追问 1「和最小里字典序最小」  原题 各不相同的整数里挑 `k` 个让和最小，挑法只有一种，交出这串数 → 改成 数可以重复，也可以是负数：和最小的挑法可能有好几种，要在这些挑法里交出（按数从前往后排的）字典序最小的那一串
+题目：给你一排整数 `nums`（可以有重复，也可以是负数）和一个数 `k`（1 到 `nums` 的个数）。从里面挑出 `k` 个数，保持它们原来的前后顺序，让它们加起来最小。和最小的挑法有好几种时，交出字典序最小的那一串（像查字典一样，从第一个数开始比，小的在前）。
+答案代码：
+class Solution:
+    def minLexSubsequence(self, nums: List[int], k: int) -> List[int]:
+        pairs = []
+        for i in range(len(nums)):
+            pairs.append((nums[i], -i))
+        pairs.sort()
+        positions = []
+        for value, i in pairs[:k]:
+            positions.append(-i)
+        positions.sort()
+        result = []
+        for i in positions:
+            result.append(nums[i])
+        return result
+
+=== ext-k-highest-ranked-items-within-a-price-range
+原题：2146 价格范围内最高排名的 K 样物品（堆）
+--- 卡 v3：🏢 大厂面试追问 2「最多走 limit 步」  原题 能走到的格子，不管离起点多远都可以 → 改成 最多只能走 `limit` 步，走得到的格子里才能找物品
+题目：`grid` 是商店地图：0 是墙，1 是空地，大于 1 的数是物品的价钱。从 `start` 出发，每步走上下左右一格，最多走 `limit` 步。在走得到的格子里，价钱在 `pricing` 范围内（两头都算）的物品中，按排名（步数少的、价钱低的、行小的、列小的）选出前 `k` 个，交出它们的位置 [行, 列]。
+答案代码：
+class Solution:
+    def rankedWithin(self, grid: List[List[int]], pricing: List[int], start: List[int], k: int, limit: int) -> List[List[int]]:
+        rows = len(grid)
+        cols = len(grid[0])
+        low = pricing[0]
+        high = pricing[1]
+
+        steps = []
+        for r in range(rows):
+            steps.append([-1] * cols)
+        steps[start[0]][start[1]] = 0
+        queue = deque()
+        queue.append((start[0], start[1]))
+        found = []
+        while queue:
+            r, c = queue.popleft()
+            price = grid[r][c]
+            if low <= price <= high:
+                found.append((steps[r][c], price, r, c))
+            if steps[r][c] == limit:
+                continue
+            for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                nr = r + dr
+                nc = c + dc
+                if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+                    continue
+                if grid[nr][nc] == 0 or steps[nr][nc] != -1:
+                    continue
+                steps[nr][nc] = steps[r][c] + 1
+                queue.append((nr, nc))
+
+        found.sort()
+        answer = []
+        for distance, price, r, c in found[:k]:
+            answer.append([r, c])
+        return answer
+--- 卡 v1：🔀 变式 2「好几个入口」  原题 只有一个起点 `start`，步数都从它算起 → 改成 有好几个入口 `starts`，每格的步数从离它最近的入口算起
+题目：商店地图 `grid` 里，0 是墙，1 是空地，别的数是物品的价钱；每步上下左右走一格。商店有好几个入口 `starts`（各不相同，都不是墙），物品的步数从离它最近的入口算。只看价钱在 `pricing` 范围里（两头都算）的物品，排名先比步数少，再比价钱低，再比行号小、列号小。按排名交出前 `k` 个物品的位置（不够就全交出）。
+答案代码：
+class Solution:
+    def highestRankedKItems(self, grid: List[List[int]], pricing: List[int], starts: List[List[int]], k: int) -> List[List[int]]:
+        rows = len(grid)
+        cols = len(grid[0])
+        low = pricing[0]
+        high = pricing[1]
+
+        steps = []
+        for r in range(rows):
+            steps.append([-1] * cols)
+        queue = deque()
+        for start in starts:
+            steps[start[0]][start[1]] = 0
+            queue.append((start[0], start[1]))
+        found = []
+        while queue:
+            r, c = queue.popleft()
+            price = grid[r][c]
+            if low <= price <= high:
+                found.append((steps[r][c], price, r, c))
+            for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                nr = r + dr
+                nc = c + dc
+                if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+                    continue
+                if grid[nr][nc] == 0 or steps[nr][nc] != -1:
+                    continue
+                steps[nr][nc] = steps[r][c] + 1
+                queue.append((nr, nc))
+
+        found.sort()
+        answer = []
+        for distance, price, r, c in found[:k]:
+            answer.append([r, c])
+        return answer
+--- 卡 u0：⬆️ 升级追问 1「入口不同时开门」  原题 好几个入口同时开门，每格的步数从离它最近的入口开始数 → 改成 入口不是同时开门：每个入口 [行, 列, 开门时间]，人要到开门后才能从那里出发，每格的时间是所有入口里最早能到的那个
+题目：商店地图 `grid` 里，0 是墙，1 是空地，别的数是物品的价钱；每步上下左右走一格，花 1 个单位时间。入口 `starts` 里每个是 [行, 列, 开门时间]（位置各不相同，都不是墙），从开门时间那一刻才能从这个入口出发。物品的时间是所有入口里最早能到的。只看价钱在 `pricing` 范围里（两头都算）的物品，排名先比时间少，再比价钱低，再比行号小、列号小。按排名交出前 `k` 个物品的位置（不够就全交出）。
+答案代码：
+class Solution:
+    def highestRankedKItems(self, grid: List[List[int]], pricing: List[int], starts: List[List[int]], k: int) -> List[List[int]]:
+        rows = len(grid)
+        cols = len(grid[0])
+        low = pricing[0]
+        high = pricing[1]
+
+        steps = []
+        for r in range(rows):
+            steps.append([-1] * cols)
+        queue = []
+        for start in starts:
+            heapq.heappush(queue, (start[2], start[0], start[1]))
+        found = []
+        while queue:
+            arrive, r, c = heapq.heappop(queue)
+            if steps[r][c] != -1:
+                continue
+            steps[r][c] = arrive
+            price = grid[r][c]
+            if low <= price <= high:
+                found.append((steps[r][c], price, r, c))
+            for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                nr = r + dr
+                nc = c + dc
+                if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+                    continue
+                if grid[nr][nc] == 0 or steps[nr][nc] != -1:
+                    continue
+                heapq.heappush(queue, (arrive + 1, nr, nc))
+
+        found.sort()
+        answer = []
+        for distance, price, r, c in found[:k]:
+            answer.append([r, c])
+        return answer
+
+=== ext-reorganize-string
+原题：767 重构字符串（堆）
+--- 卡 v2：🏢 大厂面试追问「只让最多的先坐」  原题 用 `most_common` 把所有字母按个数从多到少排好队，再一个一个坐 → 改成 字符种类可能很多，不给所有字符排队：只找出最多的那个先坐，其他的按在 `s` 里第一次出现的顺序坐
+题目：把字符串 `s` 里的字符重新排一排，让挨着的两个字符都不一样，排不成就交出空字符串。这次字符种类可能很多，不许给所有字符按个数排队。坐法：个数最多的先坐（一样多时，在 `s` 里先出现的先坐），其他字符按在 `s` 里第一次出现的顺序坐；都是先隔一个坐满 0、2、4……号，再坐 1、3、5……号。
+答案代码：
+from collections import Counter
+
+
+class Solution:
+    def reorganizeString(self, s: str) -> str:
+        n = len(s)
+        counts = Counter(s)
+        top = max(counts, key=counts.get)
+        most = counts[top]
+        if most > (n + 1) // 2:
+            return ''
+        order = [(top, most)]
+        for letter in counts:
+            if letter != top:
+                order.append((letter, counts[letter]))
+        result = [''] * n
+        index = 0
+        for letter, count in order:
+            for _ in range(count):
+                result[index] = letter
+                index += 2
+                if index >= n:
+                    index = 1
+        return ''.join(result)
+--- 卡 v3：🏢 大厂面试追问 2「任务不能挨着重复」  原题 重排的是字符串 `s` 里的字母，交出字符串 → 改成 重排的是一排整数任务编号 `tasks`，交出一排整数，排不成交出 []
+题目：`tasks` 是一排任务编号（整数）。把它们重新排一排，让挨着的两个编号都不一样，排不成就交出空列表 []。能排成时，按原题的办法排：次数多的编号先坐（一样多时，在 `tasks` 里先出现的先坐），先隔一个坐满 0、2、4……号，再坐 1、3、5……号。
+答案代码：
+from collections import Counter
+
+
+class Solution:
+    def reorganizeTasks(self, tasks: List[int]) -> List[int]:
+        n = len(tasks)
+        order = Counter(tasks).most_common()
+        most = order[0][1]
+        if most > (n + 1) // 2:
+            return []
+        result = [0] * n
+        index = 0
+        for letter, count in order:
+            for _ in range(count):
+                result[index] = letter
+                index += 2
+                if index >= n:
+                    index = 1
+        return result
+
+=== ext-maximum-number-of-weeks-for-which-you-can-work
+原题：1953 你可以工作的最大周数（堆）
+--- 卡 v2：🏢 大厂面试追问「能休息，最少几周」  原题 每周都必须做任务，排不下去就停，问最多能工作几周 → 改成 可以休息（这周什么都不做），但要把所有任务都做完，问最少要几周
+题目：几个项目各有一些任务，`milestones` 是每个项目有几个任务。每周最多做一个任务，也可以休息（这周什么都不做），但连着两周不能做同一个项目的任务（中间休息过就不算连着）。所有任务都要做完，最少要几周？
+答案代码：
+class Solution:
+    def minWeeksToFinish(self, milestones: list[int]) -> int:
+        total = sum(milestones)
+        biggest = max(milestones)
+        rest = total - biggest
+        if biggest <= rest + 1:
+            return total
+        return biggest * 2 - 1
+--- 卡 v7：🧭 方向练习 2「隔几周才能再做它」  原题 做完一个项目后，隔 1 周（不连着做）就能再做它，问最多能工作几周 → 改成 做完一个项目后，要隔至少 `gap` 周才能再做它，每周必须有活，问最多能工作几周
+题目：`milestones` 是每个项目的任务数。每周做一个任务；做过某个项目后，要隔至少 `gap` 周才能再做它（这期间只能做别的项目；`gap` 是 1 就是原题：不能连着做）。每周必须有任务可做，没有就停下。交出最多能工作几周。
+答案代码：
+class Solution:
+    def numberOfWeeks(self, milestones: list[int], gap: int) -> int:
+        total = sum(milestones)
+        heap = []
+        for project in range(len(milestones)):
+            heap.append((-milestones[project], project))
+        heapq.heapify(heap)
+        waiting = deque()
+        for week in range(total):
+            while waiting and waiting[0][0] <= week:
+                heapq.heappush(heap, waiting.popleft()[1])
+            if not heap:
+                return week
+            left, project = heapq.heappop(heap)
+            if left + 1 < 0:
+                waiting.append((week + gap + 1, (left + 1, project)))
+        return total
+--- 卡 u0：⬆️ 升级追问 1「每周同时做 w 个」  原题 每周只做 1 个任务，做完一个项目后要隔至少 `gap` 周才能再做它 → 改成 每周要做 `w` 个任务，而且这 `w` 个要来自 `w` 个不同的项目；每个项目做完后仍要隔至少 `gap` 周
+题目：`milestones` 是每个项目的任务数。每周要做 `w` 个任务，并且这 `w` 个任务要来自 `w` 个不同的项目（同一周里同一个项目不能做两个）；做过某个项目后，要隔至少 `gap` 周才能再做它。这一周凑不够 `w` 个能做的项目，就停下。交出最多能工作几周。
+答案代码：
+class Solution:
+    def numberOfWeeks(self, milestones: list[int], gap: int, w: int) -> int:
+        total = sum(milestones)
+        heap = []
+        for project in range(len(milestones)):
+            heap.append((-milestones[project], project))
+        heapq.heapify(heap)
+        waiting = deque()
+        for week in range(total):
+            while waiting and waiting[0][0] <= week:
+                heapq.heappush(heap, waiting.popleft()[1])
+            if len(heap) < w:
+                return week
+            for turn in range(w):
+                left, project = heapq.heappop(heap)
+                if left + 1 < 0:
+                    waiting.append((week + gap + 1, (left + 1, project)))
+        return total
+
+=== ext-task-scheduler-ii
+原题：2365 任务调度器 II（堆）
+--- 卡 v3：🏢 大厂面试追问 2「每个任务哪天做」  原题 只问做完所有任务最少要几天 → 改成 交出每个任务具体是第几天做的，放成一排
+题目：`tasks` 是要按顺序做的任务种类，同一种任务两次之间至少隔 `space` 天。每天可以做下一个任务，也可以休息。尽量早地做，交出每个任务具体是第几天做的（天数从 1 开始数），放成一排，和 `tasks` 一一对应。
+答案代码：
+class Solution:
+    def taskDays(self, tasks: List[int], space: int) -> List[int]:
+
+        last_day = {}
+        day = 0
+        days = []
+        for task in tasks:
+            day += 1
+            if task in last_day:
+                day = max(day, last_day[task] + space + 1)
+            last_day[task] = day
+            days.append(day)
+        return days
+--- 卡 v5：🏢 大厂面试追问 3「最大的间隔是多少」  原题 已知 `space`，问做完所有任务最少要几天 → 改成 已知最多 `days` 天，问 `space` 最大能是多少，才能在这些天里做完所有任务
+题目：有一排任务 `tasks`，要按顺序做，每天做下一个任务，或者休息一天。同一种任务两次之间要隔着至少 `space` 天休息。反过来：已知最多只有 `days` 天，问 `space` 最大是多少，才能在 `days` 天内做完所有任务？保证 `days` 不少于任务个数，而且至少有一种任务出现不止一次。交出这个最大的 `space`。
+答案代码：
+class Solution:
+    def biggestSpace(self, tasks: List[int], days: int) -> int:
+        low = 0
+        high = days
+        while low < high:
+            space = (low + high + 1) // 2
+
+            last_day = {}
+            day = 0
+            for task in tasks:
+                day += 1
+                if task in last_day:
+                    day = max(day, last_day[task] + space + 1)
+                last_day[task] = day
+            if day <= days:
+                low = space
+            else:
+                high = space - 1
+        return low
+
+=== ext-sliding-window-median
+原题：480 滑动窗口中位数（堆）
+--- 卡 v2：🏢 大厂面试追问「不满 k 个也要报」  原题 框里装满 `k` 个数以后才开始报中位数，一共报 n-k+1 次 → 改成 数一个一个流进来，每来一个都要报：还不满 `k` 个时，就用已经来的数算中位数
+题目：数一个一个流进来，`nums` 是它们来的顺序（至少有一个数），`k` 是框最多能装几个数。每来一个数，都要报出最近 `k` 个数的中位数（排好队站正中间的数，双数个时取中间两个的平均数）；还不满 `k` 个时，就用已经来的所有数。按顺序交出这些带小数点的数。
+答案代码：
+import bisect
+
+
+class Solution:
+    def medianStream(self, nums: list[int], k: int) -> list[float]:
+
+        window = sorted(nums[:1])
+        answer = []
+        for i in range(1, len(nums) + 1):
+            size = len(window)
+            if size % 2 == 1:
+                median = float(window[size // 2])
+            else:
+                median = (window[size // 2 - 1] + window[size // 2]) / 2
+            answer.append(median)
+            if i == len(nums):
+                break
+
+            if i >= k:
+                old = nums[i - k]
+                position = bisect.bisect_left(window, old)
+                window.pop(position)
+            bisect.insort(window, nums[i])
+        return answer
+--- 卡 v4：🔀 变式 3「中位数最大的框」  原题 交出每个框里的中位数，一共交出好几个数 → 改成 只交出中位数最大的那个框从哪里开始（并列时交最靠左的）
+题目：给你一排整数 `nums` 和框的大小 `k`（1 ≤ k ≤ 数的个数）。框从左往右一格一格挪，每个位置的框里都有一个中位数（排好队站正中间的数，双数个时取中间两个的平均数）。找出中位数最大的那个框，交出它的第一个数在 `nums` 里的位置（从 0 开始数）；有好几个框并列最大，交出最靠左的。
+答案代码：
+import bisect
+
+
+class Solution:
+    def bestWindowStart(self, nums: list[int], k: int) -> int:
+
+        window = sorted(nums[:k])
+        best_median = None
+        best_start = 0
+        for i in range(k, len(nums) + 1):
+            if k % 2 == 1:
+                median = float(window[k // 2])
+            else:
+                median = (window[k // 2 - 1] + window[k // 2]) / 2
+            if best_median is None or median > best_median:
+                best_median = median
+                best_start = i - k
+            if i == len(nums):
+                break
+
+            old = nums[i - k]
+            position = bisect.bisect_left(window, old)
+            window.pop(position)
+            bisect.insort(window, nums[i])
+        return best_start
+--- 卡 u0：⬆️ 升级追问 1「按时间的窗口」  原题 窗口是固定的 `k` 个数，每次进一个出一个，中位数最大的框就是答案 → 改成 窗口按时间算：每个数带着收到的时间，只看最近 `span` 个时间单位里的数，窗口里的数有多有少
+题目：数 `nums[i]` 是在时间 `times[i]` 收到的（`times` 从小到大，可以有相同的时间）。每收到一个数，就看「最近 `span` 个时间单位里收到的所有数」：时间大于 现在的时间 - `span` 的，包括这个新数（`span` 至少是 1）。找出这些数的中位数（排好队站正中间的数，双数个时取中间两个的平均数）最大的那一刻，交出它是第几个数（从 0 数）；并列取最靠前的。
+答案代码：
+import bisect
+
+
+class Solution:
+    def bestMomentByTime(self, nums: list[int], times: list[int], span: int) -> int:
+
+        window = []
+        best_median = None
+        best_end = 0
+        left = 0
+        for i in range(len(nums)):
+            bisect.insort(window, nums[i])
+            while times[left] <= times[i] - span:
+                old = nums[left]
+                position = bisect.bisect_left(window, old)
+                window.pop(position)
+                left += 1
+            k = len(window)
+            if k % 2 == 1:
+                median = float(window[k // 2])
+            else:
+                median = (window[k // 2 - 1] + window[k // 2]) / 2
+            if best_median is None or median > best_median:
+                best_median = median
+                best_end = i
+        return best_end
+
+=== ext-minimum-operations-to-make-median-of-array-equal-to-k
+原题：3107 使数组中位数等于 K 的最少操作数（堆）
+--- 卡 v4：🔀 变式 3「让第 p 小等于 k」  原题 要让排好队以后站在正中间（第 `len(nums) // 2` 格）的数正好等于 `k` → 改成 要让排好队以后站在第 `p` 格的数正好等于 `k`，`p` 由题目给出
+题目：给你一排整数 `nums`、一个整数 `k` 和一个位置 `p`（0 ≤ p < 数的个数）。每次可以把任意一个数加 1 或减 1。最少要操作几次，才能让 `nums` 从小到大排好队以后，站在第 `p` 格（格子从 0 开始数，第 0 格是最小的）的数正好等于 `k`？
+答案代码：
+class Solution:
+    def minOperationsForRank(self, nums: List[int], k: int, p: int) -> int:
+        nums.sort()
+        spot = p
+        operations = 0
+
+        i = spot
+        while i >= 0 and nums[i] > k:
+            operations += nums[i] - k
+            i -= 1
+
+        i = spot
+        while i < len(nums) and nums[i] < k:
+            operations += k - nums[i]
+            i += 1
+        return operations
+--- 卡 v8：🧭 方向练习 3「数据流里每步的次数」  原题 数组一次给全，排一次序就能算出答案 → 改成 数一个一个流进来，每来一个都要交出此刻的最少操作次数
+题目：数字不是一次给全的：`stream` 里的数按顺序一个一个到来。每来一个数，就看现在已经来了的所有数，问最少要操作几次（每次把一个数加 1 或减 1），才能让它们的中位数（排好队后站在第 长度 // 2 格的数）变成 `k`。交出每来一个数之后的答案，一共和 `stream` 一样多个。
+答案代码：
+class Solution:
+    def minOperationsEachStep(self, stream: List[int], k: int) -> List[int]:
+        nums = []
+        answers = []
+        for x in stream:
+            bisect.insort(nums, x)
+            middle = len(nums) // 2
+            operations = 0
+
+            i = middle
+            while i >= 0 and nums[i] > k:
+                operations += nums[i] - k
+                i -= 1
+
+            i = middle
+            while i < len(nums) and nums[i] < k:
+                operations += k - nums[i]
+                i += 1
+            answers.append(operations)
+        return answers
+
+=== ext-minimum-operations-to-make-elements-within-k-subarrays-equal
+原题：3505 使 K 个子数组内元素相等的最少操作数（堆）
+--- 卡 v3：🏢 大厂面试追问 2「最累的一段尽量轻」  原题 把 `k` 段改成一样，要让所有段加起来的总步数最少 → 改成 让改得最多的那一段步数尽量少（最累的一段要最轻）
+题目：给你一排整数 `nums`、每段的长度 `x` 和段数 `k`（保证 k * x 不超过数的个数）。挑出 `k` 段互不重叠、长度都是 `x` 的片段，把每段里的数改成全都一样（每步把一个数加 1 或减 1）。每段有自己要改的步数，请让「改得最多的那一段」的步数尽量少，交出这个最少的步数。
+答案代码：
+import heapq
+
+
+class Solution:
+    def minMaxOperations(self, nums: List[int], x: int, k: int) -> int:
+        n = len(nums)
+        costs = self.window_costs(nums, x)
+
+        best = [0] * (n + 1)
+        for group in range(1, k + 1):
+            new_best = [float('inf')] * (n + 1)
+            for i in range(group * x, n + 1):
+                skip = new_best[i - 1]
+                take = max(best[i - x], costs[i - x])
+                new_best[i] = min(skip, take)
+            best = new_best
+        return best[n]
+
+    def window_costs(self, nums, x):
+        n = len(nums)
+        small = []
+        large = []
+        in_small = [False] * n
+        small_count = 0
+        small_sum = 0
+        large_sum = 0
+        costs = []
+        for i in range(n):
+            start = i - x + 1
+
+            if start > 0:
+                old = start - 1
+                if in_small[old]:
+                    small_count -= 1
+                    small_sum -= nums[old]
+                else:
+                    large_sum -= nums[old]
+
+            while len(small) > 0 and small[0][1] < start:
+                heapq.heappop(small)
+            while len(large) > 0 and large[0][1] < start:
+                heapq.heappop(large)
+
+            value = nums[i]
+            if len(small) > 0 and value <= -small[0][0]:
+                heapq.heappush(small, (-value, i))
+                in_small[i] = True
+                small_count += 1
+                small_sum += value
+            else:
+                heapq.heappush(large, (value, i))
+                large_sum += value
+
+            want = (min(i + 1, x) + 1) // 2
+            if small_count > want:
+                j = heapq.heappop(small)[1]
+                heapq.heappush(large, (nums[j], j))
+                in_small[j] = False
+                small_count -= 1
+                small_sum -= nums[j]
+                large_sum += nums[j]
+            elif small_count < want:
+                j = heapq.heappop(large)[1]
+                heapq.heappush(small, (-nums[j], j))
+                in_small[j] = True
+                small_count += 1
+                small_sum += nums[j]
+                large_sum -= nums[j]
+
+            if start >= 0:
+                while small[0][1] < start:
+                    heapq.heappop(small)
+                middle = -small[0][0]
+                large_count = x - small_count
+                cost = middle * small_count - small_sum + large_sum - middle * large_count
+                costs.append(cost)
+        return costs
+--- 卡 v0：🔀 变式 1「段和段要隔开」  原题 `k` 段只要不重叠就行，两段可以紧挨着 → 改成 相邻两段中间至少要隔开一个数，不能紧挨着
+题目：给你一排数 `nums` 和两个数 `x`、`k`。每次能把一个数加 1 或减 1。要在 `nums` 里挑出 `k` 段，每段是连着的 `x` 个数，段里的数要改成全都一样；段和段不能重叠，相邻两段中间还要至少隔开一个数。最少要改几次？保证 `nums` 放得下这么多段。
+答案代码：
+import heapq
+
+
+class Solution:
+    def minOperationsApart(self, nums: List[int], x: int, k: int) -> int:
+        n = len(nums)
+        costs = self.window_costs(nums, x)
+
+        best = [0] * (n + 1)
+        for group in range(1, k + 1):
+            new_best = [float('inf')] * (n + 1)
+            for i in range(group * x, n + 1):
+                skip = new_best[i - 1]
+                take = best[max(i - x - 1, 0)] + costs[i - x]
+                new_best[i] = min(skip, take)
+            best = new_best
+        return best[n]
+
+    def window_costs(self, nums, x):
+        n = len(nums)
+        small = []
+        large = []
+        in_small = [False] * n
+        small_count = 0
+        small_sum = 0
+        large_sum = 0
+        costs = []
+        for i in range(n):
+            start = i - x + 1
+
+            if start > 0:
+                old = start - 1
+                if in_small[old]:
+                    small_count -= 1
+                    small_sum -= nums[old]
+                else:
+                    large_sum -= nums[old]
+
+            while len(small) > 0 and small[0][1] < start:
+                heapq.heappop(small)
+            while len(large) > 0 and large[0][1] < start:
+                heapq.heappop(large)
+
+            value = nums[i]
+            if len(small) > 0 and value <= -small[0][0]:
+                heapq.heappush(small, (-value, i))
+                in_small[i] = True
+                small_count += 1
+                small_sum += value
+            else:
+                heapq.heappush(large, (value, i))
+                large_sum += value
+
+            want = (min(i + 1, x) + 1) // 2
+            if small_count > want:
+                j = heapq.heappop(small)[1]
+                heapq.heappush(large, (nums[j], j))
+                in_small[j] = False
+                small_count -= 1
+                small_sum -= nums[j]
+                large_sum += nums[j]
+            elif small_count < want:
+                j = heapq.heappop(large)[1]
+                heapq.heappush(small, (-nums[j], j))
+                in_small[j] = True
+                small_count += 1
+                small_sum += nums[j]
+                large_sum -= nums[j]
+
+            if start >= 0:
+                while small[0][1] < start:
+                    heapq.heappop(small)
+                middle = -small[0][0]
+                large_count = x - small_count
+                cost = middle * small_count - small_sum + large_sum - middle * large_count
+                costs.append(cost)
+        return costs
+--- 卡 u0：⬆️ 升级追问 1「段数不限算净收益」  原题 要凑出正好 `k` 段，每段改成全一样，求总共最少要改几步（段与段中间至少隔开一个数） → 改成 段数不限，每挑一段还能得到 `bonus` 的奖励；求「奖励总和 - 改的步数」最大是多少，并列时段数越少越好
+题目：给你一排数 `nums` 和两个数 `x`、`bonus`。每次能把一个数加 1 或减 1。可以挑任意多段（也可以一段都不挑），每段是连着的 `x` 个数，段里的数要改成全都一样；段和段不能重叠，相邻两段中间还要至少隔开一个数。每挑一段得到 `bonus` 的奖励，净收益 = 奖励总和 - 改的总次数。交出 [最大净收益, 用了几段]；净收益并列时，段数越少越好。
+答案代码：
+import heapq
+
+
+class Solution:
+    def bestProfit(self, nums: List[int], x: int, bonus: int) -> List[int]:
+        n = len(nums)
+        costs = self.window_costs(nums, x)
+
+        best = [(0, 0)] * (n + 1)
+        for i in range(x, n + 1):
+            skip = best[i - 1]
+            before = best[max(i - x - 1, 0)]
+            take = (before[0] + bonus - costs[i - x], before[1] - 1)
+            best[i] = max(skip, take)
+        return [best[n][0], -best[n][1]]
+
+    def window_costs(self, nums, x):
+        n = len(nums)
+        small = []
+        large = []
+        in_small = [False] * n
+        small_count = 0
+        small_sum = 0
+        large_sum = 0
+        costs = []
+        for i in range(n):
+            start = i - x + 1
+
+            if start > 0:
+                old = start - 1
+                if in_small[old]:
+                    small_count -= 1
+                    small_sum -= nums[old]
+                else:
+                    large_sum -= nums[old]
+
+            while len(small) > 0 and small[0][1] < start:
+                heapq.heappop(small)
+            while len(large) > 0 and large[0][1] < start:
+                heapq.heappop(large)
+
+            value = nums[i]
+            if len(small) > 0 and value <= -small[0][0]:
+                heapq.heappush(small, (-value, i))
+                in_small[i] = True
+                small_count += 1
+                small_sum += value
+            else:
+                heapq.heappush(large, (value, i))
+                large_sum += value
+
+            want = (min(i + 1, x) + 1) // 2
+            if small_count > want:
+                j = heapq.heappop(small)[1]
+                heapq.heappush(large, (nums[j], j))
+                in_small[j] = False
+                small_count -= 1
+                small_sum -= nums[j]
+                large_sum += nums[j]
+            elif small_count < want:
+                j = heapq.heappop(large)[1]
+                heapq.heappush(small, (-nums[j], j))
+                in_small[j] = True
+                small_count += 1
+                small_sum += nums[j]
+                large_sum -= nums[j]
+
+            if start >= 0:
+                while small[0][1] < start:
+                    heapq.heappop(small)
+                middle = -small[0][0]
+                large_count = x - small_count
+                cost = middle * small_count - small_sum + large_sum - middle * large_count
+                costs.append(cost)
+        return costs
+
+=== ext-letter-case-permutation
+原题：784 字母大小写全排列（回溯）
+--- 卡 v2：🏢 大厂面试追问「按字典序交出」  原题 每个字母变大写或小写，把能变出来的字符串都交出来，顺序随便 → 改成 能变出来的字符串要按字典序（从小到大）排好交出，而且不能最后再排一次序
+题目：给你一个字符串 `s`，里面有字母和数字。每个字母都可以变成大写或小写，数字不变。把能变出来的所有字符串按字典序从小到大交出来（像字典里排单词那样一个字一个字比；电脑里大写字母排在小写字母前面，A 比 a 小）。
+答案代码：
+class Solution:
+    def letterCasePermutationSorted(self, s: str) -> list[str]:
+        results = ['']
+        for ch in s:
+            next_results = []
+            for word in results:
+                if ch.isalpha():
+                    next_results.append(word + ch.upper())
+                    next_results.append(word + ch.lower())
+                else:
+                    next_results.append(word + ch)
+            results = next_results
+        return results
+--- 卡 v4：🔀 变式 3「字母还能被星号遮住」  原题 每个字母有 2 种变法：变小写或者变大写 → 改成 每个字母有 3 种变法：变小写、变大写，或者被星号 `*` 遮住
+题目：给你一个字符串 `s`（里面有字母和数字）。每个字母有三种变法：变成小写、变成大写，或者被一个星号 `*` 遮住；数字不变。把所有变得出来的字符串都交出来，顺序随便。
+答案代码：
+class Solution:
+    def letterCaseMask(self, s: str) -> list[str]:
+        results = ['']
+        for ch in s:
+            next_results = []
+            for word in results:
+                if ch.isalpha():
+                    next_results.append(word + ch.lower())
+                    next_results.append(word + ch.upper())
+                    next_results.append(word + '*')
+                else:
+                    next_results.append(word + ch)
+            results = next_results
+        return results
+--- 卡 u0：⬆️ 升级追问 1「遮住后的第k个写法」  原题 每个字母有三种变法：小写、大写、被星号 `*` 遮住，把所有变法都列出来，顺序随便 → 改成 字母多到没法全列出来：只交出按字典序排第 `k` 个的变法（`*` 排在大写前，大写排在小写前）
+题目：给你一个字符串 `s`（里面有字母和数字）。每个字母有三种变法：变成小写、变成大写，或者被一个星号 `*` 遮住；数字不变。把所有变得出来的字符串按字典序（从小到大，`*` 排在大写前，大写排在小写前）排好。字母最多有 30 个，没法全列出来，请直接交出排在第 `k` 个的那个（`k` 从 1 开始，保证不超过变法的总数）。
+答案代码：
+class Solution:
+    def letterCaseMaskKth(self, s: str, k: int) -> str:
+        letters = 0
+        for ch in s:
+            if ch.isalpha():
+                letters += 1
+        k = k - 1
+        results = ''
+        for ch in s:
+            if ch.isalpha():
+                letters -= 1
+                group_size = 3 ** letters
+                index = k // group_size
+                k = k % group_size
+                results = results + ['*', ch.upper(), ch.lower()][index]
+            else:
+                results = results + ch
+        return results
+
+=== ext-find-array-given-subset-sums
+原题：1982 从子集的和还原数组（回溯）
+--- 卡 v5：🏢 大厂面试追问 3「有几种不同的数组」  原题 还原出一个数组就行，有好几种数组都对时，交哪种都行 → 改成 把所有还原得出来的数组都找出来，数一数一共有几种不同的数组（数一样、只是顺序不同的算同一种）
+题目：有个藏起来的数组，一共 `n` 个数（可以是正数、负数或 0）。`sums` 是它所有子集（挑出其中几个数，可以一个不挑）的和，顺序是乱的，保证是真的。可能有好几个不同的数组能得到同样的 `sums`（数一样、只是顺序不同的算同一种）。交出一共有几种不同的数组。
+答案代码：
+from collections import Counter
+
+class Solution:
+    def countArrays(self, n: int, sums: list[int]) -> int:
+        states = [(sorted(sums), [])]
+        for step in range(n):
+            next_states = []
+            for sums, answer in states:
+                gap = sums[1] - sums[0]
+                count = Counter(sums)
+                without = []
+                with_it = []
+
+                for x in sums:
+                    if count[x] == 0:
+                        continue
+                    count[x] -= 1
+                    count[x + gap] -= 1
+                    without.append(x)
+                    with_it.append(x + gap)
+
+                if 0 in without:
+                    next_states.append((without, answer + [gap]))
+                if 0 in with_it:
+                    next_states.append((with_it, answer + [-gap]))
+            states = next_states
+        return len({tuple(sorted(answer)) for sums, answer in states})
+--- 卡 v6：🧭 方向练习 1「由数组列出所有子集和」  原题 原题里 `sums` 是别人给的全部子集的和，要还原出数组 → 改成 反过来：给你数组 `nums`，自己列出它全部子集的和，从小到大排好
+题目：给你数组里数的个数 `n` 和数组 `nums`。把它每一种挑法（可以一个都不挑）的和都算出来，一共有 2 的 n 次方个，从小到大排成一排交出去。有的和会相同，相同的也要各写一次。
+答案代码：
+class Solution:
+    def allSubsetSums(self, n: int, nums: list[int]) -> list[int]:
+        sums = [0]
+        for step in range(n):
+            gap = nums[step]
+            without = []
+            with_it = []
+            for x in sums:
+                without.append(x)
+                with_it.append(x + gap)
+            sums = without + with_it
+        answer = sorted(sums)
+        return answer
+--- 卡 u0：⬆️ 升级追问 1「最小的k个子集和」  原题 把数组全部 2 的 n 次方个子集的和都算出来，一个不少地从小到大交出 → 改成 数组可以很长（`n` 最多几十个），子集和多到列不完，只要从小到大最小的 `k` 个（相同的和各算一个）
+题目：给你数组里数的个数 `n`、数组 `nums`（可以有负数和重复的数）和 `k`。数组每一种挑法（可以一个都不挑）的和一共有 2 的 n 次方个，`n` 最多 40，没法全列出来。请只交出其中最小的 `k` 个，从小到大排好；有的和会相同，相同的也要各写一次。保证 `k` 不超过 2 的 n 次方，也不超过 1000。
+答案代码：
+class Solution:
+    def smallestSubsetSums(self, n: int, nums: list[int], k: int) -> list[int]:
+        sums = [0]
+        for step in range(n):
+            gap = nums[step]
+            without = []
+            with_it = []
+
+            for x in sums:
+                without.append(x)
+                with_it.append(x + gap)
+
+            sums = sorted(without + with_it)[:k]
+        answer = sums
+        return answer
+
+=== ext-count-number-of-maximum-bitwise-or-subsets
+原题：2044 统计按位或能得到最大值的子集数目（回溯）
+--- 卡 v2：🏢 大厂面试追问「列出所有挑法」  原题 数一数有几种挑法能让或起来最大，交出个数 → 改成 把每种挑法都列出来：一种挑法写成挑中的数的位置（从 0 开始数）
+题目：给你一排正整数 `nums`。从里面挑出至少一个数做「按位或」（写成二进制，每一位只要有一个 1 结果就是 1），结果要和把全部数都或起来一样大。把每种挑法都列出来：一种挑法写成挑中的数的位置（从 0 开始数，从小到大），挑法的顺序随便。
+答案代码：
+class Solution:
+    def listMaxOrSubsets(self, nums: List[int]) -> List[List[int]]:
+
+        best = 0
+        for num in nums:
+            best = best | num
+
+
+        def count_ways(index, current):
+            if index == len(nums):
+                if current == best:
+                    return [[]]
+                return []
+            take = count_ways(index + 1, current | nums[index])
+            skip = count_ways(index + 1, current)
+            return [[index] + way for way in take] + skip
+
+        return count_ways(0, 0)
+--- 卡 v0：🔀 变式 1「不挑挨着的数」  原题 每个数都可以随便要或不要 → 改成 不能同时挑挨着的两个数（挑了一个，它右边那个就不能挑）
+题目：给你一排正整数 `nums`。从里面挑出至少一个数，但不能同时挑挨着的两个数。挑出来的数「按位或」起来，要和把全部数都或起来一样大。这样的挑法有几种？一种都没有就交出 0。
+答案代码：
+class Solution:
+    def countMaxOrSubsetsApart(self, nums: List[int]) -> int:
+
+        best = 0
+        for num in nums:
+            best = best | num
+
+
+        def count_ways(index, current):
+            if index >= len(nums):
+                if current == best:
+                    return 1
+                return 0
+            take = count_ways(index + 2, current | nums[index])
+            skip = count_ways(index + 1, current)
+            return take + skip
+
+        return count_ways(0, 0)
+--- 卡 u0：⬆️ 升级追问 1「排成一圈不挑相邻」  原题 一排数里不能同时挑挨着的两个数，第 0 个和最后一个不算挨着 → 改成 数排成一圈：最后一个数和第 0 个数也挨着，也不能同时挑
+题目：给你一排正整数 `nums`，现在它们围成一圈：最后一个数和第一个数也算挨着。从里面挑出至少一个数，但不能同时挑挨着的两个数（只有一个数时可以挑它）。挑出来的数「按位或」起来，要和把全部数都或起来一样大。这样的挑法有几种？一种都没有就交出 0。
+答案代码：
+class Solution:
+    def countMaxOrSubsetsCircle(self, nums: List[int]) -> int:
+
+        best = 0
+        for num in nums:
+            best = best | num
+
+
+        def count_ways(index, current, first):
+            if index >= len(nums):
+                if current == best:
+                    return 1
+                return 0
+            take = 0
+            if not (first and index == len(nums) - 1):
+                take = count_ways(index + 2, current | nums[index], first or index == 0)
+            skip = count_ways(index + 1, current, first)
+            return take + skip
+
+        return count_ways(0, 0, False)

@@ -1,0 +1,1907 @@
+=== ext-sum-of-subarray-ranges
+原题：2104 子数组范围和（栈）
+--- 卡 v2：🏢 大厂面试追问「最多 k 个数的段」  原题 每一段连着的数都要算，多长都行 → 改成 只算长度不超过 `k` 的段（最多 `k` 个数），把它们的「最大减最小」加起来
+题目：给你一排数 `nums` 和一个正整数 `k`。把每一段连在一起、最多 `k` 个数的段都拿出来，算出这一段的「最大减最小」，再把这些结果全部加起来交出。
+答案代码：
+class Solution:
+    def subArrayRanges(self, nums: List[int], k: int) -> int:
+        n = len(nums)
+        total = 0
+        for start in range(n):
+            smallest = nums[start]
+            biggest = nums[start]
+            for end in range(start, min(n, start + k)):
+                smallest = min(smallest, nums[end])
+                biggest = max(biggest, nums[end])
+                total += biggest - smallest
+        return total
+--- 卡 v1：🔀 变式 2「围成一圈的范围和」  原题 数排成一排，每一段只能从左往右连着拿 → 改成 数首尾接起来围成一圈，一段可以绕过最后一个，接着拿开头的数
+题目：给你一排数 `nums`，把它们首尾接起来围成一圈。从每个位置出发，顺着圈往后拿 1 个、2 个……一直拿到全部的数，每一种都算一段（出发的位置不同就算不同的段）。把每一段的最大减最小加起来，交出总和。
+答案代码：
+class Solution:
+    def subArrayRanges(self, nums: List[int]) -> int:
+        n = len(nums)
+        total = 0
+        for start in range(n):
+            smallest = nums[start]
+            biggest = nums[start]
+            for end in range(start, start + n):
+                smallest = min(smallest, nums[end % n])
+                biggest = max(biggest, nums[end % n])
+                total += biggest - smallest
+        return total
+--- 卡 u0：⬆️ 升级追问 1「大圈上的范围和（很多数）」  原题 每一段都用两层循环一段一段试出来，数很少的时候才够快 → 改成 数首尾接成一圈，一段可以绕过末尾，而且数多达 10 万个：不能再一段一段试，要换成数每个数管了几段
+题目：给你一排数 `nums`，把它们首尾接起来围成一圈。从每个位置出发，顺着圈往后拿 1 个、2 个……一直拿到全部的数，每一种都算一段（出发的位置不同就算不同的段）。把每一段的最大减最小加起来，交出总和。`nums` 最长有 10 万个数。
+答案代码：
+class Solution:
+    def subArrayRanges(self, nums: List[int]) -> int:
+        n = len(nums)
+
+        def sum_of_maxes(values):
+
+            arr = values * 3
+            left = [-1] * (3 * n)
+            right = [3 * n] * (3 * n)
+            stack = []
+            for i in range(3 * n):
+                while stack and arr[stack[-1]] < arr[i]:
+                    right[stack.pop()] = i
+                if stack:
+                    left[i] = stack[-1]
+                stack.append(i)
+            total = 0
+            for j in range(n, 2 * n):
+                a = min(j - left[j] - 1, n - 1)
+                b = min(right[j] - j - 1, n - 1)
+                count = (a + 1) * (b + 1)
+                if a + b > n - 1:
+                    over = a + b - (n - 1)
+                    count -= over * (over + 1) // 2
+                total += arr[j] * count
+            return total
+
+        negatives = []
+        for x in nums:
+            negatives.append(-x)
+        return sum_of_maxes(nums) + sum_of_maxes(negatives)
+
+=== ext-sum-of-total-strength-of-wizards
+原题：2281 巫师的总力量和（栈）
+--- 卡 v2：🏢 大厂面试追问「最强的那一组」  原题 把所有组的力量加起来 → 改成 只要力量最大的那一组：交出所有组里最大的力量（对 10 的 9 次方加 7 取余数）
+题目：巫师站成一排，`strength` 是每位巫师的力量（都是正数）。连着站的一组巫师（至少一人），力量 = 最弱者的力量 × 全组力量之和。在所有组里找出力量最大的那一组，交出它的力量除以 10 的 9 次方加 7 的余数（先找最大，再取余数）。
+答案代码：
+class Solution:
+    def maxGroupStrength(self, strength: List[int]) -> int:
+        MOD = 10 ** 9 + 7
+        n = len(strength)
+
+        left = [-1] * n
+        stack = []
+        for i in range(n):
+            while stack and strength[stack[-1]] >= strength[i]:
+                stack.pop()
+            if stack:
+                left[i] = stack[-1]
+            stack.append(i)
+
+        right = [n] * n
+        stack = []
+        for i in range(n - 1, -1, -1):
+            while stack and strength[stack[-1]] > strength[i]:
+                stack.pop()
+            if stack:
+                right[i] = stack[-1]
+            stack.append(i)
+
+        pre = [0] * (n + 1)
+        for k in range(n):
+            pre[k + 1] = pre[k] + strength[k]
+        best = 0
+        for i in range(n):
+            L = left[i]
+            R = right[i]
+
+            group = pre[R] - pre[L + 1]
+            best = max(best, strength[i] * group)
+        return best % MOD
+--- 卡 v3：🏢 大厂面试追问 2「每位巫师的贡献」  原题 把所有小组的力量加起来，只交出一个总数 → 改成 不加总，而是交出每位巫师当最弱者时，那些小组的力量和
+题目：有一排巫师，`strength` 是每位巫师的力量。连着站的几位巫师是一组，一组的力量 = 最弱者的力量 × 全组力量之和；一组里有几位一样弱时，只算站在最右边的那一位。交出一排数：第 i 个数是「以第 i 位巫师为最弱者的所有小组」的力量之和，每个数都对 `10 ** 9 + 7` 取余数。
+答案代码：
+class Solution:
+    def strengthEachWizard(self, strength: List[int]) -> List[int]:
+        MOD = 10 ** 9 + 7
+        n = len(strength)
+
+        left = [-1] * n
+        stack = []
+        for i in range(n):
+            while stack and strength[stack[-1]] >= strength[i]:
+                stack.pop()
+            if stack:
+                left[i] = stack[-1]
+            stack.append(i)
+
+        right = [n] * n
+        stack = []
+        for i in range(n - 1, -1, -1):
+            while stack and strength[stack[-1]] > strength[i]:
+                stack.pop()
+            if stack:
+                right[i] = stack[-1]
+            stack.append(i)
+
+        pre = [0] * (n + 1)
+        for k in range(n):
+            pre[k + 1] = pre[k] + strength[k]
+
+        pre_pre = [0] * (n + 2)
+        for k in range(n + 1):
+            pre_pre[k + 1] = pre_pre[k] + pre[k]
+        result = [0] * n
+        for i in range(n):
+            L = left[i]
+            R = right[i]
+
+            right_ends = (i - L) * (pre_pre[R + 1] - pre_pre[i + 1])
+            left_ends = (R - i) * (pre_pre[i + 1] - pre_pre[L + 1])
+            result[i] = strength[i] * (right_ends - left_ends) % MOD
+        return result
+
+=== ext-next-greater-element-iv
+原题：2454 下一个更大元素 IV（栈）
+--- 卡 v3：🏢 大厂面试追问 2「往左看第二个更大」  原题 只往右边找第二个比它大的数 → 改成 改成往左边找（由近到远数）第二个比它大的数
+题目：给你一排数 `nums`。对每个数，往它的左边看（由近到远数），找出第二个比它大的数；找不到就写 -1。交出一排答案，第 i 个数是第 i 个数的答案。
+答案代码：
+class Solution:
+    def secondGreaterOnLeft(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+        answer = [-1] * n
+        wait_first = []
+        wait_second = []
+        for i in range(n - 1, -1, -1):
+            x = nums[i]
+            while wait_second and nums[wait_second[-1]] < x:
+                j = wait_second.pop()
+                answer[j] = x
+            moved = []
+            while wait_first and nums[wait_first[-1]] < x:
+                moved.append(wait_first.pop())
+            for j in reversed(moved):
+                wait_second.append(j)
+            wait_first.append(i)
+        return answer
+--- 卡 v4：🔀 变式 3「第二个不比它小」  原题 找右边第二个比它大的数（一样大的不算） → 改成 找右边第二个不比它小的数（一样大的也算）
+题目：给你一排数 `nums`。对每个数，往它的右边看，找出第二个不比它小（大于或等于它）的数；找不到就写 -1。交出一排答案，第 i 个数是第 i 个数的答案。
+答案代码：
+class Solution:
+    def secondNotSmaller(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+        answer = [-1] * n
+        wait_first = []
+        wait_second = []
+        for i in range(n):
+            x = nums[i]
+            while wait_second and nums[wait_second[-1]] <= x:
+                j = wait_second.pop()
+                answer[j] = x
+            moved = []
+            while wait_first and nums[wait_first[-1]] <= x:
+                moved.append(wait_first.pop())
+            for j in reversed(moved):
+                wait_second.append(j)
+            wait_first.append(i)
+        return answer
+--- 卡 u0：⬆️ 升级追问 1「第k个不比它小的数」  原题 只找右边第二个不比它小的数，两摞盘子刚好够用 → 改成 第几个不再固定是第二个，而是输入给出的 `k`：找右边第 `k` 个不比它小的数（一样大的也算），k 可以是 1、2、3……
+题目：给你一排数 `nums` 和一个整数 `k`（k 至少是 1）。对每个数，往它的右边看，找出第 `k` 个不比它小（大于或等于它）的数；找不到就写 -1。交出一排答案，第 i 个是第 i 个数的答案。
+答案代码：
+class Solution:
+    def kthNotSmaller(self, nums: List[int], k: int) -> List[int]:
+        n = len(nums)
+        answer = [-1] * n
+        waits = [[] for _ in range(k)]
+        for i in range(n):
+            x = nums[i]
+            while waits[k - 1] and nums[waits[k - 1][-1]] <= x:
+                j = waits[k - 1].pop()
+                answer[j] = x
+            for level in range(k - 2, -1, -1):
+                moved = []
+                while waits[level] and nums[waits[level][-1]] <= x:
+                    moved.append(waits[level].pop())
+                for j in reversed(moved):
+                    waits[level + 1].append(j)
+            waits[0].append(i)
+        return answer
+
+=== ext-smallest-missing-integer-greater-than-sequential-prefix-sum
+原题：2996 大于等于顺序前缀和的最小缺失整数（栈）
+--- 卡 v2：🏢 大厂面试追问「最小的 k 个缺失数」  原题 只交出一个：不在数组里、又不小于和的最小整数 → 改成 交出 `k` 个：不在数组里、又不小于和的整数里，最小的 `k` 个，从小到大
+题目：给你一排正整数 `nums` 和一个正整数 `k`。先算出开头「每个都比前一个大 1」最长那一段的和。再从这个和开始往上找，交出不在 `nums` 里、又不小于这个和的最小的 `k` 个整数，从小到大排好。
+答案代码：
+class Solution:
+    def missingIntegers(self, nums: List[int], k: int) -> List[int]:
+        total = nums[0]
+        for i in range(1, len(nums)):
+            if nums[i] != nums[i - 1] + 1:
+                break
+            total += nums[i]
+
+        seen = set(nums)
+        answer = total
+        found = []
+        while len(found) < k:
+            if answer not in seen:
+                found.append(answer)
+            answer += 1
+        return found
+--- 卡 v7：🧭 方向练习 2「最长的一段连续整数」  原题 只看开头那一段「一个比一个大 1」，交出它的和以后的缺失数 → 改成 这一段可以在任何位置、顺序随便，找最长的一段「一个比一个大 1」的数，交出长度和起点
+题目：给你一些整数 `nums`（无序，可能重复，不会是空的）。找出最长的一段「一个比一个大 1」的整数，比如 5、6、7，它们在 `nums` 里的位置随便。交出 [最长的长度, 这一段的起点]；有几段一样长就交起点最小的那段。
+答案代码：
+class Solution:
+    def longestRun(self, nums: List[int]) -> List[int]:
+        seen = set(nums)
+        best = [0, 0]
+        for start in seen:
+            if start - 1 in seen:
+                continue
+            answer = start
+            while answer in seen:
+                answer += 1
+            length = answer - start
+            if length > best[0] or (length == best[0] and start < best[1]):
+                best = [length, start]
+        return best
+--- 卡 u0：⬆️ 升级追问 1「补k个数后最长连续段」  原题 只看开头那一段「一个比一个大 1」，交出它的和以后的缺失数 → 改成 一段「一个比一个大 1」的数可以在任何位置；还允许自己再补进最多 `k` 个数，把相隔不远的几段接起来，交出补完以后最长能连多长
+题目：给你一些整数 `nums`（无序，可能重复，不会是空的）和一个整数 `k`（k 至少是 0）。你可以再补进最多 `k` 个 `nums` 里没有的整数（想补哪个都行）。补完以后，找最长的一段「一个比一个大 1」的整数，交出它的长度。
+答案代码：
+class Solution:
+    def longestRunWithFill(self, nums: List[int], k: int) -> int:
+        seen = set(nums)
+        runs = []
+        for start in sorted(seen):
+            if start - 1 in seen:
+                continue
+            answer = start
+            while answer in seen:
+                answer += 1
+            runs.append([start, answer])
+        best = 0
+        left = 0
+        covered = 0
+        for right in range(len(runs)):
+            covered += runs[right][1] - runs[right][0]
+            while runs[right][1] - runs[left][0] - covered > k:
+                covered -= runs[left][1] - runs[left][0]
+                left += 1
+            best = max(best, covered)
+        return best + k
+
+=== ext-maximum-and-minimum-sums-of-at-most-size-k-subarrays
+原题：3430 最多 K 个元素的子数组的最值之和（栈）
+--- 卡 v1：🔀 变式 2「正好 k 个数的小段」  原题 小段最多 `k` 个数（1 到 `k` 个都算） → 改成 小段要正好 `k` 个数
+题目：给你一排数 `nums` 和一个数 `k`（不超过 `nums` 的长度）。找出所有正好 `k` 个数的连续小段，把每段的最大数和最小数都加进总和，交出总和。
+答案代码：
+class Solution:
+    def minMaxSubarraySum(self, nums: List[int], k: int) -> int:
+        def count_pieces(length):
+
+            if length < k:
+                return 0
+            return length - k + 1
+
+        def sum_of_mins(values):
+
+            values = values + [float('-inf')]
+            total = 0
+            stack = []
+            for i in range(len(values)):
+                while stack and values[stack[-1]] >= values[i]:
+                    mid = stack.pop()
+                    if stack:
+                        left = stack[-1]
+                    else:
+                        left = -1
+
+                    whole = count_pieces(i - left - 1)
+                    left_part = count_pieces(mid - left - 1)
+                    right_part = count_pieces(i - mid - 1)
+                    total += values[mid] * (whole - left_part - right_part)
+                stack.append(i)
+            return total
+
+        negatives = []
+        for x in nums:
+            negatives.append(-x)
+
+        return sum_of_mins(nums) - sum_of_mins(negatives)
+--- 卡 v7：🧭 方向练习 2「每个窗口的最大减最小」  原题 把所有最多 `k` 个数的小段，各自的最大数加最小数，加成一个总数 → 改成 只看长度正好是 `k` 的窗口，每个窗口各交出一个数：最大数减最小数，排成一列
+题目：给你一排整数 `nums` 和 `k`（1 ≤ `k` ≤ `nums` 的长度）。一个长度正好是 `k` 的框从左往右一格一格地移，每停一次，算框里 `k` 个数中最大的减去最小的。按顺序交出这些差，排成一个列表。
+答案代码：
+class Solution:
+    def windowSpreads(self, nums: List[int], k: int) -> List[int]:
+        def window_mins(values):
+
+            values = values + [float('-inf')]
+            result = [0] * (len(values) - k)
+            stack = []
+            for i in range(len(values)):
+                while stack and values[stack[-1]] >= values[i]:
+                    mid = stack.pop()
+                    if stack:
+                        left = stack[-1]
+                    else:
+                        left = -1
+
+                    for start in range(max(left + 1, mid - k + 1), min(mid, i - k) + 1):
+                        result[start] = values[mid]
+                stack.append(i)
+            return result
+
+        negatives = []
+        for x in nums:
+            negatives.append(-x)
+
+        mins = window_mins(nums)
+        neg_mins = window_mins(negatives)
+        return [-a - b for a, b in zip(neg_mins, mins)]
+--- 卡 u0：⬆️ 升级追问 1「每个k的最值之和」  原题 小段最多 `k` 个数，`k` 只给一个值，算一次就行 → 改成 小段正好 `k` 个数，而且不只问一个 `k`：要对 k = 1、2、……一直到整排的长度，每个 `k` 都交出一个总和，排成一列
+题目：给你一排数 `nums`。对每个 k = 1、2、……、`nums` 的长度，找出所有正好 k 个数的连续小段，把每段的最大数和最小数都加进总和。按 k 从小到大，交出每个 k 的总和，排成一个列表。`nums` 最长有 10 万个数。
+答案代码：
+class Solution:
+    def minMaxSubarraySum(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+
+        def sum_of_mins(values):
+
+            values = values + [float('-inf')]
+            diff = [0] * (n + 2)
+            stack = []
+            for i in range(len(values)):
+                while stack and values[stack[-1]] >= values[i]:
+                    mid = stack.pop()
+                    if stack:
+                        left = stack[-1]
+                    else:
+                        left = -1
+
+                    a = mid - left
+                    b = i - mid
+                    for t, c in ((0, 1), (min(a, b), -1), (max(a, b), -1), (a + b, 1)):
+                        if t <= n:
+                            diff[t] += c * values[mid]
+                stack.append(i)
+            result = []
+            slope = 0
+            value = 0
+            for k in range(1, n + 1):
+                slope += diff[k - 1]
+                value += slope
+                result.append(value)
+            return result
+
+        negatives = []
+        for x in nums:
+            negatives.append(-x)
+
+        return [p - q for p, q in zip(sum_of_mins(nums), sum_of_mins(negatives))]
+--- 卡 u1：⬆️ 升级追问 2「方框里的最大减最小」  原题 把所有最多 `k` 个数的小段，各自的最大数加最小数，加成一个总数 → 改成 数排成一个方格，用 k×k 的方框一格一格地移，每个位置交出方框里最大减最小，排成一个方格
+题目：给你一个整数方格 `grid`（行数和列数都不小于 `k`）和一个整数 `k`。一个 k×k 的方框在方格上从左往右、从上往下一格一格地移，每停一次，算框里最大的数减去最小的数。交出一个方格：第 r 行第 c 列放「框的左上角在 (r, c)」时的差。
+答案代码：
+class Solution:
+    def windowSpreads(self, grid: List[List[int]], k: int) -> List[List[int]]:
+        def window_mins(values):
+
+            values = values + [float('-inf')]
+            result = [0] * (len(values) - k)
+            stack = []
+            for i in range(len(values)):
+                while stack and values[stack[-1]] >= values[i]:
+                    mid = stack.pop()
+                    if stack:
+                        left = stack[-1]
+                    else:
+                        left = -1
+
+                    for start in range(max(left + 1, mid - k + 1), min(mid, i - k) + 1):
+                        result[start] = values[mid]
+                stack.append(i)
+            return result
+
+        def grid_mins(rows):
+            across = [window_mins(row) for row in rows]
+            columns = [list(column) for column in zip(*across)]
+            down = [window_mins(column) for column in columns]
+            return [list(row) for row in zip(*down)]
+
+        negatives = []
+        for row in grid:
+            negatives.append([-x for x in row])
+
+        mins = grid_mins(grid)
+        neg_mins = grid_mins(negatives)
+        return [[-a - b for a, b in zip(row_a, row_b)] for row_a, row_b in zip(neg_mins, mins)]
+
+=== ext-maximum-count-of-positive-integer-and-negative-integer
+原题：2529 正整数和负整数的最大计数（二分查找）
+--- 卡 v3：🏢 大厂面试追问 2「三种数各有几个」  原题 只数负数和正数，交出两个数量里大的那个 → 改成 负数、0、正数各数一数，三个数量都交出来
+题目：给你一排从小到大排好的整数 `nums`，里面可能有负数、0 和正数。交出三个数量 [负数有几个, 0 有几个, 正数有几个]。
+答案代码：
+class Solution:
+    def countThree(self, nums: list[int]) -> list[int]:
+
+        negatives = self.firstAtLeast(nums, 0)
+
+        positives = len(nums) - self.firstAtLeast(nums, 1)
+        zeros = len(nums) - negatives - positives
+        return [negatives, zeros, positives]
+
+    def firstAtLeast(self, nums, x):
+
+        left = 0
+        right = len(nums)
+        while left < right:
+            middle = (left + right) // 2
+            if nums[middle] >= x:
+                right = middle
+            else:
+                left = middle + 1
+        return left
+--- 卡 v5：🏢 大厂面试追问 3「转过的有序数组」  原题 数字从小到大整整齐齐排好，可以直接二分 → 改成 排好序的数字被「转」过一下：前面一截搬到了后面（数互不相同），要先找到转在哪里
+题目：有一排互不相同的整数 `nums`：它原来从小到大排好，后来被「转」了一下，也就是把前面一截搬到了后面（也可能没转）。数一数负数有几个、正数有几个，交出两个数量里大的那个。0 不算正也不算负。
+答案代码：
+class Solution:
+    def maximumCount(self, nums: list[int]) -> int:
+
+        start = self.rotationStart(nums)
+        negatives = self.firstAtLeast(nums, 0, start)
+
+        positives = len(nums) - self.firstAtLeast(nums, 1, start)
+        return max(negatives, positives)
+
+    def rotationStart(self, nums):
+
+        left = 0
+        right = len(nums) - 1
+        while left < right:
+            middle = (left + right) // 2
+            if nums[middle] > nums[right]:
+                left = middle + 1
+            else:
+                right = middle
+        return left
+
+    def firstAtLeast(self, nums, x, start):
+
+        left = 0
+        right = len(nums)
+        while left < right:
+            middle = (left + right) // 2
+            if nums[(middle + start) % len(nums)] >= x:
+                right = middle
+            else:
+                left = middle + 1
+        return left
+
+=== ext-search-a-2d-matrix-ii
+原题：240 搜索二维矩阵 II（二分查找）
+--- 卡 v2：🏢 大厂面试追问「最接近的数」  原题 只问 `target` 在不在表里，交出 True 或 False → 改成 `target` 可能不在表里，要交出表里和它最接近的数（一样近就交出小的）
+题目：给你一张方格 `matrix`，每行从左到右、每列从上到下都从小到大排好，再给你一个数 `target`。找出表里和 `target` 差得最少的那个数交出来；有两个一样近时，交出小的那个。
+答案代码：
+class Solution:
+    def closestValue(self, matrix: List[List[int]], target: int) -> int:
+
+        row = 0
+        col = len(matrix[0]) - 1
+        best = matrix[row][col]
+        while row < len(matrix) and col >= 0:
+            value = matrix[row][col]
+            gap = abs(value - target)
+            if gap < abs(best - target) or (gap == abs(best - target) and value < best):
+                best = value
+            if value == target:
+                return value
+            elif value > target:
+                col -= 1
+            else:
+                row += 1
+        return best
+--- 卡 v3：🏢 大厂面试追问 2「一路看过的格子」  原题 只问 `target` 在不在表里，交出 `True` 或 `False` → 改成 交出从右上角出发，一路看过的所有格子
+题目：给你一张数字方格表 `matrix`，每一行从左到右、每一列从上到下都是从小到大排好的，和一个数 `target`。从右上角出发找：看到的数比 `target` 大就往左走一格，比它小就往下走一格，正好等于就停。交出一路看过的格子（写成 [行, 列]，从 0 数起），按看的顺序，停下的那一格也要；走出表都没找到，就交出走出表以前看过的所有格子。
+答案代码：
+class Solution:
+    def searchPath(self, matrix: List[List[int]], target: int) -> List[List[int]]:
+
+        path = []
+        row = 0
+        col = len(matrix[0]) - 1
+        while row < len(matrix) and col >= 0:
+            path.append([row, col])
+            value = matrix[row][col]
+            if value == target:
+                break
+            elif value > target:
+                col -= 1
+            else:
+                row += 1
+        return path
+
+=== ext-split-message-based-on-limit
+原题：2468 根据限制分割消息（二分查找）
+--- 卡 v5：🏢 大厂面试追问 3「按词断句分段」  原题 话可以在任何地方切开，除最后一段外每段都正好 `limit` 个字符 → 改成 只能在空格处切开，每段装整个的词，尽量多装，每段连标签不超过 `limit` 个字符
+题目：给你一句话 `message`（词和词之间只有一个空格）和 `limit`。切成最少的几段，每段只装整个的词（词之间留一个空格），尽量多装，装不下下一个词才换下一段。每段末尾贴标签 <a/b>（共 b 段的第 a 段），一段连标签不超过 `limit` 个字符。交出每一段；做不到交出空列表 []。
+答案代码：
+class Solution:
+    def splitMessage(self, message: str, limit: int) -> List[str]:
+        words = message.split(' ')
+        parts = 0
+        while True:
+            parts += 1
+            b_digits = len(str(parts))
+
+            if 3 + b_digits * 2 >= limit:
+                return []
+            answer = []
+            start = 0
+            while start < len(words) and len(answer) < parts:
+                tag = '<' + str(len(answer) + 1) + '/' + str(parts) + '>'
+                room = limit - len(tag)
+                body = words[start]
+                if len(body) > room:
+                    return []
+                start += 1
+                while start < len(words) and len(body) + 1 + len(words[start]) <= room:
+                    body += ' ' + words[start]
+                    start += 1
+                answer.append(body + tag)
+            if start == len(words):
+                return answer
+--- 卡 v1：🔀 变式 2「标签只写段号」  原题 每段的标签写成 <a/b>（第几段 / 一共几段） → 改成 标签只写第几段：<a>，不写一共几段
+题目：把一句话 `message` 切成最少的几段，每段后面贴一张标签 <a>（a 是第几段，从 1 开始），不写一共几段。除了最后一段，每段连标签正好 `limit` 个字符，最后一段可以短一些。交出切好的一排段；做不到就交出空列表。
+答案代码：
+class Solution:
+    def splitMessage(self, message: str, limit: int) -> List[str]:
+        n = len(message)
+        parts = 0
+        a_digits_total = 0
+        while True:
+            parts += 1
+            b_digits = len(str(parts))
+            a_digits_total += b_digits
+
+            if 2 + b_digits >= limit:
+                return []
+            room = parts * (limit - 2) - a_digits_total
+            if room >= n:
+                break
+        answer = []
+        start = 0
+        for a in range(1, parts + 1):
+            tag = '<' + str(a) + '>'
+            take = limit - len(tag)
+            answer.append(message[start:start + take] + tag)
+            start += take
+        return answer
+--- 卡 u0：⬆️ 升级追问 1「最多分几段的最小limit」  原题 `limit` 是给定的，问怎么切成最少的几段，标签 <a> 只写段号 → 改成 反过来：段数最多只许 `max_parts` 段，`limit` 不再给，要交出最小的 `limit`；标签仍是 <a>，只写段号
+题目：把一句话 `message` 切成若干段，每段后面贴一张标签 <a>（a 是第几段，从 1 开始）。除了最后一段，每段连标签正好 `limit` 个字符，最后一段可以短一些。现在 `limit` 没有给，只许切成最多 `max_parts` 段，请交出最小的 `limit`（保证一定有解）。
+答案代码：
+class Solution:
+    def minLimit(self, message: str, max_parts: int) -> int:
+        n = len(message)
+
+        def parts_needed(limit):
+            parts = 0
+            a_digits_total = 0
+            while True:
+                parts += 1
+                b_digits = len(str(parts))
+                a_digits_total += b_digits
+
+                if 2 + b_digits >= limit:
+                    return 0
+                room = parts * (limit - 2) - a_digits_total
+                if room >= n:
+                    return parts
+
+        left = 3
+        right = n + 3
+        while left < right:
+            mid = (left + right) // 2
+            need = parts_needed(mid)
+            if need == 0 or need > max_parts:
+                left = mid + 1
+            else:
+                right = mid
+        return left
+
+=== ext-maximum-candies-allocated-to-k-children
+原题：2226 每个小孩最多能分到多少糖果（二分查找）
+--- 卡 v1：🔀 变式 2「按顺序分糖果」  原题 糖果堆可以拆开，每个小孩拿一堆、拿得一样多 → 改成 糖果堆不能拆，每个小孩拿连着的几堆，让拿得最少的小孩尽量多
+题目：一排糖果堆 `candies`，每堆都不能拆开。把它们从左到右分成 `k` 段（每段是连着的几堆，每堆都要分出去），每个小孩拿一段。让拿得最少的那个小孩尽量多，交出他最多能拿几颗。保证 `k` 不超过堆数。
+答案代码：
+class Solution:
+    def maximumCandies(self, candies: List[int], k: int) -> int:
+        low = 1
+        high = sum(candies)
+        answer = 0
+        while low <= high:
+            middle = (low + high) // 2
+
+            children = 0
+            now = 0
+            for pile in candies:
+                now += pile
+                if now >= middle:
+                    children += 1
+                    now = 0
+            if children >= k:
+                answer = middle
+                low = middle + 1
+            else:
+                high = middle - 1
+        return answer
+--- 卡 v6：🧭 方向练习 1「最大的盒子装多少」  原题 把糖果分给 k 个小孩，让每人拿的颗数尽量多（最大化最小值） → 改成 反过来：把糖果装进最多 `k` 个盒子，每堆至少 2 个盒子，让装得最多的盒子尽量少
+题目：有几堆糖果，`candies` 里是每堆的颗数。要把所有糖果装进盒子，最多用 `k` 个盒子。规则：一个盒子只能装同一堆里的糖；每一堆都要分进至少 2 个盒子；盒子不能是空的。让装得最多的那个盒子里的糖尽量少，交出这个最少的颗数。保证每堆至少 2 颗，`k` 至少是堆数的 2 倍。
+答案代码：
+class Solution:
+    def minimumBoxSize(self, candies: List[int], k: int) -> int:
+        low = 1
+        high = max(candies)
+        answer = high
+        while low <= high:
+            middle = (low + high) // 2
+
+            boxes = 0
+            for pile in candies:
+                boxes += max(2, (pile + middle - 1) // middle)
+            if boxes <= k:
+                answer = middle
+                high = middle - 1
+            else:
+                low = middle + 1
+        return answer
+--- 卡 u0：⬆️ 升级追问 1「交出具体的分法」  原题 只要说出分完以后拿得最少的小孩最多能拿几颗，不用说怎么分 → 改成 要交出具体的分法：从左到右每一段各拿几颗，有好几种分法时选前面的段尽量短的
+题目：一排糖果堆 `candies`，每堆不能拆开，每堆都是正整数。把它们从左到右分成 `k` 段（每段是连着的几堆），每段分给一个小孩，让拿得最少的小孩尽量多。请交出具体的分法：从左到右每段的糖果总数，一共 `k` 个数。有好几种分法时，选第一段尽量短的，分不出胜负就看第二段，以此类推。保证 `k` 不超过堆数。
+答案代码：
+class Solution:
+    def cutCandies(self, candies: List[int], k: int) -> List[int]:
+        low = 1
+        high = sum(candies)
+        answer = 0
+        while low <= high:
+            middle = (low + high) // 2
+
+            children = 0
+            now = 0
+            for pile in candies:
+                now += pile
+                if now >= middle:
+                    children += 1
+                    now = 0
+            if children >= k:
+                answer = middle
+                low = middle + 1
+            else:
+                high = middle - 1
+
+        plan = []
+        now = 0
+        for pile in candies:
+            now += pile
+            if now >= answer and len(plan) < k - 1:
+                plan.append(now)
+                now = 0
+        plan.append(now)
+        return plan
+--- 卡 u1：⬆️ 升级追问 2「最小的盒子也要大」  原题 只要说出装得最多的盒子最少能装几颗 → 改成 装得最多的盒子最少以后，还要让装得最少的盒子尽量多，交出这两个数
+题目：有几堆糖果，`candies` 里是每堆的颗数。要把所有糖果装进盒子，最多用 `k` 个盒子。规则：一个盒子只能装同一堆里的糖；每一堆都要分进至少 2 个盒子；盒子不能是空的。先让装得最多的盒子里的糖尽量少，在这个前提下，再让装得最少的盒子里的糖尽量多。交出这两个数 [最多的, 最少的]。保证每堆至少 2 颗，`k` 至少是堆数的 2 倍。
+答案代码：
+class Solution:
+    def boxSizes(self, candies: List[int], k: int) -> List[int]:
+        low = 1
+        high = max(candies)
+        answer = high
+        while low <= high:
+            middle = (low + high) // 2
+
+            boxes = 0
+            for pile in candies:
+                boxes += max(2, (pile + middle - 1) // middle)
+            if boxes <= k:
+                answer = middle
+                high = middle - 1
+            else:
+                low = middle + 1
+
+        smallest = answer
+        for pile in candies:
+            count = max(2, (pile + answer - 1) // answer)
+            smallest = min(smallest, pile // count)
+        return [answer, smallest]
+
+=== ext-minimized-maximum-of-products-distributed-to-any-store
+原题：2064 分配给商店的最多商品的最小值（二分查找）
+--- 卡 v2：🏢 大厂面试追问「商品有轻有重」  原题 每件商品都一样重，比的是哪家店放的件数最多 → 改成 每种商品一件的重量写在 `weights` 里，要让最重的那家店尽量轻
+题目：有 `n` 家店和几种商品：第 i 种有 `quantities` 里第 i 个数那么多件，每件重 `weights` 里第 i 个数。每家店最多放一种商品，所有商品都要分完。一家店的重量 = 件数 × 每件的重量。怎么分能让最重的那家店尽量轻？交出它的重量。保证店不比商品种数少。
+答案代码：
+class Solution:
+    def minimizedMaximum(self, n: int, quantities: List[int], weights: List[int]) -> int:
+        low = max(weights)
+        high = max(quantities) * max(weights)
+        while low < high:
+            middle = (low + high) // 2
+
+            stores_needed = 0
+            for amount, weight in zip(quantities, weights):
+                per_store = middle // weight
+                stores_needed += amount // per_store
+                if amount % per_store > 0:
+                    stores_needed += 1
+            if stores_needed <= n:
+                high = middle
+            else:
+                low = middle + 1
+        return low
+--- 卡 v5：🏢 大厂面试追问 3「交出具体放法」  原题 只交出放得最多的那家店最少放几件 → 改成 再交出一种具体放法：每种商品用最少的店，件数尽量平均，说出每家店放哪种商品、放几件
+题目：有 `n` 家商店和几种商品，`quantities` 里第 i 个数是第 i 种商品的件数。每家店最多放一种商品，商品要全部分出去，放得最多的那家店要尽量少。交出一种具体放法：每种商品用的店尽量少，件数在这些店里尽量平均（多出的几件给靠前的店）；按商品顺序，交出每家用到的店的 [商品编号, 件数]。
+答案代码：
+class Solution:
+    def distributePlan(self, n: int, quantities: List[int]) -> List[List[int]]:
+        low = 1
+        high = max(quantities)
+        while low < high:
+            middle = (low + high) // 2
+
+            stores_needed = 0
+            for amount in quantities:
+                stores_needed += amount // middle
+                if amount % middle > 0:
+                    stores_needed += 1
+            if stores_needed <= n:
+                high = middle
+            else:
+                low = middle + 1
+
+        plan = []
+        for i, amount in enumerate(quantities):
+            stores = amount // low
+            if amount % low > 0:
+                stores += 1
+            base, extra = divmod(amount, stores)
+            for j in range(stores):
+                plan.append([i, base + 1 if j < extra else base])
+        return plan
+
+=== ext-frog-jump-ii
+原题：2498 青蛙过河 II（二分查找）
+--- 卡 v7：🧭 方向练习 2「青蛙最少跳几次」  原题 问来回最长的一跳最短是多少，青蛙想跳多远就跳多远 → 改成 石头不变，青蛙一次最多跳 d 远，问最少跳几次才能到最后一块
+题目：石头排成一排，`stones` 是它们的位置，从小到大排好，至少有 2 块。青蛙站在第一块石头上，一次最多能跳 `d` 远，每次只能落在石头上，只往前跳。交出青蛙跳到最后一块石头最少要跳几次，跳不到交出 -1。
+答案代码：
+class Solution:
+    def minJumps(self, stones: list[int], d: int) -> int:
+        if stones[1] - stones[0] > d:
+            return -1
+        start = 0
+        answer = 1
+        for i in range(2, len(stones)):
+            if stones[i] - stones[start] > d:
+                start = i - 1
+                answer += 1
+                if stones[i] - stones[start] > d:
+                    return -1
+        return answer
+--- 卡 u0：⬆️ 升级追问 1「先少跳再短跳」  原题 青蛙想跳多远就跳多远，只问来回最长的那一跳最短是多少 → 改成 一次最多跳 d 远，先求最少跳几次，再在次数不变的前提下，让最长的一跳尽量短
+题目：石头排成一排，`stones` 是它们的位置，从小到大排好，至少有 2 块。青蛙站在第一块石头上，一次最多跳 `d` 远，每次只能落在石头上，只往前跳。先求跳到最后一块石头最少要跳几次；在次数不变的前提下，再让最长的那一跳尽量短。交出 [最少跳几次, 那时最长的一跳最短是多少]；怎么也跳不到就交出 [-1, -1]。
+答案代码：
+class Solution:
+    def minJumps(self, stones: list[int], d: int) -> list[int]:
+        answer = self.jumps(stones, d)
+        if answer == -1:
+            return [-1, -1]
+        low = 1
+        high = d
+        while low < high:
+            middle = (low + high) // 2
+            count = self.jumps(stones, middle)
+            if count != -1 and count <= answer:
+                high = middle
+            else:
+                low = middle + 1
+        return [answer, low]
+
+    def jumps(self, stones: list[int], d: int) -> int:
+        if stones[1] - stones[0] > d:
+            return -1
+        start = 0
+        answer = 1
+        for i in range(2, len(stones)):
+            if stones[i] - stones[start] > d:
+                start = i - 1
+                answer += 1
+                if stones[i] - stones[start] > d:
+                    return -1
+        return answer
+
+=== ext-minimum-time-to-repair-cars
+原题：2594 修车的最少时间（二分查找）
+--- 卡 v3：🏢 大厂面试追问 2「有人迟到的修车厂」  原题 所有师傅同时开工，一开始大家就都在修车 → 改成 每位师傅要等 `late` 里写的分钟数才到车厂，到了才开始修
+题目：每位师傅的能力值写在 `ranks` 里（越小越快），修 n 辆车要 r×n×n 分钟。但师傅们不是同时到：第 k 位师傅要等 `late` 里第 k 个数那么多分钟才到，到了才开始修。要修 `cars` 辆车，从 0 分钟起算，最少几分钟能修完？
+答案代码：
+import math
+
+class Solution:
+    def repairCars(self, ranks: List[int], cars: int, late: List[int]) -> int:
+        low = 1
+        high = max(late) + min(ranks) * cars * cars
+        while low < high:
+            middle = (low + high) // 2
+            fixed = 0
+            for r, wait in zip(ranks, late):
+                fixed += math.isqrt(max(0, middle - wait) // r)
+            if fixed >= cars:
+                high = middle
+            else:
+                low = middle + 1
+        return low
+--- 卡 v6：🧭 方向练习 1「至少请几位师傅」  原题 只问修完所有车最少要多少分钟，时间要二分着猜 → 改成 时间直接给你，反过来问：至少请几位师傅，才能在这段时间里修完所有车
+题目：师傅的能力值在 `ranks` 里（越小越快），能力值 r 的师傅修 n 辆车要 r × n × n 分钟。现在给你时间 `minutes`，要修完 `cars` 辆车，每辆车只由一位师傅修，大家同时开工。交出至少要请几位师傅才够（想请谁就请谁），全请了也不够就交出 -1。
+答案代码：
+import math
+
+class Solution:
+    def fewestMasters(self, ranks: List[int], cars: int, minutes: int) -> int:
+        fixed = 0
+        hired = 0
+        able = []
+        for r in ranks:
+            able.append(math.isqrt(minutes // r))
+        able.sort(reverse=True)
+        for count in able:
+            fixed += count
+            hired += 1
+            if fixed >= cars:
+                return hired
+        return -1
+--- 卡 u0：⬆️ 升级追问 1「预算内最快修完」  原题 想请多少师傅都行，没有钱的限制，问修完所有车最少要几分钟 → 改成 每位师傅雇佣费不同，总预算有限，在预算内选师傅，问修完最少要几分钟
+题目：师傅的能力值在 `ranks` 里（越小越快），能力值 r 的师傅修 n 辆车要 r × n × n 分钟。`pay` 里是每位师傅的雇佣费（和 `ranks` 一一对应），总预算是 `budget` 元，想雇谁就雇谁，只要雇佣费加起来不超过预算。要修完 `cars` 辆车，每辆车只由一位师傅修，大家同时开工。交出最少要几分钟；预算连一位师傅都雇不起就交出 -1。
+答案代码：
+import math
+
+class Solution:
+    def fastestRepair(self, ranks: List[int], pay: List[int], cars: int, budget: int) -> int:
+        if min(pay) > budget:
+            return -1
+        low = 1
+        high = max(ranks) * cars * cars
+        while low < high:
+            middle = (low + high) // 2
+            cheapest = [math.inf] * (cars + 1)
+            cheapest[0] = 0
+            for r, p in zip(ranks, pay):
+                fixed = math.isqrt(middle // r)
+                for j in range(cars, 0, -1):
+                    cheapest[j] = min(cheapest[j], cheapest[max(0, j - fixed)] + p)
+            if cheapest[cars] <= budget:
+                high = middle
+            else:
+                low = middle + 1
+        return low
+
+=== ext-find-minimum-in-rotated-sorted-array-ii
+原题：154 寻找旋转排序数组中的最小值 II（二分查找）
+--- 卡 v4：🔀 变式 3「最小的数有几个」  原题 交出转过的数里最小的那个数 → 改成 数一数最小的那个数一共出现了几次
+题目：一排从小到大排好的数（可能有重复）被转了几次，变成了 `nums`。请数一数，里面最小的那个数一共出现了几次。
+答案代码：
+class Solution:
+    def countMin(self, nums: list[int]) -> int:
+        left = 0
+        right = len(nums) - 1
+        while left < right:
+            mid = (left + right) // 2
+            if nums[mid] < nums[right]:
+                right = mid
+            elif nums[mid] > nums[right]:
+                left = mid + 1
+            else:
+                right -= 1
+        return nums.count(nums[left])
+--- 卡 v7：🧭 方向练习 2「转过的数里出现几次」  原题 原题只找转过的数里最小的那个数，不管别的数出现了几次 → 改成 不找最小的数了，改成数一数 `target` 在转过的数组里出现了几次
+题目：还是转过的升序数组，里面可能有重复的数。给你 `nums` 和 `target`，交出 `target` 在 `nums` 里一共出现了几次，一次都没有就交出 0。比如 [2, 2, 0, 1, 2] 里 2 出现了 3 次。不要从头数到尾，要用二分（没有重复数时 O(log n)）。
+答案代码：
+class Solution:
+    def countTarget(self, nums: list[int], target: int) -> int:
+        left = 0
+        right = len(nums) - 1
+        while left < right:
+            mid = (left + right) // 2
+            if nums[mid] < nums[right]:
+                right = mid
+            elif nums[mid] > nums[right]:
+                left = mid + 1
+            else:
+                if nums[right - 1] > nums[right]:
+                    left = right
+                else:
+                    right -= 1
+        start = left
+        return self.firstAtLeast(nums, start, target + 1) - self.firstAtLeast(nums, start, target)
+
+    def firstAtLeast(self, nums: list[int], start: int, value: int) -> int:
+        n = len(nums)
+        low = 0
+        high = n
+        while low < high:
+            mid = (low + high) // 2
+            if nums[(start + mid) % n] < value:
+                low = mid + 1
+            else:
+                high = mid
+        return low
+--- 卡 u0：⬆️ 升级追问 1「最小的数从哪开始」  原题 只数最小的数一共有几个，不管它们站在哪 → 改成 最小的数在环形的位置上连成一段，要交出这一段从哪个位置开始、一共几个
+题目：一排从小到大排好的数（可能有重复）被转了几次，变成了 `nums`。最小的那个数在 `nums` 里连成一段（接到末尾再绕回开头也算连着）。交出两个数：这一段从第几个位置开始（从 0 数）、一共有几个。如果所有数都一样，就交出 [0, 总个数]。要用二分，不要从头数到尾。
+答案代码：
+class Solution:
+    def minRun(self, nums: list[int]) -> list[int]:
+        left = 0
+        right = len(nums) - 1
+        while left < right:
+            mid = (left + right) // 2
+            if nums[mid] < nums[right]:
+                right = mid
+            elif nums[mid] > nums[right]:
+                left = mid + 1
+            else:
+                if nums[right - 1] > nums[right]:
+                    left = right
+                else:
+                    right -= 1
+        n = len(nums)
+        low = 0
+        high = n
+        while low < high:
+            mid = (low + high) // 2
+            if nums[(left + mid) % n] <= nums[left]:
+                low = mid + 1
+            else:
+                high = mid
+        return [left, low]
+--- 卡 u1：⬆️ 升级追问 2「一段里出现几次」  原题 数 target 在整个数组里一共出现几次，只有一个答案 → 改成 有很多个问题，每个问题只数下标 l 到 r 这一段里 target 出现几次
+题目：还是转过的升序数组，里面可能有重复的数。给你 `nums`、`target` 和很多个问题 `queries`，每个问题是 [l, r]（从 0 数起，两头都算，`l` 不大于 `r`）。每个问题交出：`nums` 的下标 `l` 到 `r` 这一段里，`target` 出现了几次。每个问题交出一个数，按顺序放进列表。不要每个问题都从头数到尾。
+答案代码：
+class Solution:
+    def countInWindows(self, nums: list[int], target: int, queries: list[list[int]]) -> list[int]:
+        left = 0
+        right = len(nums) - 1
+        while left < right:
+            mid = (left + right) // 2
+            if nums[mid] < nums[right]:
+                right = mid
+            elif nums[mid] > nums[right]:
+                left = mid + 1
+            else:
+                if nums[right - 1] > nums[right]:
+                    left = right
+                else:
+                    right -= 1
+        first = self.firstAtLeast(nums, left, target)
+        end = self.firstAtLeast(nums, left, target + 1)
+        n = len(nums)
+        answer = []
+        for l, r in queries:
+            a = (l - left) % n
+            b = (r - left) % n + 1
+            count = min(max(b, first), end) - min(max(a, first), end)
+            if a >= b:
+                count += end - first
+            answer.append(count)
+        return answer
+
+    def firstAtLeast(self, nums: list[int], start: int, value: int) -> int:
+        n = len(nums)
+        low = 0
+        high = n
+        while low < high:
+            mid = (low + high) // 2
+            if nums[(start + mid) % n] < value:
+                low = mid + 1
+            else:
+                high = mid
+        return low
+
+=== ext-search-in-rotated-sorted-array-ii
+原题：81 搜索旋转排序数组 II（二分查找）
+--- 卡 v2：🏢 大厂面试追问「最左边的位置」  原题 只判断 `target` 在不在里面，交出 True 或 False → 改成 交出 `target` 第一次出现的位置（最左边那个），没有就交出 -1
+题目：一排从小到大排好的数（可能有重复）从某处切开、前后两段对调，变成 `nums`。给你 `target`，交出它在 `nums` 里第一次出现的位置（从 0 数，最左边的那个）；没有就交出 -1。
+答案代码：
+class Solution:
+    def searchFirst(self, nums: list[int], target: int) -> int:
+        left = 0
+        right = len(nums) - 1
+        first = -1
+        while left <= right:
+            if nums[left] == target:
+                return left
+            mid = (left + right) // 2
+            if nums[mid] == target:
+                first = mid
+                right = mid - 1
+
+            elif nums[left] == nums[mid] and nums[mid] == nums[right]:
+                left += 1
+                right -= 1
+
+            elif nums[left] <= nums[mid]:
+                if nums[left] <= target < nums[mid]:
+                    right = mid - 1
+                else:
+                    left = mid + 1
+
+            else:
+                if nums[mid] < target <= nums[right]:
+                    left = mid + 1
+                else:
+                    right = mid - 1
+        return first
+--- 卡 v3：🏢 大厂面试追问 2「好几排转过的数」  原题 只有一排转过的数，判断 `target` 在不在里面 → 改成 好几排转过的数 `rows`，判断有没有哪一排里有 `target`
+题目：给你好几排数 `rows`。每一排都是一排从小到大排好的数（可能有重复）被转了几次的样子。再给你一个数 `target`，只要有任何一排里有它，就交出 `True`，否则交出 `False`。
+答案代码：
+class Solution:
+    def search(self, rows: list[list[int]], target: int) -> bool:
+        for nums in rows:
+            left = 0
+            right = len(nums) - 1
+            while left <= right:
+                mid = (left + right) // 2
+                if nums[mid] == target:
+                    return True
+
+                if nums[left] == nums[mid] and nums[mid] == nums[right]:
+                    left += 1
+                    right -= 1
+
+                elif nums[left] <= nums[mid]:
+                    if nums[left] <= target < nums[mid]:
+                        right = mid - 1
+                    else:
+                        left = mid + 1
+
+                else:
+                    if nums[mid] < target <= nums[right]:
+                        left = mid + 1
+                    else:
+                        right = mid - 1
+        return False
+
+=== ext-stock-price-fluctuation
+原题：2034 股票价格波动（二分查找）
+--- 卡 v2：🏢 大厂面试追问「随时说出平均价」  原题 只要说出最新价、最高价和最低价 → 改成 还要多一个 `average`：说出现在所有时间点（正确价格）的平均价
+题目：照原题做一个股票记录本 `StockPrice`（`update`、`current`、`maximum`、`minimum` 和原题一样），再加一个方法 `average`：交出现在每个时间点的正确价格加起来、再除以时间点个数的平均价。改正前的旧价格不算。保证问之前至少记过一次价格。
+答案代码：
+import heapq
+
+class StockPrice:
+
+    def __init__(self):
+
+        self.price_at = {}
+        self.latest = 0
+
+        self.low_heap = []
+        self.high_heap = []
+
+        self.total = 0
+
+    def update(self, timestamp: int, price: int) -> None:
+        if timestamp in self.price_at:
+            self.total -= self.price_at[timestamp]
+        self.total += price
+        self.price_at[timestamp] = price
+        if timestamp > self.latest:
+            self.latest = timestamp
+        heapq.heappush(self.low_heap, (price, timestamp))
+        heapq.heappush(self.high_heap, (-price, timestamp))
+
+    def current(self) -> int:
+        return self.price_at[self.latest]
+
+    def maximum(self) -> int:
+        while True:
+            top = self.high_heap[0]
+            price = -top[0]
+            timestamp = top[1]
+            if self.price_at[timestamp] == price:
+                return price
+
+            heapq.heappop(self.high_heap)
+
+    def minimum(self) -> int:
+        while True:
+            top = self.low_heap[0]
+            price = top[0]
+            timestamp = top[1]
+            if self.price_at[timestamp] == price:
+                return price
+
+            heapq.heappop(self.low_heap)
+
+    def average(self) -> float:
+        return self.total / len(self.price_at)
+--- 卡 v6：🧭 方向练习 1「查某个时间的价格」  原题 只能问最新价、最高价和最低价，问不了过去某个时间点的价格 → 改成 多一个 `priceAt`：问时间点 `t` 或之前最近一次记录的价格，没有就交出 -1
+题目：做一个股票价格记录本 `StockPrice`：`update` 记下（或改正）某个时间点的价格，`current`、`maximum`、`minimum` 和原来一样。新增 `priceAt`：给一个时间点 `t`，交出时间点 `t` 或者 `t` 之前最近有记录的那个时间点的价格，`t` 之前一条记录也没有就交出 -1。`update` 的时间点保证从小到大送来（同一个时间点可以再来一次，用来改正）。
+答案代码：
+import heapq
+import bisect
+
+class StockPrice:
+
+    def __init__(self):
+
+        self.price_at = {}
+        self.times = []
+        self.latest = 0
+
+        self.low_heap = []
+        self.high_heap = []
+
+    def update(self, timestamp: int, price: int) -> None:
+        if timestamp not in self.price_at:
+            self.times.append(timestamp)
+        self.price_at[timestamp] = price
+        if timestamp > self.latest:
+            self.latest = timestamp
+        heapq.heappush(self.low_heap, (price, timestamp))
+        heapq.heappush(self.high_heap, (-price, timestamp))
+
+    def current(self) -> int:
+        return self.price_at[self.latest]
+
+    def priceAt(self, t: int) -> int:
+        i = bisect.bisect_right(self.times, t) - 1
+        if i < 0:
+            return -1
+        return self.price_at[self.times[i]]
+
+    def maximum(self) -> int:
+        while True:
+            top = self.high_heap[0]
+            price = -top[0]
+            timestamp = top[1]
+            if self.price_at[timestamp] == price:
+                return price
+
+            heapq.heappop(self.high_heap)
+
+    def minimum(self) -> int:
+        while True:
+            top = self.low_heap[0]
+            price = top[0]
+            timestamp = top[1]
+            if self.price_at[timestamp] == price:
+                return price
+
+            heapq.heappop(self.low_heap)
+--- 卡 u0：⬆️ 升级追问 1「第一次涨到某价」  原题 可以问某个时间点或之前最近一次记录的价格：给时间，交出价格 → 改成 多一个 `firstReach`：给一个价格，交出最早的、现在价格不低于它的时间点，没有就交出 -1
+题目：做一个股票价格记录本 `StockPrice`：`update` 记下（或改正）某个时间点的价格，`current`、`maximum`、`minimum` 和原来一样。新增 `firstReach`：给一个价格 `target`，交出最早的一个时间点，它现在的价格不低于 `target`；没有这样的时间点就交出 -1。`update` 的时间点保证从小到大送来（同一个时间点可以再来一次，用来改正），价格都是正整数。
+答案代码：
+import heapq
+import bisect
+
+class StockPrice:
+
+    def __init__(self):
+
+        self.price_at = {}
+        self.times = []
+        self.best = []
+        self.latest = 0
+
+        self.low_heap = []
+        self.high_heap = []
+
+    def update(self, timestamp: int, price: int) -> None:
+        if timestamp not in self.price_at:
+            self.times.append(timestamp)
+            self.best.append(0)
+        self.price_at[timestamp] = price
+        if len(self.best) > 1:
+            self.best[-1] = max(price, self.best[-2])
+        else:
+            self.best[-1] = price
+        if timestamp > self.latest:
+            self.latest = timestamp
+        heapq.heappush(self.low_heap, (price, timestamp))
+        heapq.heappush(self.high_heap, (-price, timestamp))
+
+    def current(self) -> int:
+        return self.price_at[self.latest]
+
+    def firstReach(self, target: int) -> int:
+        i = bisect.bisect_left(self.best, target)
+        if i == len(self.best):
+            return -1
+        return self.times[i]
+
+    def maximum(self) -> int:
+        while True:
+            top = self.high_heap[0]
+            price = -top[0]
+            timestamp = top[1]
+            if self.price_at[timestamp] == price:
+                return price
+
+            heapq.heappop(self.high_heap)
+
+    def minimum(self) -> int:
+        while True:
+            top = self.low_heap[0]
+            price = top[0]
+            timestamp = top[1]
+            if self.price_at[timestamp] == price:
+                return price
+
+            heapq.heappop(self.low_heap)
+
+=== ext-first-bad-version
+原题：278 第一个错误的版本（二分查找）
+--- 卡 v2：🏢 大厂面试追问「坏的那一段」  原题 前面的版本都是好的，从第一个坏版本开始一直坏到最后 → 改成 坏了以后又被修好：前面好、中间坏、后面又好；告诉你版本 `x` 是坏的，找出坏的那一段
+题目：版本 1 到 `n`：前面一些是好的，接着一些是坏的，后来又修好了，后面又都是好的（前后的好版本可以没有）。没有现成的工具，给你表 `bad`：`bad[v - 1]` 是 True 就说明版本 v 坏了。再告诉你版本 `x` 是坏的。交出 [第一个坏版本, 最后一个坏版本]。
+答案代码：
+
+
+
+class Solution:
+    def badRange(self, n: int, bad: List[bool], x: int) -> List[int]:
+        left = 1
+        right = x
+        while left < right:
+            middle = (left + right) // 2
+            if bad[middle - 1]:
+                right = middle
+            else:
+                left = middle + 1
+        first = left
+
+        left = x + 1
+        right = n + 1
+        while left < right:
+            middle = (left + right) // 2
+            if not bad[middle - 1]:
+                right = middle
+            else:
+                left = middle + 1
+        return [first, left - 1]
+--- 卡 v0：🔀 变式 1「最后一个好版本」  原题 找出第一个坏的版本 → 改成 找出最后一个好的版本（保证好的、坏的都至少有一个）
+题目：版本 1 到 `n` 里，前面的都是好的，从某个版本开始后面全是坏的，保证好的、坏的都至少有一个。这次没有现成的工具，给你一张表 `bad`：`bad[v - 1]` 是 True 就说明版本 v 坏了。找出最后一个好的版本号。
+答案代码：
+
+
+
+class Solution:
+    def lastGoodVersion(self, n: int, bad: List[bool]) -> int:
+        left = 1
+        right = n
+        while left < right:
+            middle = (left + right) // 2
+            if bad[middle - 1]:
+                right = middle
+            else:
+                left = middle + 1
+        return left - 1
+--- 卡 u0：⬆️ 升级追问 1「几个小组说坏才算坏」  原题 只有一张检查表，表上写坏，这个版本就算坏 → 改成 有好几个小组各一张检查表，至少 `m` 个小组说坏，这个版本才算坏
+题目：版本 1 到 `n`。有好几个检查小组，`tables` 里每个小组一张表，表里第 v 个数是 True，就说明这个小组认为版本 v 坏了。每个小组自己的表都是前面一段好、从某个版本开始后面全是坏。至少有 `m` 个小组说某个版本坏，它才算坏。保证版本 1 好、版本 `n` 坏。找出最后一个好的版本号。
+答案代码：
+class Solution:
+    def lastGoodVersion(self, n: int, tables: List[List[bool]], m: int) -> int:
+        left = 1
+        right = n
+        while left < right:
+            middle = (left + right) // 2
+            votes = 0
+            for table in tables:
+                if table[middle - 1]:
+                    votes += 1
+            if votes >= m:
+                right = middle
+            else:
+                left = middle + 1
+        return left - 1
+
+=== ext-plates-between-candles
+原题：2055 蜡烛之间的盘子（二分查找）
+--- 卡 v5：🏢 大厂面试追问 3「夹住的第 k 个盘子」  原题 数一数这段里被蜡烛夹住的盘子有几个 → 改成 交出这段里被蜡烛夹住的第 k 个盘子在哪个位置，不够 k 个就交出 -1
+题目：桌上一排东西 `s`，`*` 是盘子，`|` 是蜡烛。每个问题 [左端, 右端, k] 问：只看左端到右端这一段（两头都算），被这段里最左和最右两支蜡烛夹住的盘子，从左往右数第 k 个（k 从 1 数起）在哪个位置（位置从 0 数起）？这段里不够两支蜡烛，或者夹住的盘子不够 k 个，就交出 -1。按顺序交出每个问题的答案。
+答案代码：
+import bisect
+
+class Solution:
+    def kthPlateBetweenCandles(self, s: str, queries: List[List[int]]) -> List[int]:
+        n = len(s)
+
+        plates = [0] * (n + 1)
+        for i in range(n):
+            plates[i + 1] = plates[i]
+            if s[i] == '*':
+                plates[i + 1] += 1
+
+        left_candle = [-1] * n
+        last = -1
+        for i in range(n):
+            if s[i] == '|':
+                last = i
+            left_candle[i] = last
+
+        right_candle = [n] * n
+        last = n
+        for i in range(n - 1, -1, -1):
+            if s[i] == '|':
+                last = i
+            right_candle[i] = last
+        answer = []
+        for query in queries:
+            start = right_candle[query[0]]
+            end = left_candle[query[1]]
+            if start < end and plates[end] - plates[start] >= query[2]:
+                answer.append(bisect.bisect_left(plates, plates[start] + query[2]) - 1)
+            else:
+                answer.append(-1)
+        return answer
+--- 卡 v6：🧭 方向练习 1「一段里盘子比蜡烛多几个」  原题 问题是数一段范围里被蜡烛夹住的盘子有几个 → 改成 不管有没有被夹住，只数这一段范围里盘子比蜡烛多几个（可以是负数）
+题目：给你一排盘子「*」和蜡烛「|」组成的字符串 `s`，还有很多个问题 `queries`，每个问题是 [左端, 右端]（从 0 数起，两头都算）。不管蜡烛夹不夹住，只看 `s` 里这一段：盘子比蜡烛多几个？可以是负数。每个问题交出一个数，按顺序放进列表。
+答案代码：
+class Solution:
+    def platesMinusCandles(self, s: str, queries: List[List[int]]) -> List[int]:
+        n = len(s)
+
+        plates = [0] * (n + 1)
+        for i in range(n):
+            plates[i + 1] = plates[i]
+            if s[i] == '*':
+                plates[i + 1] += 1
+
+        answer = []
+        for query in queries:
+            count = plates[query[1] + 1] - plates[query[0]]
+            length = query[1] - query[0] + 1
+            answer.append(count - (length - count))
+        return answer
+--- 卡 u0：⬆️ 升级追问 1「盘子比蜡烛多 k 的段」  原题 每个问题问一段范围，数这一段里被蜡烛夹住的盘子有几个 → 改成 不问范围了，数整串里有多少段连着的一截，盘子比蜡烛多恰好 k 个
+题目：给你一排盘子「*」和蜡烛「|」组成的字符串 `s`，和一个整数 `k`。数一数 `s` 里有多少段连着的一截（从某个位置到某个位置，两头都算，不能为空），这一截里盘子数减去蜡烛数正好等于 `k`。`k` 可以是负数。交出这样的段一共有几段。
+答案代码：
+class Solution:
+    def countSegments(self, s: str, k: int) -> int:
+        n = len(s)
+
+        plates = [0] * (n + 1)
+        for i in range(n):
+            plates[i + 1] = plates[i]
+            if s[i] == '*':
+                plates[i + 1] += 1
+            else:
+                plates[i + 1] -= 1
+
+        seen = defaultdict(int)
+        answer = 0
+        for i in range(n + 1):
+            answer += seen[plates[i] - k]
+            seen[plates[i]] += 1
+        return answer
+
+=== ext-find-target-indices-after-sorting-array
+原题：2089 找出数组排序后的目标下标（二分查找）
+--- 卡 v3：🏢 大厂面试追问 2「排好后的头和尾」  原题 交出排好以后 `target` 站的每一个位置 → 改成 只交出 `target` 站的那一段的第一个和最后一个位置，没有就交出 [-1, -1]
+题目：给你一串数 `nums` 和一个数 `target`。把 `nums` 从小到大排好，等于 `target` 的数会连在一起，站在一段位置上（位置从 0 开始数）。交出这一段的第一个位置和最后一个位置 [第一个, 最后一个]；`nums` 里没有 `target` 就交出 [-1, -1]。
+答案代码：
+class Solution:
+    def targetRange(self, nums: List[int], target: int) -> List[int]:
+        smaller = 0
+        same = 0
+        for num in nums:
+            if num < target:
+                smaller += 1
+            elif num == target:
+                same += 1
+        if same == 0:
+            return [-1, -1]
+        return [smaller, smaller + same - 1]
+--- 卡 v1：🔀 变式 2「范围里的数站哪」  原题 找出等于 `target` 的那些数站在哪 → 改成 找出落在 `low` 到 `high` 之间（两头都算）的那些数站在哪
+题目：给你一串数 `nums` 和两个数 `low`、`high`（`low` 不大于 `high`）。把 `nums` 从小到大排好以后，不小于 `low`、又不大于 `high` 的数都在哪些位置（从 0 数）？把这些位置从小到大交出来，一个都没有就交出空列表。
+答案代码：
+class Solution:
+    def rangeIndices(self, nums: List[int], low: int, high: int) -> List[int]:
+        smaller = 0
+        same = 0
+        for num in nums:
+            if num < low:
+                smaller += 1
+            elif num <= high:
+                same += 1
+        answer = []
+        for i in range(smaller, smaller + same):
+            answer.append(i)
+        return answer
+--- 卡 u0：⬆️ 升级追问 1「它们原来在哪」  原题 交出的是排好以后的位置（站第几个） → 改成 交出的是这些数在原来 nums 里的下标，按排好后的先后，一样大的原来靠前的在前
+题目：给你一串数 `nums` 和两个数 `low`、`high`（`low` 不大于 `high`）。把 `nums` 从小到大排好，不小于 `low`、又不大于 `high` 的数，按排好队的先后顺序，一个个报出它们在 `nums` 里原来的位置（从 0 数）。一样大的数，原来靠前的排在前面。一个都没有就交出空列表。
+答案代码：
+class Solution:
+    def rangeIndices(self, nums: List[int], low: int, high: int) -> List[int]:
+        inside = []
+        for i in range(len(nums)):
+            if low <= nums[i] <= high:
+                inside.append((nums[i], i))
+        inside.sort()
+        answer = []
+        for num, i in inside:
+            answer.append(i)
+        return answer
+
+=== ext-minimum-operations-to-exceed-threshold-value-i
+原题：3065 超过阈值的最少操作数 I（二分查找）
+--- 卡 v6：🧭 方向练习 1「门槛会变很多次」  原题 只有一个门槛 `k`，扫一遍数一数就行 → 改成 数组不变，但会问很多次：每次的门槛 `k` 都不一样
+题目：给你一排数字 `nums` 和很多个问题 `queries`，每个问题是一个门槛 k。每次只能删掉最小的数，最少删几次才能让剩下的数都不小于这个 k？每个问题单独算（删掉的数不会影响别的问题）。交出一个列表，按顺序放每个问题的答案。
+答案代码：
+class Solution:
+    def minOperations(self, nums: List[int], queries: List[int]) -> List[int]:
+        nums.sort()
+        count = 0
+        answer = [0] * len(queries)
+        for k, i in sorted(zip(queries, range(len(queries)))):
+            while count < len(nums) and nums[count] < k:
+                count += 1
+            answer[i] = count
+        return answer
+--- 卡 v7：🧭 方向练习 2「最少留几个数凑够 k」  原题 每次删掉最小的数，直到剩下的数都不小于 `k` → 改成 不删了：挑一些数留下，让它们的和不小于 `k`，最少要留几个数
+题目：给你一些正整数 `nums` 和一个目标 `k`。你可以挑一些数留下，留下的数加起来要不小于 `k`。最少要留几个数？如果把所有数都留下，和还是不到 `k`，就交出 -1。
+答案代码：
+class Solution:
+    def minOperations(self, nums: List[int], k: int) -> int:
+        nums.sort(reverse=True)
+        count = 0
+        total = 0
+        for num in nums:
+            total += num
+            count += 1
+            if total >= k:
+                return count
+        return -1
+--- 卡 u0：⬆️ 升级追问 1「一遍扫完很多门槛」  原题 只有一个门槛 `k`，用 `for num in nums` 扫一遍，数出比 `k` 小的数有几个 → 改成 门槛有很多个（`queries`），`nums` 大到只许扫一遍、不许排序、不许存下来，额外空间只和问题个数有关
+题目：`nums` 是一大堆数，大到只许从头到尾扫一遍，不许排序，也不许整个存下来。`queries` 里有 q 个门槛，每个门槛问：每次删掉最小的数，最少删几次，才能让剩下的数都不小于它？每个门槛单独算。额外空间只能和 q 有关。按 `queries` 的顺序交出答案列表。
+答案代码：
+class Solution:
+    def minOperations(self, nums: List[int], queries: List[int]) -> List[int]:
+        ks = sorted(set(queries))
+        bucket = [0] * (len(ks) + 1)
+        count = 0
+        for num in nums:
+            bucket[bisect.bisect_right(ks, num)] += 1
+            count += 1
+        smaller = {}
+        big = 0
+        for t in range(len(ks) - 1, -1, -1):
+            big += bucket[t + 1]
+            smaller[ks[t]] = count - big
+        return [smaller[k] for k in queries]
+--- 卡 u1：⬆️ 升级追问 2「正好凑够k的最少个数」  原题 每次删掉最小的数，直到剩下的数都不小于 `k`，数删了几次 → 改成 不删了：挑一些数留下，每个数最多用一次，加起来要正好等于 `k`，最少要留几个数
+题目：给你一些正整数 `nums` 和一个目标 `k`（`k` 至少是 1）。挑一些数留下，每个数最多用一次，留下的数加起来要正好等于 `k`（不是不小于）。最少要留几个数？凑不出来就交出 -1。
+答案代码：
+class Solution:
+    def minOperations(self, nums: List[int], k: int) -> int:
+        count = [0] + [len(nums) + 1] * k
+        for num in nums:
+            for total in range(k, num - 1, -1):
+                count[total] = min(count[total], count[total - num] + 1)
+        if count[k] > len(nums):
+            return -1
+        return count[k]
+
+=== ext-reverse-linked-list-ii
+原题：92 反转链表 II（链表）
+--- 卡 v0：🔀 变式 1「后半截倒过来」  原题 倒过来的是第 `left` 节到第 `right` 节这一段 → 改成 从第 `left` 节开始，一直倒到最后一节
+题目：`head` 是一列火车（链表）的车头。从第 `left` 节车厢（从 1 数）开始，一直到最后一节，这一整段倒过来，前面的车厢不动，交出新的车头。保证 `left` 不超过车厢的节数。
+答案代码：
+
+
+
+
+
+class Solution:
+    def reverseFrom(self, head: ListNode | None, left: int) -> ListNode | None:
+        dummy = ListNode(0, head)
+
+        before = dummy
+        for _ in range(left - 1):
+            before = before.next
+        first = before.next
+
+        prev = None
+        current = first
+        while current:
+            next_node = current.next
+            current.next = prev
+            prev = current
+            current = next_node
+
+        before.next = prev
+        first.next = current
+        return dummy.next
+--- 卡 v6：🧭 方向练习 1「整条倒过来并删一种」  原题 只倒第 `left` 节到第 `right` 节这一段 → 改成 不管 `left` 和 `right`，把整条链表倒过来，同时把值等于 `target` 的车厢拿掉
+题目：给你一条链表（一节一节的车厢）的车头 `head` 和一个数 `target`。把整条链表倒过来，同时把值等于 `target` 的车厢都拿掉，其余车厢的值不变。交出新的链表；如果车厢全被拿掉，就交出空链表。
+答案代码：
+class Solution:
+    def reverseAndRemove(self, head: ListNode | None, target: int) -> ListNode | None:
+        prev = None
+        current = head
+        while current:
+            next_node = current.next
+            if current.val != target:
+                current.next = prev
+                prev = current
+            current = next_node
+        return prev
+--- 卡 u0：⬆️ 升级追问 1「倒一次就有序吗」  原题 倒过来的是第 `left` 节到第 `right` 节这一段，`left` 是题目告诉你的 → 改成 只倒从某一节到最后一节，但不告诉你从哪节倒：要一遍找出位置，倒一次就让整条链表从小到大不下降
+题目：给你一条链表的车头 `head`（至少一节）。你可以选一个位置，把从这一节一直到最后一节整段倒过来，前面的不动。能不能只倒这一次，就让整条链表从头到尾不下降（后一节不比前一节小）？能就交出倒好的链表，不能就交出 None。要扫一遍找位置，额外空间 O(1)。
+答案代码：
+class Solution:
+    def reverseToSort(self, head: ListNode | None) -> ListNode | None:
+        dummy = ListNode(0, head)
+
+        before = dummy
+        node = head
+        while node.next:
+            if node.val < node.next.val:
+                before = node
+            node = node.next
+        first = before.next
+
+        prev = None
+        current = first
+        while current:
+            next_node = current.next
+            current.next = prev
+            prev = current
+            current = next_node
+
+        before.next = prev
+        first.next = current
+        node = dummy.next
+        while node.next:
+            if node.val > node.next.val:
+                return None
+            node = node.next
+        return dummy.next
+--- 卡 u1：⬆️ 升级追问 2「倒链表边删边消」  原题 倒的是第 `left` 节到第 `right` 节这一段，其他车厢不动，也不会被拿掉 → 改成 整条链表倒过来，拿掉值等于 `target` 的车厢，再把挨着相同的两节像消消乐一样消掉，一遍扫完
+题目：给你车头 `head` 和一个数 `target`。先把值等于 `target` 的车厢都拿掉；拿掉以后若有挨着的两节值一样，这两节一起消掉（像消消乐），消完再挨上的接着消，直到没有挨着相同的。把剩下的整条倒过来交出；一节不剩就交出 None。只扫一遍，额外空间 O(1)。
+答案代码：
+class Solution:
+    def reverseAndClear(self, head: ListNode | None, target: int) -> ListNode | None:
+        prev = None
+        current = head
+        while current:
+            next_node = current.next
+            if current.val != target:
+                if prev and prev.val == current.val:
+                    prev = prev.next
+                else:
+                    current.next = prev
+                    prev = current
+            current = next_node
+        return prev
+
+=== ext-reverse-nodes-in-even-length-groups
+原题：2074 反转偶数长度组的节点（链表）
+--- 卡 v2：🏢 大厂面试追问「k 的倍数就倒」  原题 节数是双数（2 的倍数）的组要倒过来 → 改成 节数是 `k` 的倍数的组要倒过来（最后一组按实际节数算）
+题目：给你链表的车头 `head` 和一个数 `k`。从车头开始按 1 节、2 节、3 节……分组，最后一组可能不够数。一组实际有几节，如果是 `k` 的倍数，就把这组倒过来；不是就不动。交出车头。
+答案代码：
+
+
+
+
+
+class Solution:
+    def reverseMultipleOfKGroups(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+
+        tail = head
+        group_size = 2
+        while tail.next:
+
+            count = 0
+            node = tail.next
+            while node and count < group_size:
+                count += 1
+                node = node.next
+            if count % k == 0:
+
+                first = tail.next
+                prev = node
+                cur = first
+                for _ in range(count):
+                    next_node = cur.next
+                    cur.next = prev
+                    prev = cur
+                    cur = next_node
+                tail.next = prev
+                tail = first
+            else:
+
+                for _ in range(count):
+                    tail = tail.next
+            group_size += 1
+        return head
+--- 卡 v3：🏢 大厂面试追问 2「最后一组不够就不倒」  原题 节数是双数的组都要倒过来（最后一组按实际节数算） → 改成 最后一组如果不够数（节数比应该有的少），就不倒
+题目：链表 `head`（一串连起来的小盒子）从头按 1 个、2 个、3 个……分组，第 k 组应该有 k 节。最后一组可能不够数，有几节算几节。只有「数满了」并且节数是双数的组才要倒过来；不够数的最后一组不动。交出新链表。
+答案代码：
+class Solution:
+    def reverseFullEvenGroups(self, head: Optional[ListNode]) -> Optional[ListNode]:
+
+        tail = head
+        group_size = 2
+        while tail.next:
+
+            count = 0
+            node = tail.next
+            while node and count < group_size:
+                count += 1
+                node = node.next
+            if count == group_size and count % 2 == 0:
+
+                first = tail.next
+                prev = node
+                cur = first
+                for _ in range(count):
+                    next_node = cur.next
+                    cur.next = prev
+                    prev = cur
+                    cur = next_node
+                tail.next = prev
+                tail = first
+            else:
+
+                for _ in range(count):
+                    tail = tail.next
+            group_size += 1
+        return head
+
+=== ext-maximum-twin-sum-of-a-linked-list
+原题：2130 链表最大孪生和（链表）
+--- 卡 v2：🏢 大厂面试追问「只抄前一半」  原题 把每节车厢的数全部抄进 `values`，再头尾配对 → 改成 内存很紧：只许抄下前一半车厢的数，后一半要一边往后走一边配对
+题目：链表 `head` 有双数节车厢，正数第 i 节和倒数第 i 节是一对双胞胎，把每对双胞胎的数加起来，交出最大的那个和。这次内存很紧：最多只能抄下前一半车厢的数，后一半不许抄，要一边往后走一边配对。
+答案代码：
+
+
+
+
+
+class Solution:
+    def pairSum(self, head: Optional[ListNode]) -> int:
+        values = []
+        node = head
+        fast = head
+        while fast is not None:
+            values.append(node.val)
+            node = node.next
+            fast = fast.next.next
+        best = 0
+        while node is not None:
+            twin_sum = values.pop() + node.val
+            if twin_sum > best:
+                best = twin_sum
+            node = node.next
+        return best
+--- 卡 v5：🏢 大厂面试追问 3「合并成对称的火车」  原题 把头尾配成对，算出每一对的和，交出最大的那个和 → 改成 可以把相邻两节车厢合并成一节（数字相加），想让整列从头读和从尾读一样，问最少合并几次
+题目：一列火车 `head`，每节车厢上有一个正整数。每次可以把相邻的两节车厢合并成一节，新车厢上的数是原来两节的数相加。想让合并后整列火车从头往后读和从尾往前读完全一样（回文）。问最少要合并几次，交出这个次数。
+答案代码：
+class Solution:
+    def minMerges(self, head: Optional[ListNode]) -> int:
+        values = []
+        node = head
+        while node is not None:
+            values.append(node.val)
+            node = node.next
+        n = len(values)
+        left = 0
+        right = n - 1
+        res = 0
+        while left < right:
+            if values[left] == values[right]:
+                left += 1
+                right -= 1
+            elif values[left] < values[right]:
+                values[left + 1] += values[left]
+                left += 1
+                res += 1
+            else:
+                values[right - 1] += values[right]
+                right -= 1
+                res += 1
+        return res
+
+=== ext-remove-nodes-from-linked-list
+原题：2487 从链表中移除节点（链表）
+--- 卡 v1：🔀 变式 2「换成右边更大的数」  原题 一节车厢右边还有更大的数，就把它拆掉 → 改成 不拆了：把每节的数换成它右边第一个比它大的数，没有就换成 0
+题目：给你一条链表，车头是 `head`（至少一节），每节上都是正数。把每节车厢上的数，换成它右边（后面）第一个比它大的数；右边没有比它大的，就换成 0。车厢不拆也不挪，交出车头。
+答案代码：
+class Solution:
+    def replaceNextGreater(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        stack = []
+        node = head
+        while node is not None:
+            while stack and stack[-1].val < node.val:
+                smaller = stack.pop()
+                smaller.val = node.val
+            stack.append(node)
+            node = node.next
+        for waiting in stack:
+            waiting.val = 0
+        return head
+--- 卡 v7：🧭 方向练习 2「不开栈拆车厢」  原题 用栈放留下来的车厢，额外空间是 O(n) → 改成 不许开栈，额外空间只能是 O(1)：反转链表，从原来的车尾往前走，只留不小于最大值的，再反转回来
+题目：给你一条链表，把右边还有更大数的车厢都拆掉，交出剩下的链表（右边只有一样大的数，不用拆）。要求不能开栈或列表，额外空间只能是 O(1)，可以直接改链表的挂钩。
+答案代码：
+class Solution:
+    def removeNodes(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        prev = None
+        node = head
+        while node is not None:
+            next_node = node.next
+            node.next = prev
+            prev = node
+            node = next_node
+        head = prev
+        best = head.val
+        node = head
+        while node.next is not None:
+            if node.next.val < best:
+                node.next = node.next.next
+            else:
+                node = node.next
+                best = node.val
+        prev = None
+        node = head
+        while node is not None:
+            next_node = node.next
+            node.next = prev
+            prev = node
+            node = next_node
+        return prev
+--- 卡 u0：⬆️ 升级追问 1「至少大d才算更大」  原题 一节车厢右边还有更大的数，就把它拆掉；栈顶比现在这节小就放行 → 改成 不拆了：把每节的数换成右边第一个「至少比它大 `d`」的数，没有就换成 0
+题目：给你一条链表，车头是 `head`（至少一节），每节上都是正数，还有一个正整数 `d`。把每节车厢上的数，换成它右边（后面）第一个「至少比它大 `d`」的数；右边没有这样的数，就换成 0。车厢不拆也不挪，交出车头。
+答案代码：
+class Solution:
+    def replaceNextGreater(self, head: Optional[ListNode], d: int) -> Optional[ListNode]:
+        heap = []
+        node = head
+        index = 0
+        while node is not None:
+            while heap and heap[0][0] + d <= node.val:
+                smaller = heapq.heappop(heap)[2]
+                smaller.val = node.val
+            heapq.heappush(heap, (node.val, index, node))
+            index += 1
+            node = node.next
+        for waiting in heap:
+            waiting[2].val = 0
+        return head
+
+=== ext-insert-greatest-common-divisors-in-linked-list
+原题：2807 在链表中插入最大公约数（链表）
+--- 卡 v6：🧭 方向练习 1「合并不互质的车厢」  原题 遇到挨着的两节车厢，就在它俩中间插进一节新车厢，火车越变越长 → 改成 不插新车厢，改成合并：挨着的两节最大公约数大于 1 就并成一节，数字相加，火车越变越短
+题目：给你一列火车（链表），每节车厢装着一个正整数。从左到右看挨着的两节车厢（用它们最初装的数）：最大公约数大于 1，就算连在同一段。每一段合并成一节车厢，装的数是这一段所有数的和。交出合并后的火车。
+答案代码：
+import math
+
+
+class Solution:
+    def mergeNeighbors(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        current = head
+        last = head.val
+        while current.next is not None:
+            next_node = current.next
+
+            if math.gcd(last, next_node.val) > 1:
+                current.val += next_node.val
+                current.next = next_node.next
+            else:
+                current = next_node
+            last = next_node.val
+        return head
+--- 卡 v7：🧭 方向练习 2「双向链表插公约数」  原题 火车的车厢只有一个挂钩 `next`，只能从车头往后走 → 改成 每节车厢有 `prev` 和 `next` 两个挂钩，插一节要改四处挂钩，还要能从车尾往前读
+题目：给你一串数字 `vals`（至少一个）。先把它们接成一列双向的火车：每节车厢有 `val`、`next`（指向后一节）、`prev`（指向前一节）。然后在每两节挨着的车厢中间插进它俩的最大公约数。交出两串数：从车头一路 `next` 读下去，和从车尾一路 `prev` 读回来。
+答案代码：
+import math
+
+
+class Solution:
+    def insertGreatestCommonDivisors(self, vals: List[int]) -> List[List[int]]:
+        head = ListNode(vals[0])
+        head.prev = None
+        tail = head
+        for v in vals[1:]:
+            node = ListNode(v)
+            node.prev = tail
+            tail.next = node
+            tail = node
+
+        current = head
+        while current.next is not None:
+            next_node = current.next
+
+            middle = ListNode(math.gcd(current.val, next_node.val))
+            middle.prev = current
+            current.next = middle
+            middle.next = next_node
+            next_node.prev = middle
+            current = next_node
+
+        forward = []
+        node = head
+        while node is not None:
+            forward.append(node.val)
+            node = node.next
+        backward = []
+        node = tail
+        while node is not None:
+            backward.append(node.val)
+            node = node.prev
+        return [forward, backward]
+--- 卡 u0：⬆️ 升级追问 1「连环合并不互质」  原题 在每两节挨着的车厢中间插进一节最大公约数，火车越变越长 → 改成 不插了，改成合并：挨着的两节最大公约数大于 1 就并成一节（数字相加），并出的新数还要回头和左边继续比
+题目：给你一列火车（链表），每节车厢装一个正整数。每次找最靠左的一对挨着的车厢，只要装的数的最大公约数大于 1，就把它俩并成一节，数字相加。并出来的新数要接着和它左右的车厢比，一直并到所有挨着的两节都互质（最大公约数是 1）。交出最后的火车。
+答案代码：
+import math
+
+
+class Solution:
+    def mergeNeighbors(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        stack = []
+        current = head
+        while current is not None:
+            next_node = current.next
+
+            while stack and math.gcd(stack[-1].val, current.val) > 1:
+                current.val += stack.pop().val
+            stack.append(current)
+            current = next_node
+        for i in range(len(stack) - 1):
+            stack[i].next = stack[i + 1]
+        return stack[0]
+--- 卡 u1：⬆️ 升级追问 2「双向火车拿走指定节」  原题 火车只有一个挂钩 `next`，插完最大公约数就交出车头 → 改成 每节有 `prev` 和 `next`，插完后还要按 `removes` 一节一节拿走，每次拿走 O(1)，从车尾读回来
+题目：给你一串数 `vals`（至少一个）和一串要拿走的数 `removes`。先把 `vals` 接成双向火车（每节有 `val`、`next`、`prev`），在每两节挨着的车厢中间插进它俩的最大公约数。再按 `removes` 的顺序，每次拿走现在火车里值等于它的最靠前的一节（保证有）。每次拿走要 O(1)。交出从车尾一路 `prev` 读回来的数。
+答案代码：
+import math
+
+
+class Solution:
+    def insertGreatestCommonDivisors(self, vals: List[int], removes: List[int]) -> List[int]:
+        head = tail = ListNode(vals[0])
+        head.prev = None
+        for v in vals[1:]:
+            node = ListNode(v)
+            node.prev = tail
+            tail.next = node
+            tail = node
+
+        where = defaultdict(deque)
+        current = head
+        while current.next is not None:
+            next_node = current.next
+
+            middle = ListNode(math.gcd(current.val, next_node.val))
+            middle.prev = current
+            current.next = middle
+            middle.next = next_node
+            next_node.prev = middle
+            where[current.val].append(current)
+            where[middle.val].append(middle)
+            current = next_node
+        where[current.val].append(current)
+
+        for v in removes:
+            node = where[v].popleft()
+            if node.prev is not None:
+                node.prev.next = node.next
+            if node.next is not None:
+                node.next.prev = node.prev
+            else:
+                tail = node.prev
+
+        backward = []
+        while tail is not None:
+            backward.append(tail.val)
+            tail = tail.prev
+        return backward

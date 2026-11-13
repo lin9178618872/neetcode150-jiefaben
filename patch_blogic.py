@@ -21,6 +21,9 @@ CSS = r"""/* ---------- v169 🧠 宝宝题 2 逻辑清单 ---------- */
 :root{--lg-count:#C2410C;--lg-loop:#2563EB;--lg-dict:#7C3AED;--lg-best:#B45309;--lg-table:#0F766E;--lg-stack:#BE185D;--lg-heap:#4D7C0F;--lg-split:#0369A1;--lg-back:#9333EA;--lg-case:#B91C1C;--lg-ptr:#0891B2;--lg-rec:#A16207;--lg-find:#15803D}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--lg-count:#FB923C;--lg-loop:#60A5FA;--lg-dict:#A78BFA;--lg-best:#FBBF24;--lg-table:#2DD4BF;--lg-stack:#F472B6;--lg-heap:#A3E635;--lg-split:#38BDF8;--lg-back:#C084FC;--lg-case:#F87171;--lg-ptr:#22D3EE;--lg-rec:#FACC15;--lg-find:#4ADE80}}
 :root[data-theme="dark"]{--lg-count:#FB923C;--lg-loop:#60A5FA;--lg-dict:#A78BFA;--lg-best:#FBBF24;--lg-table:#2DD4BF;--lg-stack:#F472B6;--lg-heap:#A3E635;--lg-split:#38BDF8;--lg-back:#C084FC;--lg-case:#F87171;--lg-ptr:#22D3EE;--lg-rec:#FACC15;--lg-find:#4ADE80}
+:root{--lo-hash:#7C3AED;--lo-twoptr:#0891B2;--lo-window:#0D9488;--lo-prefix:#4F46E5;--lo-stack:#BE185D;--lo-bsearch:#2563EB;--lo-linked:#0369A1;--lo-tree:#15803D;--lo-graph:#A16207;--lo-graph2:#9A3412;--lo-heap:#4D7C0F;--lo-back:#9333EA;--lo-trie:#6D28D9;--lo-dp:#0F766E;--lo-greedy:#B45309;--lo-sort:#C2410C;--lo-math:#475569;--lo-bit:#B91C1C}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--lo-hash:#A78BFA;--lo-twoptr:#22D3EE;--lo-window:#2DD4BF;--lo-prefix:#818CF8;--lo-stack:#F472B6;--lo-bsearch:#60A5FA;--lo-linked:#38BDF8;--lo-tree:#4ADE80;--lo-graph:#FACC15;--lo-graph2:#FB923C;--lo-heap:#A3E635;--lo-back:#C084FC;--lo-trie:#C4B5FD;--lo-dp:#5EEAD4;--lo-greedy:#FBBF24;--lo-sort:#FDBA74;--lo-math:#CBD5E1;--lo-bit:#F87171}}
+:root[data-theme="dark"]{--lo-hash:#A78BFA;--lo-twoptr:#22D3EE;--lo-window:#2DD4BF;--lo-prefix:#818CF8;--lo-stack:#F472B6;--lo-bsearch:#60A5FA;--lo-linked:#38BDF8;--lo-tree:#4ADE80;--lo-graph:#FACC15;--lo-graph2:#FB923C;--lo-heap:#A3E635;--lo-back:#C084FC;--lo-trie:#C4B5FD;--lo-dp:#5EEAD4;--lo-greedy:#FBBF24;--lo-sort:#FDBA74;--lo-math:#CBD5E1;--lo-bit:#F87171}
 .lg{display:none;overflow:auto;min-height:0}
 .app[data-view="logic"] .main{display:none}
 .app[data-view="logic"] .lg{display:block}
@@ -87,7 +90,7 @@ sub('/* ---------- 入门基础 ---------- */\n.bs{display:none;', CSS + '/* ---
 
 JS = r"""/* ---------- v169 🧠 宝宝题 2 逻辑清单 (patch_blogic.py) ---------- */
 var LG = {src: null, lv: 'baby', pick: null, q: ''};
-var LG_LVS = {baby: ['① 🍼 宝宝题', '🍼', '宝宝题'], bb2: ['② 🍼 宝宝题 2', '🍼', '宝宝题 2'], brg: ['③ 🌉 过渡题', '🌉', '过渡题'], mini: ['④ 🧩 热身小题', '🧩', '热身小题']};
+var LG_LVS = {baby: ['① 🍼 宝宝题', '🍼', '宝宝题'], bb2: ['② 🍼 宝宝题 2', '🍼', '宝宝题 2'], brg: ['③ 🌉 过渡题', '🌉', '过渡题'], mini: ['④ 🧩 热身小题', '🧩', '热身小题'], star: ['⑤ ⭐ 高频变形题', '⭐', '高频变形题']};
 var LG_SRCS = {nc: 'NeetCode 150', carl: '代码随想录', ext: '接着刷'};
 var LG_TAGS = {
   count: ['数个数 / 累加', '碰到符合条件的就加 1，或者一路把数加起来。', '`count += 1`'],
@@ -106,55 +109,83 @@ var LG_TAGS = {
 };
 function lgData(){ return window.NC_LOGIC || {}; }
 function lgMd(s){ return esc(s).replace(/`([^`]+)`/g, '<code>$1</code>'); }
-function lgCount(s, lv){ const d = lgData(); return LISTS[s] ? LISTS[s].items.filter(p => d[p.id] && (!lv || d[p.id][lv])).length : 0; }
+var LG_TAGS_O = {
+  hash: ['字典 / 集合（哈希表）', '把见过的东西记进本子，下次一查就知道。', '`seen = {}`'],
+  twoptr: ['双指针', '两根手指从两头往中间走，或者一快一慢一起走。', '`left, right = 0, n - 1`'],
+  window: ['滑动窗口', '右边一格格扩，不合格了就从左边缩，守住一段连续的区间。', '`while 不合格: left += 1`'],
+  prefix: ['前缀和 / 前后缀', '先把「从头加到这里」的和算好，之后一减就得到一段。', '`pre[i + 1] = pre[i] + x`'],
+  stack: ['栈 / 单调栈 / 队列', '后放的先拿；单调栈帮你找「下一个更大的」。', '`stack.append(i)` / `stack.pop()`'],
+  bsearch: ['二分查找', '每次看中间，砍掉一半；也可以二分「答案」。', '`mid = (left + right) // 2`'],
+  linked: ['链表指针', '改 `next` 把节点接来接去，常用一个假的头节点。', '`cur.next = prev`'],
+  tree: ['树的递归 / 遍历', '左右子树交给更小的自己去算，再合起来。', '`f(root.left)`、`f(root.right)`'],
+  graph: ['图和网格搜索', 'DFS / BFS 走遍格子或图，数连通块，也用并查集。', '`for dr, dc in dirs:`'],
+  graph2: ['图的进阶算法', '拓扑排序、最短路、最小生成树。', '`heappop` + `dist`'],
+  heap: ['堆 / 优先队列', '随时拿出最小（或最大）的那个。', '`heappush` / `heappop`'],
+  back: ['回溯', '拿起 · 记下 · 放回，把所有组合试一遍。', '`append` → 递归 → `pop`'],
+  trie: ['字典树', '每个字母一层，单词沿着字母往下走。', '`node = node.children[c]`'],
+  dp: ['动态规划', '造一张表，每一格用前面的格子算出来。', '`dp[i] = … dp[i - 1] …`'],
+  greedy: ['贪心', '每一步都选眼前最好的，最后整体也最好。', '`farthest = max(farthest, i + x)`'],
+  sort: ['排序 / 区间', '先排好序再扫一遍；区间按开头排好再合并。', '`intervals.sort()`'],
+  math: ['数学 / 模拟', '照规则一步步算，或者用一个公式。', '`n % 10`、`n // 10`'],
+  bit: ['位运算', '异或、与、移位，直接在二进制上做事。', '`x ^ y`、`n & 1`']
+};
+/** v171 ⭐ 高频变形题 cards (keys v0…, u0…) use the 18 types of the 原题逻辑清单; the other steps the 13 card types */
+function lgStarKey(k){ return /^[vu]\d+$/.test(k); }
+function lgTags(lv){ return lv === 'star' || lgStarKey(lv) ? LG_TAGS_O : LG_TAGS; }
+function lgCol(lv, t){ return 'var(' + (lv === 'star' || lgStarKey(lv) ? '--lo-' : '--lg-') + t + ')'; }
+/** the [tag, how, title, one] entries of one problem for one step (⭐: one per card) */
+function lgEntries(e, lv){ if (!e) return []; return lv === 'star' ? Object.keys(e).filter(lgStarKey).map(k => e[k]) : (e[lv] ? [e[lv]] : []); }
+function lgCount(s, lv){ const d = lgData(); return LISTS[s] ? LISTS[s].items.filter(p => d[p.id] && (!lv || lgEntries(d[p.id], lv).length)).length : 0; }
 /** the new heading on top of the problem list of NeetCode 150 / 代码随想录 / 接着刷 */
 function lgSideHTML(){
   if (!LG_SRCS[S.list]) return '';
   const n = lgCount(S.list); if (!n) return '';
   return '<section class="cat lg-side"><div class="cat-h"><h2>🧠 逻辑清单</h2><span class="cnt">13 种逻辑</span></div><ol>' +
-    '<li><a class="row" href="#/logic"><span class="nm">宝宝题、宝宝题 2、过渡题、热身小题各用了什么逻辑<span class="cn">' + n + ' 题 · 每张卡一句大白话，按 13 种逻辑分好</span></span></a></li></ol></section>';
+    '<li><a class="row" href="#/logic"><span class="nm">宝宝题、宝宝题 2、过渡题、热身小题、高频变形题各用了什么逻辑<span class="cn">' + n + ' 题 · 每张卡一句大白话，按种类分好</span></span></a></li></ol></section>';
 }
-/** on a 🍼 宝宝题 / 🍼 宝宝题 2 / 🌉 过渡题 / 🧩 热身小题 card's answer */
+/** on a 🍼 宝宝题 / 🍼 宝宝题 2 / 🌉 过渡题 / 🧩 热身小题 / ⭐ 高频变形题 card's answer */
 function blogicCardHTML(p, lv){
-  const v = (lgData()[p.id] || {})[lv]; if (!v || !LG_TAGS[v[0]]) return '';
-  return '<div class="blg" style="--tc:var(--lg-' + v[0] + ')"><p class="blg-h"><b>🧠 用了什么逻辑</b><span class="lg-tag"><i class="lg-dot"></i>' + esc(LG_TAGS[v[0]][0]) + '</span></p>' +
-    '<p class="blg-how">' + lgMd(v[1]) + '</p><a class="blg-more" href="#/logic/' + lv + '">看这个题单所有' + LG_LVS[lv][2] + '的逻辑清单 →</a></div>';
+  const v = (lgData()[p.id] || {})[lv], T = lgTags(lv); if (!v || !T[v[0]]) return '';
+  const step = lgStarKey(lv) ? 'star' : lv;
+  return '<div class="blg" style="--tc:' + lgCol(lv, v[0]) + '"><p class="blg-h"><b>🧠 用了什么逻辑</b><span class="lg-tag"><i class="lg-dot"></i>' + esc(T[v[0]][0]) + '</span></p>' +
+    '<p class="blg-how">' + lgMd(v[1]) + '</p><a class="blg-more" href="#/logic/' + step + '">看这个题单所有' + LG_LVS[step][2] + '的逻辑清单 →</a></div>';
 }
 function renderLogic(){
   const el = document.getElementById('lg'); if (!el) return;
   if (!LG_SRCS[LG.src] || !lgCount(LG.src)) LG.src = LG_SRCS[S.list] && lgCount(S.list) ? S.list : 'nc';
   if (!LG_LVS[LG.lv] || !lgCount(LG.src, LG.lv)) LG.lv = 'baby';
-  const D = lgData(), src = LG.src, lv = LG.lv, d = {};
-  Object.keys(D).forEach(id => { if (D[id][lv]) d[id] = D[id][lv]; });
-  const cats = (ALL_CATS[src] || []).map(c => ({name: c.name, items: c.items.filter(p => d[p.id])})).filter(c => c.items.length);
-  const all = [].concat(...cats.map(c => c.items)), counts = {};
-  all.forEach(p => { const t = d[p.id][0]; counts[t] = (counts[t] || 0) + 1; });
-  const order = Object.keys(LG_TAGS).sort((a, b) => (counts[b] || 0) - (counts[a] || 0));
-  const top = order.slice(0, 4).map(t => LG_TAGS[t][0].split(/[ /（]/)[0]).join('、');
+  const D = lgData(), src = LG.src, lv = LG.lv, T = lgTags(lv), unit = lv === 'star' ? '张' : '题';
+  const cats = (ALL_CATS[src] || []).map(c => ({name: c.name, items: c.items.filter(p => lgEntries(D[p.id], lv).length)})).filter(c => c.items.length);
+  const counts = {}; let total = 0;
+  cats.forEach(c => c.items.forEach(p => lgEntries(D[p.id], lv).forEach(v => { counts[v[0]] = (counts[v[0]] || 0) + 1; total++; })));
+  const order = Object.keys(T).sort((a, b) => (counts[b] || 0) - (counts[a] || 0));
+  const top = order.slice(0, 4).map(t => T[t][0].split(/[ /（]/)[0]).join('、');
+  const row = (p, v) => '<a class="lg-row" href="#/' + p.id + '" data-tag="' + v[0] + '" data-key="' + esc(((p.n || '') + ' ' + (p.cn || '') + ' ' + p.name + ' ' + v[2]).toLowerCase()) + '">' +
+    '<span class="lg-o"><span class="lg-no">' + (p.n ? '#' + esc(String(p.n)) : '') + '</span><b>' + esc(p.cn || p.name) + '</b></span>' +
+    '<span class="lg-t"><b>' + LG_LVS[lv][1] + ' ' + esc(v[2]) + '</b><span>' + esc(v[3]) + '</span></span>' +
+    '<span class="lg-h" style="--tc:' + lgCol(lv, v[0]) + '"><span class="lg-tag"><i class="lg-dot"></i>' + esc(T[v[0]] ? T[v[0]][0] : v[0]) + '</span><span>' + lgMd(v[1]) + '</span></span></a>';
   el.innerHTML = '<div class="lg-wrap">' +
     '<header class="lg-head"><h2>🧠 逻辑清单</h2>' +
-      '<p>每道原题前面有四级练习卡：🍼 宝宝题 → 🍼 宝宝题 2 → 🌉 过渡题 → 🧩 热身小题。这里把<b>每张卡的答案用了什么逻辑</b>，一张一句大白话写出来，再归成 13 种常见逻辑。先选题单，再选第几级；点一行就打开那道题。</p>' +
+      '<p>每道原题前面有四级练习卡：🍼 宝宝题 → 🍼 宝宝题 2 → 🌉 过渡题 → 🧩 热身小题，原题后面还有 ⭐ 高频变形题。这里把<b>每张卡的答案用了什么逻辑</b>，一张一句大白话写出来，再分好类（练习卡 13 种，高频变形题用原题的 18 种）。先选题单，再选哪一级；点一行就打开那道题。</p>' +
       '<div class="lg-tabs" role="tablist" aria-label="选题单">' + Object.keys(LG_SRCS).filter(s => lgCount(s)).map(s =>
         '<button type="button" role="tab" data-lgsrc="' + s + '" aria-selected="' + (s === src) + '">' + esc(LG_SRCS[s]) + '<span>' + lgCount(s) + '</span></button>').join('') + '</div>' +
-      '<div class="lg-lvs" role="tablist" aria-label="选第几级">' + Object.keys(LG_LVS).filter(k => lgCount(src, k)).map(k =>
+      '<div class="lg-lvs" role="tablist" aria-label="选哪一级">' + Object.keys(LG_LVS).filter(k => lgCount(src, k)).map(k =>
         '<button type="button" role="tab" data-lglv="' + k + '" aria-selected="' + (k === lv) + '">' + LG_LVS[k][0] + '</button>').join('') + '</div>' +
     '</header>' +
-    '<section class="lg-sec"><h3>13 种逻辑<small>点一张卡，下面只看用这种逻辑的题</small></h3><div class="lg-cards">' +
-      '<button type="button" class="lg-c all" data-lgtag="all" aria-pressed="true"><span class="lg-ct"><i class="lg-dot"></i><b>全部逻辑</b><em>' + all.length + ' 题</em></span>' +
-        '<span class="lg-say">按主题看全部 ' + all.length + ' 题。用得最多的是' + esc(top) + '。</span></button>' +
-      order.map(t => '<button type="button" class="lg-c" data-lgtag="' + t + '" aria-pressed="false" style="--tc:var(--lg-' + t + ')"' + (counts[t] ? '' : ' disabled') + '>' +
-        '<span class="lg-ct"><i class="lg-dot"></i><b>' + esc(LG_TAGS[t][0]) + '</b><em>' + (counts[t] || 0) + ' 题</em></span>' +
-        '<span class="lg-say">' + lgMd(LG_TAGS[t][1]) + '</span><span>' + lgMd(LG_TAGS[t][2]) + '</span></button>').join('') +
+    '<section class="lg-sec"><h3>' + Object.keys(T).length + ' 种逻辑<small>点一张卡，下面只看用这种逻辑的' + (lv === 'star' ? '卡' : '题') + '</small></h3><div class="lg-cards">' +
+      '<button type="button" class="lg-c all" data-lgtag="all" aria-pressed="true"><span class="lg-ct"><i class="lg-dot"></i><b>全部逻辑</b><em>' + total + ' ' + unit + '</em></span>' +
+        '<span class="lg-say">按主题看全部 ' + total + ' ' + unit + '。用得最多的是' + esc(top) + '。</span></button>' +
+      order.map(t => '<button type="button" class="lg-c" data-lgtag="' + t + '" aria-pressed="false" style="--tc:' + lgCol(lv, t) + '"' + (counts[t] ? '' : ' disabled') + '>' +
+        '<span class="lg-ct"><i class="lg-dot"></i><b>' + esc(T[t][0]) + '</b><em>' + (counts[t] || 0) + ' ' + unit + '</em></span>' +
+        '<span class="lg-say">' + lgMd(T[t][1]) + '</span><span>' + lgMd(T[t][2]) + '</span></button>').join('') +
     '</div></section>' +
     '<div class="lg-tools"><input type="search" id="lgQ" placeholder="搜题号或题名，比如 1、两数之和、括号" autocomplete="off" aria-label="搜题号或题名">' +
       '<button type="button" id="lgClear" hidden>看全部</button><span class="lg-st" id="lgSt"></span></div>' +
-    '<div class="lg-topics" id="lgTopics">' + cats.map(c => '<section class="lg-topic"><h3>' + esc(c.name) + '<small><span class="lg-cnt">' + c.items.length + '</span> 题</small></h3><div class="lg-list">' +
-      c.items.map(p => { const v = d[p.id]; return '<a class="lg-row" href="#/' + p.id + '" data-tag="' + v[0] + '" data-key="' + esc(((p.n || '') + ' ' + (p.cn || '') + ' ' + p.name + ' ' + v[2]).toLowerCase()) + '">' +
-        '<span class="lg-o"><span class="lg-no">' + (p.n ? '#' + esc(String(p.n)) : '') + '</span><b>' + esc(p.cn || p.name) + '</b></span>' +
-        '<span class="lg-t"><b>' + LG_LVS[lv][1] + ' ' + esc(v[2]) + '</b><span>' + esc(v[3]) + '</span></span>' +
-        '<span class="lg-h" style="--tc:var(--lg-' + v[0] + ')"><span class="lg-tag"><i class="lg-dot"></i>' + esc(LG_TAGS[v[0]] ? LG_TAGS[v[0]][0] : v[0]) + '</span><span>' + lgMd(v[1]) + '</span></span></a>'; }).join('') +
-      '</div></section>').join('') + '<p class="lg-empty" id="lgEmpty" hidden>没有找到这样的题，换个词试试。</p></div>' +
+    '<div class="lg-topics" id="lgTopics">' + cats.map(c => '<section class="lg-topic"><h3>' + esc(c.name) + '<small><span class="lg-cnt"></span> ' + unit + '</small></h3><div class="lg-list">' +
+      c.items.map(p => lgEntries(D[p.id], lv).map(v => row(p, v)).join('')).join('') +
+      '</div></section>').join('') + '<p class="lg-empty" id="lgEmpty" hidden>没有找到，换个词试试。</p></div>' +
   '</div>';
+  LG.total = total; LG.unit = unit;
   document.getElementById('lgQ').value = LG.q;
   lgApply();
 }
@@ -168,10 +199,10 @@ function lgApply(){
   });
   document.getElementById('lgEmpty').hidden = shown > 0;
   el.querySelectorAll('.lg-c').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lgtag === (LG.pick || 'all'))));
-  const filtered = LG.pick || words, total = lgCount(LG.src, LG.lv);
+  const filtered = LG.pick || words, T = lgTags(LG.lv);
   document.getElementById('lgClear').hidden = !filtered;
-  document.getElementById('lgClear').textContent = '看全部 ' + total + ' 题';
-  document.getElementById('lgSt').textContent = filtered ? '找到 ' + shown + ' 题' + (LG.pick ? '（' + LG_TAGS[LG.pick][0] + '）' : '') : '共 ' + total + ' 题';
+  document.getElementById('lgClear').textContent = '看全部 ' + LG.total + ' ' + LG.unit;
+  document.getElementById('lgSt').textContent = filtered ? '找到 ' + shown + ' ' + LG.unit + (LG.pick ? '（' + T[LG.pick][0] + '）' : '') : '共 ' + LG.total + ' ' + LG.unit;
 }
 document.addEventListener('click', e => {
   const lg = e.target.closest && e.target.closest('#lg'); if (!lg) return;
@@ -209,6 +240,6 @@ sub("$('#list').innerHTML = html || emptyHTML();",
     "$('#list').innerHTML = (typeof lgSideHTML === 'function' ? lgSideHTML() : '') + (html || emptyHTML());")
 # on the 🍼 宝宝题 2 card's answer, after its 🎯 line
 sub("(/^(baby|bb2|brg)$/.test(lv) && m.link && m.link.text ? '<p class=\"mini-bridge baby-link-a\"><span>🎯 原题里的这一步</span>' + fmtEx(m.link.text) + '</p>' : '') +",
-    "(/^(baby|bb2|brg)$/.test(lv) && m.link && m.link.text ? '<p class=\"mini-bridge baby-link-a\"><span>🎯 原题里的这一步</span>' + fmtEx(m.link.text) + '</p>' : '') +\n      (/^(baby|bb2|brg|mini)$/.test(lv) ? blogicCardHTML(p, lv) : '') +")
+    "(/^(baby|bb2|brg)$/.test(lv) && m.link && m.link.text ? '<p class=\"mini-bridge baby-link-a\"><span>🎯 原题里的这一步</span>' + fmtEx(m.link.text) + '</p>' : '') +\n      (/^(baby|bb2|brg|mini|[vu]\\d+)$/.test(lv) ? blogicCardHTML(p, lv) : '') +")
 open('template.html', 'w', encoding='utf-8').write(t)
 print('patch_blogic: 🧠 逻辑清单 (list heading, #/logic with 4 steps, card line on 宝宝题 / 宝宝题 2 / 过渡题 / 热身小题)')
