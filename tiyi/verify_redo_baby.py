@@ -32,8 +32,11 @@ if __name__ == '__main__':
         if e.get('fn') == it['old_fn']: errs.append('函数名要换一个新的（不能再叫 %s）' % it['old_fn'])
         if norm(e.get('code')) == norm(it['old_code']): errs.append('还是旧的那张宝宝题')
         if norm(e.get('code')) == norm(it['bb2_code']): errs.append('和宝宝题 2 一模一样')
+        body = lambda x: [l for l in lines(x) if not l.startswith('def ')]
+        sb = difflib.SequenceMatcher(None, '\n'.join(body(e.get('code'))), '\n'.join(body(it['bb2_code']))).ratio()
+        if sb >= 0.5: errs.append('和 🍼 宝宝题 2 的代码太像（相似度 %.2f，要小于 0.5）——两张卡要练不同的本事' % sb)   # v181
         # 🧩 mini2: code kept, b2m against the new baby, baby_s2 new
-        old_m2 = J('baby_old_v176/mini2__%s.json' % pid)
+        old_m2 = J(it.get('bak', 'baby_old_v176') + '/mini2__%s.json' % pid)
         if {k: v for k, v in m2.items() if k not in ('b2m', 'baby_s2')} != {k: v for k, v in old_m2.items() if k not in ('b2m', 'baby_s2')}:
             errs.append('mini2 里只能改 b2m 和 baby_s2')
         rows = (m2.get('b2m') or {}).get('rows')
@@ -46,7 +49,7 @@ if __name__ == '__main__':
         zh(errs, 'bb2 baby_bridge', b2.get('baby_bridge'), 15, 220)
         if (b2.get('baby_bridge') or '').strip() == it['bb2_bb_old'].strip(): errs.append('宝宝题 2 的 baby_bridge 要改成从新宝宝题讲起')
         # 🤔 cwhy baby against the new code; other cards untouched
-        old_cw, old_ca = J('baby_old_v176/cwhy__%s.json' % pid), J('baby_old_v176/canim__%s.json' % pid)
+        old_cw, old_ca = J(it.get('bak', 'baby_old_v176') + '/cwhy__%s.json' % pid), J(it.get('bak', 'baby_old_v176') + '/canim__%s.json' % pid)
         verify_cwhy.card = lambda p, lv, _e=e: _e if lv == 'baby' else None
         cwb = (cw.get('cards') or {}).get('baby')
         errs += ['🤔：' + x for x in verify_cwhy.check(pid, 'baby', cwb)][:3]

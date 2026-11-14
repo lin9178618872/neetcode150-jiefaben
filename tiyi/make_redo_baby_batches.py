@@ -11,13 +11,15 @@ from evo_common import main_sol
 def lines(c): return [l.strip() for l in (c or '').split('\n') if l.strip() and not l.strip().startswith('#') and not l.strip().startswith('class ')]
 def maxl(ol): return max(2, int(ol * 0.5))
 J = lambda f: json.load(open(os.path.join(HERE, f), encoding='utf-8'))
+# v181: `make_redo_baby_batches.py LIST BACKUP PREFIX` (redo_baby2_list.json baby_old_v180 rbc)
+LIST, BAK, PRE = sys.argv[1:4] if len(sys.argv) > 3 else ('redo_baby_list.json', 'baby_old_v176', 'rbb')
 if __name__ == '__main__':
-    todo = J('redo_baby_list.json'); pd = {p['id']: p for p in page_data()}
+    todo = J(LIST); pd = {p['id']: p for p in page_data()}
     for k, i in enumerate(range(0, len(todo), 4)):
-        name = 'rbb_%d' % (k + 1); txt, meta = [], []
+        name = '%s_%d' % (PRE, k + 1); txt, meta = [], []
         for pid in todo[i:i + 4]:
             p = pd[pid]; t, m = block(p)
-            ob, m2, b2 = J('baby_old_v176/baby2__%s.json' % pid), J('mini2/%s.json' % pid), J('bb2/%s.json' % pid)
+            ob, m2, b2 = J(BAK + '/baby2__%s.json' % pid), J('mini2/%s.json' % pid), J('bb2/%s.json' % pid)
             ol = len(lines(main_sol(p)['c'])); mx = maxl(ol)
             t += ('--- 旧的 🍼 宝宝题「%s」（几乎就是原题，要整张重写；函数名不能再用 %s）\n```python\n%s\n```\n'
                   '--- 🍼 宝宝题 2「%s」（第 ② 级，不要改它的代码；只改它的 baby_bridge：从你的新宝宝题怎么走到它）\n```python\n%s\n```\n它现在的 baby_bridge：%s\n'
@@ -27,7 +29,7 @@ if __name__ == '__main__':
                   m2['title'], pid, m2['code'].rstrip(), m2.get('baby_s2', ''), mx, ol, len(lines(b2['code'])))
             txt.append(t)
             m.update({'orig_lines': ol, 'max_lines': mx, 'old_fn': ob['fn'], 'old_code': ob['code'], 'bb2_code': b2['code'],
-                      'bb2_bb_old': b2.get('baby_bridge', ''), 's2_old': m2.get('baby_s2', ''), 'mini_code': m2['code']})
+                      'bb2_bb_old': b2.get('baby_bridge', ''), 's2_old': m2.get('baby_s2', ''), 'mini_code': m2['code'], 'bak': BAK})
             meta.append(m)
         open(os.path.join(HERE, 'in_redo_baby', name + '.txt'), 'w', encoding='utf-8').write(''.join(txt))
         json.dump(meta, open(os.path.join(HERE, 'in_redo_baby', name + '.json'), 'w', encoding='utf-8'), ensure_ascii=False)
