@@ -20,6 +20,7 @@ SECS = [
     ('bb2', '② 🍼 宝宝题 2', '.mini.lv-bb2', None),
     ('brg', '③ 🌉 过渡题', '.mini.lv-brg', None),
     ('mini', '④ 🧩 热身小题', None, None),
+    ('skip', '💡 热身小题要不要做（提示）', '.skip-hint', None),
     ('mid', '🧗 进阶小题', '.mini.lv-mid', None),
     ('tiyi', '📖 题目在说什么', '.tiyi', None),
     ('ostmt', '📄 原题题目', '.ostmt', None),
