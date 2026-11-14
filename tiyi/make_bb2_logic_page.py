@@ -33,6 +33,7 @@ if __name__ == '__main__':
     from common import page_data
     from make_sv_batches import stars
     BB2, CL, SV, OL = load_dir('bb2_logic'), load_dir('card_logic'), load_dir('star_logic'), load_dir('orig_logic')
+    BABY = load_dir('baby_logic')   # v177: the rewritten 宝宝题 (baby_logic/redo_rbb_N.json) win over card_logic
     BRG = load_dir('brg_logic')   # v176: the rewritten 过渡题 (brg_logic/redo_rb_N.json) win over card_logic
     rows, site, missing = [], {}, Counter()
     for p in page_data():
@@ -41,6 +42,7 @@ if __name__ == '__main__':
             # v175: the rewritten 宝宝题 2 (bb2_logic/redo_rd_N.json, loaded last) win over HOW / the first batches
             if lv == 'bb2': v = BB2.get(p['id']) or (HOW.get(int(p['n'])) if p['src'] == 'nc' else None)
             elif lv == 'brg' and BRG.get(p['id']): v = BRG[p['id']]
+            elif lv == 'baby' and BABY.get(p['id']): v = BABY[p['id']]
             else: v = (CL.get(p['id']) or {}).get(lv)
             m = card(p, lv)
             if not m: continue

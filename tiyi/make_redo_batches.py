@@ -7,10 +7,11 @@ from common import page_data
 from make_step2_batches import block
 def lines(c): return [l.strip() for l in (c or '').split('\n') if l.strip() and not l.strip().startswith('#') and not l.strip().startswith('class ')]
 if __name__ == '__main__':
-    todo = {x['id'] for x in json.load(open(os.path.join(HERE, 'redo_bb2_list.json'), encoding='utf-8'))}
+    # v177: `make_redo_batches.py NAME id…` makes one batch of those ids (128 longest-consecutive-sequence: 「128的宝宝题2都改了吧，太长了」)
+    todo = set(sys.argv[2:]) if len(sys.argv) > 2 else {x['id'] for x in json.load(open(os.path.join(HERE, 'redo_bb2_list.json'), encoding='utf-8'))}
     ps = [p for p in page_data() if p['id'] in todo]
     for k, i in enumerate(range(0, len(ps), 5)):
-        name = 'rd_%d' % (k + 1); txt, meta = [], []
+        name = sys.argv[1] if len(sys.argv) > 2 else 'rd_%d' % (k + 1); txt, meta = [], []
         for p in ps[i:i + 5]:
             t, m = block(p)
             old = json.load(open(os.path.join(HERE, 'bb2', p['id'] + '.json'), encoding='utf-8'))
