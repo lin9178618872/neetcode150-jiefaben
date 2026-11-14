@@ -1,0 +1,71 @@
+<script>
+/* v182 👁 显示设置: the panel lists every block, 「隐藏」 hides a block on every problem and leaves a 「显示 …」 row, that row and the
+   ladder open it for this problem only, the next problem starts hidden again, 热身小题 / 一题多变 follow the panel, 全部显示 / 恢复,
+   remembered in ls secVis. ?shot=panel | ph for screenshots */
+(async function(){
+  const wait = ms => new Promise(r => setTimeout(r, ms)), T = window.__T, q = new URLSearchParams(location.search);
+  const out = {errs: [], ok: [], bad: []};
+  window.addEventListener('error', e => out.errs.push(String(e.message)));
+  try { localStorage.removeItem('nc150.secVis'); } catch (e) {}
+  for (let k = 0; k < 300 && !(T && T.curP); k++) await wait(10);
+  if (T.nbSet) T.nbSet(false);
+  await wait(200);
+  const chk = (c, m) => (c ? out.ok : out.bad).push(m);
+  const go = async id => { location.hash = '#/' + id; for (let k = 0; k < 100 && T.curP().id !== id; k++) await wait(10); await wait(400); };
+  const vis = sel => { const e = document.querySelector('#detail .sheet>' + sel); return !!(e && e.getClientRects().length); };
+  const ph = k => vis('.sv-ph[data-k="' + k + '"]');
+  const click = el => { if (el) el.click(); return !!el; };
+  const seg = (k, v) => click(document.querySelector('#svPanel .sv-seg button[data-k="' + k + '"][data-v="' + v + '"]'));
+  const stored = () => { try { return JSON.parse(localStorage.getItem('nc150.secVis') || '{}'); } catch (e) { return {}; } };
+  try {
+    await go('trapping-rain-water');
+    chk(!!document.getElementById('svBtn'), 'top-bar button 👁 显示设置 is there');
+    chk(vis('.mini.lv-bb2') && !ph('bb2'), 'by default 宝宝题 2 shown, no 显示 row');
+    chk(!vis('.mini.lv-mini'), 'by default 热身小题 hidden (v174)');
+    click(document.getElementById('svBtn')); await wait(100);
+    const pan = document.getElementById('svPanel');
+    chk(pan && !pan.hidden, 'button opens the panel');
+    chk(document.querySelectorAll('#svPanel .sv-row').length === 20, 'panel lists 20 blocks (' + document.querySelectorAll('#svPanel .sv-row').length + ')');
+    chk(!!document.querySelector('#svPanel .sv-seg button[data-k="mini"][data-v="hide"][aria-pressed="true"]'), 'panel shows 热身小题 as 隐藏');
+    if (q.get('shot') === 'panel') { seg('bb2', 'hide'); seg('mmap', 'hide'); await wait(100); throw 'shot'; }
+    seg('bb2', 'hide'); await wait(150);
+    chk(!vis('.mini.lv-bb2') && ph('bb2'), '隐藏 宝宝题 2 → card gone, 显示 row in its place');
+    chk(stored().bb2 === 'hide', 'remembered in ls secVis');
+    chk(!!document.querySelector('#svPanel .sv-row.off .sv-seg button[data-k="bb2"]'), 'panel row greyed');
+    seg('sols', 'hide'); seg('ask', 'hide'); await wait(150);
+    chk(!vis('.sols') && ph('sols'), '隐藏 我的解法 works');
+    chk(!vis('.ask-open') && !vis('.ask') && ph('ask'), '隐藏 问 Claude hides its button and box');
+    click(document.getElementById('svDone')); await wait(100);
+    chk(pan.hidden, '好了 closes the panel');
+    if (q.get('shot') === 'ph') { document.querySelector('#detail .sv-ph[data-k="bb2"]').scrollIntoView({block: 'center'}); window.scrollBy(0, -60); throw 'shot'; }
+    click(document.querySelector('#detail .sv-ph-b[data-k="bb2"]')); await wait(200);
+    chk(vis('.mini.lv-bb2') && !ph('bb2'), '显示 row opens 宝宝题 2 for this problem');
+    chk(!!document.querySelector('#dtoc') , 'toc still there');
+    await go('two-integer-sum');
+    chk(!vis('.mini.lv-bb2') && ph('bb2'), 'next problem: 宝宝题 2 hidden again');
+    chk(!vis('.sols') && ph('sols'), 'next problem: 我的解法 hidden again');
+    click(document.querySelector('#detail .mini.lv-baby .mini-steps .ms[data-go="bb2"]')); await wait(400);
+    chk(vis('.mini.lv-bb2'), 'ladder ② opens it');
+    click(document.getElementById('svBtn')); await wait(80);
+    seg('mini', 'show'); await wait(150);
+    chk(vis('.mini.lv-mini'), '热身小题 set to 显示 → shown');
+    await go('valid-sudoku');
+    chk(vis('.mini.lv-mini'), 'and stays shown on the next problem');
+    seg('vary', 'show'); await wait(150);
+    chk(document.documentElement.classList.contains('hide-vary') === false, '一题多变 显示 → html.hide-vary off');
+    click(document.getElementById('svAll')); await wait(150);
+    chk(vis('.sols') && vis('.mini.lv-bb2') && !document.querySelector('#detail .sv-ph') , '全部显示 → everything back, no 显示 rows');
+    click(document.getElementById('svReset')); await wait(150);
+    chk(!vis('.mini.lv-mini') && document.documentElement.classList.contains('hide-vary') && vis('.sols'), '恢复 → 热身小题 / 一题多变 hidden, the rest shown');
+    chk(JSON.stringify(stored()) === '{"mini":"hide"}', '恢复 stored ' + JSON.stringify(stored()));
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})); await wait(80);
+    chk(pan.hidden, 'Esc closes the panel');
+    // zt problem (no 宝宝题 2): no stray rows
+    seg('bb2', 'hide');
+    const zt = T.DATA.find(p => p.src === 'zt');
+    if (zt) { await go(zt.id); chk(!ph('bb2'), 'a 大厂真题 problem (no 宝宝题 2) shows no 显示 宝宝题 2 row'); }
+    click(document.getElementById('svBtn')); await wait(50); click(document.getElementById('svReset')); click(document.getElementById('svDone'));
+  } catch (x) { if (x !== 'shot') out.errs.push('test: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); }
+  const pre = document.createElement('pre'); pre.id = 'testout'; pre.style.display = 'none'; pre.textContent = 'TESTOUT' + JSON.stringify(out) + 'TESTEND'; document.body.appendChild(pre);
+})();
+</script>
