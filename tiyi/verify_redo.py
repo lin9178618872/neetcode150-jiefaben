@@ -1,7 +1,7 @@
 """verify_redo.py in_redo/<name>.json: the rewritten 🍼 宝宝题 2 (tiyi/bb2/<id>.json) passes the card checks of verify_step2 except
 「longer than the baby」, AND is small: at most max_lines lines (60% of the original, at least 3), code similarity to the original < 0.5,
 not longer than the 宝宝题, a NEW function name (old drafts get cleared), not the old card; plus its 逻辑清单 entry in
-bb2_logic/redo_<name>.json {id: [tag, how]} (13 types, 12–95 chars, ends with 。, backticked snippets are in the code)"""
+bb2_logic/redo_<name>.json {id: [tag, how]}; v179 items with diff_baby must also differ from the 宝宝题 (body similarity < 0.5, not the same original lines) (13 types, 12–95 chars, ends with 。, backticked snippets are in the code)"""
 import difflib, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import verify_step2 as vs
@@ -27,6 +27,14 @@ if __name__ == '__main__':
         if sim >= 0.5: errs.append('和原题的代码太像（相似度 %.2f，要小于 0.5）' % sim)
         if e.get('fn') == it['old_fn']: errs.append('函数名要换一个新的（不能再叫 %s）' % it['old_fn'])
         if vs.norm(e.get('code')) == vs.norm(it['old_code']): errs.append('还是旧的那张卡')
+        if it.get('diff_baby'):   # v179 (rx_N): the old 宝宝题 2 practised the same thing as the 宝宝题 — the new one must be a different skill
+            bb = json.load(open(os.path.join(HERE, 'baby2', it['id'] + '.json'), encoding='utf-8'))
+            body = lambda x: [l for l in lines(x) if not l.startswith('def ')]
+            sb = difflib.SequenceMatcher(None, '\n'.join(body(e.get('code'))), '\n'.join(body(bb.get('code')))).ratio()
+            if sb >= 0.5: errs.append('和 🍼 宝宝题的代码太像（相似度 %.2f，要小于 0.5）——要练另一样本事' % sb)
+            sl = it['sol'].split('\n')
+            lt = lambda c: {sl[i - 1].strip() for i in ((c.get('link') or {}).get('lines') or []) if 0 < i <= len(sl)}
+            if lt(e) and lt(e) == lt(bb): errs.append('link.lines 和 🍼 宝宝题练的是原题同一行——要练另一行')
         v = logic.get(it['id'])
         if not (isinstance(v, list) and len(v) == 2 and v[0] in TAGS and isinstance(v[1], str) and 12 <= len(v[1]) <= 95 and v[1].endswith('。') and v[1].count('`') % 2 == 0):
             errs.append('逻辑清单 bb2_logic/redo_%s.json 里没有合格的 [种类, 一句话]' % name)
