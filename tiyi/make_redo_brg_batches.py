@@ -8,15 +8,17 @@ from common import page_data
 from make_step2_batches import block
 def lines(c): return [l.strip() for l in (c or '').split('\n') if l.strip() and not l.strip().startswith('#') and not l.strip().startswith('class ')]
 def maxl(ol): return max(3, int(ol * 0.7))
+# v178: `make_redo_brg_batches.py LIST BACKUP PREFIX` (redo_brg2_list.json brg_old_v177 rc: the 16 whose 宝宝题 2 shrank in v175/v177 and whose 过渡题 is as long as the 热身小题)
+LIST, OLD, PRE = (sys.argv[1:4] if len(sys.argv) > 3 else ('redo_brg_list.json', 'brg_old_v175', 'rb'))
 if __name__ == '__main__':
-    todo = [x['id'] for x in json.load(open(os.path.join(HERE, 'redo_brg_list.json'), encoding='utf-8'))]
+    todo = [x['id'] for x in json.load(open(os.path.join(HERE, LIST), encoding='utf-8'))]
     pd = {p['id']: p for p in page_data()}; ps = [pd[i] for i in todo]
     os.makedirs(os.path.join(HERE, 'in_redo_brg'), exist_ok=True)
     for k, i in enumerate(range(0, len(ps), 5)):
-        name = 'rb_%d' % (k + 1); txt, meta = [], []
+        name = '%s_%d' % (PRE, k + 1); txt, meta = [], []
         for p in ps[i:i + 5]:
             t, m = block(p)
-            old = json.load(open(os.path.join(HERE, 'brg_old_v175', p['id'] + '.json'), encoding='utf-8'))
+            old = json.load(open(os.path.join(HERE, OLD, p['id'] + '.json'), encoding='utf-8'))
             b2 = json.load(open(os.path.join(HERE, 'bb2', p['id'] + '.json'), encoding='utf-8'))
             ol = len(lines(m['sol'])); mx = maxl(ol)
             t += ('--- 🍼 宝宝题 2「%s」（第 ② 级，不要改它的代码；只改它的 bridge 字段，让它说怎么用到你的新过渡题）\n```python\n%s\n```\n它现在的 bridge：%s\n\n'
