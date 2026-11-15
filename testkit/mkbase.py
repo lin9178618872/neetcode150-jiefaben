@@ -9,9 +9,10 @@ h = h.replace('<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/
 import urllib.parse
 zt_url = 'file://' + urllib.parse.quote(os.environ.get('ZTDIR') or os.path.join(os.path.dirname(K), 'zt')) + '/'   # ZTDIR: a copy (tests running while the page is rebuilt)
 h = h.replace('<script src="zt/', '<script src="' + zt_url)    # 🏢 大厂真题 data files, from the project folder
+# v185: cards start with the answer box hidden and the answer open; old tests get the old cards (cardMode) unless HIDE=1
 # v86 hides the 🧩 热身小题 and the two 🔀 变形题 by default; the tests written before see them shown, as the page used to be (HIDE=1: as published)
 if not os.environ.get('HIDE'):
-    h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<script>try { localStorage.setItem("nc150.hideMini", "false"); localStorage.setItem("nc150.hideMini2", "false"); localStorage.setItem("nc150.hideVary", "false"); } catch (e) {}</script>', 1)
+    h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<script>try { localStorage.setItem("nc150.hideMini", "false"); localStorage.setItem("nc150.hideMini2", "false"); localStorage.setItem("nc150.hideVary", "false"); localStorage.setItem("nc150.cardMode", \'{"pad":"show","ans":"hide"}\'); } catch (e) {}</script>', 1)
 a = h.index('id="nc-data"')
 b = h.find('\n})();\nwindow.ncReady.catch', a)
 if b < 0: b = h.index('\n})();\n</script>', a)
