@@ -787,6 +787,11 @@ data.each do |p|
   end
 end
 puts "baby 2 + bridge steps (宝宝题 2 / 过渡题): #{st2_n}"
+# v189 ⭐ 原题关键句 on the 🍼 / 🍼 2 / 🌉 cards (tiyi/make_okey.py → tiyi/okey.json {id: {lv: {l: [card lines], o: [★ lines of the original]}}})
+okey = File.exist?("tiyi/okey.json") ? JSON.parse(File.read("tiyi/okey.json", encoding: "utf-8")) : {}
+okey_n = 0
+data.each { |p| (okey[p["id"]] || {}).each { |lv, v| if p[lv].is_a?(Hash) then p[lv]["okey"] = v; okey_n += 1 end } }
+puts "原题关键句 on cards: #{okey_n}"
 # v152 📄 原题题目 中文 / English before 「我的解法」 (tiyi/stmt_pack.py → tiyi/stmt_all.json: leetcode.cn's / NeetCode's text and its
 # checked translation, tiyi/verify_stmt.py)
 st = File.exist?("tiyi/stmt_all.json") ? JSON.parse(File.read("tiyi/stmt_all.json", encoding: "utf-8")) : {}
