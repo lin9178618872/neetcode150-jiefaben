@@ -828,6 +828,22 @@ data.each do |p|
   end
 end
 puts "card animations (题目动画 on cards): #{canim_n}"
+# v187 「新手写法」 tab (tiyi/nbsol/<id>.json {id, code, ex, tr}: tiyi/make_nbsol_batches.py, agents, tiyi/verify_nbsol.py, tiyi/apply_nbsol.py):
+# the first solution with its one-line tricks (a if c else b, comprehensions, lambda …) split into plain lines. No date and ref, so the
+# page's newest-first sort keeps it the LAST tab and every line number on the site (cards, 🤔, ★) still points at the first one
+nb_n = 0
+data.each do |p|
+  f = "tiyi/nbsol/#{p['id']}.json"
+  next unless File.exist?(f)
+  j = JSON.parse(File.read(f, encoding: "utf-8"))
+  top = p["sols"].map { |s| s["d2"].to_s + s["d"].to_s }.max
+  base = p["sols"].find { |s| s["d2"].to_s + s["d"].to_s == top }
+  nb = {"l" => "py", "d" => "", "d2" => "", "n" => 1, "ms" => nil, "ref" => true, "nb" => 1, "c" => j["code"], "ex" => j["ex"],
+        "cx" => base["cx"], "idea" => base["idea"], "nick" => base["nick"], "tr" => j["tr"]}.compact
+  p["sols"] << nb
+  nb_n += 1
+end
+puts "新手写法 tabs: #{nb_n}"
 zt_batch = File.exist?("zt/picked.json") ? JSON.parse(File.read("zt/picked.json", encoding: "utf-8")).to_h { |x| [x["slug"], x["batch"]] } : {}
 # v123: 📗 接着刷 also goes into its own file, zt/zt-0.js (with two more 🔀 cards per problem the page alone would pass 16 MB);
 # its zo numbers are below 大厂真题's, so the page (and tiyi/common.page_data) still put it before them, in its own order

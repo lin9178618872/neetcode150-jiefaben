@@ -2024,6 +2024,8 @@ html.sv-h-keyfirst #detail .sheet>.keyfirst{display:none!important}html.sv-h-key
 html.rm-nopad .mini:not(.pad-on) :is(.mini-pad,.mini-run-b,.mini-run-out,.mini-note){display:none!important}
 html:not(.rm-nopad) .mini-pad-b{display:none}
 .sv-tip2{margin-top:12px}
+/* ---------- v187 新手写法 tab ---------- */
+.sm-info .nb-note{color:var(--accent);font-weight:600}
 /* ---------- 入门基础 ---------- */
 .bs{display:none;overflow:auto;min-height:0}
 .app[data-view="basics"] .main{display:none}
@@ -2787,13 +2789,13 @@ function renderDetail(){
         (p.src === 'nc' && sols.every(s => s.ref)
           ? '<h3>参考解法<span>Claude 写的 Python 版</span></h3><span class="ref-note">这题你当时是用 Java 做的；网站只留 Python，所以换成了这份 Python 解法</span>'
           : p.src === 'nc'
-          ? '<h3>我的解法<span>' + sols.length + ' 份</span></h3>'
+          ? '<h3>我的解法<span>' + sols.filter(x => !x.nb).length + ' 份</span></h3>'
           : '<h3>参考解法<span>Claude 写的，不是你提交的</span></h3><span class="ref-note">这题你还没做过，建议先自己写一遍再看</span>') +
       '</div>' + (evoSol(p) ? kpHTML(p, 'sol', '📘 「' + esc(evoSolName(p, evoSol(p))) + '」里') : '') +
       '<div class="tabs" role="tablist" id="tabs">' + sols.map((s, i) =>
         '<button type="button" class="tab" role="tab" data-i="' + i + '" aria-selected="' + (i === S.sol) + '">' +
-          '<span class="l1"><span class="lang">' + (s.l === 'py' ? 'PY' : 'JAVA') + '</span>' + (p.src === 'nc' && !s.ref ? (i === 0 ? '最新' : '第 ' + (sols.length - i) + ' 版') : '参考解法') + '</span>' +
-          '<span class="l2">' + (p.src === 'nc' && !s.ref ? s.d2 + (s.n > 1 ? ' ×' + s.n : '') : 'Python') + '</span>' +
+          '<span class="l1"><span class="lang">' + (s.l === 'py' ? 'PY' : 'JAVA') + '</span>' + (s.nb ? '新手写法' : p.src === 'nc' && !s.ref ? (i === 0 ? '最新' : '第 ' + (sols.filter(x => !x.nb).length - i) + ' 版') : '参考解法') + '</span>' +
+          '<span class="l2">' + (s.nb ? '拆开写' : p.src === 'nc' && !s.ref ? s.d2 + (s.n > 1 ? ' ×' + s.n : '') : 'Python') + '</span>' +
         '</button>').join('') + '</div>' +
       '<div class="sol-meta" id="solMeta"></div>' +
       '<div class="play-bar" id="playBar" hidden></div>' +
@@ -3395,7 +3397,7 @@ function renderSol(){
   document.querySelectorAll('#tabs .tab').forEach((t, i) => t.setAttribute('aria-selected', i === S.sol));
   $('#solMeta').innerHTML =
     '<div class="sm-info"><span>' + LANG_CN[s.l] + '</span>' +
-    (s.d ? '<span>' + (s.d === s.d2 ? s.d + ' 提交' : s.d + ' 首次 · ' + s.d2 + ' 最近') + '</span>' : '<span>参考解法</span>') +
+    (s.nb ? '<span class="nb-note">新手写法：和第一个标签是同一个解法，只把「一行塞好几件事」的写法拆成了普通的几行</span>' : s.d ? '<span>' + (s.d === s.d2 ? s.d + ' 提交' : s.d + ' 首次 · ' + s.d2 + ' 最近') + '</span>' : '<span>参考解法</span>') +
     (s.n > 1 && s.d ? '<span>同样的代码通过 ' + s.n + ' 次</span>' : '') +
     (s.ms != null ? '<span>' + s.ms + ' ms</span>' : '') + '</div>' +
     btnGroup('看动画', (s.tr ? '<button type="button" id="animBtn">▶ 运行动画</button>' : '') +
@@ -6543,8 +6545,9 @@ function evoSol(p){ return (p.sols || []).find(s => s.m) || null; }
 /** the name of that solution on the tabs below (「PY 最新」「PY 第 3 版」「参考解法」) */
 function evoSolName(p, s){
   const sols = solsFor(p), i = sols.indexOf(s), lang = s.l === 'py' ? 'PY' : 'JAVA';
+  if (s.nb) return lang + ' 新手写法';
   if (p.src !== 'nc' || s.ref) return lang + ' 参考解法';
-  return i < 0 ? lang + ' 解法' : lang + ' ' + (i === 0 ? '最新' : '第 ' + (sols.length - i) + ' 版');
+  return i < 0 ? lang + ' 解法' : lang + ' ' + (i === 0 ? '最新' : '第 ' + (sols.filter(x => !x.nb).length - i) + ' 版');
 }
 /** some lines of the solution, as they are in it (line numbers kept, indented as little as possible), each with its 小学生
     explanation beside it (the page's own line explanations, s.ex); ⋯ where lines are skipped. With owner: the whole solution,
@@ -9271,7 +9274,7 @@ async function initAsk(){
   ASK.state = ASK.sample ? 'on' : 'off';
   if (ASK.state === 'on' && S.cur) { renderSol(); renderAsk(); }
 }
-function solLabel(s, i){ return LANG_CN[s.l] + ' · ' + (i === 0 ? '最新版' : s.d2); }
+function solLabel(s, i){ return LANG_CN[s.l] + ' · ' + (s.nb ? '新手写法' : i === 0 ? '最新版' : s.d2); }
 function codeLine(s, n){ return (s.c.split('\n')[n - 1] || '').trim(); }
 
 async function loadQA(pid){
@@ -9351,7 +9354,7 @@ function askContext(p, s){
     p.topics.length ? '标签：' + p.topics.join(', ') : null,
     p.rec ? 'NeetCode 建议的复杂度：' + p.rec : null,
     '',
-    '【学生当前看的这份解法】' + LANG_CN[s.l] + '，最近一次提交于 ' + s.d2,
+    '【学生当前看的这份解法】' + LANG_CN[s.l] + (s.nb ? '，新手写法（第一个解法把一行塞好几件事的写法拆开写的版本）' : '，最近一次提交于 ' + s.d2),
     s.idea ? '整体思路：' + s.idea + (s.cx ? '（' + s.cx + '）' : '') : null,
     '```' + (s.l === 'py' ? 'python' : 'java'),
     numbered,
