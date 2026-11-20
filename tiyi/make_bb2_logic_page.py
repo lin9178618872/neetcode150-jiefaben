@@ -19,7 +19,7 @@ LVS = ['baby', 'bb2', 'brg', 'mini']
 
 def load_dir(name):
     out, d = {}, os.path.join(HERE, name)
-    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+    for f in sorted(os.listdir(d), key=lambda f: (f.startswith('redo_hk'), f)) if os.path.isdir(d) else []:   # v194: the 困难题 key-line wave wins over older redo_r* files
         if f.endswith('.json'): out.update(json.load(open(os.path.join(d, f), encoding='utf-8')))
     return out
 

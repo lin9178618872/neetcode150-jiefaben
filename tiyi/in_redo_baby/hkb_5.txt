@@ -1,0 +1,515 @@
+=== ID: ext-number-of-ways-to-separate-numbers
+原题：1977. Number of Ways to Separate Numbers（划分数字的方案数）
+--- 题目原文
+你写下了若干 正整数 ，并将它们连接成了一个字符串 num 。但是你忘记给这些数字之间加逗号了。你只记得这一列数字是 非递减 的且 没有 任何数字有前导 0 。
+
+请你返回有多少种可能的 正整数数组 可以得到字符串 num 。由于答案可能很大，将结果对 10^9 + 7 取余 后返回。
+
+示例 1：
+
+输入：num = "327"
+输出：2
+解释：以下为可能的方案：
+3, 27
+327
+
+示例 2：
+
+输入：num = "094"
+输出：0
+解释：不能有数字有前导 0 ，且所有数字均为正数。
+
+示例 3：
+
+输入：num = "0"
+输出：0
+解释：不能有数字有前导 0 ，且所有数字均为正数。
+
+示例 4：
+
+输入：num = "9999999999999"
+输出：101
+
+提示：
+• 1 <= num.length <= 3500
+• num 只含有数字 '0' 到 '9' 。
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | class Solution:
+ 2 |     def numberOfCombinations(self, num: str) -> int:
+ 3 |         MOD = 10**9 + 7
+ 4 |         n = len(num)
+ 5 | 
+ 6 |         at_least = [None] * n
+ 7 | 
+ 8 |         same = [0] * (n + 1)
+ 9 |         for i in range(n - 1, -1, -1):
+10 |             new_same = [0] * (n + 1)
+11 |             for b in range(i + 1, n):
+12 |                 if num[i] == num[b]:
+13 |                     new_same[b] = same[b + 1] + 1
+14 |             same = new_same
+15 |             size = n - i
+16 |             row = [0] * (size + 2)
+17 |             if num[i] != "0":
+18 |                 half = size // 2
+19 | 
+20 |                 for length in range(half + 1, size + 1):
+21 |                     row[length] = 1
+22 |                 for length in range(half, 0, -1):
+23 |                     next_start = i + length
+24 | 
+25 |                     ways = at_least[next_start][length + 1]
+26 |                     common = same[next_start]
+27 |                     if common >= length or num[i + common] < num[next_start + common]:
+28 | 
+29 |                         exact = at_least[next_start][length] - at_least[next_start][length + 1]
+30 |                         ways = ways + exact
+31 |                     row[length] = (row[length + 1] + ways) % MOD
+32 |             at_least[i] = row
+33 |         return at_least[0][1]
+这份解法的思路：从后往前填表（动态规划 = 把小问题的答案记在表格里）。`at_least[i][length]` 记：从第 i 位切到最后、第一个数至少 length 位，有几种切法。第一个数有 length 位时看下一个数：比它长就一定更大，直接查表；和它一样长就要比大小，用 `same`（两处开头连着几位一样）一下就能比出来。以 0 开头的数不能要。
+--- 🧩 热身小题「从这里往后有几种切法」（宝宝题的下一级）
+题目：给你一串数字 `num`，要把它切成一个个不下降的正整数（后一个不比前一个小），每个数不能以 0 开头。这次只看从第 `i` 位（从 0 数）到最后的这一截，并且给你前一个数 `prev`：切出来的第一个数不能比 `prev` 小。交出一共有几种切法。整串从头数，就是 `i` 为 0、`prev` 为 0（`num` 最多 20 位）。
+答案：
+```python
+def count_ways(num: str, i: int, prev: int) -> int:
+    size = len(num) - i
+    if size == 0:
+        return 1
+    if num[i] == "0":
+        return 0
+    total = 0
+    for length in range(1, size + 1):
+        piece = int(num[i:i + length])
+        if piece >= prev:
+            total += count_ways(num, i + length, piece)
+    return total
+```
+--- 旧的 🍼 宝宝题「这里最多切几位」（要换掉的：它和原题联系不上）
+题目：给你一串数字 `num` 和开始切的位置 `i`（从 0 数）。从第 `i` 位开始切出一个数，一直切到最后，最多能有几位，叫 `size`（`n` 是 `num` 的长度，`size = n - i`）。但数不能以 0 开头：第 `i` 位是 '0' 时，一个数也切不出来，交出 0；否则交出 `size`。
+
+--- 旧的 🍼 宝宝题「这里最多切几位」（几乎就是原题，要整张重写；函数名不能再用 longest_piece）
+```python
+def longest_piece(num: str, i: int) -> int:
+    n = len(num)
+    size = n - i
+    if num[i] == "0":
+        return 0
+    return size
+```
+--- 🍼 宝宝题 2「开头一样的几位」（第 ② 级，不要改它的代码；只改它的 baby_bridge：从你的新宝宝题怎么走到它）
+```python
+def common_len(num: str, i: int, j: int) -> int:
+    n = len(num)
+    common = 0
+    while j + common < n:
+        if num[i + common] != num[j + common]:
+            return common
+        common += 1
+    return common
+```
+它现在的 baby_bridge：宝宝题练的是「这里最多切几位」，也就是 `size = n - i`。原题要比较相邻的两个数谁大，得先数出两段数字开头有几位一样（`common`）。宝宝题 2 先练数 `common`。
+--- 🧩 热身小题「从这里往后有几种切法」的答案（不要改；只重写 tiyi/mini2/ext-number-of-ways-to-separate-numbers.json 里的 b2m 和 baby_s2）
+```python
+def count_ways(num: str, i: int, prev: int) -> int:
+    size = len(num) - i
+    if size == 0:
+        return 1
+    if num[i] == "0":
+        return 0
+    total = 0
+    for length in range(1, size + 1):
+        piece = int(num[i:i + length])
+        if piece >= prev:
+            total += count_ways(num, i + length, piece)
+    return total
+```
+它现在的 baby_s2：宝宝题只算第一个数最长能切几位（遇到 0 开头就没法切）。热身小题让第一个数的每种长度都试一遍，不比 `prev` 小就接着数后面的切法。原题改成从后往前填表，并用 `same` 快速比大小。
+→ 新的宝宝题：代码最多 13 行（原题 27 行，宝宝题 2 是 8 行），和原题代码的相似度要小于 0.5，只练原题里的一个小工具
+→★ 这张新卡必须练原题的 ★ 关键句：第 25 行 `ways = at_least[next_start][length + 1]`。link.lines 要包含第 25 行；答案代码里要有一行就是这一句（可以是它的小版本，名字照原题），把那一行的行号（卡片代码从 def 那行算第 1 行）写进 okey 文件。不要去练第 31 行（那是② 宝宝题 2要练的）；③ 过渡题已经在练第 27 行。
+
+=== ID: ext-count-of-sub-multisets-with-bounded-sum
+原题：2902. Count of Sub-Multisets With Bounded Sum（和带限制的子多重集合的数目）
+--- 题目原文
+给你一个下标从 0 开始的非负整数数组 nums 和两个整数 l 和 r 。
+
+请你返回 nums 中子多重集合的和在闭区间 [l, r] 之间的 子多重集合的数目 。
+
+由于答案可能很大，请你将答案对 10^9 + 7 取余后返回。
+
+子多重集合 指的是从数组中选出一些元素构成的 无序 集合，每个元素 x 出现的次数可以是 0, 1, ..., occ[x] 次，其中 occ[x] 是元素 x 在数组中的出现次数。
+
+注意：
+• 如果两个子多重集合中的元素排序后一模一样，那么它们两个是相同的 子多重集合 。
+• 空 集合的和是 0 。
+
+示例 1：
+
+输入：nums = [1,2,2,3], l = 6, r = 6
+输出：1
+解释：唯一和为 6 的子集合是 {1, 2, 3} 。
+
+示例 2：
+
+输入：nums = [2,1,4,2,7], l = 1, r = 5
+输出：7
+解释：和在闭区间 [1, 5] 之间的子多重集合为 {1} ，{2} ，{4} ，{2, 2} ，{1, 2} ，{1, 4} 和 {1, 2, 2} 。
+
+示例 3：
+
+输入：nums = [1,2,1,3,5,2], l = 3, r = 5
+输出：9
+解释：和在闭区间 [3, 5] 之间的子多重集合为 {3} ，{5} ，{1, 2} ，{1, 3} ，{2, 2} ，{2, 3} ，{1, 1, 2} ，{1, 1, 3} 和 {1, 2, 2} 。
+
+提示：
+• 1 <= nums.length <= 2 * 10^4
+• 0 <= nums[i] <= 2 * 10^4
+• nums 的和不超过 2 * 10^4 。
+• 0 <= l <= r <= 2 * 10^4
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | class Solution:
+ 2 |     def countSubMultisets(self, nums: List[int], l: int, r: int) -> int:
+ 3 |         MOD = 10**9 + 7
+ 4 |         count = Counter(nums)
+ 5 |         ways = [0] * (r + 1)
+ 6 |         ways[0] = 1
+ 7 |         reach = 0
+ 8 |         for value in sorted(count):
+ 9 |             if value == 0:
+10 |                 continue
+11 |             times = count[value]
+12 |             reach = min(r, reach + value * times)
+13 |             new_ways = ways[:]
+14 |             for s in range(value, reach + 1):
+15 |                 new_ways[s] = new_ways[s - value] + ways[s]
+16 |                 too_far = s - (times + 1) * value
+17 |                 if too_far >= 0:
+18 |                     new_ways[s] -= ways[too_far]
+19 |                 new_ways[s] %= MOD
+20 |             ways = new_ways
+21 |         total = 0
+22 |         for s in range(l, r + 1):
+23 |             total += ways[s]
+24 |         total = total * (count[0] + 1)
+25 |         return total % MOD
+这份解法的思路：像用硬币凑钱：每种面额有好几枚，问凑出每个钱数各有几种办法。表格 `ways[s]` 记「凑出 s 有几种办法」。一种面额一种面额地加进来：面额 v 有 c 枚时，凑出 s 的办法 = 这种面额用 0 枚、1 枚……c 枚的办法全加起来。不想每次从头加，就借前一格 s−v 的结果，补上新的一项、减掉多出来的最远一项，像一个往前滑的框。0 不改变和，最后乘上「0 的个数 + 1」。
+--- 🧩 热身小题「每个数选或不选」（宝宝题的下一级）
+题目：给你一排各不相同的数 `nums`，和的范围的左头 `l`、右头 `r`。每个数 `value` 都可以选或不选。用表 `ways`：`ways[s]` 是和正好是 `s` 的选法有几种，一开始只有一种：什么都不选，和是 0。选 `value` 的话，和是 `s` 的选法就多出和是 `s - value` 的那些。填好表以后，把 `l` 到 `r` 的加起来，交出和在 `l` 到 `r`（两头都算）之间的选法一共有几种。
+答案：
+```python
+def count_subsets(nums: list[int], l: int, r: int) -> int:
+    ways = [0] * (r + 1)
+    ways[0] = 1
+    for value in nums:
+        for s in range(r, value - 1, -1):
+            ways[s] += ways[s - value]
+    total = 0
+    for s in range(l, r + 1):
+        total += ways[s]
+    return total
+```
+--- 旧的 🍼 宝宝题「把几格的办法加起来」（要换掉的：它和原题联系不上）
+题目：给你一张表 `ways`（`ways[s]` 是和正好是 `s` 的子多重集合，也就是选法，有几个），和范围的左头 `l`、右头 `r`。把和在 `l` 到 `r` 之间（两头都算）的办法数加起来，交出总数。
+
+--- 旧的 🍼 宝宝题「把几格的办法加起来」（几乎就是原题，要整张重写；函数名不能再用 count_in_range）
+```python
+def count_in_range(ways: list[int], l: int, r: int) -> int:
+    total = 0
+    for s in range(l, r + 1):
+        total += ways[s]
+    return total
+```
+--- 🍼 宝宝题 2「每种数有几个」（第 ② 级，不要改它的代码；只改它的 baby_bridge：从你的新宝宝题怎么走到它）
+```python
+def value_times(nums: list[int]) -> list[list[int]]:
+    count = {}
+    for value in nums:
+        count[value] = count.get(value, 0) + 1
+    result = []
+    for value in sorted(count):
+        if value != 0:
+            times = count[value]
+            result.append([value, times])
+    return result
+```
+它现在的 baby_bridge：宝宝题练了「把几格的办法数加起来」；原题还要先数每种数有几个（`Counter`），再从小到大一种一种看，用 `times` 记它有几个。宝宝题 2 先练这个：用字典数个数、`sorted(count)` 排好，顺便把 0 跳过。
+--- 🧩 热身小题「每个数选或不选」的答案（不要改；只重写 tiyi/mini2/ext-count-of-sub-multisets-with-bounded-sum.json 里的 b2m 和 baby_s2）
+```python
+def count_subsets(nums: list[int], l: int, r: int) -> int:
+    ways = [0] * (r + 1)
+    ways[0] = 1
+    for value in nums:
+        for s in range(r, value - 1, -1):
+            ways[s] += ways[s - value]
+    total = 0
+    for s in range(l, r + 1):
+        total += ways[s]
+    return total
+```
+它现在的 baby_s2：宝宝题的 `ways` 是别人给好的，只要把 `l` 到 `r` 的格子加起来。热身小题自己填表：每个数选或不选，再加起来。原题的数可以重复，所以要数出每个数有几个、用滑动的一框填表，还要处理 0 和取余。
+→ 新的宝宝题：代码最多 12 行（原题 24 行，宝宝题 2 是 10 行），和原题代码的相似度要小于 0.5，只练原题里的一个小工具
+→★ 这张新卡必须练原题的 ★ 关键句：第 24 行 `total = total * (count[0] + 1)`。link.lines 要包含第 24 行；答案代码里要有一行就是这一句（可以是它的小版本，名字照原题），把那一行的行号（卡片代码从 def 那行算第 1 行）写进 okey 文件。不要去练第 15 行（那是② 宝宝题 2要练的）；③ 过渡题已经在练第 15、18 行。
+
+=== ID: ext-partition-array-into-two-arrays-to-minimize-sum-difference
+原题：2035. Partition Array Into Two Arrays to Minimize Sum Difference（将数组分成两个数组并最小化数组和的差）
+--- 题目原文
+给你一个长度为 2 * n 的整数数组。你需要将 nums 分成 两个 长度为 n 的数组，分别求出两个数组的和，并 最小化 两个数组和之 差的绝对值 。nums 中每个元素都需要放入两个数组之一。
+
+请你返回 最小 的数组和之差。
+
+示例 1：
+
+[图]
+
+输入：nums = [3,9,7,3]
+输出：2
+解释：最优分组方案是分成 [3,9] 和 [7,3] 。
+数组和之差的绝对值为 abs((3 + 9) - (7 + 3)) = 2 。
+
+示例 2：
+
+输入：nums = [-36,36]
+输出：72
+解释：最优分组方案是分成 [-36] 和 [36] 。
+数组和之差的绝对值为 abs((-36) - (36)) = 72 。
+
+示例 3：
+
+[图]
+
+输入：nums = [2,-1,0,4,-2,-9]
+输出：0
+解释：最优分组方案是分成 [2,4,-9] 和 [-1,0,-2] 。
+数组和之差的绝对值为 abs((2 + 4 + -9) - (-1 + 0 + -2)) = 0 。
+
+提示：
+• 1 <= n <= 15
+• nums.length == 2 * n
+• -10^7 <= nums[i] <= 10^7
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | import bisect
+ 2 | 
+ 3 | 
+ 4 | class Solution:
+ 5 |     def minimumDifference(self, nums: List[int]) -> int:
+ 6 |         n = len(nums) // 2
+ 7 |         total = sum(nums)
+ 8 |         left_groups = self.sums_by_count(nums[:n])
+ 9 |         right_groups = self.sums_by_count(nums[n:])
+10 |         best = float('inf')
+11 |         for take in range(n + 1):
+12 |             right_sums = right_groups[n - take]
+13 |             right_sums.sort()
+14 |             for a in left_groups[take]:
+15 |                 goal = total // 2 - a
+16 |                 i = bisect.bisect_left(right_sums, goal)
+17 |                 if i < len(right_sums):
+18 |                     chosen = a + right_sums[i]
+19 |                     best = min(best, abs(total - 2 * chosen))
+20 |                 if i > 0:
+21 |                     chosen = a + right_sums[i - 1]
+22 |                     best = min(best, abs(total - 2 * chosen))
+23 |         return best
+24 | 
+25 |     def sums_by_count(self, part):
+26 | 
+27 |         groups = []
+28 |         for c in range(len(part) + 1):
+29 |             groups.append([])
+30 |         choices = [(0, 0)]
+31 |         for x in part:
+32 |             new_choices = []
+33 |             for count, s in choices:
+34 |                 new_choices.append((count, s))
+35 |                 new_choices.append((count + 1, s + x))
+36 |             choices = new_choices
+37 |         for count, s in choices:
+38 |             groups[count].append(s)
+39 |         return groups
+这份解法的思路：一组的和叫 `chosen`，另一组就是总和减去它，所以 `chosen` 越接近总和的一半越好。30 个数一起挑，挑法多到数不完；就把数切成左右两半，各自先列好清单：「挑几个数，能凑出哪些和」。左边挑 take 个，右边就得挑 n-take 个。对左边的每个和，到右边排好序的清单里用猜数字的办法（每次猜正中间）找最合适的那个，马上知道两组差多少，留下最小的。
+--- 🧩 热身小题「左右清单两两配对」（宝宝题的下一级）
+题目：给你一排数 `nums`（要分成两组，每组 `n` 个数，`n` 是 `nums` 长度的一半），以及左边清单 `left_sums` 和右边清单 `right_sums`。把数切成左右两半后，左边挑 `take` 个数能凑出的所有和列在 `left_sums` 里，右边挑 `n - take` 个数能凑出的所有和列在 `right_sums` 里。各挑一个加起来就是一组的和 `chosen`，另一组的和是总和减去 `chosen`。算每种配法两组差多少（取正数），交出最小的差。
+答案：
+```python
+def min_group_diff(nums: list[int], left_sums: list[int], right_sums: list[int]) -> int:
+    total = sum(nums)
+    best = float('inf')
+    for a in left_sums:
+        for b in right_sums:
+            chosen = a + b
+            best = min(best, abs(total - 2 * chosen))
+    return best
+```
+--- 旧的 🍼 宝宝题「两组的和差几」（要换掉的：它和原题联系不上）
+题目：给你一排数 `nums` 和其中一组的和 `chosen`。把数分成两组，另一组就是剩下的数，它的和是 `nums` 的总和减去 `chosen`。交出两组的和相差多少（差取正数，用 `abs`）。
+
+--- 旧的 🍼 宝宝题「两组的和差几」（几乎就是原题，要整张重写；函数名不能再用 group_diff）
+```python
+def group_diff(nums: list[int], chosen: int) -> int:
+    total = sum(nums)
+    return abs(total - 2 * chosen)
+```
+--- 🍼 宝宝题 2「切成左右两半」（第 ② 级，不要改它的代码；只改它的 baby_bridge：从你的新宝宝题怎么走到它）
+```python
+def split_halves(nums: list[int]) -> list[int]:
+    n = len(nums) // 2
+    left_sum = sum(nums[:n])
+    right_sum = sum(nums[n:])
+    return [left_sum, right_sum]
+```
+它现在的 baby_bridge：宝宝题练的是「已知一组的和，另一组的和差多少」；原题要先把 `nums` 切成左右两半，两半各自处理。宝宝题 2 先练切两半。
+--- 🧩 热身小题「左右清单两两配对」的答案（不要改；只重写 tiyi/mini2/ext-partition-array-into-two-arrays-to-minimize-sum-difference.json 里的 b2m 和 baby_s2）
+```python
+def min_group_diff(nums: list[int], left_sums: list[int], right_sums: list[int]) -> int:
+    total = sum(nums)
+    best = float('inf')
+    for a in left_sums:
+        for b in right_sums:
+            chosen = a + b
+            best = min(best, abs(total - 2 * chosen))
+    return best
+```
+它现在的 baby_s2：宝宝题只算一种分法两组相差多少。热身小题把左右两张清单里的和两两配对，每种配法都算一次，留下最小的差。原题再自己列出清单，并用二分查找代替两两配对。
+→ 新的宝宝题：代码最多 17 行（原题 34 行，宝宝题 2 是 5 行），和原题代码的相似度要小于 0.5，只练原题里的一个小工具
+→★ 这张新卡必须练原题的 ★ 关键句：第 12 行 `right_sums = right_groups[n - take]`。link.lines 要包含第 12 行；答案代码里要有一行就是这一句（可以是它的小版本，名字照原题），把那一行的行号（卡片代码从 def 那行算第 1 行）写进 okey 文件。不要去练第 35 行（那是② 宝宝题 2要练的）；③ 过渡题已经在练第 16 行。
+
+=== ID: ext-longest-increasing-subsequence-ii
+原题：2407. Longest Increasing Subsequence II（最长递增子序列 II）
+--- 题目原文
+给你一个整数数组 nums 和一个整数 k 。
+
+找到 nums 中满足以下要求的最长子序列：
+• 子序列 严格递增
+• 子序列中相邻元素的差值 不超过 k 。
+
+请你返回满足上述要求的 最长子序列 的长度。
+
+子序列 是从一个数组中删除部分元素后，剩余元素不改变顺序得到的数组。
+
+示例 1：
+
+输入：nums = [4,2,1,4,3,4,5,8,15], k = 3
+输出：5
+解释：
+满足要求的最长子序列是 [1,3,4,5,8] 。
+子序列长度为 5 ，所以我们返回 5 。
+注意子序列 [1,3,4,5,8,15] 不满足要求，因为 15 - 8 = 7 大于 3 。
+
+示例 2：
+
+输入：nums = [7,4,5,1,8,12,4,7], k = 5
+输出：4
+解释：
+满足要求的最长子序列是 [4,5,8,12] 。
+子序列长度为 4 ，所以我们返回 4 。
+
+示例 3：
+
+输入：nums = [1,5], k = 1
+输出：1
+解释：
+满足要求的最长子序列是 [1] 。
+子序列长度为 1 ，所以我们返回 1 。
+
+提示：
+• 1 <= nums.length <= 10^5
+• 1 <= nums[i], k <= 10^5
+--- 原题的解法（网站「我的解法」第一份；行号就是 link.lines 要写的行号）
+ 1 | class Solution:
+ 2 |     def lengthOfLIS(self, nums: List[int], k: int) -> int:
+ 3 |         biggest = max(nums)
+ 4 |         size = 1
+ 5 |         while size <= biggest:
+ 6 |             size *= 2
+ 7 | 
+ 8 | 
+ 9 |         tree = [0] * (2 * size)
+10 |         answer = 0
+11 |         for x in nums:
+12 |             low = max(x - k, 0)
+13 |             high = x - 1
+14 |             best = self.ask(tree, size, low, high)
+15 |             length = best + 1
+16 |             if length > answer:
+17 |                 answer = length
+18 | 
+19 |             pos = size + x
+20 |             tree[pos] = max(tree[pos], length)
+21 |             while pos > 1:
+22 |                 pos //= 2
+23 |                 tree[pos] = max(tree[2 * pos], tree[2 * pos + 1])
+24 |         return answer
+25 | 
+26 |     def ask(self, tree, size, low, high):
+27 | 
+28 |         best = 0
+29 |         left = size + low
+30 |         right = size + high
+31 |         while left <= right:
+32 |             if left % 2 == 1:
+33 |                 best = max(best, tree[left])
+34 |                 left += 1
+35 |             if right % 2 == 0:
+36 |                 best = max(best, tree[right])
+37 |                 right -= 1
+38 |             left //= 2
+39 |             right //= 2
+40 |         return best
+这份解法的思路：一个一个看数字。以 x 结尾的最长一串 = 以 x-k 到 x-1 这些数结尾的最长一串，再接上 x（长度加 1）。为了很快查出一段数值里最长的长度，我们用一张「淘汰赛晋级表」：最底层每格对应一个数值，记着以它结尾的最长长度；上面每格只留下面两格里大的那个。查一段时从两头往上爬，改一格时顺着往上更新，都只要爬十几层。
+--- 🧩 热身小题「x 接在谁后面最长」（宝宝题的下一级）
+题目：给你一排数 `nums` 和挨着的两个数最多差多少 `k`：按顺序从 `nums` 里挑一串数，一个比一个大，挨着的两个最多差 `k`，最长能挑几个？数都不大，所以开一张表 `table`，`table[v]` 记以数值 `v` 结尾的最长串。每个 `x` 来了，先算能接的数值范围 `low`（`x - k`，不小于 0）到 `high`（`x - 1`），在表里这几格中找最大的，加 1 就是以 `x` 结尾的最长串。
+答案：
+```python
+def lis_k(nums: list[int], k: int) -> int:
+    table = [0] * (max(nums) + 1)
+    answer = 0
+    for x in nums:
+        low = max(x - k, 0)
+        high = x - 1
+        best = max(table[low:high + 1], default=0)
+        length = best + 1
+        if length > answer:
+            answer = length
+        table[x] = max(table[x], length)
+    return answer
+```
+--- 旧的 🍼 宝宝题「x 能接在哪些数后面」（要换掉的：它和原题联系不上）
+题目：给你现在要放进队伍的数 `x` 和挨着的两个数最多差多少 `k`。从一排数里挑一串一个比一个大的数，挨着的两个最多差 `k`。现在轮到数 `x`：它能接在数值从 `low` 到 `high` 的数后面，`low` 是 `x - k`（但不能小于 0），`high` 是 `x - 1`。交出列表 `[low, high]`。
+
+--- 旧的 🍼 宝宝题「x 能接在哪些数后面」（几乎就是原题，要整张重写；函数名不能再用 reach）
+```python
+def reach(x: int, k: int) -> list[int]:
+    low = max(x - k, 0)
+    high = x - 1
+    return [low, high]
+```
+--- 🍼 宝宝题 2「从叶子往上爬」（第 ② 级，不要改它的代码；只改它的 baby_bridge：从你的新宝宝题怎么走到它）
+```python
+def climb(size: int, x: int) -> list[int]:
+    pos = size + x
+    path = [pos]
+    while pos > 1:
+        pos //= 2
+        path.append(pos)
+    return path
+```
+它现在的 baby_bridge：宝宝题练的是算出 x 能接在哪些数后面（`low`、`high`）。原题还要把结果存进线段树，存完一格要顺着爸爸一路往上爬。宝宝题 2 先只练爬：`pos //= 2` 和 `while pos > 1`。
+--- 🧩 热身小题「x 接在谁后面最长」的答案（不要改；只重写 tiyi/mini2/ext-longest-increasing-subsequence-ii.json 里的 b2m 和 baby_s2）
+```python
+def lis_k(nums: list[int], k: int) -> int:
+    table = [0] * (max(nums) + 1)
+    answer = 0
+    for x in nums:
+        low = max(x - k, 0)
+        high = x - 1
+        best = max(table[low:high + 1], default=0)
+        length = best + 1
+        if length > answer:
+            answer = length
+        table[x] = max(table[x], length)
+    return answer
+```
+它现在的 baby_s2：宝宝题只算出 `x` 能接在哪一段数值后面。热身小题真的去一张普通表里找这一段的最大值，加 1，把每个数都算一遍。原题再把表换成线段树，查一段、改一格都很快。
+→ 新的宝宝题：代码最多 17 行（原题 34 行，宝宝题 2 是 7 行），和原题代码的相似度要小于 0.5，只练原题里的一个小工具
+→★ 这张新卡必须练原题的 ★ 关键句：第 15 行 `length = best + 1`。link.lines 要包含第 15 行；答案代码里要有一行就是这一句（可以是它的小版本，名字照原题），把那一行的行号（卡片代码从 def 那行算第 1 行）写进 okey 文件。不要去练第 14 行（那是② 宝宝题 2要练的）；③ 过渡题已经在练第 23 行。
+

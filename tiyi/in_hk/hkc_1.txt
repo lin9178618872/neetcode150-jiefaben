@@ -1,0 +1,647 @@
+=== ID: search-for-word-ii
+原题：212. Word Search II（单词搜索 II）
+--- 题目原文
+给定一个 m x n 二维字符网格 board 和一个单词（字符串）列表 words， 返回所有二维网格上的单词 。
+
+单词必须按照字母顺序，通过 相邻的单元格 内的字母构成，其中“相邻”单元格是那些水平相邻或垂直相邻的单元格。同一个单元格内的字母在一个单词中不允许被重复使用。
+
+示例 1：
+
+[图]
+
+输入：board = [["o","a","a","n"],["e","t","a","e"],["i","h","k","r"],["i","f","l","v"]], words = ["oath","pea","eat","rain"]
+输出：["eat","oath"]
+
+示例 2：
+
+[图]
+
+输入：board = [["a","b"],["c","d"]], words = ["abcb"]
+输出：[]
+
+提示：
+• m == board.length
+• n == board[i].length
+• 1 <= m, n <= 12
+• board[i][j] 是一个小写英文字母
+• 1 <= words.length <= 3 * 10^4
+• 1 <= words[i].length <= 10
+• words[i] 由小写英文字母组成
+• words 中的所有字符串互不相同
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | from typing import List
+  2 | 
+  3 | class TrieNode:
+  4 |     def __init__(self):
+  5 |         self.children = {}
+  6 |         self.word = ""
+  7 | 
+  8 | class Solution:
+  9 |     def findWords(self, board: List[List[str]], words: List[str]) -> List[str]:
+ 10 |         root = TrieNode()
+ 11 |         for w in words:
+ 12 |             node = root
+ 13 |             for ch in w:
+★14 |                 if ch not in node.children:
+ 15 |                     node.children[ch] = TrieNode()
+ 16 |                 node = node.children[ch]
+ 17 |             node.word = w
+ 18 | 
+ 19 |         rows, cols = len(board), len(board[0])
+ 20 |         result = []
+ 21 | 
+ 22 |         def backtrack(r: int, c: int, node: TrieNode):
+ 23 |             ch = board[r][c]
+ 24 |             if ch not in node.children:
+ 25 |                 return
+ 26 | 
+ 27 |             next_node = node.children[ch]
+ 28 | 
+ 29 |             if next_node.word != "":
+ 30 |                 result.append(next_node.word)
+★31 |                 next_node.word = ""
+ 32 | 
+ 33 |             board[r][c] = "#"
+ 34 | 
+ 35 |             for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+ 36 |                 nr, nc = r + dr, c + dc
+ 37 |                 if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] != "#":
+ 38 |                     backtrack(nr, nc, next_node)
+ 39 | 
+ 40 |             board[r][c] = ch
+ 41 | 
+ 42 |             if not next_node.children:
+★43 |                 del node.children[ch]
+ 44 | 
+ 45 |         for i in range(rows):
+ 46 |             for j in range(cols):
+ 47 |                 backtrack(i, j, root)
+ 48 | 
+ 49 |         return result
+★ 关键行为什么关键：
+  第 14 行：当前字母不是 Trie 的分支就立即返回，所有单词一起剪枝
+  第 31 行：找到单词后立刻清空，防止同一个单词被重复加入结果
+  第 43 行：子节点已没有孩子就从 Trie 删掉，以后不再白搜这条死路
+--- 🍼 宝宝题「没路的路口擦掉」（第 ① 级；它练的是原题第 42、43 行）
+题目：给你字母树里一个路口的记事本 `children`（字典：每个字母对应下一个路口的记事本），和刚走完的字母 `ch`（`children` 里一定有 `ch` 这条路）。如果 `ch` 通向的下一个路口里已经一条路都没有了（是空字典），这条路就没用了，要从 `children` 里擦掉 `ch`；还有路就留着。交出处理完的 `children`。
+答案：
+```python
+def prune(children: dict, ch: str) -> dict:
+    if not children[ch]:
+        del children[ch]
+    return children
+```
+--- 🧩 热身小题「从一格出发找单词」（你的两张新卡之后的下一级）
+题目：给你一个字母格子 `board`、出发的格子：第 `row` 行第 `col` 列（从 0 数），和字母树这一层的记事本 `children`（字母 → 下一个路口，单词结尾的路口里写着 'word': 单词）。从这格出发，每次走到上下左右的邻居格（同一格不能用两次），每走一格就在树里往下一层：没路就退回去；碰到写着 'word' 的路口，就收下这个单词，并把它从树里擦掉。交出收到的所有单词。
+答案：
+```python
+def find_words(board: list[list[str]], row: int, col: int, children: dict) -> list[str]:
+    char = board[row][col]
+    if char not in children:
+        return []
+    node = children[char]
+    found = []
+    if 'word' in node:
+        found.append(node.pop('word'))
+    board[row][col] = '#'
+    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        if 0 <= row + dr < len(board) and 0 <= col + dc < len(board[0]):
+            found += find_words(board, row + dr, col + dc, node)
+    board[row][col] = char
+    return found
+```
+
+--- 🌉 过渡题「收下单词再擦掉」（第 ③ 级，不要改它；你的 bridge 要讲新宝宝题 2 怎么接到它）
+```python
+def collect_word(result: list[str], next_node: dict, times: int) -> list[str]:
+    for _ in range(times):
+        if next_node["word"] != "":
+            result.append(next_node["word"])
+            next_node["word"] = ""
+    return result
+```
+--- 旧的 🍼 宝宝题 2「沿着字母树走一条路」（练的不是原题关键句，要整张重写；函数名不能再用 has_path）
+```python
+def has_path(root: dict, word: str) -> bool:
+    node = root
+    for ch in word:
+        if ch not in node:
+            return False
+        node = node[ch]
+    return True
+```
+→ 新的宝宝题 2：代码最多 6 行（不算空行；宝宝题 4 行，过渡题 6 行，原题 35 行）；和原题代码的相似度要小于 0.5，和宝宝题的代码相似度也要小于 0.5
+→★ 这张新卡必须练原题的 ★ 关键句：第 14 行 `if ch not in node.children:`。link.lines 要包含第 14 行；答案代码里要有一行就是这一句（可以是它的小版本，名字照原题），把那一行的行号（卡片代码从 def 那行算第 1 行）写进 okey 文件。不要去练第 43 行（那是① 宝宝题要练的）；③ 过渡题已经在练第 31 行。
+
+=== ID: ext-longest-substring-of-one-repeating-character
+原题：2213. Longest Substring of One Repeating Character（由单个字符重复的最长子字符串）
+--- 题目原文
+给你一个下标从 0 开始的字符串 s 。另给你一个下标从 0 开始、长度为 k 的字符串 queryCharacters ，一个下标从 0 开始、长度也是 k 的整数 下标 数组 queryIndices ，这两个都用来描述 k 个查询。
+
+第 i 个查询会将 s 中位于下标 queryIndices[i] 的字符更新为 queryCharacters[i] 。
+
+返回一个长度为 k 的数组 lengths ，其中 lengths[i] 是在执行第 i 个查询 之后 s 中仅由 单个字符重复 组成的 最长子字符串 的 长度 。
+
+示例 1：
+
+输入：s = "babacc", queryCharacters = "bcb", queryIndices = [1,3,3]
+输出：[3,3,4]
+解释：
+- 第 1 次查询更新后 s = "bbbacc" 。由单个字符重复组成的最长子字符串是 "bbb" ，长度为 3 。
+- 第 2 次查询更新后 s = "bbbccc" 。由单个字符重复组成的最长子字符串是 "bbb" 或 "ccc"，长度为 3 。
+- 第 3 次查询更新后 s = "bbbbcc" 。由单个字符重复组成的最长子字符串是 "bbbb" ，长度为 4 。
+因此，返回 [3,3,4] 。
+
+示例 2：
+
+输入：s = "abyzz", queryCharacters = "aa", queryIndices = [2,1]
+输出：[2,3]
+解释：
+- 第 1 次查询更新后 s = "abazz" 。由单个字符重复组成的最长子字符串是 "zz" ，长度为 2 。
+- 第 2 次查询更新后 s = "aaazz" 。由单个字符重复组成的最长子字符串是 "aaa" ，长度为 3 。
+因此，返回 [2,3] 。
+
+提示：
+• 1 <= s.length <= 10^5
+• s 由小写英文字母组成
+• k == queryCharacters.length == queryIndices.length
+• 1 <= k <= 10^5
+• queryCharacters 由小写英文字母组成
+• 0 <= queryIndices[i] < s.length
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | class Solution:
+  2 |     def longestRepeating(self, s: str, queryCharacters: str, queryIndices: list[int]) -> list[int]:
+  3 |         n = len(s)
+  4 |         letters = list(s)
+  5 | 
+  6 |         from_left = [0] * (4 * n)
+  7 |         from_right = [0] * (4 * n)
+  8 |         longest = [0] * (4 * n)
+  9 | 
+ 10 |         def pull_up(box, lo, mid, hi):
+ 11 |             left_box = box * 2
+ 12 |             right_box = box * 2 + 1
+ 13 |             left_size = mid - lo + 1
+ 14 |             right_size = hi - mid
+ 15 |             joined = letters[mid] == letters[mid + 1]
+ 16 |             from_left[box] = from_left[left_box]
+★17 |             if joined and from_left[left_box] == left_size:
+ 18 |                 from_left[box] = left_size + from_left[right_box]
+ 19 |             from_right[box] = from_right[right_box]
+ 20 |             if joined and from_right[right_box] == right_size:
+ 21 |                 from_right[box] = right_size + from_right[left_box]
+ 22 |             longest[box] = max(longest[left_box], longest[right_box])
+ 23 |             if joined:
+★24 |                 longest[box] = max(longest[box], from_right[left_box] + from_left[right_box])
+ 25 | 
+ 26 |         def build(box, lo, hi):
+ 27 |             if lo == hi:
+ 28 |                 from_left[box] = 1
+ 29 |                 from_right[box] = 1
+ 30 |                 longest[box] = 1
+ 31 |                 return
+ 32 |             mid = (lo + hi) // 2
+ 33 |             build(box * 2, lo, mid)
+ 34 |             build(box * 2 + 1, mid + 1, hi)
+★35 |             pull_up(box, lo, mid, hi)
+ 36 | 
+ 37 |         def update(box, lo, hi, pos):
+ 38 |             if lo == hi:
+ 39 |                 return
+ 40 |             mid = (lo + hi) // 2
+ 41 |             if pos <= mid:
+ 42 |                 update(box * 2, lo, mid, pos)
+ 43 |             else:
+ 44 |                 update(box * 2 + 1, mid + 1, hi, pos)
+ 45 |             pull_up(box, lo, mid, hi)
+ 46 | 
+ 47 |         build(1, 0, n - 1)
+ 48 |         answer = []
+ 49 |         for i in range(len(queryIndices)):
+ 50 |             pos = queryIndices[i]
+ 51 |             letters[pos] = queryCharacters[i]
+ 52 |             update(1, 0, n - 1, pos)
+ 53 |             answer.append(longest[1])
+ 54 |         return answer
+★ 关键行为什么关键：
+  第 17 行：左箱子整箱都是同一个字母又和右边接上，左头那段才能伸进右箱子
+  第 24 行：接缝两边字母一样时，最长段可能跨过接缝：左箱右头那段加右箱左头那段
+  第 35 行：改完下面的小箱子，再用左右两个小箱子重算自己，一路算回 1 号箱子
+--- 🍼 宝宝题「把两个小箱子合起来」（第 ① 级；它练的是原题第 35、10 行）
+题目：给你记录表 `longest`（b 号箱子里最长的一段有几个，记在下标 b），2 号（左半）和 3 号（右半）两个小箱子已经填好了；再给你大箱子管的一段：从 `lo` 到 `hi`（从 0 数，两头都算）。先写小函数 `pull_up(box, lo, mid, hi)`：这一版只把 `box` 号大箱子填成两个小箱子里更长的那个。然后对 1 号大箱子叫它一次，交出填好的 `longest`。
+答案：
+```python
+def build_top(longest: list[int], lo: int, hi: int) -> list[int]:
+    def pull_up(box, lo, mid, hi):
+        longest[box] = max(longest[box * 2], longest[box * 2 + 1])
+    box = 1
+    mid = (lo + hi) // 2
+    pull_up(box, lo, mid, hi)
+    return longest
+```
+--- 🧩 热身小题「拼出大箱子里最长的一段」（你的两张新卡之后的下一级）
+题目：给你一串字母 `s`，和要看的一段的两头 `lo`、`hi`（从 0 数，都算）。把这一段当成 1 号大箱子，对半分成 2 号（左半）和 3 号（右半）两个小箱子。再给你三张记录表（b 号箱子的记录在下标 b）：`from_left` 是从左头起连着一样的有几个，`from_right` 是到右头为止连着一样的有几个，`longest` 是里面最长的一段。交出 1 号大箱子里最长的一段有几个。
+答案：
+```python
+def top_longest(s: str, lo: int, hi: int, from_right: list[int], from_left: list[int], longest: list[int]) -> int:
+    box = 1
+    left_box = box * 2
+    right_box = box * 2 + 1
+    mid = (lo + hi) // 2
+    joined = s[mid] == s[mid + 1]
+    best = max(longest[left_box], longest[right_box])
+    if joined:
+        best = max(best, from_right[left_box] + from_left[right_box])
+    return best
+```
+
+--- 🌉 过渡题「左头那段能伸多长」（第 ③ 级，不要改它；你的 bridge 要讲新宝宝题 2 怎么接到它）
+```python
+def top_from_left(joined: bool, left_size: int, from_left: list[int]) -> int:
+    box = 1
+    left_box = box * 2
+    right_box = box * 2 + 1
+    from_left[box] = from_left[left_box]
+    if joined and from_left[left_box] == left_size:
+        from_left[box] = left_size + from_left[right_box]
+    return from_left[box]
+```
+--- 旧的 🍼 宝宝题 2「左半右半各几个字母」（练的不是原题关键句，要整张重写；函数名不能再用 half_sizes）
+```python
+def half_sizes(lo: int, hi: int) -> list[int]:
+    mid = (lo + hi) // 2
+    left_size = mid - lo + 1
+    right_size = hi - mid
+    return [left_size, right_size]
+```
+→ 新的宝宝题 2：代码最多 9 行（不算空行；宝宝题 7 行，过渡题 8 行，原题 48 行）；和原题代码的相似度要小于 0.5，和宝宝题的代码相似度也要小于 0.5
+→★ 这张新卡必须练原题的 ★ 关键句：第 24 行 `longest[box] = max(longest[box], from_right[left_box] + from_left[right_box])`。link.lines 要包含第 24 行；答案代码里要有一行就是这一句（可以是它的小版本，名字照原题），把那一行的行号（卡片代码从 def 那行算第 1 行）写进 okey 文件。不要去练第 35 行（那是① 宝宝题要练的）；③ 过渡题已经在练第 17 行。
+
+=== ID: ext-substring-with-concatenation-of-all-words
+原题：30. Substring with Concatenation of All Words（串联所有单词的子串）
+--- 题目原文
+给定一个字符串 s 和一个字符串数组 words。 words 中所有字符串 长度相同。
+
+ s 中的 串联子串 是指一个包含  words 中所有字符串以任意顺序排列连接起来的子串。
+• 例如，如果 words = ["ab","cd","ef"]， 那么 "abcdef"， "abefcd"，"cdabef"， "cdefab"，"efabcd"， 和 "efcdab" 都是串联子串。 "acdbef" 不是串联子串，因为他不是任何 words 排列的连接。
+
+返回所有串联子串在 s 中的开始索引。你可以以 任意顺序 返回答案。
+
+示例 1：
+
+输入：s = "barfoothefoobarman", words = ["foo","bar"]
+输出：[0,9]
+解释：因为 words.length == 2 同时 words[i].length == 3，连接的子字符串的长度必须为 6。
+子串 "barfoo" 开始位置是 0。它是 words 中以 ["bar","foo"] 顺序排列的连接。
+子串 "foobar" 开始位置是 9。它是 words 中以 ["foo","bar"] 顺序排列的连接。
+输出顺序无关紧要。返回 [9,0] 也是可以的。
+
+示例 2：
+
+输入：s = "wordgoodgoodgoodbestword", words = ["word","good","best","word"]
+输出：[]
+解释：因为 words.length == 4 并且 words[i].length == 4，所以串联子串的长度必须为 16。
+s 中没有子串长度为 16 并且等于 words 的任何顺序排列的连接。
+所以我们返回一个空数组。
+
+示例 3：
+
+输入：s = "barfoofoobarthefoobarman", words = ["bar","foo","the"]
+输出：[6,9,12]
+解释：因为 words.length == 3 并且 words[i].length == 3，所以串联子串的长度必须为 9。
+子串 "foobarthe" 开始位置是 6。它是 words 中以 ["foo","bar","the"] 顺序排列的连接。
+子串 "barthefoo" 开始位置是 9。它是 words 中以 ["bar","the","foo"] 顺序排列的连接。
+子串 "thefoobar" 开始位置是 12。它是 words 中以 ["the","foo","bar"] 顺序排列的连接。
+
+提示：
+• 1 <= s.length <= 10^4
+• 1 <= words.length <= 5000
+• 1 <= words[i].length <= 30
+• words[i] 和 s 由小写英文字母组成
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | class Solution:
+  2 |     def findSubstring(self, s: str, words: List[str]) -> List[int]:
+  3 |         word_len = len(words[0])
+  4 |         word_count = len(words)
+  5 |         need = Counter(words)
+  6 |         answer = []
+  7 | 
+★ 8 |         for start in range(word_len):
+  9 |             left = start
+ 10 |             right = start
+ 11 |             window = defaultdict(int)
+ 12 |             used = 0
+ 13 |             while right + word_len <= len(s):
+ 14 |                 word = s[right:right + word_len]
+ 15 |                 right = right + word_len
+ 16 |                 if word not in need:
+ 17 |                     window.clear()
+ 18 |                     used = 0
+ 19 |                     left = right
+ 20 |                     continue
+ 21 |                 window[word] += 1
+ 22 |                 used += 1
+★23 |                 while window[word] > need[word]:
+ 24 |                     first_word = s[left:left + word_len]
+ 25 |                     window[first_word] -= 1
+ 26 |                     used -= 1
+ 27 |                     left = left + word_len
+★28 |                 if used == word_count:
+ 29 |                     answer.append(left)
+ 30 |         return answer
+★ 关键行为什么关键：
+  第 8 行：单词多长，切块的起点就有几种（0、1、2…），每种都试一遍才不会漏
+  第 23 行：某个单词装得比清单多了，就从框左边一块一块往外拿，直到不多为止
+  第 28 行：框里的单词个数正好等于清单总数，说明刚好拼满，记下左边位置
+--- 🍼 宝宝题「框装满了就记下」（第 ① 级；它练的是原题第 28、29 行）
+题目：给你框里已经装了 `used` 个单词，清单上一共有 `word_count` 个单词，框左边的位置 `left`，和已经记下的起点列表 `answer`。如果 `used` 正好等于 `word_count`，说明框里装满了全部单词，就把 `left` 记进 `answer`；没装满就不记。交出 `answer`。
+答案：
+```python
+def record_start(used: int, word_count: int, left: int, answer: list[int]) -> list[int]:
+    if used == word_count:
+        answer.append(left)
+    return answer
+```
+--- 🧩 热身小题「从这里起是不是串联子串」（你的两张新卡之后的下一级）
+题目：给你一串字母 `s`、一份单词清单 `words`（单词都一样长），和开始看的位置 `left`（从 0 数起）。看从 `s` 的第 `left` 个字母开始的一段，是不是正好由 `words` 里的所有单词连起来（顺序随便，同一个单词出现几次就要几次）。做法：从 `left` 起一块一块切下和单词一样长的块，切 `len(words)` 块，数一数每块出现几次放进 `window`，和清单 `need` 比一比：一样交出 True，不一样交出 False。
+答案：
+```python
+def starts_here(s: str, words: list[str], left: int) -> bool:
+    from collections import Counter, defaultdict
+    word_len = len(words[0])
+    word_count = len(words)
+    need = Counter(words)
+    window = defaultdict(int)
+    right = left
+    for _ in range(word_count):
+        word = s[right:right + word_len]
+        right = right + word_len
+        window[word] += 1
+    return window == need
+```
+
+--- 🌉 过渡题「多了就从左边拿」（第 ③ 级，不要改它；你的 bridge 要讲新宝宝题 2 怎么接到它）
+```python
+def shrink_window(s: str, word_len: int, window: dict, need: dict, word: str, left: int) -> int:
+    while window[word] > need[word]:
+        first_word = s[left:left + word_len]
+        window[first_word] -= 1
+        left = left + word_len
+    return left
+```
+--- 旧的 🍼 宝宝题 2「一块块切下来数个数」（练的不是原题关键句，要整张重写；函数名不能再用 count_blocks）
+```python
+def count_blocks(s: str, word_len: int, right: int) -> dict:
+    from collections import defaultdict
+    window = defaultdict(int)
+    while right + word_len <= len(s):
+        word = s[right:right + word_len]
+        right = right + word_len
+        window[word] += 1
+    return window
+```
+→ 新的宝宝题 2：代码最多 6 行（不算空行；宝宝题 4 行，过渡题 6 行，原题 28 行）；和原题代码的相似度要小于 0.5，和宝宝题的代码相似度也要小于 0.5
+→★ 这张新卡必须练原题的 ★ 关键句：第 8 行 `for start in range(word_len):`。link.lines 要包含第 8 行；答案代码里要有一行就是这一句（可以是它的小版本，名字照原题），把那一行的行号（卡片代码从 def 那行算第 1 行）写进 okey 文件。不要去练第 28 行（那是① 宝宝题要练的）；③ 过渡题已经在练第 23 行。
+
+=== ID: ext-smallest-range-covering-elements-from-k-lists
+原题：632. Smallest Range Covering Elements from K Lists（最小区间）
+--- 题目原文
+你有 k 个 非递减排列 的整数列表。找到一个 最小 区间，使得 k 个列表中的每个列表至少有一个数包含在其中。
+
+我们定义如果 b-a < d-c 或者在 b-a == d-c 时 a < c，则区间 [a,b] 比 [c,d] 小。
+
+示例 1：
+
+输入：nums = [[4,10,15,24,26], [0,9,12,20], [5,18,22,30]]
+输出：[20,24]
+解释：
+列表 1：[4, 10, 15, 24, 26]，24 在区间 [20,24] 中。
+列表 2：[0, 9, 12, 20]，20 在区间 [20,24] 中。
+列表 3：[5, 18, 22, 30]，22 在区间 [20,24] 中。
+
+示例 2：
+
+输入：nums = [[1,2,3],[1,2,3],[1,2,3]]
+输出：[1,1]
+
+提示：
+• nums.length == k
+• 1 <= k <= 3500
+• 1 <= nums[i].length <= 50
+• -10^5 <= nums[i][j] <= 10^5
+• nums[i] 按非递减顺序排列
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | import heapq
+  2 | 
+  3 | 
+  4 | class Solution:
+  5 |     def smallestRange(self, nums: list[list[int]]) -> list[int]:
+  6 | 
+  7 |         heap = []
+  8 |         biggest = nums[0][0]
+  9 |         for row in range(len(nums)):
+ 10 |             value = nums[row][0]
+ 11 |             heapq.heappush(heap, (value, row, 0))
+ 12 |             biggest = max(biggest, value)
+ 13 |         best_left = heap[0][0]
+ 14 |         best_right = biggest
+ 15 |         while True:
+ 16 | 
+★17 |             smallest, row, col = heapq.heappop(heap)
+★18 |             if biggest - smallest < best_right - best_left:
+ 19 |                 best_left = smallest
+ 20 |                 best_right = biggest
+ 21 |             if col + 1 == len(nums[row]):
+ 22 |                 break
+ 23 |             next_value = nums[row][col + 1]
+★24 |             heapq.heappush(heap, (next_value, row, col + 1))
+ 25 |             biggest = max(biggest, next_value)
+ 26 |         return [best_left, best_right]
+★ 关键行为什么关键：
+  第 17 行：从堆里拿出最小的代表：想让区间变窄，只能换掉它
+  第 18 行：从最小代表到最大代表的区间有多宽？比记下的更窄就记下来
+  第 24 行：换他那一排的下一个数上场，放进堆里，堆会把最小的排到最上面
+--- 🍼 宝宝题「让最小的那位下场」（第 ① 级；它练的是原题第 17 行）
+题目：给你一个堆 `heap`：里面每位代表是 [数, 第几排, 第几个]，数最小的那位排在最前面。让最小的那位下场：用 `heapq.heappop` 把他从 `heap` 里拿出来，拆成 `smallest`（数）、`row`（第几排）、`col`（第几个）。交出 [smallest, row, col]。
+答案：
+```python
+def pop_smallest(heap: list) -> list:
+    import heapq
+    smallest, row, col = heapq.heappop(heap)
+    return [smallest, row, col]
+```
+--- 🧩 热身小题「换一次人看新区间」（你的两张新卡之后的下一级）
+题目：给你几排已经从小到大排好的数 `nums`（保证每排至少有两个数）。每一排先派第一个数当代表，放进堆 `heap`；然后让最小的那位下场，换成他那一排的下一个数。交出换完以后的区间 `[最小的, 最大的]`。
+答案：
+```python
+def swap_once(nums: list[list[int]]) -> list[int]:
+    import heapq
+    heap = []
+    for row in range(len(nums)):
+        value = nums[row][0]
+        heapq.heappush(heap, (value, row, 0))
+    smallest, row, col = heapq.heappop(heap)
+    next_value = nums[row][col + 1]
+    heapq.heappush(heap, (next_value, row, col + 1))
+    return [heap[0][0], max(heap)[0]]
+```
+
+--- 🌉 过渡题「换掉最小的代表」（第 ③ 级，不要改它；你的 bridge 要讲新宝宝题 2 怎么接到它）
+```python
+def swap_smallest(nums: list[list[int]], heap: list[list[int]], biggest: int, best_left: int, best_right: int) -> list[int]:
+    import heapq
+    smallest, row, col = heapq.heappop(heap)
+    if biggest - smallest < best_right - best_left:
+        best_left = smallest
+        best_right = biggest
+    next_value = nums[row][col + 1]
+    heapq.heappush(heap, [next_value, row, col + 1])
+    return [best_left, best_right, heap[0][0]]
+```
+--- 旧的 🍼 宝宝题 2「谁是最小的代表」（练的不是原题关键句，要整张重写；函数名不能再用 smallest_row）
+```python
+def smallest_row(nums: list[list[int]]) -> int:
+    import heapq
+    heap = []
+    for row in range(len(nums)):
+        value = nums[row][0]
+        heapq.heappush(heap, (value, row, 0))
+    return heap[0][1]
+```
+→ 新的宝宝题 2：代码最多 9 行（不算空行；宝宝题 4 行，过渡题 9 行，原题 21 行）；和原题代码的相似度要小于 0.5，和宝宝题的代码相似度也要小于 0.5
+→★ 这张新卡必须练原题的 ★ 关键句：第 18 行 `if biggest - smallest < best_right - best_left:`。link.lines 要包含第 18 行；答案代码里要有一行就是这一句（可以是它的小版本，名字照原题），把那一行的行号（卡片代码从 def 那行算第 1 行）写进 okey 文件。不要去练第 17 行（那是① 宝宝题要练的）；③ 过渡题已经在练第 17、18、24 行。
+
+=== ID: ext-sum-of-total-strength-of-wizards
+原题：2281. Sum of Total Strength of Wizards（巫师的总力量和）
+--- 题目原文
+作为国王的统治者，你有一支巫师军队听你指挥。
+
+给你一个下标从 0 开始的整数数组 strength ，其中 strength[i] 表示第 i 位巫师的力量值。对于连续的一组巫师（也就是这些巫师的力量值是 strength 的 子数组），总力量 定义为以下两个值的 乘积 ：
+• 巫师中 最弱 的能力值。
+• 组中所有巫师的个人力量值 之和 。
+
+请你返回 所有 巫师组的 总 力量之和。由于答案可能很大，请将答案对 10^9 + 7 取余 后返回。
+
+子数组 是一个数组里 非空 连续子序列。
+
+示例 1：
+
+输入：strength = [1,3,1,2]
+输出：44
+解释：以下是所有连续巫师组：
+- [1,3,1,2] 中 [1] ，总力量值为 min([1]) * sum([1]) = 1 * 1 = 1
+- [1,3,1,2] 中 [3] ，总力量值为 min([3]) * sum([3]) = 3 * 3 = 9
+- [1,3,1,2] 中 [1] ，总力量值为 min([1]) * sum([1]) = 1 * 1 = 1
+- [1,3,1,2] 中 [2] ，总力量值为 min([2]) * sum([2]) = 2 * 2 = 4
+- [1,3,1,2] 中 [1,3] ，总力量值为 min([1,3]) * sum([1,3]) = 1 * 4 = 4
+- [1,3,1,2] 中 [3,1] ，总力量值为 min([3,1]) * sum([3,1]) = 1 * 4 = 4
+- [1,3,1,2] 中 [1,2] ，总力量值为 min([1,2]) * sum([1,2]) = 1 * 3 = 3
+- [1,3,1,2] 中 [1,3,1] ，总力量值为 min([1,3,1]) * sum([1,3,1]) = 1 * 5 = 5
+- [1,3,1,2] 中 [3,1,2] ，总力量值为 min([3,1,2]) * sum([3,1,2]) = 1 * 6 = 6
+- [1,3,1,2] 中 [1,3,1,2] ，总力量值为 min([1,3,1,2]) * sum([1,3,1,2]) = 1 * 7 = 7
+所有力量值之和为 1 + 9 + 1 + 4 + 4 + 4 + 3 + 5 + 6 + 7 = 44 。
+
+示例 2：
+
+输入：strength = [5,4,6]
+输出：213
+解释：以下是所有连续巫师组：
+- [5,4,6] 中 [5] ，总力量值为 min([5]) * sum([5]) = 5 * 5 = 25
+- [5,4,6] 中 [4] ，总力量值为 min([4]) * sum([4]) = 4 * 4 = 16
+- [5,4,6] 中 [6] ，总力量值为 min([6]) * sum([6]) = 6 * 6 = 36
+- [5,4,6] 中 [5,4] ，总力量值为 min([5,4]) * sum([5,4]) = 4 * 9 = 36
+- [5,4,6] 中 [4,6] ，总力量值为 min([4,6]) * sum([4,6]) = 4 * 10 = 40
+- [5,4,6] 中 [5,4,6] ，总力量值为 min([5,4,6]) * sum([5,4,6]) = 4 * 15 = 60
+所有力量值之和为 25 + 16 + 36 + 36 + 40 + 60 = 213 。
+
+提示：
+• 1 <= strength.length <= 10^5
+• 1 <= strength[i] <= 10^9
+--- 原题的解法（「我的解法」第一份；行号就是 link.lines 要写的；★ = 这题的关键行）
+  1 | class Solution:
+  2 |     def totalStrength(self, strength: List[int]) -> int:
+  3 |         MOD = 10 ** 9 + 7
+  4 |         n = len(strength)
+  5 | 
+  6 |         left = [-1] * n
+  7 |         stack = []
+  8 |         for i in range(n):
+★ 9 |             while stack and strength[stack[-1]] >= strength[i]:
+ 10 |                 stack.pop()
+ 11 |             if stack:
+ 12 |                 left[i] = stack[-1]
+ 13 |             stack.append(i)
+ 14 | 
+ 15 |         right = [n] * n
+ 16 |         stack = []
+ 17 |         for i in range(n - 1, -1, -1):
+ 18 |             while stack and strength[stack[-1]] > strength[i]:
+ 19 |                 stack.pop()
+ 20 |             if stack:
+ 21 |                 right[i] = stack[-1]
+ 22 |             stack.append(i)
+ 23 | 
+ 24 |         pre = [0] * (n + 1)
+ 25 |         for k in range(n):
+ 26 |             pre[k + 1] = pre[k] + strength[k]
+ 27 | 
+ 28 |         pre_pre = [0] * (n + 2)
+ 29 |         for k in range(n + 1):
+★30 |             pre_pre[k + 1] = pre_pre[k] + pre[k]
+ 31 |         total = 0
+ 32 |         for i in range(n):
+ 33 |             L = left[i]
+ 34 |             R = right[i]
+ 35 | 
+ 36 |             right_ends = (i - L) * (pre_pre[R + 1] - pre_pre[i + 1])
+ 37 |             left_ends = (R - i) * (pre_pre[i + 1] - pre_pre[L + 1])
+★38 |             total += strength[i] * (right_ends - left_ends)
+ 39 |         return total % MOD
+★ 关键行为什么关键：
+  第 9 行：把不比我弱的都弹走，剩在最上面的就是左边第一个比我弱的
+  第 30 行：把「从头加到这里的和」再累加一遍，许多小组的和相加只要一减就得到
+  第 38 行：换个角度：我当最弱的所有小组，它们的力量和乘我的力量，加进总数
+--- 🍼 宝宝题「把前缀和再加一遍」（第 ① 级；它练的是原题第 30 行）
+题目：给你一排前缀和 `pre`（`pre[k]` 是前 `k` 位巫师的力量加起来，`pre[0]` 是 0）。再做一排 `pre_pre`：比 `pre` 多一格，`pre_pre[0]` 是 0，之后每一格 `pre_pre[k + 1]` 是 `pre[0]` 一直加到 `pre[k]` 的和。交出 `pre_pre`。
+答案：
+```python
+def build_pre_pre(pre: list[int]) -> list[int]:
+    pre_pre = [0] * (len(pre) + 1)
+    for k in range(len(pre)):
+        pre_pre[k + 1] = pre_pre[k] + pre[k]
+    return pre_pre
+```
+--- 🧩 热身小题「每位巫师当最弱的份」（你的两张新卡之后的下一级）
+题目：给你每位巫师的力量 `strength`，和已经算好的两排位置：每位巫师左边第一个更弱的位置 `left`（没有就是 -1），右边第一个不比他强的位置 `right`（没有就是 `n`，巫师的人数）。第 `i` 位当最弱的小组有 `(i - L) * (R - i)` 个（`L = left[i]`，`R = right[i]`）。每位巫师的份是他自己的力量乘小组个数，把所有人的份加起来交出。
+答案：
+```python
+def total_weakest(strength: list[int], left: list[int], right: list[int]) -> int:
+    n = len(strength)
+    total = 0
+    for i in range(n):
+        L = left[i]
+        R = right[i]
+        total += strength[i] * (i - L) * (R - i)
+    return total
+```
+
+--- 🌉 过渡题「弹到栈顶更弱为止」（第 ③ 级，不要改它；你的 bridge 要讲新宝宝题 2 怎么接到它）
+```python
+def left_weaker(strength: list[int], stack: list[int], i: int) -> int:
+    while stack and strength[stack[-1]] >= strength[i]:
+        stack.pop()
+    if stack:
+        return stack[-1]
+    return -1
+```
+--- 旧的 🍼 宝宝题 2「新来一位，栈弹一次」（练的不是原题关键句，要整张重写；函数名不能再用 pop_once）
+```python
+def pop_once(strength: list[int], stack: list[int], i: int) -> list[int]:
+    if stack and strength[stack[-1]] >= strength[i]:
+        stack.pop()
+    stack.append(i)
+    return stack
+```
+→ 新的宝宝题 2：代码最多 7 行（不算空行；宝宝题 5 行，过渡题 6 行，原题 33 行）；和原题代码的相似度要小于 0.5，和宝宝题的代码相似度也要小于 0.5
+→★ 这张新卡必须练原题的 ★ 关键句：第 38 行 `total += strength[i] * (right_ends - left_ends)`。link.lines 要包含第 38 行；答案代码里要有一行就是这一句（可以是它的小版本，名字照原题），把那一行的行号（卡片代码从 def 那行算第 1 行）写进 okey 文件。不要去练第 30 行（那是① 宝宝题要练的）；③ 过渡题已经在练第 9 行。
+
