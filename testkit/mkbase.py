@@ -20,7 +20,7 @@ g = lambda n: 'get %s(){ return typeof %s !== "undefined" ? %s : null; }' % (n, 
 hook = ('window.__T = {' + ', '.join(g(n) for n in ['DATA', 'MA', 'TA', 'S', 'ANIM', 'PLAY', 'LV', 'AF', 'TAF', 'PF', 'ASK', 'CFG', 'SKIP_MINI']) +
         ', curP, solsFor, maTr, maTotal, maPic, maRender, taStop, fitRoom, animGo, playStep, pausePlay, stopPlay, stopAnim, taRender, taGo, lvGo, lvTotal, lvClose' +
         (', varyStub, varySign, pyWantParams, pyWantLine, pyFixed, pyClasses' if 'function varySign(' in h else '') +
-        (', evoParts, b2evoParts, s2vParts' if 'function s2vParts(' in h else '') + (', s2sumParts' if 'function s2sumParts(' in h else '') + (', keyFirstParts' if 'function keyFirstParts(' in h else '') + (', renderDetail, KF_OPEN' if 'const KF_OPEN' in h else '') + (', kfSeen, keySol, courseAt' if 'function kfSeen(' in h else '') + (', NBM, nbSet, nbOpen, nbDue, nbNew' if 'function nbSet(' in h else '') + (', kidStmt, headerOf, miniOf, animPic' if 'function kidStmt(' in h else '') + '};')
+        (', evoParts, b2evoParts, s2vParts' if 'function s2vParts(' in h else '') + (', s2sumParts' if 'function s2sumParts(' in h else '') + (', keyFirstParts' if 'function keyFirstParts(' in h else '') + (', renderDetail, KF_OPEN' if 'const KF_OPEN' in h else '') + (', kfSeen, keySol, courseAt' if 'function kfSeen(' in h else '') + (', NBM, nbSet, nbOpen, nbDue, nbNew' if 'function nbSet(' in h else '') + (', kidStmt, headerOf, miniOf, animPic' if 'function kidStmt(' in h else '') + (', CX_SEL, cxTipHTML' if 'function cxTipHTML(' in h else '') + '};')
 h = h[:b] + '\n' + hook + h[b:]
 # v192 🍃 简单题先收起台阶卡: tests written before see the ladder on Easy problems too, unless ?ez=1 (tests/easyskip.html)
 if 'function svEasyNow(' in h:

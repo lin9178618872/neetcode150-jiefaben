@@ -1,0 +1,58 @@
+<script>
+/* v196 🔎 grey chips in the line notes of 原题 (#codeBody .xl) and 过渡题 (.mini.lv-brg .mini-xl): a click opens a box under the note.
+   ?all=1 runs cxBoxHTML on every chip of every nc/carl/ext problem and counts what each chip got; default = a few problems + real clicks. */
+(async function(){
+  const wait = ms => new Promise(r => setTimeout(r, ms)), T = window.__T, q = new URLSearchParams(location.search);
+  const out = {errs: [], ok: [], bad: [], n: 0, kp: 0, name: 0, fall: 0, fallTop: {}, keyTop: {}, noXl: [], noBrg: 0, samples: []};
+  window.addEventListener('error', e => out.errs.push(String(e.message)));
+  for (let k = 0; k < 300 && !(T && T.curP); k++) await wait(10);
+  await wait(200);
+  const chk = (c, m) => (c ? out.ok : out.bad).push(m);
+  const go = async (id, ms) => { location.hash = '#/' + id; for (let k = 0; k < 100 && T.curP().id !== id; k++) await wait(10); await wait(ms || 400); };
+  try {
+    const ids = q.get('all') ? T.DATA.filter(p => ['nc', 'carl', 'ext'].includes(p.src)).map(p => p.id) : ['valid-sudoku', 'two-integer-sum', 'trapping-rain-water', 'carl-combinations', 'ext-flood-fill'];
+    for (const id of ids) {
+      await go(id, q.get('all') ? 150 : 500);
+      if (!document.querySelector('#codeBody .xl')) out.noXl.push(id);
+      if (!document.querySelector('.mini.lv-brg .mini-xl')) out.noBrg++;
+      for (const c of document.querySelectorAll(T.CX_SEL)) {
+        out.n++;
+        const h = T.cxTipHTML(c), t = c.textContent;
+        const nk = (h.match(/<b>/g) || []).length && !/🏷️|代码自己|交进来|每一轮|直接写在/.test(h) ? ['kp'] : [];
+        nk.forEach(k => { out.keyTop[k] = (out.keyTop[k] || 0) + 1; });
+        if (nk.length) out.kp++;
+        if (/代码自己|交进来|每一轮|自己起的/.test(h)) out.name++;
+        if (!nk.length && !/代码自己|交进来|每一轮|自己起的/.test(h)) { out.fall++; out.fallTop[t] = (out.fallTop[t] || 0) + 1; }
+        if (out.samples.length < 40 && Math.random() < 0.01) out.samples.push(t + ' → ' + (nk.join(',') || '') + (/代码自己|交进来|每一轮|自己起的/.test(h) ? ' +name' : ''));
+      }
+    }
+    if (!q.get('all')) {
+      await go('valid-sudoku');
+      const chips = [...document.querySelectorAll('#codeBody .xl .ex-text code')];
+      const over = c => c.dispatchEvent(new PointerEvent('pointerover', {bubbles: true, pointerType: 'mouse'}));
+      const outE = c => c.dispatchEvent(new PointerEvent('pointerout', {bubbles: true, pointerType: 'mouse', relatedTarget: document.body}));
+      const tip = () => document.getElementById('cxTip');
+      const sd = chips.find(c => c.textContent === 'setdefault'), orc = chips.find(c => c.textContent === 'or'), rc = chips.filter(c => c.textContent === 'r').pop();
+      chk(sd && orc && rc, 'chips setdefault / or / r found');
+      sd.scrollIntoView({block: 'center'}); await wait(50);
+      over(sd); await wait(50);
+      chk(tip() && !tip().hidden && /setdefault 没有就先放一个/.test(tip().textContent) && /白话/.test(tip().textContent), 'hover setdefault → tooltip: ' + (tip() ? tip().textContent.slice(0, 80) : ''));
+      const tr = tip().getBoundingClientRect(), cr = sd.getBoundingClientRect();
+      chk(tr.top >= cr.bottom || tr.bottom <= cr.top, 'tooltip next to the chip, not over it');
+      outE(sd); await wait(30); chk(tip().hidden, 'pointer leaves → hidden');
+      over(orc); await wait(30); chk(/并且、或者/.test(tip().textContent), 'or → and、or');
+      over(rc); await wait(30); chk(/r：/.test(tip().textContent) && /行第一次出现|for/.test(tip().textContent), 'r → own name: ' + tip().textContent.slice(0, 120));
+      const y = window.scrollY; rc.click(); await wait(30); chk(window.scrollY === y, 'click does not jump');
+      outE(rc); await wait(30);
+      const bb = document.querySelector('.mini.lv-baby .mini-xl .ex-text code');
+      if (bb) { over(bb); await wait(30); chk(!tip() || tip().hidden, '宝宝题 chip: nothing (not asked)'); }
+      const bc = document.querySelector('.mini.lv-brg .mini-xl .ex-text code');
+      if (bc) { bc.scrollIntoView({block: 'center'}); await wait(50); over(bc); await wait(30); chk(!tip().hidden, '过渡题 chip → tooltip'); if (!q.get('shot')) outE(bc); }
+      if (q.get('shot')) { over(document.querySelector('#codeBody .xl .ex-text code')); outE(bc); const c = chips.find(c => c.textContent === q.get('shot')) || orc; c.scrollIntoView({block: 'center'}); await wait(50); over(c); throw 'shot'; }
+    }
+    out.fallTop = Object.entries(out.fallTop).sort((a, b) => b[1] - a[1]).slice(0, 40);
+    out.keyTop = Object.entries(out.keyTop).sort((a, b) => b[1] - a[1]).slice(0, 40);
+  } catch (x) { if (x !== 'shot') out.errs.push('test: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); }
+  const pre = document.createElement('pre'); pre.id = 'testout'; pre.style.display = 'none'; pre.textContent = 'TESTOUT' + JSON.stringify(out) + 'TESTEND'; document.body.appendChild(pre);
+})();
+</script>
