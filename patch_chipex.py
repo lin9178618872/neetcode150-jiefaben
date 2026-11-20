@@ -132,7 +132,13 @@ function cxAnalyze(t, code, all){
 }
 function cxTipHTML(chip){
   const row = chip.closest('.xl-row'), rows = cxRows(row), me = rows.find(r => r.el === row) || {n: 0, code: ''};
-  const t = chip.textContent, a = cxAnalyze(t, me.code, rows.map(r => r.code).join('\n')), L = [];
+  const t = chip.textContent;
+  try {   // v197: what this word does in THIS line (tiyi/chipctx → zt/chip.js), the general meaning only where there is none
+    const p = curP(), ar = chip.closest('#codeBody') ? 's' : 'b', d = window.NC_CHIP && p && NC_CHIP[p.id] && NC_CHIP[p.id][ar];
+    const w = d && d[me.code.trim()] && d[me.code.trim()][t];
+    if (w) return '<span class="cx-tag">白话</span><p><b>' + esc(t) + '</b>：' + fmtEx(w) + '</p>';
+  } catch (e) {}
+  const a = cxAnalyze(t, me.code, rows.map(r => r.code).join('\n')), L = [];
   a.keys.forEach(k => { const x = cxPt(k); L.push('<b>' + esc(x.name) + '</b>：' + fmtEx(x.what || '')); });
   a.names.forEach(w => {
     const re = new RegExp('(^|[^.\\w])' + cxRe(w) + '\\b'), ra = new RegExp('\\.' + cxRe(w) + '\\b');

@@ -1015,6 +1015,15 @@ if File.exist?("tiyi/clogic.json")
   lgd = JSON.parse(lg)
   puts "card logic list data file ./zt/logic.js: #{lgd.size} problems, #{lgd.values.sum(&:size)} cards, #{(File.size("zt/logic.js") / 1e6).round(2)} MB"
 end
+# v197 🔎 灰色字在这一行的白话 (tiyi/chipctx_pack.py → tiyi/chipctx.json) → its own data file zt/chip.js (window.NC_CHIP), read by patch_chipex.py
+File.delete("zt/chip.js") if File.exist?("zt/chip.js")
+if File.exist?("tiyi/chipctx.json")
+  cc = File.read("tiyi/chipctx.json", encoding: "utf-8")
+  File.write("zt/chip.js.tmp", "window.NC_CHIP = " + cc.gsub("</", "<\\/") + ";\n")
+  File.rename("zt/chip.js.tmp", "zt/chip.js")
+  zt_tags << '<script src="zt/chip.js"></script>'
+  puts "grey-word data file ./zt/chip.js: #{JSON.parse(cc).size} problems, #{(File.size("zt/chip.js") / 1e6).round(2)} MB"
+end
 page_with = lambda { |tags| File.read("template.html", encoding: "utf-8").sub("__DATA__") { json }.sub("__BASICS__") { basics_json }.sub("__BTRACES__") { btraces_json }.sub("__PATS__") { pats_json }.sub("__VIDEOS__") { videos_json }.sub("__KP__") { kp_json }.sub("__ZT__") { zt_json }.sub("__ZTPARTS__") { tags.join("\n") }.sub("__HEAVY__") { heavy_b64 || "" }.sub("__ZDICT__") { LAZY ? [ZDICT].pack("m0") : "" } }
 html = page_with.call(zt_tags)
 if RELEASE
