@@ -48,6 +48,9 @@ function animShortB(m, n){
   } catch (e) { return ''; }
 }
 function animHasShortB(){ try { return !!animShortMap(curP()); } catch (e) { return false; } }
+/* v201: on nc / carl / ext the yellow 「▶ 马上要跑」 box is not shown at all (user: 「前面三个主题你帮我隐藏马上要跑」 → 整个黄框);
+   the code line keeps its yellow highlight, the variables still change. The card animations then have nothing for 简单 | 详细 to switch. */
+function animNoNext(){ try { const p = curP(); return !!p && (p.src === 'nc' || p.src === 'carl' || p.src === 'ext'); } catch (e) { return false; } }
 function animHasShort(){ try { const p = curP(); return !!(window.NC_LSHORT && p && NC_LSHORT[p.id]); } catch (e) { return false; } }
 function animSegHTML(card){
   if (card ? !animHasShortB() : !animHasShort()) return '';
@@ -81,5 +84,8 @@ sub("  const ex = !end && st.l > 0 && m.ex ? (m.ex[st.l - 1] || '') : '';\n",
     "  const ex0 = !end && st.l > 0 && m.ex ? (m.ex[st.l - 1] || '') : '';\n  const ex = (ex0 && animSimple() && animShortB(m, st.l)) || ex0;\n")
 sub("      '<label class=\"ta-opt\">速度 <select id=\"maRate\">' + rates + '</select></label>' +\n",
     "      '<label class=\"ta-opt\">速度 <select id=\"maRate\">' + rates + '</select></label>' + animSegHTML(true) +\n")
+sub("  const next = !exs ? '' : '<span class=\"lbl\">'", "  const next = !exs || animNoNext() ? '' : '<span class=\"lbl\">'")
+sub("  const next = m.ex ? '<div class=\"ma-next\">", "  const next = m.ex && !animNoNext() ? '<div class=\"ma-next\">")
+sub("animSegHTML(true)", "(animNoNext() ? '' : animSegHTML(true))")
 open('template.html', 'w', encoding='utf-8').write(t)
 print('patch_animshort: 运行动画 简单 | 详细')
