@@ -32,9 +32,18 @@ function animShort(sol, n){
     return d[String((sol.c || '').split('\n')[n - 1] || '').trim()] || '';
   } catch (e) { return ''; }
 }
+/** v198b the ③ 过渡题 card's 答案动画: its own short lines (tiyi/lineshort_brg → zt/lshortb.js window.NC_LSHORT_B) */
+function animShortB(m, n){
+  try {
+    const p = curP(), d = window.NC_LSHORT_B && p && NC_LSHORT_B[p.id];
+    if (!d || !n || MA.lv !== 'brg') return '';
+    return d[String((m.code || '').split('\n')[n - 1] || '').trim()] || '';
+  } catch (e) { return ''; }
+}
+function animHasShortB(){ try { const p = curP(); return MA.lv === 'brg' && !!(window.NC_LSHORT_B && p && NC_LSHORT_B[p.id]); } catch (e) { return false; } }
 function animHasShort(){ try { const p = curP(); return !!(window.NC_LSHORT && p && NC_LSHORT[p.id]); } catch (e) { return false; } }
-function animSegHTML(){
-  if (!animHasShort()) return '';
+function animSegHTML(card){
+  if (card ? !animHasShortB() : !animHasShort()) return '';
   const s = animSimple();
   return '<span class="an-seg" title="简单：每一步一句短白话；详细：每一步完整的讲解"><button type="button" class="an-sv" data-v="1" aria-pressed="' + s + '">简单</button>' +
     '<button type="button" class="an-sv" data-v="0" aria-pressed="' + !s + '">详细</button></span>';
@@ -44,7 +53,8 @@ if (typeof document !== 'undefined') document.addEventListener('click', e => {
   if (!b) return;
   ANIM.simple = b.dataset.v === '1'; ls.set('animSimple', ANIM.simple);
   document.querySelectorAll('.an-sv').forEach(x => x.setAttribute('aria-pressed', String((x.dataset.v === '1') === ANIM.simple)));
-  if (typeof renderAnim === 'function') renderAnim();
+  if (b.closest('#maBox')) { if (typeof maRender === 'function') maRender(); }
+  else if (typeof renderAnim === 'function') renderAnim();
 });
 """
 sub("/* ---------- 🔎 v196 讲解里的灰色字点一下就解析 (patch_chipex.py) ---------- */", JS + "/* ---------- 🔎 v196 讲解里的灰色字点一下就解析 (patch_chipex.py) ---------- */")
@@ -59,5 +69,10 @@ sub("      (kk ? '<div class=\"step-key\"><b>★ 为什么这行关键：</b>' +
 # the two buttons, before 显示说明
 sub("        '<button type=\"button\" id=\"anCard\" aria-pressed=\"' + !!ANIM.card + '\"",
     "        animSegHTML() +\n        '<button type=\"button\" id=\"anCard\" aria-pressed=\"' + !!ANIM.card + '\"")
+# the 过渡题 card's 答案动画 (maPic / the ma bar)
+sub("  const ex = !end && st.l > 0 && m.ex ? (m.ex[st.l - 1] || '') : '';\n",
+    "  const ex0 = !end && st.l > 0 && m.ex ? (m.ex[st.l - 1] || '') : '';\n  const ex = (ex0 && animSimple() && animShortB(m, st.l)) || ex0;\n")
+sub("      '<label class=\"ta-opt\">速度 <select id=\"maRate\">' + rates + '</select></label>' +\n",
+    "      '<label class=\"ta-opt\">速度 <select id=\"maRate\">' + rates + '</select></label>' + animSegHTML(true) +\n")
 open('template.html', 'w', encoding='utf-8').write(t)
 print('patch_animshort: 运行动画 简单 | 详细')

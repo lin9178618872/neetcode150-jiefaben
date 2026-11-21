@@ -1024,6 +1024,14 @@ if File.exist?("tiyi/lshort.json")
   zt_tags << '<script src="zt/lshort.js"></script>'
   puts "short-line data file ./zt/lshort.js: #{JSON.parse(lsj).size} problems, #{(File.size("zt/lshort.js") / 1e6).round(2)} MB"
 end
+File.delete("zt/lshortb.js") if File.exist?("zt/lshortb.js")
+if File.exist?("tiyi/lshort_brg.json")
+  lsb = File.read("tiyi/lshort_brg.json", encoding: "utf-8")
+  File.write("zt/lshortb.js.tmp", "window.NC_LSHORT_B = " + lsb.gsub("</", "<\\/") + ";\n")
+  File.rename("zt/lshortb.js.tmp", "zt/lshortb.js")
+  zt_tags << '<script src="zt/lshortb.js"></script>'
+  puts "short-line data file ./zt/lshortb.js (过渡题): #{JSON.parse(lsb).size} problems, #{(File.size("zt/lshortb.js") / 1e6).round(2)} MB"
+end
 # v197 🔎 灰色字在这一行的白话 (tiyi/chipctx_pack.py → tiyi/chipctx.json) → its own data file zt/chip.js (window.NC_CHIP), read by patch_chipex.py
 File.delete("zt/chip.js") if File.exist?("zt/chip.js")
 if File.exist?("tiyi/chipctx.json")
