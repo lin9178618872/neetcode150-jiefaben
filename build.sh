@@ -13,6 +13,8 @@ done
 "$PY" tiyi/chipctx_pack.py || exit 1
 "$PY" tiyi/lshort_pack.py || exit 1
 LS=brg "$PY" tiyi/lshort_pack.py || exit 1
+LS=baby2 "$PY" tiyi/lshort_pack.py || exit 1
+LS=bb2 "$PY" tiyi/lshort_pack.py || exit 1
 ruby -Eutf-8 -rjson build.rb | grep -iE "baby|variant|english|knowledge|frequency|company problems|大厂真题|原题的例子|comments taken|nicknames|ladder fixes|more variants|summaries|plain-words|similar problems|variation directions|interview stars|complexity on cards|best solutions|best answers|new baby questions|new warm-ups|statements|why the code|card animations|新手写法|原题关键句|baby 2 + bridge|card logic list|grey-word|short-line|upgraded follow-ups|direction cards|usage|招式|compress|packed|warn|error" || exit 1
 "$PY" testkit/appjs.py neetcode150.html && osascript -l JavaScript testkit/check.js /tmp/claude-501/app.js || exit 1
 ls -la neetcode150.html | awk '{print "page:", $5, "bytes"}'

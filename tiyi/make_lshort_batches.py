@@ -8,6 +8,7 @@ from make_step2_batches import shown_sol
 
 KIND = os.environ.get('LS', 'sol')          # LS=brg: the ③ 过渡题 card (tiyi/brg/<id>.json) → tiyi/lineshort_brg/, in_lshort/b_N
 OUT = 'lineshort' if KIND == 'sol' else 'lineshort_' + KIND
+PRE = {'sol': 'l', 'brg': 'b', 'baby2': 'y', 'bb2': 'z'}[KIND]     # LS=baby2 ① 宝宝题, LS=bb2 ② 宝宝题 2 (v200)
 
 def items(p):
     if KIND == 'sol':
@@ -29,6 +30,6 @@ if __name__ == '__main__':
             ids.append(p['id']); it = items(p); tot += len(it)
             txt.append('=' * 50 + '\nID: ' + p['id'] + '   ' + p['name'])
             txt += ['%3d | %s\n    讲解：%s' % (ln, code, ex) for ln, code, ex in it]
-        open(os.path.join(HERE, 'in_lshort', ('l_%d.txt' if KIND == 'sol' else 'b_%d.txt') % n), 'w', encoding='utf-8').write('\n'.join(txt) + '\n')
-        json.dump(ids, open(os.path.join(HERE, 'in_lshort', ('l_%d.json' if KIND == 'sol' else 'b_%d.json') % n), 'w'))
+        open(os.path.join(HERE, 'in_lshort', PRE + '_%d.txt' % n), 'w', encoding='utf-8').write('\n'.join(txt) + '\n')
+        json.dump(ids, open(os.path.join(HERE, 'in_lshort', PRE + '_%d.json' % n), 'w'))
     print('batches', n, 'problems', len(P), 'lines', tot)
