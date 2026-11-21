@@ -1,0 +1,63 @@
+"""v198 ▶ 运行动画「简单版 / 详细版」 (the user: 「你把前三个主题的原题的动画设置多一个简单解析版吧，太长的动画解析我不习惯看」,
+chose 每行一句短白话). On nc / carl / ext originals the run animation's 「▶ 马上要跑」 text (and 边播边读) uses one short 白话 per line
+(tiyi/lineshort → zt/lshort.js window.NC_LSHORT, keyed by the stripped line code) instead of the line's long note; with 「显示说明」
+on, the simple version leaves out 「为什么这行关键」 and shows at most 2 lines of 「刚刚发生了什么」. Two buttons 「简单 | 详细」 in the
+animation bar (only where there is data), ls 'animSimple' (default simple). Runs before patch_fontsize."""
+t = open('template.html', encoding='utf-8').read()
+
+def sub(a, b, n=1):
+    global t
+    assert t.count(a) == n, (t.count(a), a[:90])
+    t = t.replace(a, b)
+
+sub("/* ---------- 入门基础 ---------- */\n.bs{display:none;",
+    """/* ---------- v198 运行动画 简单 | 详细 ---------- */
+.an-seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.an-seg button{border:0!important;border-radius:0!important;margin:0!important;background:var(--surface);color:var(--muted);padding:2px 10px;font:600 12.5px/1.6 var(--sans);cursor:pointer}
+.an-seg button+button{border-left:1px solid var(--line)!important}
+.an-seg button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
+/* ---------- 入门基础 ---------- */
+.bs{display:none;""")
+
+JS = r"""/* ---------- v198 ▶ 运行动画「简单版」 (patch_animshort.py) ---------- */
+function animSimple(){
+  if (ANIM.simple === undefined) ANIM.simple = ls.get('animSimple', true) !== false;
+  return ANIM.simple;
+}
+/** the short 白话 of line n of sol on the current problem, or '' */
+function animShort(sol, n){
+  try {
+    const p = curP(), d = window.NC_LSHORT && p && NC_LSHORT[p.id];
+    if (!d || !n) return '';
+    return d[String((sol.c || '').split('\n')[n - 1] || '').trim()] || '';
+  } catch (e) { return ''; }
+}
+function animHasShort(){ try { const p = curP(); return !!(window.NC_LSHORT && p && NC_LSHORT[p.id]); } catch (e) { return false; } }
+function animSegHTML(){
+  if (!animHasShort()) return '';
+  const s = animSimple();
+  return '<span class="an-seg" title="简单：每一步一句短白话；详细：每一步完整的讲解"><button type="button" class="an-sv" data-v="1" aria-pressed="' + s + '">简单</button>' +
+    '<button type="button" class="an-sv" data-v="0" aria-pressed="' + !s + '">详细</button></span>';
+}
+if (typeof document !== 'undefined') document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.an-sv');
+  if (!b) return;
+  ANIM.simple = b.dataset.v === '1'; ls.set('animSimple', ANIM.simple);
+  document.querySelectorAll('.an-sv').forEach(x => x.setAttribute('aria-pressed', String((x.dataset.v === '1') === ANIM.simple)));
+  if (typeof renderAnim === 'function') renderAnim();
+});
+"""
+sub("/* ---------- 🔎 v196 讲解里的灰色字点一下就解析 (patch_chipex.py) ---------- */", JS + "/* ---------- 🔎 v196 讲解里的灰色字点一下就解析 (patch_chipex.py) ---------- */")
+# the line about to run: the short one in the simple version
+sub("const exs = Array.isArray(sol.ex) && sol.ex.some(Boolean) ? sol.ex : null, lex = exs && st.l > 0 ? (exs[st.l - 1] || '') : '';",
+    "const exs = Array.isArray(sol.ex) && sol.ex.some(Boolean) ? sol.ex : null, lex0 = exs && st.l > 0 ? (exs[st.l - 1] || '') : '';\n"
+    "  const lex = (lex0 && animSimple() && animShort(sol, st.l)) || lex0;")
+sub("    const changeTxt = stepNotes(flow, changed, prevState, state, ctx, false, frame);\n",
+    "    const changeTxt = stepNotes(flow, changed, prevState, state, ctx, false, frame).slice(0, animSimple() && animHasShort() ? 2 : 999);\n")
+sub("      (kk ? '<div class=\"step-key\"><b>★ 为什么这行关键：</b>' + fmtEx(kk.why) + '</div>' : '') +",
+    "      (kk && !(animSimple() && animHasShort()) ? '<div class=\"step-key\"><b>★ 为什么这行关键：</b>' + fmtEx(kk.why) + '</div>' : '') +")
+# the two buttons, before 显示说明
+sub("        '<button type=\"button\" id=\"anCard\" aria-pressed=\"' + !!ANIM.card + '\"",
+    "        animSegHTML() +\n        '<button type=\"button\" id=\"anCard\" aria-pressed=\"' + !!ANIM.card + '\"")
+open('template.html', 'w', encoding='utf-8').write(t)
+print('patch_animshort: 运行动画 简单 | 详细')
