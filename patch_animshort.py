@@ -51,6 +51,28 @@ function animHasShortB(){ try { return !!animShortMap(curP()); } catch (e) { ret
 /* v201: on nc / carl / ext the yellow 「▶ 马上要跑」 box is not shown at all (user: 「前面三个主题你帮我隐藏马上要跑」 → 整个黄框);
    the code line keeps its yellow highlight, the variables still change. The card animations then have nothing for 简单 | 详细 to switch. */
 function animNoNext(){ try { const p = curP(); return !!p && (p.src === 'nc' || p.src === 'carl' || p.src === 'ext'); } catch (e) { return false; } }
+/* v202 每一步只讲一行 (user: 「为什么不写这一步做了什么的」 → 「好，就按照你的改」): on nc / carl / ext the 原题 运行动画 lights
+   the line that JUST ran (its effects are what the variables show), the 显示说明 box says 「这一步 · 第 N 行」 + 「这一行做了什么」;
+   step 1 is 「一开始」, the last step adds 「接着第 N 行 return，交出答案」. Design problems (steps with op) keep the old way. */
+function animRanMode(){ try { return animNoNext() && ANIM.tr && !ANIM.tr.steps.some(x => x.op); } catch (e) { return false; } }
+function animHlLine(i){
+  const steps = ANIM.tr.steps;
+  if (!animRanMode()) return (steps[i] || {}).l || 0;
+  return i > 0 ? ((steps[i - 1] || {}).l || 0) : 0;
+}
+function animRanCard(sol, codeLines, i, prevL, st, did, last, tr, hasRet){
+  const short = animSimple() && animHasShort();
+  const tail = last && !tr.trunc ? '<div><span class="flow info">↩️ 接着第 ' + st.l + ' 行' + (hasRet ? '：<code>return</code> 交出答案 <i>' + esc(shortVal(tr.ret)) + '</i>' : '，代码跑完了') + '</span></div>' : '';
+  if (!(i > 0 && prevL > 0)) return '<div class="step-line"><span class="ln">一开始</span></div>' +
+    '<div class="step-chg"><span class="lbl">例子的数据放进了这些名字</span>' + did.map(x => '<div>' + x + '</div>').join('') + tail + '</div>';
+  const lineTxt = (codeLines[prevL - 1] || '').replace(/^\s+/, ''), kk = keyMap(sol).get(prevL);
+  const sh = short ? animShort(sol, prevL) : '', ex = !short && Array.isArray(sol.ex) ? (sol.ex[prevL - 1] || '') : '';
+  return '<div class="step-line"><span class="ln">这一步 · 第 ' + prevL + ' 行</span>' + (kk ? keyBadge(kk) : '') + '<pre><code>' + hlLine(lineTxt, sol.l) + '</code></pre></div>' +
+    (sh || ex ? '<div class="step-ex">' + fmtEx(sh || ex) + '</div>' : '') +
+    (kk && !short ? '<div class="step-key"><b>★ 为什么这行关键：</b>' + fmtEx(kk.why) + '</div>' : '') +
+    '<div class="step-chg"><span class="lbl">这一行做了什么</span>' +
+      (did.length ? did.slice(0, short ? 2 : 999).map(x => '<div>' + x + '</div>').join('') : '<div>没有改动任何东西（只是判断或跳转）</div>') + tail + '</div>';
+}
 function animHasShort(){ try { const p = curP(); return !!(window.NC_LSHORT && p && NC_LSHORT[p.id]); } catch (e) { return false; } }
 function animSegHTML(card){
   if (card ? !animHasShortB() : !animHasShort()) return '';
@@ -87,5 +109,29 @@ sub("      '<label class=\"ta-opt\">速度 <select id=\"maRate\">' + rates + '</
 sub("  const next = !exs ? '' : '<span class=\"lbl\">'", "  const next = !exs || animNoNext() ? '' : '<span class=\"lbl\">'")
 sub("  const next = m.ex ? '<div class=\"ma-next\">", "  const next = m.ex && !animNoNext() ? '<div class=\"ma-next\">")
 sub("animSegHTML(true)", "(animNoNext() ? '' : animSegHTML(true))")
+# v202: light the line that just ran
+sub("""  if (st.l > 0) {
+    const row = document.querySelector('#codeBody .xl-row[data-line="' + st.l + '"]');
+    if (row) {
+      row.classList.add('playing');
+      if (S.hideEx) revealEx(st.l, false);
+      followRow(row);
+    }
+  }
+  moveCursor(st.l > 0 ? document.querySelector('#codeBody .xl-row[data-line="' + st.l + '"]') : null, animDur(ANIM.rate) * 0.8);""",
+"""  const hl = animHlLine(i);
+  if (hl > 0) {
+    const row = document.querySelector('#codeBody .xl-row[data-line="' + hl + '"]');
+    if (row) {
+      row.classList.add('playing');
+      if (S.hideEx) revealEx(hl, false);
+      followRow(row);
+    }
+  }
+  moveCursor(hl > 0 ? document.querySelector('#codeBody .xl-row[data-line="' + hl + '"]') : null, animDur(ANIM.rate) * 0.8);""")
+sub("  const say = maPlain((lex && maFirstRun(tr, i) ?",
+    "  const say = animRanMode() ? maPlain((i > 0 && prevL > 0 ? '第 ' + prevL + ' 行：' + fmtEx((animSimple() && animShort(sol, prevL)) || (exs && exs[prevL - 1]) || '') + '。' : head + '：') + did.join(' ')) : maPlain((lex && maFirstRun(tr, i) ?")
+sub("  let card = '';\n  if (ANIM.card && st.l > 0) {",
+    "  let card = '';\n  if (ANIM.card && animRanMode()) card = animRanCard(sol, codeLines, i, prevL, st, did, i >= steps.length - 1, tr, showRet);\n  else if (ANIM.card && st.l > 0) {")
 open('template.html', 'w', encoding='utf-8').write(t)
 print('patch_animshort: 运行动画 简单 | 详细')
