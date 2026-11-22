@@ -2063,6 +2063,19 @@ html.note-simple .xl-ex>.ex-short{display:inline;font-weight:600;color:var(--ink
 .xl-row.ex-hidden .ex-short{display:none!important}
 .note-mode{display:flex;align-items:center;gap:8px;margin:2px 0 8px;font:600 calc(12.5px*var(--fs,1))/1.6 var(--sans);color:var(--muted)}
 .note-mode .an-seg button{padding:1px 10px}
+/* ---------- v204 简单的刷题总结 ---------- */
+.sum-easy{display:none;gap:7px;margin-top:6px}
+html.sum-simple .sum-box.has-easy .sum-easy{display:grid}
+html.sum-simple .sum-box.has-easy :is(.sum-one,.sum-grid,.sum-rhyme){display:none}
+.sum-h .note-mode{margin:0 0 0 auto}
+.se-row{display:grid;grid-template-columns:6.2em minmax(0,1fr);gap:10px;align-items:baseline;font-size:calc(14.5px*var(--fs,1));line-height:1.7;color:var(--ink)}
+.se-row>b{font:600 calc(13px*var(--fs,1))/1.7 var(--sans);color:var(--muted);white-space:nowrap}
+.se-row code{padding:1px 5px;border-radius:4px;background:var(--code-line);font:500 calc(13px*var(--fs,1))/1.5 var(--mono)}
+.se-rhyme{font-weight:700;color:var(--accent)}
+.se-key{display:block;margin:1px 0}
+.se-key i{font-style:normal;color:var(--muted);margin-left:6px}
+.se-tag{display:inline-block;padding:0 8px;border-radius:6px;background:var(--accent-soft,var(--surface));color:var(--accent);font-weight:700}
+@container (max-width:420px){.se-row{grid-template-columns:minmax(0,1fr);gap:0}}
 /* ---------- 入门基础 ---------- */
 .bs{display:none;overflow:auto;min-height:0}
 .app[data-view="basics"] .main{display:none}
@@ -5916,9 +5929,10 @@ function sumHTML(p){
   const list = (a, tag) => '<' + tag + '>' + (a || []).map(x => '<li>' + fmtEx(x) + '</li>').join('') + '</' + tag + '>';
   const sec = (k, lbl, html) => '<div class="sum-sec" data-k="' + k + '"><span class="sum-lbl">' + lbl + '</span>' + html + '</div>';
   const many = p.src === 'nc' && p.sols.length > 1;
-  return '<section class="sum-box" aria-label="解题总结">' +
+  const easy = sumEasyOK(p);
+  return '<section class="sum-box' + (easy ? ' has-easy' : '') + '" aria-label="解题总结">' +
     '<div class="sum-h"><h3>📝 解题总结</h3>' + (many ? '<span class="sum-note">按「最新」那份 Python 解法总结</span>' : '') +
-      sayBtn('sum', '朗读解题总结') + '</div>' +
+      sayBtn('sum', '朗读解题总结') + (easy ? sumModeHTML() : '') + '</div>' + (easy ? sumEasyHTML(p) : '') +
     '<p class="sum-one" data-k="sum">' + fmtEx(m.sum) + '</p>' +
     '<div class="sum-grid">' +
       sec('steps', '👣 步骤', list(m.steps, 'ol')) +
@@ -8467,6 +8481,43 @@ const SV_SECS = [["keyfirst", "⭐ 这题的口诀", ".keyfirst"], ["baby", "①
 SV_SECS.unshift(['med', '🍃 中等题先收起宝宝题（NeetCode / 随想录 / 接着刷的中等题：宝宝题、宝宝题 2 先藏起来，从过渡题开始）', null]);
 SV_SECS.unshift(['easy', '🍃 简单题先收起台阶卡（NeetCode / 随想录 / 接着刷的简单题：宝宝题～进阶小题先藏起来）', null]);
 const SV = {def: Object.assign({}, (ls.get('secVis', {}) || {})), open: new Set(), pend: null};
+/* ---------- v204 简单的刷题总结 (patch_sumsimple.py) ---------- */
+function sumSimple(){ try { return ls.get('sumSimple', true) !== false; } catch (e) { return true; } }
+if (typeof document !== 'undefined') document.documentElement.classList.toggle('sum-simple', sumSimple());
+function sumEasyOK(p){ return !!p && !!p.sum && (p.src === 'nc' || p.src === 'carl' || p.src === 'ext'); }
+function sumEasyHTML(p){
+  const m = p.sum, row = (lbl, html) => html ? '<div class="se-row"><b>' + lbl + '</b><span>' + html + '</span></div>' : '';
+  let tag = '';
+  try { const o = window.NC_LOGIC && NC_LOGIC[p.id] && NC_LOGIC[p.id].orig, x = o && LG_TAGS_O[o[0]]; if (x) tag = '<span class="se-tag">' + esc(x[0]) + '</span>'; } catch (e) {}
+  let keys = '';
+  try {
+    const s = keySol(p);
+    if (s) keys = s.key.slice(0, 3).map(k => { const ln = (s.c.split('\n')[k.l - 1] || '').trim(), sh = noteShort('s', ln);
+      return ln ? '<span class="se-key"><code>' + esc(ln) + '</code>' + (sh ? '<i>' + esc(sh) + '</i>' : '') + '</span>' : ''; }).join('');
+  } catch (e) {}
+  const cx = String(m.cx || ''), tm = cx.match(/时间\s*(O\([^)]*\))/), sp = cx.match(/空间\s*(O\([^)]*\))/);
+  return '<div class="sum-easy">' +
+    row('🏷️ 题型', tag) +
+    row('🎵 口诀', m.rhyme ? '<span class="se-rhyme">' + fmtEx(m.rhyme) + '</span>' : '') +
+    row('💡 一句话', fmtEx(m.sum || '')) +
+    row('★ 关键句', keys) +
+    row('⚠️ 最容易错', m.traps && m.traps[0] ? fmtEx(m.traps[0]) : '') +
+    row('⏱️ 复杂度', tm || sp ? (tm ? '时间 <code>' + esc(tm[1]) + '</code>' : '') + (tm && sp ? ' · ' : '') + (sp ? '空间 <code>' + esc(sp[1]) + '</code>' : '') : fmtEx(cx)) +
+  '</div>';
+}
+function sumModeHTML(){
+  const s = sumSimple();
+  return '<span class="note-mode"><span class="an-seg"><button type="button" class="sum-sv" data-v="1" aria-pressed="' + s + '">简单</button>' +
+    '<button type="button" class="sum-sv" data-v="0" aria-pressed="' + !s + '">详细</button></span></span>';
+}
+if (typeof document !== 'undefined') document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.sum-sv');
+  if (!b) return;
+  const v = b.dataset.v === '1';
+  ls.set('sumSimple', v);
+  document.documentElement.classList.toggle('sum-simple', v);
+  document.querySelectorAll('.sum-sv').forEach(x => x.setAttribute('aria-pressed', String((x.dataset.v === '1') === v)));
+});
 /* ---------- v203 每行注释 简单 | 详细 (patch_notesimple.py) ---------- */
 function noteSimple(){ try { return ls.get('noteSimple', true) !== false; } catch (e) { return true; } }
 if (typeof document !== 'undefined') document.documentElement.classList.toggle('note-simple', noteSimple());
