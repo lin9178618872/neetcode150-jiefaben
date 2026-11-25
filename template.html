@@ -2094,6 +2094,8 @@ html.bg-art #detail .sheet{padding-inline:14px;padding-block:10px}
 .bgp-btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
 .bgp-btns button{border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:8px;padding:4px 12px;font:600 calc(13px*var(--fs,1))/1.6 var(--sans);cursor:pointer}
 .bgp-btns button:hover{border-color:var(--accent);color:var(--accent)}
+.bgp-part h4{margin:14px 0 8px;font:700 calc(15px*var(--fs,1))/1.5 var(--sans);color:var(--ink)}.bgp-part h4 span{margin-left:10px;font:400 calc(12.5px*var(--fs,1))/1.5 var(--sans);color:var(--muted)}
+.bgp-it{position:relative}.bgp-fx{position:absolute;top:8px;left:8px;padding:0 7px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:600 calc(11.5px*var(--fs,1))/1.7 var(--sans);font-style:normal}
 .bgp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .bgp-it{display:grid;gap:4px;padding:4px;border:2px solid transparent;border-radius:12px;background:none;cursor:pointer;color:var(--ink);font:600 calc(12.5px*var(--fs,1))/1.4 var(--sans)}
 .bgp-it canvas{width:100%;height:auto;aspect-ratio:16/10;border-radius:9px;display:block}
@@ -8655,6 +8657,7 @@ const BG_FX = {'晨曦': 'orbs', '远山': 'orbs', '星空': 'stars', '极光': 
   '樱花': 'petals', '雪山': 'snow', '城市夜景': 'stars', '月夜': 'stars', '湖光倒影': 'glint', '海底': 'bubbles', '草原': 'seeds', '彩霞': 'orbs'};
 function bgMotionOn(){
   let d = true; try { d = !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  try { const f = bgFixed(); if (f && typeof f.m === 'boolean') return f.m; } catch (e) {}   // v208: a picked picture is 动态 or 静态 itself
   try { const v = ls.get('bgMotion', null); return v === null ? d : v !== false; } catch (e) { return d; }
 }
 function bgSprite(color, r){
@@ -8744,7 +8747,7 @@ function bgPick(){
 /* v206 选背景: a panel of small pictures; clicking one keeps it for good (ls 'bgFix' = {t, s}); 「🎲 每次随机」 goes back to a new
    random one on every visit (user: 「给我更多背景图片，并且能够自定义喜欢哪张就设置哪张不用改」) */
 function bgFixed(){ try { const f = ls.get('bgFix', null); return f && f.t >= 0 && f.t < BG_SCENES.length ? f : null; } catch (e) { return null; } }
-function bgLabel(){ const f = bgFixed(); return BGA.theme < 0 ? '' : BG_SCENES[BGA.theme][0] + (f ? '（固定）' : '（随机）'); }
+function bgLabel(){ const f = bgFixed(); return BGA.theme < 0 ? '' : BG_SCENES[BGA.theme][0] + ' · ' + (bgMotionOn() ? '动态' : '静态') + (f ? '（固定）' : '（每次随机）'); }
 function bgSet(on){
   BGA.on = on; try { ls.set('bgArt', on); } catch (e) {}
   document.documentElement.classList.toggle('bg-art', on);
@@ -8764,32 +8767,40 @@ function bgThumb(t, s){
   try { BG_SCENES[t][1](c.getContext('2d'), w, h, bgRng(s)); } catch (e) {}
   return c;
 }
+/* v208 the panel in two parts (user: 「给我分开哪些动态哪些静态」): ✨ 动态背景 and 🖼️ 静态背景, one picture per scene in each;
+   a pick remembers its own 动态 / 静态 (bgFix.m); two random buttons, one per kind */
 function bgPanelFill(){
-  const grid = document.querySelector('#bgPanel .bgp-grid'); if (!grid) return;
-  const f = bgFixed(); grid.innerHTML = '';
+  const box = document.querySelector('#bgPanel .bgp-parts'); if (!box) return;
+  const f = bgFixed(), fm = f ? bgMotionOn() : null; box.innerHTML = '';
   BGA.batch = [];
-  BG_SCENES.forEach((sc, t) => { for (let j = 0; j < 2; j++) BGA.batch.push([t, Math.floor(Math.random() * 4294967296)]); });
-  if (f) BGA.batch.unshift([f.t, f.s]);
-  BGA.batch.forEach(([t, s], i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'bgp-it' + (f && i === 0 ? ' on' : ''); b.dataset.i = i;
-    b.title = '一直用这张：' + BG_SCENES[t][0];
-    b.appendChild(bgThumb(t, s)); b.insertAdjacentHTML('beforeend', '<span>' + BG_SCENES[t][0] + (f && i === 0 ? ' · 现在用的' : '') + '</span>');
-    grid.appendChild(b);
+  [[true, '✨ 动态背景', '会动：星星闪、流星、花瓣和雪飘落、泡泡往上冒、水面闪光……'], [false, '🖼️ 静态背景', '不会动，最安静、最省电']].forEach(([m, title, tip]) => {
+    const sec = document.createElement('section'); sec.className = 'bgp-part'; sec.innerHTML = '<h4>' + title + '<span>' + tip + '</span></h4><div class="bgp-grid"></div>';
+    const grid = sec.querySelector('.bgp-grid'), items = BG_SCENES.map((sc, t) => [t, Math.floor(Math.random() * 4294967296), m]);
+    if (f && fm === m) items.unshift([f.t, f.s, m]);
+    items.forEach(([t, sd], k) => {
+      const i = BGA.batch.push([t, sd, m]) - 1, cur = f && fm === m && k === 0;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'bgp-it' + (cur ? ' on' : ''); b.dataset.i = i;
+      b.title = '一直用这张：' + BG_SCENES[t][0] + (m ? '（动态）' : '（静态）');
+      b.appendChild(bgThumb(t, sd)); b.insertAdjacentHTML('beforeend', (m ? '<em class="bgp-fx">✨ 会动</em>' : '') + '<span>' + BG_SCENES[t][0] + (cur ? ' · 现在用的' : '') + '</span>');
+      grid.appendChild(b);
+    });
+    box.appendChild(sec);
   });
 }
 function bgPanelNote(){
   const n = document.querySelector('#bgPanel .bgp-now'), f = bgFixed();
-  if (n) n.textContent = !BGA.on ? '背景现在关着。点一张图就会打开并固定用它。' : f ? '现在固定用：' + BG_SCENES[f.t][0] + '（以后打开都是这张）' : '现在是每次打开随机换一张：' + (BGA.theme >= 0 ? BG_SCENES[BGA.theme][0] : '');
+  if (n) n.textContent = !BGA.on ? '背景现在关着。点一张图就会打开并固定用它。' : f ? '现在固定用：' + BG_SCENES[f.t][0] + (bgMotionOn() ? '（动态）' : '（静态）') + '，以后打开都是这张'
+    : '现在是每次打开随机换一张' + (bgMotionOn() ? '动态' : '静态') + '的：' + (BGA.theme >= 0 ? BG_SCENES[BGA.theme][0] : '');
 }
 function bgPanelOpen(){
   let p = document.getElementById('bgPanel');
   if (!p) {
     document.body.insertAdjacentHTML('beforeend', '<div id="bgPanel" role="dialog" aria-label="选背景"><div class="bgp-box">' +
-      '<div class="bgp-h"><b>🖼️ 选背景图</b><span class="bgp-tip">点一张，就一直用它，不会再自己换。一共 ' + BG_SCENES.length + ' 种风景，每种颜色都不一样；打开「✨ 动态」，星星会闪、花瓣和雪会飘、泡泡会往上冒。</span></div>' +
+      '<div class="bgp-h"><b>🖼️ 选背景图</b><span class="bgp-tip">上面是会动的，下面是不会动的。点一张，就一直用它，不会再自己换。</span></div>' +
       '<p class="bgp-now"></p>' +
-      '<div class="bgp-btns"><button type="button" class="bgp-rand">🎲 每次打开随机换</button><button type="button" class="bgp-more">🔄 换一批小图</button>' +
-      '<button type="button" class="bg-onoff">' + (BGA.on ? '背景：开' : '背景：关') + '</button><button type="button" class="bg-motion">' + (bgMotionOn() ? '✨ 动态：开' : '✨ 动态：关') + '</button><button type="button" class="bgp-done">完成</button></div>' +
-      '<div class="bgp-grid"></div></div></div>');
+      '<div class="bgp-btns"><button type="button" class="bgp-rand" data-m="1">🎲 每次随机 · 动态</button><button type="button" class="bgp-rand" data-m="0">🎲 每次随机 · 静态</button>' +
+      '<button type="button" class="bgp-more">🔄 换一批小图</button><button type="button" class="bg-onoff">' + (BGA.on ? '背景：开' : '背景：关') + '</button><button type="button" class="bgp-done">完成</button></div>' +
+      '<div class="bgp-parts"></div></div></div>');
     p = document.getElementById('bgPanel');
   }
   p.hidden = false; bgPanelFill(); bgPanelNote();
@@ -8813,9 +8824,10 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined' && !/[?&]no
     if (tg.closest('.bg-motion')) { bgMotionSet(!bgMotionOn()); return; }
     if (!p || p.hidden) return;
     const it = tg.closest('.bgp-it');
-    if (it) { const [t, s] = BGA.batch[+it.dataset.i]; BGA.theme = t; BGA.seed = s; ls.set('bgFix', {t: t, s: s}); bgSet(true);
+    if (it) { const [t, s, m] = BGA.batch[+it.dataset.i]; BGA.theme = t; BGA.seed = s; ls.set('bgFix', {t: t, s: s, m: m}); bgSet(true);
       p.querySelectorAll('.bgp-it').forEach(x => x.classList.toggle('on', x === it)); bgPanelNote(); return; }
-    if (tg.closest('.bgp-rand')) { ls.set('bgFix', null); bgPick(); bgSet(true); p.querySelectorAll('.bgp-it').forEach(x => x.classList.remove('on')); bgPanelNote(); return; }
+    const rb = tg.closest('.bgp-rand');
+    if (rb) { ls.set('bgFix', null); ls.set('bgMotion', rb.dataset.m === '1'); bgPick(); bgSet(true); p.querySelectorAll('.bgp-it').forEach(x => x.classList.remove('on')); bgPanelNote(); return; }
     if (tg.closest('.bgp-more')) { bgPanelFill(); return; }
     if (tg.closest('.bgp-done') || tg === p) p.hidden = true;
   });
