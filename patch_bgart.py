@@ -21,6 +21,18 @@ html.bg-art #detail .sheet{padding-inline:14px;padding-block:10px}
 .bg-ctl button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:2px 9px;font:600 12.5px/1.6 var(--sans);cursor:pointer}
 .bg-ctl button:hover{border-color:var(--accent);color:var(--accent)}
 .bg-name{font:12px/1.6 var(--sans);color:var(--muted)}
+#bgPanel{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:rgba(10,14,20,.45);padding:16px}
+#bgPanel[hidden]{display:none}
+.bgp-box{width:min(960px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);color:var(--ink);border-radius:16px;padding:16px 18px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.bgp-h{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}.bgp-h b{font-size:17px}
+.bgp-tip,.bgp-now{font-size:13px;color:var(--muted);margin:4px 0}
+.bgp-btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.bgp-btns button{border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:8px;padding:4px 12px;font:600 13px/1.6 var(--sans);cursor:pointer}
+.bgp-btns button:hover{border-color:var(--accent);color:var(--accent)}
+.bgp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.bgp-it{display:grid;gap:4px;padding:4px;border:2px solid transparent;border-radius:12px;background:none;cursor:pointer;color:var(--ink);font:600 12.5px/1.4 var(--sans)}
+.bgp-it canvas{width:100%;height:auto;aspect-ratio:16/10;border-radius:9px;display:block}
+.bgp-it:hover{border-color:var(--line)}.bgp-it.on{border-color:var(--accent);background:var(--accent-soft,transparent)}
 /* ---------- 入门基础 ---------- */
 .bs{display:none;""")
 
@@ -93,7 +105,62 @@ const BG_SCENES = [
     for (let k = 1; k < 5; k++) { const y0 = h * (0.45 + k * 0.12), ph = R() * 6.28, f = 0.6 + R() * 0.8;
       g.beginPath(); g.moveTo(0, h);
       for (let x = 0; x <= w; x += 5) g.lineTo(x, y0 - Math.sin(x / w * f * 3.14 + ph) * h * 0.08 - Math.sin(x / w * 5 + ph) * h * 0.01);
-      g.lineTo(w, h); g.closePath(); const gr = g.createLinearGradient(0, y0 - h * 0.1, w, h); gr.addColorStop(0, p[k]); gr.addColorStop(1, p[Math.min(4, k + 1)]); g.fillStyle = gr; g.fill(); } }]
+      g.lineTo(w, h); g.closePath(); const gr = g.createLinearGradient(0, y0 - h * 0.1, w, h); gr.addColorStop(0, p[k]); gr.addColorStop(1, p[Math.min(4, k + 1)]); g.fillStyle = gr; g.fill(); } }],
+  ['樱花', (g, w, h, R) => { const v = Math.floor(R() * 3), sky = [['#fde7ef', '#e8f1ff'], ['#ffeef3', '#fff6e6'], ['#f4e8ff', '#e4f6ff']][v]; bgSky(g, w, h, sky);
+    bgGlow(g, w * (0.6 + R() * 0.3), h * 0.3, Math.min(w, h) * 0.4, '#ffffff', 0.7);
+    const br = (x, y, a, len, wd, d) => { if (d > 7 || len < 6) { for (let k = 0; k < 4; k++) { g.fillStyle = ['#ffb7cc', '#ffc9d8', '#ff9fbc', '#fff0f5'][Math.floor(R() * 4)];
+        g.beginPath(); g.arc(x + (R() - 0.5) * 22, y + (R() - 0.5) * 22, 4 + R() * 7, 0, 6.29); g.fill(); } return; }
+      const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len; g.strokeStyle = '#4a3036'; g.lineWidth = wd; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+      br(x2, y2, a - 0.3 - R() * 0.4, len * (0.68 + R() * 0.15), wd * 0.7, d + 1); br(x2, y2, a + 0.2 + R() * 0.4, len * (0.62 + R() * 0.15), wd * 0.7, d + 1); };
+    const left = R() < 0.5; br(left ? -10 : w + 10, h * (0.1 + R() * 0.2), left ? 0.25 : 3.14 - 0.25, Math.min(w, h) * 0.2, 14, 0);
+    for (let k = 0; k < 140; k++) { g.save(); g.translate(R() * w, R() * h); g.rotate(R() * 6.28); g.globalAlpha = 0.35 + R() * 0.5; g.fillStyle = ['#ffb7cc', '#ffd1df', '#ff9fbc'][k % 3];
+      g.beginPath(); g.ellipse(0, 0, 4 + R() * 4, 2 + R() * 2, 0, 0, 6.29); g.fill(); g.restore(); } }],
+  ['雪山', (g, w, h, R) => { const v = Math.floor(R() * 3), sky = [['#5ea6e6', '#cfe7ff', '#ffffff'], ['#7f8fd6', '#d9d6ff', '#fff5f0'], ['#4aa3c7', '#bfeaf5', '#f5fbff']][v]; bgSky(g, w, h, sky);
+    const peak = (base, amp, col, snow) => { const pts = [], n = 9 + Math.floor(R() * 5); for (let k = 0; k <= n; k++) pts.push([k / n * w, base - (k % 2 ? amp * (0.6 + R() * 0.4) : amp * (0.1 + R() * 0.35))]);
+      g.beginPath(); g.moveTo(0, h); pts.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(w, h); g.closePath(); g.fillStyle = col; g.fill();
+      if (snow) { g.save(); g.clip(); const top = Math.min(...pts.map(p => p[1])); const s = g.createLinearGradient(0, top, 0, top + amp * 0.55); s.addColorStop(0, '#ffffff'); s.addColorStop(0.7, 'rgba(255,255,255,0.85)'); s.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = s; g.fillRect(0, top, w, amp * 0.6); g.restore(); } };
+    peak(h * 0.62, h * 0.38, ['#6f86a8', '#8a83b8', '#5d8ea3'][v], true); peak(h * 0.8, h * 0.25, ['#3f5677', '#544b7a', '#33606f'][v], true); bgRidge(g, w, h, h * 0.95, h * 0.04, R, ['#1f2d40', '#2a2440', '#18323a'][v], 0.3); }],
+  ['城市夜景', (g, w, h, R) => { const v = Math.floor(R() * 3), sky = [['#0b0f2b', '#2a1f5c', '#ff7a8a'], ['#06131f', '#16354d', '#ffb36b'], ['#120a1f', '#3d1f4f', '#ff8fd0']][v]; bgSky(g, w, h, sky);
+    for (let k = 0; k < 160; k++) { g.fillStyle = 'rgba(255,255,255,' + R() * 0.7 + ')'; g.fillRect(R() * w, R() * h * 0.5, 1.2, 1.2); }
+    for (let layer = 0; layer < 2; layer++) { let x = -10; while (x < w) { const bw = 30 + R() * 70, bh = h * (layer ? 0.18 + R() * 0.3 : 0.3 + R() * 0.35), top = h - bh;
+      g.fillStyle = layer ? '#05070f' : '#141a33'; g.fillRect(x, top, bw, bh);
+      if (layer) for (let wy = top + 8; wy < h - 6; wy += 11) for (let wx = x + 5; wx < x + bw - 6; wx += 9) if (R() < 0.35) { g.fillStyle = ['#ffd27a', '#fff1b8', '#9ad7ff'][Math.floor(R() * 3)]; g.globalAlpha = 0.5 + R() * 0.5; g.fillRect(wx, wy, 4, 5); g.globalAlpha = 1; }
+      x += bw + 2; } } }],
+  ['月夜', (g, w, h, R) => { const v = Math.floor(R() * 3); bgSky(g, w, h, [['#0a1a3a', '#1e3c72', '#4b6cb7'], ['#10122b', '#2b2d6e', '#6a5fb5'], ['#061f2a', '#134e5e', '#4f8f9a']][v]);
+    for (let k = 0; k < 300; k++) { g.fillStyle = 'rgba(255,255,255,' + R() * 0.8 + ')'; g.fillRect(R() * w, R() * h, 1.2, 1.2); }
+    const mx = w * (0.15 + R() * 0.7), my = h * (0.2 + R() * 0.15), mr = Math.min(w, h) * 0.09; bgGlow(g, mx, my, mr * 5, '#fff8dc', 0.35);
+    g.fillStyle = '#fdf6dc'; g.beginPath(); g.arc(mx, my, mr, 0, 6.29); g.fill();
+    for (let k = 0; k < 6; k++) { g.fillStyle = 'rgba(200,190,160,0.35)'; g.beginPath(); g.arc(mx + (R() - 0.5) * mr * 1.2, my + (R() - 0.5) * mr * 1.2, mr * (0.08 + R() * 0.15), 0, 6.29); g.fill(); }
+    for (let k = 0; k < 7; k++) { const y = h * (0.25 + R() * 0.5), x = R() * w; for (let j = 0; j < 6; j++) bgGlow(g, x + j * w * 0.04, y + Math.sin(j) * 8, w * 0.07, '#c9d6ff', 0.12); }
+    bgRidge(g, w, h, h * 0.9, h * 0.05, R, '#050a18', 0.3); }],
+  ['湖光倒影', (g, w, h, R) => { const v = Math.floor(R() * 3), p = [['#ffcf9f', '#ffe9d1', '#7a9cc6', '#4d6a94'], ['#c9e4ff', '#f2f8ff', '#6c8fb3', '#3f5d80'], ['#ffd1dc', '#fff0f3', '#8a7fb8', '#56508a']][v];
+    const wl = h * 0.6; bgSky(g, w, wl, [p[0], p[1]]); bgGlow(g, w * (0.3 + R() * 0.4), wl * 0.6, Math.min(w, h) * 0.3, '#ffffff', 0.7);
+    const ph = R() * 6.28, f = 1.5 + R() * 2, ridge = x => wl - h * (0.12 + 0.08 * Math.sin(x / w * f * 3.14 + ph) + 0.04 * Math.sin(x / w * 11 + ph));
+    g.beginPath(); g.moveTo(0, wl); for (let x = 0; x <= w; x += 4) g.lineTo(x, ridge(x)); g.lineTo(w, wl); g.closePath(); g.fillStyle = p[2]; g.fill();
+    const water = g.createLinearGradient(0, wl, 0, h); water.addColorStop(0, p[1]); water.addColorStop(1, p[3]); g.fillStyle = water; g.fillRect(0, wl, w, h - wl);
+    g.globalAlpha = 0.5; g.beginPath(); g.moveTo(0, wl); for (let x = 0; x <= w; x += 4) g.lineTo(x, 2 * wl - ridge(x)); g.lineTo(w, wl); g.closePath(); g.fillStyle = p[2]; g.fill(); g.globalAlpha = 1;
+    for (let k = 0; k < 60; k++) { g.fillStyle = 'rgba(255,255,255,' + (0.15 + R() * 0.25) + ')'; g.fillRect(R() * w, wl + R() * (h - wl), 20 + R() * 60, 1.2); } }],
+  ['海底', (g, w, h, R) => { const v = Math.floor(R() * 3); bgSky(g, w, h, [['#7fe3e8', '#1b8aa8', '#0b3d5c'], ['#9be7ff', '#2f7fd1', '#16285c'], ['#a8f0d0', '#1f9a8a', '#0b3b3f']][v]);
+    g.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 7; k++) { const x = R() * w, wd = w * (0.03 + R() * 0.06), gr = g.createLinearGradient(0, 0, 0, h * 0.9); gr.addColorStop(0, 'rgba(255,255,255,0.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + wd, 0); g.lineTo(x + wd * 3 + w * 0.1, h); g.lineTo(x + w * 0.1, h); g.closePath(); g.fill(); }
+    g.globalCompositeOperation = 'source-over';
+    for (let k = 0; k < 40; k++) { const r = 2 + R() * 7; g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 1; g.beginPath(); g.arc(R() * w, R() * h, r, 0, 6.29); g.stroke(); }
+    for (let k = 0; k < 16; k++) { const x = R() * w, ht = h * (0.15 + R() * 0.25); g.strokeStyle = ['#2e7d5b', '#3f9f6a', '#1f5e4a'][k % 3]; g.lineWidth = 4 + R() * 4;
+      g.beginPath(); g.moveTo(x, h); for (let y = 0; y < ht; y += 8) g.lineTo(x + Math.sin(y / 30 + k) * 10, h - y); g.stroke(); } }],
+  ['草原', (g, w, h, R) => { const v = Math.floor(R() * 3); bgSky(g, w, h, [['#6ec3f4', '#d4f0ff'], ['#9bd4ff', '#fff6dc'], ['#7fb8f0', '#ffe8f0']][v]);
+    for (let k = 0; k < 6; k++) { const y = h * (0.1 + R() * 0.3), x = R() * w; for (let j = 0; j < 6; j++) bgGlow(g, x + (j - 3) * w * 0.03, y + Math.sin(j * 2) * 6, w * 0.05, '#ffffff', 0.35); }
+    const greens = [['#9fdc7a', '#6fbf5a', '#469c46', '#2f7a3a'], ['#c5e17a', '#94c75a', '#64a243', '#3f7d33'], ['#a6e3a1', '#74c27a', '#4a9e5c', '#2f7547']][v];
+    for (let k = 0; k < 4; k++) { const y0 = h * (0.55 + k * 0.11), ph = R() * 6.28; g.beginPath(); g.moveTo(0, h);
+      for (let x = 0; x <= w; x += 6) g.lineTo(x, y0 - Math.sin(x / w * 3.14 * (1 + k * 0.4) + ph) * h * 0.05); g.lineTo(w, h); g.closePath(); g.fillStyle = greens[k]; g.fill(); }
+    for (let k = 0; k < 220; k++) { g.fillStyle = ['#ffffff', '#ffe066', '#ff8fb1', '#c7a3ff'][k % 4]; g.globalAlpha = 0.8; g.beginPath(); g.arc(R() * w, h * (0.72 + R() * 0.28), 1.5 + R() * 2, 0, 6.29); g.fill(); } g.globalAlpha = 1; }],
+  ['彩霞', (g, w, h, R) => { const v = Math.floor(R() * 3), cs = [['#ff9a9e', '#fad0c4', '#a18cd1', '#fbc2eb', '#84fab0'], ['#89f7fe', '#66a6ff', '#fddb92', '#f6d365', '#c2e9fb'], ['#ffecd2', '#fcb69f', '#a1c4fd', '#c2ffd8', '#e0c3fc']][v];
+    g.fillStyle = cs[0]; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 9; k++) bgGlow(g, R() * w, R() * h, Math.max(w, h) * (0.3 + R() * 0.35), cs[1 + k % 4], 0.65);
+    for (let k = 0; k < 30; k++) { g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 1 + R() * 2; g.beginPath(); const y = R() * h; g.moveTo(0, y);
+      g.bezierCurveTo(w * 0.3, y + (R() - 0.5) * h * 0.3, w * 0.7, y + (R() - 0.5) * h * 0.3, w, y + (R() - 0.5) * h * 0.2); g.stroke(); } }]
 ];
 function bgDark(){ try { const c = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); const m = c.match(/^#([0-9a-f]{6})$/i); if (!m) return false; const n = parseInt(m[1], 16); return ((n >> 16) + ((n >> 8) & 255) + (n & 255)) / 3 < 100; } catch (e) { return false; } }
 function bgDraw(){
@@ -114,35 +181,84 @@ function bgPick(){
   if (k === BGA.theme) k = (k + 1 + Math.floor(Math.random() * (BG_SCENES.length - 1))) % BG_SCENES.length;
   BGA.theme = k; BGA.seed = Math.floor(Math.random() * 4294967296);
 }
+/* v206 选背景: a panel of small pictures; clicking one keeps it for good (ls 'bgFix' = {t, s}); 「🎲 每次随机」 goes back to a new
+   random one on every visit (user: 「给我更多背景图片，并且能够自定义喜欢哪张就设置哪张不用改」) */
+function bgFixed(){ try { const f = ls.get('bgFix', null); return f && f.t >= 0 && f.t < BG_SCENES.length ? f : null; } catch (e) { return null; } }
+function bgLabel(){ const f = bgFixed(); return BGA.theme < 0 ? '' : BG_SCENES[BGA.theme][0] + (f ? '（固定）' : '（随机）'); }
 function bgSet(on){
   BGA.on = on; try { ls.set('bgArt', on); } catch (e) {}
   document.documentElement.classList.toggle('bg-art', on);
   if (on) { if (BGA.theme < 0) bgPick(); bgDraw(); }
-  const b = document.querySelector('.bg-onoff'); if (b) b.textContent = on ? '背景：开' : '背景：关';
-  const n = document.querySelector('.bg-name'); if (n) n.hidden = !on;
+  document.querySelectorAll('.bg-onoff').forEach(b => { b.textContent = on ? '背景：开' : '背景：关'; });
+  const n = document.querySelector('.bg-name'); if (n) { n.hidden = !on; n.textContent = bgLabel(); }
 }
 function bgCtlPlace(){
   if (document.querySelector('.bg-ctl')) return;
   const at = document.querySelector('.fs-ctl') || document.getElementById('sideBtn');
   if (!at) return;
-  at.insertAdjacentHTML('afterend', '<span class="bg-ctl"><button type="button" class="bg-next" title="随机换一张背景图">🎨 换一张</button>' +
-    '<button type="button" class="bg-onoff" title="打开 / 关掉背景图">' + (BGA.on ? '背景：开' : '背景：关') + '</button><span class="bg-name"' + (BGA.on ? '' : ' hidden') + '></span></span>');
+  at.insertAdjacentHTML('afterend', '<span class="bg-ctl"><button type="button" class="bg-open" title="挑一张喜欢的背景图，或者每次随机">🖼️ 选背景</button>' +
+    '<span class="bg-name"' + (BGA.on ? '' : ' hidden') + '></span></span>');
+}
+function bgThumb(t, s){
+  const c = document.createElement('canvas'), w = 240, h = 150; c.width = w; c.height = h;
+  try { BG_SCENES[t][1](c.getContext('2d'), w, h, bgRng(s)); } catch (e) {}
+  return c;
+}
+function bgPanelFill(){
+  const grid = document.querySelector('#bgPanel .bgp-grid'); if (!grid) return;
+  const f = bgFixed(); grid.innerHTML = '';
+  BGA.batch = [];
+  BG_SCENES.forEach((sc, t) => { for (let j = 0; j < 2; j++) BGA.batch.push([t, Math.floor(Math.random() * 4294967296)]); });
+  if (f) BGA.batch.unshift([f.t, f.s]);
+  BGA.batch.forEach(([t, s], i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'bgp-it' + (f && i === 0 ? ' on' : ''); b.dataset.i = i;
+    b.title = '一直用这张：' + BG_SCENES[t][0];
+    b.appendChild(bgThumb(t, s)); b.insertAdjacentHTML('beforeend', '<span>' + BG_SCENES[t][0] + (f && i === 0 ? ' · 现在用的' : '') + '</span>');
+    grid.appendChild(b);
+  });
+}
+function bgPanelNote(){
+  const n = document.querySelector('#bgPanel .bgp-now'), f = bgFixed();
+  if (n) n.textContent = !BGA.on ? '背景现在关着。点一张图就会打开并固定用它。' : f ? '现在固定用：' + BG_SCENES[f.t][0] + '（以后打开都是这张）' : '现在是每次打开随机换一张：' + (BGA.theme >= 0 ? BG_SCENES[BGA.theme][0] : '');
+}
+function bgPanelOpen(){
+  let p = document.getElementById('bgPanel');
+  if (!p) {
+    document.body.insertAdjacentHTML('beforeend', '<div id="bgPanel" role="dialog" aria-label="选背景"><div class="bgp-box">' +
+      '<div class="bgp-h"><b>🖼️ 选背景图</b><span class="bgp-tip">点一张，就一直用它，不会再自己换。一共 ' + BG_SCENES.length + ' 种风景，每种颜色都不一样。</span></div>' +
+      '<p class="bgp-now"></p>' +
+      '<div class="bgp-btns"><button type="button" class="bgp-rand">🎲 每次打开随机换</button><button type="button" class="bgp-more">🔄 换一批小图</button>' +
+      '<button type="button" class="bg-onoff">' + (BGA.on ? '背景：开' : '背景：关') + '</button><button type="button" class="bgp-done">完成</button></div>' +
+      '<div class="bgp-grid"></div></div></div>');
+    p = document.getElementById('bgPanel');
+  }
+  p.hidden = false; bgPanelFill(); bgPanelNote();
 }
 if (typeof document !== 'undefined' && typeof window !== 'undefined' && !/[?&]nobg=1/.test(location.search)) {
   BGA.on = ls.get('bgArt', true) !== false;
+  const fx = bgFixed(); if (fx) { BGA.theme = fx.t; BGA.seed = fx.s; }
   const qk = (location.search.match(/[?&]bg=(\d+)/) || [])[1];   // tests / screenshots: ?bg=K picks scene K
   if (qk !== undefined) { BGA.theme = (+qk) % BG_SCENES.length; BGA.seed = 12345 + (+qk); }
   const start = () => { bgCtlPlace(); bgSet(BGA.on); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else setTimeout(start, 0);
   window.addEventListener('resize', () => { clearTimeout(BGA.timer); BGA.timer = setTimeout(bgDraw, 250); });
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => setTimeout(bgDraw, 50)); } catch (e) {}
+  document.addEventListener('keydown', e => { const p = document.getElementById('bgPanel'); if (e.key === 'Escape' && p && !p.hidden) p.hidden = true; });
   document.addEventListener('click', e => {
-    if (!e.target.closest) return;
-    if (e.target.closest('.bg-next')) { if (!BGA.on) bgSet(true); bgPick(); bgDraw(); }
-    else if (e.target.closest('.bg-onoff')) bgSet(!BGA.on);
+    const tg = e.target; if (!tg.closest) return;
+    const p = document.getElementById('bgPanel');
+    if (tg.closest('.bg-open')) { bgPanelOpen(); return; }
+    if (tg.closest('.bg-onoff')) { bgSet(!BGA.on); bgPanelNote(); return; }
+    if (!p || p.hidden) return;
+    const it = tg.closest('.bgp-it');
+    if (it) { const [t, s] = BGA.batch[+it.dataset.i]; BGA.theme = t; BGA.seed = s; ls.set('bgFix', {t: t, s: s}); bgSet(true);
+      p.querySelectorAll('.bgp-it').forEach(x => x.classList.toggle('on', x === it)); bgPanelNote(); return; }
+    if (tg.closest('.bgp-rand')) { ls.set('bgFix', null); bgPick(); bgSet(true); p.querySelectorAll('.bgp-it').forEach(x => x.classList.remove('on')); bgPanelNote(); return; }
+    if (tg.closest('.bgp-more')) { bgPanelFill(); return; }
+    if (tg.closest('.bgp-done') || tg === p) p.hidden = true;
   });
 }
 """
 sub("/* ---------- v204 简单的刷题总结 (patch_sumsimple.py) ---------- */", JS + "/* ---------- v204 简单的刷题总结 (patch_sumsimple.py) ---------- */")
 open('template.html', 'w', encoding='utf-8').write(t)
-print('patch_bgart: 🎨 随机背景 (8 scenes)')
+print('patch_bgart: 🎨 随机背景 + 选背景 (16 scenes)')
