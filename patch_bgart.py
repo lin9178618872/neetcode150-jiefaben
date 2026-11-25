@@ -174,7 +174,100 @@ function bgDraw(){
   try { BG_SCENES[BGA.theme][1](g, w, h, bgRng(BGA.seed)); } catch (e) {}
   // a light wash of the page colour so small text right on the background still reads
   const dark = bgDark(); g.globalAlpha = dark ? 0.42 : 0.16; g.fillStyle = dark ? '#000000' : '#ffffff'; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
-  const n = document.querySelector('.bg-name'); if (n) n.textContent = BG_SCENES[BGA.theme][0];
+  const n = document.querySelector('.bg-name'); if (n) n.textContent = bgLabel();
+  // v207 ✨ the still picture is kept; the moving things are drawn over it every frame
+  BGA.base = document.createElement('canvas'); BGA.base.width = c.width; BGA.base.height = c.height; BGA.base.getContext('2d').drawImage(c, 0, 0);
+  BGA.cv = c; BGA.g = g; BGA.w = w; BGA.h = h; BGA.dpr = dpr; BGA.dim = dark ? 0.6 : 1;
+  bgFxInit(); bgMotionRun();
+}
+/* ---------- v207 ✨ 动态背景 (user: 「有没有动态的图片加上去」) ----------
+   each scene gets a moving layer: stars twinkle (+ a shooting star now and then), petals / snow fall, bubbles rise, glints on
+   water, soft light orbs drift, fireflies, dandelion seeds, sand dust. ~30 frames a second, paused while the tab is hidden;
+   「动态：开 / 关」 (ls bgMotion; default off when the system asks for reduced motion). */
+const BG_FX = {'晨曦': 'orbs', '远山': 'orbs', '星空': 'stars', '极光': 'stars', '海浪': 'glint', '花海光斑': 'orbs', '森林': 'motes', '沙丘': 'dust',
+  '樱花': 'petals', '雪山': 'snow', '城市夜景': 'stars', '月夜': 'stars', '湖光倒影': 'glint', '海底': 'bubbles', '草原': 'seeds', '彩霞': 'orbs'};
+function bgMotionOn(){
+  let d = true; try { d = !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  try { const v = ls.get('bgMotion', null); return v === null ? d : v !== false; } catch (e) { return d; }
+}
+function bgSprite(color, r){
+  const c = document.createElement('canvas'); c.width = c.height = r * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r);
+  gr.addColorStop(0, color); gr.addColorStop(0.35, color.replace(/[\d.]+\)$/, '0.45)')); gr.addColorStop(1, color.replace(/[\d.]+\)$/, '0)')); g.fillStyle = gr; g.fillRect(0, 0, 2 * r, 2 * r); return c;
+}
+function bgFxInit(){
+  const w = BGA.w, h = BGA.h, kind = BG_FX[BG_SCENES[BGA.theme][0]] || 'orbs', area = Math.max(0.4, w * h / (1280 * 800)), R = Math.random, P = [];
+  const n = b => Math.round(b * area);
+  BGA.kind = kind; BGA.t = 0; BGA.shoot = null; BGA.nextShoot = 3 + R() * 5;
+  if (kind === 'stars') for (let k = 0; k < n(110); k++) P.push({x: R() * w, y: R() * h * 0.75, r: 0.6 + R() * 1.6, s: 1 + R() * 3, p: R() * 6.28});
+  if (kind === 'petals') for (let k = 0; k < n(45); k++) P.push({x: R() * w, y: R() * h, vy: 25 + R() * 35, a: R() * 6.28, va: (R() - 0.5) * 2, sw: R() * 6.28, r: 3 + R() * 4, c: ['#ffb7cc', '#ffd1df', '#ff9fbc'][k % 3]});
+  if (kind === 'snow') for (let k = 0; k < n(120); k++) P.push({x: R() * w, y: R() * h, vy: 15 + R() * 40, sw: R() * 6.28, r: 0.8 + R() * 2.4});
+  if (kind === 'bubbles') for (let k = 0; k < n(40); k++) P.push({x: R() * w, y: R() * h, vy: 18 + R() * 40, sw: R() * 6.28, r: 2 + R() * 7});
+  if (kind === 'glint') for (let k = 0; k < n(70); k++) P.push({x: R() * w, y: h * (0.6 + R() * 0.4), l: 8 + R() * 30, s: 1 + R() * 3, p: R() * 6.28});
+  if (kind === 'orbs') { BGA.spr = bgSprite('rgba(255,255,255,0.9)', 64); for (let k = 0; k < n(16); k++) P.push({x: R() * w, y: R() * h, vx: (R() - 0.5) * 14, vy: (R() - 0.5) * 8, r: 20 + R() * 60, p: R() * 6.28}); }
+  if (kind === 'motes') { BGA.spr = bgSprite('rgba(255,240,150,0.95)', 24); for (let k = 0; k < n(40); k++) P.push({x: R() * w, y: h * (0.3 + R() * 0.7), vx: (R() - 0.5) * 20, vy: (R() - 0.5) * 20, r: 6 + R() * 8, p: R() * 6.28}); }
+  if (kind === 'dust') for (let k = 0; k < n(90); k++) P.push({x: R() * w, y: h * (0.4 + R() * 0.6), vx: 20 + R() * 50, vy: (R() - 0.5) * 6, r: 0.6 + R() * 1.4});
+  if (kind === 'seeds') for (let k = 0; k < n(26); k++) P.push({x: R() * w, y: R() * h, vx: 12 + R() * 22, vy: -(6 + R() * 14), sw: R() * 6.28, r: 4 + R() * 4});
+  BGA.P = P;
+}
+function bgFxFrame(dt){
+  const g = BGA.g, w = BGA.w, h = BGA.h, t = (BGA.t += dt), P = BGA.P, kind = BGA.kind, dim = BGA.dim;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(BGA.base, 0, 0); g.setTransform(BGA.dpr, 0, 0, BGA.dpr, 0, 0);
+  const wrap = q => { if (q.y > h + 20) { q.y = -20; q.x = Math.random() * w; } if (q.y < -30) { q.y = h + 20; q.x = Math.random() * w; } if (q.x > w + 30) q.x = -30; if (q.x < -30) q.x = w + 30; };
+  if (kind === 'stars') {
+    g.fillStyle = '#ffffff';
+    for (const q of P) { g.globalAlpha = dim * (0.25 + 0.75 * Math.abs(Math.sin(t * q.s + q.p))); g.beginPath(); g.arc(q.x, q.y, q.r, 0, 6.29); g.fill(); }
+    if (!BGA.shoot && t > BGA.nextShoot) { BGA.shoot = {x: Math.random() * w * 0.7 + w * 0.2, y: Math.random() * h * 0.3, life: 0}; BGA.nextShoot = t + 5 + Math.random() * 8; }
+    const s = BGA.shoot;
+    if (s) { s.life += dt; const x = s.x - s.life * 520, y = s.y + s.life * 260, gr = g.createLinearGradient(x, y, x + 120, y - 60);
+      gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.globalAlpha = dim * Math.max(0, 1 - s.life / 1.1);
+      g.strokeStyle = gr; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 120, y - 60); g.stroke(); if (s.life > 1.1) BGA.shoot = null; }
+  } else if (kind === 'petals') {
+    for (const q of P) { q.y += q.vy * dt; q.x += Math.sin(t * 1.3 + q.sw) * 30 * dt + 12 * dt; q.a += q.va * dt; wrap(q);
+      g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.globalAlpha = 0.85 * dim; g.fillStyle = q.c; g.beginPath(); g.ellipse(0, 0, q.r, q.r * 0.55, 0, 0, 6.29); g.fill(); g.restore(); }
+  } else if (kind === 'snow') {
+    g.fillStyle = '#ffffff';
+    for (const q of P) { q.y += q.vy * dt; q.x += Math.sin(t + q.sw) * 14 * dt; wrap(q); g.globalAlpha = 0.85 * dim; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 6.29); g.fill(); }
+  } else if (kind === 'bubbles') {
+    g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 1.2;
+    for (const q of P) { q.y -= q.vy * dt; q.x += Math.sin(t * 2 + q.sw) * 10 * dt; wrap(q); g.globalAlpha = dim; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 6.29); g.stroke();
+      g.globalAlpha = 0.5 * dim; g.beginPath(); g.arc(q.x - q.r * 0.35, q.y - q.r * 0.35, q.r * 0.25, 0, 6.29); g.stroke(); }
+  } else if (kind === 'glint') {
+    g.fillStyle = '#fffbe8';
+    for (const q of P) { const a = Math.max(0, Math.sin(t * q.s + q.p)); g.globalAlpha = 0.6 * a * a * dim; g.fillRect(q.x - q.l / 2, q.y, q.l, 1.6); }
+  } else if (kind === 'orbs' || kind === 'motes') {
+    for (const q of P) { q.x += q.vx * dt; q.y += q.vy * dt; if (kind === 'motes') { q.vx += (Math.random() - 0.5) * 40 * dt; q.vy += (Math.random() - 0.5) * 40 * dt; q.vx = Math.max(-25, Math.min(25, q.vx)); q.vy = Math.max(-25, Math.min(25, q.vy)); }
+      wrap(q); g.globalAlpha = dim * (kind === 'orbs' ? 0.22 + 0.12 * Math.sin(t * 0.6 + q.p) : 0.35 + 0.6 * Math.abs(Math.sin(t * 1.5 + q.p)));
+      g.drawImage(BGA.spr, q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); }
+  } else if (kind === 'dust') {
+    g.fillStyle = '#fff3d6';
+    for (const q of P) { q.x += q.vx * dt; q.y += q.vy * dt; wrap(q); g.globalAlpha = 0.55 * dim; g.fillRect(q.x, q.y, q.r * 2, q.r); }
+  } else if (kind === 'seeds') {
+    g.strokeStyle = 'rgba(255,255,255,0.9)'; g.fillStyle = '#ffffff'; g.lineWidth = 0.8;
+    for (const q of P) { q.x += q.vx * dt + Math.sin(t + q.sw) * 8 * dt; q.y += q.vy * dt + Math.cos(t * 0.8 + q.sw) * 6 * dt; wrap(q); g.globalAlpha = 0.9 * dim;
+      g.beginPath(); g.arc(q.x, q.y, 1.4, 0, 6.29); g.fill(); g.beginPath();
+      for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28 + t * 0.3; g.moveTo(q.x, q.y); g.lineTo(q.x + Math.cos(a) * q.r, q.y + Math.sin(a) * q.r); } g.stroke(); }
+  }
+  g.globalAlpha = 1;
+}
+function bgMotionStop(){ cancelAnimationFrame(BGA.raf || 0); clearInterval(BGA.iv || 0); clearInterval(BGA.wd || 0); BGA.raf = BGA.iv = BGA.wd = 0; }
+function bgMotionRun(){
+  bgMotionStop();
+  if (!BGA.on || !bgMotionOn() || !BGA.base || document.hidden || /[?&]nomotion=1/.test(location.search)) return;
+  let last = 0;
+  const step = ts => { const dt = last ? Math.min(0.1, (ts - last) / 1000) : 0.033; last = ts; BGA.lastFrame = performance.now();
+    try { bgFxFrame(dt); } catch (e) { window.__bgErr = String(e && e.stack || e); bgMotionStop(); } };
+  const tick = ts => { BGA.raf = requestAnimationFrame(tick); if (ts - last >= 32) step(ts); };
+  BGA.lastFrame = performance.now(); BGA.raf = requestAnimationFrame(tick);
+  // where frames stop coming (some embedded or headless views), a timer takes over
+  BGA.wd = setInterval(() => {
+    if (BGA.iv || document.hidden) return;
+    if (performance.now() - BGA.lastFrame > 600) { cancelAnimationFrame(BGA.raf || 0); BGA.raf = 0; BGA.iv = setInterval(() => step(performance.now()), 33); }
+  }, 500);
+}
+function bgMotionSet(on){
+  try { ls.set('bgMotion', on); } catch (e) {}
+  document.querySelectorAll('.bg-motion').forEach(b => { b.textContent = on ? '✨ 动态：开' : '✨ 动态：关'; });
+  if (on) bgMotionRun(); else { bgMotionStop(); if (BGA.g && BGA.base) { BGA.g.setTransform(1, 0, 0, 1, 0, 0); BGA.g.drawImage(BGA.base, 0, 0); } }
 }
 function bgPick(){
   let k = Math.floor(Math.random() * BG_SCENES.length);
@@ -188,7 +281,7 @@ function bgLabel(){ const f = bgFixed(); return BGA.theme < 0 ? '' : BG_SCENES[B
 function bgSet(on){
   BGA.on = on; try { ls.set('bgArt', on); } catch (e) {}
   document.documentElement.classList.toggle('bg-art', on);
-  if (on) { if (BGA.theme < 0) bgPick(); bgDraw(); }
+  if (on) { if (BGA.theme < 0) bgPick(); bgDraw(); } else bgMotionStop();
   document.querySelectorAll('.bg-onoff').forEach(b => { b.textContent = on ? '背景：开' : '背景：关'; });
   const n = document.querySelector('.bg-name'); if (n) { n.hidden = !on; n.textContent = bgLabel(); }
 }
@@ -225,10 +318,10 @@ function bgPanelOpen(){
   let p = document.getElementById('bgPanel');
   if (!p) {
     document.body.insertAdjacentHTML('beforeend', '<div id="bgPanel" role="dialog" aria-label="选背景"><div class="bgp-box">' +
-      '<div class="bgp-h"><b>🖼️ 选背景图</b><span class="bgp-tip">点一张，就一直用它，不会再自己换。一共 ' + BG_SCENES.length + ' 种风景，每种颜色都不一样。</span></div>' +
+      '<div class="bgp-h"><b>🖼️ 选背景图</b><span class="bgp-tip">点一张，就一直用它，不会再自己换。一共 ' + BG_SCENES.length + ' 种风景，每种颜色都不一样；打开「✨ 动态」，星星会闪、花瓣和雪会飘、泡泡会往上冒。</span></div>' +
       '<p class="bgp-now"></p>' +
       '<div class="bgp-btns"><button type="button" class="bgp-rand">🎲 每次打开随机换</button><button type="button" class="bgp-more">🔄 换一批小图</button>' +
-      '<button type="button" class="bg-onoff">' + (BGA.on ? '背景：开' : '背景：关') + '</button><button type="button" class="bgp-done">完成</button></div>' +
+      '<button type="button" class="bg-onoff">' + (BGA.on ? '背景：开' : '背景：关') + '</button><button type="button" class="bg-motion">' + (bgMotionOn() ? '✨ 动态：开' : '✨ 动态：关') + '</button><button type="button" class="bgp-done">完成</button></div>' +
       '<div class="bgp-grid"></div></div></div>');
     p = document.getElementById('bgPanel');
   }
@@ -243,12 +336,14 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined' && !/[?&]no
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else setTimeout(start, 0);
   window.addEventListener('resize', () => { clearTimeout(BGA.timer); BGA.timer = setTimeout(bgDraw, 250); });
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => setTimeout(bgDraw, 50)); } catch (e) {}
+  document.addEventListener('visibilitychange', () => { if (document.hidden) bgMotionStop(); else bgMotionRun(); });
   document.addEventListener('keydown', e => { const p = document.getElementById('bgPanel'); if (e.key === 'Escape' && p && !p.hidden) p.hidden = true; });
   document.addEventListener('click', e => {
     const tg = e.target; if (!tg.closest) return;
     const p = document.getElementById('bgPanel');
     if (tg.closest('.bg-open')) { bgPanelOpen(); return; }
     if (tg.closest('.bg-onoff')) { bgSet(!BGA.on); bgPanelNote(); return; }
+    if (tg.closest('.bg-motion')) { bgMotionSet(!bgMotionOn()); return; }
     if (!p || p.hidden) return;
     const it = tg.closest('.bgp-it');
     if (it) { const [t, s] = BGA.batch[+it.dataset.i]; BGA.theme = t; BGA.seed = s; ls.set('bgFix', {t: t, s: s}); bgSet(true);
@@ -261,4 +356,4 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined' && !/[?&]no
 """
 sub("/* ---------- v204 简单的刷题总结 (patch_sumsimple.py) ---------- */", JS + "/* ---------- v204 简单的刷题总结 (patch_sumsimple.py) ---------- */")
 open('template.html', 'w', encoding='utf-8').write(t)
-print('patch_bgart: 🎨 随机背景 + 选背景 (16 scenes)')
+print('patch_bgart: 🎨 随机背景 + 选背景 (16 scenes) + ✨ 动态')

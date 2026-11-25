@@ -26,6 +26,10 @@ h = h[:b] + '\n' + hook + h[b:]
 if 'function svEasyNow(' in h:
     i = h.index('\n') + 1
     h = h[:i] + "<script>try{if(!/[?&]ez=1/.test(location.search)&&localStorage.getItem('nc150.secVis')===null)localStorage.setItem('nc150.secVis','{\"easy\":\"show\",\"med\":\"show\"}');}catch(e){}</script>\n" + h[i:]
+# v207 ✨ the moving background would keep headless tests busy: off unless ?motion=1
+if 'function bgMotionRun(' in h:
+    i = h.index('\n') + 1
+    h = h[:i] + "<script>try{if(!/[?&]motion=1/.test(location.search))localStorage.setItem('nc150.bgMotion','false');else localStorage.removeItem('nc150.bgMotion');}catch(e){}</script>\n" + h[i:]
 # v117 新手模式 is on by default and 📘 怎么学 opens on the first visit: tests see the full page unless ?nb=1 (and ?nbhow=1 for the first-visit panel)
 if 'function nbSet(' in h:
     i = h.index('\n') + 1
