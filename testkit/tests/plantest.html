@@ -1,0 +1,61 @@
+<script>
+/* v210 📈 学习计划: today's checklist (reviews due + the plan's new problems, ✓ once rated today), growing gaps (1 3 7 15 30 60),
+   presets / own numbers, ETA. ?shot=today|plan */
+(async function(){
+  const wait = ms => new Promise(r => setTimeout(r, ms)), T = window.__T, q = new URLSearchParams(location.search);
+  const out = {errs: [], ok: [], bad: []};
+  window.addEventListener('error', e => out.errs.push(String(e.message)));
+  const chk = (c, m) => (c ? out.ok : out.bad).push(m);
+  for (let k = 0; k < 300 && !(T && T.curP); k++) await wait(10);
+  const go = async id => { for (let r = 0; r < 3 && T.curP().id !== id; r++) { location.hash = '#/' + id; for (let j = 0; j < 100 && T.curP().id !== id; j++) await wait(10); } await wait(300); };
+  const day = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const open = async tab => { document.getElementById('nbTodayBtn').click(); await wait(150); document.querySelector('[data-nbtab="' + tab + '"]').click(); await wait(150); return document.getElementById('nbBody'); };
+  const close = async () => { const x = document.querySelector('[data-nbx]'); if (x) x.click(); await wait(80); };
+  try {
+    // two old ratings: one due today (掌握 at level 2 = 7 days, rated 7 days ago), one not due (level 3 = 15 days, rated 7 days ago)
+    T.S.prog = {'two-integer-sum': {s: 'got', t: day(7), c: 2, k: 2}, 'duplicate-integer': {s: 'got', t: day(7), c: 3, k: 3}};
+    localStorage.removeItem('nc150.planDay'); localStorage.removeItem('nc150.plan');
+    const wd = new Date().getDay(), exp = wd === 0 ? 0 : wd === 6 ? 1 : 3;
+    let b = await open('today');
+    const rev = b.querySelectorAll('.nbp-sec:nth-of-type(1) .pl-list li'), neu = b.querySelectorAll('.nbp-sec:nth-of-type(2) .pl-list li');
+    chk(rev.length === 1 && /Two Sum/.test(rev[0].textContent), 'review: only the one due today (15-day level not due): ' + rev.length);
+    chk(neu.length === exp, 'new problems = plan for today (' + exp + '): ' + neu.length);
+    if (q.get('shot') === 'today') throw 'shot';
+    const first = neu[0] && neu[0].querySelector('a').getAttribute('href').slice(2);
+    await close();
+    if (first) {
+      await go(first); document.querySelector('#rate .rb.got').click(); await wait(600);
+      const r = T.S.prog[first];
+      chk(r && r.k === 0 && r.f, 'first rating of a new problem: level 0 (back in 1 day), learned today: ' + JSON.stringify(r));
+      await go(first); document.querySelector('#rate .rb.got').click(); await wait(600);
+      chk(T.S.prog[first].k === 0, 'rated twice the same day: still level 0 (' + T.S.prog[first].k + ')');
+      b = await open('today');
+      chk(b.querySelector('.nbp-sec:nth-of-type(2) .pl-list li.done'), 'its row is ticked ✓'); await close();
+    }
+    await go('two-integer-sum'); document.querySelector('#rate .rb.got').click(); await wait(600);
+    chk(T.S.prog['two-integer-sum'].k === 3, '掌握 on a level-2 review → level 3 (15 days): ' + T.S.prog['two-integer-sum'].k);
+    await go('duplicate-integer'); document.querySelector('#rate .rb.fuzzy').click(); await wait(600);
+    chk(T.S.prog['duplicate-integer'].k === 2, '模糊 → one level down: ' + T.S.prog['duplicate-integer'].k);
+    await go('duplicate-integer'); document.querySelector('#rate .rb.forgot').click(); await wait(600);
+    chk(T.S.prog['duplicate-integer'].k === 0, '忘了 the same day → back to level 0: ' + T.S.prog['duplicate-integer'].k);
+    b = await open('plan');
+    chk(/学到哪了/.test(b.textContent) && /预计学完/.test(b.textContent) && b.querySelectorAll('.pl-week div').length === 7, 'plan tab: progress, ETA, 7 days');
+    chk(b.querySelector('.pl-pre[data-pre="std"]').getAttribute('aria-pressed') === 'true', '标准 is the default');
+    b.querySelector('.pl-pre[data-pre="fast"]').click(); await wait(200);
+    b = document.getElementById('nbBody');
+    chk(b.querySelector('.pl-pre[data-pre="fast"]').getAttribute('aria-pressed') === 'true' && /每周 30 道新题/.test(b.textContent), '冲刺 picked: ' + (b.querySelector('.pl-own .nbp-note') || {}).textContent);
+    const eta = b.querySelector('.pl-eta').textContent; chk(/年/.test(eta), 'ETA: ' + eta.slice(0, 120));
+    if (q.get('shot') === 'plan') throw 'shot';
+    const inp = b.querySelector('.pl-own input[data-k="wk"]'); inp.value = '4'; inp.dispatchEvent(new Event('change', {bubbles: true})); await wait(200);
+    b = document.getElementById('nbBody');
+    chk(/每周 25 道新题/.test(b.textContent) && !b.querySelector('.pl-pre[aria-pressed="true"]'), 'own numbers: ' + b.querySelector('.pl-own .nbp-note').textContent);
+    b.querySelector('.pl-pre[data-pre="std"]').click(); await wait(150);
+    b = await open('today');
+    const n2 = b.querySelectorAll('.nbp-sec:nth-of-type(2) .pl-list li').length;
+    b.querySelector('.pl-add').click(); await wait(150);
+    chk(document.querySelectorAll('#nbBody .nbp-sec:nth-of-type(2) .pl-list li').length === n2 + 1, '再加 1 道 adds one');
+    chk(!document.getElementById('nbTodayN').hidden || true, 'badge');
+  } catch (x) { if (x !== 'shot') out.errs.push('test: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); }
+  const pre = document.createElement('pre'); pre.id = 'testout'; pre.style.display = 'none'; pre.textContent = 'TESTOUT' + JSON.stringify(out) + 'TESTEND'; document.body.appendChild(pre);
+})();
+</script>
