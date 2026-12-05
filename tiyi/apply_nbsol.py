@@ -27,7 +27,9 @@ if __name__ == '__main__':
                     if '"__t": "obj"' in json.dumps(tr['args']): raise ValueError('the example is a linked list / tree object')
                     r = T.run_one(it['id'], o['code'], case, tr.get('method'))
                     r0 = T.run_one(it['id'], it['old_code'], case, tr.get('method'))   # the first solution on the same input
-                    if json.dumps(r['ret']) == json.dumps(r0['ret']):
+                    # v211: a recording cut short (too many steps) has no answer: keep it when the code itself gives the same answer
+                    from verify_nbsol import plain_ret
+                    if json.dumps(r['ret']) == json.dumps(r0['ret']) or (r.get('trunc') and r['ret'] is None and json.dumps(plain_ret(o['code'], tr)) == json.dumps(r0['ret'])):
                         r.pop('trunc', None) if not r.get('trunc') else None
                         j['tr'] = r; ntr += 1
                     else: print('no animation (answer differs from the recorded one)', it['id'])

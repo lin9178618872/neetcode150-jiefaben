@@ -45,7 +45,15 @@ def outcome(job):
 def trace_ret(pid, code, tr):
     import trace_runner as T
     case = '\n'.join('%s=%s' % (k, json.dumps(v)) for k, v in (tr.get('args') or {}).items())
-    try: return T.run_one(pid, code, case, tr.get('method'))['ret']
+    try: r = T.run_one(pid, code, case, tr.get('method'))
+    except Exception as e: return 'ERR %s' % type(e).__name__
+    if r.get('trunc') and r.get('ret') is None: return plain_ret(code, tr)   # v211: recording cut short — run the code itself
+    return r['ret']
+
+def plain_ret(code, tr):
+    import typing, collections, heapq, math, bisect
+    g = {'__name__': 'x'}; exec('from typing import *\nfrom collections import *\nimport heapq, math, bisect\n' + code, g)
+    try: return json.loads(json.dumps(getattr(g['Solution'](), tr['method'])(**tr['args'])))
     except Exception as e: return 'ERR %s' % type(e).__name__
 
 def check(it, o):
@@ -61,7 +69,7 @@ def check(it, o):
     dl = lambda c: [l for l in c.split('\n') if re.match(r'\s*(class|def)\s', l)]
     nd, od = dl(code), dl(old)
     if [x for x in od if x not in nd]: errs.append('原来的 class / def 行要一字不差保留（少了 %s）' % [x for x in od if x not in nd][0].strip()[:60])
-    bl = set(bad_lines(old)); ol = old.split('\n'); nl = code.split('\n')
+    bl = set(bad_lines(old)) | set(it.get('drop') or []); ol = old.split('\n'); nl = code.split('\n')   # v211: meta may name more old lines to rewrite ([::-1], map, *, one-line if)
     keep = [l for i, l in enumerate(ol, 1) if i not in bl and l.strip()]
     sm = difflib.SequenceMatcher(None, keep, nl, autojunk=False)
     got = sum(b.size for b in sm.get_matching_blocks())
