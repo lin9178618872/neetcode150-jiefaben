@@ -836,6 +836,19 @@ puts "card animations (题目动画 on cards): #{canim_n}"
 # v187 「新手写法」 tab (tiyi/nbsol/<id>.json {id, code, ex, tr}: tiyi/make_nbsol_batches.py, agents, tiyi/verify_nbsol.py, tiyi/apply_nbsol.py):
 # the first solution with its one-line tricks (a if c else b, comprehensions, lambda …) split into plain lines. No date and ref, so the
 # page's newest-first sort keeps it the LAST tab and every line number on the site (cards, 🤔, ★) still points at the first one
+# v212 💡 好懂版 (tiyi/easysol/<id>.json {id, code, ex, short, idea, cx, vs, tr}: tiyi/easysol_src.py, tiyi/apply_easysol.py): a slower but
+# obvious solution for problems whose first solution is a clever trick. Like 新手写法 no date and ref, so it is after the dated tabs
+# (and before 新手写法, appended first); its own idea / cx, vs = why the first tab is still worth learning
+ez_n = 0
+data.each do |p|
+  f = "tiyi/easysol/#{p['id']}.json"
+  next unless File.exist?(f)
+  j = JSON.parse(File.read(f, encoding: "utf-8"))
+  p["sols"] << {"l" => "py", "d" => "", "d2" => "", "n" => 1, "ms" => nil, "ref" => true, "ez" => 1, "c" => j["code"], "ex" => j["ex"],
+                "cx" => j["cx"], "idea" => j["idea"], "vs" => j["vs"], "short" => j["short"], "tr" => j["tr"]}.compact
+  ez_n += 1
+end
+puts "好懂版 tabs: #{ez_n}"
 nb_n = 0
 data.each do |p|
   f = "tiyi/nbsol/#{p['id']}.json"

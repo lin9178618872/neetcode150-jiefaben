@@ -37,7 +37,7 @@ function sumEasyHTML(p){
   let keys = '';
   try {
     const s = keySol(p);
-    if (s) keys = s.key.slice(0, 3).map(k => { const ln = (s.c.split('\n')[k.l - 1] || '').trim(), sh = noteShort('s', ln);
+    if (s) keys = s.key.slice(0, 3).map(k => { const ln = (s.c.split('\n')[k.l - 1] || '').trim(), sh = noteShort('s', ln, k.l - 1);
       return ln ? '<span class="se-key"><code>' + esc(ln) + '</code>' + (sh ? '<i>' + esc(sh) + '</i>' : '') + '</span>' : ''; }).join('');
   } catch (e) {}
   const cx = String(m.cx || ''), tm = cx.match(/时间\s*(O\([^)]*\))/), sp = cx.match(/空间\s*(O\([^)]*\))/);

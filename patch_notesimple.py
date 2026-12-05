@@ -24,16 +24,23 @@ JS = r"""/* ---------- v203 每行注释 简单 | 详细 (patch_notesimple.py) -
 function noteSimple(){ try { return ls.get('noteSimple', true) !== false; } catch (e) { return true; } }
 if (typeof document !== 'undefined') document.documentElement.classList.toggle('note-simple', noteSimple());
 /** the short 白话 for a code line: kind 's' (原题, any tab: matched by the line text) or a card lv */
-function noteShort(kind, line){
+function noteShort(kind, line, i){
   try {
     const p = curP(); if (!p || !(p.src === 'nc' || p.src === 'carl' || p.src === 'ext')) return '';
     const k = String(line || '').trim(); if (!k) return '';
     const d = kind === 's' ? window.NC_LSHORT && NC_LSHORT[p.id] : kind === 'brg' ? window.NC_LSHORT_B && NC_LSHORT_B[p.id]
       : window.NC_LSHORT_C && NC_LSHORT_C[kind] && NC_LSHORT_C[kind][p.id];
-    return (d && d[k]) || '';
+    return noteShortIn(d, k, i);
   } catch (e) { return ''; }
 }
-function noteShortHTML(kind, line){ const s = noteShort(kind, line); return s ? '<span class="ex-short">' + fmtEx(s) + '</span>' : ''; }
+/** v212: a line whose text repeats in its code keeps its own short by index (d['#d'][i] = [text, short]) */
+function noteShortIn(d, k, i){
+  if (!d) return '';
+  const x = typeof i === 'number' && d['#d'] && d['#d'][i];
+  if (x && x[0] === k) return x[1];
+  return d[k] || '';
+}
+function noteShortHTML(kind, line, i){ const s = noteShort(kind, line, i); return s ? '<span class="ex-short">' + fmtEx(s) + '</span>' : ''; }
 /** which card (baby / bb2 / brg) a miniExHTML card is */
 function noteLv(m){
   try { const p = curP(); for (const lv of ['baby', 'bb2', 'brg']) { const c = miniOf(p, lv); if (c && c.code === m.code) return lv; } } catch (e) {}
@@ -59,11 +66,11 @@ sub("/* ---------- v198 ▶ 运行动画「简单版」 (patch_animshort.py) ---
 sub("  let h = '<div class=\"xl\">';\n  s.c.split('\\n').forEach((ln, i) => {",
     "  let h = '<div class=\"xl\">' + noteModeHTML('s', s.c);\n  s.c.split('\\n').forEach((ln, i) => {")
 sub("'<span class=\"ex-text\">' + fmtEx(s.ex[i] || '') + '</span>'",
-    "'<span class=\"ex-text\">' + fmtEx(s.ex[i] || '') + '</span>' + (s.ex[i] ? noteShortHTML('s', ln) : '')")
+    "'<span class=\"ex-text\">' + fmtEx(s.ex[i] || '') + '</span>' + (s.ex[i] ? noteShortHTML('s', ln, i) : '')")
 # the cards
 sub("'<div class=\"ans-ann\">' + varyLegend(m) + '<div class=\"mini-xl\"",
     "'<div class=\"ans-ann\">' + varyLegend(m) + (noteLv(m) ? noteModeHTML(noteLv(m), m.code) : '') + '<div class=\"mini-xl\"")
 sub("(ex ? '<span class=\"ex-text\">' + fmtEx(ex) + '</span>'",
-    "(ex ? '<span class=\"ex-text\">' + fmtEx(ex) + '</span>' + (noteLv(m) ? noteShortHTML(noteLv(m), ln) : '')")
+    "(ex ? '<span class=\"ex-text\">' + fmtEx(ex) + '</span>' + (noteLv(m) ? noteShortHTML(noteLv(m), ln, i) : '')")
 open('template.html', 'w', encoding='utf-8').write(t)
 print('patch_notesimple: 每行注释 简单 | 详细')

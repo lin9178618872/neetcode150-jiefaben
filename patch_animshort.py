@@ -29,7 +29,7 @@ function animShort(sol, n){
   try {
     const p = curP(), d = window.NC_LSHORT && p && NC_LSHORT[p.id];
     if (!d || !n) return '';
-    return d[String((sol.c || '').split('\n')[n - 1] || '').trim()] || '';
+    return noteShortIn(d, String((sol.c || '').split('\n')[n - 1] || '').trim(), n - 1);
   } catch (e) { return ''; }
 }
 /** v198b the ③ 过渡题 card's 答案动画: its own short lines (tiyi/lineshort_brg → zt/lshortb.js window.NC_LSHORT_B) */
@@ -44,7 +44,7 @@ function animShortB(m, n){
   try {
     const p = curP(), d = animShortMap(p);
     if (!d || !n) return '';
-    return d[String((m.code || '').split('\n')[n - 1] || '').trim()] || '';
+    return noteShortIn(d, String((m.code || '').split('\n')[n - 1] || '').trim(), n - 1);
   } catch (e) { return ''; }
 }
 function animHasShortB(){ try { return !!animShortMap(curP()); } catch (e) { return false; } }
