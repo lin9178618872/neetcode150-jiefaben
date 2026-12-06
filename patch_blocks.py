@@ -35,6 +35,9 @@ sub("/* ---------- 入门基础 ---------- */\n.bs{display:none;", """/* -------
 .blk-row .xl-ex{font-size:13.5px;line-height:1.6}
 .blk-lv{border:0;background:none;cursor:pointer;opacity:.55;font-size:14px;padding:0 4px;margin-left:4px;vertical-align:baseline}
 .blk-lv:hover,.blk-lv:focus-visible{opacity:1}
+.lvb-code .lvb-l{display:block;opacity:.5;border-radius:4px;padding:0 4px}
+.lvb-code .lvb-l.on{opacity:1;background:color-mix(in srgb,var(--key) 22%,transparent);font-weight:600}
+.lvb-ex{min-height:1.6em}
 .blk-btns .blk-lv-b{opacity:1;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:9px;padding:5px 14px;font:600 13.5px/1.5 var(--sans);margin:0}
 @media (max-width:700px){.blk-row{grid-template-columns:minmax(0,1fr);gap:2px}}
 .blk-code .bl.now{opacity:1;background:color-mix(in srgb,var(--key) 18%,transparent);border-radius:4px}
@@ -53,6 +56,22 @@ sub("/* ---------- 入门基础 ---------- */\n.bs{display:none;", """/* -------
 
 JS = r"""/* ---------- v213 🧱 分块学代码 (patch_blocks.py) ---------- */
 const BLK = {id: null, i: 0, mode: 'see', mine: ''};
+let LVB = null;   // v216: set just before lvOpen for a whole block's animation
+/** every recorded step of a line in nums, in order */
+function lvBlockRuns(s, nums){
+  const tr = s && s.tr; if (!tr || !tr.steps) return [];
+  const set = new Set(nums), out = [];
+  tr.steps.forEach((x, k) => { if (set.has(x.l)) out.push(k); });
+  return out;
+}
+/** light the line now running in the block's code, and show its note */
+function lvBlockLight(box){
+  const s = LV.sol, n = (s.tr.steps[LV.runs[Math.floor(LV.pos / 2)]] || {}).l;
+  box.querySelectorAll('.lvb-l').forEach(x => x.classList.toggle('on', +x.dataset.n === n));
+  const ex = box.querySelector('.lvb-ex');
+  if (ex) { const sh = typeof noteShort === 'function' && typeof noteSimple === 'function' && noteSimple() ? noteShort('s', (s.c.split('\n')[n - 1] || ''), n - 1) : '';
+    ex.innerHTML = n ? '<b>第 ' + n + ' 行：</b>' + fmtEx(sh || (s.ex && s.ex[n - 1]) || '') : ''; }
+}
 function blocksHTML(p){
   const d = p && p.blocks; if (!d || !d.b || !d.b.length) return '';
   if (BLK.id !== p.id) { BLK.id = p.id; BLK.i = 0; BLK.mode = 'see'; BLK.mine = ''; }
@@ -103,7 +122,7 @@ function blkBody(p){
   const s0 = blkSol(p), L0 = s0 ? s0.c.split('\n') : [];
   const anim = s0 && typeof lvRuns === 'function' ? (x.n || []).find((n, k) => (L0[n - 1] || '').trim() === (x.c.split('\n')[k] || '').trim() && lvRuns(s0, n).length) : 0;
   if (BLK.mode === 'see') act = '<div class="blk-btns"><button type="button" class="blk-act pri" data-act="write">✏️ 遮住自己写</button>' +
-      (anim ? '<button type="button" class="blk-lv blk-lv-b" data-line="' + anim + '">🎬 看这一块的动画</button>' : '') +
+      (anim ? '<button type="button" class="blk-lv blk-lv-b" data-line="' + anim + '" data-blk="' + i + '">🎬 看这一块的动画</button>' : '') +
       (i > 0 ? '<button type="button" class="blk-act" data-act="prev">← 上一块</button>' : '') + '<button type="button" class="blk-act" data-act="next">跳过，下一块 →</button></div>';
   else if (BLK.mode === 'write') act = '<textarea class="blk-ta" spellcheck="false" rows="' + Math.max(3, x.c.split('\n').length + 1) + '" placeholder="凭记忆把这一块写出来（不用管前面的空格对不对齐）">' + esc(BLK.mine) + '</textarea>' +
       '<div class="blk-btns"><button type="button" class="blk-act pri" data-act="check">对答案</button><button type="button" class="blk-act" data-act="see">再看一眼</button></div>';
@@ -125,7 +144,13 @@ if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
     const t = e.target; if (!t.closest) return;
     const lv = t.closest('.blk-lv');   // v215 🎬: the shown solution's line animation (not the tab open below)
-    if (lv) { e.preventDefault(); const s = blkSol(curP()); if (s && typeof lvOpen === 'function') lvOpen(+lv.dataset.line, lv, s); return; }
+    if (lv) {
+      e.preventDefault(); const p = curP(), s = blkSol(p); if (!s || typeof lvOpen !== 'function') return;
+      if (lv.dataset.blk !== undefined) { const x = p.blocks.b[+lv.dataset.blk], L = String(x.c).split('\n'), m = Math.min(...L.filter(q => q.trim()).map(q => q.length - q.trimStart().length));
+        LVB = {t: x.t.replace(/`/g, ''), nums: x.n || [], lines: L.map(q => q.slice(m))}; }
+      else LVB = null;
+      lvOpen(+lv.dataset.line, lv, s); LVB = null; return;
+    }
     const chip = t.closest('.blk-chip');
     if (chip) { BLK.i = +chip.dataset.bk; BLK.mode = 'see'; BLK.mine = ''; blkRedraw(); return; }
     const b = t.closest('.blk-act'); if (!b) return;
@@ -149,5 +174,24 @@ if (typeof document !== 'undefined') {
 }
 """
 sub("/* ---------- v212 💡 好懂版 (patch_easysol.py) ---------- */", JS + "/* ---------- v212 💡 好懂版 (patch_easysol.py) ---------- */")
+
+# ---------- v216 🎬 a whole block's animation: the 🎬 line window (LV) extended to every line of the block ----------
+# the window shows the block's code with the line now running lit and that line's note; its steps = every recorded step of any
+# line of the block, in order; 「第 N 行马上要跑 / 跑完以后」 instead of 「第 j 次」. Only when opened from the 🧱 card (LVB).
+sub("  Object.assign(LV, {line: n, sol: s, runs: runs,", "  Object.assign(LV, {blk: LVB, line: n, sol: s, runs: runs,")
+sub("  const runs = lvRuns(s, n);\n  if (!runs.length) return;\n  if (PLAY.on) stopPlay();",
+    "  const runs = LVB ? lvBlockRuns(s, LVB.nums) : lvRuns(s, n);\n  if (!runs.length) { LVB = null; return; }\n  if (PLAY.on) stopPlay();")
+sub("      '<div class=\"lv-h\"><b id=\"lvTitle\">🎬 第 ' + n + ' 行在做什么</b>' +",
+    "      '<div class=\"lv-h\"><b id=\"lvTitle\">' + (LV.blk ? '🎬 「' + esc(LV.blk.t) + '」这一块在做什么' : '🎬 第 ' + n + ' 行在做什么') + '</b>' +")
+sub("      '<pre class=\"lv-code\"><code>' + hlLine(line.trim(), s.l) + '</code></pre>' +\n      (ex ? '<p class=\"lv-ex\">",
+    "      (LV.blk ? '<pre class=\"lv-code lvb-code\">' + LV.blk.lines.map((l, i) => '<span class=\"lvb-l\" data-n=\"' + LV.blk.nums[i] + '\">' + (l ? hlLine(l, s.l) : ' ') + '</span>').join('') + '</pre><p class=\"lv-ex lvb-ex\"></p>' :\n      '<pre class=\"lv-code\"><code>' + hlLine(line.trim(), s.l) + '</code></pre>') +\n      (!LV.blk && ex ? '<p class=\"lv-ex\">")
+sub("  const s = LV.sol, tr = s.tr, steps = tr.steps, n = LV.line, lines = s.c.split('\\n');",
+    "  const s = LV.sol, tr = s.tr, steps = tr.steps, lines = s.c.split('\\n'), n = LV.blk ? ((steps[LV.runs[Math.floor(pos / 2)]] || {}).l || LV.line) : LV.line;")
+sub("    info: '<div class=\"scene-h' + (after ? '' : ' idle') + '\">' + head + '</div>' +",
+    "    info: '<div class=\"scene-h' + (after ? '' : ' idle') + '\">' + (LV.blk && !input ? (after ? (ends ? '第 ' + n + ' 行交出了最终答案' : '第 ' + n + ' 行跑完以后') : '第 ' + n + ' 行马上要跑' + (j === 0 ? '<span class=\"lv-tip\">按 ▶ 播放 或「下一步」，一行一行看这一块怎么跑</span>' : '')) : head) + '</div>' +")
+sub("    : '第 ' + (j + 1) + ' 次 / 共 ' + runs + ' 次 · ' + (LV.pos % 2 ? '跑完以后' : '跑之前');",
+    "    : LV.blk ? '第 ' + (j + 1) + ' 步 / 共 ' + runs + ' 步 · ' + (LV.pos % 2 ? '跑完以后' : '跑之前') : '第 ' + (j + 1) + ' 次 / 共 ' + runs + ' 次 · ' + (LV.pos % 2 ? '跑完以后' : '跑之前');")
+sub("  const pic = lvPic(LV.pos), z = LV.zoom || 1;",
+    "  const pic = lvPic(LV.pos), z = LV.zoom || 1;\n  if (LV.blk) lvBlockLight(box);")
 open('template.html', 'w', encoding='utf-8').write(t)
 print('patch_blocks: 🧱 分块学代码')
