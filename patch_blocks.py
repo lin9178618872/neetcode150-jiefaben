@@ -33,6 +33,9 @@ sub("/* ---------- 入门基础 ---------- */\n.bs{display:none;", """/* -------
 .blk-row.hid .blk-c{color:var(--faint);font-style:italic}
 .blk-c{font:13.5px/1.7 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:none;padding:0}
 .blk-row .xl-ex{font-size:13.5px;line-height:1.6}
+.blk-lv{border:0;background:none;cursor:pointer;opacity:.55;font-size:14px;padding:0 4px;margin-left:4px;vertical-align:baseline}
+.blk-lv:hover,.blk-lv:focus-visible{opacity:1}
+.blk-btns .blk-lv-b{opacity:1;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:9px;padding:5px 14px;font:600 13.5px/1.5 var(--sans);margin:0}
 @media (max-width:700px){.blk-row{grid-template-columns:minmax(0,1fr);gap:2px}}
 .blk-code .bl.now{opacity:1;background:color-mix(in srgb,var(--key) 18%,transparent);border-radius:4px}
 .blk-code .bl.hid{opacity:.35;color:var(--faint);font-style:italic}
@@ -68,7 +71,8 @@ function blkRows(p, code, nums, cls, hide){
     const n = nums && nums[k], ok = !!(s && n && (L[n - 1] || '').trim() === l.trim()), ex = ok ? (s.ex[n - 1] || '') : '';
     const ind = l.length - l.trimStart().length;
     const c = hide ? ' '.repeat(ind) + '……' : (l ? hlLine(l, 'py') : ' ');
-    const note = hide || !ex ? '' : '<span class="ex-text">' + fmtEx(ex) + '</span>' + (typeof noteShortHTML === 'function' ? noteShortHTML('s', l, n - 1) : '');
+    const note = hide || !ex ? '' : '<span class="ex-text">' + fmtEx(ex) + '</span>' + (typeof noteShortHTML === 'function' ? noteShortHTML('s', l, n - 1) : '') +
+      (ok && typeof lvRuns === 'function' && lvRuns(s, n).length ? '<button type="button" class="blk-lv" data-line="' + n + '" title="看动画：用例子里的真实数字，看这一行每一次做了什么">🎬</button>' : '');
     return '<div class="blk-row ' + (cls || '') + '"><code class="blk-c">' + c + '</code><div class="xl-ex">' + note + '</div></div>';
   }).join('');
 }
@@ -96,7 +100,10 @@ function blkBody(p){
   let code = d.h ? blkRows(p, d.h, d.hn, 'old') : '';
   d.b.forEach((y, k) => { code += k < i ? blkRows(p, y.c, y.n, 'old') : k === i && BLK.mode === 'see' ? blkRows(p, y.c, y.n, 'now') : blkRows(p, y.c, y.n, 'hid', 1); });
   let act;
+  const s0 = blkSol(p), L0 = s0 ? s0.c.split('\n') : [];
+  const anim = s0 && typeof lvRuns === 'function' ? (x.n || []).find((n, k) => (L0[n - 1] || '').trim() === (x.c.split('\n')[k] || '').trim() && lvRuns(s0, n).length) : 0;
   if (BLK.mode === 'see') act = '<div class="blk-btns"><button type="button" class="blk-act pri" data-act="write">✏️ 遮住自己写</button>' +
+      (anim ? '<button type="button" class="blk-lv blk-lv-b" data-line="' + anim + '">🎬 看这一块的动画</button>' : '') +
       (i > 0 ? '<button type="button" class="blk-act" data-act="prev">← 上一块</button>' : '') + '<button type="button" class="blk-act" data-act="next">跳过，下一块 →</button></div>';
   else if (BLK.mode === 'write') act = '<textarea class="blk-ta" spellcheck="false" rows="' + Math.max(3, x.c.split('\n').length + 1) + '" placeholder="凭记忆把这一块写出来（不用管前面的空格对不对齐）">' + esc(BLK.mine) + '</textarea>' +
       '<div class="blk-btns"><button type="button" class="blk-act pri" data-act="check">对答案</button><button type="button" class="blk-act" data-act="see">再看一眼</button></div>';
@@ -117,6 +124,8 @@ function blkRedraw(){
 if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
     const t = e.target; if (!t.closest) return;
+    const lv = t.closest('.blk-lv');   // v215 🎬: the shown solution's line animation (not the tab open below)
+    if (lv) { e.preventDefault(); const s = blkSol(curP()); if (s && typeof lvOpen === 'function') lvOpen(+lv.dataset.line, lv, s); return; }
     const chip = t.closest('.blk-chip');
     if (chip) { BLK.i = +chip.dataset.bk; BLK.mode = 'see'; BLK.mine = ''; blkRedraw(); return; }
     const b = t.closest('.blk-act'); if (!b) return;
