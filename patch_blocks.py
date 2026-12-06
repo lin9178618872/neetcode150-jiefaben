@@ -1,0 +1,123 @@
+"""v213 🧱 分块学代码 (the user: 「帮我把我的前三个tag的原题拆开来知识点一组一组的学代码」 → 「把每道题的代码拆成几块」).
+A folded card between 🤔 代码为什么这样写 and 💻 我的解法 on problems with p.blocks ({h: header code, b: [{t, w, k, c}]}):
+chips 「1 … 2 … 🧩 拼起来」; each block: its name + one sentence, the whole code with the blocks already learned in grey, this one lit
+and the later ones hidden; 「✏️ 遮住自己写」 → a box, 「对答案」 → yours next to the answer (✅ when they match ignoring spaces);
+「下一块 →」. Last step 🧩 拼起来: a box prefilled with the header + one comment per block (the skeleton), 「对答案」 shows the whole code.
+State per problem in memory (BLK), the card's open state in ls 'blkOpen'. Runs after patch_easysol, before patch_fontsize."""
+t = open('template.html', encoding='utf-8').read()
+
+def sub(a, b, n=1):
+    global t
+    assert t.count(a) == n, (t.count(a), a[:90])
+    t = t.replace(a, b)
+
+sub("    whyHTML(p) +\n    '<section class=\"sols\"", "    whyHTML(p) + blocksHTML(p) +\n    '<section class=\"sols\"")
+
+sub("/* ---------- 入门基础 ---------- */\n.bs{display:none;", """/* ---------- v213 🧱 分块学代码 ---------- */
+.blk{margin:14px 0;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:10px 14px}
+.blk>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.blk-chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 10px}
+.blk-chip{border:1px solid var(--line);background:var(--surface-2);color:var(--muted);border-radius:999px;padding:2px 10px;font:600 12.5px/1.7 var(--sans);cursor:pointer}
+.blk-chip.done{color:var(--got);border-color:color-mix(in srgb,var(--got) 50%,var(--line))}
+.blk-chip[aria-current="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.blk-h{font:700 16px/1.5 var(--sans);color:var(--ink);margin:4px 0 2px}
+.blk-h .kstar{color:var(--key);font-style:normal;margin-right:4px}
+.blk-w{font-size:14px;line-height:1.7;color:var(--muted);margin:0 0 8px}
+.blk-w code,.blk-tip code{padding:1px 4px;border-radius:4px;background:var(--code-line);font:500 12.5px/1.4 var(--mono)}
+.blk-code{margin:0;padding:10px 12px;border:1px solid var(--code-line);border-radius:10px;background:var(--code-bg);font:13.5px/1.7 var(--mono);overflow-x:auto;white-space:pre}
+.blk-code .bl{display:block;opacity:.42}
+.blk-code .bl.now{opacity:1;background:color-mix(in srgb,var(--key) 18%,transparent);border-radius:4px}
+.blk-code .bl.hid{opacity:.35;color:var(--faint);font-style:italic}
+.blk-ta{width:100%;min-height:6em;margin:0;padding:10px 12px;border:2px solid var(--accent);border-radius:10px;background:var(--code-bg);color:var(--ink);font:13.5px/1.7 var(--mono);tab-size:4;resize:vertical}
+.blk-btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.blk-btns button{border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:9px;padding:5px 14px;font:600 13.5px/1.5 var(--sans);cursor:pointer}
+.blk-btns button.pri{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.blk-cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.blk-cmp b{display:block;font:600 12.5px/1.6 var(--sans);color:var(--muted);margin-bottom:2px}
+.blk-ok{font-weight:700;color:var(--got)}.blk-no{font-weight:700;color:var(--fuzzy)}
+.blk-tip{font-size:13.5px;line-height:1.7;color:var(--muted);margin:6px 0}
+@media (max-width:640px){.blk-cmp{grid-template-columns:minmax(0,1fr)}}
+/* ---------- 入门基础 ---------- */
+.bs{display:none;""")
+
+JS = r"""/* ---------- v213 🧱 分块学代码 (patch_blocks.py) ---------- */
+const BLK = {id: null, i: 0, mode: 'see', mine: ''};
+function blocksHTML(p){
+  const d = p && p.blocks; if (!d || !d.b || !d.b.length) return '';
+  if (BLK.id !== p.id) { BLK.id = p.id; BLK.i = 0; BLK.mode = 'see'; BLK.mine = ''; }
+  return '<details class="blk"' + (ls.get('blkOpen', true) !== false ? ' open' : '') + '><summary><span class="tag">🧱 分块学代码</span>' +
+    '<span class="why-sub">这题的代码分成 ' + d.b.length + ' 块：一块一块看懂、遮住自己写，最后拼成整题</span></summary><div class="blk-body">' + blkBody(p) + '</div></details>';
+}
+function blkLines(code, cls){ return String(code || '').split('\n').map(l => '<span class="bl ' + (cls || '') + '">' + (l ? hlLine(l, 'py') : ' ') + '</span>').join(''); }
+function blkHid(code){ return String(code || '').split('\n').map(l => { const ind = l.length - l.trimStart().length; return '<span class="bl hid">' + ' '.repeat(ind) + '……</span>'; }).join(''); }
+function blkDedent(code){ const L = String(code || '').split('\n'), m = Math.min(...L.filter(l => l.trim()).map(l => l.length - l.trimStart().length)); return L.map(l => l.slice(m)).join('\n'); }
+function blkNorm(s){ return String(s || '').split('\n').map(l => l.replace(/\s+/g, '')).filter(Boolean).join('\n'); }
+function blkSkeleton(d){
+  return (d.h ? d.h + '\n' : '') + d.b.map((x, k) => { const f = x.c.split('\n')[0], ind = f.length - f.trimStart().length;
+    return ' '.repeat(ind) + '# 第 ' + (k + 1) + ' 块：' + x.t.replace(/`/g, '') + '\n' + ' '.repeat(ind); }).join('\n');
+}
+function blkBody(p){
+  const d = p.blocks, n = d.b.length, i = BLK.i;
+  const chips = '<div class="blk-chips">' + d.b.map((x, k) => '<button type="button" class="blk-chip' + (k < i ? ' done' : '') + '" data-bk="' + k + '" aria-current="' + (k === i) + '">' +
+      (k < i ? '✓ ' : '') + (k + 1) + ' ' + esc(x.t.replace(/`/g, '')) + '</button>').join('') +
+    '<button type="button" class="blk-chip" data-bk="' + n + '" aria-current="' + (i === n) + '">🧩 拼起来</button></div>';
+  if (i >= n) {
+    const ans = (d.h ? d.h + '\n' : '') + d.b.map(x => x.c).join('\n');
+    return chips + '<div class="blk-h">🧩 把 ' + n + ' 块拼起来，从头写一整题</div>' +
+      '<p class="blk-tip">框里已经放好了开头和每一块的标题（# 后面是注释，电脑不管），照着标题把每一块的代码写在它下面。</p>' +
+      (BLK.mode === 'check'
+        ? '<div class="blk-cmp"><div><b>你写的</b><pre class="blk-code">' + esc(BLK.mine) + '</pre></div><div><b>答案</b><pre class="blk-code">' + blkLines(ans, 'now') + '</pre></div></div>' +
+          '<div class="blk-btns"><button type="button" class="blk-act" data-act="again">再写一次</button><button type="button" class="blk-act" data-act="restart">从第 1 块重新来</button></div>'
+        : '<textarea class="blk-ta" spellcheck="false" rows="' + Math.min(30, ans.split('\n').length + n + 2) + '">' + esc(BLK.mine || blkSkeleton(d)) + '</textarea>' +
+          '<div class="blk-btns"><button type="button" class="blk-act pri" data-act="check">对答案</button><button type="button" class="blk-act" data-act="prev">← 上一块</button></div>');
+  }
+  const x = d.b[i];
+  let code = d.h ? blkLines(d.h) : '';
+  d.b.forEach((y, k) => { code += k < i ? blkLines(y.c) : k === i ? (BLK.mode === 'see' ? blkLines(y.c, 'now') : blkHid(y.c)) : blkHid(y.c); });
+  let act;
+  if (BLK.mode === 'see') act = '<div class="blk-btns"><button type="button" class="blk-act pri" data-act="write">✏️ 遮住自己写</button>' +
+      (i > 0 ? '<button type="button" class="blk-act" data-act="prev">← 上一块</button>' : '') + '<button type="button" class="blk-act" data-act="next">跳过，下一块 →</button></div>';
+  else if (BLK.mode === 'write') act = '<textarea class="blk-ta" spellcheck="false" rows="' + Math.max(3, x.c.split('\n').length + 1) + '" placeholder="凭记忆把这一块写出来（不用管前面的空格对不对齐）">' + esc(BLK.mine) + '</textarea>' +
+      '<div class="blk-btns"><button type="button" class="blk-act pri" data-act="check">对答案</button><button type="button" class="blk-act" data-act="see">再看一眼</button></div>';
+  else {
+    const same = blkNorm(BLK.mine) === blkNorm(x.c);
+    act = '<p class="' + (same ? 'blk-ok' : 'blk-no') + '">' + (same ? '✅ 和答案一模一样！' : '看看哪里不一样：意思对、写法不同也可以；有一行想不起来，就再写一次') + '</p>' +
+      '<div class="blk-cmp"><div><b>你写的</b><pre class="blk-code">' + esc(BLK.mine) + '</pre></div><div><b>答案</b><pre class="blk-code">' + blkLines(blkDedent(x.c), 'now') + '</pre></div></div>' +
+      '<div class="blk-btns"><button type="button" class="blk-act pri" data-act="next">' + (i + 1 < n ? '下一块 →' : '去拼起来 🧩') + '</button><button type="button" class="blk-act" data-act="write">再写一次</button></div>';
+  }
+  return chips + '<div class="blk-h">第 ' + (i + 1) + ' / ' + n + ' 块 · ' + (x.k ? '<i class="kstar">★</i>' : '') + esc(x.t.replace(/`/g, '')) + '</div>' +
+    '<p class="blk-w">' + fmtEx(x.w) + '</p>' + (BLK.mode === 'check' ? '' : '<pre class="blk-code">' + code + '</pre>') + act;
+}
+function blkRedraw(){
+  const p = curP(), body = document.querySelector('#detail .blk .blk-body'); if (!p || !body || !p.blocks) return;
+  body.innerHTML = blkBody(p);
+  const ta = body.querySelector('.blk-ta'); if (ta) { ta.focus(); const v = ta.value; ta.setSelectionRange(v.length, v.length); }
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', e => {
+    const t = e.target; if (!t.closest) return;
+    const chip = t.closest('.blk-chip');
+    if (chip) { BLK.i = +chip.dataset.bk; BLK.mode = 'see'; BLK.mine = ''; blkRedraw(); return; }
+    const b = t.closest('.blk-act'); if (!b) return;
+    const ta = document.querySelector('#detail .blk .blk-ta'); if (ta) BLK.mine = ta.value;
+    const n = curP().blocks.b.length, a = b.dataset.act;
+    if (a === 'write') { BLK.mode = 'write'; BLK.mine = ''; }
+    else if (a === 'see') BLK.mode = 'see';
+    else if (a === 'check') BLK.mode = 'check';
+    else if (a === 'next') { BLK.i = Math.min(n, BLK.i + 1); BLK.mode = 'see'; BLK.mine = ''; }
+    else if (a === 'prev') { BLK.i = Math.max(0, BLK.i - 1); BLK.mode = 'see'; BLK.mine = ''; }
+    else if (a === 'again') BLK.mode = 'write';
+    else if (a === 'restart') { BLK.i = 0; BLK.mode = 'see'; BLK.mine = ''; }
+    blkRedraw();
+  });
+  // Tab in the box puts 4 spaces (Python indentation) instead of leaving the box
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || !e.target.classList || !e.target.classList.contains('blk-ta')) return;
+    e.preventDefault(); const ta = e.target, s = ta.selectionStart; ta.setRangeText('    ', s, ta.selectionEnd, 'end');
+  });
+  document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('blk')) ls.set('blkOpen', e.target.open); }, true);
+}
+"""
+sub("/* ---------- v212 💡 好懂版 (patch_easysol.py) ---------- */", JS + "/* ---------- v212 💡 好懂版 (patch_easysol.py) ---------- */")
+open('template.html', 'w', encoding='utf-8').write(t)
+print('patch_blocks: 🧱 分块学代码')

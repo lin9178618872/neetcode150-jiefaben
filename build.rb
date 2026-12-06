@@ -836,6 +836,12 @@ puts "card animations (题目动画 on cards): #{canim_n}"
 # v187 「新手写法」 tab (tiyi/nbsol/<id>.json {id, code, ex, tr}: tiyi/make_nbsol_batches.py, agents, tiyi/verify_nbsol.py, tiyi/apply_nbsol.py):
 # the first solution with its one-line tricks (a if c else b, comprehensions, lambda …) split into plain lines. No date and ref, so the
 # page's newest-first sort keeps it the LAST tab and every line number on the site (cards, 🤔, ★) still points at the first one
+# v213 🧱 分块学代码 (tiyi/blocks_pack.py → tiyi/blocks.json {id: {h, b: [{t, w, k, c}]}}): small, kept with the problem
+if File.exist?("tiyi/blocks.json")
+  blk = JSON.parse(File.read("tiyi/blocks.json", encoding: "utf-8"))
+  data.each { |p| p["blocks"] = blk[p["id"]] if blk[p["id"]] }
+  puts "分块学 problems: #{blk.size}"
+end
 # v212 💡 好懂版 (tiyi/easysol/<id>.json {id, code, ex, short, idea, cx, vs, tr}: tiyi/easysol_src.py, tiyi/apply_easysol.py): a slower but
 # obvious solution for problems whose first solution is a clever trick. Like 新手写法 no date and ref, so it is after the dated tabs
 # (and before 新手写法, appended first); its own idea / cx, vs = why the first tab is still worth learning
