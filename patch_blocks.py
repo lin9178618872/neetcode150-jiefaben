@@ -26,6 +26,14 @@ sub("/* ---------- 入门基础 ---------- */\n.bs{display:none;", """/* -------
 .blk-w code,.blk-tip code{padding:1px 4px;border-radius:4px;background:var(--code-line);font:500 12.5px/1.4 var(--mono)}
 .blk-code{margin:0;padding:10px 12px;border:1px solid var(--code-line);border-radius:10px;background:var(--code-bg);font:13.5px/1.7 var(--mono);overflow-x:auto;white-space:pre}
 .blk-code .bl{display:block;opacity:.42}
+.blk-grid{white-space:normal;padding:6px 0}
+.blk-row{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;align-items:baseline;padding:3px 12px}
+.blk-row.old{opacity:.5}
+.blk-row.now{background:color-mix(in srgb,var(--key) 18%,transparent)}
+.blk-row.hid .blk-c{color:var(--faint);font-style:italic}
+.blk-c{font:13.5px/1.7 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:none;padding:0}
+.blk-row .xl-ex{font-size:13.5px;line-height:1.6}
+@media (max-width:700px){.blk-row{grid-template-columns:minmax(0,1fr);gap:2px}}
 .blk-code .bl.now{opacity:1;background:color-mix(in srgb,var(--key) 18%,transparent);border-radius:4px}
 .blk-code .bl.hid{opacity:.35;color:var(--faint);font-style:italic}
 .blk-ta{width:100%;min-height:6em;margin:0;padding:10px 12px;border:2px solid var(--accent);border-radius:10px;background:var(--code-bg);color:var(--ink);font:13.5px/1.7 var(--mono);tab-size:4;resize:vertical}
@@ -51,6 +59,19 @@ function blocksHTML(p){
 function blkLines(code, cls){ return String(code || '').split('\n').map(l => '<span class="bl ' + (cls || '') + '">' + (l ? hlLine(l, 'py') : ' ') + '</span>').join(''); }
 function blkHid(code){ return String(code || '').split('\n').map(l => { const ind = l.length - l.trimStart().length; return '<span class="bl hid">' + ' '.repeat(ind) + '……</span>'; }).join(''); }
 function blkDedent(code){ const L = String(code || '').split('\n'), m = Math.min(...L.filter(l => l.trim()).map(l => l.length - l.trimStart().length)); return L.map(l => l.slice(m)).join('\n'); }
+/** v214 the code of a block with each line's own note on the right (the shown solution's ex + short 白话, 注释 简单 | 详细 like the
+    main table); hidden lines hide their notes too */
+function blkSol(p){ const ss = (typeof solsFor === 'function' ? solsFor(p) : p.sols) || []; return ss.find(s => !s.ez && !s.nb && Array.isArray(s.ex)) || null; }
+function blkRows(p, code, nums, cls, hide){
+  const s = blkSol(p), L = s ? s.c.split('\n') : [];
+  return String(code || '').split('\n').map((l, k) => {
+    const n = nums && nums[k], ok = !!(s && n && (L[n - 1] || '').trim() === l.trim()), ex = ok ? (s.ex[n - 1] || '') : '';
+    const ind = l.length - l.trimStart().length;
+    const c = hide ? ' '.repeat(ind) + '……' : (l ? hlLine(l, 'py') : ' ');
+    const note = hide || !ex ? '' : '<span class="ex-text">' + fmtEx(ex) + '</span>' + (typeof noteShortHTML === 'function' ? noteShortHTML('s', l, n - 1) : '');
+    return '<div class="blk-row ' + (cls || '') + '"><code class="blk-c">' + c + '</code><div class="xl-ex">' + note + '</div></div>';
+  }).join('');
+}
 function blkNorm(s){ return String(s || '').split('\n').map(l => l.replace(/\s+/g, '')).filter(Boolean).join('\n'); }
 function blkSkeleton(d){
   return (d.h ? d.h + '\n' : '') + d.b.map((x, k) => { const f = x.c.split('\n')[0], ind = f.length - f.trimStart().length;
@@ -72,8 +93,8 @@ function blkBody(p){
           '<div class="blk-btns"><button type="button" class="blk-act pri" data-act="check">对答案</button><button type="button" class="blk-act" data-act="prev">← 上一块</button></div>');
   }
   const x = d.b[i];
-  let code = d.h ? blkLines(d.h) : '';
-  d.b.forEach((y, k) => { code += k < i ? blkLines(y.c) : k === i ? (BLK.mode === 'see' ? blkLines(y.c, 'now') : blkHid(y.c)) : blkHid(y.c); });
+  let code = d.h ? blkRows(p, d.h, d.hn, 'old') : '';
+  d.b.forEach((y, k) => { code += k < i ? blkRows(p, y.c, y.n, 'old') : k === i && BLK.mode === 'see' ? blkRows(p, y.c, y.n, 'now') : blkRows(p, y.c, y.n, 'hid', 1); });
   let act;
   if (BLK.mode === 'see') act = '<div class="blk-btns"><button type="button" class="blk-act pri" data-act="write">✏️ 遮住自己写</button>' +
       (i > 0 ? '<button type="button" class="blk-act" data-act="prev">← 上一块</button>' : '') + '<button type="button" class="blk-act" data-act="next">跳过，下一块 →</button></div>';
@@ -86,7 +107,7 @@ function blkBody(p){
       '<div class="blk-btns"><button type="button" class="blk-act pri" data-act="next">' + (i + 1 < n ? '下一块 →' : '去拼起来 🧩') + '</button><button type="button" class="blk-act" data-act="write">再写一次</button></div>';
   }
   return chips + '<div class="blk-h">第 ' + (i + 1) + ' / ' + n + ' 块 · ' + (x.k ? '<i class="kstar">★</i>' : '') + esc(x.t.replace(/`/g, '')) + '</div>' +
-    '<p class="blk-w">' + fmtEx(x.w) + '</p>' + (BLK.mode === 'check' ? '' : '<pre class="blk-code">' + code + '</pre>') + act;
+    '<p class="blk-w">' + fmtEx(x.w) + '</p>' + (BLK.mode === 'check' ? '' : (typeof noteModeHTML === 'function' ? noteModeHTML('s', d.b.map(y => y.c).join('\n')) : '') + '<div class="blk-code blk-grid">' + code + '</div>') + act;
 }
 function blkRedraw(){
   const p = curP(), body = document.querySelector('#detail .blk .blk-body'); if (!p || !body || !p.blocks) return;

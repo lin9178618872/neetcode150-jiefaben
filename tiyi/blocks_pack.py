@@ -30,7 +30,8 @@ if __name__ == '__main__':
         if errs: bad += 1; print('✗', d['id'], '；'.join(errs[:4])); continue
         ok += 1
         a0 = d['blocks'][0]['a']
-        out[d['id']] = {'h': '\n'.join(l for l in L[:a0 - 1] if l.strip()),
-                        'b': [dict({'t': x['t'], 'w': x['w'], 'c': '\n'.join(l for l in L[x['a'] - 1:x['b']] if l.strip())}, **({'k': 1} if x.get('k') else {})) for x in d['blocks']]}
+        nums = lambda a, b: [n for n in range(a, b + 1) if L[n - 1].strip()]   # v214: which line of the shown solution each code line is (for its notes)
+        out[d['id']] = {'h': '\n'.join(l for l in L[:a0 - 1] if l.strip()), 'hn': nums(1, a0 - 1),
+                        'b': [dict({'t': x['t'], 'w': x['w'], 'c': '\n'.join(l for l in L[x['a'] - 1:x['b']] if l.strip()), 'n': nums(x['a'], x['b'])}, **({'k': 1} if x.get('k') else {})) for x in d['blocks']]}
     json.dump(out, open(os.path.join(HERE, 'blocks.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print('blocks: %d problems ok, %d failed' % (ok, bad))
